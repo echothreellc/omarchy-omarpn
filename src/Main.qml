@@ -44,6 +44,7 @@ ApplicationWindow {
     readonly property var screenData: calculator.display
     readonly property string radix: screenData.base
     readonly property string shift: screenData.shift
+    readonly property bool baseMenu: screenData.baseMenu
     readonly property bool second: screenData.second
     readonly property bool hyperbolic: screenData.hyperbolic
     readonly property var prefs: screenData.options
@@ -65,15 +66,15 @@ ApplicationWindow {
         "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"
     })
     function label(k: string): string {
-        if (k.startsWith("hex")) return k.slice(3)
+        if (k.length === 4 && k.startsWith("hex")) return k.slice(3)
         return labels[k] || k.toUpperCase()
     }
     function run(key: string) {
         if (calculator.press(key)) stack.positionViewAtBeginning()
         if (key === "menu") settings.open()
     }
-    Shortcut { sequence: "F1"; enabled: !help.visible && !baseMenu.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
-    Shortcut { sequence: "?"; enabled: !settings.visible && !baseMenu.visible; onActivated: help.visible ? help.close() : help.open() }
+    Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
+    Shortcut { sequence: "?"; enabled: !settings.visible && !win.baseMenu; onActivated: help.visible ? help.close() : help.open() }
     Shortcut { sequence: "Q"; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","Backspace":"back","Delete":"drop",
@@ -84,8 +85,11 @@ ApplicationWindow {
     Shortcut {
         sequence: "F3"
         enabled: !help.visible && !settings.visible
-        onActivated: baseMenu.visible ? baseMenu.close() : baseMenu.open()
+        onActivated: win.run("base")
     }
+    Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
+    Shortcut { sequence: "D"; enabled: win.baseMenu; onActivated: win.run("dec") }
+    Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
     property string shortcutKey: ""
     Timer {
         id: releaseShortcut
@@ -98,7 +102,9 @@ ApplicationWindow {
             required property string modelData
             sequence: modelData
             readonly property bool hexLetter: win.radix === "HEX" && /^[A-F]$/.test(modelData)
-            enabled: !help.visible && !settings.visible && !baseMenu.visible
+                                              && !(win.baseMenu && modelData === "D")
+                                              && !(win.shift !== "" && modelData === "E")
+            enabled: !help.visible && !settings.visible
                      && (hexLetter || !["A", "B", "D", "F"].includes(modelData))
             onActivated: {
                 const key = hexLetter ? "hex" + modelData : win.bindings[modelData] || modelData
@@ -130,11 +136,13 @@ ApplicationWindow {
                 id: key
                 required property int index
                 readonly property string modelData: row.commands[index]
-                objectName: row.topRow && win.second ? command : modelData
+                readonly property bool softKey: row.topRow && (win.second || win.baseMenu)
+                objectName: softKey && command ? command : modelData
                 readonly property bool arrow: modelData === "left" || modelData === "right"
                 readonly property color tint: modelData === "left" ? win.lavender : win.cyan
                 readonly property bool selected: arrow && win.shift === modelData
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
+                                                || (row.topRow && win.baseMenu && command === win.radix.toLowerCase())
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
                 readonly property bool hexDigit: digit && !!win.screenData.left[modelData]
                 readonly property bool shifted: win.shift !== ""
@@ -150,10 +158,10 @@ ApplicationWindow {
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
                 enabled: !win.screenData.disabled.includes(modelData)
-                opacity: enabled || row.legends ? 1 : 0.35
+                opacity: enabled || row.legends || row.registers ? 1 : 0.35
                 focusPolicy: Qt.NoFocus
                 topPadding: row.legends ? win.scaled(16) : 0
-                text: row.topRow && win.second ? win.label(command)
+                text: softKey ? win.label(command)
                       : win.hyperbolic && ["sin", "cos", "tan"].includes(modelData)
                         ? win.label(modelData + "h") : win.label(modelData)
                 Accessible.name: shifted ? win.label(command) : text
@@ -323,9 +331,9 @@ ApplicationWindow {
                 focusPolicy: Qt.NoFocus
                 Layout.preferredWidth: win.scaled(46)
                 Layout.preferredHeight: win.scaled(17)
-                onClicked: baseMenu.open()
+                onClicked: win.run("base")
                 contentItem: Label {
-                    text: baseButton.text + " ▾"
+                    text: baseButton.text + (win.baseMenu ? " ▴" : " ▾")
                     color: win.accent
                     font.bold: true
                     font.pixelSize: win.scaled(11)
@@ -335,50 +343,6 @@ ApplicationWindow {
                 background: Rectangle {
                     radius: win.scaled(4)
                     color: Qt.alpha(win.accent, baseButton.down || baseButton.hovered ? 0.26 : 0.14)
-                }
-                Popup {
-                    id: baseMenu
-                    objectName: "baseMenu"
-                    function selectBase(name: string) {
-                        close()
-                        win.run(name.toLowerCase())
-                    }
-                    Shortcut { sequence: "O"; enabled: baseMenu.visible; onActivated: baseMenu.selectBase("OCT") }
-                    Shortcut { sequence: "D"; enabled: baseMenu.visible; onActivated: baseMenu.selectBase("DEC") }
-                    Shortcut { sequence: "H"; enabled: baseMenu.visible; onActivated: baseMenu.selectBase("HEX") }
-                    modal: true
-                    focus: true
-                    y: baseButton.height + win.scaled(3)
-                    padding: win.scaled(4)
-                    background: Rectangle { color: win.panel; radius: win.keyRadius; border.color: win.accent }
-                    contentItem: Row {
-                        spacing: win.scaled(3)
-                        Repeater {
-                            model: ["OCT", "DEC", "HEX"]
-                            delegate: AbstractButton {
-                                id: baseChoice
-                                required property string modelData
-                                objectName: modelData.toLowerCase()
-                                text: modelData
-                                width: win.scaled(58)
-                                height: win.scaled(36)
-                                checked: win.radix === modelData
-                                onClicked: baseMenu.selectBase(modelData)
-                                contentItem: Label {
-                                    text: baseChoice.text
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    font.bold: true
-                                    color: baseChoice.checked ? win.accentInk : win.ink
-                                }
-                                background: Rectangle {
-                                    radius: win.keyRadius
-                                    color: baseChoice.checked ? win.accent : Qt.alpha(win.accent,
-                                        baseChoice.hovered || baseChoice.activeFocus ? 0.24 : 0.09)
-                                }
-                            }
-                        }
-                    }
                 }
             }
             Label {
@@ -491,7 +455,11 @@ ApplicationWindow {
                 }
             }
         }
-        PadRow { keys: "A B C D E F"; topRow: true; registers: !win.second }
+        PadRow {
+            keys: "A B C D E F"
+            topRow: true
+            registers: !win.second
+        }
         PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true; Layout.topMargin: win.scaled(2) }
         PadRow { keys: "enter sign e swap back"; legends: true }
         PadRow { keys: "second 7 8 9 /"; large: true; Layout.topMargin: win.scaled(2) }

@@ -87,7 +87,7 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | 1/x | eˣ | Natural logarithm |
 | ENTER | Switch degrees/radians | Hyperbolic mode |
 | ± | π | Euler’s number |
-| EEX | | Undo |
+| EEX | BASE | Undo |
 | x↔y | ROLL by the entered depth | |
 | A–F | Store x in that register | |
 | ⌫ | Clear stack | |
@@ -106,7 +106,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 ### Number bases
 
-Tap **DEC** at the top of the window to choose **OCT**, **DEC**, or **HEX**. On a keyboard, press **F3** followed by **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
+Press **← EEX** (BASE) or tap the base indicator at the top. The A, B, and C keys become **OCT**, **DEC**, and **HEX**. The current base is highlighted and D–F stay blank and inactive. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
 
 - **OCT** accepts 0–7. The 8 and 9 keys dim.
 - **HEX** accepts 0–9 and A–F. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
@@ -231,11 +231,11 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
-| `base`, `disabled` | OCT, DEC, or HEX and the list of unavailable physical keys. |
+| `base`, `baseMenu`, `disabled` | Active base, whether the base selector is open, and unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/rpncalc-cli hex hexF hexF dec` returns 255.
+Send `base` to toggle the selector and `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/rpncalc-cli hex hexF hexF dec` returns 255.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 

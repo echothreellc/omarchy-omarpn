@@ -578,6 +578,18 @@ private slots:
         Backend b;
         auto base = [&] { return b.display()["base"].toString(); };
         QCOMPARE(base(), "DEC");
+        b.press("left");
+        QCOMPARE(b.display()["commands"].toMap()["e"].toString(), "base");
+        QVERIFY(!b.press("e").stackAction);
+        QVERIFY(b.display()["baseMenu"].toBool());
+        for (auto blank : {"D", "E", "F"}) {
+            QVERIFY(!b.press(blank).stackAction);
+            QVERIFY(b.display()["baseMenu"].toBool());
+            QVERIFY(b.rows().isEmpty());
+        }
+        b.press("base");
+        QVERIFY(!b.display()["baseMenu"].toBool());
+        QVERIFY(!b.canUndo());
         b.press("hexA");
         QCOMPARE(b.error(), "Invalid number");
         b.press("1");
@@ -1131,13 +1143,27 @@ private slots:
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
         auto *indicator = item(window->contentItem(), "base");
-        auto *chooser = window->findChild<QObject *>("baseMenu");
-        QVERIFY(indicator && chooser);
+        QVERIFY(indicator);
         QCOMPARE(indicator->property("text").toString(), "DEC");
+        QList<QRectF> slotsBefore;
+        for (auto letter : QString("ABCDEF")) {
+            auto *key = item(window->contentItem(), letter);
+            QVERIFY(key);
+            slotsBefore << key->mapRectToScene(key->boundingRect());
+        }
         clickKey("base");
-        QTRY_VERIFY(chooser->property("opened").toBool());
+        int slot = 0;
+        for (auto name : {"oct", "dec", "hex", "D", "E", "F"}) {
+            auto *key = item(window->contentItem(), name);
+            QVERIFY(key);
+            key->parentItem()->ensurePolished();
+            QCOMPARE(key->mapRectToScene(key->boundingRect()), slotsBefore.at(slot));
+            QCOMPARE(key->isEnabled(), slot < 3);
+            QCOMPARE(key->property("text").toString(), slot < 3 ? QString(name).toUpper() : QString());
+            ++slot;
+        }
         clickKey("oct");
-        QTRY_VERIFY(!chooser->property("visible").toBool());
+        QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "OCT");
         for (auto digit : {"8", "9"}) {
             auto *key = item(window->contentItem(), digit);
@@ -1147,7 +1173,7 @@ private slots:
         QCOMPARE(backend.rows(), QStringList{"7"});
         QTest::keyClick(window, Qt::Key_F3);
         QTest::keyClick(window, Qt::Key_H);
-        QTRY_VERIFY(!chooser->property("visible").toBool());
+        QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "HEX");
         clickKey("left");
         clickKey("1");
@@ -1157,10 +1183,17 @@ private slots:
         clickKey("back");
         clickKey("back");
         clickKey("back");
+        clickKey("left");
+        clickKey("e");
+        QTRY_VERIFY(item(window->contentItem(), "dec"));
+        QVERIFY(!item(window->contentItem(), "A"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item(window->contentItem(), "A"));
+        QCOMPARE(indicator->property("text").toString(), "HEX");
         clickKey("base");
-        QTRY_VERIFY(chooser->property("opened").toBool());
+        QTRY_VERIFY(item(window->contentItem(), "dec"));
         clickKey("dec");
-        QTRY_VERIFY(!chooser->property("visible").toBool());
+        QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "DEC");
         auto *leftLegend = item(window->contentItem(), "legend-sqrt-left");
         auto *rightLegend = item(window->contentItem(), "legend-sqrt-right");

@@ -48,6 +48,7 @@ private:
     quint64 nextGroup = 0;
     QString message;
     QString shift;
+    bool baseMenu = false;
     bool second = false;
     bool hyperbolic = false;
     bool disabledDigit(const QString &key) const;
