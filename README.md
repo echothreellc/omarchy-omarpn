@@ -37,7 +37,7 @@ MPFR evaluates operations with at least 512 bits of working precision. Stack val
 
 ## Run on Omarchy
 
-The window requests a centered 320 × 530 floating window on Hyprland using a one-time, process-specific `hyprctl` batch. Super+T toggles tiling afterwards. Extra height reveals more stack levels.
+The window requests a centered 320 × 530 floating window on Hyprland using a one-time, process-specific `hyprctl` batch. Super+T toggles tiling afterwards. Enlarging the window scales the keypad, legends, and display together. Making a narrow window taller reveals more stack levels.
 
 Requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer, qt6-base, qt6-declarative and qt6-svg.
 

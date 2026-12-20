@@ -5,14 +5,24 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 320
-    height: 530
+    readonly property int designWidth: 320
+    readonly property int designHeight: 530
+    width: designWidth
+    height: designHeight
+
+    // Keep compact keys legible. Extra height in narrow tiles goes to the stack.
+    readonly property real uiScale: Math.max(1, Math.min(width / designWidth, height / designHeight))
+    function scaled(pixels: real): int {
+        return Math.round(pixels * uiScale)
+    }
+    font.pixelSize: scaled(14)
+
     // Let Hyprland see a fixed-size utility at map time, then allow resizing.
     property bool initialSize: Qt.platform.pluginName.startsWith("wayland")
-    minimumWidth: initialSize ? 320 : 292
-    minimumHeight: initialSize ? 530 : 470
-    maximumWidth: initialSize ? 320 : 16777215
-    maximumHeight: initialSize ? 530 : 16777215
+    minimumWidth: initialSize ? designWidth : 292
+    minimumHeight: initialSize ? designHeight : 470
+    maximumWidth: initialSize ? designWidth : 16777215
+    maximumHeight: initialSize ? designHeight : 16777215
     onFrameSwapped: if (initialSize) initialSize = false
     visible: true
     title: "RPN Calc"
@@ -114,8 +124,8 @@ ApplicationWindow {
         property bool legends: false
         property bool large: false
         property bool registers: false
-        spacing: 3
-        Layout.preferredHeight: legends ? 46 : registers ? 30 : 38
+        spacing: win.scaled(3)
+        Layout.preferredHeight: win.scaled(legends ? 46 : registers ? 30 : 38)
         Layout.minimumHeight: Layout.preferredHeight
         Layout.maximumHeight: Layout.preferredHeight
         Repeater {
@@ -134,16 +144,16 @@ ApplicationWindow {
                 readonly property bool op: ["+","-","*","/"].includes(modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: modelData === "enter" ? 210 : 100
+                Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : 100)
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
                 focusPolicy: Qt.NoFocus
-                topPadding: row.legends ? 15 : 0
+                topPadding: row.legends ? win.scaled(15) : 0
                 text: win.label(command)
                 Row {
                     visible: row.legends
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 4
+                    spacing: win.scaled(4)
                     Repeater {
                         model: ["left", "right"]
                         delegate: Label {
@@ -152,7 +162,7 @@ ApplicationWindow {
                             visible: !!(leftSide ? win.leftKeys : win.rightKeys)[key.modelData]
                             text: win.label(win.mapped(key.modelData, modelData))
                             color: leftSide ? win.lavender : win.cyan
-                            font.pixelSize: 10
+                            font.pixelSize: win.scaled(10)
                             font.bold: true
                         }
                     }
@@ -178,7 +188,7 @@ ApplicationWindow {
                                : key.primary ? theme.accentForeground
                                : key.shifted ? (win.shift === "left" ? win.lavender : win.cyan)
                                : key.op || row.registers ? theme.accent : theme.foreground
-                        font.pixelSize: key.arrow ? 26 : row.large && key.text.length < 3 ? 18 : 12
+                        font.pixelSize: win.scaled(key.arrow ? 26 : row.large && key.text.length < 3 ? 18 : 12)
                         font.weight: Font.DemiBold
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -188,10 +198,10 @@ ApplicationWindow {
                         visible: row.registers
                         Layout.fillWidth: true
                         text: row.registers ? backend.memory[key.index] : ""
-                        bottomPadding: 2
+                        bottomPadding: win.scaled(2)
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
-                        font.pixelSize: 11
+                        font.pixelSize: win.scaled(11)
                         opacity: 0.75
                     }
                 }
@@ -201,9 +211,10 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(400, parent.width - 16)
-        height: parent.height - 16
-        spacing: 3
+        // Limit horizontal stretch on ultrawide displays.
+        width: Math.min(win.scaled(640), parent.width - 2 * win.scaled(8))
+        height: parent.height - 2 * win.scaled(8)
+        spacing: win.scaled(3)
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
@@ -217,7 +228,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 80
+            Layout.minimumHeight: win.scaled(80)
             radius: theme.radius
             color: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.035))
             ListView {
@@ -231,20 +242,21 @@ ApplicationWindow {
                     }
                 }
                 anchors.fill: parent
-                anchors.margins: 5
+                anchors.margins: win.scaled(5)
                 clip: true
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
-                readonly property int levels: Math.max(1, Math.floor((height - 6) / 20))
+                readonly property int extra: win.scaled(6)
+                readonly property int levels: Math.max(1, Math.floor((height - extra) / (20 * win.uiScale)))
                 model: Math.max(levels, backend.rows.length)
                 delegate: RowLayout {
                     required property int index
                     width: stack.width
-                    height: (stack.height - 6) / stack.levels + (index === 0 ? 6 : 0)
+                    height: (stack.height - stack.extra) / stack.levels + (index === 0 ? stack.extra : 0)
                     Label {
                         text: index+1
                         opacity: 0.6
-                        Layout.preferredWidth: 30
+                        Layout.preferredWidth: win.scaled(30)
                     }
                     Label {
                         Layout.fillWidth: true
@@ -252,7 +264,7 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignRight
                         verticalAlignment: Text.AlignVCenter
                         font.family: "monospace"
-                        font.pixelSize: index ? 15 : 21
+                        font.pixelSize: win.scaled(index ? 15 : 21)
                         fontSizeMode: Text.Fit
                         color: index ? theme.foreground : theme.accent
                         text: backend.rows[backend.rows.length-1-index] ?? (index ? "" : "0")
@@ -274,9 +286,12 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        width: Math.min(400, win.width-20)
+        width: Math.min(win.scaled(400), win.width - win.scaled(20))
+        padding: win.scaled(12)
+        font.pixelSize: win.scaled(14)
         background: Rectangle { color: theme.background; radius: theme.radius; border.color: theme.accent }
         contentItem: ColumnLayout {
+            spacing: win.scaled(5)
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             Label { text: qsTr("Shortcuts"); font.bold: true; color: theme.accent }

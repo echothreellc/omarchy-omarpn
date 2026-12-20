@@ -730,11 +730,22 @@ private slots:
         const int levels = stack->property("levels").toInt();
         QVERIFY(levels >= 6);
         const QSizeF keySize = button->size();
-        window->resize(800, 850);
+        window->resize(320, 850);
         QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
         QVERIFY(button->height() <= keySize.height() + 1);
-        QVERIFY(button->width() <= 100);
+        window->resize(1920, 1080);
+        QTRY_VERIFY(button->height() >= 2 * keySize.height());
+        QTRY_VERIFY(button->width() >= 2 * keySize.width());
+        QTRY_VERIFY(stack->property("levels").toInt() >= levels - 1);
+        clickKey("3");
+        clickKey("left");
+        clickKey("sqrt");
+        QCOMPARE(backend.rows().last(), QString("9"));
+        window->resize(292, 470);
+        QTRY_VERIFY(button->width() < keySize.width());
+        QTRY_VERIFY(stack->property("levels").toInt() >= 6);
         window->resize(320, 530);
+        QTRY_COMPARE(button->size(), keySize);
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
