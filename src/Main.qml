@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import QtQuick.Shapes
 
 ApplicationWindow {
     id: win
@@ -172,23 +173,38 @@ ApplicationWindow {
                     radius: theme.radius
                     y: key.topPadding
                     height: key.height - key.topPadding
-                    color: key.selected ? key.tint : key.arrow ? Qt.tint(theme.background, Qt.alpha(key.tint, 0.18))
+                    color: key.selected ? key.tint
                            : key.primary ? theme.accent : Qt.tint(theme.background,
                         Qt.alpha(key.op || key.hovered ? theme.accent : theme.foreground,
                                  key.down ? 0.36 : key.hovered ? 0.24 : key.op ? 0.16 : row.large ? 0.11 : 0.055))
                     border.color: key.down ? theme.foreground : "transparent"
+                }
+                Loader {
+                    active: key.arrow
+                    anchors.centerIn: parent
+                    sourceComponent: Shape {
+                        width: 12
+                        height: 12
+                        scale: win.uiScale
+                        rotation: key.modelData === "left" ? 180 : 0
+                        ShapePath {
+                            strokeColor: "transparent"
+                            fillColor: key.selected ? theme.background : key.tint
+                            PathSvg { path: "M0 3 H6 V0 L12 6 L6 12 V9 H0 Z" }
+                        }
+                    }
                 }
                 contentItem: ColumnLayout {
                     spacing: 0
                     Label {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        visible: !key.arrow
                         text: key.text
-                        color: key.selected ? theme.background : key.arrow ? key.tint
-                               : key.primary ? theme.accentForeground
+                        color: key.primary ? theme.accentForeground
                                : key.shifted ? (win.shift === "left" ? win.lavender : win.cyan)
                                : key.op || row.registers ? theme.accent : theme.foreground
-                        font.pixelSize: win.scaled(key.arrow ? 26 : row.large && key.text.length < 3 ? 18 : 12)
+                        font.pixelSize: win.scaled(row.large && key.text.length < 3 ? 18 : 12)
                         font.weight: Font.DemiBold
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
