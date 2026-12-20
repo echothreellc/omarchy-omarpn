@@ -143,6 +143,10 @@ Ordinary numbers use decimal digits. Calculations between two ordinary numbers r
 
 To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← 0 ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
 
+To enter one word in a different base, type a lowercase suffix on the keyboard. In HEX, `#1010b` gives `#Ah`, `#377o` gives `#FFh`, and `#255d` also gives `#FFh`. In DEC, `#FFh` gives `#255d`. Use uppercase **B** and **D** for hexadecimal digits to distinguish them from **b** and **d**. The calculator checks typed digits against the suffix or, if omitted, the selected base when you finish the number.
+
+On the keypad, press **#** then **BASE** and choose the input base before entering digits. For example, with DEC selected, **# BASE HEX ← 6 ← 6 ENTER** gives **#255d**. The suffix stays at the end of the entry, and the stack display base stays DEC. Backspace removes the suffix first.
+
 After **#**, the keypad dims unavailable digits and disables the decimal point and EEX. SPC starts a fresh decimal entry. Backspace over **#** to return to decimal input.
 
 - **BIN** accepts 0 and 1.
@@ -150,7 +154,7 @@ After **#**, the keypad dims unavailable digits and disables the decimal point a
 - **DEC** accepts 0–9.
 - **HEX** accepts 0–9 and A–F. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. During hexadecimal entry, C and E enter digits. The A–F toolbar still controls memory.
 
-Switching bases commits a complete entry in its original base. An incomplete exponent or bare **#** keeps the entry and base unchanged. Undo restores the previous base and entry.
+Switching bases commits a complete entry in its original base. An incomplete exponent or an invalid word keeps the entry and display base unchanged. Undo restores the previous base and entry.
 
 Copying a stacked word includes its base suffix. Paste accepts **#101b**, **#377o**, **#255d** and **#FFh** in any base. A word without a suffix uses the selected base. Unprefixed numbers paste as decimals. Word entry and paste keep the low 64 bits.
 
@@ -167,12 +171,13 @@ Use the row below A–F in any base, including DEC. On the keyboard, **Ctrl+1** 
 | SHL | ROL | #B |
 | SHR | ROR | ASR |
 
-- **AND**, **OR**, **XOR**, **NAND**, and **NOR** combine Y and X bit by bit. **NOT** inverts X. **#B** counts its set bits.
+- With ordinary numbers, **AND**, **OR**, **XOR**, **NOT**, **NAND**, and **NOR** use Boolean logic. Zero is false. Every other value, including a negative number or fraction, is true. The result is an ordinary 0 or 1.
+- With a word operand, these keys operate bit by bit and return a word. For example, in DEC, **2 ENTER 4 AND** gives **1**, while **#2 ENTER #4 AND** gives **#0d**. **#B** counts set bits.
 - **SHL** and **SHR** shift Y left or right by X positions, filling with zeros. **ASR** copies the high bit into the vacated positions. **ROL** and **ROR** rotate left and right, wrapping around at the word size.
 - **BSET**, **BCLR**, and **BTST** set, clear, or test bit X of Y. The low bit is position 0. BTST returns 1 or 0.
 - **MASKL** and **MASKR** set the leftmost or rightmost X bits of an otherwise empty word. X can range from zero through the word size.
 
-These operations require integers. Data uses the low bits of the configured word and results are unsigned. Counts and positions use the full nonnegative input. For example, with 8-bit words in HEX, **#81 ENTER 1 ← SHL** rotates left to give **#3h**, and **4 ← BASE** produces **#F0h**.
+Bitwise operations require integers. Data uses the low bits of the configured word and results are unsigned. Counts and positions use the full nonnegative input. For example, with 8-bit words in HEX, **#81 ENTER 1 ← SHL** rotates left to give **#3h**, and **4 ← BASE** produces **#F0h**.
 
 ### Word size
 
@@ -209,7 +214,8 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | F3 then S or R | Store or recall the word size |
 | F4 then D or R | Select degrees or radians |
 | # | Start a word in the selected base |
-| A–F | Enter hexadecimal digits after # in HEX |
+| A–F | Enter hexadecimal digits in a word |
+| b, o, d, h | Specify the input base of the current word |
 | 0–9, period or comma | Enter a decimal number or continue a word with valid digits |
 | E, N | Exponent during ordinary entry, change sign |
 | + − * / ^ % | Add, subtract, multiply, divide, y to the power x, percent |

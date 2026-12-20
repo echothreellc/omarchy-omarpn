@@ -30,8 +30,20 @@ static QString wordText(const QString &text, int base, int bits) {
     return "#" + Decimal::integerText(text, base, bits) + suffix;
 }
 
+static int suffixBase(QChar c) {
+    return c == 'b' ? 2 : c == 'o' ? 8 : c == 'd' ? 10 : c == 'h' ? 16 : 0;
+}
+
+int Backend::entryBase() const {
+    if (!enteringWord()) return 10;
+    const int base = suffixBase(state.input.back());
+    return base ? base : state.base;
+}
+
 static Decimal::Result parseEntry(const QString &part, int base) {
-    return part.startsWith('#') ? Decimal::parse(part.mid(1), base, true) : Decimal::parse(part);
+    if (!part.startsWith('#')) return Decimal::parse(part);
+    const int suffix = suffixBase(part.back());
+    return Decimal::parse(part.mid(1, part.size() - 1 - bool(suffix)), suffix ? suffix : base, true);
 }
 
 QStringList Backend::numbers(const QList<Value> &values, const QString &entry, QStringList rows) const {
@@ -104,10 +116,14 @@ void Backend::restore(const QByteArray &data) {
         s.stack.size() + parts.size() > 100 || s.input.startsWith(' ') || s.input.contains("  ")) return;
     for (const auto &part : parts) {
         if (part.startsWith('#')) {
-            const auto digits = part.mid(1);
-            if (digits.size() > (s.base == 2 ? Decimal::maxBits + digits.startsWith('-') : 26)
+            const int suffix = suffixBase(part.back());
+            const auto digits = part.mid(1, part.size() - 1 - bool(suffix));
+            // The current keyboard entry may still be waiting for a suffix.
+            const bool pending = header == 0x52504e34 && !suffix && (s.input == part || s.input.endsWith(" " + part));
+            const int base = suffix ? suffix : s.base;
+            if (digits.size() > Decimal::maxBits + digits.startsWith('-')
                 || digits.startsWith('+') || digits != digits.toUpper()
-                || (!digits.isEmpty() && parseEntry(part, s.base).value.isEmpty())) return;
+                || (!digits.isEmpty() && Decimal::parse(digits, pending ? 16 : base, true).value.isEmpty())) return;
         } else if (part.size() > 26 || !entry.match(part).hasMatch()) return;
     }
     for (auto *list : {&s.stack, &s.registers}) {
@@ -198,18 +214,39 @@ static QString mathMessage(Decimal::Error error) {
     }
 }
 
-QString Backend::apply(const QString &key, const QString &payload) {
+QString Backend::apply(const QString &action, const QString &payload) {
+    QString key = action;
     auto &s = state.stack;
     auto &input = state.input;
     const QString full = tr("Stack full");
     const auto start = input.lastIndexOf(' ') + 1;
-    const auto current = input.mid(start);
+    const bool suffixed = enteringWord() && suffixBase(input.back());
+    const auto current = input.mid(start, input.size() - start - suffixed);
+    // A keyboard word can contain digits from a different base until its
+    // suffix is known. Touch keys always follow the selected entry base.
+    const bool typed = key.size() == 5 && key.startsWith("word");
+    if (typed) {
+        const auto ch = key.back();
+        if (!enteringWord()) return tr("Invalid number");
+        if (suffixBase(ch) && !(entryBase() == 16 && current == "#" && (ch == 'b' || ch == 'd')))
+            key = ch;
+        else if (QString("0123456789ABCDEF").contains(ch.toUpper()))
+            key = ch.isDigit() ? QString(ch) : "hex" + QString(ch.toUpper());
+        else return tr("Invalid number");
+    }
     const int target = key == "bin" ? 2 : key == "oct" ? 8 : key == "dec" ? 10 : key == "hex" ? 16 : 0;
+    if (key.size() == 1 && suffixBase(key[0])) {
+        if (!enteringWord() || suffixed) return tr("Invalid number");
+        if (current != "#" && parseEntry(current + key, state.base).error != Decimal::Error::None)
+            return tr("Invalid number");
+        input += key;
+        return {};
+    }
     if (target == state.base) return {};
     if (key == "enter" && !editing() && s.isEmpty()) return {};
     if (key == "space") {
         if (current.isEmpty()) return {};
-        const auto parsed = parseEntry(current, state.base);
+        const auto parsed = parseEntry(input.mid(start), state.base);
         if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
         input += ' ';
         return {};
@@ -239,16 +276,17 @@ QString Backend::apply(const QString &key, const QString &payload) {
     }
     const bool hexLetter = key.size() == 4 && key.startsWith("hex") && QString("ABCDEF").contains(key.back());
     if (hexLetter || (key.size() == 1 && QString("0123456789.e").contains(key))) {
-        if ((hexLetter && entryBase() != 16) || disabledDigit(key)) return tr("Invalid number");
+        if ((!typed || suffixed) && ((hexLetter && entryBase() != 16) || disabledDigit(key)))
+            return tr("Invalid number");
         if (s.size() + input.count(' ') >= 100) return full;
         if (key == "." && (current.contains('.') || current.contains('e'))) return {};
         if (key == "e" && current.contains('e')) return {};
         if (current.isEmpty() && (key == "." || key == "e")) input += key == "." ? "0" : "1";
-        if (entryBase() == 2) {
-            const auto bits = current.size() - 1 - current.startsWith("#-");
-            if (bits >= Decimal::maxBits) return tr("Numeric overflow");
-        } else if (current.size() - enteringWord() >= 24) return tr("Invalid number");
-        input += hexLetter ? key.right(1) : key;
+        if (enteringWord()) {
+            const auto digits = current.size() - 1 - current.startsWith("#-");
+            if (digits >= Decimal::maxBits) return tr("Numeric overflow");
+        } else if (current.size() >= 24) return tr("Invalid number");
+        input.insert(input.size() - suffixed, hexLetter ? key.right(1) : key);
         return {};
     }
     if (key == "sign" && !current.isEmpty()) {
@@ -319,13 +357,7 @@ QString Backend::apply(const QString &key, const QString &payload) {
         } else if (key == "paste") {
             auto text = payload.trimmed();
             if (text.startsWith("DEC ")) text.remove(0, 4);
-            int base = state.base;
-            if (text.startsWith('#') && QString("bohd").contains(text.back())) {
-                const auto suffix = text.back();
-                base = suffix == 'b' ? 2 : suffix == 'o' ? 8 : suffix == 'h' ? 16 : 10;
-                text.chop(1);
-            }
-            const auto parsed = parseEntry(text, base);
+            const auto parsed = parseEntry(text, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
             s.append(Value(parsed.value, !text.startsWith('#')));
         } else {
@@ -350,6 +382,13 @@ QString Backend::apply(const QString &key, const QString &payload) {
         return {};
     }
     auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    if (x.real && y.real && (key == "and" || key == "or" || key == "xor" ||
+                             key == "not" || key == "nand" || key == "nor")) {
+        // Logical operations on ordinary numbers have one-bit truth tables.
+        auto truth = [](const Value &v) { return QString::number(v.text != "0"); };
+        s.append(Decimal::calculateBits(key, truth(x), truth(y), 1).value);
+        return {};
+    }
     // HP 48 mixed arithmetic applies R→B before the four basic operations.
     if (x.real != y.real && key.size() == 1 && QString("+-*/").contains(key)) {
         auto &operand = x.real ? x : y;

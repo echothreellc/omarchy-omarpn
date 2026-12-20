@@ -94,6 +94,8 @@ ApplicationWindow {
     Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
     Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
     Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
+    readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
+                                       && !settings.visible && !help.visible
     property string shortcutKey: ""
     Timer {
         id: releaseShortcut
@@ -101,21 +103,17 @@ ApplicationWindow {
         onTriggered: win.shortcutKey = ""
     }
     Instantiator {
-        model: Object.keys(win.bindings).concat("0123456789.#+-*/^%".split(""), ["A", "B", "D", "F"])
+        model: Object.keys(win.bindings).concat("0123456789.#+-*/^%".split(""))
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
-            readonly property bool hexLetter: win.screenData.hexEntry && /^[A-F]$/.test(modelData)
-                                              && !(win.choosingMode && modelData === "D")
-                                              && !(win.baseMenu && modelData === "B")
-                                              && !(win.shift !== "" && modelData === "E")
             enabled: !help.visible && !settings.visible
-                     && (hexLetter || !["A", "B", "D", "F"].includes(modelData))
+                     && !(win.typingWord && /^[0-9A-F]$/.test(modelData))
             onActivated: {
                 const key = win.angleMenu && modelData === "R" ? "rad"
                           : win.baseMenu && modelData === "S" ? "E"
                           : win.baseMenu && modelData === "R" ? "F"
-                          : hexLetter ? "hex" + modelData : win.bindings[modelData] || modelData
+                          : win.bindings[modelData] || modelData
                 win.shortcutKey = key
                 releaseShortcut.restart()
                 win.run(key)
@@ -344,6 +342,17 @@ ApplicationWindow {
     }
 
     ColumnLayout {
+        focus: true
+        // Shortcuts fold letter case. Use the typed character to distinguish
+        // binary/decimal suffixes from hexadecimal B and D.
+        Keys.onPressed: event => {
+            if (!win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+                return
+            const ch = event.text
+            if (!/^[0-9a-fA-Foh]$/.test(ch)) return
+            win.run("word" + ch)
+            event.accepted = true
+        }
         anchors.centerIn: parent
         // Limit horizontal stretch on ultrawide displays.
         width: Math.min(win.scaled(640), parent.width - 2 * win.scaled(8))

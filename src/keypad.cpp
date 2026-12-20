@@ -60,6 +60,7 @@ QVariantMap Backend::display() const {
     }
     for (const QString &key : QStringList{"2", "3", "4", "5", "6", "7", "8", "9", ".", "e"})
         if (disabledDigit(actionFor(key))) disabled << key;
+    snapshot.insert("wordEntry", enteringWord());
     snapshot.insert("hexEntry", entryBase() == 16);
     snapshot.insert("disabled", disabled);
     snapshot.insert("wordSize", state.wordSize);
@@ -104,7 +105,11 @@ Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
         return {};
     }
 
-    const auto action = actionFor(key);
+    auto action = actionFor(key);
+    // A base chosen immediately after # belongs only to that word.
+    if (activeMenu == "base" && state.input.section(' ', -1) == "#" &&
+        (action == "bin" || action == "oct" || action == "dec" || action == "hex"))
+        action = action.left(1);
     if (!activeMenu.isEmpty() && action.isEmpty()) return {};
     if (action == "base" || action == "angles") {
         const bool open = activeMenu != action;

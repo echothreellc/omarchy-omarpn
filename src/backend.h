@@ -64,7 +64,7 @@ private:
     bool second = false;
     bool hyperbolic = false;
     bool enteringWord() const { return state.input.section(' ', -1).startsWith('#'); }
-    int entryBase() const { return enteringWord() ? state.base : 10; }
+    int entryBase() const;
     bool disabledDigit(const QString &key) const;
     QString actionFor(const QString &key) const;
     void resetModes();

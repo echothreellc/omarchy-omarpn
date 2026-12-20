@@ -902,6 +902,75 @@ private slots:
         QCOMPARE(restored.rows(), QStringList{"#0b"});
     }
 
+    void booleanLogic() {
+        Backend b;
+        b.press("hex");
+        auto check = [&](QString y, QString x, QString op, QString expected) {
+            b.press("clear");
+            if (!y.isEmpty()) b.press("paste", y);
+            b.press("paste", x);
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(), QStringList{expected});
+        };
+        check("2", "4", "and", "1");
+        check("0", "-0.5", "and", "0");
+        check("0", "-0.5", "or", "1");
+        check("0", "0", "or", "0");
+        check("2", "4", "xor", "0");
+        check("1e-100", "0", "xor", "1");
+        check("", "0", "not", "1");
+        check("", "-2", "not", "0");
+        check("2", "4", "nand", "0");
+        check("0", "0", "nor", "1");
+        check("#2", "#4", "and", "#0h");
+        check("2", "#4", "or", "#6h");
+    }
+
+    void wordSuffixes() {
+        Backend b, restored;
+        b.press("bin");
+        for (auto key : {"#", "word2", "word5", "word5"}) b.press(key);
+        const auto pending = b.save();
+        b.press("enter");
+        QCOMPARE(b.error(), "Invalid number");
+        QCOMPARE(b.save(), pending);
+        restored.restore(pending);
+        QCOMPARE(restored.rows().last(), "#255");
+        restored.press("wordd");
+        restored.press("enter");
+        QCOMPARE(restored.rows().last(), "#11111111b");
+        b.press("wordb");
+        QCOMPARE(b.error(), "Invalid number");
+        QCOMPARE(b.save(), pending);
+        for (auto key : {"d", "space", "#", "word3", "word7", "word7", "wordo",
+                         "space", "#", "wordF", "wordF", "wordh", "space",
+                         "#", "word1", "word0", "wordb"}) b.press(key);
+        QCOMPARE(b.rows().last(), "#255d #377o #FFh #10b");
+        restored.restore(b.save());
+        QCOMPARE(restored.rows(), b.rows());
+        restored.press("enter");
+        QCOMPARE(restored.rows(), QStringList({"#11111111b", "#11111111b", "#11111111b", "#10b"}));
+        b.press("back");
+        QCOMPARE(b.rows().last(), "#255d #377o #FFh #10");
+        b.press("undo");
+        QCOMPARE(b.press("copy").copyText, "#10b");
+        b.press("clear");
+        for (auto key : {"#", "base", "D", "wordB", "wordD", "word1"}) b.press(key);
+        QCOMPARE(b.rows().last(), "#BD1h");
+        b.press("dec");
+        QCOMPARE(b.rows().last(), "#3025d");
+        b.press("#");
+        for (int i = 0; i < 64; ++i) b.press("word1");
+        b.press("word0");
+        QCOMPARE(b.error(), "Numeric overflow");
+        b.press("wordZ");
+        QCOMPARE(b.error(), "Invalid number");
+        b.press("b");
+        b.press("enter");
+        QCOMPARE(b.rows().last(), "#18446744073709551615d");
+    }
+
     void programmerKeys() {
         Backend b;
         b.configure("significant", 20);
@@ -1902,6 +1971,36 @@ private slots:
             QCOMPARE(window->property("shift").toString(), QString());
         };
         backend.configure("significant", 20);
+        sequence("# base bin", "#b");
+        QVERIFY(!item(window->contentItem(), "2")->isEnabled());
+        clickKey("1");
+        QCOMPARE(backend.rows().last(), "#1b");
+        clickKey("back");
+        QVERIFY(item(window->contentItem(), "2")->isEnabled());
+        sequence("# base hex left 6 left 6 enter", "#255d");
+        QCOMPARE(backend.display()["base"].toString(), "DEC");
+        backend.press("clear");
+        auto typeWord = [&](QString text, QString expected) {
+            QTest::keyClick(window, Qt::Key_NumberSign);
+            for (QChar ch : text) {
+                QKeyEvent event(QEvent::KeyPress, ch.toUpper().unicode(),
+                                ch.isUpper() ? Qt::ShiftModifier : Qt::NoModifier, QString(ch));
+                QCoreApplication::sendEvent(window, &event);
+            }
+            QCOMPARE(backend.rows().last(), "#" + text);
+            QTest::keyClick(window, Qt::Key_Return);
+            QCOMPARE(backend.rows().last(), expected);
+        };
+        typeWord("FFh", "#255d");
+        typeWord("377o", "#255d");
+        backend.press("hex");
+        typeWord("10b", "#2h");
+        typeWord("10B", "#10Bh");
+        typeWord("10d", "#Ah");
+        typeWord("10D", "#10Dh");
+        backend.press("bin");
+        typeWord("255d", "#11111111b");
+        backend.press("dec");
         sequence("3 enter 4 left 7", "3");
         QCOMPARE(backend.rows(), QStringList({"3", "4", "3"}));
         QTest::keyClick(window, Qt::Key_Left);

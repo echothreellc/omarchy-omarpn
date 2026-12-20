@@ -49,6 +49,7 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | Display field | Meaning |
 | --- | --- |
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
+| `wordEntry` | True when the current token starts with `#`. |
 | `hexLegends` | Permanent hexadecimal legends indexed by digit key, active when `hexEntry` is true. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
@@ -57,6 +58,8 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
 Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex '#' hexF hexF dec` returns `#255d`.
+
+To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
@@ -81,7 +84,7 @@ Send the physical key ID after `left` or `right`. The table lists the resolved a
 
 Refresh `disabled` after each shift. During BIN word entry, for example, pressing `left` enables keys 7–9 for OVER, DROP and %. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
 
-Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. For `+`, `-`, `*` and `/`, a word operand triggers `r2b` conversion of its real counterpart. Two real operands keep full precision in every base. See [Programmer keys](README.md#programmer-keys) for details.
+AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitwise logic if any operand is a word. Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. For `+`, `-`, `*` and `/`, a word operand triggers `r2b` conversion of its real counterpart. Two real operands keep full precision in every base. See [Programmer keys](README.md#programmer-keys) for details.
 
 Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `#3h` in HEX and the second returns `#2h`.
 
