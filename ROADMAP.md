@@ -16,6 +16,8 @@ Keep the compact keypad layout and visible stack depth as features are added.
 
 ## Optional MCP server
 
+See the [MCP design proposal](MCP.md) for the architecture, tool interface, and transaction model.
+
 Let an AI assistant use the running calculator through the Model Context Protocol (MCP). In shared mode, users can follow the calculation on screen, undo it, or continue by hand.
 
 - [ ] Add an opt-in setting, off by default. Connect a separate MCP stdio bridge to the running app through a local Unix socket restricted to the current user.
