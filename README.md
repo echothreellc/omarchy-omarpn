@@ -15,7 +15,7 @@ A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse
 
 - **Keyboard and touch** — use shortcuts, tap the colored shift keys, or swipe to undo a whole number.
 - **Scientific functions** — work with powers, roots, logarithms, trigonometry, and six memory registers.
-- **Precision** — keep up to 64 significant decimal digits while choosing how many to display.
+- **[GNU MPFR](https://www.mpfr.org/) math engine** — calculate with at least 512 bits of working precision and keep up to 64 significant decimal digits per result.
 - **Desktop integration** — follow the active Omarchy theme and resume your stack after closing the app.
 
 ## Install on Omarchy
@@ -149,7 +149,17 @@ Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its va
 
 ## Precision
 
-MPFR evaluates operations with at least 512 bits of working precision. Stack values, memory, clipboard and saved results retain up to 64 significant decimal digits. Display rounding never changes stored values. Each operation rounds its result, so cancellation beyond the retained precision can still lose information. The supported decimal exponent range is −10000 to +10000. Invalid operations leave the input and stack intact.
+RPN Calc uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific functions, including roots, logarithms, and trigonometry. The [math engine](src/decimal.cpp) uses round-to-nearest mode.
+
+| Stage | Precision |
+| --- | --- |
+| Calculation | At least 512 bits of working precision (about 154 decimal digits) |
+| Storage | Up to 64 significant decimal digits for stack values, memory, copied results, and saved sessions |
+| Display | 1–20 significant digits in Standard mode, with 10 by default |
+
+Try `1 Enter 3 /`. The default display shows `0.3333333333`, but the next operation uses all 64 stored digits. Changing the display precision never changes the value on the stack.
+
+Each operation rounds its result for storage, so subtracting nearly equal values can still lose precision. The supported decimal exponent range is −10,000 to +10,000. Invalid operations leave the input and stack intact.
 
 ## Development
 
