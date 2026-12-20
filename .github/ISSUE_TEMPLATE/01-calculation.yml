@@ -1,0 +1,62 @@
+name: Calculation accuracy
+description: Report an unexpected result, rounding problem, or math error.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A short example helps us reproduce the calculation. Use sample numbers if your data is private.
+  - type: input
+    id: version
+    attributes:
+      label: RPN Calc version
+      description: Open Menu → About RPN Calc, or give the commit if you built from source.
+  - type: textarea
+    id: stack
+    attributes:
+      label: Starting stack
+      description: List values from the highest occupied level down to level 1 (x), or write “empty”. Include any unfinished input or registers used.
+      placeholder: "Level 2 (y) = 12, level 1 (x) = 4"
+    validations:
+      required: true
+  - type: textarea
+    id: keys
+    attributes:
+      label: Exact key sequence
+      description: Include Enter, SPC, and any shift keys. For pasted numbers, include the original text.
+      placeholder: "3 Enter 4 + 5 *"
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: angle
+    attributes:
+      label: Angle mode
+      options:
+        - Degrees (DEG)
+        - Radians (RAD)
+        - Unknown
+    validations:
+      required: true
+  - type: input
+    id: display
+    attributes:
+      label: Display settings
+      description: Include the notation and number of significant digits or decimal places. Mention swapped separators if relevant.
+      placeholder: Standard, 10 significant digits
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: If possible, include the formula or reference you used to check the answer.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the displayed value or exact error. For a rounding issue, also paste the result copied with Ctrl+C to show the stored digits.
+    validations:
+      required: true

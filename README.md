@@ -6,7 +6,7 @@
 
 A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/richharms/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new)
+**[Download latest release](https://github.com/richharms/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new/choose)
 
 <p align="center">
   <img src="preview.png" width="320" alt="RPN Calc in Catppuccin with 35 highlighted below π, √2 and ⅓">
@@ -174,7 +174,7 @@ The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer,
 
 CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp` and `src/decimal.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
-See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/richharms/omarchy-rpncalc/issues/new), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
+See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/richharms/omarchy-rpncalc/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
 ### Packaging and releases
 

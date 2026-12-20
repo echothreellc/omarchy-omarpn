@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a new calculator function or an improvement to an existing workflow.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/richharms/omarchy-rpncalc/blob/main/ROADMAP.md) and [open issues](https://github.com/richharms/omarchy-rpncalc/issues) for related ideas.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe a calculation or task and where you get stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should RPN Calc handle it?
+      description: Describe the behavior you would like, including any keypad, keyboard, or touch interactions.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example or workaround
+      description: A sample key sequence, the expected stack before and after, or your current workaround would help.

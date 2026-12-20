@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a crash or a problem with input, the interface, installation, or saved state.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For an incorrect numerical result, use the [calculation accuracy form](https://github.com/richharms/omarchy-rpncalc/issues/new?template=01-calculation.yml).
+  - type: input
+    id: version
+    attributes:
+      label: RPN Calc version and installation method
+      description: Find the version under Menu → About RPN Calc. For a source build, include the commit if known.
+      placeholder: 0.1.0, Arch package from GitHub Releases
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with how you opened the app. Include the keys, clicks, or gestures that trigger the problem and how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include any exact error messages. You can attach a screenshot or recording after removing private information.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Desktop and input details
+      description: For display or input problems, include your desktop, theme, display scaling, window mode, and input device.
+      placeholder: Omarchy, Hyprland, Catppuccin, 160% scaling, floating window, touchscreen
