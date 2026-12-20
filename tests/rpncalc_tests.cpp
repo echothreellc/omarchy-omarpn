@@ -1393,6 +1393,19 @@ private slots:
         window->resize(416, 572);
         QTRY_COMPARE(button->size(), keySize);
 
+        auto *angle = item(window->contentItem(), "angleIndicator");
+        QVERIFY(angle);
+        const auto baseX = indicator->x();
+        const auto angleX = angle->x();
+        for (int depth : {9, 10, 99, 100, 0}) {
+            if (!depth) backend.press("clear");
+            for (int i = backend.rows().size(); i < depth; ++i) backend.press("enter");
+            QCOMPARE(backend.rows().size(), depth);
+            indicator->parentItem()->ensurePolished();
+            QCOMPARE(indicator->x(), baseX);
+            QCOMPARE(angle->x(), angleX);
+        }
+
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());

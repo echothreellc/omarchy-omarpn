@@ -305,8 +305,16 @@ ApplicationWindow {
                 }
             }
             Label {
+                id: depthLabel
                 text: win.screenData.depth
                 font.bold: true
+                horizontalAlignment: Text.AlignHCenter
+                Layout.preferredWidth: Math.ceil(depthMetrics.advanceWidth)
+                TextMetrics {
+                    id: depthMetrics
+                    font: depthLabel.font
+                    text: "100"
+                }
             }
             AbstractButton {
                 id: baseButton
@@ -374,6 +382,7 @@ ApplicationWindow {
                 }
             }
             Label {
+                objectName: "angleIndicator"
                 text: (win.screenData.degrees ? "DEG" : "RAD") + (win.second ? "  2nd" : "") + (win.hyperbolic ? "  HYP" : "")
                 leftPadding: win.scaled(6)
                 font.pixelSize: win.scaled(11)
