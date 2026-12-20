@@ -7,7 +7,7 @@ import QtQuick.Shapes
 ApplicationWindow {
     id: win
     readonly property int designWidth: 320
-    readonly property int designHeight: 530
+    readonly property int designHeight: 440
     width: designWidth
     height: designHeight
 
@@ -21,7 +21,7 @@ ApplicationWindow {
     // Let Hyprland see a fixed-size utility at map time, then allow resizing.
     property bool initialSize: Qt.platform.pluginName.startsWith("wayland")
     minimumWidth: initialSize ? designWidth : 292
-    minimumHeight: initialSize ? designHeight : 470
+    minimumHeight: designHeight
     maximumWidth: initialSize ? designWidth : 16777215
     maximumHeight: initialSize ? designHeight : 16777215
     onFrameSwapped: if (initialSize) initialSize = false

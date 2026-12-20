@@ -179,7 +179,7 @@ private slots:
         QVERIFY(write(command, "#!/bin/sh\necho \"$@\" >> \"$0.calls\"\n"));
         QVERIFY(QFile::setPermissions(command, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
         QQuickWindow window;
-        window.resize(320, 530);
+        window.resize(320, 440);
         floatOnFirstFrame(&window, command);
         const QString log = command + ".calls";
         QVERIFY(!QFile::exists(log));
@@ -191,7 +191,7 @@ private slots:
         QCOMPARE(batch.count("window = \"pid:" + QByteArray::number(QCoreApplication::applicationPid()) + "\""), 3);
         QVERIFY(batch.startsWith("--batch dispatch hl.dsp.window.float"));
         QVERIFY(batch.contains("action = \"on\""));
-        QVERIFY(batch.contains("resize") && batch.contains("x = 320, y = 530, relative = false"));
+        QVERIFY(batch.contains("resize") && batch.contains("x = 320, y = 440, relative = false"));
         QVERIFY(batch.contains("window.center"));
         window.resize(350, 600);
         window.update();
@@ -1197,9 +1197,9 @@ private slots:
         touchSwipe({40, 75});
         QCOMPARE(backend.rows().last(), QString("7"));
         backend.press("clear");
-        QCOMPARE(window->size(), QSize(320, 530));
+        QCOMPARE(window->size(), QSize(320, 440));
         const int levels = stack->property("levels").toInt();
-        QVERIFY(levels >= 9);
+        QCOMPARE(levels, 5);
         const QSizeF keySize = button->size();
         window->resize(320, 850);
         QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
@@ -1212,10 +1212,10 @@ private slots:
         clickKey("left");
         clickKey("sqrt");
         QCOMPARE(backend.rows().last(), QString("9"));
-        window->resize(292, 470);
+        window->resize(292, 440);
         QTRY_VERIFY(button->width() < keySize.width());
-        QTRY_VERIFY(stack->property("levels").toInt() >= 6);
-        window->resize(320, 530);
+        QTRY_COMPARE(stack->property("levels").toInt(), 5);
+        window->resize(320, 440);
         QTRY_COMPARE(button->size(), keySize);
 
         auto *help = window->findChild<QObject *>("help");

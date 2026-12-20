@@ -30,7 +30,7 @@ sudo pacman -U "$HOME/Downloads/rpncalc-0.1.0-1-x86_64.pkg.tar.zst"
 
 Press **Super+Space** and search for **RPN Calc**. Installation leaves Omacalc and your key bindings unchanged.
 
-On Hyprland, the calculator requests a centered 320 × 530 floating window at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+On Hyprland, the calculator requests a centered 320 × 440 floating window with five visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
 
 To uninstall the Arch package, run `sudo pacman -R rpncalc`.
 
