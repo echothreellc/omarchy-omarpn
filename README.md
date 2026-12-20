@@ -29,12 +29,21 @@ Choose the **v0.5.0** package matching the output of `uname -m`.
 | `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.5.0/omarpn-0.5.0-1-x86_64.pkg.tar.zst) |
 | `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.5.0/omarpn-0.5.0-1-aarch64.pkg.tar.zst) |
 
-Save the compressed package in `~/Downloads`. Run the entire block with a recent GitHub CLI (`gh`) to verify GitHub’s signed release attestation before installation. If verification fails, stop and discard the download.
+Save the matching package in `~/Downloads` and leave it compressed. Run the entire block. It checks the package against the SHA-256 digest pinned here and only requests administrator privileges if the check succeeds. If verification fails, stop and discard the download.
 
 ```sh
-package="$HOME/Downloads/omarpn-0.5.0-1-$(uname -m).pkg.tar.zst"
-gh release verify-asset v0.5.0 "$package" -R echothreellc/omarchy-omarpn &&
-  sudo pacman -U "$package"
+(
+  cd "$HOME/Downloads" || exit 1
+  arch=$(uname -m)
+  case "$arch" in
+    x86_64)  digest=0af425caf25ae010c864a762a174a682b9764f5cb07c80308f1466c7d6efa432 ;;
+    aarch64) digest=bd418cbe685e678c66792fe2fcaed2a000f01d49c15ae7e154f998c6ffe97eb4 ;;
+    *) echo "Unsupported architecture" >&2; exit 1 ;;
+  esac
+  package="omarpn-0.5.0-1-$arch.pkg.tar.zst"
+  printf '%s  %s\n' "$digest" "$package" | sha256sum --check - &&
+    sudo pacman -U "./$package"
+)
 ```
 
 Press **Super+Space** and search for **OmaRPN**. Installation leaves Omacalc and your key bindings unchanged.
