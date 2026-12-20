@@ -1,10 +1,14 @@
 #include "backend.h"
 
 namespace {
-const QVariantMap leftKeys{{"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
-                           {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"}, {"e","base"},
+const QVariantMap leftKeys{{"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
+                           {"shl","rol"}, {"shr","ror"},
+                           {"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
+                           {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"},
                            {"swap","roll"}, {"back","clear"}};
-const QVariantMap rightKeys{{"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
+const QVariantMap rightKeys{{"base","maskr"}, {"and","bset"}, {"or","bclr"}, {"xor","btst"},
+                            {"shl","popcount"}, {"shr","asr"},
+                            {"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
                             {"sign","euler"}, {"e","undo"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
                           {"4","hexD"}, {"5","hexE"}, {"6","hexF"}};

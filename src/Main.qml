@@ -61,7 +61,7 @@ ApplicationWindow {
     readonly property color lavender: win.light ? "#6344a5" : "#c2adff"
     readonly property color cyan: win.light ? "#006c75" : "#67e4e9"
     readonly property var labels: ({
-        "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
+        "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "^":"yˣ", "fact":"x!",
@@ -81,6 +81,7 @@ ApplicationWindow {
     Shortcut { sequence: "Q"; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
+        "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
         "Ctrl+Z":"undo","Ctrl+Shift+Z":"redo","Ctrl+C":"copy","Ctrl+V":"paste",
         "X":"swap","N":"sign","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
@@ -130,7 +131,7 @@ ApplicationWindow {
         property bool registers: false
         property bool topRow: false
         spacing: registers ? 0 : win.scaled(3)
-        Layout.preferredHeight: win.scaled(legends ? 46 : topRow ? 24 : 38)
+        Layout.preferredHeight: win.scaled(legends ? 42 : large ? 33 : 24)
         Layout.minimumHeight: Layout.preferredHeight
         Layout.maximumHeight: Layout.preferredHeight
         Repeater {
@@ -320,7 +321,7 @@ ApplicationWindow {
         // Limit horizontal stretch on ultrawide displays.
         width: Math.min(win.scaled(640), parent.width - 2 * win.scaled(8))
         height: parent.height - 2 * win.scaled(8)
-        spacing: win.scaled(3)
+        spacing: win.scaled(2)
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
@@ -349,7 +350,7 @@ ApplicationWindow {
                 }
             }
             ModeButton {
-                objectName: "base"
+                objectName: "baseIndicator"
                 text: win.radix
                 expanded: win.baseMenu
                 onClicked: win.run("base")
@@ -475,9 +476,10 @@ ApplicationWindow {
             topRow: true
             registers: !win.second
         }
-        PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true; Layout.topMargin: win.scaled(2) }
+        PadRow { keys: "base and or xor shl shr"; legends: true }
+        PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true }
         PadRow { keys: "enter sign e swap back"; legends: true }
-        PadRow { keys: "second 7 8 9 /"; large: true; Layout.topMargin: win.scaled(2) }
+        PadRow { keys: "second 7 8 9 /"; large: true }
         PadRow { keys: "left 4 5 6 *"; large: true }
         PadRow { keys: "right 1 2 3 -"; large: true }
         PadRow { keys: "menu 0 . space +"; large: true }

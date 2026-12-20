@@ -630,9 +630,8 @@ private slots:
         Backend b;
         auto base = [&] { return b.display()["base"].toString(); };
         QCOMPARE(base(), "DEC");
-        b.press("left");
-        QCOMPARE(b.display()["commands"].toMap()["e"].toString(), "base");
-        QVERIFY(!b.press("e").stackAction);
+        QVERIFY(!b.display()["left"].toMap().contains("e"));
+        QVERIFY(!b.press("base").stackAction);
         QVERIFY(b.display()["baseMenu"].toBool());
         b.press("base");
         QVERIFY(!b.display()["baseMenu"].toBool());
@@ -757,6 +756,98 @@ private slots:
         restored.press("paste", bits);
         restored.press("-");
         QCOMPARE(restored.rows(), QStringList{"0"});
+    }
+
+    void programmerKeys() {
+        Backend b;
+        b.configure("significant", 20);
+        b.press("and");
+        QCOMPARE(b.error(), "Need X and Y values");
+        b.press("not");
+        QCOMPARE(b.error(), "Need X value");
+        for (auto key : {"8", "stws", "hex"}) b.press(key);
+        auto check = [&](QString operands, QString keys, QString expected) {
+            b.press("clear");
+            for (const auto &n : operands.split(' ')) b.press("paste", n);
+            for (const auto &k : keys.split(' ')) b.press(k);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(), QStringList{expected});
+            QVERIFY(b.display()["shift"].toString().isEmpty());
+        };
+        check("F0 3C", "and", "30");
+        check("F0 F", "or", "FF");
+        check("F0 3C", "xor", "CC");
+        check("81 1", "shl", "2");
+        check("81 1", "shr", "40");
+        check("4", "left base", "F0");
+        check("4", "right base", "F");
+        check("F0 3C", "left and", "CF");
+        check("F0 3C", "left or", "3");
+        check("F0", "left xor", "F");
+        check("81 9", "left shl", "3");
+        check("81 1", "left shr", "C0");
+        check("0 7", "right and", "80");
+        check("FF 0", "right or", "FE");
+        check("80 7", "right xor", "1");
+        check("80 0", "right xor", "0");
+        check("AB", "right shl", "5");
+        check("81 2", "right shr", "E0");
+        check("7F 1", "asr", "3F");
+        check("0", "maskl", "0");
+        check("FF 8", "shl", "0");
+        check("FF 8", "asr", "FF");
+        check("FF 8", "ror", "FF");
+        b.press("bin");
+        check("1010 11", "and", "10");
+        b.press("oct");
+        check("10 2", "shr", "2");
+        b.press("dec");
+        check("-1", "not", "0");
+        check("255 0", "asr", "255");
+        b.press("clear");
+        b.press("1");
+        b.press("stws");
+        check("1 1", "rol", "1");
+        check("1", "popcount", "1");
+        b.press("paste", "64");
+        b.press("stws");
+        check("0 63", "bset", "9223372036854775808");
+        check("64", "maskr", "18446744073709551615");
+        QCOMPARE(b.press("copy").copyText, "18446744073709551615");
+        b.press("hex");
+        check("8000000000000000 3F", "asr", "FFFFFFFFFFFFFFFF");
+        check("1 40", "shr", "0");
+        check("40", "maskl", "FFFFFFFFFFFFFFFF");
+        check("1 3F", "rol", "8000000000000000");
+        check("FFFFFFFFFFFFFFFF", "popcount", "40");
+    }
+
+    void programmerErrors() {
+        Backend b;
+        for (auto key : {"8", "stws", "1", "enter", "8"}) b.press(key);
+        const auto before = b.save();
+        b.press("bset");
+        QCOMPARE(b.error(), "Invalid bit position");
+        QCOMPARE(b.save(), before);
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"1"});
+        b.press("redo");
+        b.press("back");
+        b.press("7");
+        b.press("bset");
+        QCOMPARE(b.rows(), QStringList{"129"});
+        b.press("9");
+        b.press("maskr");
+        QCOMPARE(b.error(), "Invalid bit count");
+        b.press("sign");
+        b.press("rol");
+        QCOMPARE(b.error(), "Invalid bit count");
+        b.press("drop");
+        b.press("paste", "0.5");
+        const auto fraction = b.save();
+        b.press("and");
+        QCOMPARE(b.error(), "Integers required");
+        QCOMPARE(b.save(), fraction);
     }
 
     void wordSize() {
@@ -1405,7 +1496,7 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
-        auto *indicator = item(window->contentItem(), "base");
+        auto *indicator = item(window->contentItem(), "baseIndicator");
         QVERIFY(indicator);
         QCOMPARE(indicator->property("text").toString(), "DEC");
         auto checkHexLegends = [&](bool active) {
@@ -1424,6 +1515,12 @@ private slots:
             QVERIFY(key);
             slotsBefore << key->mapRectToScene(key->boundingRect());
         }
+        auto *baseKey = item(window->contentItem(), "base");
+        QVERIFY(baseKey);
+        QCOMPARE(baseKey->property("text").toString(), "BASE");
+        const auto baseRect = baseKey->mapRectToScene(baseKey->boundingRect());
+        QCOMPARE(baseRect.left(), slotsBefore.first().left());
+        QVERIFY(baseRect.top() > slotsBefore.first().bottom());
         clickKey("base");
         int slot = 0;
         for (auto name : {"bin", "oct", "dec", "hex", "stws", "rcws"}) {
@@ -1500,8 +1597,7 @@ private slots:
         clickKey("back");
         clickKey("back");
         clickKey("back");
-        clickKey("left");
-        clickKey("e");
+        clickKey("baseIndicator");
         QTRY_VERIFY(item(window->contentItem(), "dec"));
         QVERIFY(!item(window->contentItem(), "A"));
         QTest::keyClick(window, Qt::Key_Escape);
@@ -1584,6 +1680,13 @@ private slots:
             QCOMPARE(window->property("shift").toString(), QString());
         };
         backend.configure("significant", 20);
+        sequence("1 enter 3 shl", "8");
+        sequence("4 right base", "15");
+        sequence("1 enter 3 right and", "9");
+        sequence("1 enter 3 left shl", "8");
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_5, Qt::ControlModifier);
+        QCOMPARE(backend.rows(), QStringList{"1"});
         sequence("1 left sin", "90");
         sequence("1 left cos", "0");
         sequence("1 left tan", "45");
@@ -1778,8 +1881,8 @@ private slots:
         QCOMPARE(levels, 5);
         const QSizeF keySize = button->size();
         window->resize(320, 440);
-        QTRY_COMPARE(button->height(), 38.0);
-        QCOMPARE(keySize.height(), 49.0);
+        QTRY_COMPARE(button->height(), 33.0);
+        QCOMPARE(keySize.height(), 43.0);
         window->resize(416, 900);
         QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
         QCOMPARE(button->height(), keySize.height());

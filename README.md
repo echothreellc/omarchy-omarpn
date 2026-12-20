@@ -127,7 +127,7 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | 1/x | eˣ | Natural logarithm |
 | ENTER | Switch degrees/radians | Hyperbolic mode |
 | ± | π | Euler’s number |
-| EEX | BASE | Undo |
+| EEX | — | Undo |
 | x↔y | ROLL by the entered depth | |
 | A–F | Store x in that register | |
 | ⌫ | Clear stack | |
@@ -148,7 +148,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 ### Number bases
 
-Press **← EEX** (BASE) or tap the base indicator at the top. The A–D keys become **BIN**, **OCT**, **DEC**, and **HEX**. The current base is highlighted. E and F become **STWS** and **RCWS**. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **B**, **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
+Press **BASE** directly below A or tap the base indicator at the top. The A–D keys become **BIN**, **OCT**, **DEC**, and **HEX**. The current base is highlighted. E and F become **STWS** and **RCWS**. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **B**, **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
 
 - **BIN** accepts only 0 and 1. Keys 2–9 dim.
 - **OCT** accepts 0–7. The 8 and 9 keys dim.
@@ -158,6 +158,26 @@ Press **← EEX** (BASE) or tap the base indicator at the top. The A–D keys be
 Try typing **255** in DEC, then switch to HEX to see **FF**, OCT to see **377**, or BIN to see **11111111**. Switching commits a complete entry in its original base. An incomplete exponent keeps the entry and base unchanged. Undo restores the previous base and entry.
 
 Copy and paste use the selected base for integers. A **DEC** prefix on copied fractional or large values preserves the full stored decimal value on paste. In BIN, OCT, and HEX, entry and paste keep the low 64 bits.
+
+### Programmer keys
+
+Use the row below A–F in any base, including DEC. On the keyboard, **Ctrl+1** through **Ctrl+6** select these keys from left to right. Press the left or right arrow first for a shifted operation.
+
+| Key | ← Lavender | → Cyan |
+| --- | --- | --- |
+| BASE | MASKL | MASKR |
+| AND | NAND | BSET |
+| OR | NOR | BCLR |
+| XOR | NOT | BTST |
+| SHL | ROL | #B |
+| SHR | ROR | ASR |
+
+- **AND**, **OR**, **XOR**, **NAND**, and **NOR** combine Y and X bit by bit. **NOT** inverts X. **#B** counts its set bits.
+- **SHL** and **SHR** shift Y left or right by X positions, filling with zeros. **ASR** copies the high bit into the vacated positions. **ROL** and **ROR** rotate left and right, wrapping around at the word size.
+- **BSET**, **BCLR**, and **BTST** set, clear, or test bit X of Y. The low bit is position 0. BTST returns 1 or 0.
+- **MASKL** and **MASKR** set the leftmost or rightmost X bits of an otherwise empty word. X can range from zero through the word size.
+
+These operations require integers. Data uses the low bits of the configured word and results are unsigned. Counts and positions use the full nonnegative input. For example, with 8-bit words in HEX, **81 ENTER 1 ← SHL** rotates left to give **3**, and **4 ← BASE** produces **F0**.
 
 ### Word size
 

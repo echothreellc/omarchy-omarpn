@@ -169,6 +169,9 @@ QString Backend::execute(const QString &key, const QString &payload) {
 static QString mathMessage(Decimal::Error error) {
     using Decimal::Error;
     switch (error) {
+    case Error::IntegerRequired: return Backend::tr("Integers required");
+    case Error::InvalidBit: return Backend::tr("Invalid bit position");
+    case Error::InvalidCount: return Backend::tr("Invalid bit count");
     case Error::InvalidNumber: return Backend::tr("Invalid number");
     case Error::DivisionByZero: return Backend::tr("Division by zero");
     case Error::LogArgument: return Backend::tr("Log requires a positive value");
@@ -267,7 +270,8 @@ QString Backend::apply(const QString &key, const QString &payload) {
         s.append(Value(QString::number(state.wordSize), true));
         return {};
     }
-    const bool binary = key == "swap" || key == "root" || key == "mod" || key == "logx"
+    const int bitArity = Decimal::bitArity(key);
+    const bool binary = bitArity == 2 || key == "swap" || key == "root" || key == "mod" || key == "logx"
         || (key.size() == 1 && QString("+-*/^%").contains(key));
     if ((binary || key == "roll" || key == "over") && s.size() < 2)
         return s.isEmpty() ? tr("Need X and Y values") : tr("Need Y value");
@@ -313,7 +317,8 @@ QString Backend::apply(const QString &key, const QString &payload) {
         return {};
     }
     const auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
-    const auto result = state.base == 10 || x.real || y.real
+    const auto result = bitArity ? Decimal::calculateBits(key, x.text, y.text, state.wordSize)
+        : state.base == 10 || x.real || y.real
         ? Decimal::calculate(key, x.text, y.text, degrees())
         : Decimal::calculateWord(key, x.text, y.text, state.wordSize, degrees());
     if (result.error == Decimal::Error::None) s.append(result.value);

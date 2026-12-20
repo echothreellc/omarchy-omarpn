@@ -106,6 +106,56 @@ int Decimal::wordSize(const QString &value) {
     return mpfr_get_ui(n.v, nearest);
 }
 
+int Decimal::bitArity(const QString &key) {
+    static const QStringList unary{"not", "popcount", "maskl", "maskr"};
+    static const QStringList binary{"and", "or", "xor", "nand", "nor", "bset", "bclr",
+                                    "btst", "shl", "shr", "asr", "rol", "ror"};
+    return unary.contains(key) ? 1 : binary.contains(key) ? 2 : 0;
+}
+
+Decimal::Result Decimal::calculateBits(const QString &key, const QString &x, const QString &y, int bits) {
+    if (!isInteger(x) || !isInteger(y)) return {{}, Error::IntegerRequired};
+    const quint64 mask = wordMask(bits);
+    const quint64 a = word(x, bits), b = word(y, bits);
+    auto result = [mask](quint64 n) -> Result { return {QString::number(n & mask)}; };
+    if (key == "and") return result(b & a);
+    if (key == "or") return result(b | a);
+    if (key == "xor") return result(b ^ a);
+    if (key == "nand") return result(~(b & a));
+    if (key == "nor") return result(~(b | a));
+    if (key == "not") return result(~a);
+    if (key == "popcount") return result(qPopulationCount(a));
+
+    // Counts are parameters, so never truncate them to the operand width.
+    bool ok;
+    const quint64 count = x.toULongLong(&ok);
+    const bool bit = key == "bset" || key == "bclr" || key == "btst";
+    if (bit) {
+        if (!ok || count >= quint64(bits)) return {{}, Error::InvalidBit};
+        const quint64 flag = quint64(1) << count;
+        if (key == "bset") return result(b | flag);
+        if (key == "bclr") return result(b & ~flag);
+        return result((b & flag) != 0);
+    }
+    if (!ok) return {{}, Error::InvalidCount};
+    if (key == "rol" || key == "ror") {
+        const int n = count % bits;
+        if (!n) return result(b);
+        const int left = key == "rol" ? n : bits - n;
+        return result((b << left) | (b >> (bits - left)));
+    }
+    if (key == "maskl" || key == "maskr") {
+        if (count > quint64(bits)) return {{}, Error::InvalidCount};
+        if (!count) return result(0);
+        return result(key == "maskl" ? mask << (bits - count) : wordMask(count));
+    }
+    // Avoid shifting by 64 and sign-extend from the selected high bit.
+    const bool negative = key == "asr" && (b & (quint64(1) << (bits - 1)));
+    if (count >= quint64(bits)) return result(negative ? mask : 0);
+    if (key == "shl") return result(b << count);
+    return result((b >> count) | (negative ? mask ^ (mask >> count) : 0));
+}
+
 Decimal::Result Decimal::calculateWord(const QString &key, const QString &x, const QString &y,
                                        int bits, bool degrees) {
     const auto a = isInteger(x) ? QString::number(word(x, bits)) : x;
