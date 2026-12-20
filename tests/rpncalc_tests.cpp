@@ -1,0 +1,752 @@
+#include <QClipboard>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "backend.h"
+#include "floating.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+bool write(const QString &path, const QByteArray &contents) {
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
+}
+
+int lines(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
+}
+
+// The window's item with this objectName. What a Repeater, ListView or Loader
+// makes isn't a QObject child of the window, so findChild never finds it; walk
+// the items instead. Popups aren't items: find those with findChild.
+QQuickItem *item(QQuickItem *from, const QString &name) {
+    for (auto *child : from->childItems()) {
+        if (child->objectName() == name)
+            return child;
+        if (auto *found = item(child, name))
+            return found;
+    }
+    return nullptr;
+}
+
+// A hyprctl that answers with response.json beside it and counts its calls.
+QString fakeHyprctl(const QString &directory) {
+    const QString command = directory + "/hyprctl";
+    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
+                       + "/response.json'\n");
+    QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    return command;
+}
+
+QJsonObject readCatalog(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+}
+
+// The placeholders in a text, sorted: %1 to %99, and the count (%n, %Ln).
+QStringList placeholders(const QString &text) {
+    static const QRegularExpression placeholder("%L?(?:[1-9][0-9]?|n)");
+    QStringList found;
+    for (auto it = placeholder.globalMatch(text); it.hasNext();)
+        found << it.next().captured();
+    found.sort();
+    return found;
+}
+
+// Every text the sources hand to qsTr() or tr(), and whether a call passes it
+// a count. It walks the code a token at a time, so a string never hides a
+// comment or the other way round, C++'s adjacent literals join, and QML's
+// single quotes count. A text that isn't a literal can't be in a catalog.
+QMap<QString, bool> translatables(const QString &folder, QStringList *problems) {
+    QMap<QString, bool> found;
+    for (const QFileInfo &info : QDir(folder).entryInfoList({"*.qml", "*.js", "*.cpp", "*.h"}, QDir::Files)) {
+        QFile file(info.filePath());
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QString code = QString::fromUtf8(file.readAll());
+        qsizetype i = 0;
+        auto literal = [&](QString *text) {
+            const QChar quote = code[i++];
+            for (; i < code.size() && code[i] != quote; ++i) {
+                if (code[i] == '\\' && i + 1 < code.size()) {
+                    const QChar escaped = code[++i];
+                    const int digits = escaped == 'u' ? 4 : escaped == 'x' ? 2 : 0;
+                    bool hex = false;
+                    const ushort unit = code.mid(i + 1, digits).toUShort(&hex, 16);
+                    if (digits && hex) {
+                        *text += QChar(unit);
+                        i += digits;
+                    } else {
+                        *text += escaped == 'n' ? QChar('\n') : escaped == 't' ? QChar('\t') : escaped;
+                    }
+                } else {
+                    *text += code[i];
+                }
+            }
+            ++i;
+        };
+        auto skipSpace = [&] {
+            while (i < code.size() && code[i].isSpace())
+                ++i;
+        };
+        while (i < code.size()) {
+            const QChar c = code[i];
+            if (code.mid(i, 2) == "//") {
+                i = code.indexOf('\n', i);
+                if (i < 0)
+                    break;
+            } else if (code.mid(i, 2) == "/*") {
+                i = code.indexOf("*/", i + 2);
+                if (i < 0)
+                    break;
+                i += 2;
+            } else if (c == '"' || c == '\'') {
+                QString skipped;
+                literal(&skipped);
+            } else if (c.isLetter() || c == '_') {
+                const qsizetype start = i;
+                while (i < code.size() && (code[i].isLetterOrNumber() || code[i] == '_'))
+                    ++i;
+                const QString word = code.mid(start, i - start);
+                skipSpace();
+                if ((word != "qsTr" && word != "tr") || i >= code.size() || code[i] != '(')
+                    continue;
+                ++i;
+                skipSpace();
+                if (i >= code.size() || (code[i] != '"' && code[i] != '\'')) {
+                    *problems << info.fileName() + ": not a literal: " + code.mid(start, 40);
+                    continue;
+                }
+                QString text;
+                do {
+                    literal(&text);
+                    skipSpace();
+                } while (i < code.size() && code[i] == '"');
+                // The arguments after the text, to the call's closing parenthesis.
+                int depth = 0, commas = 0;
+                while (i < code.size()) {
+                    const QChar d = code[i];
+                    if (d == '"' || d == '\'') {
+                        QString skipped;
+                        literal(&skipped);
+                        continue;
+                    }
+                    if (d == '(' || d == '[' || d == '{')
+                        ++depth;
+                    else if ((d == ')' || d == ']' || d == '}') && depth-- == 0)
+                        break;
+                    else if (d == ',' && depth == 0)
+                        ++commas;
+                    ++i;
+                }
+                found[text] = found.value(text) || commas >= 2;
+            } else {
+                ++i;
+            }
+        }
+    }
+    return found;
+}
+
+} // namespace
+
+class RpnCalcTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void floatingTargetsOnlyThisProcessOnce() {
+        QTemporaryDir dir;
+        const QString command = dir.filePath("hyprctl");
+        QVERIFY(write(command, "#!/bin/sh\necho \"$@\" >> \"$0.calls\"\n"));
+        QVERIFY(QFile::setPermissions(command, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QQuickWindow window;
+        window.resize(320, 530);
+        floatOnFirstFrame(&window, command);
+        const QString log = command + ".calls";
+        QVERIFY(!QFile::exists(log));
+        window.show();
+        QTRY_COMPARE(lines(log), 1);
+        QFile file(log);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto batch = file.readAll();
+        QCOMPARE(batch.count("window = \"pid:" + QByteArray::number(QCoreApplication::applicationPid()) + "\""), 3);
+        QVERIFY(batch.startsWith("--batch dispatch hl.dsp.window.float"));
+        QVERIFY(batch.contains("action = \"on\""));
+        QVERIFY(batch.contains("resize") && batch.contains("x = 320, y = 530, relative = false"));
+        QVERIFY(batch.contains("window.center"));
+        window.resize(350, 600);
+        window.update();
+        QTest::qWait(80);
+        QCOMPARE(lines(log), 1);
+    }
+    void themeReloadsAfterInstallation() {
+        QTemporaryDir dir;
+        const auto current = dir.filePath("current");
+        const auto path = current + "/theme";
+        auto theme = std::make_unique<Theme>(current);
+        QVERIFY(QDir().mkpath(path));
+        QVERIFY(write(path + "/colors.toml", "# ignored\nbg = #fafafa\n"));
+        QTRY_VERIFY(theme->light());
+        QVERIFY(write(path + "/colors.toml", "bg = #111111\n"));
+        QTRY_VERIFY(!theme->light());
+        QVERIFY(write(path + "/light.mode", ""));
+        QTRY_VERIFY(theme->light());
+    }
+
+    void translationRules() {
+        QCOMPARE(Translator::pluralCategory("ar", 0), QString("zero"));
+        QCOMPARE(Translator::pluralCategory("ar", 2), QString("two"));
+        QCOMPARE(Translator::pluralCategory("ar", 9), QString("few"));
+        QCOMPARE(Translator::pluralCategory("ar", 15), QString("many"));
+        QCOMPARE(Translator::formatLocale("de-AT"), QLocale("de_AT"));
+        QTemporaryDir dir;
+        auto translator = std::make_unique<Translator>(dir.filePath("language"), dir.path());
+        QSignalSpy changes(translator.get(), &Translator::changed);
+        QVERIFY(write(dir.filePath("language"), "en"));
+        QTest::qWait(180);
+        QCOMPARE(changes.size(), 0);
+    }
+
+    void calculations_data() {
+        QTest::addColumn<QString>("keys");
+        QTest::addColumn<QString>("answer");
+        const auto row = [](const char *keys, const char *answer) {
+            QTest::newRow(keys) << QString(keys) << QString(answer);
+        };
+        row("0.1 0.2 + 0.3 -", "0");
+        row("9007199254740993 9007199254740992 -", "1");
+        row("1e50 1 + 1e50 -", "1");
+        row("123456789 987654321 *", "121932631112635269");
+        row("1 7 /", "0.14285714285714285714");
+        row("2 sign 3 ^", "-8");
+        row("2 3 sign ^", "0.125");
+        row("2 0.5 ^", "1.4142135623730950488");
+        row("2 sqrt", "1.4142135623730950488");
+        row("3 sign square", "9");
+        row("8 inv", "0.125");
+        row("2 ln", "0.69314718055994530942");
+        row("2 log", "0.30102999566398119521");
+        row("1 exp", "2.7182818284590452354");
+        row("3 sign ten", "0.001");
+        row("0 fact", "1");
+        row("20 fact", "2432902008176640000");
+        row("50 fact 49 fact /", "50");
+        row("3 sign", "-3");
+        row("pi", "3.1415926535897932385");
+        row("180 sin", "0");
+        row("1e1000 cos", "0.17364817766693034885");
+        row("90 cos", "0");
+        row("45 tan", "1");
+        row("89.999999999999999999 tan", "57295779513082320877");
+        row("30 sign sin", "-0.5");
+        row("0.5 asin", "30");
+        row("0.5 acos", "60");
+        row("1 atan", "45");
+        row("angle 1 sin", "0.84147098480789650665");
+        row("angle 1 cos", "0.5403023058681397174");
+        row("angle 1 tan", "1.5574077246549022305");
+        row("angle 1 asin", "1.5707963267948966192");
+        row("angle 0 acos", "1.5707963267948966192");
+        row("angle 1 atan", "0.78539816339744830962");
+        row("angle pi sin", "0");
+        row("angle pi 2 * sin", "0");
+        row("angle pi 3 * cos", "-1");
+        row("angle 1e10 sin", "-0.48750602508751069153");
+        row("angle 1e50 1e50 / tan", "1.5574077246549022305");
+        row("angle pi 2 / cos", "0");
+        row("angle pi sign sin", "0");
+        row("125 12.5 %", "15.625");
+        row("1e10000 1e10000 /", "1");
+        row("1e1000 2 /", "5e999");
+        row("0.00001", "1e-5");
+        row("1.25 2 +", "3.25");
+        row("1e3 2 *", "2000");
+        row("27 3 root", "3");
+        row("8 sign 3 root", "-2");
+        row("4 2 sign root", "0.5");
+        row("9 0.5 root", "81");
+        row("1 sinh", "1.1752011936438014569");
+        row("1 cosh", "1.5430806348152437785");
+        row("1 tanh", "0.76159415595576488812");
+        row("1 asinh", "0.88137358701954302523");
+        row("2 acosh", "1.3169578969248167086");
+        row("0.5 atanh", "0.5493061443340548457");
+        row("1 space space", "1");
+    }
+
+    void calculations() {
+        QFETCH(QString, keys);
+        QFETCH(QString, answer);
+        Backend b;
+        for (const auto &token : keys.split(' ')) {
+            if (token.front().isDigit()) {
+                for (auto c : token) b.press(c);
+                b.press("enter");
+            } else b.press(token);
+            QVERIFY2(b.error().isEmpty(), qPrintable(token + " " + b.error()));
+        }
+        QCOMPARE(b.rows().last(), answer);
+        QCOMPARE(b.rows().size(), keys.endsWith("%") ? 2 : 1);
+    }
+
+    void rejectedOperationsLeaveStateIntact() {
+        for (QString sequence : {"roll","1 roll","0 acosh","1 atanh","1 enter 0 root","1 sign enter 2 root","sqrt","enter","over","stoA","1 +","1 swap","1 over",
+                 "0 inv","1 enter 0 /","0 ln","1 sign log","1 sign sqrt","2 asin","2 acos",
+                 "1 sign fact","1 . 5 fact","4 0 0 1 fact","9 0 tan","angle pi 2 / tan",
+                 "1 sign enter . 5 ^","1 e enter","1 e sign enter","1 e 1 0 0 0 1 enter",
+                 "1 e 1 0 0 0 0 square","1 e 9 enter sign exp","1 e 9 exp"}) {
+            Backend b;
+            auto keys = sequence.split(' ');
+            const auto op = keys.takeLast();
+            for (const auto &key : keys) b.press(key);
+            const auto before = b.save();
+            b.press(op);
+            QVERIFY2(!b.error().isEmpty(), qPrintable(sequence));
+            QCOMPARE(b.save(), before);
+        }
+    }
+
+    void precisionSurvivesClipboardAndSession() {
+        Backend b;
+        b.press("copy");
+        b.press("pi");
+        b.press("copy");
+        QCOMPARE(QGuiApplication::clipboard()->text(),
+                 QString("3.141592653589793238462643383279502884197169399375105820974944592"));
+        b.press("paste");
+        b.press("-");
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("clear");
+        b.press("2");
+        b.press("sqrt");
+        for (auto letter : QString("ABCDEF")) b.press("sto" + QString(letter));
+        Backend copy;
+        copy.restore(b.save());
+        for (auto letter : QString("ABCDEF")) {
+            copy.press(letter);
+            copy.press("copy");
+            QCOMPARE(QGuiApplication::clipboard()->text(),
+                     QString("1.414213562373095048801688724209698078569671875376948073176679738"));
+            copy.press("drop");
+        }
+        copy.press("square");
+        QCOMPARE(copy.rows(), QStringList{"2"});
+        for (auto bad : {"NaN","inf","0x1","1e","1e10001","1e-10001","1 2","1,200","1+2",""}) {
+            QGuiApplication::clipboard()->setText(bad);
+            copy.press("paste");
+            QVERIFY(!copy.error().isEmpty());
+            QCOMPARE(copy.rows(), QStringList{"2"});
+        }
+        QGuiApplication::clipboard()->setText(" -.125E+2 ");
+        copy.press("paste");
+        QCOMPARE(copy.rows().last(), QString("-12.5"));
+    }
+
+    void sessionCompatibility() {
+        Backend b;
+        QByteArray bytes;
+        QDataStream out(&bytes, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << QList<double>{0.1, 42.0} << QString("1e-") << QList<double>(6, 0.25) << false;
+        b.restore(bytes);
+        QCOMPARE(b.rows(), QStringList({"0.1","42","1e-"}));
+        QCOMPARE(b.memory().first(), QString("0.25"));
+        QVERIFY(!b.degrees());
+        auto valid = b.save();
+        for (auto invalid : {QByteArray(), valid.left(15), valid+"x", QByteArray("garbage")}) {
+            b.restore(invalid);
+            QCOMPARE(b.save(), valid);
+        }
+        bytes.clear();
+        QDataStream corrupt(&bytes, QIODevice::WriteOnly);
+        corrupt << quint32(0x52504e31) << QStringList{"nan"} << QString() << QStringList(6,"0") << true;
+        b.restore(bytes);
+        QCOMPARE(b.save(), valid);
+    }
+
+    void entryAndHistoryLimits() {
+        Backend b;
+        for (auto key : {"undo","redo","back",".",".","5","e","e",".","sign","sign","2","copy"})
+            b.press(key);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("0.5e2"));
+        b.press("enter");
+        QCOMPARE(b.rows(), QStringList{"50"});
+        b.press("back");
+        b.press("e");
+        QCOMPARE(b.rows(), QStringList{"1e"});
+        b.press("drop");
+        for (int i = 0; i < 25; ++i) b.press("2");
+        QVERIFY(!b.error().isEmpty());
+        b.press("clear");
+        for (int i = 0; i < 100; ++i) b.press("pi");
+        b.press("1");
+        QVERIFY(!b.error().isEmpty());
+        for (int i = 0; i < 101; ++i) b.press("undo");
+        QVERIFY(b.rows().isEmpty());
+        b.press("3");
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"3"});
+    }
+
+    void stackAndHistory() {
+        Backend b;
+        for (auto k : {"8","enter","2","/","enter","*"}) b.press(k);
+        QCOMPARE(b.rows(), QStringList{"16"});
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList({"4","4"}));
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"16"});
+        b.press("0");
+        b.press("/");
+        QVERIFY(!b.error().isEmpty());
+        QCOMPARE(b.rows(), QStringList({"16","0"}));
+        QVERIFY(b.editing());
+    }
+
+    void scienceAndMemory() {
+        Backend b;
+        for (auto k : {"3","0","sin","stoA","angle","2","e","sign","3"}) b.press(k);
+        Backend copy;
+        copy.restore(b.save());
+        QVERIFY(!copy.degrees());
+        QCOMPARE(copy.memory().first(), QString("0.5"));
+        copy.press("A");
+        copy.press("+");
+        QCOMPARE(copy.rows().last(), QString("0.502"));
+    }
+
+    void percentageAndStackOrder() {
+        Backend b;
+        for (auto k : {"8","0","enter","1","5","%","+"}) b.press(k);
+        QCOMPARE(b.rows(), QStringList{"92"});
+        for (auto k : {"2","enter","swap","over","-"}) b.press(k);
+        QCOMPARE(b.rows(), QStringList({"2","90"}));
+    }
+
+    void correctNegativeEntry() {
+        Backend b;
+        for (auto k : {"5","sign","back"}) b.press(k);
+        QVERIFY(b.rows().isEmpty());
+    }
+
+    void capacity() {
+        Backend b;
+        for (int i = 0; i < 101; ++i) b.press("pi");
+        QCOMPARE(b.rows().size(), 100);
+        QVERIFY(!b.error().isEmpty());
+    }
+
+    void themeFallsBack() {
+        QTemporaryDir dir;
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QColor("#FFD60A"));
+        QCOMPARE(theme.accentForeground(), QColor("black"));
+        QVERIFY(!theme.light());
+        QCOMPARE(theme.radius(), 0);
+    }
+
+    void themeReadsThePalette() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(write(dir.path() + "/theme/colors.toml", "mode = \"light\"\n"
+                                                         "theme_type = \"dark\"\n"
+                                                         "accent = \"#112233\"\n"
+                                                         "bg = #fafafa # paper\n"
+                                                         "foreground = '#202020'\n"
+                                                         "color1 = \"#aa0000\"\n"));
+
+        Theme theme(dir.path());
+        QCOMPARE(theme.accent(), QColor("#112233"));
+        QCOMPARE(theme.accentForeground(), QColor("white"));
+        QCOMPARE(theme.background(), QColor("#fafafa"));
+        QCOMPARE(theme.foreground(), QColor("#202020"));
+        QCOMPARE(theme.colors().value("red").value<QColor>(), QColor("#aa0000"));
+        QVERIFY(theme.light());
+    }
+
+    void themeAsksHyprlandAgainOnlyWhenItReloads() {
+        // The fake Hyprland lives outside the theme directory, whose changes
+        // the Theme also follows.
+        QTemporaryDir dir, hypr;
+        const QString command = fakeHyprctl(hypr.path());
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        QLocalServer events;
+        QVERIFY(events.listen(hypr.filePath("events.sock")));
+
+        // Once on start, and once more when the event socket connects.
+        Theme theme(dir.path(), nullptr, command, events.fullServerName());
+        QTRY_VERIFY(events.hasPendingConnections());
+        QLocalSocket *hyprland = events.nextPendingConnection();
+        QTRY_COMPARE(lines(hypr.filePath("calls")), 2);
+        QTRY_COMPARE(theme.radius(), 4);
+
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":10}"));
+        QTest::qWait(300);
+        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        // Events arrive in pieces; only a whole configreloaded line counts.
+        hyprland->write("activewindow>>kitty,~\nconfigrel");
+        hyprland->flush();
+        QTest::qWait(100);
+        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        hyprland->write("oaded>>\n");
+        QTRY_COMPARE(theme.radius(), 10);
+        QCOMPARE(lines(hypr.filePath("calls")), 3);
+    }
+
+    void themeReachesHyprlandOnceItListens() {
+        QTemporaryDir dir, hypr;
+        const QString command = fakeHyprctl(hypr.path());
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        Theme theme(dir.path(), nullptr, command, hypr.filePath("events.sock"));
+        QTRY_COMPARE(theme.radius(), 4);
+
+        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":8}"));
+        QLocalServer events;
+        QVERIFY(events.listen(hypr.filePath("events.sock")));
+        QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
+        QTRY_COMPARE(theme.radius(), 8);
+    }
+
+    void translatorFallsBackToEnglish() {
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("en"));
+        QVERIFY(translator.translate("Main", "Save").isNull());
+    }
+
+    void translatorFollowsTheLanguageFile() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "pt-BR\n"));
+        QVERIFY(write(dir.path() + "/pt.json", R"({"Save": "Guardar", "Open": "Abrir"})"));
+        QVERIFY(write(dir.path() + "/pt-BR.json", R"({"Save": "Salvar"})"));
+
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("pt-BR"));
+        QCOMPARE(translator.translate("Main", "Save"), QString("Salvar"));
+        QCOMPARE(translator.translate("Main", "Open"), QString("Abrir"));
+        QVERIFY(translator.translate("Main", "Quit").isNull());
+    }
+
+    void translatorSeesAFirstPick() {
+        // Before the first pick there is no ~/.config/omarchy to watch.
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/da.json", R"({"Save": "Gem"})"));
+        Translator translator(dir.path() + "/omarchy/language", dir.path());
+        QVERIFY(QDir(dir.path()).mkpath("omarchy"));
+        QVERIFY(write(dir.path() + "/omarchy/language", "da\n"));
+        QTRY_COMPARE(translator.translate("Main", "Save"), QString("Gem"));
+    }
+
+    void translatorPicksPluralForms() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.path() + "/language", "ru\n"));
+        QVERIFY(write(dir.path() + "/en.json", R"({"%n clips": {"one": "%n clip", "other": "%n clips"},
+                                                   "%n files": {"one": "%n file", "other": "%n files"}})"));
+        QVERIFY(write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})"));
+
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 21), QString("%n клип"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 22), QString("%n клипа"));
+        QCOMPARE(translator.translate("Main", "%n clips", nullptr, 25), QString("%n клипов"));
+        // An untranslated counted string falls back to English, with English rules.
+        QCOMPARE(translator.translate("Main", "%n files", nullptr, 21), QString("%n files"));
+    }
+
+    void englishCatalogListsEveryString() {
+        // en.json is what translators work from: every text the sources
+        // translate is in it, as itself or, when counted, as its English
+        // plural forms, and nothing else is.
+        const QString sources = QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath();
+        QStringList problems;
+        const QMap<QString, bool> used = translatables(sources, &problems);
+        const QJsonObject english = readCatalog(sources + "/i18n/en.json");
+        for (auto it = used.begin(); it != used.end(); ++it) {
+            const QJsonValue value = english.value(it.key());
+            if (value.isUndefined())
+                problems << "missing from en.json: " + it.key();
+            else if (it.value() && (value.toObject().keys() != QStringList{"one", "other"}
+                                    || value.toObject().value("other").toString() != it.key()))
+                problems << "counted, so needs its one and other forms: " + it.key();
+            else if (!it.value() && value.toString() != it.key())
+                problems << "should be itself: " + it.key();
+        }
+        for (const QString &key : english.keys())
+            if (!used.contains(key))
+                problems << "in en.json but no source translates it: " + key;
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void catalogsMatchTheEnglishOne() {
+        // A catalog may lack a string (it shows in English meanwhile), but what
+        // it has translates something in en.json, with the same placeholders,
+        // and a counted string has every form its language uses.
+        const QString folder = QFileInfo(QFINDTESTDATA("../src/i18n/en.json")).absolutePath();
+        const QJsonObject english = readCatalog(folder + "/en.json");
+        QStringList problems;
+        for (const QFileInfo &file : QDir(folder).entryInfoList({"*.json"}, QDir::Files)) {
+            const QString code = file.completeBaseName();
+            const QJsonObject catalog = readCatalog(file.filePath());
+            if (catalog.isEmpty())
+                problems << code + ": not a JSON object, or empty";
+            // Some languages reach a form only at a million ("many" in French).
+            QSet<QString> categories{"other", Translator::pluralCategory(code, 1000000)};
+            for (long long n = 0; n <= 1000; ++n)
+                categories << Translator::pluralCategory(code, n);
+            for (auto it = catalog.begin(); it != catalog.end(); ++it) {
+                const QString where = code + ": " + it.key() + ": ";
+                const QJsonValue source = english.value(it.key());
+                if (source.isUndefined()) {
+                    problems << where + "not in en.json";
+                } else if (source.isString()) {
+                    if (!it.value().isString() || it.value().toString().isEmpty())
+                        problems << where + "needs a translation";
+                    else if (placeholders(it.value().toString()) != placeholders(it.key()))
+                        problems << where + "has other placeholders than the English";
+                } else {
+                    const QJsonObject forms = it.value().toObject();
+                    const QStringList wanted = placeholders(source.toObject().value("other").toString());
+                    for (const QString &category : categories)
+                        if (forms.value(category).toString().isEmpty())
+                            problems << where + "needs its " + category + " form";
+                    // A form other than "other" may say its number in words.
+                    for (auto form = forms.begin(); form != forms.end(); ++form) {
+                        const QStringList has = placeholders(form.value().toString());
+                        QStringList needed = wanted;
+                        if (form.key() != "other")
+                            needed.removeIf([&](const QString &p) { return p.endsWith('n') && !has.contains(p); });
+                        if (has != needed)
+                            problems << where + form.key() + " has other placeholders than the English";
+                    }
+                }
+            }
+        }
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void windowLoadsAndAnswersTheKeyboard() {
+        // A temp language and theme, so the test never depends on the desktop's.
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        Backend backend;
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTest::keyClick(window, Qt::Key_4);
+        auto *button = item(window->contentItem(), "+");
+        QVERIFY(button);
+        QTest::mouseClick(window, Qt::LeftButton, {}, button->mapToScene(button->boundingRect().center()).toPoint());
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        auto clickKey = [&](QString name) {
+            auto *key = item(window->contentItem(), name);
+            QVERIFY2(key, qPrintable(name));
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              key->mapToScene(key->boundingRect().center()).toPoint());
+        };
+        auto sequence = [&](QString keys, QString expected) {
+            backend.press("clear");
+            for (const auto &key : keys.split(' ')) {
+                clickKey(key);
+                QVERIFY2(backend.error().isEmpty(), qPrintable(keys));
+            }
+            QCOMPARE(backend.rows().value(backend.rows().size() - 1), expected);
+            QCOMPARE(window->property("shift").toString(), QString());
+        };
+        sequence("1 left sin", "90");
+        sequence("1 left cos", "0");
+        sequence("1 left tan", "45");
+        sequence("4 left sqrt", "16");
+        sequence("2 left ^", "100");
+        sequence("0 left inv", "1");
+        sequence("left sign", "3.1415926535897932385");
+        sequence("1 space 2 space 3 left swap", "1");
+        sequence("1 left back", "");
+        sequence("8 space 3 right sqrt", "2");
+        sequence("1 0 right ^", "1");
+        sequence("1 right inv", "0");
+        sequence("right sign", "2.7182818284590452354");
+        sequence("1 2 right e", "1");
+        sequence("1 right enter cos", "1.5430806348152437785");
+        sequence("0 right enter left tan", "0");
+        sequence("left enter 1 sin", "0.84147098480789650665");
+        QVERIFY(!backend.degrees());
+        clickKey("left");
+        clickKey("enter");
+        QVERIFY(backend.degrees());
+        sequence("left right sign", "2.7182818284590452354");
+        sequence("left left 4 sqrt", "2");
+        QTest::keyClick(window, Qt::Key_Left);
+        QTest::keyClick(window, Qt::Key_R);
+        QCOMPARE(backend.rows().last(), QString("4"));
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(window->property("shift").toString(), QString());
+        clickKey("second");
+        QTRY_VERIFY(item(window->contentItem(), "store"));
+        QTRY_VERIFY(item(window->contentItem(), "store")->width() > 0);
+        clickKey("store");
+        QTRY_VERIFY(item(window->contentItem(), "A"));
+        QTRY_VERIFY(item(window->contentItem(), "A")->width() > 0);
+        clickKey("A");
+        QCOMPARE(backend.memory().first(), QString("4"));
+
+        auto *stack = item(window->contentItem(), "stack");
+        QVERIFY(stack);
+        QCOMPARE(window->size(), QSize(320, 530));
+        const int levels = stack->property("levels").toInt();
+        QVERIFY(levels >= 6);
+        const QSizeF keySize = button->size();
+        window->resize(800, 850);
+        QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
+        QVERIFY(button->height() <= keySize.height() + 1);
+        QVERIFY(button->width() <= 100);
+        window->resize(320, 530);
+
+        auto *help = window->findChild<QObject *>("help");
+        QTest::keyClick(window, '?');
+        QTRY_VERIFY(help->property("opened").toBool());
+        // A Material popup animates out: `opened` drops at once, `visible` after.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!help->property("visible").toBool());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+};
+
+QTEST_MAIN(RpnCalcTests)
+#include "rpncalc_tests.moc"

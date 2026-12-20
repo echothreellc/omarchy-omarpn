@@ -1,0 +1,9 @@
+/build/
+/build-*/
+/cmake-build-*/
+*.gcda
+*.gcno
+*.gcov
+
+# Alternate local Git directory when .git is unavailable.
+/.rpncalc-git/

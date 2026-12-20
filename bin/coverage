@@ -1,0 +1,20 @@
+#!/bin/bash
+# Build separately so instrumented objects never enter the installed binary.
+set -euo pipefail
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+cmake -S . -B build/coverage -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS=--coverage
+cmake --build build/coverage -j"$(nproc)"
+cd build/coverage
+find CMakeFiles -name '*.gcda' -delete
+status=0
+ctest --output-on-failure --no-tests=error || status=$?
+gcov -b CMakeFiles/rpncalc_core.dir/src/*.gcno >coverage.txt
+grep -A4 '/src/.*\.cpp' coverage.txt
+for unit in backend decimal; do
+    if ! grep -A1 "/src/$unit.cpp'" coverage.txt | grep -q 'Lines executed:100.00%'; then
+        echo "Incomplete line coverage for $unit.cpp" >&2
+        status=1
+    fi
+done
+exit "$status"

@@ -1,0 +1,21 @@
+{
+  "Need more values": "Mangler værdier",
+  "Invalid number": "Ugyldigt tal",
+  "Stack full": "Stakken er fuld",
+  "Math error": "Regnefejl",
+  "Copy": "Kopiér",
+  "Paste": "Indsæt",
+  "Choose memory A–F": "Vælg hukommelse A–F",
+  "Entry": "Indtastning",
+  "Shortcuts": "Genveje",
+  "Example → 7": "Eksempel → 7",
+  "Push or duplicate": "Tilføj eller duplikér",
+  "Number, exponent, sign": "Tal, eksponent, fortegn",
+  "Arithmetic": "Regning",
+  "Swap / π / square root": "Byt / π / kvadratrod",
+  "Erase / drop": "Slet / fjern",
+  "Clear stack": "Ryd stakken",
+  "Undo / redo": "Fortryd / gentag",
+  "Copy / paste": "Kopiér / indsæt",
+  "Help / close / quit": "Hjælp / luk / afslut"
+}

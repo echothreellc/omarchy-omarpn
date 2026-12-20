@@ -1,0 +1,21 @@
+{
+  "Need more values": "Need more values",
+  "Invalid number": "Invalid number",
+  "Stack full": "Stack full",
+  "Math error": "Math error",
+  "Copy": "Copy",
+  "Paste": "Paste",
+  "Choose memory A–F": "Choose memory A–F",
+  "Entry": "Entry",
+  "Shortcuts": "Shortcuts",
+  "Example → 7": "Example → 7",
+  "Push or duplicate": "Push or duplicate",
+  "Number, exponent, sign": "Number, exponent, sign",
+  "Arithmetic": "Arithmetic",
+  "Swap / π / square root": "Swap / π / square root",
+  "Erase / drop": "Erase / drop",
+  "Clear stack": "Clear stack",
+  "Undo / redo": "Undo / redo",
+  "Copy / paste": "Copy / paste",
+  "Help / close / quit": "Help / close / quit"
+}
