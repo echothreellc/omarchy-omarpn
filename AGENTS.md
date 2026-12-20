@@ -56,3 +56,8 @@ reveal more stack levels. Check shifted legends in both light and dark themes.
 The Hyprland event tests bind temporary Unix sockets. If the environment blocks
 those calls, report the affected tests separately and leave the assertions intact.
 Offscreen tests cannot confirm placement on a live compositor.
+
+## Releases
+
+Update [ROADMAP.md](ROADMAP.md) with every release before tagging. Move completed
+items under the new version, link its GitHub release, and keep unfinished work open.

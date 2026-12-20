@@ -250,6 +250,8 @@ The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`,
 
 ### Packaging and releases
 
+Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release.
+
 On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.3.0` with the version in `CMakeLists.txt`.
 
 ```sh
