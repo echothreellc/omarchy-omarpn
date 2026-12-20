@@ -9,28 +9,38 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test)
+option(RPNCALC_BUILD_GUI "Build the Omarchy desktop application" ON)
+find_package(Qt6 REQUIRED COMPONENTS Core)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr>=4.2)
 
-# Everything but main.cpp, shared by the app and the tests, so each source
-# compiles once and a new file in src/ needs no line here.
-file(GLOB rpncalc_sources CONFIGURE_DEPENDS src/*.cpp src/*.h)
-list(REMOVE_ITEM rpncalc_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
-add_library(rpncalc_core STATIC ${rpncalc_sources})
+add_library(rpncalc_core STATIC src/backend.cpp src/decimal.cpp src/keypad.cpp)
 target_include_directories(rpncalc_core PUBLIC src)
-target_link_libraries(rpncalc_core PUBLIC PkgConfig::MPFR
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
+target_link_libraries(rpncalc_core PUBLIC Qt6::Core PRIVATE PkgConfig::MPFR)
 target_compile_options(rpncalc_core PUBLIC -Wall -Wextra)
 
+add_executable(rpncalc-cli src/cli.cpp)
+target_link_libraries(rpncalc-cli PRIVATE rpncalc_core)
+enable_testing()
+add_test(NAME headless COMMAND rpncalc-cli 3 enter 4 + left sqrt)
+set_tests_properties(headless PROPERTIES PASS_REGULAR_EXPRESSION [=["rows":\["49"\]]=])
+
+if(NOT RPNCALC_BUILD_GUI)
+  return()
+endif()
+
+find_package(Qt6 REQUIRED COMPONENTS Gui Network Qml Quick QuickControls2 DBus Test)
+add_library(rpncalc_desktop STATIC src/calculatorview.cpp src/theme.cpp src/translator.cpp src/floating.cpp)
+target_link_libraries(rpncalc_desktop PUBLIC rpncalc_core
+  Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
+
 add_executable(rpncalc src/main.cpp src/resources.qrc)
-target_link_libraries(rpncalc PRIVATE rpncalc_core)
+target_link_libraries(rpncalc PRIVATE rpncalc_desktop)
 target_compile_definitions(rpncalc PRIVATE RPNCALC_VERSION="${PROJECT_VERSION}")
 
 # The tests load the real Main.qml, so they carry the resources too.
-enable_testing()
 add_executable(rpncalc_tests tests/rpncalc_tests.cpp src/resources.qrc)
-target_link_libraries(rpncalc_tests PRIVATE rpncalc_core Qt6::Test)
+target_link_libraries(rpncalc_tests PRIVATE rpncalc_desktop Qt6::Test)
 add_test(NAME rpncalc_tests COMMAND rpncalc_tests)
 set_tests_properties(rpncalc_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 

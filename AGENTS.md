@@ -7,11 +7,13 @@ RPN Calc is a compact, keyboard-friendly scientific RPN calculator for Omarchy. 
 
 - `src/decimal.cpp` handles MPFR calculations and decimal formatting. Keep arithmetic
   out of QML. Preserve at least 512 bits of working precision and 64 significant
-  decimal digits in stored results. Display precision (1–20 significant digits in Standard mode) affects presentation only.
+  decimal digits in stored results. Display precision (1–20 significant digits in Automatic mode) affects presentation only.
 - `src/backend.cpp` owns number entry, stack operations, memory, history, and session
   serialization. Keep earlier saved sessions readable when changing the format.
-- `src/Main.qml` owns layout, shortcuts, and shift modes. Route clicks and keyboard
-  input through the same action mapping. Keep the lavender left and cyan right
+- `src/keypad.cpp` owns shift modes, key interpretation, and display snapshots.
+  Keep the engine independent of Qt GUI and desktop services.
+- `src/Main.qml` owns layout and shortcuts. Route clicks and keyboard input
+  through `src/calculatorview.cpp` using the same physical key IDs. Keep the lavender left and cyan right
   legends visible and update the README when mappings change.
 - `src/theme.cpp`, `src/translator.cpp`, and `src/floating.cpp` handle desktop integration.
   Scope floating requests to this process at startup. Respect later manual tiling.
@@ -38,7 +40,7 @@ Run commands from the repository root. Keep generated files under `build/`.
 | --- | --- |
 | `bin/build` | Build the release executable at `build/rpncalc` |
 | `bin/test` | Rebuild and run the Qt suite offscreen |
-| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp` and `decimal.cpp` |
+| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/rpncalc` | Preview a calculation offscreen without loading the saved session |
 

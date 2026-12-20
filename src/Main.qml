@@ -39,10 +39,11 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     // qmllint enable missing-property
 
-    property string shift: ""
-    property bool second: false
-    property bool hyperbolic: false
-    readonly property var prefs: backend.options
+    readonly property var screenData: calculator.display
+    readonly property string shift: screenData.shift
+    readonly property bool second: screenData.second
+    readonly property bool hyperbolic: screenData.hyperbolic
+    readonly property var prefs: screenData.options
     readonly property bool light: theme.light
     readonly property color panel: theme.background
     readonly property color ink: theme.foreground
@@ -52,16 +53,9 @@ ApplicationWindow {
     readonly property real keyRadius: scaled(5)
     readonly property color lavender: win.light ? "#6344a5" : "#c2adff"
     readonly property color cyan: win.light ? "#006c75" : "#67e4e9"
-    readonly property var leftKeys: ({
-        sin:"asin", cos:"acos", tan:"atan", sqrt:"square", "^":"ten", inv:"exp",
-        enter:"angle", sign:"pi", swap:"roll", back:"clear"
-    })
-    readonly property var rightKeys: ({
-        sqrt:"root", "^":"log", inv:"ln", enter:"hyp", sign:"euler", e:"undo"
-    })
     readonly property var labels: ({
-        "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":backend.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
-        "back":"⌫", "angle":backend.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
+        "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
+        "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "^":"yˣ", "fact":"x!",
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
@@ -70,41 +64,9 @@ ApplicationWindow {
     function label(k: string): string {
         return labels[k] || k.toUpperCase()
     }
-    function mapped(k: string, side: string): string {
-        const map = side === "left" ? leftKeys : rightKeys
-        let action = side ? (map[k] || k) : k
-        if (hyperbolic && /^(a?sin|a?cos|a?tan)$/.test(action)) action += "h"
-        return action
-    }
-    function resetModes() {
-        shift = ""
-        second = false
-        hyperbolic = false
-    }
-    function run(k: string) {
-        if (k === "menu") { resetModes(); settings.open(); return }
-        if (k === "cancel") { resetModes(); return }
-        if (k === "second") {
-            const next = !second
-            resetModes()
-            second = next
-            return
-        }
-        if (k === "left" || k === "right") {
-            second = false
-            shift = shift === k ? "" : k
-            return
-        }
-        let action = mapped(k, shift)
-        if (action === "hyp") {
-            shift = ""
-            hyperbolic = !hyperbolic
-            return
-        }
-        if (shift === "left" && /^[A-F]$/.test(action)) action = "sto" + action
-        resetModes()
-        backend.press(action)
-        stack.positionViewAtBeginning()
+    function run(key: string) {
+        if (calculator.press(key)) stack.positionViewAtBeginning()
+        if (key === "menu") settings.open()
     }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible; onActivated: help.visible ? help.close() : help.open() }
@@ -146,13 +108,13 @@ ApplicationWindow {
                 id: key
                 required property int index
                 readonly property string modelData: row.commands[index]
-                objectName: modelData
+                objectName: row.topRow && win.second ? command : modelData
                 readonly property bool arrow: modelData === "left" || modelData === "right"
                 readonly property color tint: modelData === "left" ? win.lavender : win.cyan
                 readonly property bool selected: arrow && win.shift === modelData
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
-                readonly property string command: win.mapped(modelData, win.shift)
-                readonly property bool shifted: command !== modelData
+                readonly property string command: win.screenData.commands[modelData] ?? modelData
+                readonly property bool shifted: !row.topRow && command !== modelData
                 readonly property bool op: ["+","-","*","/"].includes(modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -161,7 +123,7 @@ ApplicationWindow {
                 Layout.minimumHeight: 0
                 focusPolicy: Qt.NoFocus
                 topPadding: row.legends ? win.scaled(15) : 0
-                text: win.label(command)
+                text: win.label(row.registers ? modelData : command)
                 Row {
                     visible: row.legends
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -171,8 +133,8 @@ ApplicationWindow {
                         delegate: Label {
                             required property string modelData
                             readonly property bool leftSide: modelData === "left"
-                            visible: !!(leftSide ? win.leftKeys : win.rightKeys)[key.modelData]
-                            text: win.label(win.mapped(key.modelData, modelData))
+                            visible: text.length > 0
+                            text: win.label(win.screenData[modelData][key.modelData] ?? "")
                             color: leftSide ? win.lavender : win.cyan
                             font.pixelSize: win.scaled(10)
                             font.bold: true
@@ -254,11 +216,11 @@ ApplicationWindow {
                 }
             }
             Label {
-                text: backend.rows.length - (backend.editing ? 1 : 0)
+                text: win.screenData.depth
                 font.bold: true
             }
             Label {
-                text: (backend.degrees ? "DEG" : "RAD") + (win.second ? "  2nd" : "") + (win.hyperbolic ? "  HYP" : "")
+                text: (win.screenData.degrees ? "DEG" : "RAD") + (win.second ? "  2nd" : "") + (win.hyperbolic ? "  HYP" : "")
                 leftPadding: win.scaled(6)
                 font.pixelSize: win.scaled(11)
                 font.bold: true
@@ -273,7 +235,7 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : backend.error || (win.shift === "left" ? qsTr("Store A–F") : backend.editing ? qsTr("Entry") : "")
+                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? qsTr("Store A–F") : win.screenData.editing ? qsTr("Entry") : "")
             }
         }
         Rectangle {
@@ -292,7 +254,7 @@ ApplicationWindow {
                     readonly property bool horizontal: Math.abs(translation.x) > 1.5 * Math.abs(translation.y)
                     readonly property bool ready: horizontal && Math.abs(translation.x) >= 32
                     readonly property bool undoing: translation.x > 0
-                    readonly property bool available: undoing ? backend.canUndo : backend.canRedo
+                    readonly property bool available: undoing ? win.screenData.canUndo : win.screenData.canRedo
                     readonly property string hint: undoing
                         ? (available ? qsTr("Undo →") : qsTr("Nothing to undo"))
                         : (available ? qsTr("← Redo") : qsTr("Nothing to redo"))
@@ -312,7 +274,7 @@ ApplicationWindow {
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
                 readonly property int levels: Math.max(1, Math.floor(height / (18.5 * win.uiScale)))
-                model: Math.max(levels, backend.rows.length)
+                model: Math.max(levels, win.screenData.rows.length)
 
                 component StackText: Label {
                     Layout.fillHeight: true
@@ -328,7 +290,7 @@ ApplicationWindow {
                 delegate: Rectangle {
                     id: level
                     required property int index
-                    readonly property bool entering: backend.editing && index === 0
+                    readonly property bool entering: win.screenData.editing && index === 0
                     width: stack.width
                     height: stack.height / stack.levels
                     radius: win.scaled(3)
@@ -339,7 +301,7 @@ ApplicationWindow {
                         anchors.leftMargin: win.scaled(4)
                         anchors.rightMargin: win.scaled(4)
                         StackText {
-                            text: level.entering ? "›" : level.index + (backend.editing ? 0 : 1)
+                            text: level.entering ? "›" : level.index + (win.screenData.editing ? 0 : 1)
                             Layout.preferredWidth: win.scaled(24)
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: win.scaled(level.entering ? 16 : 12)
@@ -356,14 +318,14 @@ ApplicationWindow {
                             horizontalAlignment: Text.AlignRight
                             font.bold: level.index === 0
                             color: level.index || win.light ? win.ink : win.accent
-                            text: (backend.rows[backend.rows.length-1-level.index] ?? (level.index ? "" : "0"))
+                            text: (win.screenData.rows[win.screenData.rows.length-1-level.index] ?? (level.index ? "" : "0"))
                                   + (level.entering ? "_" : "")
                         }
                     }
                 }
             }
         }
-        PadRow { keys: win.second ? "copy paste mod fact logx random" : "A B C D E F"; topRow: true; registers: !win.second }
+        PadRow { keys: "A B C D E F"; topRow: true; registers: !win.second }
         PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true }
         PadRow { keys: "enter sign e swap back"; legends: true }
         PadRow { keys: "second 7 8 9 /"; large: true }
@@ -397,9 +359,7 @@ ApplicationWindow {
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
             if (["tips","about"].includes(name)) { page = name; return }
-            const value = win.prefs[name]
-            const choices = name === "notation" ? formats : name === "separator" ? separators : null
-            backend.configure(name, choices ? (value + 1) % choices.length : !value)
+            win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
         contentItem: ColumnLayout {
@@ -443,7 +403,7 @@ ApplicationWindow {
                                                      : option.modelData[2] > option.modelData[3])
                         Layout.fillHeight: true
                         Layout.preferredWidth: win.scaled(32)
-                        onClicked: backend.configure(option.modelData[0], option.modelData[2] + step)
+                        onClicked: win.run(objectName)
                         contentItem: Label {
                             text: stepKey.step > 0 ? "+" : "−"
                             color: win.accent

@@ -178,9 +178,48 @@ The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer,
 | `bin/coverage` | Check line coverage with GCC and gcov |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp` and `src/decimal.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/richharms/omarchy-rpncalc/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
+
+### Building another frontend
+
+The desktop app and the command-line example share `rpncalc_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
+
+To build and test just the engine and command-line client, run these commands from the repository root.
+
+```sh
+cmake -S . -B build/headless -DRPNCALC_BUILD_GUI=OFF
+cmake --build build/headless
+ctest --test-dir build/headless --output-on-failure
+./build/headless/rpncalc-cli 3 enter 4 + left sqrt
+```
+
+This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With no arguments, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/rpncalc-cli` finishes with 2.5.
+
+For a C++ client, link `rpncalc_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
+
+```cpp
+Backend calc;
+calc.press("8");
+calc.press("enter");
+calc.press("2");
+calc.press("/");
+const auto screen = calc.display();
+const auto rows = screen.value("rows").toStringList();  // ["4"]
+```
+
+Read `display()` initially and after each `changed()` signal. The returned map is a snapshot. Send physical key IDs to `press()` even when a shifted legend is showing. For example, `left` followed by `sqrt` squares x. The engine handles the shift and resets it after the operation.
+
+| Display field | Meaning |
+| --- | --- |
+| `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
+| `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
+| `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
+| `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
+| `error`, `canUndo`, `canRedo` | Status message and history availability. |
+
+The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
 ### Packaging and releases
 

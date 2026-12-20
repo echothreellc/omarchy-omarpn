@@ -5,18 +5,19 @@
 
 class Backend : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QVariantMap options READ options NOTIFY changed)
-    Q_PROPERTY(QStringList rows READ rows NOTIFY changed)
-    Q_PROPERTY(QStringList memory READ memory NOTIFY changed)
-    Q_PROPERTY(QString error READ error NOTIFY changed)
-    Q_PROPERTY(bool decimalComma READ decimalComma NOTIFY changed)
-    Q_PROPERTY(bool degrees READ degrees NOTIFY changed)
-    Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
-    Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
-    Q_PROPERTY(bool editing READ editing NOTIFY changed)
 public:
+    // A frontend sends physical key IDs and renders display() after changed().
+    // Paste supplies text as payload. Only copy can return nonempty copyText.
+    struct KeyResult {
+        bool stackAction = false;
+        QString copyText;
+    };
+    KeyResult press(const QString &key, const QString &payload = {});
+    QVariantMap display() const;
+
+    // Host configuration, inspection and session persistence.
     QVariantMap options() const { return preferences; }
-    Q_INVOKABLE void configure(const QString &name, const QVariant &value);
+    void configure(const QString &name, const QVariant &value);
     QStringList rows() const;
     QStringList memory() const;
     QString error() const { return message; }
@@ -25,7 +26,6 @@ public:
     bool canUndo() const { return !undo.isEmpty(); }
     bool canRedo() const { return !redo.isEmpty(); }
     bool editing() const { return !state.input.isEmpty(); }
-    Q_INVOKABLE void press(QString key);
     QByteArray save() const;
     void restore(const QByteArray &data);
 signals:
@@ -46,5 +46,11 @@ private:
     QList<HistoryStep> undo, redo;
     quint64 nextGroup = 0;
     QString message;
-    QString apply(QString key);
+    QString shift;
+    bool second = false;
+    bool hyperbolic = false;
+    QString actionFor(const QString &key) const;
+    void resetModes();
+    QString execute(const QString &key, const QString &payload);
+    QString apply(const QString &key, const QString &payload);
 };

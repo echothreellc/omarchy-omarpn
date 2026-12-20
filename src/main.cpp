@@ -12,6 +12,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "calculatorview.h"
 #include "floating.h"
 #include "theme.h"
 #include "translator.h"
@@ -58,11 +59,12 @@ int main(int argc, char *argv[]) {
         });
     }
 
+    CalculatorView calculator(backend);
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
-    engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("calculator", &calculator);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

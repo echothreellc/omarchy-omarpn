@@ -1,7 +1,5 @@
 #include "backend.h"
 #include <QIODevice>
-#include <QClipboard>
-#include <QGuiApplication>
 #include <QDataStream>
 #include "decimal.h"
 #include <QRegularExpression>
@@ -81,6 +79,7 @@ void Backend::restore(const QByteArray &data) {
             if (value.isEmpty()) return;
         }
     }
+    resetModes();
     state = s;
     message.clear();
     undo.clear();
@@ -88,7 +87,8 @@ void Backend::restore(const QByteArray &data) {
     emit changed();
 }
 
-void Backend::press(QString key) {
+QString Backend::execute(const QString &key, const QString &payload) {
+    QString copied;
     message.clear();
     const bool grouped = key == "undoEntry" || key == "redoEntry";
     if (grouped || key == "undo" || key == "redo") {
@@ -104,12 +104,12 @@ void Backend::press(QString key) {
             } while (grouped && !from.isEmpty() && from.last().group == group);
         }
     } else if (key == "copy") {
-        if (editing()) QGuiApplication::clipboard()->setText(state.input.trimmed().section(' ', -1));
-        else if (!state.stack.isEmpty()) QGuiApplication::clipboard()->setText(state.stack.last());
+        if (editing()) copied = state.input.trimmed().section(' ', -1);
+        else if (!state.stack.isEmpty()) copied = state.stack.last();
     } else {
         // Commit an entry and its operation together, including on undo.
         State before = state;
-        message = apply(key);
+        message = apply(key, payload);
         if (!message.isEmpty()) {
             state = before;
         } else if (state.input != before.input || state.stack != before.stack ||
@@ -125,6 +125,7 @@ void Backend::press(QString key) {
         }
     }
     emit changed();
+    return copied;
 }
 
 static QString mathMessage(Decimal::Error error) {
@@ -149,7 +150,7 @@ static QString mathMessage(Decimal::Error error) {
     }
 }
 
-QString Backend::apply(QString key) {
+QString Backend::apply(const QString &key, const QString &payload) {
     auto &s = state.stack;
     auto &input = state.input;
     const QString missing = tr("Need more values");
@@ -228,7 +229,7 @@ QString Backend::apply(QString key) {
             const int n = QRandomGenerator::global()->bounded(1000000000);
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
-            const auto parsed = Decimal::parse(QGuiApplication::clipboard()->text().trimmed());
+            const auto parsed = Decimal::parse(payload.trimmed());
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
             s.append(parsed.value);
         } else {

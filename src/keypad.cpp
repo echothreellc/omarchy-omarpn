@@ -1,0 +1,93 @@
+#include "backend.h"
+
+namespace {
+const QVariantMap leftKeys{{"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
+                           {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"},
+                           {"swap","roll"}, {"back","clear"}};
+const QVariantMap rightKeys{{"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
+                            {"sign","euler"}, {"e","undo"}};
+const QVariantMap secondKeys{{"A","copy"}, {"B","paste"}, {"C","mod"},
+                             {"D","fact"}, {"E","logx"}, {"F","random"}};
+
+QString trig(QString action, bool hyperbolic) {
+    if (hyperbolic && (action == "sin" || action == "cos" || action == "tan" ||
+                       action == "asin" || action == "acos" || action == "atan"))
+        action += 'h';
+    return action;
+}
+}
+
+QString Backend::actionFor(const QString &key) const {
+    if (second && secondKeys.contains(key)) return secondKeys.value(key).toString();
+    if (shift == "left" && secondKeys.contains(key)) return "sto" + key;
+    if (shift == "left") return trig(leftKeys.value(key, key).toString(), hyperbolic);
+    if (shift == "right") return trig(rightKeys.value(key, key).toString(), hyperbolic);
+    return trig(key, hyperbolic);
+}
+
+QVariantMap Backend::display() const {
+    QVariantMap commands, left = leftKeys;
+    // Include only keys whose action can differ from their physical identity.
+    for (const auto &layer : {leftKeys, rightKeys, secondKeys}) {
+        for (auto it = layer.cbegin(); it != layer.cend(); ++it)
+            commands.insert(it.key(), actionFor(it.key()));
+    }
+    for (auto it = left.begin(); it != left.end(); ++it)
+        it.value() = trig(it.value().toString(), hyperbolic);
+
+    QVariantMap snapshot;
+    snapshot.insert("rows", rows());
+    snapshot.insert("depth", state.stack.size());
+    snapshot.insert("editing", editing());
+    snapshot.insert("error", message);
+    snapshot.insert("degrees", degrees());
+    snapshot.insert("decimalComma", decimalComma());
+    snapshot.insert("canUndo", canUndo());
+    snapshot.insert("canRedo", canRedo());
+    snapshot.insert("options", preferences);
+    snapshot.insert("shift", shift);
+    snapshot.insert("second", second);
+    snapshot.insert("hyperbolic", hyperbolic);
+    snapshot.insert("commands", commands);
+    snapshot.insert("left", left);
+    snapshot.insert("right", rightKeys);
+    return snapshot;
+}
+
+void Backend::resetModes() {
+    shift.clear();
+    second = hyperbolic = false;
+}
+
+Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
+    if (key == "group" || key == "notation" || key == "separator") {
+        const int count = key == "notation" ? 4 : key == "separator" ? 3 : 2;
+        configure(key, (preferences.value(key).toInt() + 1) % count);
+        return {};
+    }
+    if (key == "places-plus" || key == "places-minus" ||
+        key == "significant-plus" || key == "significant-minus") {
+        const QString name = key.section('-', 0, 0);
+        configure(name, preferences.value(name).toInt() + (key.endsWith("plus") ? 1 : -1));
+        return {};
+    }
+
+    const auto action = actionFor(key);
+    if (key == "left" || key == "right") {
+        second = false;
+        shift = shift == key ? QString() : key;
+    } else if (key == "second") {
+        const bool enable = !second;
+        resetModes();
+        second = enable;
+    } else if (action == "hyp") {
+        shift.clear();
+        hyperbolic = !hyperbolic;
+    } else {
+        resetModes();
+        if (key != "cancel" && key != "menu")
+            return {true, execute(action, payload)};
+    }
+    emit changed();
+    return {};
+}

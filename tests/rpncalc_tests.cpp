@@ -15,6 +15,7 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "calculatorview.h"
 #include "floating.h"
 #include "theme.h"
 #include "translator.h"
@@ -243,8 +244,7 @@ private slots:
         b.configure("significant", 0);
         QCOMPARE(b.rows(), QStringList{"3"});
         QCOMPARE(b.save(), original);
-        b.press("copy");
-        QVERIFY(QGuiApplication::clipboard()->text().startsWith("3.14159265358979323846"));
+        QVERIFY(b.press("copy").copyText.startsWith("3.14159265358979323846"));
         b.press("A");
         b.press("-");
         QCOMPARE(b.rows(), QStringList{"0"});
@@ -255,8 +255,7 @@ private slots:
         b.configure("significant", 3);
         auto check = [&](QString input, QString expected) {
             b.press("clear");
-            QGuiApplication::clipboard()->setText(input);
-            b.press("paste");
+            b.press("paste", input);
             QCOMPARE(b.rows(), QStringList{expected});
         };
         check("-1.005", "-1.01");
@@ -293,8 +292,7 @@ private slots:
         QTRY_VERIFY(!changed.isEmpty());
         QCOMPARE(b.rows(), QStringList({"1,5", "2,3"}));
         QCOMPARE(b.memory().first(), QString("1,5"));
-        b.press("copy");
-        QCOMPARE(QGuiApplication::clipboard()->text(), QString("2.3"));
+        QCOMPARE(b.press("copy").copyText, QString("2.3"));
         b.configure("separator", 2);
         QCOMPARE(b.rows().last(), QString("2.3"));
         b.configure("separator", 0);
@@ -306,11 +304,9 @@ private slots:
         Backend b;
         auto check = [&](QString value, QString expected) {
             b.press("clear");
-            QGuiApplication::clipboard()->setText(value);
-            b.press("paste");
+            b.press("paste", value);
             QCOMPARE(b.rows(), QStringList{expected});
-            b.press("copy");
-            QCOMPARE(QGuiApplication::clipboard()->text(), value);
+            QCOMPARE(b.press("copy").copyText, value);
         };
         b.configure("group", true);
         check("-1234567.125", "-1,234,567.125");
@@ -547,12 +543,12 @@ private slots:
 
     void precisionSurvivesClipboardAndSession() {
         Backend b;
-        b.press("copy");
+        QVERIFY(b.press("copy").copyText.isEmpty());
         b.press("pi");
-        b.press("copy");
-        QCOMPARE(QGuiApplication::clipboard()->text(),
+        const auto copied = b.press("copy").copyText;
+        QCOMPARE(copied,
                  QString("3.141592653589793238462643383279502884197169399375105820974944592"));
-        b.press("paste");
+        b.press("paste", copied);
         b.press("-");
         QCOMPARE(b.rows(), QStringList{"0"});
         b.press("clear");
@@ -563,21 +559,18 @@ private slots:
         copy.restore(b.save());
         for (auto letter : QString("ABCDEF")) {
             copy.press(letter);
-            copy.press("copy");
-            QCOMPARE(QGuiApplication::clipboard()->text(),
+            QCOMPARE(copy.press("copy").copyText,
                      QString("1.414213562373095048801688724209698078569671875376948073176679738"));
             copy.press("drop");
         }
         copy.press("square");
         QCOMPARE(copy.rows(), QStringList{"2"});
         for (auto bad : {"NaN","inf","0x1","1e","1e10001","1e-10001","1 2","1,200","1+2",""}) {
-            QGuiApplication::clipboard()->setText(bad);
-            copy.press("paste");
+            copy.press("paste", bad);
             QVERIFY(!copy.error().isEmpty());
             QCOMPARE(copy.rows(), QStringList{"2"});
         }
-        QGuiApplication::clipboard()->setText(" -.125E+2 ");
-        copy.press("paste");
+        copy.press("paste", " -.125E+2 ");
         QCOMPARE(copy.rows().last(), QString("-12.5"));
     }
 
@@ -605,9 +598,9 @@ private slots:
 
     void entryAndHistoryLimits() {
         Backend b;
-        for (auto key : {"undo","redo","back",".",".","5","e","e",".","sign","sign","2","copy"})
+        for (auto key : {"undo","redo","back",".",".","5","e","e",".","sign","sign","2"})
             b.press(key);
-        QCOMPARE(QGuiApplication::clipboard()->text(), QString("0.5e2"));
+        QCOMPARE(b.press("copy").copyText, QString("0.5e2"));
         b.press("enter");
         QCOMPARE(b.rows(), QStringList{"50"});
         b.press("back");
@@ -916,6 +909,54 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
+    void frontendContract() {
+        Backend a, b;
+        const auto initial = a.display();
+        QSignalSpy updates(&a, &Backend::changed);
+        QVERIFY(!a.press("left").stackAction);
+        QCOMPARE(updates.size(), 1);
+        const auto shifted = a.display();
+        QCOMPARE(shifted["commands"].toMap()["A"].toString(), QString("stoA"));
+        QCOMPARE(shifted["commands"].toMap()["sqrt"].toString(), QString("square"));
+        QCOMPARE(b.display(), initial);
+        a.press("cancel");
+        QCOMPARE(a.display(), initial);
+
+        for (auto key : {"3", "enter", "4", "+", "left", "sqrt", "left", "A"}) a.press(key);
+        const auto snapshot = a.display();
+        QCOMPARE(snapshot["rows"].toStringList(), QStringList{"49"});
+        QCOMPARE(snapshot["depth"].toInt(), 1);
+        QVERIFY(!snapshot["editing"].toBool());
+        QVERIFY(snapshot["canUndo"].toBool());
+        a.press("clear");
+        a.press("A");
+        a.press("second");
+        QCOMPARE(a.display()["commands"].toMap()["A"].toString(), QString("copy"));
+        const auto copied = a.press("A").copyText;
+        QCOMPARE(copied, QString("49"));
+        b.press("second");
+        b.press("B", copied);
+        QVERIFY(b.press("sqrt").stackAction);
+        QCOMPARE(b.display()["rows"].toStringList(), QStringList{"7"});
+        QCOMPARE(a.display()["rows"], snapshot["rows"]);
+
+        a.press("0");
+        QVERIFY(a.display()["editing"].toBool());
+        a.press("/");
+        QCOMPARE(a.display()["error"].toString(), QString("Division by zero"));
+        a.press("undo");
+        QVERIFY(a.display()["canRedo"].toBool());
+        QVERIFY(a.display()["error"].toString().isEmpty());
+        a.press("right");
+        a.press("enter");
+        QCOMPARE(a.display()["left"].toMap()["sin"].toString(), QString("asinh"));
+        a.press("menu");
+        QVERIFY(!a.display()["hyperbolic"].toBool());
+        a.press("second");
+        a.press("second");
+        QVERIFY(!a.display()["second"].toBool());
+    }
+
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
@@ -924,6 +965,7 @@ private slots:
         Theme theme(dir.path());
         Backend backend;
 
+        CalculatorView calculator(backend);
         QQmlApplicationEngine engine;
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
@@ -932,7 +974,7 @@ private slots:
         });
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
-        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("calculator", &calculator);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -1022,6 +1064,7 @@ private slots:
         secondary("logx");
         QCOMPARE(backend.rows().last(), QString("2"));
         secondary("copy");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("2"));
         secondary("paste");
         QCOMPARE(backend.rows(), QStringList({"2","2"}));
         secondary("random");
