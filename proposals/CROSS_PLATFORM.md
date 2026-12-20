@@ -1,8 +1,8 @@
-# RPN Calc on macOS, Windows, and iOS
+# OmaRPN on macOS, Windows, and iOS
 
 **Design proposal · Not implemented.** [Roadmap](../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
-**Omarchy is RPN Calc’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
+**Omarchy is OmaRPN’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
 
 Preserve live Omarchy theme and language changes, launcher integration, keyboard and touch controls, and the compact floating window that respects manual tiling. Continue building and testing native Arch packages for x86-64 and ARM64.
 
@@ -40,7 +40,7 @@ These percentages express design expectations. No port has been measured yet.
 ```mermaid
 flowchart TD
     UI["Shared Qt Quick keypad and stack"] <--> View["CalculatorView"]
-    View <--> Core["rpncalc_core · C++ / Qt Core / MPFR / GMP"]
+    View <--> Core["omarpn_core · C++ / Qt Core / MPFR / GMP"]
     CLI["Headless CLI and numerical tests"] --> Core
     UI <--> Host["Platform services"]
     Host --> Linux["Omarchy and Hyprland"]
@@ -56,7 +56,7 @@ The first refactor touches four areas.
 1. **Build configuration.** In [CMakeLists.txt](../CMakeLists.txt), make D-Bus, Linux installation paths, desktop files, and compiler flags conditional. Support toolchain-specific MPFR and GMP discovery alongside the current pkg-config setup. Build the CLI and desktop tests independently of the mobile application.
 2. **Desktop integration.** Isolate [Omarchy theme discovery](../src/theme.cpp) and [Hyprland floating requests](../src/floating.cpp). Other platforms should follow system light and dark appearances and use their own window management. Preserve manual tiling on Omarchy.
 3. **Language and persistence.** Keep the [translation catalogs](../src/i18n/) and adapt [language detection](../src/translator.cpp). Extend the [current exit-time save](../src/main.cpp) to checkpoint when the app enters the background. Verify recovery after suspension and termination.
-4. **Tests.** Split [portable engine tests](../tests/rpncalc_tests.cpp) from Linux integration tests. Run the same reference calculations on each architecture, including cancellation, large integers, angle boundaries, and base conversions. Compare stored values before display rounding.
+4. **Tests.** Split [portable engine tests](../tests/omarpn_tests.cpp) from Linux integration tests. Run the same reference calculations on each architecture, including cancellation, large integers, angle boundaries, and base conversions. Compare stored values before display rounding.
 
 ## Platform plans
 

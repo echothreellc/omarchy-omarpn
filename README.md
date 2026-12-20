@@ -1,15 +1,15 @@
-# RPN Calc
+# OmaRPN
 
-[![Build and test](https://github.com/echothreellc/omarchy-rpncalc/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/echothreellc/omarchy-rpncalc/actions/workflows/test.yml)
+[![Build and test](https://github.com/echothreellc/omarchy-omarpn/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/echothreellc/omarchy-omarpn/actions/workflows/test.yml)
 [![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](DEVELOPMENT.md#building-and-testing)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
+OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/echothreellc/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-rpncalc/issues/new/choose)
+**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 <p align="center">
-  <img src="preview.png" width="320" alt="RPN Calc in Catppuccin with 35 highlighted below π, √2 and ⅓">
+  <img src="preview.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
   <img src="preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
 </p>
 
@@ -20,12 +20,14 @@ A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse
 
 ## Install on Omarchy
 
+The latest release still uses the name **RPN Calc**. To try **OmaRPN**, build from source below. Close RPN Calc before starting OmaRPN for the first time so it can import your latest session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
+
 Choose the **v0.3.0** package matching the output of `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.3.0/rpncalc-0.3.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.3.0/rpncalc-0.3.0-1-aarch64.pkg.tar.zst) |
 
 Save the package to `~/Downloads`, then install it directly with pacman. Leave the file compressed.
 
@@ -33,11 +35,11 @@ Save the package to `~/Downloads`, then install it directly with pacman. Leave t
 sudo pacman -U "$HOME/Downloads/rpncalc-0.3.0-1-$(uname -m).pkg.tar.zst"
 ```
 
-Press **Super+Space** and search for **RPN Calc**. Installation leaves Omacalc and your key bindings unchanged.
+Press **Super+Space** and search for **RPN Calc** (v0.3.0) or **OmaRPN** (source build). Installation leaves Omacalc and your key bindings unchanged.
 
 On Hyprland, the calculator requests a centered 416 × 572 floating window with five visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
 
-To uninstall the Arch package, run `sudo pacman -R rpncalc`.
+To uninstall the v0.3.0 Arch package, run `sudo pacman -R rpncalc`.
 
 <details>
 <summary>Build from source and install for your user account</summary>
@@ -46,12 +48,12 @@ Choose one installation method. A copy in `~/.local/bin` can take precedence ove
 
 ```sh
 sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-svg
-git clone https://github.com/echothreellc/omarchy-rpncalc.git
-cd omarchy-rpncalc
+git clone https://github.com/echothreellc/omarchy-omarpn.git
+cd omarchy-omarpn
 bin/build
 ```
 
-Run `./build/rpncalc` to try it. To install it for your account, run the following from the project directory.
+Run `./build/omarpn` to try it. To install it for your account, run the following from the project directory.
 
 ```sh
 cmake --install build --prefix "$HOME/.local"
@@ -62,7 +64,7 @@ cmake --install build --prefix "$HOME/.local"
 <details>
 <summary>Match the launcher icon to your Omarchy theme</summary>
 
-After installation, run `rpncalc-theme-icon` once as your regular user. It adds RPN Calc to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The helper preserves custom icons and moves the old yellow icon to `~/.local/state/rpncalc/original.svg` if present.
+After installation, run `omarpn-theme-icon` (`rpncalc-theme-icon` for v0.3.0) once as your regular user. It adds OmaRPN to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The OmaRPN helper leaves custom icons and the previous RPN Calc icon in place.
 
 The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
 
@@ -162,7 +164,7 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 
 ## Display and settings
 
-RPN Calc follows the language selected in Omarchy and supports English, Danish, French, German, and Spanish.
+OmaRPN follows the language selected in Omarchy and supports English, Danish, French, German, and Spanish.
 
 Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its values. Use − and + to adjust precision.
 
@@ -174,7 +176,7 @@ Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its va
 
 ## Precision
 
-RPN Calc uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific functions, including roots, logarithms, and trigonometry. The [math engine](src/decimal.cpp) uses round-to-nearest mode.
+OmaRPN uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific functions, including roots, logarithms, and trigonometry. The [math engine](src/decimal.cpp) uses round-to-nearest mode.
 
 | Stage | Precision |
 | --- | --- |

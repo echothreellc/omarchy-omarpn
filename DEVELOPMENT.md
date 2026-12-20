@@ -1,4 +1,4 @@
-# RPN Calc development
+# OmaRPN development
 
 ## Building and testing
 
@@ -6,33 +6,33 @@ The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer,
 
 | Command | Purpose |
 | --- | --- |
-| `bin/build` | Build the release executable at `build/rpncalc` |
+| `bin/build` | Build the release executable at `build/omarpn` |
 | `bin/test` | Rebuild and run the Qt tests offscreen |
 | `bin/coverage` | Check line coverage with GCC and gcov |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
 CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
-See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-rpncalc/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
+See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
 ## Building another frontend
 
 The [design proposals](proposals/README.md) cover [local MCP access](proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](proposals/CROSS_PLATFORM.md).
 
-The desktop app and the command-line example share `rpncalc_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
+The desktop app and the command-line example share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 
 ```sh
-cmake -S . -B build/headless -DRPNCALC_BUILD_GUI=OFF
+cmake -S . -B build/headless -DOMARPN_BUILD_GUI=OFF
 cmake --build build/headless
 ctest --test-dir build/headless --output-on-failure
-./build/headless/rpncalc-cli 3 enter 4 + left sqrt
+./build/headless/omarpn-cli 3 enter 4 + left sqrt
 ```
 
-This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With no arguments, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/rpncalc-cli` finishes with 2.5.
+This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With no arguments, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
 
-For a C++ client, link `rpncalc_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
+For a C++ client, link `omarpn_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
 
 ```cpp
 Backend calc;
@@ -56,7 +56,7 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/rpncalc-cli hex hexF hexF dec` returns 255.
+Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex hexF hexF dec` returns 255.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 

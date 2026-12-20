@@ -28,7 +28,7 @@ ApplicationWindow {
     maximumHeight: initialSize ? startupHeight : 16777215
     onFrameSwapped: if (initialSize) initialSize = false
     visible: true
-    title: "RPN Calc"
+    title: "OmaRPN"
     color: win.panel
 
     Material.theme: win.light ? Material.Light : Material.Dark
@@ -582,6 +582,7 @@ ApplicationWindow {
                 clip: true
                 id: details
                 Label {
+                    objectName: "settingsDetails"
                     width: details.availableWidth
                     wrapMode: Text.Wrap
                     lineHeight: 1.25
@@ -590,7 +591,7 @@ ApplicationWindow {
                         + qsTr("Separate numbers with SPC. ENTER finishes the line or duplicates x when idle.") + "\n\n"
                         + qsTr("Type a depth, then ← and x↔y to roll that level to the top.") + "\n\n"
                         + qsTr("Use ± after EEX for a negative exponent. LOGₓ takes y then base x.")
-                        : qsTr("RPN Calc %1").arg(Qt.application.version) + "\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
+                        : qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
                 }
             }
             RowLayout {

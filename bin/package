@@ -13,7 +13,7 @@ out="$PWD/build/release"
 mkdir -p "$out"
 work=$(mktemp -d "$PWD/build/package.XXXXXX")
 bin/dist "$work"
-archive="rpncalc-$version.tar.gz"
+archive="omarpn-$version.tar.gz"
 checksum=$(sha256sum "$work/$archive")
 sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/${checksum%% *}/g" \
     packaging/PKGBUILD.in > "$work/PKGBUILD"

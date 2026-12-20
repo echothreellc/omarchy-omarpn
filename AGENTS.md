@@ -1,6 +1,6 @@
-# RPN Calc contributor guide
+# OmaRPN contributor guide
 
-RPN Calc is a compact, keyboard-friendly scientific RPN calculator for Omarchy. Read
+OmaRPN is a compact, keyboard-friendly scientific RPN calculator for Omarchy. Read
 [README.md](README.md) for keypad mappings and precision limits. See
 [DEVELOPMENT.md](DEVELOPMENT.md) for build dependencies, testing, and releases.
 
@@ -43,13 +43,13 @@ Run commands from the repository root. Keep generated files under `build/`.
 
 | Command | Purpose |
 | --- | --- |
-| `bin/build` | Build the release executable at `build/rpncalc` |
+| `bin/build` | Build the release executable at `build/omarpn` |
 | `bin/test` | Rebuild and run the Qt suite offscreen |
 | `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
-| `omarchy agent look app --keys "3 Return 4 +" -- ./build/rpncalc` | Preview a calculation offscreen without loading the saved session |
+| `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |
 
-Add regression cases in `tests/rpncalc_tests.cpp`. Run `bin/test` after code changes
+Add regression cases in `tests/omarpn_tests.cpp`. Run `bin/test` after code changes
 and `bin/coverage` when changing math or backend behavior. Inspect
 `build/coverage/coverage.txt` for file-level results. Line coverage alone does not
 establish numerical correctness.

@@ -187,7 +187,7 @@ QColor Theme::accentForeground() const {
 }
 
 QIcon Theme::windowIcon() const {
-    QFile file(":/rpncalc.svg.tpl");
+    QFile file(":/omarpn.svg.tpl");
     if (!file.open(QIODevice::ReadOnly)) return {};
     auto svg = file.readAll();
     svg.replace("{{ background }}", background().name().toLatin1());

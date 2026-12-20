@@ -9,8 +9,8 @@ cd build/coverage
 find CMakeFiles -name '*.gcda' -delete
 status=0
 ctest --output-on-failure --no-tests=error || status=$?
-gcov -b CMakeFiles/rpncalc_core.dir/src/{backend,decimal,keypad}.cpp.gcno \
-        CMakeFiles/rpncalc_desktop.dir/src/*.gcno >coverage.txt
+gcov -b CMakeFiles/omarpn_core.dir/src/{backend,decimal,keypad}.cpp.gcno \
+        CMakeFiles/omarpn_desktop.dir/src/*.gcno >coverage.txt
 grep -A4 '/src/.*\.cpp' coverage.txt
 for unit in backend decimal keypad; do
     if ! grep -A1 "/src/$unit.cpp'" coverage.txt | grep -q 'Lines executed:100.00%'; then

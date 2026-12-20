@@ -2,10 +2,10 @@
 # Export the application sources and Arch packaging tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(sed -nE 's/^project\(rpncalc VERSION ([0-9.]+) .*/\1/p' CMakeLists.txt)
+version=$(sed -nE 's/^project\(omarpn VERSION ([0-9.]+) .*/\1/p' CMakeLists.txt)
 [[ -n $version ]]
 if [[ ${1:-} == --version ]]; then echo "$version"; exit 0; fi
-name="rpncalc-$version"
+name="omarpn-$version"
 out=${1:-build/packages}
 mkdir -p "$out"
 archive="$out/$name.tar.gz"

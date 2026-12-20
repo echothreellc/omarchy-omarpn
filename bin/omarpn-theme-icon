@@ -1,0 +1,34 @@
+#!/bin/bash
+# Enable the installed icon in Omarchy's themed sets, even while OmaRPN is closed.
+set -euo pipefail
+prefix=$(cd "$(dirname "$0")/.." && pwd)
+template="$prefix/share/omarpn/omarpn.svg.tpl"
+current="$HOME/.local/state/omarchy/current"
+link="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/omarpn.svg"
+[[ -r $template ]] || { echo "Run the installed omarpn-theme-icon after installation." >&2; exit 1; }
+command -v omarchy-theme-set-icons >/dev/null
+for set in papercraft arcade; do
+    dir="$HOME/.config/omarchy/icons/$set"
+    target="$dir/omarpn.svg.tpl"
+    if [[ -e "$dir/.git" || -e "$dir/omarpn.svg" ]]; then
+        echo "Keeping custom icons in $dir" >&2
+        continue
+    fi
+    mkdir -p "$dir"
+    if [[ ! -e $target && ! -L $target ]]; then
+        ln -s "$template" "$target"
+    elif [[ $(readlink "$target" || true) != "$template" ]]; then
+        echo "Keeping existing template $target" >&2
+    fi
+done
+
+# The old rpncalc.svg belongs to the previous installation.
+if [[ -f $link && ! -L $link ]]; then
+    echo "Keeping custom icon $link" >&2
+    exit 1
+fi
+omarchy-theme-set-icons
+if [[ $(readlink "$link" || true) != "$current/icons/omarpn.svg" || ! -s $link ]]; then
+    echo "No themed OmaRPN icon active. Check the selected Omarchy icon set." >&2
+    exit 1
+fi

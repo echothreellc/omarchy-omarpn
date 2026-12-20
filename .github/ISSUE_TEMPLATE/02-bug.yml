@@ -5,11 +5,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        For an incorrect numerical result, use the [calculation accuracy form](https://github.com/echothreellc/omarchy-rpncalc/issues/new?template=01-calculation.yml).
+        For an incorrect numerical result, use the [calculation accuracy form](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml).
   - type: input
     id: version
     attributes:
-      label: RPN Calc version and installation method
+      label: OmaRPN version and installation method
       description: Find the version under Settings → App information. For a source build, include the commit if known.
       placeholder: 0.3.0, Arch package from GitHub Releases
   - type: textarea

@@ -62,7 +62,7 @@ jobs:
       - name: Lint QML and validate launcher
         run: |
           /usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
-          desktop-file-validate share/rpncalc.desktop
+          desktop-file-validate share/omarpn.desktop
 
       - name: Set up a user and a locale like a desktop's
         # Root can read any file, so tests about unreadable ones need an ordinary user, with a second group for tests that change a file's group; and the container generates no locale.
@@ -91,10 +91,10 @@ jobs:
       - name: Install and smoke-test the Arch package
         run: |
           pacman -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
-          pacman -Qk rpncalc
-          desktop-file-validate /usr/share/applications/rpncalc.desktop
+          pacman -Qk omarpn
+          desktop-file-validate /usr/share/applications/omarpn.desktop
           su tester -c 'QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_KEYS="3 Return 4 +" \
-            OMARCHY_LOOK_SCREENSHOT="$PWD/build/installed.png" timeout 30 /usr/bin/rpncalc'
+            OMARCHY_LOOK_SCREENSHOT="$PWD/build/installed.png" timeout 30 /usr/bin/omarpn'
           test -s build/installed.png
 
       - uses: actions/upload-artifact@v4
@@ -137,5 +137,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes --title "RPN Calc $GITHUB_REF_NAME" \
+            --verify-tag --generate-notes --title "OmaRPN $GITHUB_REF_NAME" \
             ./*.pkg.tar.zst ./*.tar.gz SHA256SUMS

@@ -1,4 +1,4 @@
-# RPN Calc design proposals
+# OmaRPN design proposals
 
 These documents describe possible changes and the decisions needed before implementation. The [roadmap](../ROADMAP.md) tracks priorities and completed work.
 

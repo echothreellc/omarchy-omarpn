@@ -1,8 +1,10 @@
-pkgname=rpncalc
+pkgname=omarpn
 pkgver=@VERSION@
 pkgrel=1
+conflicts=('rpncalc')
+replaces=('rpncalc')
 pkgdesc='Scientific reverse Polish notation calculator for Omarchy'
-url='https://github.com/echothreellc/omarchy-rpncalc'
+url='https://github.com/echothreellc/omarchy-omarpn'
 arch=('x86_64' 'aarch64')
 license=('MIT')
 options=('!debug')
@@ -21,7 +23,7 @@ build() {
 
 check() {
   cd "$srcdir/$pkgname-$pkgver"
-  desktop-file-validate share/rpncalc.desktop
+  desktop-file-validate share/omarpn.desktop
   ctest --test-dir build --output-on-failure --no-tests=error
 }
 

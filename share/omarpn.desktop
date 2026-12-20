@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=RPN Calc
+Name=OmaRPN
 Comment=Scientific RPN calculator
 Comment[da]=Videnskabelig RPN-lommeregner
 Comment[de]=Wissenschaftlicher UPN-Taschenrechner
@@ -11,8 +11,8 @@ Keywords[da]=RPN;Lommeregner;Videnskabelig;Matematik;
 Keywords[de]=RPN;UPN;Taschenrechner;Wissenschaftlich;Mathematik;Umgekehrte Polnische Notation;
 Keywords[es]=RPN;Calculadora;Científica;Matemáticas;Notación polaca inversa;
 Keywords[fr]=RPN;Calculatrice;Scientifique;Mathématiques;Notation polonaise inverse;
-Exec=rpncalc
-Icon=rpncalc
+Exec=omarpn
+Icon=omarpn
 Terminal=false
 Categories=Utility;Calculator;
-StartupWMClass=rpncalc
+StartupWMClass=omarpn

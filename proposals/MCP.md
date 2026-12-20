@@ -1,4 +1,4 @@
-# RPN Calc as a local MCP server
+# OmaRPN as a local MCP server
 
 **Design proposal · Not implemented.** See the [roadmap](../ROADMAP.md#optional-mcp-server) for tracking. The tool names, settings, and messages below are proposed interfaces.
 
@@ -34,15 +34,15 @@ The lavender shift turns the square root key into square. The display previews 9
 One Undo returns to the empty stack. Alternatively, pressing ENTER and × by hand gives 25. The same arithmetic can be tried today in a separate [headless calculator](../DEVELOPMENT.md#building-another-frontend).
 
 ```sh
-./build/rpncalc-cli 3 enter left sqrt 4 left sqrt + sqrt
+./build/omarpn-cli 3 enter left sqrt 4 left sqrt + sqrt
 ```
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    Host["Assistant's MCP client"] <-->|MCP over stdio| Bridge["rpncalc-mcp bridge"]
-    Bridge <-->|Private Unix socket| Service["Session controller in RPN Calc"]
+    Host["Assistant's MCP client"] <-->|MCP over stdio| Bridge["omarpn-mcp bridge"]
+    Bridge <-->|Private Unix socket| Service["Session controller in OmaRPN"]
     Service <-->|Shared transaction| Desktop["Desktop Backend"]
     Service <-->|Per connection| Private["Isolated Backend"]
     Desktop <-->|CalculatorView| UI["Qt Quick keypad and stack"]

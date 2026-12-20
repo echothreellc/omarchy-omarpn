@@ -5,6 +5,8 @@
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QProcess>
+#include <QSettings>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -166,7 +168,7 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
 
 } // namespace
 
-class RpnCalcTests : public QObject {
+class OmaRPNTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -764,6 +766,40 @@ private slots:
         restored.restore(legacy);
         QCOMPARE(restored.display()["base"].toString(), "DEC");
         QCOMPARE(restored.rows(), QStringList({"15","9"}));
+    }
+
+    void importsRpnCalcProfile() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        Backend original;
+        for (auto key : {"4", "2", "enter", "7", "."}) original.press(key);
+        QSettings legacy(home.filePath("Omarchy/rpncalc.conf"), QSettings::IniFormat);
+        legacy.setValue("session", original.save());
+        legacy.setValue("group", true);
+        legacy.setValue("unrelated", 123);
+        legacy.sync();
+        QCOMPARE(legacy.status(), QSettings::NoError);
+
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("HOME", home.path());
+        env.insert("XDG_CONFIG_HOME", home.path());
+        env.insert("QT_QPA_PLATFORM", "offscreen");
+        env.insert("QT_QUICK_BACKEND", "software");
+        env.remove("OMARCHY_LOOK_SCREENSHOT");
+        QProcess app;
+        app.setProcessEnvironment(env);
+        app.setProgram(QCoreApplication::applicationDirPath() + "/omarpn");
+        app.start();
+        QVERIFY(app.waitForStarted());
+        QSettings current(home.filePath("Echo Three, LLC/omarpn.conf"), QSettings::IniFormat);
+        QTRY_VERIFY_WITH_TIMEOUT((current.sync(), current.contains("session")), 5000);
+        app.terminate();
+        QVERIFY(app.waitForFinished());
+        QCOMPARE(current.value("session").toByteArray(), original.save());
+        QVERIFY(current.value("group").toBool());
+        QVERIFY(!current.contains("unrelated"));
+        legacy.sync();
+        QCOMPARE(legacy.value("session").toByteArray(), original.save());
     }
 
     void sessionCompatibility() {
@@ -1473,6 +1509,14 @@ private slots:
         QVERIFY(!item(content, "option-sounds"));
         backend.configure("sounds", true);
         QVERIFY(!backend.options().contains("sounds"));
+        QCOMPARE(window->title(), QString("OmaRPN"));
+        option("about");
+        auto *details = item(content, "settingsDetails");
+        QVERIFY(details);
+        const auto about = details->property("text").toString();
+        QVERIFY(about.contains("OmaRPN"));
+        QVERIFY(about.contains("Echo Three, LLC"));
+        menu->setProperty("page", "");
         option("tips");
         QCOMPARE(menu->property("page").toString(), QString("tips"));
         QTest::keyClick(window, Qt::Key_Escape);
@@ -1600,5 +1644,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(RpnCalcTests)
-#include "rpncalc_tests.moc"
+QTEST_MAIN(OmaRPNTests)
+#include "omarpn_tests.moc"

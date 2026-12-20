@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [roadmap](https://github.com/echothreellc/omarchy-rpncalc/blob/main/ROADMAP.md) and [open issues](https://github.com/echothreellc/omarchy-rpncalc/issues) for related ideas.
+        Check the [roadmap](https://github.com/echothreellc/omarchy-omarpn/blob/main/ROADMAP.md) and [open issues](https://github.com/echothreellc/omarchy-omarpn/issues) for related ideas.
   - type: textarea
     id: problem
     attributes:
@@ -16,7 +16,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: How should RPN Calc handle it?
+      label: How should OmaRPN handle it?
       description: Describe the behavior you would like, including any keypad, keyboard, or touch interactions.
     validations:
       required: true

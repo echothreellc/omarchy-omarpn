@@ -39,7 +39,7 @@
   "Point": "Point",
   "Press ← then A–F to store x. Tap the letter to recall it.": "Appuyez sur ← puis sur une touche de A à F pour mémoriser x. Appuyez sur la lettre pour rappeler la valeur.",
   "Push or duplicate": "Empiler ou dupliquer",
-  "RPN Calc %1": "RPN Calc %1",
+  "OmaRPN %1": "OmaRPN %1",
   "Root degree cannot be zero": "L’indice de la racine doit être non nul",
   "Scientific": "Scientifique",
   "Separate numbers with SPC. ENTER finishes the line or duplicates x when idle.": "Séparez les nombres avec SPC. ENTER valide la ligne ou duplique x si la ligne est vide.",

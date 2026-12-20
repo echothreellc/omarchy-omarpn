@@ -25,10 +25,12 @@ int main(int argc, char *argv[]) {
         qputenv("QT_QUICK_BACKEND", "software");
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("rpncalc");
-    app.setApplicationVersion(RPNCALC_VERSION);
+    app.setOrganizationName("Echo Three, LLC");
+    app.setApplicationDisplayName("OmaRPN");
+    app.setApplicationName("omarpn");
+    app.setApplicationVersion(OMARPN_VERSION);
 
-    app.setDesktopFileName("rpncalc");
+    app.setDesktopFileName("omarpn");
     QQuickStyle::setStyle("Material");
 
     // Installed before anything is translated, and every qsTr() binding is
@@ -43,7 +45,17 @@ int main(int argc, char *argv[]) {
     Backend backend;
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
     if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
-        QSettings settings("Omarchy", "rpncalc");
+        // Import the previous app's session once, leaving the original intact.
+        QSettings settings;
+        if (!settings.contains("session")) {
+            QSettings legacy("Omarchy", "rpncalc");
+            legacy.setFallbacksEnabled(false);
+            auto keys = backend.options().keys();
+            keys << "session" << "swap";
+            for (const auto &key : keys)
+                if (legacy.contains(key) && !settings.contains(key))
+                    settings.setValue(key, legacy.value(key));
+        }
         backend.restore(settings.value("session").toByteArray());
         // Older versions saved false even when the user never changed the default.
         if (!settings.contains("separator") && settings.value("swap").toBool())
@@ -51,7 +63,7 @@ int main(int argc, char *argv[]) {
         for (const auto &name : backend.options().keys())
             if (settings.contains(name)) backend.configure(name, settings.value(name));
         QObject::connect(&app, &QGuiApplication::aboutToQuit, &backend, [&backend] {
-            QSettings settings("Omarchy", "rpncalc");
+            QSettings settings;
             settings.setValue("session", backend.save());
             const auto options = backend.options();
             for (auto it = options.begin(); it != options.end(); ++it)
