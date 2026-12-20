@@ -13,7 +13,7 @@ struct Number {
         // Preserve every integer bit for angle reduction and odd/even powers.
         const int marker = text.indexOf('e', 0, Qt::CaseInsensitive);
         const int exponent = marker < 0 ? 0 : text.mid(marker + 1).toInt();
-        if (exponent > 64 && exponent <= 10064)
+        if (exponent > 64 && exponent <= 20128)
             mpfr_set_prec(v, 512 + 4 * exponent);
         mpfr_set_str(v, text.toLatin1().constData(), 10, nearest);
     }
@@ -54,10 +54,72 @@ QString Decimal::parse(const QString &text) {
     return Number(text).format();
 }
 
-QString Decimal::display(const QString &value) {
-    return Number(value).format(20);
+// Round from the stored decimal digits so halfway cases like 1.005 are stable.
+static QString notationText(const QString &value, int mode, int places) {
+    if (mode == 0) return Number(value).format(20);
+    const bool negative = value.startsWith('-');
+    QString mantissa = value.mid(negative ? 1 : 0).section('e', 0, 0);
+    int power = value.section('e', 1).toInt() + mantissa.section('.', 0, 0).size() - 1;
+    mantissa.remove('.');
+    while (mantissa.size() > 1 && mantissa.startsWith('0')) {
+        mantissa.remove(0, 1);
+        --power;
+    }
+    // Fixed notation falls back to scientific rather than showing a false zero.
+    if (mode == 1 && (power < -places || power + places >= 20)) mode = 2;
+    int exponent = mode == 1 ? 0 : mode == 2 ? power : power - ((power % 3 + 3) % 3);
+    const int keep = power - exponent + 1 + places;
+    const bool roundUp = mantissa.size() > keep && mantissa.at(keep) >= '5';
+    mantissa = mantissa.leftJustified(keep, '0', true);
+    if (roundUp) {
+        int i = keep - 1;
+        while (i >= 0 && mantissa[i] == '9') mantissa[i--] = '0';
+        if (i >= 0) mantissa[i] = QChar(mantissa.at(i).unicode() + 1);
+        else {
+            mantissa.prepend('1');
+            const int shift = mode == 2 ? 1 : mode == 3 && mantissa.size() - places > 3 ? 3 : 0;
+            mantissa.chop(shift);
+            exponent += shift;
+        }
+    }
+    mantissa = mantissa.rightJustified(places + 1, '0');
+    if (places) mantissa.insert(mantissa.size() - places, '.');
+    if (mode != 1) mantissa += "e" + QString(exponent >= 0 ? "+" : "") + QString::number(exponent);
+    return negative ? "-" + mantissa : mantissa;
 }
 
+static QString punctuate(QString text, bool group, bool swap) {
+    const int end = text.section('e', 0, 0).section('.', 0, 0).size();
+    if (swap) text.replace('.', ',');
+    if (group) {
+        for (int i = end - 3; i > int(text.startsWith('-')); i -= 3)
+            text.insert(i, swap ? '.' : ',');
+    }
+    return text;
+}
+
+QString Decimal::display(const QString &value, int mode, int places, bool group, bool swap) {
+    return punctuate(notationText(value, mode, places), group, swap);
+}
+
+// Align both decimal points before division. Binary fmod(0.3, 0.1) can
+// otherwise leave nearly 0.1 instead of zero.
+static QString modulo(const QString &y, const QString &x) {
+    auto scale = [](const QString &s) {
+        return s.section('e', 1).toInt() - int(s.section('e', 0, 0).section('.', 1).size());
+    };
+    const int common = qMin(scale(x), scale(y));
+    auto integer = [&](const QString &s) {
+        return s.section('e', 0, 0).remove('.') + "e" + QString::number(scale(s) - common);
+    };
+    Number a(integer(y)), b(integer(x)), unit("1e" + QString::number(common)), r;
+    if (mpfr_zero_p(b.v)) return {};
+    mpfr_set_prec(r.v, mpfr_get_prec(b.v));
+    mpfr_fmod(r.v, a.v, b.v, nearest);
+    if (!mpfr_zero_p(r.v) && mpfr_sgn(r.v) != mpfr_sgn(b.v)) mpfr_add(r.v, r.v, b.v, nearest);
+    mpfr_mul(r.v, r.v, unit.v, nearest);
+    return r.format();
+}
 QString Decimal::pi() {
     Number p;
     mpfr_const_pi(p.v, nearest);
@@ -131,7 +193,13 @@ QString Decimal::calculate(const QString &key, const QString &value, const QStri
         else if (key == "*") mpfr_mul(r, y.v, x.v, nearest);
         else if (key == "/") mpfr_div(r, y.v, x.v, nearest);
         else if (key == "^") mpfr_pow(r, y.v, x.v, nearest);
-        else if (key == "root") {
+        else if (key == "mod") return modulo(base, value);
+        else if (key == "logx") {
+            if (mpfr_sgn(x.v) <= 0 || mpfr_cmp_ui(x.v, 1) == 0 || mpfr_sgn(y.v) <= 0) return {};
+            mpfr_log(r, y.v, nearest);
+            mpfr_log(x.v, x.v, nearest);
+            mpfr_div(r, r, x.v, nearest);
+        } else if (key == "root") {
             if (mpfr_zero_p(x.v)) return {};
             if (mpfr_integer_p(x.v) && mpfr_fits_slong_p(x.v, nearest)) {
                 mpfr_rootn_si(r, y.v, mpfr_get_si(x.v, nearest), nearest);

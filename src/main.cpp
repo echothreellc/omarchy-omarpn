@@ -45,8 +45,14 @@ int main(int argc, char *argv[]) {
     if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
         QSettings settings("Omarchy", "rpncalc");
         backend.restore(settings.value("session").toByteArray());
+        for (const auto &name : backend.options().keys())
+            if (settings.contains(name)) backend.configure(name, settings.value(name));
         QObject::connect(&app, &QGuiApplication::aboutToQuit, &backend, [&backend] {
-            QSettings("Omarchy", "rpncalc").setValue("session", backend.save());
+            QSettings settings("Omarchy", "rpncalc");
+            settings.setValue("session", backend.save());
+            const auto options = backend.options();
+            for (auto it = options.begin(); it != options.end(); ++it)
+                settings.setValue(it.key(), it.value());
         });
     }
 

@@ -223,6 +223,75 @@ private slots:
         QCOMPARE(changes.size(), 0);
     }
 
+    void displayPreferences() {
+        Backend b;
+        auto check = [&](QString value, QString expected) {
+            b.press("clear");
+            QGuiApplication::clipboard()->setText(value);
+            b.press("paste");
+            QCOMPARE(b.rows(), QStringList{expected});
+            b.press("copy");
+            QCOMPARE(QGuiApplication::clipboard()->text(), value);
+        };
+        b.configure("group", true);
+        check("-1234567.125", "-1,234,567.125");
+        b.configure("swap", true);
+        check("1234567.125", "1.234.567,125");
+        b.press(".");
+        QCOMPARE(b.rows().last(), QString("0,"));
+        b.configure("swap", false);
+        b.configure("notation", 1);
+        check("1.005", "1.01");
+        check("9.999", "10.00");
+        check("0.02", "0.02");
+        check("1e-5", "1.00e-5");
+        check("0", "0.00");
+        b.configure("notation", 2);
+        check("9.999", "1.00e+1");
+        check("-0.0314", "-3.14e-2");
+        b.configure("notation", 3);
+        check("1.23e-5", "12.30e-6");
+        check("999.999", "1.00e+3");
+        check("9.999", "10.00e+0");
+        b.configure("places", 0);
+        check("12.9", "13e+0");
+        b.configure("places", 999);
+        QCOMPARE(b.options()["places"].toInt(), 15);
+    }
+
+    void lineEntryAndRoll() {
+        Backend b;
+        for (auto k : {"1","space","2","space","3","space","4","space","3"}) b.press(k);
+        QCOMPARE(b.rows(), QStringList{"1 2 3 4 3"});
+        Backend c;
+        c.restore(b.save());
+        c.press("roll");
+        QCOMPARE(c.rows(), QStringList({"1","3","4","2"}));
+        c.press("undo");
+        QCOMPARE(c.rows(), b.rows());
+        for (auto k : {"back","back","back","4","space",".","5","e","3","sign","enter"}) c.press(k);
+        QCOMPARE(c.rows(), QStringList({"1","2","3","4","0.0005"}));
+        c.press("1");
+        c.press("roll");
+        QCOMPARE(c.rows().last(), QString("0.0005"));
+        for (auto k : {"0","roll"}) c.press(k);
+        QVERIFY(!c.error().isEmpty());
+        QVERIFY(c.editing());
+    }
+
+    void randomValueAndRedo() {
+        Backend b;
+        b.press("random");
+        bool ok;
+        auto x = b.rows().last().toDouble(&ok);
+        QVERIFY(ok && x >= 0 && x < 1);
+        const auto saved = b.save();
+        b.press("undo");
+        QVERIFY(b.rows().isEmpty());
+        b.press("redo");
+        QCOMPARE(b.save(), saved);
+    }
+
     void calculations_data() {
         QTest::addColumn<QString>("keys");
         QTest::addColumn<QString>("answer");
@@ -288,6 +357,13 @@ private slots:
         row("2 acosh", "1.3169578969248167086");
         row("0.5 atanh", "0.5493061443340548457");
         row("1 space space", "1");
+        row("8 2 logx", "3");
+        row("100 10 logx", "2");
+        row("1 2 logx", "0");
+        row("17 5 mod", "2");
+        row("17 sign 5 mod", "3");
+        row("0.3 0.1 mod", "0");
+        row("0.31 0.1 mod", "0.01");
     }
 
     void calculations() {
@@ -306,7 +382,7 @@ private slots:
     }
 
     void rejectedOperationsLeaveStateIntact() {
-        for (QString sequence : {"roll","1 roll","0 acosh","1 atanh","1 enter 0 root","1 sign enter 2 root","sqrt","enter","over","stoA","1 +","1 swap","1 over",
+        for (QString sequence : {"1 enter 0 mod","8 enter 1 logx","0 enter 2 logx","8 enter 0 logx","1 e space","1 enter 2 roll","roll","1 roll","0 acosh","1 atanh","1 enter 0 root","1 sign enter 2 root","sqrt","enter","over","stoA","1 +","1 swap","1 over",
                  "0 inv","1 enter 0 /","0 ln","1 sign log","1 sign sqrt","2 asin","2 acos",
                  "1 sign fact","1 . 5 fact","4 0 0 1 fact","9 0 tan","angle pi 2 / tan",
                  "1 sign enter . 5 ^","1 e enter","1 e sign enter","1 e 1 0 0 0 1 enter",
@@ -693,7 +769,7 @@ private slots:
         sequence("2 left ^", "100");
         sequence("0 left inv", "1");
         sequence("left sign", "3.1415926535897932385");
-        sequence("1 space 2 space 3 left swap", "1");
+        sequence("1 space 2 space 3 space 3 left swap", "1");
         sequence("1 left back", "");
         sequence("8 space 3 right sqrt", "2");
         sequence("1 0 right ^", "1");
@@ -715,20 +791,98 @@ private slots:
         QTest::keyClick(window, Qt::Key_Right);
         QTest::keyClick(window, Qt::Key_Escape);
         QCOMPARE(window->property("shift").toString(), QString());
-        clickKey("second");
-        QTRY_VERIFY(item(window->contentItem(), "store"));
-        QTRY_VERIFY(item(window->contentItem(), "store")->width() > 0);
-        clickKey("store");
-        QTRY_VERIFY(item(window->contentItem(), "A"));
-        QTRY_VERIFY(item(window->contentItem(), "A")->width() > 0);
+        clickKey("left");
         clickKey("A");
         QCOMPARE(backend.memory().first(), QString("4"));
+        sequence("A", "4");
+        auto secondary = [&](QString name) {
+            clickKey("second");
+            QTRY_VERIFY(item(window->contentItem(), name));
+            QTRY_VERIFY(item(window->contentItem(), name)->width() > 0);
+            clickKey(name);
+            QTRY_VERIFY(item(window->contentItem(), "A"));
+        };
+        secondary("fact");
+        QCOMPARE(backend.rows().last(), QString("24"));
+        clickKey("5");
+        secondary("mod");
+        QCOMPARE(backend.rows().last(), QString("4"));
+        clickKey("2");
+        secondary("logx");
+        QCOMPARE(backend.rows().last(), QString("2"));
+        secondary("copy");
+        secondary("paste");
+        QCOMPARE(backend.rows(), QStringList({"2","2"}));
+        secondary("random");
+        QCOMPARE(backend.rows().size(), 3);
 
+        auto *menu = window->findChild<QObject *>("settings");
+        QVERIFY(menu);
+        clickKey("menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto *content = menu->property("contentItem").value<QQuickItem *>();
+        QVERIFY(content);
+        auto option = [&](QString name) {
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(frame.wait());
+            auto *key = item(content, "option-" + name);
+            QVERIFY(key);
+            QTRY_VERIFY(key->width() > 0);
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              key->mapToScene(key->boundingRect().center()).toPoint());
+        };
+        option("group");
+        QVERIFY(backend.options()["group"].toBool());
+        option("notation");
+        QCOMPARE(backend.options()["notation"].toInt(), 1);
+        option("colors");
+        QCOMPARE(backend.options()["colors"].toInt(), 1);
+        option("swap");
+        QVERIFY(backend.options()["swap"].toBool());
+        option("memory");
+        QVERIFY(backend.options()["memory"].toBool());
+        option("highlights");
+        QVERIFY(!backend.options()["highlights"].toBool());
+        option("sounds");
+        QVERIFY(backend.options()["sounds"].toBool());
+        auto *tapLoader = item(window->contentItem(), "tapLoader");
+        QVERIFY(tapLoader);
+        QVERIFY(QFile::exists(":/tap.wav"));
+        QVERIFY(QFile::exists(":/KeySound.qml"));
+        if (QGuiApplication::platformName() == "offscreen")
+            QVERIFY(!tapLoader->property("active").toBool());
+        else
+            QTRY_VERIFY(tapLoader->property("item").value<QObject *>());
+        option("sounds");
+        option("tips");
+        QCOMPARE(menu->property("page").toString(), QString("tips"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        backend.configure("notation", 0);
+        backend.configure("memory", false);
+        backend.configure("colors", 0);
+        backend.configure("swap", false);
         auto *stack = item(window->contentItem(), "stack");
         QVERIFY(stack);
+        auto swipe = [&](int dx) {
+            const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
+            QTest::mousePress(window, Qt::LeftButton, {}, origin);
+            for (int i = 1; i <= 5; ++i)
+                QTest::mouseMove(window, origin + QPoint(dx * i / 5, 0), 10);
+            QTest::mouseRelease(window, Qt::LeftButton, {}, origin + QPoint(dx, 0));
+        };
+        backend.press("clear");
+        backend.press("5");
+        backend.press("6");
+        swipe(110);
+        QCOMPARE(backend.rows().last(), QString("5"));
+        swipe(-110);
+        QCOMPARE(backend.rows().last(), QString("56"));
+        backend.press("clear");
         QCOMPARE(window->size(), QSize(320, 530));
         const int levels = stack->property("levels").toInt();
-        QVERIFY(levels >= 6);
+        QVERIFY(levels >= 9);
         const QSizeF keySize = button->size();
         window->resize(320, 850);
         QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);

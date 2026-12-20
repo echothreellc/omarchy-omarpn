@@ -6,20 +6,33 @@
 #include "decimal.h"
 #include <QRegularExpression>
 #include <QLocale>
+#include <QRandomGenerator>
 
-static QStringList numbers(QStringList values, const QString &entry = {}) {
+void Backend::configure(const QString &name, const QVariant &value) {
+    if (!preferences.contains(name)) return;
+    if (name == "places" || name == "notation" || name == "colors") {
+        const int limit = name == "places" ? 15 : name == "notation" ? 3 : 2;
+        preferences[name] = qBound(0, value.toInt(), limit);
+    } else {
+        preferences[name] = value.toBool();
+    }
+    emit changed();
+}
+
+static QStringList numbers(QStringList values, const QVariantMap &options, const QString &entry = {}) {
     for (auto &value : values)
-        value = Decimal::display(value);
-    if (!entry.isEmpty()) values.append(entry);
+        value = Decimal::display(value, options["notation"].toInt(), options["places"].toInt(),
+                                 options["group"].toBool(), options["swap"].toBool());
+    if (!entry.isEmpty()) values.append(options["swap"].toBool() ? QString(entry).replace('.', ',') : entry);
     return values;
 }
 
 QStringList Backend::rows() const {
-    return numbers(state.stack, state.input);
+    return numbers(state.stack, preferences, state.input);
 }
 
 QStringList Backend::memory() const {
-    return numbers(state.registers);
+    return numbers(state.registers, preferences);
 }
 
 QByteArray Backend::save() const {
@@ -48,9 +61,11 @@ void Backend::restore(const QByteArray &data) {
         for (double v : registers) s.registers << QString::number(v, 'g', QLocale::FloatingPointShortest);
     } else return;
     static const QRegularExpression entry("\\A-?[0-9]+(?:\\.[0-9]*)?(?:e-?[0-9]*)?\\z");
+    const auto parts = s.input.split(' ', Qt::SkipEmptyParts);
     if (in.status() != QDataStream::Ok || !in.atEnd() || s.registers.size() != 6 ||
-        s.stack.size() + !s.input.isEmpty() > 100 || s.input.size() > 26 ||
-        (!s.input.isEmpty() && !entry.match(s.input).hasMatch())) return;
+        s.stack.size() + parts.size() > 100 || s.input.startsWith(' ') || s.input.contains("  ")) return;
+    for (const auto &part : parts)
+        if (part.size() > 26 || !entry.match(part).hasMatch()) return;
     for (auto *list : {&s.stack, &s.registers}) {
         for (QString &value : *list) {
             value = Decimal::parse(value);
@@ -74,7 +89,7 @@ void Backend::press(QString key) {
             state = from.takeLast();
         }
     } else if (key == "copy") {
-        if (editing()) QGuiApplication::clipboard()->setText(state.input);
+        if (editing()) QGuiApplication::clipboard()->setText(state.input.trimmed().section(' ', -1));
         else if (!state.stack.isEmpty()) QGuiApplication::clipboard()->setText(state.stack.last());
     } else {
         // Commit an entry and its operation together, including on undo.
@@ -98,9 +113,13 @@ QString Backend::apply(QString key) {
     const QString missing = tr("Need more values");
     const QString invalid = tr("Invalid number");
     const QString full = tr("Stack full");
+    const auto start = input.lastIndexOf(' ') + 1;
+    const auto current = input.mid(start);
     if (key == "space") {
-        if (!editing()) return {};
-        key = "enter";
+        if (current.isEmpty()) return {};
+        if (Decimal::parse(current).isEmpty()) return invalid;
+        input += ' ';
+        return {};
     }
     if (key == "clear") {
         input.clear();
@@ -114,36 +133,41 @@ QString Backend::apply(QString key) {
     if (key == "back" || key == "drop") {
         if (editing()) {
             input.chop(key == "back" ? 1 : input.size());
-            if (input == "-") input.clear();
+            if (input.mid(start) == "-") input.chop(1);
         }
         else if (!s.isEmpty()) s.removeLast();
         return {};
     }
     if (key.size() == 1 && QString("0123456789.e").contains(key)) {
-        if (s.size() >= 100) return full;
-        if (key == "." && (input.contains('.') || input.contains('e'))) return {};
-        if (key == "e" && input.contains('e')) return {};
-        if (!editing() && (key == "." || key == "e")) input = key == "." ? "0" : "1";
-        if (input.size() >= 24) return invalid;
+        if (s.size() + input.count(' ') >= 100) return full;
+        if (key == "." && (current.contains('.') || current.contains('e'))) return {};
+        if (key == "e" && current.contains('e')) return {};
+        if (current.isEmpty() && (key == "." || key == "e")) input += key == "." ? "0" : "1";
+        if (current.size() >= 24) return invalid;
         input += key;
         return {};
     }
-    if (key == "sign" && editing()) {
-        int pos = input.indexOf('e') + 1;
+    if (key == "sign" && !current.isEmpty()) {
+        int pos = start + current.indexOf('e') + 1;
         if (input.mid(pos, 1) == "-") input.remove(pos, 1);
         else input.insert(pos, '-');
         return {};
     }
     if (editing()) {
-        const auto value = Decimal::parse(input);
-        if (value.isEmpty()) return invalid;
-        s.append(value);
+        for (const auto &part : input.split(' ', Qt::SkipEmptyParts)) {
+            const auto value = Decimal::parse(part);
+            if (value.isEmpty()) return invalid;
+            s.append(value);
+        }
         input.clear();
         if (key == "enter") return {};
     }
     if (key == "roll") {
         if (s.size() < 2) return missing;
-        s.move(0, s.size() - 1);
+        bool ok;
+        const int depth = s.takeLast().toInt(&ok);
+        if (!ok || depth < 1 || depth > s.size()) return tr("Invalid stack level");
+        s.move(s.size() - depth, s.size() - 1);
         return {};
     }
     const auto name = key.startsWith("sto") ? key.mid(3) : key;
@@ -153,12 +177,15 @@ QString Backend::apply(QString key) {
         state.registers[reg] = s.last();
         return {};
     }
-    if (reg >= 0 || key == "pi" || key == "euler" || key == "paste" || key == "enter" || key == "over") {
+    if (reg >= 0 || key == "pi" || key == "euler" || key == "random" || key == "paste" || key == "enter" || key == "over") {
         if (s.size() >= 100) return full;
         if (reg >= 0) s.append(state.registers[reg]);
         else if (key == "pi") s.append(Decimal::pi());
         else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", false));
-        else if (key == "paste") {
+        else if (key == "random") {
+            const int n = QRandomGenerator::global()->bounded(1000000000);
+            s.append(Decimal::parse(QString::number(n) + "e-9"));
+        } else if (key == "paste") {
             const auto value = Decimal::parse(QGuiApplication::clipboard()->text().trimmed());
             if (value.isEmpty()) return invalid;
             s.append(value);
@@ -172,7 +199,7 @@ QString Backend::apply(QString key) {
     }
     if (s.isEmpty()) return missing;
     const auto x = s.takeLast();
-    const bool binary = key == "swap" || key == "root" || (key.size() == 1 && QString("+-*/^%").contains(key));
+    const bool binary = key == "swap" || key == "root" || key == "mod" || key == "logx" || (key.size() == 1 && QString("+-*/^%").contains(key));
     if (binary && s.isEmpty()) return missing;
     if (key == "swap") {
         s.insert(s.size()-1, x);
