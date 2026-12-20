@@ -116,7 +116,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 Press **← EEX** (BASE) or tap the base indicator at the top. The A, B, and C keys become **OCT**, **DEC**, and **HEX**. The current base is highlighted and D–F stay blank and inactive. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
 
 - **OCT** accepts 0–7. The 8 and 9 keys dim.
-- **HEX** accepts 0–9 and A–F. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
+- **HEX** accepts 0–9 and A–F. The letters on keys 1–6 stay visible but dim in DEC and OCT. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
 - **DEC** accepts decimal points and exponents. In OCT and HEX, fractions and values outside the 64-decimal-digit integer range show a **DEC** prefix. Calculations keep their normal precision, with signed values and no fixed word size.
 
 Try typing **255** in DEC, then switch to HEX to see **FF** or OCT to see **377**. Switching commits a complete entry in its original base. An incomplete exponent keeps the entry and base unchanged. Undo restores the previous base and entry.
@@ -237,6 +237,7 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | Display field | Meaning |
 | --- | --- |
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
+| `hexLegends` | Permanent hexadecimal legends indexed by digit key, active only in HEX. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
 | `base`, `baseMenu`, `angleMenu`, `disabled` | Active base, which selector is open, and unavailable physical keys. |

@@ -73,6 +73,7 @@ QVariantMap Backend::display() const {
     snapshot.insert("second", second);
     snapshot.insert("hyperbolic", hyperbolic);
     snapshot.insert("commands", commands);
+    snapshot.insert("hexLegends", hexKeys);
     snapshot.insert("left", left);
     snapshot.insert("right", rightKeys);
     return snapshot;

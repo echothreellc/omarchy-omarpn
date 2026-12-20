@@ -1217,6 +1217,16 @@ private slots:
         auto *indicator = item(window->contentItem(), "base");
         QVERIFY(indicator);
         QCOMPARE(indicator->property("text").toString(), "DEC");
+        auto checkHexLegends = [&](bool active) {
+            for (int i = 0; i < 6; ++i) {
+                auto *legend = item(window->contentItem(), "hexLegend-" + QString::number(i + 1));
+                QVERIFY(legend && legend->isVisible());
+                QCOMPARE(legend->property("text").toString(), QString("ABCDEF").mid(i, 1));
+                QVERIFY(legend->opacity() > 0);
+                QCOMPARE(legend->opacity() == 1, active);
+            }
+        };
+        checkHexLegends(false);
         QList<QRectF> slotsBefore;
         for (auto letter : QString("ABCDEF")) {
             auto *key = item(window->contentItem(), letter);
@@ -1237,6 +1247,12 @@ private slots:
         clickKey("oct");
         QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "OCT");
+        checkHexLegends(false);
+        clickKey("left");
+        checkHexLegends(false);
+        clickKey("1");
+        QCOMPARE(backend.rows().last(), "1");
+        clickKey("back");
         for (auto digit : {"8", "9"}) {
             auto *key = item(window->contentItem(), digit);
             QVERIFY(key && !key->isEnabled() && key->opacity() < 0.5);
@@ -1247,6 +1263,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_H);
         QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "HEX");
+        checkHexLegends(true);
         clickKey("left");
         clickKey("1");
         QTest::keyClick(window, Qt::Key_C);

@@ -143,7 +143,6 @@ ApplicationWindow {
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
                                                 || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleUnit))
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
-                readonly property bool hexDigit: digit && !!win.screenData.left[modelData]
                 readonly property bool shifted: win.shift !== ""
                                                 && !!win.screenData[win.shift][modelData]
                 readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.68 : 1
@@ -165,12 +164,14 @@ ApplicationWindow {
                         ? win.label(modelData + "h") : win.label(modelData)
                 Accessible.name: shifted ? win.label(command) : text
                 Label {
-                    visible: key.hexDigit
+                    objectName: "hexLegend-" + key.modelData
+                    visible: text.length > 0
+                    opacity: win.radix === "HEX" ? 1 : 0.45
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.leftMargin: win.scaled(5)
                     anchors.topMargin: win.scaled(2)
-                    text: key.hexDigit ? win.label(win.screenData.left[key.modelData]) : ""
+                    text: win.label(win.screenData.hexLegends[key.modelData] ?? "")
                     color: win.lavender
                     font.pixelSize: win.scaled(key.shifted ? 14 : 11)
                     font.bold: true
