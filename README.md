@@ -1,12 +1,12 @@
 # RPN Calc
 
-[![Build and test](https://github.com/richharms/omarchy-rpncalc/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/richharms/omarchy-rpncalc/actions/workflows/test.yml)
+[![Build and test](https://github.com/echothreellc/omarchy-rpncalc/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/echothreellc/omarchy-rpncalc/actions/workflows/test.yml)
 [![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](DEVELOPMENT.md#building-and-testing)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/richharms/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new/choose)
+**[Download latest release](https://github.com/echothreellc/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-rpncalc/issues/new/choose)
 
 <p align="center">
   <img src="preview.png" width="320" alt="RPN Calc in Catppuccin with 35 highlighted below π, √2 and ⅓">
@@ -24,8 +24,8 @@ Choose the **v0.3.0** package matching the output of `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/richharms/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/richharms/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-aarch64.pkg.tar.zst) |
 
 Save the package to `~/Downloads`, then install it directly with pacman. Leave the file compressed.
 
@@ -46,7 +46,7 @@ Choose one installation method. A copy in `~/.local/bin` can take precedence ove
 
 ```sh
 sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-svg
-git clone https://github.com/richharms/omarchy-rpncalc.git
+git clone https://github.com/echothreellc/omarchy-rpncalc.git
 cd omarchy-rpncalc
 bin/build
 ```

@@ -62,14 +62,14 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 - [x] Keep A–F visible on keys 1–6 and dim the letters outside HEX mode.
 - [x] Add French and Spanish translations for the app, calculator errors, and launcher.
 
-### [v0.3.0](https://github.com/richharms/omarchy-rpncalc/releases/tag/v0.3.0)
+### [v0.3.0](https://github.com/echothreellc/omarchy-rpncalc/releases/tag/v0.3.0)
 
 - [x] Add OCT, DEC, and HEX entry and display. Dim unavailable digits and preserve fractional values in decimal.
 - [x] Make both the base and DEG/RAD indicators tappable. Show choices in the existing memory row and keep the indicators aligned as stack depth changes.
 - [x] Leave an empty stack blank, ignore Enter at depth zero when idle, and identify missing X and Y values in errors.
 - [x] Build, test, install, and launch native x86-64 and ARM64 packages in CI before publishing them with verified checksums.
 
-### [v0.2.0](https://github.com/richharms/omarchy-rpncalc/releases/tag/v0.2.0)
+### [v0.2.0](https://github.com/echothreellc/omarchy-rpncalc/releases/tag/v0.2.0)
 
 - [x] Separate the calculator engine from QML and add a headless CLI that accepts key presses and returns JSON display snapshots.
 - [x] Explain division by zero, invalid logarithms, and other math errors while preserving the stack, unfinished entry, memory, and undo history.
