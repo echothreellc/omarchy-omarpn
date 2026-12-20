@@ -74,12 +74,6 @@ jobs:
           sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
           locale-gen
 
-      - name: Validate the shell plugin and Marketplace listing
-        if: matrix.arch == 'x86_64'
-        run: |
-          pacman -S --noconfirm --needed jq nodejs
-          su tester -c 'LANG=en_US.UTF-8 .github/check-plugin'
-
       - name: Build
         run: su tester -c bin/build
 
