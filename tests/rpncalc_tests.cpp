@@ -223,6 +223,53 @@ private slots:
         QCOMPARE(changes.size(), 0);
     }
 
+    void significantDigits() {
+        Backend b;
+        b.press("pi");
+        b.press("stoA");
+        const auto original = b.save();
+        QCOMPARE(b.rows(), QStringList{"3.141592654"});
+        b.configure("significant", 3);
+        QCOMPARE(b.rows(), QStringList{"3.14"});
+        QCOMPARE(b.memory().first(), QString("3.14"));
+        b.configure("significant", 0);
+        QCOMPARE(b.rows(), QStringList{"3"});
+        QCOMPARE(b.save(), original);
+        b.press("copy");
+        QVERIFY(QGuiApplication::clipboard()->text().startsWith("3.14159265358979323846"));
+        b.press("A");
+        b.press("-");
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("undo");
+        b.configure("significant", 30);
+        QCOMPARE(b.rows().first(), QString("3.1415926535897932385"));
+
+        b.configure("significant", 3);
+        auto check = [&](QString input, QString expected) {
+            b.press("clear");
+            QGuiApplication::clipboard()->setText(input);
+            b.press("paste");
+            QCOMPARE(b.rows(), QStringList{expected});
+        };
+        check("-1.005", "-1.01");
+        check("9.999", "10");
+        check("999.5", "1e3");
+        check("0.00009999", "0.0001");
+        check("0.00001234", "1.23e-5");
+        check("9.999e10000", "1e10001");
+        b.press("clear");
+        for (auto k : {"1",".","2","3","4","5"}) b.press(k);
+        QCOMPARE(b.rows(), QStringList{"1.2345"});
+        b.press("enter");
+        QCOMPARE(b.rows(), QStringList{"1.23"});
+        b.configure("notation", 1);
+        QCOMPARE(b.rows(), QStringList{"1.23"});
+        b.configure("places", 4);
+        QCOMPARE(b.rows(), QStringList{"1.2345"});
+        b.configure("notation", 0);
+        QCOMPARE(b.rows(), QStringList{"1.23"});
+    }
+
     void displayPreferences() {
         Backend b;
         auto check = [&](QString value, QString expected) {
@@ -370,6 +417,7 @@ private slots:
         QFETCH(QString, keys);
         QFETCH(QString, answer);
         Backend b;
+        b.configure("significant", 20);
         for (const auto &token : keys.split(' ')) {
             if (token.front().isDigit()) {
                 for (auto c : token) b.press(c);
@@ -762,6 +810,7 @@ private slots:
             QCOMPARE(backend.rows().value(backend.rows().size() - 1), expected);
             QCOMPARE(window->property("shift").toString(), QString());
         };
+        backend.configure("significant", 20);
         sequence("1 left sin", "90");
         sequence("1 left cos", "0");
         sequence("1 left tan", "45");
@@ -826,7 +875,7 @@ private slots:
             QSignalSpy frame(window, &QQuickWindow::frameSwapped);
             window->update();
             QVERIFY(frame.wait());
-            auto *key = item(content, "option-" + name);
+            auto *key = item(content, name.contains('-') ? name : "option-" + name);
             QVERIFY(key);
             QTRY_VERIFY(key->width() > 0);
             QTest::mouseClick(window, Qt::LeftButton, {},
@@ -834,7 +883,13 @@ private slots:
         };
         option("group");
         QVERIFY(backend.options()["group"].toBool());
+        option("significant-minus");
+        QCOMPARE(backend.options()["significant"].toInt(), 19);
+        option("significant-plus");
+        QCOMPARE(backend.options()["significant"].toInt(), 20);
         option("notation");
+        option("places-plus");
+        QCOMPARE(backend.options()["places"].toInt(), 3);
         QCOMPARE(backend.options()["notation"].toInt(), 1);
         option("colors");
         QCOMPARE(backend.options()["colors"].toInt(), 1);

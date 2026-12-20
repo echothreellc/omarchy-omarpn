@@ -7,7 +7,7 @@ RPN Calc is a compact, keyboard-friendly scientific RPN calculator for Omarchy. 
 
 - `src/decimal.cpp` handles MPFR calculations and decimal formatting. Keep arithmetic
   out of QML. Preserve at least 512 bits of working precision and 64 significant
-  decimal digits in stored results. The 20-digit display is for presentation only.
+  decimal digits in stored results. Display precision (1–20 significant digits in Standard mode) affects presentation only.
 - `src/backend.cpp` owns number entry, stack operations, memory, history, and session
   serialization. Keep earlier saved sessions readable when changing the format.
 - `src/Main.qml` owns layout, shortcuts, and shift modes. Route clicks and keyboard

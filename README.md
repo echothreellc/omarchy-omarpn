@@ -36,9 +36,10 @@ For sinh, press **→ ENTER SIN**. For inverse sinh, press **→ ENTER ← SIN**
 
 ## Menu
 
-Open the gear or press **F1**. Tap a setting to toggle it or cycle its values.
+Open the gear or press **F1**. Tap a setting to toggle it or cycle its values. Use − and + for precision.
 
-- Choose standard, fixed, scientific or engineering notation. Decimal places range from 0 to 15 in the last three modes. Fixed notation switches to scientific for values too large or small to show.
+- Standard notation shows up to 10 significant digits by default. Choose 1–20 under **Significant digits**. This applies to the stack and memory display. Typed entries remain unrounded.
+- Fixed, scientific and engineering notation share a separate **Decimal places** setting from 0 to 15. Fixed notation switches to scientific for values too large or small to show.
 - Enable digit grouping or swap the decimal point and comma. Clipboard numbers always use a decimal point and preserve the stored precision.
 - Choose the live Omarchy palette or 48G and 48SX colors. Sounds and memory values start off. Tap highlights start on.
 - The bottom row provides OVER (copy y), DROP, %, undo and redo. Tips, shortcuts, support and version information are also available.
@@ -47,7 +48,7 @@ Settings persist on normal exit independently of stack history.
 
 ## Precision
 
-MPFR evaluates operations with at least 512 bits of working precision. Stack values, memory, clipboard and saved results retain up to 64 significant decimal digits. The display rounds to 20. Each operation rounds its result, so cancellation beyond the retained precision can still lose information. The supported decimal exponent range is −10000 to +10000. Invalid operations leave the input and stack intact.
+MPFR evaluates operations with at least 512 bits of working precision. Stack values, memory, clipboard and saved results retain up to 64 significant decimal digits. Display rounding never changes stored values. Each operation rounds its result, so cancellation beyond the retained precision can still lose information. The supported decimal exponent range is −10000 to +10000. Invalid operations leave the input and stack intact.
 
 ## Run on Omarchy
 

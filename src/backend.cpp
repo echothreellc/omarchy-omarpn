@@ -10,7 +10,9 @@
 
 void Backend::configure(const QString &name, const QVariant &value) {
     if (!preferences.contains(name)) return;
-    if (name == "places" || name == "notation" || name == "colors") {
+    if (name == "significant") {
+        preferences[name] = qBound(1, value.toInt(), 20);
+    } else if (name == "places" || name == "notation" || name == "colors") {
         const int limit = name == "places" ? 15 : name == "notation" ? 3 : 2;
         preferences[name] = qBound(0, value.toInt(), limit);
     } else {
@@ -20,8 +22,10 @@ void Backend::configure(const QString &name, const QVariant &value) {
 }
 
 static QStringList numbers(QStringList values, const QVariantMap &options, const QString &entry = {}) {
+    const int mode = options["notation"].toInt();
+    const int precision = options[mode == 0 ? "significant" : "places"].toInt();
     for (auto &value : values)
-        value = Decimal::display(value, options["notation"].toInt(), options["places"].toInt(),
+        value = Decimal::display(value, mode, precision,
                                  options["group"].toBool(), options["swap"].toBool());
     if (!entry.isEmpty()) values.append(options["swap"].toBool() ? QString(entry).replace('.', ',') : entry);
     return values;

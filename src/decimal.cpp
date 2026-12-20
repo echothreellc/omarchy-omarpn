@@ -6,6 +6,23 @@ namespace {
 // Keep guard bits while evaluating, then round once to a decimal stack value.
 constexpr int digits = 64;
 constexpr auto nearest = MPFR_RNDN;
+// Exponent is the position of the decimal point relative to the first digit.
+QString standardText(QString mantissa, int exponent, int precision) {
+    if (mantissa.startsWith('0')) return "0";
+    while (mantissa.endsWith('0')) mantissa.chop(1);
+    if (exponent > precision || exponent <= -4) {
+        if (mantissa.size() > 1) mantissa.insert(1, '.');
+        mantissa += "e" + QString::number(exponent - 1);
+    } else if (exponent <= 0) {
+        mantissa.prepend("0." + QString(-exponent, '0'));
+    } else if (exponent < mantissa.size()) {
+        mantissa.insert(exponent, '.');
+    } else {
+        mantissa = mantissa.leftJustified(exponent, '0');
+    }
+    return mantissa;
+}
+
 struct Number {
     mpfr_t v;
     Number() { mpfr_init2(v, 512); }
@@ -31,17 +48,7 @@ struct Number {
         QString mantissa = QString::fromLatin1(buffer);
         const bool negative = mantissa.startsWith('-');
         if (negative) mantissa.remove(0, 1);
-        while (mantissa.endsWith('0')) mantissa.chop(1);
-        if (exponent > precision || exponent <= -4) {
-            if (mantissa.size() > 1) mantissa.insert(1, '.');
-            mantissa += "e" + QString::number(exponent - 1);
-        } else if (exponent <= 0) {
-            mantissa.prepend("0." + QString(-exponent, '0'));
-        } else if (exponent < mantissa.size()) {
-            mantissa.insert(exponent, '.');
-        } else {
-            mantissa = mantissa.leftJustified(exponent, '0');
-        }
+        mantissa = standardText(mantissa, exponent, precision);
         return negative ? "-" + mantissa : mantissa;
     }
 };
@@ -55,8 +62,8 @@ QString Decimal::parse(const QString &text) {
 }
 
 // Round from the stored decimal digits so halfway cases like 1.005 are stable.
-static QString notationText(const QString &value, int mode, int places) {
-    if (mode == 0) return Number(value).format(20);
+static QString notationText(const QString &value, int mode, int precision) {
+    const int places = mode == 0 ? 0 : precision;
     const bool negative = value.startsWith('-');
     QString mantissa = value.mid(negative ? 1 : 0).section('e', 0, 0);
     int power = value.section('e', 1).toInt() + mantissa.section('.', 0, 0).size() - 1;
@@ -68,7 +75,7 @@ static QString notationText(const QString &value, int mode, int places) {
     // Fixed notation falls back to scientific rather than showing a false zero.
     if (mode == 1 && (power < -places || power + places >= 20)) mode = 2;
     int exponent = mode == 1 ? 0 : mode == 2 ? power : power - ((power % 3 + 3) % 3);
-    const int keep = power - exponent + 1 + places;
+    const int keep = mode == 0 ? precision : power - exponent + 1 + places;
     const bool roundUp = mantissa.size() > keep && mantissa.at(keep) >= '5';
     mantissa = mantissa.leftJustified(keep, '0', true);
     if (roundUp) {
@@ -81,6 +88,11 @@ static QString notationText(const QString &value, int mode, int places) {
             mantissa.chop(shift);
             exponent += shift;
         }
+    }
+    if (mode == 0) {
+        const int carry = mantissa.size() - keep;
+        mantissa = standardText(mantissa, power + 1 + carry, precision);
+        return negative ? "-" + mantissa : mantissa;
     }
     mantissa = mantissa.rightJustified(places + 1, '0');
     if (places) mantissa.insert(mantissa.size() - places, '.');
@@ -98,8 +110,8 @@ static QString punctuate(QString text, bool group, bool swap) {
     return text;
 }
 
-QString Decimal::display(const QString &value, int mode, int places, bool group, bool swap) {
-    return punctuate(notationText(value, mode, places), group, swap);
+QString Decimal::display(const QString &value, int mode, int precision, bool group, bool swap) {
+    return punctuate(notationText(value, mode, precision), group, swap);
 }
 
 // Align both decimal points before division. Binary fmod(0.3, 0.1) can

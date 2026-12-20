@@ -343,7 +343,9 @@ ApplicationWindow {
         readonly property var actions: [
             ["group", qsTr("Show commas")], ["swap", qsTr("Swap . and ,")],
             ["notation", qsTr("Notation"), formats[win.prefs.notation]],
-            ["places", qsTr("Decimal places"), String(win.prefs.places)],
+            win.prefs.notation === 0
+                ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
+                : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
             ["colors", qsTr("Colors"), schemes[win.prefs.colors]],
             ["sounds", qsTr("Sounds")], ["highlights", qsTr("Tap highlights")],
             ["memory", qsTr("Show memory values")],
@@ -353,7 +355,7 @@ ApplicationWindow {
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
             if (["tips","support","about"].includes(name)) { page = name; return }
-            const count = ({notation: 4, places: 16, colors: 3})[name]
+            const count = ({notation: 4, colors: 3})[name]
             const value = win.prefs[name]
             backend.configure(name, count ? (value + 1) % count : !value)
         }
@@ -376,22 +378,48 @@ ApplicationWindow {
                     required property int index
                     readonly property var modelData: settings.actions[index]
                     objectName: "option-" + modelData[0]
-                    visible: !settings.page && (modelData[0] !== "places" || win.prefs.notation !== 0)
+                    readonly property bool numeric: modelData.length === 5
+                    visible: !settings.page
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: win.scaled(30)
                     horizontalPadding: win.scaled(7)
-                    onClicked: settings.choose(modelData[0])
+                    onClicked: {
+                        if (!numeric) settings.choose(modelData[0])
+                    }
+                    component StepKey: AbstractButton {
+                        id: stepKey
+                        required property int step
+                        objectName: option.modelData[0] + (step > 0 ? "-plus" : "-minus")
+                        visible: option.numeric
+                        enabled: visible && (step > 0 ? option.modelData[2] < option.modelData[4]
+                                                     : option.modelData[2] > option.modelData[3])
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: win.scaled(32)
+                        onClicked: backend.configure(option.modelData[0], option.modelData[2] + step)
+                        contentItem: Label {
+                            text: stepKey.step > 0 ? "+" : "−"
+                            color: win.accent
+                            font.bold: true
+                            opacity: stepKey.enabled ? 1 : 0.35
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
                     background: Rectangle {
                         color: Qt.tint(win.panel, Qt.alpha(win.ink, option.hovered ? 0.15 : 0.05))
                         radius: Math.min(4, theme.radius)
                     }
                     contentItem: RowLayout {
                         Label { text: option.modelData[1]; Layout.fillWidth: true; fontSizeMode: Text.Fit }
+                        StepKey { step: -1 }
                         Label {
                             color: win.accent
                             text: option.modelData[2] ?? (win.prefs[option.modelData[0]] ? "✓" : "–")
+                            Layout.minimumWidth: option.numeric ? win.scaled(20) : implicitWidth
+                            horizontalAlignment: Text.AlignHCenter
                         }
+                        StepKey { step: 1 }
                     }
                 }
             }

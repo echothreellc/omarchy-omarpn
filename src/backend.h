@@ -25,7 +25,7 @@ public:
 signals:
     void changed();
 private:
-    QVariantMap preferences{{"group", false}, {"swap", false}, {"notation", 0}, {"places", 2},
+    QVariantMap preferences{{"group", false}, {"swap", false}, {"notation", 0}, {"significant", 10}, {"places", 2},
                             {"colors", 0}, {"sounds", false}, {"highlights", true}, {"memory", false}};
     struct State {
         QStringList stack;
