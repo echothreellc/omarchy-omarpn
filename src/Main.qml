@@ -337,7 +337,8 @@ ApplicationWindow {
                     width: stack.width
                     height: stack.height / stack.levels
                     radius: win.scaled(3)
-                    color: index === 0 ? Qt.alpha(win.accent, 0.14) : "transparent"
+                    color: index === 0 ? Qt.alpha(win.accent, 0.14)
+                         : index % 2 === 0 ? Qt.alpha(win.ink, 0.055) : "transparent"
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: win.scaled(4)
