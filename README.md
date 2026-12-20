@@ -9,7 +9,7 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 **[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 <p align="center">
-  <img src="preview.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
+  <img src="preview-dark.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
   <img src="preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
 </p>
 
@@ -71,6 +71,8 @@ The running calculator follows the palette automatically. The standalone launche
 </details>
 
 ## Omarchy bar widget
+
+![The OmaRPN stack and return arrow highlighted in a sample bar beside the calculator](preview.png)
 
 The optional shell plugin adds a calculator button to the Omarchy 4.5 or 4.6 bar. It requires the **OmaRPN desktop app** installed [as described above](#install-on-omarchy). Check that `command -v omarpn` finds the executable before enabling the widget. Installing the plugin alone does not install the calculator.
 
