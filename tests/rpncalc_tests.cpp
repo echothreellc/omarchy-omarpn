@@ -179,7 +179,7 @@ private slots:
         QVERIFY(write(command, "#!/bin/sh\necho \"$@\" >> \"$0.calls\"\n"));
         QVERIFY(QFile::setPermissions(command, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
         QQuickWindow window;
-        window.resize(320, 440);
+        window.resize(416, 572);
         floatOnFirstFrame(&window, command);
         const QString log = command + ".calls";
         QVERIFY(!QFile::exists(log));
@@ -191,7 +191,7 @@ private slots:
         QCOMPARE(batch.count("window = \"pid:" + QByteArray::number(QCoreApplication::applicationPid()) + "\""), 3);
         QVERIFY(batch.startsWith("--batch dispatch hl.dsp.window.float"));
         QVERIFY(batch.contains("action = \"on\""));
-        QVERIFY(batch.contains("resize") && batch.contains("x = 320, y = 440, relative = false"));
+        QVERIFY(batch.contains("resize") && batch.contains("x = 416, y = 572, relative = false"));
         QVERIFY(batch.contains("window.center"));
         window.resize(350, 600);
         window.update();
@@ -1197,15 +1197,18 @@ private slots:
         touchSwipe({40, 75});
         QCOMPARE(backend.rows().last(), QString("7"));
         backend.press("clear");
-        QCOMPARE(window->size(), QSize(320, 440));
+        QCOMPARE(window->size(), QSize(416, 572));
         const int levels = stack->property("levels").toInt();
         QCOMPARE(levels, 5);
         const QSizeF keySize = button->size();
-        window->resize(320, 850);
+        window->resize(320, 440);
+        QTRY_COMPARE(button->height(), 38.0);
+        QCOMPARE(keySize.height(), 49.0);
+        window->resize(416, 900);
         QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
-        QVERIFY(button->height() <= keySize.height() + 1);
+        QCOMPARE(button->height(), keySize.height());
         window->resize(1920, 1080);
-        QTRY_VERIFY(button->height() >= 2 * keySize.height());
+        QTRY_VERIFY(button->height() >= 1.8 * keySize.height());
         QTRY_VERIFY(button->width() >= 2 * keySize.width());
         QTRY_VERIFY(stack->property("levels").toInt() >= levels - 1);
         clickKey("3");
@@ -1215,7 +1218,7 @@ private slots:
         window->resize(292, 440);
         QTRY_VERIFY(button->width() < keySize.width());
         QTRY_COMPARE(stack->property("levels").toInt(), 5);
-        window->resize(320, 440);
+        window->resize(416, 572);
         QTRY_COMPARE(button->size(), keySize);
 
         auto *help = window->findChild<QObject *>("help");

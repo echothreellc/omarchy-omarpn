@@ -50,7 +50,7 @@ and `bin/coverage` when changing math or backend behavior. Inspect
 establish numerical correctness.
 
 For UI changes, exercise the real window with QtTest keys and clicks. Check the
-320 × 440 default, the 292 × 440 minimum, and a taller window. Extra height should
+416 × 572 default, the 292 × 440 minimum, and a taller window. Extra height should
 reveal more stack levels. Check shifted legends in both light and dark themes.
 
 The Hyprland event tests bind temporary Unix sockets. If the environment blocks
