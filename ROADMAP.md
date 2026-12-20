@@ -57,6 +57,11 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 
 ## Completed
 
+### [v0.4.1](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.4.1)
+
+- [x] Publish immutable Arch packages and verify downloads before installation.
+- [x] Add an optional Omarchy bar widget to launch OmaRPN and check its manifest, Marketplace compatibility, and launch behavior in CI.
+
 ### [v0.4.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.4.0)
 
 - [x] Rename RPN Calc to OmaRPN and ship the launcher, executable, and Arch package as `omarpn`.

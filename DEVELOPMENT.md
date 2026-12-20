@@ -67,16 +67,20 @@ The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`,
 
 Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release.
 
-On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.4.0` with the version in `CMakeLists.txt`.
+On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.4.1` with the version in `CMakeLists.txt`.
 
 ```sh
 sudo pacman -S --needed desktop-file-utils hicolor-icon-theme qt6-wayland ttf-liberation xdg-desktop-portal
-bin/package v0.4.0
+bin/package v0.4.1
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 
 `bin/package` fills in the version and source checksum in [the Arch recipe](packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
 
-**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.4.0 from the current commit, run `git tag v0.4.0` followed by `git push origin v0.4.0`.
+**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.4.1 from the current commit, run `git tag v0.4.1` followed by `git push origin v0.4.1`.
 
 GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and launches the calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
+
+Keep GitHub release immutability enabled. Before tagging, point the README at the new version and use `gh release verify-asset` with the exact tag and repository to gate installation. Package hashes are available only after the tagged builds finish.
+
+After publication, verify both packages with `gh release verify-asset` and compare their SHA-256 hashes with the CI artifacts. Pin those hashes in the README and the release notes before recommending installation. Test that a mismatched digest prevents the privileged command. Never replace a published package or reuse a tag.

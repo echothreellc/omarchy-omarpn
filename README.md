@@ -22,17 +22,19 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 **Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
 
-Choose the **v0.4.0** package matching the output of `uname -m`.
+Choose the **v0.4.1** package matching the output of `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.4.0/omarpn-0.4.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.4.0/omarpn-0.4.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.4.1/omarpn-0.4.1-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.4.1/omarpn-0.4.1-1-aarch64.pkg.tar.zst) |
 
-Save the package to `~/Downloads`, then install it directly with pacman. Leave the file compressed.
+Save the compressed package in `~/Downloads`. With a recent GitHub CLI (`gh`), verify GitHub’s signed attestation for the immutable release before installing. Run the entire block. If verification fails, stop and discard the download.
 
 ```sh
-sudo pacman -U "$HOME/Downloads/omarpn-0.4.0-1-$(uname -m).pkg.tar.zst"
+package="$HOME/Downloads/omarpn-0.4.1-1-$(uname -m).pkg.tar.zst"
+gh release verify-asset v0.4.1 "$package" -R echothreellc/omarchy-omarpn &&
+  sudo pacman -U "$package"
 ```
 
 Press **Super+Space** and search for **OmaRPN**. Installation leaves Omacalc and your key bindings unchanged.
