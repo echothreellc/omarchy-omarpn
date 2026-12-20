@@ -57,8 +57,10 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 
 ## Completed
 
-### Since v0.3.0
+### [v0.4.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.4.0)
 
+- [x] Rename RPN Calc to OmaRPN and ship the launcher, executable, and Arch package as `omarpn`.
+- [x] Import the previous session and settings on first launch while preserving the original profile.
 - [x] Keep A–F visible on keys 1–6 and dim the letters outside HEX mode.
 - [x] Add French and Spanish translations for the app, calculator errors, and launcher.
 

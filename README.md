@@ -20,26 +20,26 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 ## Install on Omarchy
 
-The latest release still uses the name **RPN Calc**. To try **OmaRPN**, build from source below. Close RPN Calc before starting OmaRPN for the first time so it can import your latest session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
+**Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
 
-Choose the **v0.3.0** package matching the output of `uname -m`.
+Choose the **v0.4.0** package matching the output of `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.3.0/rpncalc-0.3.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.3.0/rpncalc-0.3.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.4.0/omarpn-0.4.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.4.0/omarpn-0.4.0-1-aarch64.pkg.tar.zst) |
 
 Save the package to `~/Downloads`, then install it directly with pacman. Leave the file compressed.
 
 ```sh
-sudo pacman -U "$HOME/Downloads/rpncalc-0.3.0-1-$(uname -m).pkg.tar.zst"
+sudo pacman -U "$HOME/Downloads/omarpn-0.4.0-1-$(uname -m).pkg.tar.zst"
 ```
 
-Press **Super+Space** and search for **RPN Calc** (v0.3.0) or **OmaRPN** (source build). Installation leaves Omacalc and your key bindings unchanged.
+Press **Super+Space** and search for **OmaRPN**. Installation leaves Omacalc and your key bindings unchanged.
 
 On Hyprland, the calculator requests a centered 416 × 572 floating window with five visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
 
-To uninstall the v0.3.0 Arch package, run `sudo pacman -R rpncalc`.
+To uninstall the Arch package, run `sudo pacman -R omarpn`.
 
 <details>
 <summary>Build from source and install for your user account</summary>
@@ -64,7 +64,7 @@ cmake --install build --prefix "$HOME/.local"
 <details>
 <summary>Match the launcher icon to your Omarchy theme</summary>
 
-After installation, run `omarpn-theme-icon` (`rpncalc-theme-icon` for v0.3.0) once as your regular user. It adds OmaRPN to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The OmaRPN helper leaves custom icons and the previous RPN Calc icon in place.
+After installation, run `omarpn-theme-icon` once as your regular user. It adds OmaRPN to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The OmaRPN helper leaves custom icons and the previous RPN Calc icon in place.
 
 The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
 
