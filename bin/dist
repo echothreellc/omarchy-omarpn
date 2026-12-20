@@ -12,5 +12,5 @@ archive="$out/$name.tar.gz"
 # Normalize checkout timestamps so both native jobs build the same sources.
 tar --mtime=@0 --sort=name --owner=0 --group=0 --numeric-owner \
     --transform="s,^,$name/," -czf "$archive" \
-    CMakeLists.txt LICENSE README.md ROADMAP.md MCP.md preview.png preview-light.png bin src tests share packaging
+    CMakeLists.txt LICENSE README.md ROADMAP.md proposals preview.png preview-light.png bin src tests share packaging
 sha256sum "$archive"

@@ -1,6 +1,7 @@
 # RPN Calc roadmap
 
-Keep the compact keypad layout and visible stack depth as features are added.
+Omarchy is the primary platform. Prioritize its desktop experience when planning
+features and ports. Keep the compact keypad layout and visible stack depth as features are added.
 
 ## Next up
 
@@ -16,7 +17,7 @@ Keep the compact keypad layout and visible stack depth as features are added.
 
 ## Optional MCP server
 
-See the [MCP design proposal](MCP.md) for the architecture, tool interface, and transaction model.
+See the [MCP design proposal](proposals/MCP.md) for the architecture, tool interface, and transaction model.
 
 Let an AI assistant use the running calculator through the Model Context Protocol (MCP). In shared mode, users can follow the calculation on screen, undo it, or continue by hand.
 
@@ -38,6 +39,13 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 - [ ] Offer optional keyboard shortcut hints when hovering over keys.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.
+
+## Cross-platform support
+
+See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
+
+- [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
+- [ ] Prototype an iOS version and assess Android as a possible follow-up.
 
 ## Longer-term ideas
 

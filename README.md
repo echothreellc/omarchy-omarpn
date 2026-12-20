@@ -207,7 +207,7 @@ See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation is
 
 ### Building another frontend
 
-The [MCP design proposal](MCP.md) describes how an assistant could use the running calculator through a local bridge. This feature is planned.
+The [design proposals](proposals/README.md) cover [local MCP access](proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](proposals/CROSS_PLATFORM.md).
 
 The desktop app and the command-line example share `rpncalc_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
 

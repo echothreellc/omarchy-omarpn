@@ -3,6 +3,10 @@
 RPN Calc is a compact, keyboard-friendly scientific RPN calculator for Omarchy. Read
 [README.md](README.md) for the keypad mappings, precision limits, and build dependencies.
 
+Omarchy is the primary platform. When a portability change conflicts with the
+Omarchy experience, adapt the port. Preserve theme and language integration,
+keyboard and touch controls, Hyprland behavior, and both native Arch packages.
+
 ## Where to make changes
 
 - `src/decimal.cpp` handles MPFR calculations and decimal formatting. Keep arithmetic
