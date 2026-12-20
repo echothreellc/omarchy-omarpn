@@ -40,7 +40,7 @@ To uninstall the Arch package, run `sudo pacman -R rpncalc`.
 Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-multimedia qt6-svg
+sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-svg
 git clone https://github.com/richharms/omarchy-rpncalc.git
 cd omarchy-rpncalc
 bin/build
@@ -124,7 +124,7 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | --- | --- |
 | Enter | Finish entry or duplicate |
 | Space | Separate numbers on the entry line |
-| F1 | Open or close the menu |
+| F1 | Open or close settings |
 | Left, Right, F2 | Lavender shift, cyan shift, 2nd |
 | 0–9, period or comma | Enter a number |
 | E, N | Exponent, change sign |
@@ -139,13 +139,15 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 
 ## Display and settings
 
+RPN Calc follows the language selected in Omarchy and supports English, Danish, and German.
+
 Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its values. Use − and + to adjust precision.
 
-- Standard notation shows up to 10 significant digits by default. Choose 1–20 under **Significant digits**. This applies to the stack and memory display. Typed entries remain unrounded.
+- Automatic formatting shows up to 10 significant digits by default. Choose 1–20 under **Significant digits**. This applies to the stack display. Typed entries remain unrounded.
 - Fixed, scientific and engineering notation share a separate **Decimal places** setting from 0 to 15. Fixed notation switches to scientific for values too large or small to show.
-- Enable digit grouping or swap the decimal point and comma. Clipboard numbers always use a decimal point and preserve the stored precision.
-- Choose the live Omarchy palette or 48G and 48SX colors. Sounds and memory values start off. Tap highlights start on.
-- The bottom row provides OVER (copy y), DROP, %, undo and redo. Tips, shortcuts, support and version information are also available.
+- **Decimal separator** defaults to **Automatic**, following the Omarchy locale or the system locale if no Omarchy language is set. Choose **Comma** or **Point** to override it. Both keys work for entry. Digit grouping uses the opposite separator. Copied numbers retain their stored precision and use a decimal point.
+- Keys highlight when pressed. A–F show only their letters. Tap a letter to recall its stored value.
+- The bottom row provides OVER (copy y), DROP, %, undo and redo. Tips, shortcuts, and version information are also available.
 
 ## Precision
 
@@ -155,7 +157,7 @@ RPN Calc uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific fu
 | --- | --- |
 | Calculation | At least 512 bits of working precision (about 154 decimal digits) |
 | Storage | Up to 64 significant decimal digits for stack values, memory, copied results, and saved sessions |
-| Display | 1–20 significant digits in Standard mode, with 10 by default |
+| Display | 1–20 significant digits in Automatic mode, with 10 by default |
 
 Try `1 Enter 3 /`. The default display shows `0.3333333333`, but the next operation uses all 64 stored digits. Changing the display precision never changes the value on the stack.
 
@@ -194,8 +196,7 @@ GitHub Actions validates the tag, repeats the CI checks, and builds the x86-64 p
 
 ## Credits
 
-The HP 48 series inspired the stack display and paired shift keys. Tom Kerrigan’s
-[RPN Calculator 48 for iOS](https://www.roamingtrek.com/rpncalc48/) showed how
-that layout could work on a compact touchscreen and inspired RPN Calc’s keypad.
+HP’s RPN calculators inspired the stack display and paired shift keys.
+Tom Kerrigan’s iOS calculator inspired the compact touchscreen keypad.
 [Omacalc](https://github.com/omacom/omacalc) inspired the Omarchy theme integration
 and the way the interface scales with the window.

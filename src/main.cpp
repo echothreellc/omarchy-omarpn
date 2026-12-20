@@ -40,9 +40,13 @@ int main(int argc, char *argv[]) {
     QObject::connect(&theme, &Theme::changed, &app, refreshIcon);
     refreshIcon();
     Backend backend;
+    QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
     if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
         QSettings settings("Omarchy", "rpncalc");
         backend.restore(settings.value("session").toByteArray());
+        // Older versions saved false even when the user never changed the default.
+        if (!settings.contains("separator") && settings.value("swap").toBool())
+            backend.configure("separator", 1);
         for (const auto &name : backend.options().keys())
             if (settings.contains(name)) backend.configure(name, settings.value(name));
         QObject::connect(&app, &QGuiApplication::aboutToQuit, &backend, [&backend] {

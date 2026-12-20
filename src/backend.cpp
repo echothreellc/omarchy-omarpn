@@ -12,7 +12,7 @@ void Backend::configure(const QString &name, const QVariant &value) {
     if (!preferences.contains(name)) return;
     if (name == "significant") {
         preferences[name] = qBound(1, value.toInt(), 20);
-    } else if (name == "places" || name == "notation" || name == "colors") {
+    } else if (name == "places" || name == "notation" || name == "separator") {
         const int limit = name == "places" ? 15 : name == "notation" ? 3 : 2;
         preferences[name] = qBound(0, value.toInt(), limit);
     } else {
@@ -21,22 +21,27 @@ void Backend::configure(const QString &name, const QVariant &value) {
     emit changed();
 }
 
-static QStringList numbers(QStringList values, const QVariantMap &options, const QString &entry = {}) {
+bool Backend::decimalComma() const {
+    const int mode = preferences["separator"].toInt();
+    return mode == 0 ? QLocale().decimalPoint() == "," : mode == 1;
+}
+
+static QStringList numbers(QStringList values, const QVariantMap &options, bool comma, const QString &entry = {}) {
     const int mode = options["notation"].toInt();
     const int precision = options[mode == 0 ? "significant" : "places"].toInt();
     for (auto &value : values)
         value = Decimal::display(value, mode, precision,
-                                 options["group"].toBool(), options["swap"].toBool());
-    if (!entry.isEmpty()) values.append(options["swap"].toBool() ? QString(entry).replace('.', ',') : entry);
+                                 options["group"].toBool(), comma);
+    if (!entry.isEmpty()) values.append(comma ? QString(entry).replace('.', ',') : entry);
     return values;
 }
 
 QStringList Backend::rows() const {
-    return numbers(state.stack, preferences, state.input);
+    return numbers(state.stack, preferences, decimalComma(), state.input);
 }
 
 QStringList Backend::memory() const {
-    return numbers(state.registers, preferences);
+    return numbers(state.registers, preferences, decimalComma());
 }
 
 QByteArray Backend::save() const {

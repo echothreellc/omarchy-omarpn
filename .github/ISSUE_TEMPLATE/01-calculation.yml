@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: RPN Calc version
-      description: Open Menu → About RPN Calc, or give the commit if you built from source.
+      description: Open Settings → App information, or give the commit if you built from source.
   - type: textarea
     id: stack
     attributes:
@@ -43,7 +43,7 @@ body:
     attributes:
       label: Display settings
       description: Include the notation and number of significant digits or decimal places. Mention swapped separators if relevant.
-      placeholder: Standard, 10 significant digits
+      placeholder: Automatic, 10 significant digits
     validations:
       required: true
   - type: textarea

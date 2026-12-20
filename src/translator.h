@@ -38,6 +38,7 @@ signals:
 private:
     void reload();
 
+    bool m_hasLanguageFile = false;
     QString m_languageFile;
     QString m_catalogDirectory;
     // A translation, and the language whose catalog it came from, so a

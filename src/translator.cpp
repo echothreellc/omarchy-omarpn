@@ -125,13 +125,15 @@ void Translator::reload() {
     while (!QFileInfo::exists(directory) && directory != "/")
         directory = QFileInfo(directory).absolutePath();
     m_watcher.addPath(directory);
-    if (QFileInfo::exists(m_languageFile))
+    const bool hasLanguageFile = QFileInfo::exists(m_languageFile);
+    if (hasLanguageFile)
         m_watcher.addPath(m_languageFile);
 
-    // Catalogs are compiled in, so only a different language needs a reload.
+    // The first explicit English selection can replace a different system locale.
     const QString language = readLanguage(m_languageFile);
-    if (language == this->language())
+    if (language == this->language() && m_hasLanguageFile == hasLanguageFile)
         return;
+    m_hasLanguageFile = hasLanguageFile;
 
     // English first (it carries the plural forms of counted strings), then
     // the base language and the regional file over it (pt, then pt-BR), so a
@@ -156,8 +158,8 @@ void Translator::reload() {
     }
     // Dates, numbers, and Qt's own day and month names follow the language
     // too, and right-to-left languages mirror the window.
-    const QLocale locale = formatLocale(language);
+    const QLocale locale = hasLanguageFile ? formatLocale(language) : QLocale::system();
     QLocale::setDefault(locale);
-    QGuiApplication::setLayoutDirection(locale.textDirection());
+    QGuiApplication::setLayoutDirection(hasLanguageFile ? locale.textDirection() : Qt::LeftToRight);
     emit changed();
 }

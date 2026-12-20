@@ -9,6 +9,7 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList rows READ rows NOTIFY changed)
     Q_PROPERTY(QStringList memory READ memory NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(bool decimalComma READ decimalComma NOTIFY changed)
     Q_PROPERTY(bool degrees READ degrees NOTIFY changed)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
@@ -19,6 +20,7 @@ public:
     QStringList rows() const;
     QStringList memory() const;
     QString error() const { return message; }
+    bool decimalComma() const;
     bool degrees() const { return state.degrees; }
     bool canUndo() const { return !undo.isEmpty(); }
     bool canRedo() const { return !redo.isEmpty(); }
@@ -29,8 +31,7 @@ public:
 signals:
     void changed();
 private:
-    QVariantMap preferences{{"group", false}, {"swap", false}, {"notation", 0}, {"significant", 10}, {"places", 2},
-                            {"colors", 0}, {"sounds", false}, {"highlights", true}, {"memory", false}};
+    QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     struct State {
         QStringList stack;
         QString input;

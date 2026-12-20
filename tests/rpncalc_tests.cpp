@@ -169,6 +169,8 @@ class RpnCalcTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void init() { QLocale::setDefault(QLocale::c()); }
+
     void initTestCase() { QQuickStyle::setStyle("Material"); }
     void floatingTargetsOnlyThisProcessOnce() {
         QTemporaryDir dir;
@@ -217,7 +219,13 @@ private slots:
         QCOMPARE(Translator::formatLocale("de-AT"), QLocale("de_AT"));
         QTemporaryDir dir;
         auto translator = std::make_unique<Translator>(dir.filePath("language"), dir.path());
+        QCOMPARE(QLocale().decimalPoint(), QLocale::system().decimalPoint());
+        // Selecting English replaces the system format even if the UI was already English.
         QSignalSpy changes(translator.get(), &Translator::changed);
+        QVERIFY(write(dir.filePath("language"), "en"));
+        QTRY_COMPARE(changes.size(), 1);
+        QCOMPARE(QLocale().decimalPoint(), Translator::formatLocale("en").decimalPoint());
+        changes.clear();
         QVERIFY(write(dir.filePath("language"), "en"));
         QTest::qWait(180);
         QCOMPARE(changes.size(), 0);
@@ -270,6 +278,30 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"1.23"});
     }
 
+    void decimalSeparatorFollowsLocale() {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("language");
+        QVERIFY(write(path, "en-US\n"));
+        Translator translator(path);
+        Backend b;
+        connect(&translator, &Translator::changed, &b, &Backend::changed);
+        for (auto key : {"1", ".", "5", "stoA", "2", ".", "3"}) b.press(key);
+        QCOMPARE(b.rows(), QStringList({"1.5", "2.3"}));
+        const auto saved = b.save();
+        QSignalSpy changed(&b, &Backend::changed);
+        QVERIFY(write(path, "de-DE\n"));
+        QTRY_VERIFY(!changed.isEmpty());
+        QCOMPARE(b.rows(), QStringList({"1,5", "2,3"}));
+        QCOMPARE(b.memory().first(), QString("1,5"));
+        b.press("copy");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("2.3"));
+        b.configure("separator", 2);
+        QCOMPARE(b.rows().last(), QString("2.3"));
+        b.configure("separator", 0);
+        QCOMPARE(b.rows().last(), QString("2,3"));
+        QCOMPARE(b.save(), saved);
+    }
+
     void displayPreferences() {
         Backend b;
         auto check = [&](QString value, QString expected) {
@@ -282,11 +314,11 @@ private slots:
         };
         b.configure("group", true);
         check("-1234567.125", "-1,234,567.125");
-        b.configure("swap", true);
+        b.configure("separator", 1);
         check("1234567.125", "1.234.567,125");
         b.press(".");
         QCOMPARE(b.rows().last(), QString("0,"));
-        b.configure("swap", false);
+        b.configure("separator", 2);
         b.configure("notation", 1);
         check("1.005", "1.01");
         check("9.999", "10.00");
@@ -698,6 +730,16 @@ private slots:
         QVERIFY(translator.translate("Main", "Save").isNull());
     }
 
+    void bundledGermanCatalog() {
+        QCOMPARE(readCatalog(":/i18n/de.json").keys(), readCatalog(":/i18n/en.json").keys());
+        QTemporaryDir dir;
+        const auto path = dir.filePath("language");
+        QVERIFY(write(path, "de-DE\n"));
+        Translator translator(path);
+        QCOMPARE(translator.translate("Main", "Settings"), QString("Einstellungen"));
+        QCOMPARE(translator.translate("Backend", "Invalid number"), QString("Ungültige Zahl"));
+    }
+
     void translatorFollowsTheLanguageFile() {
         QTemporaryDir dir;
         QVERIFY(write(dir.path() + "/language", "pt-BR\n"));
@@ -935,33 +977,33 @@ private slots:
         option("places-plus");
         QCOMPARE(backend.options()["places"].toInt(), 3);
         QCOMPARE(backend.options()["notation"].toInt(), 1);
-        option("colors");
-        QCOMPARE(backend.options()["colors"].toInt(), 1);
-        option("swap");
-        QVERIFY(backend.options()["swap"].toBool());
-        option("memory");
-        QVERIFY(backend.options()["memory"].toBool());
-        option("highlights");
-        QVERIFY(!backend.options()["highlights"].toBool());
-        option("sounds");
-        QVERIFY(backend.options()["sounds"].toBool());
-        auto *tapLoader = item(window->contentItem(), "tapLoader");
-        QVERIFY(tapLoader);
-        QVERIFY(QFile::exists(":/tap.wav"));
-        QVERIFY(QFile::exists(":/KeySound.qml"));
-        if (QGuiApplication::platformName() == "offscreen")
-            QVERIFY(!tapLoader->property("active").toBool());
-        else
-            QTRY_VERIFY(tapLoader->property("item").value<QObject *>());
-        option("sounds");
+        QVERIFY(!item(content, "option-colors"));
+        backend.configure("colors", 2); // Ignore preferences from older versions.
+        QVERIFY(!backend.options().contains("colors"));
+        QCOMPARE(window->color(), theme.background());
+        auto *decimalKey = item(window->contentItem(), ".");
+        QVERIFY(decimalKey);
+        option("separator");
+        QCOMPARE(decimalKey->property("text").toString(), QString(","));
+        option("separator");
+        QCOMPARE(decimalKey->property("text").toString(), QString("."));
+        option("separator");
+        QCOMPARE(backend.options()["separator"].toInt(), 0);
+        QVERIFY(!item(content, "option-support"));
+        QVERIFY(!item(content, "option-memory"));
+        QVERIFY(!item(content, "option-highlights"));
+        backend.configure("memory", true);
+        backend.configure("highlights", false);
+        QVERIFY(!backend.options().contains("memory"));
+        QVERIFY(!backend.options().contains("highlights"));
+        QVERIFY(!item(content, "option-sounds"));
+        backend.configure("sounds", true);
+        QVERIFY(!backend.options().contains("sounds"));
         option("tips");
         QCOMPARE(menu->property("page").toString(), QString("tips"));
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         backend.configure("notation", 0);
-        backend.configure("memory", false);
-        backend.configure("colors", 0);
-        backend.configure("swap", false);
         auto *stack = item(window->contentItem(), "stack");
         QVERIFY(stack);
         auto swipe = [&](int dx, int steps = 5) {

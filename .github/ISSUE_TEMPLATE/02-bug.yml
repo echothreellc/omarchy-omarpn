@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: RPN Calc version and installation method
-      description: Find the version under Menu → About RPN Calc. For a source build, include the commit if known.
+      description: Find the version under Settings → App information. For a source build, include the commit if known.
       placeholder: 0.1.0, Arch package from GitHub Releases
   - type: textarea
     id: steps

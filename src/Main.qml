@@ -43,24 +43,15 @@ ApplicationWindow {
     property bool second: false
     property bool hyperbolic: false
     readonly property var prefs: backend.options
-    readonly property bool classic: prefs.colors !== 0
-    readonly property bool light: !classic && theme.light
-    readonly property color panel: classic ? (prefs.colors === 1 ? "#111b24" : "#151311") : theme.background
-    readonly property color ink: classic ? "#edeef0" : theme.foreground
-    readonly property color accent: classic ? cyan : theme.accent
-    readonly property color accentInk: classic ? panel : theme.accentForeground
+    readonly property bool light: theme.light
+    readonly property color panel: theme.background
+    readonly property color ink: theme.foreground
+    readonly property color accent: theme.accent
+    readonly property color accentInk: theme.accentForeground
     readonly property color displaySurface: Qt.tint(panel, Qt.alpha(ink, light ? 0.055 : 0.04))
     readonly property real keyRadius: scaled(5)
-    Loader {
-        id: tap
-        objectName: "tapLoader"
-        readonly property var sound: item
-        // Offscreen tests and previews have no desktop audio session.
-        active: win.prefs.sounds && Qt.platform.pluginName !== "offscreen"
-        source: "KeySound.qml"
-    }
-    readonly property color lavender: prefs.colors === 2 ? "#ff975b" : win.light ? "#6344a5" : "#c2adff"
-    readonly property color cyan: prefs.colors === 2 ? "#89c7ff" : win.light ? "#006c75" : "#67e4e9"
+    readonly property color lavender: win.light ? "#6344a5" : "#c2adff"
+    readonly property color cyan: win.light ? "#006c75" : "#67e4e9"
     readonly property var leftKeys: ({
         sin:"asin", cos:"acos", tan:"atan", sqrt:"square", "^":"ten", inv:"exp",
         enter:"angle", sign:"pi", swap:"roll", back:"clear"
@@ -69,7 +60,7 @@ ApplicationWindow {
         sqrt:"root", "^":"log", inv:"ln", enter:"hyp", sign:"euler", e:"undo"
     })
     readonly property var labels: ({
-        "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":prefs.swap ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
+        "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":backend.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":backend.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "^":"yˣ", "fact":"x!",
@@ -91,7 +82,6 @@ ApplicationWindow {
         hyperbolic = false
     }
     function run(k: string) {
-        if (tap.sound) tap.sound.play()
         if (k === "menu") { resetModes(); settings.open(); return }
         if (k === "cancel") { resetModes(); return }
         if (k === "second") {
@@ -147,7 +137,7 @@ ApplicationWindow {
         property bool registers: false
         property bool topRow: false
         spacing: win.scaled(3)
-        Layout.preferredHeight: win.scaled(legends ? 46 : topRow ? (registers && win.prefs.memory ? 30 : 24) : 38)
+        Layout.preferredHeight: win.scaled(legends ? 46 : topRow ? 24 : 38)
         Layout.minimumHeight: Layout.preferredHeight
         Layout.maximumHeight: Layout.preferredHeight
         Repeater {
@@ -193,7 +183,7 @@ ApplicationWindow {
                 background: Rectangle {
                     readonly property color pigment: key.arrow ? key.tint
                         : key.op || key.hovered ? win.accent : win.ink
-                    readonly property real strength: key.down && win.prefs.highlights ? 0.36
+                    readonly property real strength: key.down ? 0.36
                         : key.hovered ? 0.24 : key.op ? 0.19 : key.arrow ? 0.13
                         : row.registers ? 0 : row.large && key.index > 0 ? 0.14 : 0.07
                     radius: key.op ? height / 2 : win.keyRadius
@@ -209,7 +199,7 @@ ApplicationWindow {
                         color: win.accent
                         opacity: win.shift === "left" ? 1 : 0.28
                     }
-                    border.color: key.down && win.prefs.highlights ? win.ink : "transparent"
+                    border.color: key.down ? win.ink : "transparent"
                 }
                 Loader {
                     active: key.arrow
@@ -226,32 +216,17 @@ ApplicationWindow {
                         }
                     }
                 }
-                contentItem: ColumnLayout {
-                    spacing: 0
-                    Label {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        visible: !key.arrow
-                        text: key.text
-                        color: key.primary ? win.accentInk
-                               : key.shifted ? (win.shift === "left" ? win.lavender : win.cyan)
-                               : key.op || row.registers ? win.accent : win.ink
-                        font.pixelSize: win.scaled(row.large && key.text.length < 3 ? 20 : 12)
-                        font.weight: row.large && !key.op ? Font.Medium : Font.DemiBold
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        fontSizeMode: Text.Fit
-                    }
-                    Label {
-                        visible: row.registers && win.prefs.memory
-                        Layout.fillWidth: true
-                        text: row.registers ? backend.memory[key.index] : ""
-                        bottomPadding: win.scaled(2)
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        font.pixelSize: win.scaled(11)
-                        opacity: 0.75
-                    }
+                contentItem: Label {
+                    visible: !key.arrow
+                    text: key.text
+                    color: key.primary ? win.accentInk
+                           : key.shifted ? (win.shift === "left" ? win.lavender : win.cyan)
+                           : key.op || row.registers ? win.accent : win.ink
+                    font.pixelSize: win.scaled(row.large && key.text.length < 3 ? 20 : 12)
+                    font.weight: row.large && !key.op ? Font.Medium : Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    fontSizeMode: Text.Fit
                 }
             }
         }
@@ -398,33 +373,30 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(490), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page ? 490 : 380), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
         font.pixelSize: win.scaled(14)
         property string page: ""
         onClosed: page = ""
-        readonly property var formats: [qsTr("Standard"), qsTr("Fixed"), qsTr("Scientific"), qsTr("Engineering")]
-        readonly property var schemes: ["Omarchy", "48G", "48SX"]
+        readonly property var separators: [qsTr("Automatic"), qsTr("Comma"), qsTr("Point")]
+        readonly property var formats: [qsTr("Automatic"), qsTr("Fixed"), qsTr("Scientific"), qsTr("Engineering")]
         readonly property var actions: [
-            ["group", qsTr("Show commas")], ["swap", qsTr("Swap . and ,")],
-            ["notation", qsTr("Notation"), formats[win.prefs.notation]],
+            ["group", qsTr("Group thousands")], ["separator", qsTr("Decimal separator"), separators[win.prefs.separator]],
+            ["notation", qsTr("Number format"), formats[win.prefs.notation]],
             win.prefs.notation === 0
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
-            ["colors", qsTr("Colors"), schemes[win.prefs.colors]],
-            ["sounds", qsTr("Sounds")], ["highlights", qsTr("Tap highlights")],
-            ["memory", qsTr("Show memory values")],
-            ["tips", qsTr("Tips and tricks"), "›"], ["help", qsTr("Shortcuts"), "›"],
-            ["support", qsTr("Support"), "›"], ["about", qsTr("About RPN Calc"), "›"]
+            ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Shortcuts"), "›"],
+            ["about", qsTr("App information"), "›"]
         ]
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
-            if (["tips","support","about"].includes(name)) { page = name; return }
-            const count = ({notation: 4, colors: 3})[name]
+            if (["tips","about"].includes(name)) { page = name; return }
             const value = win.prefs[name]
-            backend.configure(name, count ? (value + 1) % count : !value)
+            const choices = name === "notation" ? formats : name === "separator" ? separators : null
+            backend.configure(name, choices ? (value + 1) % choices.length : !value)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
         contentItem: ColumnLayout {
@@ -432,9 +404,14 @@ ApplicationWindow {
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             RowLayout {
-                Label { text: qsTr("Menu"); font.bold: true; Layout.fillWidth: true }
+                Label {
+                    text: settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
+                    font.bold: true
+                    Layout.fillWidth: true
+                    fontSizeMode: Text.HorizontalFit
+                }
                 ToolButton {
-                    text: settings.page ? qsTr("Back") : qsTr("Done")
+                    text: settings.page ? qsTr("All settings") : qsTr("Close")
                     onClicked: settings.page ? settings.page = "" : settings.close()
                 }
             }
@@ -505,7 +482,6 @@ ApplicationWindow {
                         + qsTr("Separate numbers with SPC. ENTER finishes the line or duplicates x when idle.") + "\n\n"
                         + qsTr("Type a depth, then ← and x↔y to roll that level to the top.") + "\n\n"
                         + qsTr("Use ± after EEX for a negative exponent. LOGₓ takes y then base x.")
-                        : settings.page === "support" ? qsTr("Press ? for shortcuts. To report a problem, include the key sequence, angle mode, expected result and actual result in the project issue tracker.")
                         : qsTr("RPN Calc %1").arg(Qt.application.version) + "\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
                 }
             }
@@ -519,7 +495,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.preferredHeight: win.scaled(30)
-                        text: win.label(modelData)
+                        text: modelData === "undo" ? qsTr("↶ Undo") : modelData === "redo" ? qsTr("↷ Redo") : win.label(modelData)
                         onClicked: { settings.close(); win.run(modelData) }
                         contentItem: Label {
                             text: quickKey.text
@@ -553,7 +529,7 @@ ApplicationWindow {
                     ["3 Enter 4 +",qsTr("Example → 7")],
                     ["Enter",qsTr("Push or duplicate")],
                     ["Space", "SPC"],
-                    ["F1", qsTr("Menu")],
+                    ["F1", qsTr("Settings")],
                     ["← / → / F2", "←   /   →   /   2nd"],
                     ["0–9 . , E N",qsTr("Number, exponent, sign")],
                     ["+ − * / ^ %",qsTr("Arithmetic")],
