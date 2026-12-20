@@ -453,11 +453,12 @@ ApplicationWindow {
                             color: level.index ? Qt.alpha(win.ink, 0.14) : win.accent
                         }
                         StackText {
+                            objectName: "stack-value-" + level.index
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignRight
                             font.bold: level.index === 0
                             color: level.index || win.light ? win.ink : win.accent
-                            text: (win.screenData.rows[win.screenData.rows.length-1-level.index] ?? (level.index ? "" : "0"))
+                            text: (win.screenData.rows[win.screenData.rows.length-1-level.index] ?? "")
                                   + (level.entering ? "_" : "")
                         }
                     }

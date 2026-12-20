@@ -73,7 +73,7 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 | `4 +` | Add 4 to 3. The result is 7. |
 | `5 *` | Multiply 7 by 5. The result is **35**. |
 
-Operators finish the current entry automatically. Press **Enter** with no entry in progress to duplicate the top value. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
+Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
 ## Keypad
 

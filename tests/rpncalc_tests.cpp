@@ -528,7 +528,7 @@ private slots:
     }
 
     void rejectedOperationsLeaveStateIntact() {
-        for (QString sequence : {"1 e space", "1 enter 2 roll", "roll", "1 roll", "sqrt", "enter",
+        for (QString sequence : {"1 e space", "1 enter 2 roll", "roll", "1 roll", "sqrt",
                                  "over", "stoA", "1 +", "1 swap", "1 over", "1 e sign enter"}) {
             Backend b;
             auto keys = sequence.split(' ');
@@ -809,6 +809,28 @@ private slots:
         b.press("redoEntry");
         QCOMPARE(b.rows().last(), QString("12 3.4e-2"));
         QVERIFY(!b.canRedo());
+    }
+
+    void emptyStackAndExplicitZero() {
+        Backend b;
+        b.press("enter");
+        QVERIFY(b.error().isEmpty());
+        QVERIFY(b.rows().isEmpty());
+        QVERIFY(!b.canUndo());
+        QCOMPARE(b.display()["depth"].toInt(), 0);
+        b.press("0");
+        b.press("enter");
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("enter");
+        QCOMPARE(b.rows(), QStringList({"0", "0"}));
+        b.press("undo");
+        b.press("5");
+        b.press("-");
+        QCOMPARE(b.rows(), QStringList{"-5"});
+        b.press("drop");
+        QVERIFY(b.rows().isEmpty());
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"-5"});
     }
 
     void stackAndHistory() {
@@ -1414,6 +1436,23 @@ private slots:
             return label ? label->property("text").toString() : QString();
         };
         backend.press("clear");
+        auto *xValue = item(stack, "stack-value-0");
+        QVERIFY(xValue);
+        auto displayedX = [&] { return xValue->property("text").toString(); };
+        QCOMPARE(displayedX(), QString(""));
+        QTest::keyClick(window, Qt::Key_Return);
+        clickKey("enter");
+        QVERIFY(backend.error().isEmpty());
+        QVERIFY(backend.rows().isEmpty());
+        QCOMPARE(displayedX(), QString(""));
+        clickKey("0");
+        clickKey("enter");
+        QCOMPARE(displayedX(), QString("0"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(backend.rows(), QStringList({"0", "0"}));
+        clickKey("back");
+        clickKey("back");
+        QCOMPARE(displayedX(), QString(""));
         QTRY_COMPARE(stackLabel(0), QString("X 1"));
         QCOMPARE(stackLabel(1), QString("Y 2"));
         QCOMPARE(stackLabel(2), QString("3"));

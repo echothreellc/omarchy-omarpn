@@ -184,6 +184,7 @@ QString Backend::apply(const QString &key, const QString &payload) {
     const auto current = input.mid(start);
     const int target = key == "oct" ? 8 : key == "dec" ? 10 : key == "hex" ? 16 : 0;
     if (target == state.base) return {};
+    if (key == "enter" && !editing() && s.isEmpty()) return {};
     if (key == "space") {
         if (current.isEmpty()) return {};
         const auto parsed = Decimal::parse(current, state.base);
