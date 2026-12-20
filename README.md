@@ -20,12 +20,17 @@ A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse
 
 ## Install on Omarchy
 
-**[Download RPN Calc v0.2.0 for Arch Linux (x86-64)](https://github.com/richharms/omarchy-rpncalc/releases/download/v0.2.0/rpncalc-0.2.0-1-x86_64.pkg.tar.zst)**
+Choose the **v0.3.0** package matching the output of `uname -m`.
+
+| Architecture | Download |
+| --- | --- |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/richharms/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/richharms/omarchy-rpncalc/releases/download/v0.3.0/rpncalc-0.3.0-1-aarch64.pkg.tar.zst) |
 
 Save the package to `~/Downloads`, then install it directly with pacman. Leave the file compressed.
 
 ```sh
-sudo pacman -U "$HOME/Downloads/rpncalc-0.2.0-1-x86_64.pkg.tar.zst"
+sudo pacman -U "$HOME/Downloads/rpncalc-0.3.0-1-$(uname -m).pkg.tar.zst"
 ```
 
 Press **Super+Space** and search for **RPN Calc**. Installation leaves Omacalc and your key bindings unchanged.
@@ -244,19 +249,19 @@ The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`,
 
 ### Packaging and releases
 
-On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.2.0` with the version in `CMakeLists.txt`.
+On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.3.0` with the version in `CMakeLists.txt`.
 
 ```sh
 sudo pacman -S --needed desktop-file-utils hicolor-icon-theme qt6-wayland ttf-liberation xdg-desktop-portal
-bin/package v0.2.0
+bin/package v0.3.0
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 
 `bin/package` fills in the version and source checksum in [the Arch recipe](packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
 
-**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.2.0 from the current commit, run `git tag v0.2.0` followed by `git push origin v0.2.0`.
+**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.3.0 from the current commit, run `git tag v0.3.0` followed by `git push origin v0.3.0`.
 
-GitHub Actions validates the tag, repeats the CI checks, and builds the x86-64 package. It installs the package in an Arch container and launches the installed calculator offscreen. After those checks pass, a separate job verifies the checksums and publishes the three files with generated release notes. Branch pushes and pull requests only run CI.
+GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and launches the calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
 ## Credits
 

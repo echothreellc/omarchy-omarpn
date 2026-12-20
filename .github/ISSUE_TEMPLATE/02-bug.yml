@@ -11,7 +11,7 @@ body:
     attributes:
       label: RPN Calc version and installation method
       description: Find the version under Settings → App information. For a source build, include the commit if known.
-      placeholder: 0.2.0, Arch package from GitHub Releases
+      placeholder: 0.3.0, Arch package from GitHub Releases
   - type: textarea
     id: steps
     attributes:

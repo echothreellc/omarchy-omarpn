@@ -12,16 +12,38 @@ permissions:
 jobs:
   test:
     if: github.event.deleted != true
-    name: Build and test
-    runs-on: ubuntu-latest
-    # The app ships as an Arch package built against Arch's Qt, so it's tested there.
-    container: archlinux:latest
+    name: Build and test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            image: archlinux:latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            # Same Arch Linux ARM image as omacom/omarchy-iso.
+            image: ghcr.io/menci/archlinuxarm@sha256:3e1074c407fc1a57c2a2117af6920c96a7cc906fa6f1f2da8a4a7fd3aa2c2f4e
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    env:
+      PACKAGE_ARCH: ${{ matrix.arch }}
     defaults:
       run:
         shell: bash
     steps:
+      - name: Configure the Omarchy ARM mirror
+        if: matrix.arch == 'aarch64'
+        run: |
+          echo 'Server = https://arm-stable-mirror.omarchy.org/$arch/$repo' > /etc/pacman.d/mirrorlist
+          pacman-key --init
+          pacman -Sy --noconfirm --needed archlinuxarm-keyring
+          pacman-key --populate archlinuxarm
+
       - name: Install git for the checkout
-        run: pacman -Syu --noconfirm --needed git
+        run: |
+          test "$(uname -m)" = "$PACKAGE_ARCH"
+          pacman -Syu --noconfirm --needed git
 
       - uses: actions/checkout@v4
         with:
@@ -59,16 +81,14 @@ jobs:
       - name: Check calculator coverage
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/coverage'
 
-      - name: Package and test the tagged sources
-        if: github.ref_type == 'tag'
+      - name: Package and test the archived sources
         run: |
           pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
-          su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/package "$GITHUB_REF_NAME"'
+          su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/package "v$(bin/dist --version)"'
 
       - name: Install and smoke-test the Arch package
-        if: github.ref_type == 'tag'
         run: |
-          pacman -U --noconfirm build/release/*.pkg.tar.zst
+          pacman -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
           pacman -Qk rpncalc
           desktop-file-validate /usr/share/applications/rpncalc.desktop
           su tester -c 'QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_KEYS="3 Return 4 +" \
@@ -76,14 +96,14 @@ jobs:
           test -s build/installed.png
 
       - uses: actions/upload-artifact@v4
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push'
         with:
-          name: release
+          name: release-${{ matrix.arch }}
           path: build/release/
           if-no-files-found: error
 
-  publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+  release:
+    if: github.event_name == 'push'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -91,14 +111,29 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: release
-          path: release
-      - name: Verify checksums and publish GitHub Release
+          pattern: release-*
+          path: packages
+      - name: Check both builds and assemble a single release
+        run: |
+          set -euo pipefail
+          mkdir release
+          for arch in x86_64 aarch64; do
+            dir="packages/release-$arch"
+            (cd "$dir" && sha256sum --check SHA256SUMS)
+            cp "$dir"/*-"$arch".pkg.tar.zst release/
+          done
+          cmp packages/release-x86_64/*.tar.gz packages/release-aarch64/*.tar.gz
+          cp packages/release-x86_64/*.tar.gz release/
+          cd release
+          sha256sum *.tar.gz *.pkg.tar.zst > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --generate-notes --title "RPN Calc $GITHUB_REF_NAME" \
             ./*.pkg.tar.zst ./*.tar.gz SHA256SUMS
