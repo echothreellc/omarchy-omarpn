@@ -3,6 +3,8 @@
 #include <mpfr.h>
 
 namespace {
+using Decimal::Error;
+using Decimal::Result;
 // Keep guard bits while evaluating, then round once to a decimal stack value.
 constexpr int digits = 64;
 constexpr auto nearest = MPFR_RNDN;
@@ -38,26 +40,27 @@ struct Number {
     Number &operator=(const Number &) = delete;
     ~Number() { mpfr_clear(v); }
 
-    QString format(int precision = digits) const {
-        if (!mpfr_number_p(v)) return {};
-        if (mpfr_zero_p(v)) return "0";
+    Result format(int precision = digits) const {
+        if (!mpfr_number_p(v)) return {{}, Error::Undefined};
+        if (mpfr_zero_p(v)) return {"0"};
         mpfr_exp_t exponent;
         char buffer[digits + 3];
         mpfr_get_str(buffer, &exponent, 10, precision, v, nearest);
-        if (exponent < -9999 || exponent > 10001) return {};
+        if (exponent < -9999) return {{}, Error::Underflow};
+        if (exponent > 10001) return {{}, Error::Overflow};
         QString mantissa = QString::fromLatin1(buffer);
         const bool negative = mantissa.startsWith('-');
         if (negative) mantissa.remove(0, 1);
         mantissa = standardText(mantissa, exponent, precision);
-        return negative ? "-" + mantissa : mantissa;
+        return {negative ? "-" + mantissa : mantissa};
     }
 };
 }
 
-QString Decimal::parse(const QString &text) {
+Decimal::Result Decimal::parse(const QString &text) {
     static const QRegularExpression syntax(
         "\\A[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]{1,5})?\\z");
-    if (text.size() > 100 || !syntax.match(text).hasMatch()) return {};
+    if (text.size() > 100 || !syntax.match(text).hasMatch()) return {{}, Error::InvalidNumber};
     return Number(text).format();
 }
 
@@ -116,7 +119,7 @@ QString Decimal::display(const QString &value, int mode, int precision, bool gro
 
 // Align both decimal points before division. Binary fmod(0.3, 0.1) can
 // otherwise leave nearly 0.1 instead of zero.
-static QString modulo(const QString &y, const QString &x) {
+static Result modulo(const QString &y, const QString &x) {
     auto scale = [](const QString &s) {
         return s.section('e', 1).toInt() - int(s.section('e', 0, 0).section('.', 1).size());
     };
@@ -125,7 +128,6 @@ static QString modulo(const QString &y, const QString &x) {
         return s.section('e', 0, 0).remove('.') + "e" + QString::number(scale(s) - common);
     };
     Number a(integer(y)), b(integer(x)), unit("1e" + QString::number(common)), r;
-    if (mpfr_zero_p(b.v)) return {};
     mpfr_set_prec(r.v, mpfr_get_prec(b.v));
     mpfr_fmod(r.v, a.v, b.v, nearest);
     if (!mpfr_zero_p(r.v) && mpfr_sgn(r.v) != mpfr_sgn(b.v)) mpfr_add(r.v, r.v, b.v, nearest);
@@ -135,13 +137,21 @@ static QString modulo(const QString &y, const QString &x) {
 QString Decimal::pi() {
     Number p;
     mpfr_const_pi(p.v, nearest);
-    return p.format();
+    return p.format().value;
 }
 
-QString Decimal::calculate(const QString &key, const QString &value, const QString &base, bool degrees) {
+Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, bool degrees) {
     Number x(value), result;
     auto r = result.v;
     mpfr_clear_flags();
+    if ((key == "/" || key == "inv" || key == "mod") && mpfr_zero_p(x.v))
+        return {{}, Error::DivisionByZero};
+    if (key == "sqrt" && mpfr_sgn(x.v) < 0) return {{}, Error::NegativeSquareRoot};
+    if ((key == "ln" || key == "log") && mpfr_sgn(x.v) <= 0) return {{}, Error::LogArgument};
+    if ((key == "asin" || key == "acos") && mpfr_cmpabs_ui(x.v, 1) > 0) return {{}, Error::InverseTrig};
+    if (key == "acosh" && mpfr_cmp_ui(x.v, 1) < 0) return {{}, Error::Acosh};
+    if (key == "atanh" && mpfr_cmpabs_ui(x.v, 1) >= 0) return {{}, Error::Atanh};
+
     if (key == "sign") mpfr_neg(r, x.v, nearest);
     else if (key == "sqrt") mpfr_sqrt(r, x.v, nearest);
     else if (key == "square") mpfr_sqr(r, x.v, nearest);
@@ -157,7 +167,8 @@ QString Decimal::calculate(const QString &key, const QString &value, const QStri
     else if (key == "acosh") mpfr_acosh(r, x.v, nearest);
     else if (key == "atanh") mpfr_atanh(r, x.v, nearest);
     else if (key == "fact") {
-        if (!mpfr_integer_p(x.v) || mpfr_sgn(x.v) < 0 || mpfr_cmp_ui(x.v, 4000) > 0) return {};
+        if (!mpfr_integer_p(x.v) || mpfr_sgn(x.v) < 0) return {{}, Error::Factorial};
+        if (mpfr_cmp_ui(x.v, 4000) > 0) return {{}, Error::Overflow};
         mpfr_fac_ui(r, mpfr_get_ui(x.v, nearest), nearest);
     } else if (key == "sin" || key == "cos" || key == "tan") {
         // Only snap exact decimal matches to a quarter turn. A tolerance
@@ -169,11 +180,11 @@ QString Decimal::calculate(const QString &key, const QString &value, const QStri
             mpfr_div(turns.v, x.v, quarter.v, nearest);
             const long n = mpfr_get_si(turns.v, nearest);
             const auto fullPi = pi();
-            for (const auto &unit : {quarter.format(), fullPi}) {
+            for (const auto &unit : {quarter.format().value, fullPi}) {
                 Number multiple(unit);
                 mpfr_mul_si(candidate.v, multiple.v, n, nearest);
                 if (unit == fullPi) mpfr_div_ui(candidate.v, candidate.v, 2, nearest);
-                if (candidate.format() == value) {
+                if (candidate.format().value == value) {
                     mpfr_set_si(x.v, (n % 4) * 90, nearest);
                     degrees = true;
                     break;
@@ -207,12 +218,13 @@ QString Decimal::calculate(const QString &key, const QString &value, const QStri
         else if (key == "^") mpfr_pow(r, y.v, x.v, nearest);
         else if (key == "mod") return modulo(base, value);
         else if (key == "logx") {
-            if (mpfr_sgn(x.v) <= 0 || mpfr_cmp_ui(x.v, 1) == 0 || mpfr_sgn(y.v) <= 0) return {};
+            if (mpfr_sgn(x.v) <= 0 || mpfr_cmp_ui(x.v, 1) == 0) return {{}, Error::LogBase};
+            if (mpfr_sgn(y.v) <= 0) return {{}, Error::LogArgument};
             mpfr_log(r, y.v, nearest);
             mpfr_log(x.v, x.v, nearest);
             mpfr_div(r, r, x.v, nearest);
         } else if (key == "root") {
-            if (mpfr_zero_p(x.v)) return {};
+            if (mpfr_zero_p(x.v)) return {{}, Error::ZeroDegree};
             if (mpfr_integer_p(x.v) && mpfr_fits_slong_p(x.v, nearest)) {
                 mpfr_rootn_si(r, y.v, mpfr_get_si(x.v, nearest), nearest);
             } else {
@@ -225,6 +237,10 @@ QString Decimal::calculate(const QString &key, const QString &value, const QStri
             mpfr_div_ui(r, r, 100, nearest);
         }
     }
-    if (mpfr_underflow_p()) return {};
+    if (key == "tan" && !mpfr_number_p(r)) return {{}, Error::Tangent};
+    if (key == "root" && mpfr_nan_p(r)) return {{}, Error::InvalidRoot};
+    if (mpfr_divby0_p()) return {{}, Error::DivisionByZero};
+    if (mpfr_overflow_p()) return {{}, Error::Overflow};
+    if (mpfr_underflow_p()) return {{}, Error::Underflow};
     return result.format();
 }

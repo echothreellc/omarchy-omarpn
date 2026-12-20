@@ -161,7 +161,11 @@ RPN Calc uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific fu
 
 Try `1 Enter 3 /`. The default display shows `0.3333333333`, but the next operation uses all 64 stored digits. Changing the display precision never changes the value on the stack.
 
-Each operation rounds its result for storage, so subtracting nearly equal values can still lose precision. The supported decimal exponent range is −10,000 to +10,000. Invalid operations leave the input and stack intact.
+Each operation rounds its result for storage, so subtracting nearly equal values can still lose precision. The supported decimal exponent range is −10,000 to +10,000. A result above this range reports overflow. A nonzero result too small to store reports underflow.
+
+### Correcting an error
+
+The status line explains why a calculation failed. Your stack, unfinished entry, registers, and undo history stay intact. For example, `8 Enter 0 /` shows **Division by zero**. Press `Backspace 2 /` to replace the zero and get **4**.
 
 ## Development
 

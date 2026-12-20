@@ -77,7 +77,7 @@ void Backend::restore(const QByteArray &data) {
         if (part.size() > 26 || !entry.match(part).hasMatch()) return;
     for (auto *list : {&s.stack, &s.registers}) {
         for (QString &value : *list) {
-            value = Decimal::parse(value);
+            value = Decimal::parse(value).value;
             if (value.isEmpty()) return;
         }
     }
@@ -127,17 +127,39 @@ void Backend::press(QString key) {
     emit changed();
 }
 
+static QString mathMessage(Decimal::Error error) {
+    using Decimal::Error;
+    switch (error) {
+    case Error::InvalidNumber: return Backend::tr("Invalid number");
+    case Error::DivisionByZero: return Backend::tr("Division by zero");
+    case Error::LogArgument: return Backend::tr("Log requires a positive value");
+    case Error::LogBase: return Backend::tr("Log base must be > 0 and ≠ 1");
+    case Error::NegativeSquareRoot: return Backend::tr("Square root of negative number");
+    case Error::ZeroDegree: return Backend::tr("Root degree cannot be zero");
+    case Error::InvalidRoot: return Backend::tr("No real root");
+    case Error::Factorial: return Backend::tr("Factorial needs an integer ≥ 0");
+    case Error::Tangent: return Backend::tr("Tangent undefined at this angle");
+    case Error::InverseTrig: return Backend::tr("ASIN and ACOS require |x| ≤ 1");
+    case Error::Acosh: return Backend::tr("ACOSH requires x ≥ 1");
+    case Error::Atanh: return Backend::tr("ATANH requires |x| < 1");
+    case Error::Overflow: return Backend::tr("Numeric overflow");
+    case Error::Underflow: return Backend::tr("Numeric underflow");
+    case Error::None: return {};
+    default: return Backend::tr("Undefined result");
+    }
+}
+
 QString Backend::apply(QString key) {
     auto &s = state.stack;
     auto &input = state.input;
     const QString missing = tr("Need more values");
-    const QString invalid = tr("Invalid number");
     const QString full = tr("Stack full");
     const auto start = input.lastIndexOf(' ') + 1;
     const auto current = input.mid(start);
     if (key == "space") {
         if (current.isEmpty()) return {};
-        if (Decimal::parse(current).isEmpty()) return invalid;
+        const auto parsed = Decimal::parse(current);
+        if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
         input += ' ';
         return {};
     }
@@ -163,7 +185,7 @@ QString Backend::apply(QString key) {
         if (key == "." && (current.contains('.') || current.contains('e'))) return {};
         if (key == "e" && current.contains('e')) return {};
         if (current.isEmpty() && (key == "." || key == "e")) input += key == "." ? "0" : "1";
-        if (current.size() >= 24) return invalid;
+        if (current.size() >= 24) return tr("Invalid number");
         input += key;
         return {};
     }
@@ -175,9 +197,9 @@ QString Backend::apply(QString key) {
     }
     if (editing()) {
         for (const auto &part : input.split(' ', Qt::SkipEmptyParts)) {
-            const auto value = Decimal::parse(part);
-            if (value.isEmpty()) return invalid;
-            s.append(value);
+            const auto parsed = Decimal::parse(part);
+            if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
+            s.append(parsed.value);
         }
         input.clear();
         if (key == "enter") return {};
@@ -201,14 +223,14 @@ QString Backend::apply(QString key) {
         if (s.size() >= 100) return full;
         if (reg >= 0) s.append(state.registers[reg]);
         else if (key == "pi") s.append(Decimal::pi());
-        else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", false));
+        else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", false).value);
         else if (key == "random") {
             const int n = QRandomGenerator::global()->bounded(1000000000);
-            s.append(Decimal::parse(QString::number(n) + "e-9"));
+            s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
-            const auto value = Decimal::parse(QGuiApplication::clipboard()->text().trimmed());
-            if (value.isEmpty()) return invalid;
-            s.append(value);
+            const auto parsed = Decimal::parse(QGuiApplication::clipboard()->text().trimmed());
+            if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
+            s.append(parsed.value);
         } else {
             int depth = key == "over" ? 2 : 1;
             if (s.size() < depth) return missing;
@@ -227,7 +249,6 @@ QString Backend::apply(QString key) {
     }
     const auto y = !binary ? QString("0") : key == "%" ? s.last() : s.takeLast();
     const auto result = Decimal::calculate(key, x, y, degrees());
-    if (result.isEmpty()) return tr("Math error");
-    s.append(result);
-    return {};
+    if (result.error == Decimal::Error::None) s.append(result.value);
+    return mathMessage(result.error);
 }

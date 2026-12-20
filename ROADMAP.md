@@ -16,7 +16,7 @@ Keep the compact keypad layout and visible stack depth as features are added.
 
 ## Accuracy and reliability
 
-- [ ] Replace generic math errors with specific messages for division by zero, invalid logarithms, and other domain errors. Preserve the stack and unfinished entry on failure.
+- [x] Replace generic math errors with specific messages for division by zero, invalid logarithms, and other domain errors. Preserve the stack and unfinished entry on failure.
 - [ ] Save calculator state incrementally so it can be recovered after a crash.
 - [ ] Preserve undo and redo history across restarts, including whole-number swipe boundaries.
 

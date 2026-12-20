@@ -268,6 +268,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
                 objectName: "stackStatus"
+                Layout.minimumWidth: 0
+                fontSizeMode: Text.HorizontalFit
+                textFormat: Text.PlainText
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
                 text: dragging ? swipe.hint : backend.error || (win.shift === "left" ? qsTr("Store A–F") : backend.editing ? qsTr("Entry") : "")

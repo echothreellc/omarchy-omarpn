@@ -461,12 +461,79 @@ private slots:
         QCOMPARE(b.rows().size(), keys.endsWith("%") ? 2 : 1);
     }
 
+    void calculationErrors_data() {
+        QTest::addColumn<QString>("sequence");
+        QTest::addColumn<QString>("expected");
+        auto check = [](const char *keys, const char *error) {
+            QTest::newRow(keys) << QString(keys) << QString::fromUtf8(error);
+        };
+        check("1 enter 0 /", "Division by zero");
+        check("0 inv", "Division by zero");
+        check("1 enter 0 mod", "Division by zero");
+        check("0 enter 1 sign ^", "Division by zero");
+        check("0 ln", "Log requires a positive value");
+        check("1 sign log", "Log requires a positive value");
+        check("0 enter 2 logx", "Log requires a positive value");
+        check("8 enter 1 logx", "Log base must be > 0 and ≠ 1");
+        check("8 enter 2 sign logx", "Log base must be > 0 and ≠ 1");
+        check("4 sign sqrt", "Square root of negative number");
+        check("4 enter 0 root", "Root degree cannot be zero");
+        check("4 sign enter 2 root", "No real root");
+        check("2 sign fact", "Factorial needs an integer ≥ 0");
+        check("1 . 5 fact", "Factorial needs an integer ≥ 0");
+        check("4 0 0 1 fact", "Numeric overflow");
+        check("9 0 tan", "Tangent undefined at this angle");
+        check("angle pi 2 / tan", "Tangent undefined at this angle");
+        check("2 asin", "ASIN and ACOS require |x| ≤ 1");
+        check("2 sign acos", "ASIN and ACOS require |x| ≤ 1");
+        check("0 acosh", "ACOSH requires x ≥ 1");
+        check("1 sign atanh", "ATANH requires |x| < 1");
+        check("1 sign enter . 5 ^", "Undefined result");
+        check("1 e 9 exp", "Numeric overflow");
+        check("1 e 9 enter sign exp", "Numeric underflow");
+        check("1 e 1 0 0 0 0 square", "Numeric overflow");
+        check("1 e sign 1 0 0 0 0 square", "Numeric underflow");
+        check("1 e 1 0 0 0 1 enter", "Numeric overflow");
+        check("1 e sign 1 0 0 0 1 space", "Numeric underflow");
+        check("1 e enter", "Invalid number");
+    }
+
+    void calculationErrors() {
+        QFETCH(QString, sequence);
+        QFETCH(QString, expected);
+        Backend b;
+        for (auto key : {"7", "stoA", "clear"}) b.press(key);
+        auto keys = sequence.split(' ');
+        const auto op = keys.takeLast();
+        for (const auto &key : keys) {
+            b.press(key);
+            QVERIFY2(b.error().isEmpty(), qPrintable(key));
+        }
+        const auto before = b.save();
+        b.press(op);
+        QCOMPARE(b.error(), expected);
+        QCOMPARE(b.save(), before);
+        b.press("undo");
+        QVERIFY(b.error().isEmpty());
+        QVERIFY(b.save() != before);
+        b.press("redo");
+        QCOMPARE(b.save(), before);
+    }
+
+    void recoverFromDivisionByZero() {
+        Backend b;
+        for (auto key : {"8", "enter", "0", "2", "undo", "/"}) b.press(key);
+        QCOMPARE(b.error(), QString("Division by zero"));
+        QVERIFY(b.canRedo());
+        b.press("redo");
+        QVERIFY(b.error().isEmpty());
+        b.press("/");
+        QCOMPARE(b.rows(), QStringList{"4"});
+    }
+
     void rejectedOperationsLeaveStateIntact() {
-        for (QString sequence : {"1 enter 0 mod","8 enter 1 logx","0 enter 2 logx","8 enter 0 logx","1 e space","1 enter 2 roll","roll","1 roll","0 acosh","1 atanh","1 enter 0 root","1 sign enter 2 root","sqrt","enter","over","stoA","1 +","1 swap","1 over",
-                 "0 inv","1 enter 0 /","0 ln","1 sign log","1 sign sqrt","2 asin","2 acos",
-                 "1 sign fact","1 . 5 fact","4 0 0 1 fact","9 0 tan","angle pi 2 / tan",
-                 "1 sign enter . 5 ^","1 e enter","1 e sign enter","1 e 1 0 0 0 1 enter",
-                 "1 e 1 0 0 0 0 square","1 e 9 enter sign exp","1 e 9 exp"}) {
+        for (QString sequence : {"1 e space", "1 enter 2 roll", "roll", "1 roll", "sqrt", "enter",
+                                 "over", "stoA", "1 +", "1 swap", "1 over", "1 e sign enter"}) {
             Backend b;
             auto keys = sequence.split(' ');
             const auto op = keys.takeLast();
@@ -887,6 +954,15 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
+        QTest::keyClick(window, Qt::Key_0);
+        clickKey("/");
+        auto *status = item(window->contentItem(), "stackStatus");
+        QVERIFY(status);
+        QCOMPARE(status->property("text").toString(), QString("Division by zero"));
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QVERIFY(backend.error().isEmpty());
+        QCOMPARE(backend.rows(), QStringList{"7"});
+
         auto sequence = [&](QString keys, QString expected) {
             backend.press("clear");
             for (const auto &key : keys.split(' ')) {
