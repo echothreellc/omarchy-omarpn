@@ -630,7 +630,8 @@ private slots:
         Backend b;
         auto base = [&] { return b.display()["base"].toString(); };
         QCOMPARE(base(), "DEC");
-        QVERIFY(!b.display()["left"].toMap().contains("e"));
+        QCOMPARE(b.display()["left"].toMap()["e"].toString(), QString("undo"));
+        QVERIFY(!b.display()["right"].toMap().contains("e"));
         QVERIFY(!b.press("base").stackAction);
         QVERIFY(b.display()["baseMenu"].toBool());
         b.press("base");
@@ -1600,8 +1601,12 @@ private slots:
         QTest::keyClick(window, Qt::Key_C);
         QTest::keyClick(window, Qt::Key_E);
         QCOMPARE(backend.rows().last(), "ACE");
-        clickKey("back");
-        clickKey("back");
+        clickKey("left");
+        clickKey("e");
+        QCOMPARE(backend.rows().last(), "AC");
+        QTest::keyClick(window, Qt::Key_Left);
+        QTest::keyClick(window, Qt::Key_E);
+        QCOMPARE(backend.rows().last(), "A");
         clickKey("back");
         clickKey("baseIndicator");
         QTRY_VERIFY(item(window->contentItem(), "dec"));
@@ -1713,7 +1718,7 @@ private slots:
         sequence("1 0 right ^", "1");
         sequence("1 right inv", "0");
         sequence("right sign", "2.7182818284590452354");
-        sequence("1 2 right e", "1");
+        sequence("1 2 left e", "1");
         sequence("1 right enter cos", "1.5430806348152437785");
         sequence("0 right enter left tan", "0");
         sequence("left enter 1 sin", "0.84147098480789650665");

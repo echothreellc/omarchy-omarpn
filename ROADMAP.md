@@ -5,6 +5,7 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 ## Unreleased
 
+- [x] Move Undo from right-shift EEX to left-shift EEX.
 - [x] Move the optional [bar widget](https://github.com/echothreellc/omarchy-omarpn-plugin) and its tests to a separate repository.
 - [x] Add BIN to the BASE menu and dim digits 2–9 during binary entry.
 - [x] Add STWS and RCWS for 1–64-bit unsigned words. BIN, OCT, and HEX default to 64 bits and use integer division. Save the word size with the session.

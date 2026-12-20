@@ -109,7 +109,7 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | 1/x | eˣ | Natural logarithm |
 | ENTER | Switch degrees/radians | Hyperbolic mode |
 | ± | π | Euler’s number |
-| EEX | — | Undo |
+| EEX | Undo one keystroke | |
 | x↔y | ROLL by the entered depth | |
 | A–F | Store x in that register | |
 | 7 | OVER copies y to the top | |
@@ -181,7 +181,7 @@ Narrowing the width hides high bits on the stack and in memory. Widening it reve
 
 ### Undo and redo
 
-Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry or press **Ctrl+Z** to remove just the 6.
+Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← EEX**, press **Left** then **E**, or use **Ctrl+Z**.
 
 History holds up to 100 changes and resets when you reopen the app. The stack, unfinished input, angle mode, memory, and settings are saved locally on normal exit.
 
