@@ -1,10 +1,72 @@
-![RPN Calc showing a calculation](preview.png)
-
 # RPN Calc
 
-A Qt Quick scientific calculator for Omarchy.
+[![Build and test](https://github.com/richharms/omarchy-rpncalc/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/richharms/omarchy-rpncalc/actions/workflows/test.yml)
+[![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](#development)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Try `3 Enter 4 + 5 *` to get **35**. Enter finishes a number. Press it again to duplicate the top value. Operators finish the current entry automatically. The bottom row (1) is x, the next (2) is y. Scroll to inspect up to 100 levels.
+A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
+
+[Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new)
+
+<p align="center">
+  <img src="preview.png" width="320" alt="RPN Calc in Catppuccin with 35 highlighted below π, √2 and ⅓">
+  <img src="preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
+</p>
+
+- **Keyboard and touch** — use shortcuts, tap the colored shift keys, or swipe to undo a whole number.
+- **Scientific functions** — work with powers, roots, logarithms, trigonometry, and six memory registers.
+- **Precision** — keep up to 64 significant decimal digits while choosing how many to display.
+- **Desktop integration** — follow the active Omarchy theme and resume your stack after closing the app.
+
+## Install on Omarchy
+
+Build from source and install for your user account. This leaves Omacalc and your key bindings unchanged.
+
+```sh
+sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-multimedia qt6-svg
+git clone https://github.com/richharms/omarchy-rpncalc.git
+cd omarchy-rpncalc
+bin/build
+cmake --install build --prefix "$HOME/.local"
+```
+
+Press **Super+Space** and search for **RPN Calc**. To try it before installing, run `./build/rpncalc` after `bin/build`.
+
+On Hyprland, the calculator requests a centered 320 × 530 floating window at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+
+<details>
+<summary>Match the launcher icon to your Omarchy theme</summary>
+
+After installation, run `rpncalc-theme-icon` once as your regular user. It adds RPN Calc to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The helper preserves custom icons and moves the old yellow icon to `~/.local/state/rpncalc/original.svg` if present.
+
+The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
+
+</details>
+
+<details>
+<summary>Install or remove a local Arch package</summary>
+
+The Arch package is built separately. If you already have the x86-64 package, run this command from its directory instead of installing under `~/.local`. A user-local executable can shadow a system package.
+
+```sh
+sudo pacman -U ./rpncalc-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+The package installs the executable, desktop entry, icon, and license under `/usr`. To remove it, run `sudo pacman -R rpncalc`.
+
+</details>
+
+## First calculation
+
+In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4) × 5**, type `3 Enter 4 + 5 *`.
+
+| Keys | What happens |
+| --- | --- |
+| `3 Enter` | Push 3 onto the stack. |
+| `4 +` | Add 4 to 3. The result is 7. |
+| `5 *` | Multiply 7 by 5. The result is **35**. |
+
+Operators finish the current entry automatically. Press **Enter** with no entry in progress to duplicate the top value. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
 ## Keypad
 
@@ -25,67 +87,29 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 
 For sinh, press **→ ENTER SIN**. For inverse sinh, press **→ ENTER ← SIN**. Hyperbolic functions ignore angle units.
 
+Press **2nd** to replace the A–F keys with six additional functions.
+
+| Key | Function |
+| --- | --- |
+| CPY / PST | Copy the current number or paste a single number |
+| MOD | y modulo x |
+| x! | Factorial |
+| LOGₓ | Logarithm of y in base x |
+| RND | Random number from 0 inclusive to 1 exclusive |
+
+### Stack and memory
+
 - SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. EEX starts the exponent, then ± changes its sign.
 - ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 ← x↔y` to bring 10 to the top.
 - **← A** stores x in A without removing it. Tap **A** to recall. B–F work the same way.
 - x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
-- **2nd** replaces A–F with CPY (copy), PST (paste), MOD (y modulo x), x! (factorial), LOGₓ (logarithm of y in base x) and RND (a random number from 0 inclusive to 1 exclusive).
 - % keeps the base. Try `80 Enter 15 % +` for 80 plus 15% (92).
-- Swipe or click and drag across the stack, then release. Move at least 32 pixels right to undo or left to redo. A swipe treats a whole number and its Enter as one step. Ctrl+Z and Ctrl+Shift+Z step through individual keystrokes. History holds up to 100 changes and resets when you reopen the app.
-- The stack, unfinished input, angle mode and memory are saved locally on normal exit. History lasts for the session.
 
-## Menu
+### Undo and redo
 
-Open the gear or press **F1**. Tap a setting to toggle it or cycle its values. Use − and + for precision.
+Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry or press **Ctrl+Z** to remove just the 6.
 
-- Standard notation shows up to 10 significant digits by default. Choose 1–20 under **Significant digits**. This applies to the stack and memory display. Typed entries remain unrounded.
-- Fixed, scientific and engineering notation share a separate **Decimal places** setting from 0 to 15. Fixed notation switches to scientific for values too large or small to show.
-- Enable digit grouping or swap the decimal point and comma. Clipboard numbers always use a decimal point and preserve the stored precision.
-- Choose the live Omarchy palette or 48G and 48SX colors. Sounds and memory values start off. Tap highlights start on.
-- The bottom row provides OVER (copy y), DROP, %, undo and redo. Tips, shortcuts, support and version information are also available.
-
-Settings persist on normal exit independently of stack history.
-
-## Precision
-
-MPFR evaluates operations with at least 512 bits of working precision. Stack values, memory, clipboard and saved results retain up to 64 significant decimal digits. Display rounding never changes stored values. Each operation rounds its result, so cancellation beyond the retained precision can still lose information. The supported decimal exponent range is −10000 to +10000. Invalid operations leave the input and stack intact.
-
-## Run on Omarchy
-
-The window requests a centered 320 × 530 floating window on Hyprland using a one-time, process-specific `hyprctl` batch. Super+T toggles tiling afterwards. Enlarging the window scales the keypad, legends, and display together. Making a narrow window taller reveals more stack levels.
-
-Requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer, qt6-base, qt6-declarative, qt6-multimedia and qt6-svg.
-
-```sh
-bin/build
-./build/rpncalc
-```
-
-Run `bin/test` for offscreen tests. `bin/coverage` runs the suite under GCC and gcov, writes `build/coverage/coverage.txt` and requires 100% line coverage for the calculator backend and math engine. The Hyprland event tests need permission to bind local Unix sockets.
-
-## Install on Omarchy
-
-With a local Arch package, run the following from the project directory on x86-64.
-
-```sh
-sudo pacman -U ./build/packages/rpncalc-0.1.0-1-x86_64.pkg.tar.zst
-```
-
-Search for **RPN Calc** in the launcher with Super+Space. The package installs the executable, desktop entry, icon and license under `/usr`. It leaves Omacalc and your key bindings alone. To uninstall, use `sudo pacman -R rpncalc`.
-
-For a user-only installation from source, run `bin/build` followed by `cmake --install build --prefix "$HOME/.local"`. Choose one installation method so a user-local binary cannot shadow a package update.
-
-### Themed launcher icon
-
-After installation, run `rpncalc-theme-icon` once as your regular user. It adds RPN Calc to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The helper preserves custom icons and moves the old yellow icon to `~/.local/state/rpncalc/original.svg` if present.
-
-The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
-
-### Packaging
-
-The Arch recipe is distributed separately from this repository. To rebuild a local source package, extract `rpncalc-0.1.0-1.src.tar.gz`, enter the extracted `rpncalc` directory, review `PKGBUILD`, and run `makepkg -s` as an ordinary user. The build runs the tests and validates the launcher.
-
-For a changed checkout, `bin/dist` writes the source archive under `build/packages/` and prints its SHA-256 checksum. Copy it into the recipe directory, update the version or package release and checksum, and rebuild with `makepkg`.
+History holds up to 100 changes and resets when you reopen the app. The stack, unfinished input, angle mode, memory, and settings are saved locally on normal exit.
 
 ## Keyboard
 
@@ -100,11 +124,46 @@ For a changed checkout, `bin/dist` writes the source archive under `build/packag
 | + − * / ^ % | Add, subtract, multiply, divide, y to the power x, percent |
 | X, P, R | Swap, π, square root |
 | S, C, T | Sine, cosine, tangent |
-| Backspace, Delete | Erase one character or drop, drop |
+| Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
 | Ctrl+Delete | Clear stack |
-| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+| Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
 | Ctrl+C, Ctrl+V | Copy top, paste a single number |
 | ?, Esc, Q | Help, cancel a mode or dismiss help, quit |
+
+## Display and settings
+
+Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its values. Use − and + to adjust precision.
+
+- Standard notation shows up to 10 significant digits by default. Choose 1–20 under **Significant digits**. This applies to the stack and memory display. Typed entries remain unrounded.
+- Fixed, scientific and engineering notation share a separate **Decimal places** setting from 0 to 15. Fixed notation switches to scientific for values too large or small to show.
+- Enable digit grouping or swap the decimal point and comma. Clipboard numbers always use a decimal point and preserve the stored precision.
+- Choose the live Omarchy palette or 48G and 48SX colors. Sounds and memory values start off. Tap highlights start on.
+- The bottom row provides OVER (copy y), DROP, %, undo and redo. Tips, shortcuts, support and version information are also available.
+
+## Precision
+
+MPFR evaluates operations with at least 512 bits of working precision. Stack values, memory, clipboard and saved results retain up to 64 significant decimal digits. Display rounding never changes stored values. Each operation rounds its result, so cancellation beyond the retained precision can still lose information. The supported decimal exponent range is −10000 to +10000. Invalid operations leave the input and stack intact.
+
+## Development
+
+The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](#install-on-omarchy).
+
+| Command | Purpose |
+| --- | --- |
+| `bin/build` | Build the release executable at `build/rpncalc` |
+| `bin/test` | Rebuild and run the Qt tests offscreen |
+| `bin/coverage` | Check line coverage with GCC and gcov |
+| `bin/dist` | Create a source archive and print its SHA-256 checksum |
+
+CI requires **100% line coverage** for `src/backend.cpp` and `src/decimal.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+
+See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/richharms/omarchy-rpncalc/issues/new), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
+
+### Packaging
+
+The Arch recipe is distributed separately from this repository. To rebuild a local source package, extract `rpncalc-0.1.0-1.src.tar.gz`, enter the extracted `rpncalc` directory, review `PKGBUILD`, and run `makepkg -s` as an ordinary user. The build runs the tests and validates the launcher.
+
+For a changed checkout, `bin/dist` writes the source archive under `build/packages/` and prints its SHA-256 checksum. Copy it into the recipe directory, update the version or package release and checksum, and rebuild with `makepkg`.
 
 ## Credits
 

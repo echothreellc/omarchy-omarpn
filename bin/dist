@@ -9,5 +9,5 @@ mkdir -p build/packages
 archive="build/packages/$name.tar.gz"
 tar --sort=name --owner=0 --group=0 --numeric-owner \
     --transform="s,^,$name/," -czf "$archive" \
-    CMakeLists.txt LICENSE README.md preview.png bin src tests share
+    CMakeLists.txt LICENSE README.md ROADMAP.md preview.png preview-light.png bin src tests share
 sha256sum "$archive"
