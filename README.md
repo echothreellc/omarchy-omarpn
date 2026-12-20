@@ -63,7 +63,23 @@ bin/build
 
 Run `bin/test` for offscreen tests. `bin/coverage` runs the suite under GCC and gcov, writes `build/coverage/coverage.txt` and requires 100% line coverage for the calculator backend and math engine. The Hyprland event tests need permission to bind local Unix sockets.
 
-To install for your account run `cmake --install build --prefix "$HOME/.local"`, then search for RPN Calc in the launcher.
+## Install on Omarchy
+
+With a local Arch package, run the following from the project directory on x86-64.
+
+```sh
+sudo pacman -U ./build/packages/rpncalc-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+Search for **RPN Calc** in the launcher with Super+Space. The package installs the executable, desktop entry, icon and license under `/usr`. It leaves Omacalc and your key bindings alone. To uninstall, use `sudo pacman -R rpncalc`.
+
+For a user-only installation from source, run `bin/build` followed by `cmake --install build --prefix "$HOME/.local"`. Choose one installation method so a user-local binary cannot shadow a package update.
+
+### Packaging
+
+The Arch recipe is distributed separately from this repository. To rebuild a local source package, extract `rpncalc-0.1.0-1.src.tar.gz`, enter the extracted `rpncalc` directory, review `PKGBUILD`, and run `makepkg -s` as an ordinary user. The build runs the tests and validates the launcher.
+
+For a changed checkout, `bin/dist` writes the source archive under `build/packages/` and prints its SHA-256 checksum. Copy it into the recipe directory, update the version or package release and checksum, and rebuild with `makepkg`.
 
 ## Keyboard
 

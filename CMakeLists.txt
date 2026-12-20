@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(rpncalc LANGUAGES CXX)
+project(rpncalc VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,6 +25,7 @@ target_compile_options(rpncalc_core PUBLIC -Wall -Wextra)
 
 add_executable(rpncalc src/main.cpp src/resources.qrc)
 target_link_libraries(rpncalc PRIVATE rpncalc_core)
+target_compile_definitions(rpncalc PRIVATE RPNCALC_VERSION="${PROJECT_VERSION}")
 
 # The tests load the real Main.qml, so they carry the resources too.
 enable_testing()
