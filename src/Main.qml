@@ -266,6 +266,8 @@ ApplicationWindow {
             color: win.classic ? "#99b49d" : Qt.tint(win.panel, Qt.alpha(win.ink, 0.035))
             ListView {
                 id: stack
+                readonly property string typeface: ["iA Writer Mono S", "Liberation Mono"].find(
+                    family => Qt.fontFamilies().includes(family)) || "monospace"
                 DragHandler {
                     target: null
                     yAxis.enabled: false
@@ -280,29 +282,38 @@ ApplicationWindow {
                 clip: true
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
-                readonly property int extra: win.scaled(6)
-                readonly property int levels: Math.max(1, Math.floor((height - extra) / (18.5 * win.uiScale)))
+                readonly property int levels: Math.max(1, Math.floor(height / (18.5 * win.uiScale)))
                 model: Math.max(levels, backend.rows.length)
+
+                component StackText: Label {
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: 0
+                    verticalAlignment: Text.AlignVCenter
+                    font.family: stack.typeface
+                    font.bold: true
+                    font.pixelSize: win.scaled(18)
+                    font.letterSpacing: 0.5 * win.uiScale
+                    fontSizeMode: Text.HorizontalFit
+                    color: win.lcdInk
+                }
+
                 delegate: RowLayout {
+                    id: level
                     required property int index
+                    readonly property bool entering: backend.editing && index === 0
                     width: stack.width
-                    height: (stack.height - stack.extra) / stack.levels + (index === 0 ? stack.extra : 0)
-                    Label {
-                        text: backend.editing && index === 0 ? "›" : index + (backend.editing ? 0 : 1)
-                        color: win.lcdInk
-                        opacity: 0.6
-                        Layout.preferredWidth: win.scaled(30)
+                    height: stack.height / stack.levels
+                    StackText {
+                        visible: !level.entering
+                        text: (index + (backend.editing ? 0 : 1)) + ":"
+                        Layout.preferredWidth: win.scaled(46)
                     }
-                    Label {
+                    StackText {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        horizontalAlignment: Text.AlignRight
-                        verticalAlignment: Text.AlignVCenter
-                        font.family: "monospace"
-                        font.pixelSize: win.scaled(index ? 15 : 21)
-                        fontSizeMode: Text.Fit
+                        horizontalAlignment: level.entering ? Text.AlignLeft : Text.AlignRight
                         color: win.classic || index ? win.lcdInk : win.accent
-                        text: backend.rows[backend.rows.length-1-index] ?? (index ? "" : "0")
+                        text: (backend.rows[backend.rows.length-1-index] ?? (index ? "" : "0"))
+                              + (level.entering ? "_" : "")
                     }
                 }
             }
