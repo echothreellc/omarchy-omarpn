@@ -1,4 +1,5 @@
 #include "backend.h"
+#include <QDateTime>
 #include <QIODevice>
 #include <QDataStream>
 #include "decimal.h"
@@ -289,10 +290,15 @@ QString Backend::apply(const QString &key, const QString &payload) {
         state.registers[reg] = s.last();
         return {};
     }
-    if (reg >= 0 || key == "pi" || key == "euler" || key == "random" || key == "paste" || key == "enter" || key == "over") {
+    const bool timestamp = key == "tsec" || key == "tmsc";
+    if (reg >= 0 || timestamp || key == "pi" || key == "euler" || key == "random" || key == "paste" || key == "enter" || key == "over") {
         if (s.size() >= 100) return full;
         if (reg >= 0) s.append(state.registers[reg]);
-        else if (key == "pi") s.append(Decimal::pi());
+        else if (timestamp) {
+            const auto now = key == "tsec" ? QDateTime::currentSecsSinceEpoch()
+                                           : QDateTime::currentMSecsSinceEpoch();
+            s.append(QString::number(now));
+        } else if (key == "pi") s.append(Decimal::pi());
         else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", false).value);
         else if (key == "random") {
             const int n = QRandomGenerator::global()->bounded(1000000000);

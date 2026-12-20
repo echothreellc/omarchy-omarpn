@@ -64,7 +64,7 @@ ApplicationWindow {
         "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
-        "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "^":"yˣ", "fact":"x!",
+        "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "tsec":"TSEC", "tmsc":"TMSC", "^":"yˣ", "fact":"x!",
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
         "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"
     })
@@ -154,7 +154,7 @@ ApplicationWindow {
                 readonly property bool eraser: modelData === "back"
                 readonly property bool decimal: modelData === "."
                 readonly property bool digit: /^[0-9]$/.test(modelData)
-                readonly property bool stackKey: digit && !!win.screenData.left[modelData] && !win.screenData.hexLegends[modelData]
+                readonly property bool digitWithLegend: digit && !!win.screenData.left[modelData] && !win.screenData.hexLegends[modelData]
                 readonly property bool op: ["+","-","*","/"].includes(modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -182,18 +182,10 @@ ApplicationWindow {
                     font.pixelSize: win.scaled(key.shifted ? 14 : 11)
                     font.bold: true
                 }
-                Label {
-                    visible: key.stackKey
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: win.scaled(1)
-                    text: visible ? win.label(win.screenData.left[key.modelData]) : ""
-                    color: win.lavender
-                    font.pixelSize: win.scaled(9)
-                    font.weight: key.shifted ? Font.Bold : Font.DemiBold
-                }
                 Row {
-                    visible: row.legends
+                    visible: row.legends || key.digitWithLegend
+                    y: key.digitWithLegend ? win.scaled(1) : 0
+                    transformOrigin: Item.Top
                     anchors.horizontalCenter: parent.horizontalCenter
                     scale: Math.min(1, (key.width - win.scaled(2)) / Math.max(1, implicitWidth))
                     spacing: win.scaled(4)
@@ -207,7 +199,7 @@ ApplicationWindow {
                             opacity: win.shift !== "" && win.shift !== modelData ? 0.62 : 1
                             text: win.label(win.screenData[modelData][key.modelData] ?? "")
                             color: leftSide ? win.lavender : win.cyan
-                            font.pixelSize: win.scaled(11)
+                            font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
                             font.weight: win.shift === modelData ? Font.Bold : Font.DemiBold
                         }
                     }
@@ -291,7 +283,7 @@ ApplicationWindow {
                 }
                 contentItem: Label {
                     visible: !key.arrow && !key.eraser
-                    topPadding: key.stackKey ? win.scaled(10) : 0
+                    topPadding: key.digitWithLegend ? win.scaled(10) : 0
                     opacity: key.faceOpacity
                     text: key.modelData === "enter" ? key.text + "  ↵" : key.text
                     color: key.primary ? win.accentInk

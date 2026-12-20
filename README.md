@@ -112,10 +112,13 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | EEX | Undo one keystroke | |
 | x↔y | ROLL by the entered depth | |
 | A–F | Store x in that register | |
+| 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
 | 7 | OVER copies y to the top | |
 | 8 | DROP discards the entry or removes x | |
 | 9 | % computes x percent of y and keeps y | |
 | ⌫ | Clear stack | |
+
+Both timestamps count from midnight UTC on January 1, 1970. Redo restores the original timestamp. Copy preserves the full integer even when the display rounds it.
 
 Tap the **DEG** or **RAD** indicator to choose degrees or radians in the first two memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** still switches units directly.
 

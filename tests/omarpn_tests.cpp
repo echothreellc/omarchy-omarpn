@@ -1,4 +1,5 @@
 #include <QClipboard>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -354,6 +355,31 @@ private slots:
         for (auto k : {"0","roll"}) c.press(k);
         QVERIFY(!c.error().isEmpty());
         QVERIFY(c.editing());
+    }
+
+    void epochTimestamps() {
+        for (const auto shift : {"left", "right"}) {
+            const int divisor = QString(shift) == "left" ? 1000 : 1;
+            for (const auto base : {2, 8, 10, 16}) {
+                Backend b;
+                b.press("base");
+                b.press(base == 2 ? "A" : base == 8 ? "B" : base == 10 ? "C" : "D");
+                b.press("1");
+                b.press(shift);
+                const auto start = QDateTime::currentMSecsSinceEpoch();
+                b.press("0");
+                const auto end = QDateTime::currentMSecsSinceEpoch();
+                QCOMPARE(b.rows().size(), 2);
+                const auto value = b.press("copy").copyText;
+                const auto time = value.toLongLong(nullptr, base);
+                QVERIFY(time >= start / divisor && time <= end / divisor);
+                b.press("undo");
+                QVERIFY(b.editing());
+                QCOMPARE(b.rows(), QStringList{"1"});
+                b.press("redo");
+                QCOMPARE(b.press("copy").copyText, value);
+            }
+        }
     }
 
     void randomValueAndRedo() {
@@ -1648,6 +1674,19 @@ private slots:
         clickKey("angleIndicator");
         clickKey("deg");
         QCOMPARE(backend.rows(), QStringList{"7"});
+        auto *seconds = item(window->contentItem(), "legend-0-left");
+        auto *millis = item(window->contentItem(), "legend-0-right");
+        QVERIFY(seconds && seconds->isVisible() && millis && millis->isVisible());
+        QCOMPARE(seconds->property("text").toString(), "TSEC");
+        QCOMPARE(millis->property("text").toString(), "TMSC");
+        clickKey("left");
+        clickKey("0");
+        QCOMPARE(backend.press("copy").copyText.size(), 10);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_0);
+        QCOMPARE(backend.press("copy").copyText.size(), 13);
+        backend.press("undo");
+        backend.press("undo");
         auto *leftLegend = item(window->contentItem(), "legend-sqrt-left");
         auto *rightLegend = item(window->contentItem(), "legend-sqrt-right");
         auto *back = item(window->contentItem(), "back");

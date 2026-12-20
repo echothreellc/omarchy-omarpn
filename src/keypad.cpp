@@ -2,12 +2,12 @@
 
 namespace {
 const QVariantMap leftKeys{{"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
-                           {"shl","rol"}, {"shr","ror"}, {"7","over"}, {"8","drop"}, {"9","%"},
+                           {"shl","rol"}, {"shr","ror"}, {"7","over"}, {"8","drop"}, {"9","%"}, {"0","tsec"},
                            {"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
                            {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"},
                            {"e","undo"}, {"swap","roll"}, {"back","clear"}};
 const QVariantMap rightKeys{{"base","maskr"}, {"and","bset"}, {"or","bclr"}, {"xor","btst"},
-                            {"shl","popcount"}, {"shr","asr"},
+                            {"shl","popcount"}, {"shr","asr"}, {"0","tmsc"},
                             {"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
                             {"sign","euler"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
