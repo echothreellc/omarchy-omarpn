@@ -6,6 +6,8 @@ const QVariantMap leftKeys{{"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqr
                            {"swap","roll"}, {"back","clear"}};
 const QVariantMap rightKeys{{"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
                             {"sign","euler"}, {"e","undo"}};
+const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
+                          {"4","hexD"}, {"5","hexE"}, {"6","hexF"}};
 const QVariantMap secondKeys{{"A","copy"}, {"B","paste"}, {"C","mod"},
                              {"D","fact"}, {"E","logx"}, {"F","random"}};
 
@@ -18,6 +20,7 @@ QString trig(QString action, bool hyperbolic) {
 }
 
 QString Backend::actionFor(const QString &key) const {
+    if (state.base == 16 && shift == "left" && hexKeys.contains(key)) return hexKeys.value(key).toString();
     if (second && secondKeys.contains(key)) return secondKeys.value(key).toString();
     if (shift == "left" && secondKeys.contains(key)) return "sto" + key;
     if (shift == "left") return trig(leftKeys.value(key, key).toString(), hyperbolic);
@@ -25,10 +28,16 @@ QString Backend::actionFor(const QString &key) const {
     return trig(key, hyperbolic);
 }
 
+bool Backend::disabledDigit(const QString &key) const {
+    return (state.base == 8 && (key == "8" || key == "9"))
+        || (state.base != 10 && (key == "." || key == "e"));
+}
+
 QVariantMap Backend::display() const {
     QVariantMap commands, left = leftKeys;
+    if (state.base == 16) left.insert(hexKeys);
     // Include only keys whose action can differ from their physical identity.
-    for (const auto &layer : {leftKeys, rightKeys, secondKeys}) {
+    for (const auto &layer : {left, rightKeys, secondKeys}) {
         for (auto it = layer.cbegin(); it != layer.cend(); ++it)
             commands.insert(it.key(), actionFor(it.key()));
     }
@@ -36,6 +45,11 @@ QVariantMap Backend::display() const {
         it.value() = trig(it.value().toString(), hyperbolic);
 
     QVariantMap snapshot;
+    QStringList disabled;
+    for (const QString &key : QStringList{"8", "9", ".", "e"})
+        if (disabledDigit(actionFor(key))) disabled << key;
+    snapshot.insert("disabled", disabled);
+    snapshot.insert("base", state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");
     snapshot.insert("rows", rows());
     snapshot.insert("depth", state.stack.size());
     snapshot.insert("editing", editing());

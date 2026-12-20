@@ -104,6 +104,18 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | LOGₓ | Logarithm of y in base x |
 | RND | Random number from 0 inclusive to 1 exclusive |
 
+### Number bases
+
+Tap **DEC** at the top of the window to choose **OCT**, **DEC**, or **HEX**. On a keyboard, press **F3** followed by **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
+
+- **OCT** accepts 0–7. The 8 and 9 keys dim.
+- **HEX** accepts 0–9 and A–F. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
+- **DEC** accepts decimal points and exponents. In OCT and HEX, fractions and values outside the 64-decimal-digit integer range show a **DEC** prefix. Calculations keep their normal precision, with signed values and no fixed word size.
+
+Try typing **255** in DEC, then switch to HEX to see **FF** or OCT to see **377**. Switching commits a complete entry in its original base. An incomplete exponent keeps the entry and base unchanged. Undo restores the previous base and entry.
+
+Copy and paste use the selected base for integers. A **DEC** prefix on copied fractional or large values preserves the full stored decimal value on paste. Pasted integers in OCT or HEX must fit in 64 decimal digits.
+
 ### Stack and memory
 
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
@@ -127,11 +139,13 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | Space | Separate numbers on the entry line |
 | F1 | Open or close settings |
 | Left, Right, F2 | Lavender shift, cyan shift, 2nd |
-| 0–9, period or comma | Enter a number |
-| E, N | Exponent, change sign |
+| F3 then O, D, H | Select OCT, DEC, HEX |
+| A–F | Enter hexadecimal digits in HEX |
+| 0–9, period or comma | Enter a number in the selected base |
+| E, N | Exponent in DEC, change sign |
 | + − * / ^ % | Add, subtract, multiply, divide, y to the power x, percent |
 | X, P, R | Swap, π, square root |
-| S, C, T | Sine, cosine, tangent |
+| S, C, T | Sine, cosine (outside HEX), tangent |
 | Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
@@ -217,8 +231,11 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
+| `base`, `disabled` | OCT, DEC, or HEX and the list of unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
+
+Send `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/rpncalc-cli hex hexF hexF dec` returns 255.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 

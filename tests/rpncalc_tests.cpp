@@ -574,6 +574,136 @@ private slots:
         QCOMPARE(copy.rows().last(), QString("-12.5"));
     }
 
+    void numberBases() {
+        Backend b;
+        auto base = [&] { return b.display()["base"].toString(); };
+        QCOMPARE(base(), "DEC");
+        b.press("hexA");
+        QCOMPARE(b.error(), "Invalid number");
+        b.press("1");
+        b.press("e");
+        b.press("hex");
+        QCOMPARE(base(), "DEC");
+        QCOMPARE(b.error(), "Invalid number");
+        QCOMPARE(b.rows().last(), "1e");
+        b.press("back");
+        b.press("5");
+        b.press("hex");
+        QCOMPARE(b.rows(), QStringList{"F"});
+        b.press("undo");
+        QCOMPARE(base(), "DEC");
+        QVERIFY(b.editing());
+        b.press("redo");
+        QCOMPARE(base(), "HEX");
+        QVERIFY(!b.editing());
+        b.press("clear");
+        for (int i = 1; i <= 6; ++i) {
+            b.press("left");
+            b.press(QString::number(i));
+        }
+        QCOMPARE(b.rows(), QStringList{"ABCDEF"});
+        b.press("hex");
+        QVERIFY(b.editing());
+        b.press("sign");
+        b.press("space");
+        b.press("hexF");
+        b.press("+");
+        QCOMPARE(b.rows(), QStringList{"-ABCDE0"});
+        QCOMPARE(b.press("copy").copyText, "-ABCDE0");
+        b.press("left");
+        b.press("A");
+        b.press("clear");
+        b.press("dec");
+        QCOMPARE(b.memory().first(), "-11259360");
+        b.press("A");
+        QCOMPARE(b.rows(), QStringList{"-11259360"});
+        b.press("hex");
+        b.press("paste", "ff");
+        QCOMPARE(b.rows().last(), "FF");
+        b.press("oct");
+        QCOMPARE(b.rows().last(), "377");
+        b.press("7");
+        const auto before = b.save();
+        for (auto key : {"8", "9", ".", "e", "hexF"}) {
+            b.press(key);
+            QCOMPARE(b.error(), "Invalid number");
+            QCOMPARE(b.save(), before);
+        }
+        b.press("paste", "18");
+        QCOMPARE(b.save(), before);
+        b.press("+");
+        QCOMPARE(b.rows().last(), "406");
+        b.press("hex");
+        QCOMPARE(b.rows().last(), "106");
+        b.press("dec");
+        QCOMPARE(b.rows().last(), "262");
+    }
+
+    void basePrecision() {
+        Backend b;
+        b.configure("separator", 2);
+        b.press("hex");
+        b.press("paste", "FFFFFFFFFFFFFFFF");
+        b.press("1");
+        b.press("+");
+        QCOMPARE(b.rows().last(), "10000000000000000");
+        b.press("dec");
+        QCOMPARE(b.press("copy").copyText, "18446744073709551616");
+        b.press("oct");
+        QCOMPARE(b.rows().last(), "2000000000000000000000");
+        b.press("0");
+        b.press("enter");
+        QCOMPARE(b.rows().last(), "0");
+        b.press("1");
+        b.press("space");
+        b.press("2");
+        b.press("/");
+        QCOMPARE(b.rows().last(), "DEC 0.5");
+        b.press("hex");
+        QCOMPARE(b.rows().last(), "DEC 0.5");
+        b.press("paste", b.press("copy").copyText);
+        b.press("+");
+        QCOMPARE(b.rows().last(), "1");
+        b.press("dec");
+        b.press("paste", "1e1000");
+        b.press("hex");
+        QVERIFY(b.rows().last().startsWith("DEC "));
+        QCOMPARE(b.press("copy").copyText, "DEC 1e1000");
+        b.press("paste", QString(54, 'F'));
+        QCOMPARE(b.error(), "Numeric overflow");
+        b.press("paste", QString(53, 'F'));
+        QCOMPARE(b.rows().last(), QString(53, 'F'));
+        b.press("oct");
+        b.press("hex");
+        QCOMPARE(b.press("copy").copyText, QString(53, 'F'));
+    }
+
+    void baseSessions() {
+        Backend b, restored;
+        b.press("hex");
+        b.press("hexE");
+        b.press("space");
+        b.press("hexD");
+        restored.restore(b.save());
+        QCOMPARE(restored.display()["base"].toString(), "HEX");
+        QCOMPARE(restored.rows().last(), "E D");
+        restored.press("-");
+        QCOMPARE(restored.rows().last(), "1");
+        auto damaged = b.save();
+        for (char base : {8, 12}) {
+            damaged.back() = base;
+            restored.restore(damaged);
+            QCOMPARE(restored.rows().last(), "1");
+        }
+        QByteArray legacy;
+        QDataStream out(&legacy, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << quint32(0x52504e31) << QStringList{"15"} << QString("9") << QStringList(6,"0") << true;
+        restored.restore(legacy);
+        QCOMPARE(restored.display()["base"].toString(), "DEC");
+        QCOMPARE(restored.rows(), QStringList({"15","9"}));
+    }
+
     void sessionCompatibility() {
         Backend b;
         QByteArray bytes;
@@ -1000,6 +1130,38 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
+        auto *indicator = item(window->contentItem(), "base");
+        auto *chooser = window->findChild<QObject *>("baseMenu");
+        QVERIFY(indicator && chooser);
+        QCOMPARE(indicator->property("text").toString(), "DEC");
+        clickKey("base");
+        QTRY_VERIFY(chooser->property("opened").toBool());
+        clickKey("oct");
+        QTRY_VERIFY(!chooser->property("visible").toBool());
+        QCOMPARE(indicator->property("text").toString(), "OCT");
+        for (auto digit : {"8", "9"}) {
+            auto *key = item(window->contentItem(), digit);
+            QVERIFY(key && !key->isEnabled() && key->opacity() < 0.5);
+            clickKey(digit);
+        }
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        QTest::keyClick(window, Qt::Key_F3);
+        QTest::keyClick(window, Qt::Key_H);
+        QTRY_VERIFY(!chooser->property("visible").toBool());
+        QCOMPARE(indicator->property("text").toString(), "HEX");
+        clickKey("left");
+        clickKey("1");
+        QTest::keyClick(window, Qt::Key_C);
+        QTest::keyClick(window, Qt::Key_E);
+        QCOMPARE(backend.rows().last(), "ACE");
+        clickKey("back");
+        clickKey("back");
+        clickKey("back");
+        clickKey("base");
+        QTRY_VERIFY(chooser->property("opened").toBool());
+        clickKey("dec");
+        QTRY_VERIFY(!chooser->property("visible").toBool());
+        QCOMPARE(indicator->property("text").toString(), "DEC");
         auto *leftLegend = item(window->contentItem(), "legend-sqrt-left");
         auto *rightLegend = item(window->contentItem(), "legend-sqrt-right");
         auto *back = item(window->contentItem(), "back");

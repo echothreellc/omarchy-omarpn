@@ -13,7 +13,9 @@ struct Result {
     Error error = Error::None;
 };
 
-Result parse(const QString &text);
+Result parse(const QString &text, int base = 10);
+// Returns an empty string for values that require decimal notation.
+QString integerText(const QString &value, int base);
 QString display(const QString &value, int mode, int precision, bool group, bool swap);
 QString pi();
 Result calculate(const QString &key, const QString &x, const QString &y, bool degrees);

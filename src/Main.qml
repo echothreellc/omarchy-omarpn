@@ -42,6 +42,7 @@ ApplicationWindow {
     // qmllint enable missing-property
 
     readonly property var screenData: calculator.display
+    readonly property string radix: screenData.base
     readonly property string shift: screenData.shift
     readonly property bool second: screenData.second
     readonly property bool hyperbolic: screenData.hyperbolic
@@ -64,14 +65,15 @@ ApplicationWindow {
         "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"
     })
     function label(k: string): string {
+        if (k.startsWith("hex")) return k.slice(3)
         return labels[k] || k.toUpperCase()
     }
     function run(key: string) {
         if (calculator.press(key)) stack.positionViewAtBeginning()
         if (key === "menu") settings.open()
     }
-    Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
-    Shortcut { sequence: "?"; enabled: !settings.visible; onActivated: help.visible ? help.close() : help.open() }
+    Shortcut { sequence: "F1"; enabled: !help.visible && !baseMenu.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
+    Shortcut { sequence: "?"; enabled: !settings.visible && !baseMenu.visible; onActivated: help.visible ? help.close() : help.open() }
     Shortcut { sequence: "Q"; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","Backspace":"back","Delete":"drop",
@@ -79,6 +81,11 @@ ApplicationWindow {
         "X":"swap","N":"sign","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
+    Shortcut {
+        sequence: "F3"
+        enabled: !help.visible && !settings.visible
+        onActivated: baseMenu.visible ? baseMenu.close() : baseMenu.open()
+    }
     property string shortcutKey: ""
     Timer {
         id: releaseShortcut
@@ -86,13 +93,15 @@ ApplicationWindow {
         onTriggered: win.shortcutKey = ""
     }
     Instantiator {
-        model: Object.keys(win.bindings).concat("0123456789.+-*/^%".split(""))
+        model: Object.keys(win.bindings).concat("0123456789.+-*/^%".split(""), ["A", "B", "D", "F"])
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
-            enabled: !help.visible && !settings.visible
+            readonly property bool hexLetter: win.radix === "HEX" && /^[A-F]$/.test(modelData)
+            enabled: !help.visible && !settings.visible && !baseMenu.visible
+                     && (hexLetter || !["A", "B", "D", "F"].includes(modelData))
             onActivated: {
-                const key = win.bindings[modelData] || modelData
+                const key = hexLetter ? "hex" + modelData : win.bindings[modelData] || modelData
                 win.shortcutKey = key
                 releaseShortcut.restart()
                 win.run(key)
@@ -127,9 +136,10 @@ ApplicationWindow {
                 readonly property bool selected: arrow && win.shift === modelData
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
-                readonly property bool shifted: row.legends && win.shift !== ""
+                readonly property bool hexDigit: digit && !!win.screenData.left[modelData]
+                readonly property bool shifted: win.shift !== ""
                                                 && !!win.screenData[win.shift][modelData]
-                readonly property real faceOpacity: shifted ? 0.68 : 1
+                readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.68 : 1
                 readonly property bool eraser: modelData === "back"
                 readonly property bool decimal: modelData === "."
                 readonly property bool digit: /^[0-9]$/.test(modelData)
@@ -139,12 +149,25 @@ ApplicationWindow {
                 Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : 100)
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
+                enabled: !win.screenData.disabled.includes(modelData)
+                opacity: enabled || row.legends ? 1 : 0.35
                 focusPolicy: Qt.NoFocus
                 topPadding: row.legends ? win.scaled(16) : 0
                 text: row.topRow && win.second ? win.label(command)
                       : win.hyperbolic && ["sin", "cos", "tan"].includes(modelData)
                         ? win.label(modelData + "h") : win.label(modelData)
                 Accessible.name: shifted ? win.label(command) : text
+                Label {
+                    visible: key.hexDigit
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.leftMargin: win.scaled(5)
+                    anchors.topMargin: win.scaled(2)
+                    text: key.hexDigit ? win.label(win.screenData.left[key.modelData]) : ""
+                    color: win.lavender
+                    font.pixelSize: win.scaled(key.shifted ? 14 : 11)
+                    font.bold: true
+                }
                 Row {
                     visible: row.legends
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -285,6 +308,71 @@ ApplicationWindow {
                 text: win.screenData.depth
                 font.bold: true
             }
+            AbstractButton {
+                id: baseButton
+                objectName: "base"
+                text: win.radix
+                focusPolicy: Qt.NoFocus
+                Layout.preferredWidth: win.scaled(46)
+                Layout.preferredHeight: win.scaled(17)
+                onClicked: baseMenu.open()
+                contentItem: Label {
+                    text: baseButton.text + " ▾"
+                    color: win.accent
+                    font.bold: true
+                    font.pixelSize: win.scaled(11)
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: Rectangle {
+                    radius: win.scaled(4)
+                    color: Qt.alpha(win.accent, baseButton.down || baseButton.hovered ? 0.26 : 0.14)
+                }
+                Popup {
+                    id: baseMenu
+                    objectName: "baseMenu"
+                    function selectBase(name: string) {
+                        close()
+                        win.run(name.toLowerCase())
+                    }
+                    Shortcut { sequence: "O"; enabled: baseMenu.visible; onActivated: baseMenu.selectBase("OCT") }
+                    Shortcut { sequence: "D"; enabled: baseMenu.visible; onActivated: baseMenu.selectBase("DEC") }
+                    Shortcut { sequence: "H"; enabled: baseMenu.visible; onActivated: baseMenu.selectBase("HEX") }
+                    modal: true
+                    focus: true
+                    y: baseButton.height + win.scaled(3)
+                    padding: win.scaled(4)
+                    background: Rectangle { color: win.panel; radius: win.keyRadius; border.color: win.accent }
+                    contentItem: Row {
+                        spacing: win.scaled(3)
+                        Repeater {
+                            model: ["OCT", "DEC", "HEX"]
+                            delegate: AbstractButton {
+                                id: baseChoice
+                                required property string modelData
+                                objectName: modelData.toLowerCase()
+                                text: modelData
+                                width: win.scaled(58)
+                                height: win.scaled(36)
+                                checked: win.radix === modelData
+                                onClicked: baseMenu.selectBase(modelData)
+                                contentItem: Label {
+                                    text: baseChoice.text
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    font.bold: true
+                                    color: baseChoice.checked ? win.accentInk : win.ink
+                                }
+                                background: Rectangle {
+                                    radius: win.keyRadius
+                                    color: baseChoice.checked ? win.accent : Qt.alpha(win.accent,
+                                        baseChoice.hovered || baseChoice.activeFocus ? 0.24 : 0.09)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Label {
                 text: (win.screenData.degrees ? "DEG" : "RAD") + (win.second ? "  2nd" : "") + (win.hyperbolic ? "  HYP" : "")
                 leftPadding: win.scaled(6)
@@ -301,7 +389,7 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? qsTr("Store A–F") : win.screenData.editing ? qsTr("Entry") : "")
+                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.radix === "HEX" ? "1–6 → A–F" : qsTr("Store A–F")) : win.screenData.editing ? qsTr("Entry") : "")
             }
         }
         Rectangle {
@@ -562,6 +650,8 @@ ApplicationWindow {
                     ["Enter",qsTr("Push or duplicate")],
                     ["Space", "SPC"],
                     ["F1", qsTr("Settings")],
+                    ["F3  O / D / H", "OCT / DEC / HEX"],
+                    ["HEX  ← 1–6", "A–F"],
                     ["← / → / F2", "←   /   →   /   2nd"],
                     ["0–9 . , E N",qsTr("Number, exponent, sign")],
                     ["+ − * / ^ %",qsTr("Arithmetic")],

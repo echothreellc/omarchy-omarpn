@@ -57,11 +57,36 @@ struct Number {
 };
 }
 
-Decimal::Result Decimal::parse(const QString &text) {
+Decimal::Result Decimal::parse(const QString &text, int base) {
+    if (base != 10) {
+        static const QRegularExpression octal("\\A[+-]?[0-7]+\\z");
+        static const QRegularExpression hex("\\A[+-]?[0-9A-Fa-f]+\\z");
+        if ((base != 8 && base != 16) || text.size() > 100 || !(base == 8 ? octal : hex).match(text).hasMatch())
+            return {{}, Error::InvalidNumber};
+        Number number;
+        mpfr_set_str(number.v, text.toLatin1().constData(), base, nearest);
+        auto result = number.format();
+        // A larger integer would be silently rounded to 64 decimal digits.
+        if (result.value.contains('e')) return {{}, Error::Overflow};
+        return result;
+    }
     static const QRegularExpression syntax(
         "\\A[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]{1,5})?\\z");
     if (text.size() > 100 || !syntax.match(text).hasMatch()) return {{}, Error::InvalidNumber};
     return Number(text).format();
+}
+
+QString Decimal::integerText(const QString &value, int base) {
+    // Stored values are canonical. A decimal point or exponent needs a DEC marker.
+    if ((base != 8 && base != 16) || value.size() > digits + 1 || value.contains('.') || value.contains('e')) return {};
+    if (value == "0") return value;
+    Number number(value);
+    mpfr_exp_t exponent;
+    char buffer[digits * 2];
+    // 64 decimal digits need at most 71 octal digits. MPFR returns the sign separately
+    // from the radix point position, with trailing zeroes to the requested precision.
+    mpfr_get_str(buffer, &exponent, base, 72, number.v, nearest);
+    return QString::fromLatin1(buffer, exponent + (buffer[0] == '-')).toUpper();
 }
 
 // Round from the stored decimal digits so halfway cases like 1.005 are stable.

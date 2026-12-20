@@ -24,29 +24,37 @@ bool Backend::decimalComma() const {
     return mode == 0 ? QLocale().decimalPoint() == "," : mode == 1;
 }
 
-static QStringList numbers(QStringList values, const QVariantMap &options, bool comma, const QString &entry = {}) {
+static QStringList numbers(QStringList values, const QVariantMap &options, bool comma, int base, const QString &entry = {}) {
     const int mode = options["notation"].toInt();
     const int precision = options[mode == 0 ? "significant" : "places"].toInt();
-    for (auto &value : values)
-        value = Decimal::display(value, mode, precision,
-                                 options["group"].toBool(), comma);
+    for (auto &value : values) {
+        if (base == 10) {
+            value = Decimal::display(value, mode, precision, options["group"].toBool(), comma);
+        } else {
+            const auto integer = Decimal::integerText(value, base);
+            value = integer.isEmpty()
+                ? "DEC " + Decimal::display(value, mode, precision, options["group"].toBool(), comma)
+                : integer;
+        }
+    }
     if (!entry.isEmpty()) values.append(comma ? QString(entry).replace('.', ',') : entry);
     return values;
 }
 
 QStringList Backend::rows() const {
-    return numbers(state.stack, preferences, decimalComma(), state.input);
+    return numbers(state.stack, preferences, decimalComma(), state.base, state.input);
 }
 
 QStringList Backend::memory() const {
-    return numbers(state.registers, preferences, decimalComma());
+    return numbers(state.registers, preferences, decimalComma(), state.base);
 }
 
 QByteArray Backend::save() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    out << quint32(0x52504e31) << state.stack << state.input << state.registers << state.degrees;
+    out << quint32(0x52504e32) << state.stack << state.input << state.registers << state.degrees
+        << quint8(state.base);
     return data;
 }
 
@@ -56,8 +64,14 @@ void Backend::restore(const QByteArray &data) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
-    if (header == 0x52504e31) {
+    if (header == 0x52504e31 || header == 0x52504e32) {
         in >> s.stack >> s.input >> s.registers >> s.degrees;
+        if (header == 0x52504e32) {
+            quint8 base = 0;
+            in >> base;
+            if (base != 8 && base != 10 && base != 16) return;
+            s.base = base;
+        }
     } else if (header <= 100) {
         // The first release stored QList<double> and no format marker.
         in.device()->seek(0);
@@ -71,8 +85,12 @@ void Backend::restore(const QByteArray &data) {
     const auto parts = s.input.split(' ', Qt::SkipEmptyParts);
     if (in.status() != QDataStream::Ok || !in.atEnd() || s.registers.size() != 6 ||
         s.stack.size() + parts.size() > 100 || s.input.startsWith(' ') || s.input.contains("  ")) return;
-    for (const auto &part : parts)
-        if (part.size() > 26 || !entry.match(part).hasMatch()) return;
+    for (const auto &part : parts) {
+        if (part.size() > 26) return;
+        if (s.base == 10) {
+            if (!entry.match(part).hasMatch()) return;
+        } else if (part.startsWith('+') || part != part.toUpper() || Decimal::parse(part, s.base).value.isEmpty()) return;
+    }
     for (auto *list : {&s.stack, &s.registers}) {
         for (QString &value : *list) {
             value = Decimal::parse(value).value;
@@ -105,7 +123,13 @@ QString Backend::execute(const QString &key, const QString &payload) {
         }
     } else if (key == "copy") {
         if (editing()) copied = state.input.trimmed().section(' ', -1);
-        else if (!state.stack.isEmpty()) copied = state.stack.last();
+        else if (!state.stack.isEmpty()) {
+            copied = state.stack.last();
+            if (state.base != 10) {
+                const auto integer = Decimal::integerText(copied, state.base);
+                copied = integer.isEmpty() ? "DEC " + copied : integer;
+            }
+        }
     } else {
         // Commit an entry and its operation together, including on undo.
         State before = state;
@@ -113,7 +137,8 @@ QString Backend::execute(const QString &key, const QString &payload) {
         if (!message.isEmpty()) {
             state = before;
         } else if (state.input != before.input || state.stack != before.stack ||
-                   state.registers != before.registers || state.degrees != before.degrees) {
+                   state.registers != before.registers || state.degrees != before.degrees ||
+                   state.base != before.base) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";
             const bool continues = (typing || key == "enter" || key == "space")
@@ -157,9 +182,11 @@ QString Backend::apply(const QString &key, const QString &payload) {
     const QString full = tr("Stack full");
     const auto start = input.lastIndexOf(' ') + 1;
     const auto current = input.mid(start);
+    const int target = key == "oct" ? 8 : key == "dec" ? 10 : key == "hex" ? 16 : 0;
+    if (target == state.base) return {};
     if (key == "space") {
         if (current.isEmpty()) return {};
-        const auto parsed = Decimal::parse(current);
+        const auto parsed = Decimal::parse(current, state.base);
         if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
         input += ' ';
         return {};
@@ -181,13 +208,15 @@ QString Backend::apply(const QString &key, const QString &payload) {
         else if (!s.isEmpty()) s.removeLast();
         return {};
     }
-    if (key.size() == 1 && QString("0123456789.e").contains(key)) {
+    const bool hexLetter = key.size() == 4 && key.startsWith("hex") && QString("ABCDEF").contains(key.back());
+    if (hexLetter || (key.size() == 1 && QString("0123456789.e").contains(key))) {
+        if ((hexLetter && state.base != 16) || disabledDigit(key)) return tr("Invalid number");
         if (s.size() + input.count(' ') >= 100) return full;
         if (key == "." && (current.contains('.') || current.contains('e'))) return {};
         if (key == "e" && current.contains('e')) return {};
         if (current.isEmpty() && (key == "." || key == "e")) input += key == "." ? "0" : "1";
         if (current.size() >= 24) return tr("Invalid number");
-        input += key;
+        input += hexLetter ? key.right(1) : key;
         return {};
     }
     if (key == "sign" && !current.isEmpty()) {
@@ -198,12 +227,16 @@ QString Backend::apply(const QString &key, const QString &payload) {
     }
     if (editing()) {
         for (const auto &part : input.split(' ', Qt::SkipEmptyParts)) {
-            const auto parsed = Decimal::parse(part);
+            const auto parsed = Decimal::parse(part, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
             s.append(parsed.value);
         }
         input.clear();
         if (key == "enter") return {};
+    }
+    if (target) {
+        state.base = target;
+        return {};
     }
     if (key == "roll") {
         if (s.size() < 2) return missing;
@@ -229,7 +262,9 @@ QString Backend::apply(const QString &key, const QString &payload) {
             const int n = QRandomGenerator::global()->bounded(1000000000);
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
-            const auto parsed = Decimal::parse(payload.trimmed());
+            const auto text = payload.trimmed();
+            const auto parsed = text.startsWith("DEC ") ? Decimal::parse(text.mid(4))
+                                                        : Decimal::parse(text, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
             s.append(parsed.value);
         } else {

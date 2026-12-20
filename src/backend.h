@@ -37,6 +37,7 @@ private:
         QString input;
         QStringList registers = QStringList(6, "0");
         bool degrees = true;
+        int base = 10;
     } state;
     struct HistoryStep {
         State snapshot;
@@ -49,6 +50,7 @@ private:
     QString shift;
     bool second = false;
     bool hyperbolic = false;
+    bool disabledDigit(const QString &key) const;
     QString actionFor(const QString &key) const;
     void resetModes();
     QString execute(const QString &key, const QString &payload);
