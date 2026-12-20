@@ -63,6 +63,33 @@ Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. S
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
+### Programmer and stack keys
+
+Send the physical key ID after `left` or `right`. The table lists the resolved actions in [keypad.cpp](src/keypad.cpp). For example, **#B** is `right` followed by `shl`.
+
+| Physical key | After `left` | After `right` |
+| --- | --- | --- |
+| `base` | `maskl` | `maskr` |
+| `and` | `nand` | `bset` |
+| `or` | `nor` | `bclr` |
+| `xor` | `not` | `btst` |
+| `shl` | `rol` | `popcount` |
+| `shr` | `ror` | `asr` |
+| `7` | `over` | — |
+| `8` | `drop` | — |
+| `9` | `%` | — |
+
+Refresh `disabled` after each shift. In BIN, for example, pressing `left` enables keys 7–9 for stack operations. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
+
+Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. Ordinary DEC arithmetic keeps its full precision. See [Programmer keys](README.md#programmer-keys) for details.
+
+Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `3` in HEX and the second returns `2`.
+
+```sh
+./build/omarpn-cli 8 base E base D 8 1 enter 1 left shl
+./build/omarpn-cli 8 base E base D 8 1 enter 1 left shl right shl
+```
+
 ## Packaging and releases
 
 Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release.
