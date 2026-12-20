@@ -329,22 +329,32 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
-            Column {
-                spacing: win.scaled(2)
+            Item {
+                id: stackIcon
+                // Keep every bar the same number of physical pixels at fractional display scales.
+                readonly property real dpr: Screen.devicePixelRatio
+                readonly property real stroke: Math.round(1.5 * win.uiScale * dpr) / dpr
+                readonly property real pitch: stroke + Math.round(2 * win.uiScale * dpr) / dpr
+                implicitWidth: win.scaled(14)
+                implicitHeight: 2 * pitch + stroke
                 Repeater {
                     model: 3
                     Rectangle {
                         required property int index
+                        y: index * stackIcon.pitch
                         width: win.scaled(8 + index * 3)
-                        height: win.scaled(2)
+                        height: stackIcon.stroke
                         color: win.accent
                     }
                 }
             }
             Label {
                 id: depthLabel
+                objectName: "stackDepth"
                 text: win.screenData.depth
-                font.bold: true
+                font.family: stack.typeface
+                font.pixelSize: stack.labelSize
+                font.letterSpacing: stack.tracking
                 horizontalAlignment: Text.AlignHCenter
                 Layout.preferredWidth: Math.ceil(depthMetrics.advanceWidth)
                 TextMetrics {
@@ -412,6 +422,8 @@ ApplicationWindow {
             }
             ListView {
                 id: stack
+                readonly property int labelSize: win.scaled(12)
+                readonly property real tracking: 0.5 * win.uiScale
                 readonly property string typeface: ["iA Writer Mono S", "Liberation Mono"].find(
                     family => Qt.fontFamilies().includes(family)) || "monospace"
                 anchors.fill: parent
@@ -428,7 +440,7 @@ ApplicationWindow {
                     verticalAlignment: Text.AlignVCenter
                     font.family: stack.typeface
                     font.pixelSize: win.scaled(17)
-                    font.letterSpacing: 0.5 * win.uiScale
+                    font.letterSpacing: stack.tracking
                     fontSizeMode: Text.HorizontalFit
                     color: win.ink
                 }
@@ -453,7 +465,7 @@ ApplicationWindow {
                             Layout.preferredWidth: win.scaled(28)
                             rightPadding: win.scaled(3)
                             horizontalAlignment: Text.AlignRight
-                            font.pixelSize: win.scaled(level.entering ? 16 : 12)
+                            font.pixelSize: level.entering ? win.scaled(16) : stack.labelSize
                             color: level.index || win.light ? win.ink : win.accent
                             opacity: level.index ? 0.65 : 1
                         }

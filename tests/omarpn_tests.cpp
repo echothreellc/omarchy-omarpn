@@ -1959,6 +1959,10 @@ private slots:
 
         auto *angle = item(window->contentItem(), "angleIndicator");
         QVERIFY(angle);
+        auto *depthLabel = item(window->contentItem(), "stackDepth");
+        auto *levelLabel = item(window->contentItem(), "stack-label-2");
+        QVERIFY(depthLabel && levelLabel);
+        QCOMPARE(depthLabel->property("font").value<QFont>(), levelLabel->property("font").value<QFont>());
         const auto baseX = indicator->x();
         const auto angleX = angle->x();
         for (int depth : {9, 10, 99, 100, 0}) {
