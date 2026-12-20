@@ -31,7 +31,7 @@ The lavender shift turns the square root key into square. The display previews 9
 }
 ```
 
-One Undo returns to the empty stack. Alternatively, pressing ENTER and × by hand gives 25. The same arithmetic can be tried today in a separate [headless calculator](../README.md#building-another-frontend).
+One Undo returns to the empty stack. Alternatively, pressing ENTER and × by hand gives 25. The same arithmetic can be tried today in a separate [headless calculator](../DEVELOPMENT.md#building-another-frontend).
 
 ```sh
 ./build/rpncalc-cli 3 enter left sqrt 4 left sqrt + sqrt

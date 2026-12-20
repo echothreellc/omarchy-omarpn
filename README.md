@@ -1,12 +1,12 @@
 # RPN Calc
 
 [![Build and test](https://github.com/richharms/omarchy-rpncalc/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/richharms/omarchy-rpncalc/actions/workflows/test.yml)
-[![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](#development)
+[![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](DEVELOPMENT.md#building-and-testing)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/richharms/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new/choose)
+**[Download latest release](https://github.com/richharms/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new/choose)
 
 <p align="center">
   <img src="preview.png" width="320" alt="RPN Calc in Catppuccin with 35 highlighted below π, √2 and ⅓">
@@ -189,84 +189,6 @@ Each operation rounds its result for storage, so subtracting nearly equal values
 ### Correcting an error
 
 The status line identifies missing operands. For example, **+** on an empty stack shows **Need X and Y values**. With one value it shows **Need Y value**. Your stack, unfinished entry, registers, and undo history stay intact. For example, `8 Enter 0 /` shows **Division by zero**. Press `Backspace 2 /` to replace the zero and get **4**.
-
-## Development
-
-The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](#install-on-omarchy).
-
-| Command | Purpose |
-| --- | --- |
-| `bin/build` | Build the release executable at `build/rpncalc` |
-| `bin/test` | Rebuild and run the Qt tests offscreen |
-| `bin/coverage` | Check line coverage with GCC and gcov |
-| `bin/dist` | Create a source archive and print its SHA-256 checksum |
-
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
-
-See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/richharms/omarchy-rpncalc/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
-
-### Building another frontend
-
-The [design proposals](proposals/README.md) cover [local MCP access](proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](proposals/CROSS_PLATFORM.md).
-
-The desktop app and the command-line example share `rpncalc_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
-
-To build and test just the engine and command-line client, run these commands from the repository root.
-
-```sh
-cmake -S . -B build/headless -DRPNCALC_BUILD_GUI=OFF
-cmake --build build/headless
-ctest --test-dir build/headless --output-on-failure
-./build/headless/rpncalc-cli 3 enter 4 + left sqrt
-```
-
-This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With no arguments, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/rpncalc-cli` finishes with 2.5.
-
-For a C++ client, link `rpncalc_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
-
-```cpp
-Backend calc;
-calc.press("8");
-calc.press("enter");
-calc.press("2");
-calc.press("/");
-const auto screen = calc.display();
-const auto rows = screen.value("rows").toStringList();  // ["4"]
-```
-
-Read `display()` initially and after each `changed()` signal. The returned map is a snapshot. Send physical key IDs to `press()` even when a shifted legend is showing. For example, `left` followed by `sqrt` squares x. The engine handles the shift and resets it after the operation.
-
-| Display field | Meaning |
-| --- | --- |
-| `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
-| `hexLegends` | Permanent hexadecimal legends indexed by digit key, active only in HEX. |
-| `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
-| `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
-| `base`, `baseMenu`, `angleMenu`, `disabled` | Active base, which selector is open, and unavailable physical keys. |
-| `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
-| `error`, `canUndo`, `canRedo` | Status message and history availability. |
-
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/rpncalc-cli hex hexF hexF dec` returns 255.
-
-The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
-
-### Packaging and releases
-
-Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release.
-
-On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.3.0` with the version in `CMakeLists.txt`.
-
-```sh
-sudo pacman -S --needed desktop-file-utils hicolor-icon-theme qt6-wayland ttf-liberation xdg-desktop-portal
-bin/package v0.3.0
-(cd build/release && sha256sum --check SHA256SUMS)
-```
-
-`bin/package` fills in the version and source checksum in [the Arch recipe](packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
-
-**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.3.0 from the current commit, run `git tag v0.3.0` followed by `git push origin v0.3.0`.
-
-GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and launches the calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
 ## Credits
 

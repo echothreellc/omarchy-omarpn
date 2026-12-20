@@ -1,7 +1,8 @@
 # RPN Calc contributor guide
 
 RPN Calc is a compact, keyboard-friendly scientific RPN calculator for Omarchy. Read
-[README.md](README.md) for the keypad mappings, precision limits, and build dependencies.
+[README.md](README.md) for keypad mappings and precision limits. See
+[DEVELOPMENT.md](DEVELOPMENT.md) for build dependencies, testing, and releases.
 
 Omarchy is the primary platform. When a portability change conflicts with the
 Omarchy experience, adapt the port. Preserve theme and language integration,
