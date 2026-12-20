@@ -36,6 +36,8 @@ jobs:
         if: matrix.arch == 'aarch64'
         run: |
           echo 'Server = https://arm-stable-mirror.omarchy.org/$arch/$repo' > /etc/pacman.d/mirrorlist
+          # The hosted ARM container cannot apply Landlock to pacman's downloader.
+          sed -i '/^\[options\]/a DisableSandboxFilesystem' /etc/pacman.conf
           pacman-key --init
           pacman -Sy --noconfirm --needed archlinuxarm-keyring
           pacman-key --populate archlinuxarm
