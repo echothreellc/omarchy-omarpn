@@ -82,7 +82,7 @@ ApplicationWindow {
     }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; onActivated: Qt.quit() }
+    Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
@@ -578,7 +578,7 @@ ApplicationWindow {
             win.prefs.notation === 0
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
-            ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Shortcuts"), "›"],
+            ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
         function choose(name: string) {
@@ -676,48 +676,13 @@ ApplicationWindow {
             }
         }
     }
-    Popup {
+    KeyReference {
         id: help
-        objectName: "help"
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        width: Math.min(win.scaled(400), win.width - win.scaled(20))
-        padding: win.scaled(12)
-        font.pixelSize: win.scaled(14)
-        background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
-        contentItem: ColumnLayout {
-            spacing: win.scaled(5)
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
-            Label { text: qsTr("Shortcuts"); font.bold: true; color: win.accent }
-            Repeater {
-                model: [
-                    ["3 Enter 4 +",qsTr("Example → 7")],
-                    ["Enter",qsTr("Push or duplicate")],
-                    ["Space", "SPC"],
-                    ["F1", qsTr("Settings")],
-                    ["F3  B O D H", "BIN / OCT / DEC / HEX"],
-                    ["F4  D / R", "DEG / RAD"],
-                    ["← .", "EEX"],
-                    ["HEX  #  ← 1–6", "A–F"],
-                    ["← / → / F2", "←   /   →   /   2nd"],
-                    ["0–9 . , E N",qsTr("Number, exponent, sign")],
-                    ["+ − * / ^ %",qsTr("Arithmetic")],
-                    ["X / P / R",qsTr("Swap / π / square root")],
-                    ["S C T", "sin   cos   tan"],
-                    ["Backspace / Del",qsTr("Erase / drop")],
-                    ["Ctrl+Del",qsTr("Clear stack")],
-                    ["Ctrl+Z / Ctrl+Shift+Z",qsTr("Undo / redo")],
-                    ["Ctrl+C / Ctrl+V",qsTr("Copy / paste")],
-                    ["? / Esc / Q",qsTr("Help / close / quit")]
-                ]
-                delegate: RowLayout {
-                    required property var modelData
-                    Label { text: modelData[0]; color: win.accent }
-                    Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: modelData[1]; wrapMode: Text.Wrap }
-                }
-            }
-        }
+        scaleFactor: win.uiScale
+        rtl: win.rightToLeft
+        ink: win.ink
+        panel: win.panel
+        accent: win.accent
+        radius: theme.radius
     }
 }

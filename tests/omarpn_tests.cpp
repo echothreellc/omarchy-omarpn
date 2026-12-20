@@ -2285,8 +2285,55 @@ private slots:
         }
 
         auto *help = window->findChild<QObject *>("help");
+        QVERIFY(help);
+        backend.press("4");
+        const auto beforeHelp = backend.save();
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());
+        auto *guide = help->property("contentItem").value<QQuickItem *>();
+        QVERIFY(guide);
+        auto *list = item(guide, "referenceList");
+        auto *search = item(guide, "referenceSearch");
+        QVERIFY(list && search);
+        auto clickGuide = [&](QString name) {
+            QTRY_VERIFY(item(guide, name) && item(guide, name)->isVisible());
+            auto *target = item(guide, name);
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                              target->mapToScene(target->boundingRect().center()).toPoint());
+        };
+        QTRY_COMPARE(list->property("count").toInt(), 6);
+        clickGuide("referenceRow-3");
+        QTRY_COMPARE(help->property("section").toInt(), 3);
+        QTRY_VERIFY(list->property("count").toInt() > 6);
+        clickGuide("referenceBack");
+        QTRY_VERIFY(search->isVisible());
+        clickGuide("referenceSearch");
+        QTest::keyClick(window, Qt::Key_NumberSign);
+        QTest::keyClick(window, Qt::Key_B);
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        auto *hit = list->property("currentItem").value<QQuickItem *>();
+        QVERIFY(hit);
+        QCOMPARE(hit->property("modelData").toStringList().value(0), "#B · → SHL");
+        QTest::keyClick(window, Qt::Key_Q);
+        QTRY_COMPARE(list->property("count").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        QCOMPARE(backend.save(), beforeHelp);
+        clickGuide("referenceClose");
+        QTRY_VERIFY(!help->property("visible").toBool());
+        window->resize(292, 440);
+        QTRY_VERIFY(button->width() < keySize.width());
+        clickKey("menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("help");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTRY_VERIFY(help->property("opened").toBool());
+        QTRY_COMPARE(list->property("count").toInt(), 6);
+        QCOMPARE(search->property("text").toString(), QString());
+        clickGuide("referenceRow-5");
+        QTRY_COMPARE(help->property("section").toInt(), 5);
+        QVERIFY(list->property("count").toInt() >= 18);
+        QCOMPARE(backend.save(), beforeHelp);
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());

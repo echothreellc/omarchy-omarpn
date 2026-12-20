@@ -99,6 +99,8 @@ Operators finish the current entry automatically. An empty stack shows blank val
 
 ## Keypad
 
+Press **?** or open **☰ → Key reference** to browse functions and worked examples. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
+
 Tap the lavender **←** or cyan **→**, then the key below the matching legend. The shift clears after one operation. Tap the same arrow again or press Escape to cancel.
 
 | Key | ← Lavender | → Cyan |
