@@ -3,15 +3,6 @@
 Omarchy is the primary platform. Prioritize its desktop experience when planning
 features and ports. Keep the compact keypad layout and visible stack depth as features are added.
 
-## Unreleased
-
-- [x] Move Undo from right-shift EEX to left-shift EEX.
-- [x] Move the optional [bar widget](https://github.com/echothreellc/omarchy-omarpn-plugin) and its tests to a separate repository.
-- [x] Add BIN to the BASE menu and dim digits 2–9 during binary entry.
-- [x] Add STWS and RCWS for 1–64-bit unsigned words. BIN, OCT, and HEX default to 64 bits and use integer division. Save the word size with the session.
-- [x] Add a dedicated BASE key and a [programmer row](README.md#programmer-keys) for logic, shifts, rotations, masks, bit operations, and population count.
-- [x] Move OVER, DROP, and % to left-shift 7, 8, and 9. Remove the quick actions from Settings and keep undo and redo available through gestures and shortcuts.
-
 ## Next up
 
 - [ ] Add LAST X to recall the value of x before the last successful calculation.
@@ -65,6 +56,15 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 - [ ] Add financial functions.
 
 ## Completed
+
+### [v0.5.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.5.0)
+
+- [x] Move Undo from right-shift EEX to left-shift EEX.
+- [x] Move the optional [bar widget](https://github.com/echothreellc/omarchy-omarpn-plugin) and its tests to a separate repository.
+- [x] Add BIN to the BASE menu and dim digits 2–9 during binary entry.
+- [x] Add STWS and RCWS for 1–64-bit unsigned words. BIN, OCT, and HEX default to 64 bits and use integer division. Save the word size with the session.
+- [x] Add a dedicated BASE key and a [programmer row](README.md#programmer-keys) for logic, shifts, rotations, masks, bit operations, and population count.
+- [x] Move OVER, DROP, and % to left-shift 7, 8, and 9. Remove the quick actions from Settings and keep undo and redo available through gestures and shortcuts.
 
 ### [v0.4.1](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.4.1)
 
