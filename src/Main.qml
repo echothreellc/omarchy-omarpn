@@ -77,13 +77,24 @@ ApplicationWindow {
         "X":"swap","N":"sign","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
+    property string shortcutKey: ""
+    Timer {
+        id: releaseShortcut
+        interval: 45
+        onTriggered: win.shortcutKey = ""
+    }
     Instantiator {
         model: Object.keys(win.bindings).concat("0123456789.+-*/^%".split(""))
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
             enabled: !help.visible && !settings.visible
-            onActivated: win.run(win.bindings[modelData] || modelData)
+            onActivated: {
+                const key = win.bindings[modelData] || modelData
+                win.shortcutKey = key
+                releaseShortcut.restart()
+                win.run(key)
+            }
         }
     }
 
@@ -98,7 +109,7 @@ ApplicationWindow {
         property bool large: false
         property bool registers: false
         property bool topRow: false
-        spacing: win.scaled(3)
+        spacing: registers ? 0 : win.scaled(3)
         Layout.preferredHeight: win.scaled(legends ? 46 : topRow ? 24 : 38)
         Layout.minimumHeight: Layout.preferredHeight
         Layout.maximumHeight: Layout.preferredHeight
@@ -114,7 +125,12 @@ ApplicationWindow {
                 readonly property bool selected: arrow && win.shift === modelData
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
-                readonly property bool shifted: !row.topRow && command !== modelData
+                readonly property bool shifted: row.legends && win.shift !== ""
+                                                && !!win.screenData[win.shift][modelData]
+                readonly property real faceOpacity: shifted ? 0.68 : 1
+                readonly property bool eraser: modelData === "back"
+                readonly property bool decimal: modelData === "."
+                readonly property bool digit: /^[0-9]$/.test(modelData)
                 readonly property bool op: ["+","-","*","/"].includes(modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -122,70 +138,118 @@ ApplicationWindow {
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
                 focusPolicy: Qt.NoFocus
-                topPadding: row.legends ? win.scaled(15) : 0
-                text: win.label(row.registers ? modelData : command)
+                topPadding: row.legends ? win.scaled(16) : 0
+                text: row.topRow && win.second ? win.label(command)
+                      : win.hyperbolic && ["sin", "cos", "tan"].includes(modelData)
+                        ? win.label(modelData + "h") : win.label(modelData)
+                Accessible.name: shifted ? win.label(command) : text
                 Row {
                     visible: row.legends
                     anchors.horizontalCenter: parent.horizontalCenter
+                    scale: Math.min(1, (key.width - win.scaled(2)) / Math.max(1, implicitWidth))
                     spacing: win.scaled(4)
                     Repeater {
                         model: ["left", "right"]
                         delegate: Label {
                             required property string modelData
                             readonly property bool leftSide: modelData === "left"
+                            objectName: "legend-" + key.modelData + "-" + modelData
                             visible: text.length > 0
+                            opacity: win.shift !== "" && win.shift !== modelData ? 0.62 : 1
                             text: win.label(win.screenData[modelData][key.modelData] ?? "")
                             color: leftSide ? win.lavender : win.cyan
-                            font.pixelSize: win.scaled(10)
-                            font.bold: true
+                            font.pixelSize: win.scaled(11)
+                            font.weight: win.shift === modelData ? Font.Bold : Font.DemiBold
                         }
                     }
                 }
                 onClicked: win.run(modelData)
                 background: Rectangle {
+                    id: face
+                    opacity: key.shifted ? 0.78 : 1
                     readonly property color pigment: key.arrow ? key.tint
-                        : key.op || key.hovered ? win.accent : win.ink
-                    readonly property real strength: key.down ? 0.36
-                        : key.hovered ? 0.24 : key.op ? 0.19 : key.arrow ? 0.13
-                        : row.registers ? 0 : row.large && key.index > 0 ? 0.14 : 0.07
-                    radius: key.op ? height / 2 : win.keyRadius
+                        : key.op || key.hovered || row.registers ? win.accent : win.ink
+                    readonly property real strength: key.hovered ? 0.24 : key.op ? 0.19
+                        : key.arrow ? 0.13 : row.registers ? 0.08
+                        : row.large && key.index > 0 ? 0.14 : 0.07
+                    radius: win.keyRadius
+                    topLeftRadius: row.registers && key.index > 0 ? 0 : radius
+                    bottomLeftRadius: topLeftRadius
+                    topRightRadius: row.registers && key.index < row.commands.length - 1 ? 0 : radius
+                    bottomRightRadius: topRightRadius
                     y: key.topPadding
                     height: key.height - key.topPadding
                     color: key.selected ? key.tint : key.primary ? win.accent
                         : Qt.tint(win.panel, Qt.alpha(pigment, strength))
                     Rectangle {
-                        visible: row.registers
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: win.scaled(2)
-                        color: win.accent
-                        opacity: win.shift === "left" ? 1 : 0.28
+                        visible: row.registers && key.index > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: win.scaled(1)
+                        height: parent.height * 0.55
+                        color: Qt.alpha(win.accent, 0.32)
                     }
-                    border.color: key.down ? win.ink : "transparent"
+                    Rectangle {
+                        id: feedback
+                        objectName: "feedback-" + key.modelData
+                        readonly property bool active: key.down || win.shortcutKey === key.modelData
+                        anchors.fill: parent
+                        topLeftRadius: face.topLeftRadius
+                        topRightRadius: face.topRightRadius
+                        bottomLeftRadius: face.bottomLeftRadius
+                        bottomRightRadius: face.bottomRightRadius
+                        color: Qt.alpha(key.selected || key.primary ? win.panel : win.ink, 0.18)
+                        border.color: Qt.alpha(win.ink, 0.5)
+                        opacity: 0
+                        onActiveChanged: {
+                            if (active) {
+                                fade.stop()
+                                opacity = 1
+                            } else {
+                                fade.restart()
+                            }
+                        }
+                        NumberAnimation on opacity {
+                            id: fade
+                            running: false
+                            to: 0
+                            duration: 110
+                        }
+                    }
                 }
                 Loader {
-                    active: key.arrow
+                    active: key.arrow || key.eraser
+                    opacity: key.faceOpacity
                     anchors.centerIn: parent
+                    anchors.verticalCenterOffset: key.topPadding / 2
                     sourceComponent: Shape {
-                        width: 12
-                        height: 12
+                        width: 20
+                        height: 16
                         scale: win.uiScale
                         rotation: key.modelData === "left" ? 180 : 0
                         ShapePath {
-                            strokeColor: "transparent"
-                            fillColor: key.selected ? win.panel : key.tint
-                            PathSvg { path: "M0 3 H6 V0 L12 6 L6 12 V9 H0 Z" }
+                            strokeColor: key.eraser ? win.ink : "transparent"
+                            strokeWidth: 1.5
+                            joinStyle: ShapePath.RoundJoin
+                            capStyle: ShapePath.RoundCap
+                            fillColor: key.eraser ? "transparent" : key.selected ? win.panel : key.tint
+                            PathSvg {
+                                path: key.eraser
+                                    ? "M1 8 L6 2 H19 V14 H6 Z M10 5.5 L15 10.5 M15 5.5 L10 10.5"
+                                    : "M1 5 H10 V1 L19 8 L10 15 V11 H1 Z"
+                            }
                         }
                     }
                 }
                 contentItem: Label {
-                    visible: !key.arrow
-                    text: key.text
+                    visible: !key.arrow && !key.eraser
+                    opacity: key.faceOpacity
+                    text: key.modelData === "enter" ? key.text + "  ↵" : key.text
                     color: key.primary ? win.accentInk
-                           : key.shifted ? (win.shift === "left" ? win.lavender : win.cyan)
+                           : row.registers && win.shift === "left" ? win.lavender
                            : key.op || row.registers ? win.accent : win.ink
-                    font.pixelSize: win.scaled(row.large && key.text.length < 3 ? 20 : 12)
-                    font.weight: row.large && !key.op ? Font.Medium : Font.DemiBold
+                    font.pixelSize: win.scaled(key.decimal ? 27 : key.digit ? 22
+                                               : key.op || key.modelData === "menu" ? 20 : 12)
+                    font.weight: key.digit ? Font.Medium : Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     fontSizeMode: Text.Fit
@@ -326,9 +390,9 @@ ApplicationWindow {
             }
         }
         PadRow { keys: "A B C D E F"; topRow: true; registers: !win.second }
-        PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true }
+        PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true; Layout.topMargin: win.scaled(2) }
         PadRow { keys: "enter sign e swap back"; legends: true }
-        PadRow { keys: "second 7 8 9 /"; large: true }
+        PadRow { keys: "second 7 8 9 /"; large: true; Layout.topMargin: win.scaled(2) }
         PadRow { keys: "left 4 5 6 *"; large: true }
         PadRow { keys: "right 1 2 3 -"; large: true }
         PadRow { keys: "menu 0 . space +"; large: true }

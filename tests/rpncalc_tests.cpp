@@ -983,7 +983,11 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
+        auto *pulse = item(window->contentItem(), "feedback-3");
+        QVERIFY(pulse);
         QTest::keyClick(window, Qt::Key_3);
+        QCOMPARE(pulse->opacity(), 1.0);
+        QTRY_COMPARE(pulse->opacity(), 0.0);
         QTest::keyClick(window, Qt::Key_Return);
         QTest::keyClick(window, Qt::Key_4);
         auto *button = item(window->contentItem(), "+");
@@ -996,6 +1000,30 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
+        auto *leftLegend = item(window->contentItem(), "legend-sqrt-left");
+        auto *rightLegend = item(window->contentItem(), "legend-sqrt-right");
+        auto *back = item(window->contentItem(), "back");
+        auto *rootKey = item(window->contentItem(), "sqrt");
+        QVERIFY(leftLegend && rightLegend && back && rootKey);
+        const auto rootLabel = rootKey->property("text");
+        auto *rootFace = rootKey->property("contentItem").value<QQuickItem *>();
+        QVERIFY(rootFace);
+        QVERIFY(back->property("eraser").toBool());
+        clickKey("left");
+        QVERIFY(leftLegend->opacity() > rightLegend->opacity());
+        QVERIFY(back->property("eraser").toBool());
+        QVERIFY(back->property("faceOpacity").toDouble() < 1);
+        QCOMPARE(rootKey->property("text"), rootLabel);
+        QVERIFY(rootFace->opacity() < 1);
+        clickKey("right");
+        QVERIFY(rightLegend->opacity() > leftLegend->opacity());
+        QCOMPARE(rootKey->property("text"), rootLabel);
+        QVERIFY(rootFace->opacity() < 1);
+        QCOMPARE(back->property("faceOpacity").toDouble(), 1.0);
+        QVERIFY(back->property("eraser").toBool());
+        clickKey("right");
+        QCOMPARE(leftLegend->opacity(), rightLegend->opacity());
+        QCOMPARE(rootFace->opacity(), 1.0);
         QTest::keyClick(window, Qt::Key_0);
         clickKey("/");
         auto *status = item(window->contentItem(), "stackStatus");
