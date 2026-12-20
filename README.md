@@ -46,7 +46,7 @@ The running calculator follows the palette automatically. The standalone launche
 <details>
 <summary>Install or remove a local Arch package</summary>
 
-The Arch package is built separately. If you already have the x86-64 package, run this command from its directory instead of installing under `~/.local`. A user-local executable can shadow a system package.
+For a packaged install, download the x86-64 package from [GitHub Releases](https://github.com/richharms/omarchy-rpncalc/releases) when available. Run the following from the download directory, adjusting the version to match the file. Choose this method or the user-local install above. A user-local executable can shadow a system package.
 
 ```sh
 sudo pacman -U ./rpncalc-0.1.0-1-x86_64.pkg.tar.zst
@@ -155,15 +155,25 @@ The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer,
 | `bin/coverage` | Check line coverage with GCC and gcov |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI requires **100% line coverage** for `src/backend.cpp` and `src/decimal.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp` and `src/decimal.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/richharms/omarchy-rpncalc/issues/new), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
-### Packaging
+### Packaging and releases
 
-The Arch recipe is distributed separately from this repository. To rebuild a local source package, extract `rpncalc-0.1.0-1.src.tar.gz`, enter the extracted `rpncalc` directory, review `PKGBUILD`, and run `makepkg -s` as an ordinary user. The build runs the tests and validates the launcher.
+On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.1.0` with the version in `CMakeLists.txt`.
 
-For a changed checkout, `bin/dist` writes the source archive under `build/packages/` and prints its SHA-256 checksum. Copy it into the recipe directory, update the version or package release and checksum, and rebuild with `makepkg`.
+```sh
+sudo pacman -S --needed desktop-file-utils hicolor-icon-theme qt6-wayland ttf-liberation xdg-desktop-portal
+bin/package v0.1.0
+(cd build/release && sha256sum --check SHA256SUMS)
+```
+
+`bin/package` fills in the version and source checksum in [the Arch recipe](packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
+
+**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.1.0 from the current commit, run `git tag v0.1.0` followed by `git push origin v0.1.0`.
+
+GitHub Actions validates the tag, repeats the CI checks, and builds the x86-64 package. It installs the package in an Arch container and launches the installed calculator offscreen. After those checks pass, a separate job verifies the checksums and publishes the three files with generated release notes. Branch pushes and pull requests only run CI.
 
 ## Credits
 

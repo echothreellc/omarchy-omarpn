@@ -34,7 +34,10 @@ ApplicationWindow {
     Material.background: win.panel
     Material.foreground: win.ink
 
+    // Qt exposes layoutDirection at runtime but omits it from QQmlApplication metadata.
+    // qmllint disable missing-property
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    // qmllint enable missing-property
 
     property string shift: ""
     property bool second: false

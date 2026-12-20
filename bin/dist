@@ -1,13 +1,15 @@
 #!/bin/bash
-# Export just the application sources for a separate Arch packaging checkout.
+# Export the application sources and Arch packaging tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -nE 's/^project\(rpncalc VERSION ([0-9.]+) .*/\1/p' CMakeLists.txt)
 [[ -n $version ]]
+if [[ ${1:-} == --version ]]; then echo "$version"; exit 0; fi
 name="rpncalc-$version"
-mkdir -p build/packages
-archive="build/packages/$name.tar.gz"
+out=${1:-build/packages}
+mkdir -p "$out"
+archive="$out/$name.tar.gz"
 tar --sort=name --owner=0 --group=0 --numeric-owner \
     --transform="s,^,$name/," -czf "$archive" \
-    CMakeLists.txt LICENSE README.md ROADMAP.md preview.png preview-light.png bin src tests share
+    CMakeLists.txt LICENSE README.md ROADMAP.md preview.png preview-light.png bin src tests share packaging
 sha256sum "$archive"

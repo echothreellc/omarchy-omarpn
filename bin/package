@@ -1,0 +1,27 @@
+#!/bin/bash
+# Build release files as an ordinary user on Arch Linux.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(bin/dist --version)
+if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ${1:-} != "v$version" ]]; then
+    echo "Expected tag v$version to match CMakeLists.txt, got ${1:-no tag}" >&2
+    exit 1
+fi
+if [[ ${2:-} == --check-tag ]]; then exit 0; fi
+
+out="$PWD/build/release"
+mkdir -p "$out"
+work=$(mktemp -d "$PWD/build/package.XXXXXX")
+bin/dist "$work"
+archive="rpncalc-$version.tar.gz"
+checksum=$(sha256sum "$work/$archive")
+sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/${checksum%% *}/g" \
+    packaging/PKGBUILD.in > "$work/PKGBUILD"
+cd "$work"
+export PKGDEST="$work" SRCDEST="$work" BUILDDIR="$work" PKGEXT=.pkg.tar.zst
+makepkg --clean --noconfirm
+package=$(makepkg --packagelist)
+cp "$archive" "$package" "$out/"
+cd "$out"
+sha256sum "$archive" "${package##*/}" > SHA256SUMS
+sha256sum --check SHA256SUMS
