@@ -58,6 +58,7 @@ ApplicationWindow {
     readonly property color accentInk: theme.accentForeground
     readonly property color displaySurface: Qt.tint(panel, Qt.alpha(ink, light ? 0.055 : 0.04))
     readonly property real keyRadius: scaled(5)
+    readonly property string arrowPath: "M1 5 H10 V1 L19 8 L10 15 V11 H1 Z"
     readonly property color lavender: win.light ? "#6344a5" : "#c2adff"
     readonly property color cyan: win.light ? "#006c75" : "#67e4e9"
     readonly property var labels: ({
@@ -68,6 +69,9 @@ ApplicationWindow {
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
         "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"
     })
+    function legendOpacity(side: string): real {
+        return shift === "" ? 0.9 : shift === side ? 1 : 0.55
+    }
     function label(k: string): string {
         if (k.length === 4 && k.startsWith("hex")) return k.slice(3)
         return labels[k] || k.toUpperCase()
@@ -119,6 +123,17 @@ ApplicationWindow {
         }
     }
 
+    component Legend: Label {
+        required property string side
+        required property string keyId
+        objectName: "legend-" + keyId + "-" + side
+        visible: text.length > 0
+        opacity: win.legendOpacity(side)
+        text: win.label(win.screenData[side][keyId] ?? "")
+        color: side === "left" ? win.lavender : win.cyan
+        font.weight: Font.DemiBold
+    }
+
     component PadRow: RowLayout {
         id: row
         // Calculator keys keep their physical order in every language.
@@ -150,7 +165,7 @@ ApplicationWindow {
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
                 readonly property bool shifted: win.shift !== ""
                                                 && !!win.screenData[win.shift][modelData]
-                readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.68 : 1
+                readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.5 : 1
                 readonly property bool eraser: modelData === "back"
                 readonly property bool decimal: modelData === "."
                 readonly property bool digit: /^[0-9]$/.test(modelData)
@@ -158,7 +173,7 @@ ApplicationWindow {
                 readonly property bool op: ["+","-","*","/"].includes(modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : 100)
+                Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : modelData === "base" ? 120 : 100)
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
                 enabled: !win.screenData.disabled.includes(modelData)
@@ -172,36 +187,44 @@ ApplicationWindow {
                 Label {
                     objectName: "hexLegend-" + key.modelData
                     visible: text.length > 0
-                    opacity: win.screenData.hexEntry ? 1 : 0.45
+                    opacity: win.screenData.hexEntry ? win.legendOpacity("left") : 0.5
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.leftMargin: win.scaled(5)
                     anchors.topMargin: win.scaled(2)
                     text: win.label(win.screenData.hexLegends[key.modelData] ?? "")
                     color: win.lavender
-                    font.pixelSize: win.scaled(key.shifted ? 14 : 11)
-                    font.bold: true
+                    font.pixelSize: win.scaled(11)
+                    font.weight: Font.DemiBold
                 }
-                Row {
+                Item {
+                    id: legends
+                    anchors.alignWhenCentered: false
                     visible: row.legends || key.digitWithLegend || key.decimal
-                    y: key.digitWithLegend ? win.scaled(1) : 0
-                    transformOrigin: Item.Top
+                    y: win.scaled(1)
                     anchors.horizontalCenter: parent.horizontalCenter
-                    scale: Math.min(1, (key.width - win.scaled(2)) / Math.max(1, implicitWidth))
-                    spacing: win.scaled(4)
-                    Repeater {
-                        model: ["left", "right"]
-                        delegate: Label {
-                            required property string modelData
-                            readonly property bool leftSide: modelData === "left"
-                            objectName: "legend-" + key.modelData + "-" + modelData
-                            visible: text.length > 0
-                            opacity: win.shift !== "" && win.shift !== modelData ? 0.62 : 1
-                            text: win.label(win.screenData[modelData][key.modelData] ?? "")
-                            color: leftSide ? win.lavender : win.cyan
-                            font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
-                            font.weight: win.shift === modelData ? Font.Bold : Font.DemiBold
-                        }
+                    // Keep full letter height even when long legends need to fit side by side.
+                    readonly property real available: Math.max(1, key.width - win.scaled(4))
+                    width: lavenderLabel.implicitWidth + cyanLabel.implicitWidth
+                           + (lavenderLabel.text && cyanLabel.text ? win.scaled(4) : 0)
+                    transform: Scale {
+                        origin.x: legends.width / 2
+                        xScale: Math.min(1, legends.available / Math.max(1, legends.width))
+                    }
+
+                    Legend {
+                        id: lavenderLabel
+                        keyId: key.modelData
+                        side: "left"
+                        anchors.left: parent.left
+                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
+                    }
+                    Legend {
+                        id: cyanLabel
+                        keyId: key.modelData
+                        side: "right"
+                        anchors.right: parent.right
+                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
                     }
                 }
                 onClicked: win.run(modelData)
@@ -276,7 +299,7 @@ ApplicationWindow {
                             PathSvg {
                                 path: key.eraser
                                     ? "M1 8 L6 2 H19 V14 H6 Z M10 5.5 L15 10.5 M15 5.5 L10 10.5"
-                                    : "M1 5 H10 V1 L19 8 L10 15 V11 H1 Z"
+                                    : win.arrowPath
                             }
                         }
                     }
@@ -291,7 +314,7 @@ ApplicationWindow {
                            : key.op || row.registers ? win.accent : win.ink
                     font.pixelSize: win.scaled(key.decimal ? 27 : key.digit ? 22
                                                : key.op || key.modelData === "menu" ? 20 : 12)
-                    font.weight: key.digit ? Font.Medium : Font.DemiBold
+                    font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     fontSizeMode: Text.Fit
@@ -376,8 +399,34 @@ ApplicationWindow {
                 onClicked: win.run("angles")
             }
             Label {
-                visible: win.second || win.hyperbolic
-                text: win.second ? "2nd" : "HYP"
+                objectName: "shiftIndicator"
+                visible: win.second || win.shift !== ""
+                Layout.preferredWidth: win.scaled(23)
+                horizontalAlignment: Text.AlignHCenter
+                text: win.second ? "2nd" : ""
+                font.pixelSize: win.scaled(11)
+                font.bold: true
+                color: win.accent
+                Accessible.name: win.second ? text : win.label(win.shift)
+                Shape {
+                    objectName: "shiftArrow"
+                    visible: win.shift !== ""
+                    anchors.centerIn: parent
+                    width: 20
+                    height: 16
+                    scale: win.uiScale * 0.8
+                    rotation: win.shift === "left" ? 180 : 0
+                    ShapePath {
+                        strokeColor: "transparent"
+                        fillColor: win.shift === "left" ? win.lavender : win.cyan
+                        PathSvg { path: win.arrowPath }
+                    }
+                }
+            }
+            Label {
+                objectName: "hypIndicator"
+                visible: win.hyperbolic
+                text: "HYP"
                 font.pixelSize: win.scaled(11)
                 font.bold: true
                 color: win.accent

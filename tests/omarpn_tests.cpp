@@ -1621,7 +1621,7 @@ private slots:
                 QVERIFY(legend && legend->isVisible());
                 QCOMPARE(legend->property("text").toString(), QString("ABCDEF").mid(i, 1));
                 QVERIFY(legend->opacity() > 0);
-                QCOMPARE(legend->opacity() == 1, active);
+                QCOMPARE(legend->opacity(), active ? 0.9 : 0.5);
             }
         };
         checkHexLegends(false);
@@ -1799,19 +1799,42 @@ private slots:
         auto *rootFace = rootKey->property("contentItem").value<QQuickItem *>();
         QVERIFY(rootFace);
         QVERIFY(back->property("eraser").toBool());
+        auto *mode = item(window->contentItem(), "shiftIndicator");
+        auto *arrow = item(window->contentItem(), "shiftArrow");
+        auto *hyp = item(window->contentItem(), "hypIndicator");
+        QVERIFY(mode && arrow && hyp && !mode->isVisible());
+        clickKey("second");
+        QTRY_VERIFY(mode->isVisible() && mode->width() > 0);
+        QCOMPARE(mode->property("text").toString(), "2nd");
+        QVERIFY(!arrow->isVisible());
+        const auto modeCenter = mode->mapToScene(mode->boundingRect().center());
         clickKey("left");
-        QVERIFY(leftLegend->opacity() > rightLegend->opacity());
+        QTRY_VERIFY(arrow->isVisible());
+        QCOMPARE(arrow->rotation(), 180.0);
+        QTRY_VERIFY(QLineF(modeCenter, arrow->mapToScene(arrow->boundingRect().center())).length() <= 1);
+        QCOMPARE(leftLegend->opacity(), 1.0);
+        QCOMPARE(rightLegend->opacity(), 0.55);
         QVERIFY(back->property("eraser").toBool());
         QVERIFY(back->property("faceOpacity").toDouble() < 1);
         QCOMPARE(rootKey->property("text"), rootLabel);
-        QVERIFY(rootFace->opacity() < 1);
+        QCOMPARE(rootFace->opacity(), 0.5);
         clickKey("right");
-        QVERIFY(rightLegend->opacity() > leftLegend->opacity());
+        QVERIFY(arrow->isVisible());
+        QCOMPARE(arrow->rotation(), 0.0);
+        QCOMPARE(rightLegend->opacity(), 1.0);
+        QCOMPARE(leftLegend->opacity(), 0.55);
         QCOMPARE(rootKey->property("text"), rootLabel);
-        QVERIFY(rootFace->opacity() < 1);
+        QCOMPARE(rootFace->opacity(), 0.5);
         QCOMPARE(back->property("faceOpacity").toDouble(), 1.0);
         QVERIFY(back->property("eraser").toBool());
         clickKey("right");
+        QVERIFY(!mode->isVisible());
+        clickKey("right");
+        clickKey("enter");
+        clickKey("left");
+        QVERIFY(hyp->isVisible() && arrow->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(!mode->isVisible() && !hyp->isVisible());
         QCOMPARE(leftLegend->opacity(), rightLegend->opacity());
         QCOMPARE(rootFace->opacity(), 1.0);
         QTest::keyClick(window, Qt::Key_0);
@@ -2040,7 +2063,25 @@ private slots:
         touchSwipe({40, 75});
         QCOMPARE(backend.rows().last(), QString("7"));
         backend.press("clear");
+        auto checkLegends = [&] {
+            for (const QString name : {"swap", "#", "base", "0", "sqrt", "sign"}) {
+                auto *key = item(window->contentItem(), name);
+                auto *left = item(window->contentItem(), "legend-" + name + "-left");
+                auto *right = item(window->contentItem(), "legend-" + name + "-right");
+                QVERIFY(key && left && right);
+                const auto a = left->mapRectToItem(key, QRectF(QPointF(), left->size()));
+                const auto b = right->mapRectToItem(key, QRectF(QPointF(), right->size()));
+                QVERIFY2(a.left() >= 1 && b.right() <= key->width() - 1, qPrintable(name));
+                QVERIFY2(a.right() + 1 <= b.left(), qPrintable(name));
+                QVERIFY2(qAbs(a.center().y() - b.center().y()) <= 1, qPrintable(name));
+                QVERIFY2(qAbs((a.left() + b.right()) / 2 - key->width() / 2) <= 1, qPrintable(name));
+                if (name == "sign") QVERIFY(b.right() - a.left() < key->width() * 0.6);
+                QCOMPARE(a.height(), left->height());
+                QCOMPARE(b.height(), right->height());
+            }
+        };
         QCOMPARE(window->size(), QSize(416, 572));
+        checkLegends();
         const int levels = stack->property("levels").toInt();
         QCOMPARE(levels, 5);
         const QSizeF keySize = button->size();
@@ -2050,6 +2091,7 @@ private slots:
         window->resize(416, 900);
         QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
         QCOMPARE(button->height(), keySize.height());
+        checkLegends();
         window->resize(1920, 1080);
         QTRY_VERIFY(button->height() >= 1.8 * keySize.height());
         QTRY_VERIFY(button->width() >= 2 * keySize.width());
@@ -2071,6 +2113,11 @@ private slots:
             QVERIFY(write(dir.filePath("theme/colors.toml"), ("background = " + background + "\n").toUtf8()));
             QTRY_COMPARE(theme.background(), QColor(background));
             QVERIFY(exponent->isVisible() && undoLegend->isVisible());
+            for (auto mode : {"left", "right", "cancel"}) {
+                backend.press(mode);
+                QCoreApplication::processEvents();
+                checkLegends();
+            }
         }
         window->resize(416, 572);
         QTRY_COMPARE(button->size(), keySize);
