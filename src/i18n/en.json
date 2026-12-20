@@ -42,6 +42,10 @@
   "Tap highlights": "Tap highlights",
   "Tips and tricks": "Tips and tricks",
   "Type a depth, then ← and x↔y to roll that level to the top.": "Type a depth, then ← and x↔y to roll that level to the top.",
+  "Undo →": "Undo →",
+  "← Redo": "← Redo",
+  "Nothing to undo": "Nothing to undo",
+  "Nothing to redo": "Nothing to redo",
   "Undo / redo": "Undo / redo",
   "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.": "Use ± after EEX for a negative exponent. LOGₓ takes y then base x."
 }

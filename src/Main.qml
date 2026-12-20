@@ -289,7 +289,10 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
-                text: backend.error || (win.shift === "left" ? qsTr("Store A–F") : backend.editing ? qsTr("Entry") : "")
+                objectName: "stackStatus"
+                readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
+                opacity: dragging && !swipe.ready ? 0.6 : 1
+                text: dragging ? swipe.hint : backend.error || (win.shift === "left" ? qsTr("Store A–F") : backend.editing ? qsTr("Entry") : "")
             }
         }
         Rectangle {
@@ -298,19 +301,30 @@ ApplicationWindow {
             Layout.minimumHeight: win.scaled(80)
             radius: win.keyRadius
             color: win.displaySurface
+            // Observe the whole display without taking vertical flicks from the list.
+            Item {
+                anchors.fill: parent
+                z: 1
+                PointHandler {
+                    id: swipe
+                    target: null
+                    readonly property bool horizontal: Math.abs(translation.x) > 1.5 * Math.abs(translation.y)
+                    readonly property bool ready: horizontal && Math.abs(translation.x) >= 32
+                    readonly property bool undoing: translation.x > 0
+                    readonly property bool available: undoing ? backend.canUndo : backend.canRedo
+                    readonly property string hint: undoing
+                        ? (available ? qsTr("Undo →") : qsTr("Nothing to undo"))
+                        : (available ? qsTr("← Redo") : qsTr("Nothing to redo"))
+                    onGrabChanged: (transition, eventPoint) => {
+                        if (transition === PointerDevice.GrabTransition.UngrabPassive && ready && available)
+                            win.run(undoing ? "undoEntry" : "redoEntry")
+                    }
+                }
+            }
             ListView {
                 id: stack
                 readonly property string typeface: ["iA Writer Mono S", "Liberation Mono"].find(
                     family => Qt.fontFamilies().includes(family)) || "monospace"
-                DragHandler {
-                    target: null
-                    yAxis.enabled: false
-                    onActiveChanged: {
-                        if (active) persistentTranslation = Qt.vector2d(0, 0)
-                        else if (Math.abs(persistentTranslation.x) > 60)
-                            win.run(persistentTranslation.x > 0 ? "undo" : "redo")
-                    }
-                }
                 anchors.fill: parent
                 anchors.margins: win.scaled(5)
                 clip: true

@@ -42,6 +42,10 @@
   "Tap highlights": "Fremhæv tastetryk",
   "Tips and tricks": "Tips og tricks",
   "Type a depth, then ← and x↔y to roll that level to the top.": "Indtast et niveau, og tryk på ← og x↔y for at flytte tallet til toppen.",
+  "Undo →": "Fortryd →",
+  "← Redo": "← Gentag",
+  "Nothing to undo": "Intet at fortryde",
+  "Nothing to redo": "Intet at gentage",
   "Undo / redo": "Fortryd / gentag",
   "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.": "Brug ± efter EEX for en negativ eksponent. LOGₓ tager y og derefter grundtallet x."
 }

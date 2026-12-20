@@ -31,7 +31,7 @@ For sinh, press **→ ENTER SIN**. For inverse sinh, press **→ ENTER ← SIN**
 - x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
 - **2nd** replaces A–F with CPY (copy), PST (paste), MOD (y modulo x), x! (factorial), LOGₓ (logarithm of y in base x) and RND (a random number from 0 inclusive to 1 exclusive).
 - % keeps the base. Try `80 Enter 15 % +` for 80 plus 15% (92).
-- Swipe the display right to undo or left to redo. History holds 100 changes, including individual digits.
+- Swipe or click and drag across the stack, then release. Move at least 32 pixels right to undo or left to redo. A swipe treats a whole number and its Enter as one step. Ctrl+Z and Ctrl+Shift+Z step through individual keystrokes. History holds up to 100 changes and resets when you reopen the app.
 - The stack, unfinished input, angle mode and memory are saved locally on normal exit. History lasts for the session.
 
 ## Menu

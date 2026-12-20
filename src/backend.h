@@ -10,6 +10,8 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList memory READ memory NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
     Q_PROPERTY(bool degrees READ degrees NOTIFY changed)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
     Q_PROPERTY(bool editing READ editing NOTIFY changed)
 public:
     QVariantMap options() const { return preferences; }
@@ -18,6 +20,8 @@ public:
     QStringList memory() const;
     QString error() const { return message; }
     bool degrees() const { return state.degrees; }
+    bool canUndo() const { return !undo.isEmpty(); }
+    bool canRedo() const { return !redo.isEmpty(); }
     bool editing() const { return !state.input.isEmpty(); }
     Q_INVOKABLE void press(QString key);
     QByteArray save() const;
@@ -33,7 +37,13 @@ private:
         QStringList registers = QStringList(6, "0");
         bool degrees = true;
     } state;
-    QList<State> undo, redo;
+    struct HistoryStep {
+        State snapshot;
+        quint64 group;
+        bool typing;
+    };
+    QList<HistoryStep> undo, redo;
+    quint64 nextGroup = 0;
     QString message;
     QString apply(QString key);
 };

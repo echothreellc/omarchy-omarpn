@@ -85,12 +85,18 @@ void Backend::restore(const QByteArray &data) {
 
 void Backend::press(QString key) {
     message.clear();
-    if (key == "undo" || key == "redo") {
-        auto &from = key == "undo" ? undo : redo;
-        auto &to = key == "undo" ? redo : undo;
+    const bool grouped = key == "undoEntry" || key == "redoEntry";
+    if (grouped || key == "undo" || key == "redo") {
+        const bool backwards = key == "undo" || key == "undoEntry";
+        auto &from = backwards ? undo : redo;
+        auto &to = backwards ? redo : undo;
         if (!from.isEmpty()) {
-            to.append(state);
-            state = from.takeLast();
+            const auto group = from.last().group;
+            do {
+                auto step = from.takeLast();
+                std::swap(state, step.snapshot);
+                to.append(std::move(step));
+            } while (grouped && !from.isEmpty() && from.last().group == group);
         }
     } else if (key == "copy") {
         if (editing()) QGuiApplication::clipboard()->setText(state.input.trimmed().section(' ', -1));
@@ -103,7 +109,12 @@ void Backend::press(QString key) {
             state = before;
         } else if (state.input != before.input || state.stack != before.stack ||
                    state.registers != before.registers || state.degrees != before.degrees) {
-            undo.append(before);
+            // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
+            const bool typing = editing() && state.input != before.input && key != "space";
+            const bool continues = (typing || key == "enter" || key == "space")
+                && !before.input.isEmpty() && !undo.isEmpty() && undo.last().typing;
+            const auto group = continues ? undo.last().group : ++nextGroup;
+            undo.append({before, group, typing});
             if (undo.size() > 100) undo.removeFirst();
             redo.clear();
         }

@@ -528,6 +528,30 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"3"});
     }
 
+    void entryHistory() {
+        Backend b;
+        for (auto key : {"9", "enter", "5", "6", "enter"}) b.press(key);
+        b.press("undoEntry");
+        QCOMPARE(b.rows(), QStringList{"9"});
+        b.press("redoEntry");
+        QCOMPARE(b.rows(), QStringList({"9", "56"}));
+        QVERIFY(!b.editing());
+        b.press("undo");
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList({"9", "5"}));
+        b.press("redoEntry");
+        QVERIFY(!b.editing());
+        b.press("+");
+        b.press("undoEntry");
+        QCOMPARE(b.rows(), QStringList({"9", "56"}));
+        for (auto key : {"1", "2", "space", "3", ".", "4", "e", "sign", "2"}) b.press(key);
+        b.press("undoEntry");
+        QCOMPARE(b.rows().last(), QString("12 "));
+        b.press("redoEntry");
+        QCOMPARE(b.rows().last(), QString("12 3.4e-2"));
+        QVERIFY(!b.canRedo());
+    }
+
     void stackAndHistory() {
         Backend b;
         for (auto k : {"8","enter","2","/","enter","*"}) b.press(k);
@@ -940,20 +964,49 @@ private slots:
         backend.configure("swap", false);
         auto *stack = item(window->contentItem(), "stack");
         QVERIFY(stack);
-        auto swipe = [&](int dx) {
+        auto swipe = [&](int dx, int steps = 5) {
             const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
             QTest::mousePress(window, Qt::LeftButton, {}, origin);
-            for (int i = 1; i <= 5; ++i)
-                QTest::mouseMove(window, origin + QPoint(dx * i / 5, 0), 10);
+            for (int i = 1; i <= steps; ++i)
+                QTest::mouseMove(window, origin + QPoint(dx * i / steps, 0), 10);
             QTest::mouseRelease(window, Qt::LeftButton, {}, origin + QPoint(dx, 0));
         };
         backend.press("clear");
         backend.press("5");
         backend.press("6");
         swipe(110);
-        QCOMPARE(backend.rows().last(), QString("5"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, stack->mapToScene(stack->boundingRect().center()).toPoint());
+        QVERIFY(backend.rows().isEmpty());
         swipe(-110);
         QCOMPARE(backend.rows().last(), QString("56"));
+        swipe(48, 1);
+        QVERIFY(backend.rows().isEmpty());
+        swipe(-48, 1);
+        QCOMPARE(backend.rows().last(), QString("56"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, stack->mapToScene(stack->boundingRect().center()).toPoint());
+        QCOMPARE(backend.rows().last(), QString("56"));
+        swipe(15);
+        QCOMPARE(backend.rows().last(), QString("56"));
+
+        auto *screen = QTest::createTouchDevice();
+        auto touchSwipe = [&](QPoint delta) {
+            const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
+            auto gesture = QTest::touchEvent(window, screen, false);
+            gesture.press(0, origin, window).commit();
+            for (int i = 1; i <= 5; ++i)
+                gesture.move(0, origin + delta * i / 5, window).commit();
+            gesture.release(0, origin + delta, window).commit();
+        };
+        for (int i = 0; i < 15; ++i)
+            backend.press("enter");
+        backend.press("7");
+        QCoreApplication::processEvents();
+        touchSwipe({55, 7});
+        QCOMPARE(backend.rows().last(), QString("56"));
+        touchSwipe({-55, -7});
+        QCOMPARE(backend.rows().last(), QString("7"));
+        touchSwipe({40, 75});
+        QCOMPARE(backend.rows().last(), QString("7"));
         backend.press("clear");
         QCOMPARE(window->size(), QSize(320, 530));
         const int levels = stack->property("levels").toInt();
