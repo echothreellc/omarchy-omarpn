@@ -2,7 +2,7 @@
 
 # RPN Calc
 
-A Qt Quick scientific calculator for Omarchy, inspired by [RPN Calculator 48](https://apps.apple.com/us/app/rpn-calculator-48/id336580727) and [Omacalc](https://github.com/omacom/omacalc).
+A Qt Quick scientific calculator for Omarchy.
 
 Try `3 Enter 4 + 5 *` to get **35**. Enter finishes a number. Press it again to duplicate the top value. Operators finish the current entry automatically. The bottom row (1) is x, the next (2) is y. Scroll to inspect up to 100 levels.
 
@@ -105,3 +105,11 @@ For a changed checkout, `bin/dist` writes the source archive under `build/packag
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | Ctrl+C, Ctrl+V | Copy top, paste a single number |
 | ?, Esc, Q | Help, cancel a mode or dismiss help, quit |
+
+## Credits
+
+The HP 48 series inspired the stack display and paired shift keys. Tom Kerrigan’s
+[RPN Calculator 48 for iOS](https://www.roamingtrek.com/rpncalc48/) showed how
+that layout could work on a compact touchscreen and inspired RPN Calc’s keypad.
+[Omacalc](https://github.com/omacom/omacalc) inspired the Omarchy theme integration
+and the way the interface scales with the window.
