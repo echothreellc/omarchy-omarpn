@@ -183,7 +183,7 @@ Each operation rounds its result for storage, so subtracting nearly equal values
 
 ### Correcting an error
 
-The status line explains why a calculation failed. Your stack, unfinished entry, registers, and undo history stay intact. For example, `8 Enter 0 /` shows **Division by zero**. Press `Backspace 2 /` to replace the zero and get **4**.
+The status line identifies missing operands. For example, **+** on an empty stack shows **Need X and Y values**. With one value it shows **Need Y value**. Your stack, unfinished entry, registers, and undo history stay intact. For example, `8 Enter 0 /` shows **Division by zero**. Press `Backspace 2 /` to replace the zero and get **4**.
 
 ## Development
 

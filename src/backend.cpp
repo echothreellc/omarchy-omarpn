@@ -178,7 +178,6 @@ static QString mathMessage(Decimal::Error error) {
 QString Backend::apply(const QString &key, const QString &payload) {
     auto &s = state.stack;
     auto &input = state.input;
-    const QString missing = tr("Need more values");
     const QString full = tr("Stack full");
     const auto start = input.lastIndexOf(' ') + 1;
     const auto current = input.mid(start);
@@ -239,8 +238,11 @@ QString Backend::apply(const QString &key, const QString &payload) {
         state.base = target;
         return {};
     }
+    const bool binary = key == "swap" || key == "root" || key == "mod" || key == "logx"
+        || (key.size() == 1 && QString("+-*/^%").contains(key));
+    if ((binary || key == "roll" || key == "over") && s.size() < 2)
+        return s.isEmpty() ? tr("Need X and Y values") : tr("Need Y value");
     if (key == "roll") {
-        if (s.size() < 2) return missing;
         bool ok;
         const int depth = s.takeLast().toInt(&ok);
         if (!ok || depth < 1 || depth > s.size()) return tr("Invalid stack level");
@@ -250,7 +252,7 @@ QString Backend::apply(const QString &key, const QString &payload) {
     const auto name = key.startsWith("sto") ? key.mid(3) : key;
     int reg = name.size() == 1 ? QString("ABCDEF").indexOf(name) : -1;
     if (reg >= 0 && key.startsWith("sto")) {
-        if (s.isEmpty()) return missing;
+        if (s.isEmpty()) return tr("Need X value");
         state.registers[reg] = s.last();
         return {};
     }
@@ -269,17 +271,14 @@ QString Backend::apply(const QString &key, const QString &payload) {
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
             s.append(parsed.value);
         } else {
-            int depth = key == "over" ? 2 : 1;
-            if (s.size() < depth) return missing;
+            const int depth = key == "over" ? 2 : 1;
             QString value = s.at(s.size() - depth);
             s.append(value);
         }
         return {};
     }
-    if (s.isEmpty()) return missing;
+    if (s.isEmpty()) return tr("Need X value");
     const auto x = s.takeLast();
-    const bool binary = key == "swap" || key == "root" || key == "mod" || key == "logx" || (key.size() == 1 && QString("+-*/^%").contains(key));
-    if (binary && s.isEmpty()) return missing;
     if (key == "swap") {
         s.insert(s.size()-1, x);
         return {};

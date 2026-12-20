@@ -527,6 +527,31 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"4"});
     }
 
+    void missingOperands() {
+        for (auto key : {"sqrt", "sin", "stoA"}) {
+            Backend b;
+            b.press(key);
+            QCOMPARE(b.error(), "Need X value");
+            QVERIFY(!b.canUndo());
+        }
+        for (auto key : {"+", "-", "*", "/", "^", "%", "root", "mod", "logx", "swap", "over", "roll"}) {
+            Backend b;
+            b.press(key);
+            QCOMPARE(b.error(), "Need X and Y values");
+            b.press("2");
+            const auto entry = b.save();
+            b.press(key);
+            QCOMPARE(b.error(), "Need Y value");
+            QCOMPARE(b.save(), entry);
+            b.press("enter");
+            b.press(key);
+            QCOMPARE(b.error(), "Need Y value");
+            b.press(QString(key) == "roll" ? "1" : "3");
+            b.press(key);
+            QVERIFY2(b.error().isEmpty(), key);
+        }
+    }
+
     void rejectedOperationsLeaveStateIntact() {
         for (QString sequence : {"1 e space", "1 enter 2 roll", "roll", "1 roll", "sqrt",
                                  "over", "stoA", "1 +", "1 swap", "1 over", "1 e sign enter"}) {
