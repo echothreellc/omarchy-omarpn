@@ -604,6 +604,26 @@ private slots:
         QVERIFY(theme.light());
     }
 
+    void windowIconFollowsThemeChanges() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        const QString path = dir.filePath("theme/colors.toml");
+        QVERIFY(write(path, "background = #071017\nforeground = #c6dce5\naccent = #54e2ff\n"));
+        Theme theme(dir.path());
+        auto verifyIcon = [&] {
+            const auto image = theme.windowIcon().pixmap(128).toImage();
+            QVERIFY(!image.isNull());
+            QCOMPARE(image.pixelColor(64, 44), theme.background());
+            QCOMPARE(image.pixelColor(64, 32), theme.foreground());
+            QCOMPARE(image.pixelColor(64, 90), theme.accent());
+            QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+        };
+        verifyIcon();
+        QVERIFY(write(path, "background = #ffffff\nforeground = #202020\naccent = #4455ff\n"));
+        QTRY_COMPARE(theme.accent(), QColor("#4455ff"));
+        verifyIcon();
+    }
+
     void themeAsksHyprlandAgainOnlyWhenItReloads() {
         // The fake Hyprland lives outside the theme directory, whose changes
         // the Theme also follows.

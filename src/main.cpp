@@ -27,12 +27,7 @@ int main(int argc, char *argv[]) {
     app.setApplicationName("rpncalc");
     app.setApplicationVersion(RPNCALC_VERSION);
 
-    // Matches the window to rpncalc.desktop, so the compositor (Wayland app_id)
-    // and the launcher pick up the installed icon. The compiled-in copy covers
-    // a run from build/, and needs qt6-svg's icon engine.
     app.setDesktopFileName("rpncalc");
-    app.setWindowIcon(QIcon::fromTheme("rpncalc", QIcon(":/rpncalc.svg")));
-
     QQuickStyle::setStyle("Material");
 
     // Installed before anything is translated, and every qsTr() binding is
@@ -41,6 +36,9 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
+    auto refreshIcon = [&] { app.setWindowIcon(theme.windowIcon()); };
+    QObject::connect(&theme, &Theme::changed, &app, refreshIcon);
+    refreshIcon();
     Backend backend;
     if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
         QSettings settings("Omarchy", "rpncalc");

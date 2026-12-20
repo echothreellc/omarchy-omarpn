@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <QIcon>
 #include <QFileSystemWatcher>
 #include <QHash>
 #include <QLocalSocket>
@@ -29,6 +30,7 @@ public:
 
     QColor accent() const { return color("accent"); }
     QColor accentForeground() const;
+    QIcon windowIcon() const;
     QColor background() const { return color("background"); }
     QColor foreground() const { return color("foreground"); }
     QVariantMap colors() const;

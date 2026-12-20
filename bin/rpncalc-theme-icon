@@ -1,0 +1,40 @@
+#!/bin/bash
+# Enable the installed icon in Omarchy's themed sets, even while RPN Calc is closed.
+set -euo pipefail
+prefix=$(cd "$(dirname "$0")/.." && pwd)
+template="$prefix/share/rpncalc/rpncalc.svg.tpl"
+current="$HOME/.local/state/omarchy/current"
+link="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/rpncalc.svg"
+[[ -r $template ]] || { echo "Run the installed rpncalc-theme-icon after installation." >&2; exit 1; }
+command -v omarchy-theme-set-icons >/dev/null
+for set in papercraft arcade; do
+    dir="$HOME/.config/omarchy/icons/$set"
+    target="$dir/rpncalc.svg.tpl"
+    if [[ -e "$dir/.git" || -e "$dir/rpncalc.svg" ]]; then
+        echo "Keeping custom icons in $dir" >&2
+        continue
+    fi
+    mkdir -p "$dir"
+    if [[ ! -e $target && ! -L $target ]]; then
+        ln -s "$template" "$target"
+    elif [[ $(readlink "$target" || true) != "$template" ]]; then
+        echo "Keeping existing template $target" >&2
+    fi
+done
+
+# Omarchy leaves regular files alone. Retire only the exact yellow icon
+# installed by the original user-local build.
+if [[ -f $link && ! -L $link ]]; then
+    if [[ $(sha256sum <"$link") == 6533144638095e7d7a242a34135f45e1d588fb87cc07bb07dd767223c3e40e69* ]]; then
+        mkdir -p "$HOME/.local/state/rpncalc"
+        mv -n "$link" "$HOME/.local/state/rpncalc/original.svg"
+    else
+        echo "Keeping custom icon $link" >&2
+        exit 1
+    fi
+fi
+omarchy-theme-set-icons
+if [[ $(readlink "$link" || true) != "$current/icons/rpncalc.svg" || ! -s $link ]]; then
+    echo "No themed RPN Calc icon active. Check the selected Omarchy icon set." >&2
+    exit 1
+fi

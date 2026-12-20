@@ -75,6 +75,12 @@ Search for **RPN Calc** in the launcher with Super+Space. The package installs t
 
 For a user-only installation from source, run `bin/build` followed by `cmake --install build --prefix "$HOME/.local"`. Choose one installation method so a user-local binary cannot shadow a package update.
 
+### Themed launcher icon
+
+After installation, run `rpncalc-theme-icon` once as your regular user. It adds RPN Calc to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The helper preserves custom icons and moves the old yellow icon to `~/.local/state/rpncalc/original.svg` if present.
+
+The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
+
 ### Packaging
 
 The Arch recipe is distributed separately from this repository. To rebuild a local source package, extract `rpncalc-0.1.0-1.src.tar.gz`, enter the extracted `rpncalc` directory, review `PKGBUILD`, and run `makepkg -s` as an ordinary user. The build runs the tests and validates the launcher.

@@ -39,5 +39,24 @@ set_tests_properties(rpncalc_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscr
 include(GNUInstallDirs)
 install(TARGETS rpncalc RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/rpncalc.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES share/rpncalc.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+# Use one drawing for the Omarchy template, Qt window and standalone icon.
+set(icon_template "${CMAKE_CURRENT_SOURCE_DIR}/share/rpncalc.svg.tpl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${icon_template}")
+file(READ "${icon_template}" icon)
+string(REPLACE "{{ background }}" "#18232e" icon "${icon}")
+string(REPLACE "{{ foreground }}" "#ecf1f6" icon "${icon}")
+string(REPLACE "{{ accent }}" "#65d5e8" icon "${icon}")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/rpncalc.svg" CONTENT "${icon}")
+install(FILES "${icon_template}" DESTINATION ${CMAKE_INSTALL_DATADIR}/rpncalc)
+install(PROGRAMS bin/rpncalc-theme-icon DESTINATION ${CMAKE_INSTALL_BINDIR})
+# Omarchy manages the user hicolor link. Keep a local fallback in pixmaps
+# so reinstalling cannot replace that link or write through it.
+install(CODE "
+  set(icon_dir \"icons/hicolor/scalable/apps\")
+  if(\"\${CMAKE_INSTALL_PREFIX}\" STREQUAL \"\$ENV{HOME}/.local\")
+    set(icon_dir pixmaps)
+  endif()
+  file(INSTALL DESTINATION \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/\${icon_dir}\"
+       TYPE FILE FILES \"${CMAKE_CURRENT_BINARY_DIR}/rpncalc.svg\")
+")
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/rpncalc)

@@ -186,6 +186,18 @@ QColor Theme::accentForeground() const {
     return luminance(accent()) > .179 ? QColor("black") : QColor("white");
 }
 
+QIcon Theme::windowIcon() const {
+    QFile file(":/rpncalc.svg.tpl");
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    auto svg = file.readAll();
+    svg.replace("{{ background }}", background().name().toLatin1());
+    svg.replace("{{ foreground }}", foreground().name().toLatin1());
+    svg.replace("{{ accent }}", accent().name().toLatin1());
+    QPixmap pixmap;
+    pixmap.loadFromData(svg, "SVG");
+    return QIcon(pixmap);
+}
+
 void Theme::reload() {
     const auto paths = m_watcher.files() + m_watcher.directories();
     if (!paths.isEmpty())
