@@ -196,8 +196,8 @@ QString Backend::apply(const QString &key, const QString &payload) {
         s.clear();
         return {};
     }
-    if (key == "angle") {
-        state.degrees = !degrees();
+    if (key == "angle" || key == "deg" || key == "rad") {
+        state.degrees = key == "angle" ? !degrees() : key == "deg";
         return {};
     }
     if (key == "back" || key == "drop") {

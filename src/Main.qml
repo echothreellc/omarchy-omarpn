@@ -45,6 +45,9 @@ ApplicationWindow {
     readonly property string radix: screenData.base
     readonly property string shift: screenData.shift
     readonly property bool baseMenu: screenData.baseMenu
+    readonly property bool angleMenu: screenData.angleMenu
+    readonly property bool choosingMode: baseMenu || angleMenu
+    readonly property string angleUnit: screenData.degrees ? "DEG" : "RAD"
     readonly property bool second: screenData.second
     readonly property bool hyperbolic: screenData.hyperbolic
     readonly property var prefs: screenData.options
@@ -74,21 +77,16 @@ ApplicationWindow {
         if (key === "menu") settings.open()
     }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
-    Shortcut { sequence: "?"; enabled: !settings.visible && !win.baseMenu; onActivated: help.visible ? help.close() : help.open() }
+    Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
     Shortcut { sequence: "Q"; onActivated: Qt.quit() }
     readonly property var bindings: ({
-        "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","Backspace":"back","Delete":"drop",
+        "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+Z":"undo","Ctrl+Shift+Z":"redo","Ctrl+C":"copy","Ctrl+V":"paste",
         "X":"swap","N":"sign","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
-    Shortcut {
-        sequence: "F3"
-        enabled: !help.visible && !settings.visible
-        onActivated: win.run("base")
-    }
     Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
-    Shortcut { sequence: "D"; enabled: win.baseMenu; onActivated: win.run("dec") }
+    Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
     Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
     property string shortcutKey: ""
     Timer {
@@ -102,12 +100,13 @@ ApplicationWindow {
             required property string modelData
             sequence: modelData
             readonly property bool hexLetter: win.radix === "HEX" && /^[A-F]$/.test(modelData)
-                                              && !(win.baseMenu && modelData === "D")
+                                              && !(win.choosingMode && modelData === "D")
                                               && !(win.shift !== "" && modelData === "E")
             enabled: !help.visible && !settings.visible
                      && (hexLetter || !["A", "B", "D", "F"].includes(modelData))
             onActivated: {
-                const key = hexLetter ? "hex" + modelData : win.bindings[modelData] || modelData
+                const key = win.angleMenu && modelData === "R" ? "rad"
+                          : hexLetter ? "hex" + modelData : win.bindings[modelData] || modelData
                 win.shortcutKey = key
                 releaseShortcut.restart()
                 win.run(key)
@@ -136,13 +135,13 @@ ApplicationWindow {
                 id: key
                 required property int index
                 readonly property string modelData: row.commands[index]
-                readonly property bool softKey: row.topRow && (win.second || win.baseMenu)
+                readonly property bool softKey: row.topRow && (win.second || win.choosingMode)
                 objectName: softKey && command ? command : modelData
                 readonly property bool arrow: modelData === "left" || modelData === "right"
                 readonly property color tint: modelData === "left" ? win.lavender : win.cyan
                 readonly property bool selected: arrow && win.shift === modelData
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
-                                                || (row.topRow && win.baseMenu && command === win.radix.toLowerCase())
+                                                || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleUnit))
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
                 readonly property bool hexDigit: digit && !!win.screenData.left[modelData]
                 readonly property bool shifted: win.shift !== ""
@@ -291,6 +290,26 @@ ApplicationWindow {
         }
     }
 
+    component ModeButton: AbstractButton {
+        id: modeButton
+        required property bool expanded
+        focusPolicy: Qt.NoFocus
+        Layout.preferredWidth: win.scaled(46)
+        Layout.preferredHeight: win.scaled(17)
+        contentItem: Label {
+            text: modeButton.text + (modeButton.expanded ? " ▴" : " ▾")
+            color: win.accent
+            font.bold: true
+            font.pixelSize: win.scaled(11)
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: win.scaled(4)
+            color: Qt.alpha(win.accent, modeButton.down || modeButton.hovered ? 0.26 : 0.14)
+        }
+    }
+
     ColumnLayout {
         anchors.centerIn: parent
         // Limit horizontal stretch on ultrawide displays.
@@ -324,31 +343,21 @@ ApplicationWindow {
                     text: "100"
                 }
             }
-            AbstractButton {
-                id: baseButton
+            ModeButton {
                 objectName: "base"
                 text: win.radix
-                focusPolicy: Qt.NoFocus
-                Layout.preferredWidth: win.scaled(46)
-                Layout.preferredHeight: win.scaled(17)
+                expanded: win.baseMenu
                 onClicked: win.run("base")
-                contentItem: Label {
-                    text: baseButton.text + (win.baseMenu ? " ▴" : " ▾")
-                    color: win.accent
-                    font.bold: true
-                    font.pixelSize: win.scaled(11)
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle {
-                    radius: win.scaled(4)
-                    color: Qt.alpha(win.accent, baseButton.down || baseButton.hovered ? 0.26 : 0.14)
-                }
+            }
+            ModeButton {
+                objectName: "angleIndicator"
+                text: win.angleUnit
+                expanded: win.angleMenu
+                onClicked: win.run("angles")
             }
             Label {
-                objectName: "angleIndicator"
-                text: (win.screenData.degrees ? "DEG" : "RAD") + (win.second ? "  2nd" : "") + (win.hyperbolic ? "  HYP" : "")
-                leftPadding: win.scaled(6)
+                visible: win.second || win.hyperbolic
+                text: win.second ? "2nd" : "HYP"
                 font.pixelSize: win.scaled(11)
                 font.bold: true
                 color: win.accent
@@ -628,6 +637,7 @@ ApplicationWindow {
                     ["Space", "SPC"],
                     ["F1", qsTr("Settings")],
                     ["F3  O / D / H", "OCT / DEC / HEX"],
+                    ["F4  D / R", "DEG / RAD"],
                     ["HEX  ← 1–6", "A–F"],
                     ["← / → / F2", "←   /   →   /   2nd"],
                     ["0–9 . , E N",qsTr("Number, exponent, sign")],

@@ -8,6 +8,7 @@ const QVariantMap rightKeys{{"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter"
                             {"sign","euler"}, {"e","undo"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
                           {"4","hexD"}, {"5","hexE"}, {"6","hexF"}};
+const QVariantMap angleKeys{{"A","deg"}, {"B","rad"}, {"C",""}, {"D",""}, {"E",""}, {"F",""}};
 const QVariantMap baseKeys{{"A","oct"}, {"B","dec"}, {"C","hex"}, {"D",""}, {"E",""}, {"F",""}};
 const QVariantMap secondKeys{{"A","copy"}, {"B","paste"}, {"C","mod"},
                              {"D","fact"}, {"E","logx"}, {"F","random"}};
@@ -21,7 +22,8 @@ QString trig(QString action, bool hyperbolic) {
 }
 
 QString Backend::actionFor(const QString &key) const {
-    if (baseMenu && baseKeys.contains(key)) return baseKeys.value(key).toString();
+    if (!activeMenu.isEmpty() && baseKeys.contains(key))
+        return (activeMenu == "base" ? baseKeys : angleKeys).value(key).toString();
     if (state.base == 16 && shift == "left" && hexKeys.contains(key)) return hexKeys.value(key).toString();
     if (second && secondKeys.contains(key)) return secondKeys.value(key).toString();
     if (shift == "left" && secondKeys.contains(key)) return "sto" + key;
@@ -48,7 +50,10 @@ QVariantMap Backend::display() const {
 
     QVariantMap snapshot;
     QStringList disabled;
-    if (baseMenu) disabled << "D" << "E" << "F";
+    if (!activeMenu.isEmpty()) {
+        for (const auto &key : baseKeys.keys())
+            if (commands.value(key).toString().isEmpty()) disabled << key;
+    }
     for (const QString &key : QStringList{"8", "9", ".", "e"})
         if (disabledDigit(actionFor(key))) disabled << key;
     snapshot.insert("disabled", disabled);
@@ -63,7 +68,8 @@ QVariantMap Backend::display() const {
     snapshot.insert("canRedo", canRedo());
     snapshot.insert("options", preferences);
     snapshot.insert("shift", shift);
-    snapshot.insert("baseMenu", baseMenu);
+    snapshot.insert("baseMenu", activeMenu == "base");
+    snapshot.insert("angleMenu", activeMenu == "angles");
     snapshot.insert("second", second);
     snapshot.insert("hyperbolic", hyperbolic);
     snapshot.insert("commands", commands);
@@ -74,7 +80,8 @@ QVariantMap Backend::display() const {
 
 void Backend::resetModes() {
     shift.clear();
-    baseMenu = second = hyperbolic = false;
+    activeMenu.clear();
+    second = hyperbolic = false;
 }
 
 Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
@@ -91,13 +98,13 @@ Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
     }
 
     const auto action = actionFor(key);
-    if (baseMenu && action.isEmpty()) return {};
-    if (action == "base") {
-        const bool open = !baseMenu;
+    if (!activeMenu.isEmpty() && action.isEmpty()) return {};
+    if (action == "base" || action == "angles") {
+        const bool open = activeMenu != action;
         resetModes();
-        baseMenu = open;
+        if (open) activeMenu = action;
     } else if (key == "left" || key == "right") {
-        baseMenu = false;
+        activeMenu.clear();
         second = false;
         shift = shift == key ? QString() : key;
     } else if (key == "second") {

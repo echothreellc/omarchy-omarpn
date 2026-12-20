@@ -92,6 +92,8 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | A–F | Store x in that register | |
 | ⌫ | Clear stack | |
 
+Tap the **DEG** or **RAD** indicator to choose degrees or radians in the first two memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** still switches units directly.
+
 For sinh, press **→ ENTER SIN**. For inverse sinh, press **→ ENTER ← SIN**. Hyperbolic functions ignore angle units.
 
 Press **2nd** to replace the A–F keys with six additional functions.
@@ -140,6 +142,7 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | F1 | Open or close settings |
 | Left, Right, F2 | Lavender shift, cyan shift, 2nd |
 | F3 then O, D, H | Select OCT, DEC, HEX |
+| F4 then D or R | Select degrees or radians |
 | A–F | Enter hexadecimal digits in HEX |
 | 0–9, period or comma | Enter a number in the selected base |
 | E, N | Exponent in DEC, change sign |
@@ -231,11 +234,11 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
-| `base`, `baseMenu`, `disabled` | Active base, whether the base selector is open, and unavailable physical keys. |
+| `base`, `baseMenu`, `angleMenu`, `disabled` | Active base, which selector is open, and unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `base` to toggle the selector and `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/rpncalc-cli hex hexF hexF dec` returns 255.
+Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/rpncalc-cli hex hexF hexF dec` returns 255.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 

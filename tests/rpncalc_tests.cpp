@@ -574,6 +574,31 @@ private slots:
         QCOMPARE(copy.rows().last(), QString("-12.5"));
     }
 
+    void angleSelector() {
+        Backend b;
+        b.press("9");
+        const auto before = b.save();
+        b.press("base");
+        b.press("angles");
+        QVERIFY(!b.display()["baseMenu"].toBool());
+        QVERIFY(b.display()["angleMenu"].toBool());
+        for (const auto *key : {"C", "D", "E", "F"}) {
+            QVERIFY(!b.press(key).stackAction);
+            QCOMPARE(b.save(), before);
+        }
+        b.press("B");
+        QVERIFY(!b.degrees());
+        QVERIFY(!b.display()["angleMenu"].toBool());
+        QVERIFY(b.editing());
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("angles");
+        b.press("A");
+        QCOMPARE(b.save(), before);
+        b.press("undo");
+        QVERIFY(!b.editing());
+    }
+
     void numberBases() {
         Backend b;
         auto base = [&] { return b.display()["base"].toString(); };
@@ -1195,6 +1220,35 @@ private slots:
         clickKey("dec");
         QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "DEC");
+        auto *unit = item(window->contentItem(), "angleIndicator");
+        QVERIFY(unit);
+        clickKey("angleIndicator");
+        int angleSlot = 0;
+        for (auto name : {"deg", "rad", "C", "D", "E", "F"}) {
+            auto *key = item(window->contentItem(), name);
+            QVERIFY(key);
+            key->parentItem()->ensurePolished();
+            QCOMPARE(key->mapRectToScene(key->boundingRect()), slotsBefore.at(angleSlot));
+            QCOMPARE(key->isEnabled(), angleSlot < 2);
+            QCOMPARE(key->property("text").toString(), angleSlot < 2 ? QString(name).toUpper() : QString());
+            QCOMPARE(key->property("primary").toBool(), angleSlot == 0);
+            ++angleSlot;
+        }
+        clickKey("rad");
+        QCOMPARE(unit->property("text").toString(), "RAD");
+        QVERIFY(item(window->contentItem(), "A"));
+        clickKey("angleIndicator");
+        clickKey("angleIndicator");
+        QVERIFY(item(window->contentItem(), "A"));
+        QTest::keyClick(window, Qt::Key_F4);
+        QTest::keyClick(window, Qt::Key_D);
+        QCOMPARE(unit->property("text").toString(), "DEG");
+        QTest::keyClick(window, Qt::Key_F4);
+        QTest::keyClick(window, Qt::Key_R);
+        QCOMPARE(unit->property("text").toString(), "RAD");
+        clickKey("angleIndicator");
+        clickKey("deg");
+        QCOMPARE(backend.rows(), QStringList{"7"});
         auto *leftLegend = item(window->contentItem(), "legend-sqrt-left");
         auto *rightLegend = item(window->contentItem(), "legend-sqrt-right");
         auto *back = item(window->contentItem(), "back");
