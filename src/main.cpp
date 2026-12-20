@@ -17,6 +17,12 @@
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    // The screenshot launcher requests RHI first. Offscreen OpenGL can abort
+    // before its software retry, triggering a desktop crash notification.
+    if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen" &&
+        !qEnvironmentVariableIsEmpty("OMARCHY_LOOK_SCREENSHOT"))
+        qputenv("QT_QUICK_BACKEND", "software");
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("rpncalc");
     app.setApplicationVersion("0.1.0");
