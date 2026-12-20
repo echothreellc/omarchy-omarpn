@@ -6,7 +6,7 @@
 
 A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
 
-[Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new)
+**[Download latest release](https://github.com/richharms/omarchy-rpncalc/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/richharms/omarchy-rpncalc/issues/new)
 
 <p align="center">
   <img src="preview.png" width="320" alt="RPN Calc in Catppuccin with 35 highlighted below π, √2 and ⅓">
@@ -20,19 +20,39 @@ A compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse
 
 ## Install on Omarchy
 
-Build from source and install for your user account. This leaves Omacalc and your key bindings unchanged.
+**[Download RPN Calc v0.1.0 for Arch Linux (x86-64)](https://github.com/richharms/omarchy-rpncalc/releases/download/v0.1.0/rpncalc-0.1.0-1-x86_64.pkg.tar.zst)**
+
+Save the package to `~/Downloads`, then install it directly with pacman. Leave the file compressed.
+
+```sh
+sudo pacman -U "$HOME/Downloads/rpncalc-0.1.0-1-x86_64.pkg.tar.zst"
+```
+
+Press **Super+Space** and search for **RPN Calc**. Installation leaves Omacalc and your key bindings unchanged.
+
+On Hyprland, the calculator requests a centered 320 × 530 floating window at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+
+To uninstall the Arch package, run `sudo pacman -R rpncalc`.
+
+<details>
+<summary>Build from source and install for your user account</summary>
+
+Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
 sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-multimedia qt6-svg
 git clone https://github.com/richharms/omarchy-rpncalc.git
 cd omarchy-rpncalc
 bin/build
+```
+
+Run `./build/rpncalc` to try it. To install it for your account, run the following from the project directory.
+
+```sh
 cmake --install build --prefix "$HOME/.local"
 ```
 
-Press **Super+Space** and search for **RPN Calc**. To try it before installing, run `./build/rpncalc` after `bin/build`.
-
-On Hyprland, the calculator requests a centered 320 × 530 floating window at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+</details>
 
 <details>
 <summary>Match the launcher icon to your Omarchy theme</summary>
@@ -40,19 +60,6 @@ On Hyprland, the calculator requests a centered 320 × 530 floating window at st
 After installation, run `rpncalc-theme-icon` once as your regular user. It adds RPN Calc to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The helper preserves custom icons and moves the old yellow icon to `~/.local/state/rpncalc/original.svg` if present.
 
 The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
-
-</details>
-
-<details>
-<summary>Install or remove a local Arch package</summary>
-
-For a packaged install, download the x86-64 package from [GitHub Releases](https://github.com/richharms/omarchy-rpncalc/releases) when available. Run the following from the download directory, adjusting the version to match the file. Choose this method or the user-local install above. A user-local executable can shadow a system package.
-
-```sh
-sudo pacman -U ./rpncalc-0.1.0-1-x86_64.pkg.tar.zst
-```
-
-The package installs the executable, desktop entry, icon, and license under `/usr`. To remove it, run `sudo pacman -R rpncalc`.
 
 </details>
 
