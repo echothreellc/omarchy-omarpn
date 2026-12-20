@@ -46,7 +46,8 @@ ApplicationWindow {
     readonly property color ink: classic ? "#edeef0" : theme.foreground
     readonly property color accent: classic ? cyan : theme.accent
     readonly property color accentInk: classic ? panel : theme.accentForeground
-    readonly property color lcdInk: classic ? "#30206b" : ink
+    readonly property color displaySurface: Qt.tint(panel, Qt.alpha(ink, light ? 0.055 : 0.04))
+    readonly property real keyRadius: scaled(5)
     Loader {
         id: tap
         objectName: "tapLoader"
@@ -70,7 +71,7 @@ ApplicationWindow {
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "^":"yˣ", "fact":"x!",
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
-        "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"⚙"
+        "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"
     })
     function label(k: string): string {
         return labels[k] || k.toUpperCase()
@@ -187,13 +188,24 @@ ApplicationWindow {
                 }
                 onClicked: win.run(modelData)
                 background: Rectangle {
-                    radius: theme.radius
+                    readonly property color pigment: key.arrow ? key.tint
+                        : key.op || key.hovered ? win.accent : win.ink
+                    readonly property real strength: key.down && win.prefs.highlights ? 0.36
+                        : key.hovered ? 0.24 : key.op ? 0.19 : key.arrow ? 0.13
+                        : row.registers ? 0 : row.large && key.index > 0 ? 0.14 : 0.07
+                    radius: key.op ? height / 2 : win.keyRadius
                     y: key.topPadding
                     height: key.height - key.topPadding
-                    color: key.selected ? key.tint
-                           : key.primary ? win.accent : Qt.tint(win.panel,
-                        Qt.alpha(key.op || key.hovered ? win.accent : win.ink,
-                                 key.down && win.prefs.highlights ? 0.36 : key.hovered ? 0.24 : key.op ? 0.16 : row.large ? 0.11 : 0.055))
+                    color: key.selected ? key.tint : key.primary ? win.accent
+                        : Qt.tint(win.panel, Qt.alpha(pigment, strength))
+                    Rectangle {
+                        visible: row.registers
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: win.scaled(2)
+                        color: win.accent
+                        opacity: win.shift === "left" ? 1 : 0.28
+                    }
                     border.color: key.down && win.prefs.highlights ? win.ink : "transparent"
                 }
                 Loader {
@@ -221,8 +233,8 @@ ApplicationWindow {
                         color: key.primary ? win.accentInk
                                : key.shifted ? (win.shift === "left" ? win.lavender : win.cyan)
                                : key.op || row.registers ? win.accent : win.ink
-                        font.pixelSize: win.scaled(row.large && key.text.length < 3 ? 18 : 12)
-                        font.weight: Font.DemiBold
+                        font.pixelSize: win.scaled(row.large && key.text.length < 3 ? 20 : 12)
+                        font.weight: row.large && !key.op ? Font.Medium : Font.DemiBold
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         fontSizeMode: Text.Fit
@@ -251,7 +263,29 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
-            Label { text: (backend.degrees ? "DEG" : "RAD") + (win.second ? "  2nd" : "") + (win.hyperbolic ? "  HYP" : "") + "   /   " + (backend.rows.length - (backend.editing ? 1 : 0)); font.bold: true; color: win.accent }
+            Column {
+                spacing: win.scaled(2)
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        width: win.scaled(8 + index * 3)
+                        height: win.scaled(2)
+                        color: win.accent
+                    }
+                }
+            }
+            Label {
+                text: backend.rows.length - (backend.editing ? 1 : 0)
+                font.bold: true
+            }
+            Label {
+                text: (backend.degrees ? "DEG" : "RAD") + (win.second ? "  2nd" : "") + (win.hyperbolic ? "  HYP" : "")
+                leftPadding: win.scaled(6)
+                font.pixelSize: win.scaled(11)
+                font.bold: true
+                color: win.accent
+            }
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
@@ -262,8 +296,8 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: win.scaled(80)
-            radius: theme.radius
-            color: win.classic ? "#99b49d" : Qt.tint(win.panel, Qt.alpha(win.ink, 0.035))
+            radius: win.keyRadius
+            color: win.displaySurface
             ListView {
                 id: stack
                 readonly property string typeface: ["iA Writer Mono S", "Liberation Mono"].find(
@@ -290,30 +324,45 @@ ApplicationWindow {
                     Layout.minimumWidth: 0
                     verticalAlignment: Text.AlignVCenter
                     font.family: stack.typeface
-                    font.bold: true
-                    font.pixelSize: win.scaled(18)
+                    font.pixelSize: win.scaled(17)
                     font.letterSpacing: 0.5 * win.uiScale
                     fontSizeMode: Text.HorizontalFit
-                    color: win.lcdInk
+                    color: win.ink
                 }
 
-                delegate: RowLayout {
+                delegate: Rectangle {
                     id: level
                     required property int index
                     readonly property bool entering: backend.editing && index === 0
                     width: stack.width
                     height: stack.height / stack.levels
-                    StackText {
-                        visible: !level.entering
-                        text: (index + (backend.editing ? 0 : 1)) + ":"
-                        Layout.preferredWidth: win.scaled(46)
-                    }
-                    StackText {
-                        Layout.fillWidth: true
-                        horizontalAlignment: level.entering ? Text.AlignLeft : Text.AlignRight
-                        color: win.classic || index ? win.lcdInk : win.accent
-                        text: (backend.rows[backend.rows.length-1-index] ?? (index ? "" : "0"))
-                              + (level.entering ? "_" : "")
+                    radius: win.scaled(3)
+                    color: index === 0 ? Qt.alpha(win.accent, 0.14) : "transparent"
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: win.scaled(4)
+                        anchors.rightMargin: win.scaled(4)
+                        StackText {
+                            text: level.entering ? "›" : level.index + (backend.editing ? 0 : 1)
+                            Layout.preferredWidth: win.scaled(24)
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: win.scaled(level.entering ? 16 : 12)
+                            color: level.index || win.light ? win.ink : win.accent
+                            opacity: level.index ? 0.65 : 1
+                        }
+                        Rectangle {
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: win.scaled(level.index ? 1 : 3)
+                            color: level.index ? Qt.alpha(win.ink, 0.14) : win.accent
+                        }
+                        StackText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            font.bold: level.index === 0
+                            color: level.index || win.light ? win.ink : win.accent
+                            text: (backend.rows[backend.rows.length-1-level.index] ?? (level.index ? "" : "0"))
+                                  + (level.entering ? "_" : "")
+                        }
                     }
                 }
             }
