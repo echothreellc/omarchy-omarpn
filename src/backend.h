@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QDataStream>
 #include <QStringList>
 #include <QVariantMap>
 
@@ -32,10 +33,21 @@ signals:
     void changed();
 private:
     QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
+    struct Value {
+        QString text;
+        bool real = false; // RCWS returns a decimal count even in a narrow binary word.
+        Value() = default;
+        Value(const QString &text, bool real = false) : text(text), real(real) {}
+        bool operator==(const Value &v) const { return text == v.text && real == v.real; }
+        friend QDataStream &operator<<(QDataStream &out, const Value &v) { return out << v.text << v.real; }
+        friend QDataStream &operator>>(QDataStream &in, Value &v) { return in >> v.text >> v.real; }
+    };
+    QStringList numbers(const QList<Value> &values, const QString &entry, QStringList rows = {}) const;
     struct State {
-        QStringList stack;
+        QList<Value> stack;
         QString input;
-        QStringList registers = QStringList(6, "0");
+        QList<Value> registers = QList<Value>(6, Value("0"));
+        int wordSize = 64;
         bool degrees = true;
         int base = 10;
     } state;

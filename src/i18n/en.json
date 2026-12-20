@@ -26,6 +26,7 @@
   "Invalid stack level": "Invalid stack level",
   "Log base must be > 0 and ≠ 1": "Log base must be > 0 and ≠ 1",
   "Log requires a positive value": "Log requires a positive value",
+  "Word size must be 1–64": "Word size must be 1–64",
   "Need X value": "Need X value",
   "Need X and Y values": "Need X and Y values",
   "Need Y value": "Need Y value",

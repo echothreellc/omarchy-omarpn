@@ -55,11 +55,11 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `hexLegends` | Permanent hexadecimal legends indexed by digit key, active only in HEX. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
-| `base`, `baseMenu`, `angleMenu`, `disabled` | Active base, which selector is open, and unavailable physical keys. |
+| `base`, `wordSize`, `baseMenu`, `angleMenu`, `disabled` | Active base, unsigned word width in bits, which selector is open, and unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `oct`, `dec`, or `hex` to select a base. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex hexF hexF dec` returns 255.
+Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex hexF hexF dec` returns 255.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 

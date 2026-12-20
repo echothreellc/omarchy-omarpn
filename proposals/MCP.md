@@ -81,7 +81,7 @@ Local transport still allows a connected assistant to receive sensitive numbers.
 | `get_memory` | Read permitted A–F registers at stored precision. |
 | `press_keys` | Send an ordered array of physical key IDs using the same mappings as the GUI. |
 | `calculate` | Evaluate an RPN token array such as `["3","4","+"]`. Push each numeric token once. Resolve operators through the engine. |
-| `set_base` | Select OCT, DEC, or HEX explicitly. |
+| `set_base` | Select BIN, OCT, DEC, or HEX explicitly. |
 | `set_angle` | Select DEG or RAD explicitly. |
 | `undo` | Reverse the last assistant transaction if it is still the latest change in this session. |
 

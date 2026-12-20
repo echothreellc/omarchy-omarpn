@@ -57,18 +57,32 @@ struct Number {
 };
 }
 
+static quint64 wordMask(int bits) {
+    return ~quint64(0) >> (64 - bits);
+}
+
+// Input has already passed syntax validation. Unsigned overflow keeps the low
+// 64 bits, including when converting a full-precision DEC integer.
+static quint64 word(const QString &value, int bits, int base = 10) {
+    quint64 n = 0;
+    for (QChar c : value) {
+        if (c == '-' || c == '+') continue;
+        const int digit = c.isDigit() ? c.digitValue() : c.toUpper().unicode() - 'A' + 10;
+        n = n * base + digit;
+    }
+    return (value.startsWith('-') ? -n : n) & wordMask(bits);
+}
+
 Decimal::Result Decimal::parse(const QString &text, int base) {
     if (base != 10) {
+        static const QRegularExpression binary("\\A[+-]?[01]+\\z");
         static const QRegularExpression octal("\\A[+-]?[0-7]+\\z");
         static const QRegularExpression hex("\\A[+-]?[0-9A-Fa-f]+\\z");
-        if ((base != 8 && base != 16) || text.size() > 100 || !(base == 8 ? octal : hex).match(text).hasMatch())
+        const auto &pattern = base == 2 ? binary : base == 8 ? octal : hex;
+        if ((base != 2 && base != 8 && base != 16) || text.size() > 100
+                || !pattern.match(text).hasMatch())
             return {{}, Error::InvalidNumber};
-        Number number;
-        mpfr_set_str(number.v, text.toLatin1().constData(), base, nearest);
-        auto result = number.format();
-        // A larger integer would be silently rounded to 64 decimal digits.
-        if (result.value.contains('e')) return {{}, Error::Overflow};
-        return result;
+        return {QString::number(word(text, maxBits, base))};
     }
     static const QRegularExpression syntax(
         "\\A[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]{1,5})?\\z");
@@ -76,17 +90,44 @@ Decimal::Result Decimal::parse(const QString &text, int base) {
     return Number(text).format();
 }
 
-QString Decimal::integerText(const QString &value, int base) {
-    // Stored values are canonical. A decimal point or exponent needs a DEC marker.
-    if ((base != 8 && base != 16) || value.size() > digits + 1 || value.contains('.') || value.contains('e')) return {};
-    if (value == "0") return value;
-    Number number(value);
-    mpfr_exp_t exponent;
-    char buffer[digits * 2];
-    // 64 decimal digits need at most 71 octal digits. MPFR returns the sign separately
-    // from the radix point position, with trailing zeroes to the requested precision.
-    mpfr_get_str(buffer, &exponent, base, 72, number.v, nearest);
-    return QString::fromLatin1(buffer, exponent + (buffer[0] == '-')).toUpper();
+static bool isInteger(const QString &value) {
+    return !value.contains('.') && !value.contains('e');
+}
+
+QString Decimal::integerText(const QString &value, int base, int bits) {
+    if (!isInteger(value)) return {};
+    return QString::number(word(value, bits), base).toUpper();
+}
+
+int Decimal::wordSize(const QString &value) {
+    Number n(value);
+    mpfr_round(n.v, n.v);
+    if (mpfr_cmp_ui(n.v, 1) < 0 || mpfr_cmp_ui(n.v, 64) > 0) return 0;
+    return mpfr_get_ui(n.v, nearest);
+}
+
+Decimal::Result Decimal::calculateWord(const QString &key, const QString &x, const QString &y,
+                                       int bits, bool degrees) {
+    const auto a = isInteger(x) ? QString::number(word(x, bits)) : x;
+    const auto b = isInteger(y) ? QString::number(word(y, bits)) : y;
+    if (!isInteger(x) || !isInteger(y)) return calculate(key, a, b, degrees);
+    const quint64 operand = a.toULongLong();
+    if (key == "/") {
+        if (!operand) return {{}, Error::DivisionByZero};
+        return {QString::number(b.toULongLong() / operand)};
+    }
+    if (key == "^") {
+        quint64 power = 1, factor = b.toULongLong();
+        for (auto n = operand; n; n >>= 1) {
+            if (n & 1) power *= factor;
+            factor *= factor;
+        }
+        return {QString::number(power & wordMask(bits))};
+    }
+    auto result = calculate(key, a, b, degrees);
+    if (result.error == Error::None && isInteger(result.value))
+        result.value = QString::number(word(result.value, bits));
+    return result;
 }
 
 // Round from the stored decimal digits so halfway cases like 1.005 are stable.

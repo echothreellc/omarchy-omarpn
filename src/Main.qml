@@ -85,6 +85,7 @@ ApplicationWindow {
         "X":"swap","N":"sign","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
+    Shortcut { sequence: "B"; enabled: win.baseMenu; onActivated: win.run("bin") }
     Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
     Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
     Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
@@ -101,11 +102,14 @@ ApplicationWindow {
             sequence: modelData
             readonly property bool hexLetter: win.radix === "HEX" && /^[A-F]$/.test(modelData)
                                               && !(win.choosingMode && modelData === "D")
+                                              && !(win.baseMenu && modelData === "B")
                                               && !(win.shift !== "" && modelData === "E")
             enabled: !help.visible && !settings.visible
                      && (hexLetter || !["A", "B", "D", "F"].includes(modelData))
             onActivated: {
                 const key = win.angleMenu && modelData === "R" ? "rad"
+                          : win.baseMenu && modelData === "S" ? "E"
+                          : win.baseMenu && modelData === "R" ? "F"
                           : hexLetter ? "hex" + modelData : win.bindings[modelData] || modelData
                 win.shortcutKey = key
                 releaseShortcut.restart()
@@ -640,7 +644,7 @@ ApplicationWindow {
                     ["Enter",qsTr("Push or duplicate")],
                     ["Space", "SPC"],
                     ["F1", qsTr("Settings")],
-                    ["F3  O / D / H", "OCT / DEC / HEX"],
+                    ["F3  B O D H", "BIN / OCT / DEC / HEX"],
                     ["F4  D / R", "DEG / RAD"],
                     ["HEX  ← 1–6", "A–F"],
                     ["← / → / F2", "←   /   →   /   2nd"],

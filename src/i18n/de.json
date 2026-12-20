@@ -26,6 +26,7 @@
   "Invalid stack level": "Ungültige Stapelebene",
   "Log base must be > 0 and ≠ 1": "Logarithmusbasis > 0 und ≠ 1",
   "Log requires a positive value": "Log braucht positive Zahlen",
+  "Word size must be 1–64": "Wortbreite muss 1–64 sein",
   "Need X value": "X-Wert fehlt",
   "Need X and Y values": "X- und Y-Wert fehlen",
   "Need Y value": "Y-Wert fehlt",

@@ -148,15 +148,22 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 ### Number bases
 
-Press **← EEX** (BASE) or tap the base indicator at the top. The A, B, and C keys become **OCT**, **DEC**, and **HEX**. The current base is highlighted and D–F stay blank and inactive. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
+Press **← EEX** (BASE) or tap the base indicator at the top. The A–D keys become **BIN**, **OCT**, **DEC**, and **HEX**. The current base is highlighted. E and F become **STWS** and **RCWS**. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **B**, **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
 
+- **BIN** accepts only 0 and 1. Keys 2–9 dim.
 - **OCT** accepts 0–7. The 8 and 9 keys dim.
-- **HEX** accepts 0–9 and A–F. The letters on keys 1–6 stay visible but dim in DEC and OCT. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
-- **DEC** accepts decimal points and exponents. In OCT and HEX, fractions and values outside the 64-decimal-digit integer range show a **DEC** prefix. Calculations keep their normal precision, with signed values and no fixed word size.
+- **HEX** accepts 0–9 and A–F. The letters on keys 1–6 stay visible but dim outside HEX. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
+- **DEC** accepts decimal points and exponents. In BIN, OCT, and HEX, fractions and values outside the 64-decimal-digit integer range show a **DEC** prefix. DEC retains full precision and signed arithmetic at every word size.
 
-Try typing **255** in DEC, then switch to HEX to see **FF** or OCT to see **377**. Switching commits a complete entry in its original base. An incomplete exponent keeps the entry and base unchanged. Undo restores the previous base and entry.
+Try typing **255** in DEC, then switch to HEX to see **FF**, OCT to see **377**, or BIN to see **11111111**. Switching commits a complete entry in its original base. An incomplete exponent keeps the entry and base unchanged. Undo restores the previous base and entry.
 
-Copy and paste use the selected base for integers. A **DEC** prefix on copied fractional or large values preserves the full stored decimal value on paste. Pasted integers in OCT or HEX must fit in 64 decimal digits.
+Copy and paste use the selected base for integers. A **DEC** prefix on copied fractional or large values preserves the full stored decimal value on paste. In BIN, OCT, and HEX, entry and paste keep the low 64 bits.
+
+### Word size
+
+BIN, OCT, and HEX share an unsigned word size that defaults to **64 bits**. To set it, enter a bit count in DEC, open BASE, and tap **STWS** (Store Wordsize). This consumes X and rounds it to the nearest integer, which must be 1–64. **RCWS** (Recall Wordsize) pushes the current count as a decimal value. Undo and saved sessions include the word size.
+
+Narrowing the width hides high bits on the stack and in memory. Widening it reveals those bits again. Integer calculations use the visible bits and wrap results to the selected width. Division drops the remainder. For example, set **8 STWS** in DEC and switch to HEX. **FF ENTER 1 +** gives **0**, and **7 ENTER 2 ÷** gives **3**.
 
 ### Stack and memory
 
@@ -181,7 +188,8 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | Space | Separate numbers on the entry line |
 | F1 | Open or close settings |
 | Left, Right, F2 | Lavender shift, cyan shift, 2nd |
-| F3 then O, D, H | Select OCT, DEC, HEX |
+| F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
+| F3 then S or R | Store or recall the word size |
 | F4 then D or R | Select degrees or radians |
 | A–F | Enter hexadecimal digits in HEX |
 | 0–9, period or comma | Enter a number in the selected base |

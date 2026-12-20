@@ -634,11 +634,6 @@ private slots:
         QCOMPARE(b.display()["commands"].toMap()["e"].toString(), "base");
         QVERIFY(!b.press("e").stackAction);
         QVERIFY(b.display()["baseMenu"].toBool());
-        for (auto blank : {"D", "E", "F"}) {
-            QVERIFY(!b.press(blank).stackAction);
-            QVERIFY(b.display()["baseMenu"].toBool());
-            QVERIFY(b.rows().isEmpty());
-        }
         b.press("base");
         QVERIFY(!b.display()["baseMenu"].toBool());
         QVERIFY(!b.canUndo());
@@ -672,15 +667,16 @@ private slots:
         b.press("space");
         b.press("hexF");
         b.press("+");
-        QCOMPARE(b.rows(), QStringList{"-ABCDE0"});
-        QCOMPARE(b.press("copy").copyText, "-ABCDE0");
+        QCOMPARE(b.rows(), QStringList{"FFFFFFFFFF543220"});
+        QCOMPARE(b.press("copy").copyText, "FFFFFFFFFF543220");
         b.press("left");
         b.press("A");
         b.press("clear");
         b.press("dec");
-        QCOMPARE(b.memory().first(), "-11259360");
+        b.configure("significant", 20);
+        QCOMPARE(b.memory().first(), "18446744073698292256");
         b.press("A");
-        QCOMPARE(b.rows(), QStringList{"-11259360"});
+        QCOMPARE(b.rows(), QStringList{"18446744073698292256"});
         b.press("hex");
         b.press("paste", "ff");
         QCOMPARE(b.rows().last(), "FF");
@@ -703,6 +699,141 @@ private slots:
         QCOMPARE(b.rows().last(), "262");
     }
 
+    void binaryMode() {
+        Backend b;
+        b.configure("separator", 2);
+        for (auto key : {"2", "5", "5", "base", "A"}) b.press(key);
+        QCOMPARE(b.display()["base"].toString(), "BIN");
+        QCOMPARE(b.rows(), QStringList{"11111111"});
+        b.press("undo");
+        QCOMPARE(b.display()["base"].toString(), "DEC");
+        QVERIFY(b.editing());
+        b.press("redo");
+        b.press("1");
+        const auto before = b.save();
+        for (auto key : {"2", "3", "4", "5", "6", "7", "8", "9", ".", "e", "hexA"}) {
+            b.press(key);
+            QCOMPARE(b.error(), "Invalid number");
+            QCOMPARE(b.save(), before);
+        }
+        b.press("paste", "102");
+        QCOMPARE(b.error(), "Invalid number");
+        QCOMPARE(b.save(), before);
+        b.press("+");
+        QCOMPARE(b.rows().last(), "100000000");
+        b.press("oct");
+        QCOMPARE(b.rows().last(), "400");
+        b.press("hex");
+        QCOMPARE(b.rows().last(), "100");
+        b.press("bin");
+        b.press("paste", "-101");
+        QCOMPARE(b.press("copy").copyText, QString(61, '1') + "011");
+        b.press("1");
+        b.press("0");
+        b.press("/");
+        QCOMPARE(b.rows().last(), QString(61, '1') + "01");
+    }
+
+    void binaryPrecision() {
+        Backend b, restored;
+        b.press("bin");
+        b.press("1");
+        for (int i = 0; i < 63; ++i) b.press("0");
+        b.press("sign");
+        const auto saved = b.save();
+        b.press("0");
+        QCOMPARE(b.error(), "Numeric overflow");
+        QCOMPARE(b.save(), saved);
+        restored.restore(saved);
+        QCOMPARE(restored.display()["base"].toString(), "BIN");
+        QVERIFY(restored.editing());
+        restored.press("enter");
+        const QString bits = "1" + QString(63, '0');
+        QCOMPARE(restored.press("copy").copyText, bits);
+        restored.press("dec");
+        QCOMPARE(restored.press("copy").copyText,
+                 "9223372036854775808");
+        restored.press("bin");
+        restored.press("paste", bits);
+        restored.press("-");
+        QCOMPARE(restored.rows(), QStringList{"0"});
+    }
+
+    void wordSize() {
+        Backend b, restored;
+        b.configure("separator", 2);
+        b.press("stws");
+        QCOMPARE(b.error(), "Need X value");
+        for (auto key : {"6","5","base","E"}) b.press(key);
+        QCOMPARE(b.error(), "Word size must be 1–64");
+        QCOMPARE(b.rows(), QStringList{"65"});
+        QVERIFY(b.editing());
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"6"});
+        b.press("clear");
+        b.press("paste", "4660");
+        b.press("paste", "7.5");
+        b.press("base");
+        b.press("E");
+        QCOMPARE(b.display()["wordSize"].toInt(), 8);
+        b.press("undo");
+        QCOMPARE(b.display()["wordSize"].toInt(), 64);
+        b.press("redo");
+        b.press("hex");
+        QCOMPARE(b.rows(), QStringList{"34"});
+        b.press("base");
+        b.press("F");
+        QCOMPARE(b.rows().last(), "DEC 8");
+        QCOMPARE(b.press("copy").copyText, "DEC 8");
+        b.press("paste", b.press("copy").copyText);
+        QCOMPARE(b.rows().last(), "DEC 8");
+        b.press("drop");
+        restored.restore(b.save());
+        QCOMPARE(restored.rows(), b.rows());
+        auto bad = b.save();
+        bad[bad.size()-2] = 0;
+        restored.press("drop");
+        restored.restore(bad);
+        QCOMPARE(restored.rows(), QStringList{"34"});
+        restored.press("paste", "10");
+        restored.press("stws");
+        QCOMPARE(restored.rows(), QStringList{"1234"});
+        b.press("stws");
+        b.press("paste", "100");
+        const auto before = b.save();
+        b.press("/");
+        QCOMPARE(b.error(), "Division by zero");
+        QCOMPARE(b.save(), before);
+        b.press("drop");
+        b.press("paste", "CC");
+        b.press("+");
+        QCOMPARE(b.rows().last(), "0");
+        b.press("1");
+        b.press("-");
+        QCOMPARE(b.rows().last(), "FF");
+        b.press("2");
+        b.press("*");
+        QCOMPARE(b.rows().last(), "FE");
+        b.press("3");
+        b.press("^");
+        QCOMPARE(b.rows().last(), "F8");
+        b.press("dec");
+        QCOMPARE(b.press("copy").copyText, "248");
+        b.press("1");
+        b.press("stws");
+        b.press("bin");
+        b.press("rcws");
+        QCOMPARE(b.rows().last(), "DEC 1");
+        b.press("drop");
+        b.press("1");
+        b.press("+");
+        QCOMPARE(b.rows().last(), "1");
+        b.press("dec");
+        b.press("2");
+        b.press("/");
+        QCOMPARE(b.press("copy").copyText, "0.5");
+    }
+
     void basePrecision() {
         Backend b;
         b.configure("separator", 2);
@@ -710,11 +841,11 @@ private slots:
         b.press("paste", "FFFFFFFFFFFFFFFF");
         b.press("1");
         b.press("+");
-        QCOMPARE(b.rows().last(), "10000000000000000");
+        QCOMPARE(b.rows().last(), "0");
         b.press("dec");
-        QCOMPARE(b.press("copy").copyText, "18446744073709551616");
+        b.press("paste", "18446744073709551616");
         b.press("oct");
-        QCOMPARE(b.rows().last(), "2000000000000000000000");
+        QCOMPARE(b.rows().last(), "0");
         b.press("0");
         b.press("enter");
         QCOMPARE(b.rows().last(), "0");
@@ -722,7 +853,9 @@ private slots:
         b.press("space");
         b.press("2");
         b.press("/");
-        QCOMPARE(b.rows().last(), "DEC 0.5");
+        QCOMPARE(b.rows().last(), "0");
+        b.press("dec");
+        b.press("paste", "0.5");
         b.press("hex");
         QCOMPARE(b.rows().last(), "DEC 0.5");
         b.press("paste", b.press("copy").copyText);
@@ -733,13 +866,13 @@ private slots:
         b.press("hex");
         QVERIFY(b.rows().last().startsWith("DEC "));
         QCOMPARE(b.press("copy").copyText, "DEC 1e1000");
-        b.press("paste", QString(54, 'F'));
-        QCOMPARE(b.error(), "Numeric overflow");
+        b.press("paste", QString(101, 'F'));
+        QCOMPARE(b.error(), "Invalid number");
         b.press("paste", QString(53, 'F'));
-        QCOMPARE(b.rows().last(), QString(53, 'F'));
+        QCOMPARE(b.rows().last(), QString(16, 'F'));
         b.press("oct");
         b.press("hex");
-        QCOMPARE(b.press("copy").copyText, QString(53, 'F'));
+        QCOMPARE(b.press("copy").copyText, QString(16, 'F'));
     }
 
     void baseSessions() {
@@ -766,6 +899,14 @@ private slots:
         restored.restore(legacy);
         QCOMPARE(restored.display()["base"].toString(), "DEC");
         QCOMPARE(restored.rows(), QStringList({"15","9"}));
+        QByteArray v2;
+        QDataStream previous(&v2, QIODevice::WriteOnly);
+        previous.setVersion(QDataStream::Qt_6_0);
+        previous << quint32(0x52504e32) << QStringList{"255"} << QString() << QStringList(6,"0")
+                 << true << quint8(16);
+        restored.restore(v2);
+        QCOMPARE(restored.rows(), QStringList{"FF"});
+        QCOMPARE(restored.display()["wordSize"].toInt(), 64);
     }
 
     void importsRpnCalcProfile() {
@@ -1285,15 +1426,44 @@ private slots:
         }
         clickKey("base");
         int slot = 0;
-        for (auto name : {"oct", "dec", "hex", "D", "E", "F"}) {
+        for (auto name : {"bin", "oct", "dec", "hex", "stws", "rcws"}) {
             auto *key = item(window->contentItem(), name);
             QVERIFY(key);
             key->parentItem()->ensurePolished();
             QCOMPARE(key->mapRectToScene(key->boundingRect()), slotsBefore.at(slot));
-            QCOMPARE(key->isEnabled(), slot < 3);
-            QCOMPARE(key->property("text").toString(), slot < 3 ? QString(name).toUpper() : QString());
+            QVERIFY(key->isEnabled());
+            QCOMPARE(key->property("text").toString(), QString(name).toUpper());
             ++slot;
         }
+        clickKey("rcws");
+        QCOMPARE(backend.rows().last(), "64");
+        clickKey("base");
+        clickKey("stws");
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        QTest::keyClick(window, Qt::Key_F3);
+        QTest::keyClick(window, Qt::Key_R);
+        QCOMPARE(backend.rows().last(), "64");
+        QTest::keyClick(window, Qt::Key_F3);
+        QTest::keyClick(window, Qt::Key_S);
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        clickKey("base");
+        clickKey("bin");
+        QCOMPARE(indicator->property("text").toString(), "BIN");
+        QCOMPARE(backend.rows().last(), "111");
+        for (int i = 0; i <= 9; ++i) {
+            auto *digit = item(window->contentItem(), QString::number(i));
+            QVERIFY(digit);
+            QCOMPARE(digit->isEnabled(), i < 2);
+            QCOMPARE(digit->opacity() < 0.5, i >= 2);
+        }
+        clickKey("8");
+        QVERIFY(!backend.editing());
+        clickKey("1");
+        clickKey("0");
+        QCOMPARE(backend.rows().last(), "10");
+        clickKey("back");
+        clickKey("back");
+        clickKey("base");
         clickKey("oct");
         QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "OCT");
@@ -1314,6 +1484,14 @@ private slots:
         QTRY_VERIFY(item(window->contentItem(), "A"));
         QCOMPARE(indicator->property("text").toString(), "HEX");
         checkHexLegends(true);
+        QTest::keyClick(window, Qt::Key_F3);
+        QTest::keyClick(window, Qt::Key_B);
+        QCOMPARE(indicator->property("text").toString(), "BIN");
+        QTest::keyClick(window, Qt::Key_F3);
+        QTest::keyClick(window, Qt::Key_H);
+        QTest::keyClick(window, Qt::Key_B);
+        QCOMPARE(backend.rows().last(), "B");
+        clickKey("back");
         clickKey("left");
         clickKey("1");
         QTest::keyClick(window, Qt::Key_C);

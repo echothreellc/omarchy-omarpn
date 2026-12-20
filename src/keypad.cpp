@@ -9,7 +9,7 @@ const QVariantMap rightKeys{{"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter"
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
                           {"4","hexD"}, {"5","hexE"}, {"6","hexF"}};
 const QVariantMap angleKeys{{"A","deg"}, {"B","rad"}, {"C",""}, {"D",""}, {"E",""}, {"F",""}};
-const QVariantMap baseKeys{{"A","oct"}, {"B","dec"}, {"C","hex"}, {"D",""}, {"E",""}, {"F",""}};
+const QVariantMap baseKeys{{"A","bin"}, {"B","oct"}, {"C","dec"}, {"D","hex"}, {"E","stws"}, {"F","rcws"}};
 const QVariantMap secondKeys{{"A","copy"}, {"B","paste"}, {"C","mod"},
                              {"D","fact"}, {"E","logx"}, {"F","random"}};
 
@@ -33,7 +33,7 @@ QString Backend::actionFor(const QString &key) const {
 }
 
 bool Backend::disabledDigit(const QString &key) const {
-    return (state.base == 8 && (key == "8" || key == "9"))
+    return (key.size() == 1 && key[0].digitValue() >= state.base)
         || (state.base != 10 && (key == "." || key == "e"));
 }
 
@@ -54,10 +54,11 @@ QVariantMap Backend::display() const {
         for (const auto &key : baseKeys.keys())
             if (commands.value(key).toString().isEmpty()) disabled << key;
     }
-    for (const QString &key : QStringList{"8", "9", ".", "e"})
+    for (const QString &key : QStringList{"2", "3", "4", "5", "6", "7", "8", "9", ".", "e"})
         if (disabledDigit(actionFor(key))) disabled << key;
     snapshot.insert("disabled", disabled);
-    snapshot.insert("base", state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");
+    snapshot.insert("wordSize", state.wordSize);
+    snapshot.insert("base", state.base == 2 ? "BIN" : state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");
     snapshot.insert("rows", rows());
     snapshot.insert("depth", state.stack.size());
     snapshot.insert("editing", editing());
