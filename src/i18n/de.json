@@ -62,7 +62,5 @@
   "Undo →": "Rückgängig →",
   "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.": "Drücke nach EEX die Taste ± für einen negativen Exponenten. Gib für LOGₓ zuerst y und dann die Basis x ein.",
   "Using the stack": "Stapel bedienen",
-  "← Redo": "← Wiederholen",
-  "↶ Undo": "↶ Zurück",
-  "↷ Redo": "↷ Vor"
+  "← Redo": "← Wiederholen"
 }

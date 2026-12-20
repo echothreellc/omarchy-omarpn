@@ -62,7 +62,5 @@
   "Undo →": "Fortryd →",
   "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.": "Brug ± efter EEX for en negativ eksponent. LOGₓ tager y og derefter grundtallet x.",
   "Using the stack": "Brug af stakken",
-  "← Redo": "← Gentag",
-  "↶ Undo": "↶ Fortryd",
-  "↷ Redo": "↷ Gentag"
+  "← Redo": "← Gentag"
 }

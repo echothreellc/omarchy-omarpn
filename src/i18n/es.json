@@ -62,7 +62,5 @@
   "Undo →": "Deshacer →",
   "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.": "Para un exponente negativo, pulsa ± después de EEX. Para LOGₓ, introduce primero y y luego la base x.",
   "Using the stack": "Uso de la pila",
-  "← Redo": "← Rehacer",
-  "↶ Undo": "↶ Deshacer",
-  "↷ Redo": "↷ Rehacer"
+  "← Redo": "← Rehacer"
 }

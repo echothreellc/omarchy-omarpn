@@ -154,6 +154,7 @@ ApplicationWindow {
                 readonly property bool eraser: modelData === "back"
                 readonly property bool decimal: modelData === "."
                 readonly property bool digit: /^[0-9]$/.test(modelData)
+                readonly property bool stackKey: digit && !!win.screenData.left[modelData] && !win.screenData.hexLegends[modelData]
                 readonly property bool op: ["+","-","*","/"].includes(modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -180,6 +181,16 @@ ApplicationWindow {
                     color: win.lavender
                     font.pixelSize: win.scaled(key.shifted ? 14 : 11)
                     font.bold: true
+                }
+                Label {
+                    visible: key.stackKey
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: win.scaled(1)
+                    text: visible ? win.label(win.screenData.left[key.modelData]) : ""
+                    color: win.lavender
+                    font.pixelSize: win.scaled(9)
+                    font.weight: key.shifted ? Font.Bold : Font.DemiBold
                 }
                 Row {
                     visible: row.legends
@@ -280,6 +291,7 @@ ApplicationWindow {
                 }
                 contentItem: Label {
                     visible: !key.arrow && !key.eraser
+                    topPadding: key.stackKey ? win.scaled(10) : 0
                     opacity: key.faceOpacity
                     text: key.modelData === "enter" ? key.text + "  ↵" : key.text
                     color: key.primary ? win.accentInk
@@ -489,7 +501,7 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page ? 490 : 380), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page ? 490 : 347), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -598,29 +610,6 @@ ApplicationWindow {
                         + qsTr("Type a depth, then ← and x↔y to roll that level to the top.") + "\n\n"
                         + qsTr("Use ± after EEX for a negative exponent. LOGₓ takes y then base x.")
                         : qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
-                }
-            }
-            RowLayout {
-                visible: !settings.page
-                Repeater {
-                    model: ["over", "drop", "%", "undo", "redo"]
-                    delegate: AbstractButton {
-                        id: quickKey
-                        required property string modelData
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: win.scaled(28)
-                        Layout.preferredHeight: win.scaled(30)
-                        text: modelData === "undo" ? qsTr("↶ Undo") : modelData === "redo" ? qsTr("↷ Redo") : win.label(modelData)
-                        onClicked: { settings.close(); win.run(modelData) }
-                        contentItem: Label {
-                            text: quickKey.text
-                            fontSizeMode: Text.HorizontalFit
-                            color: win.accent
-                            font.pixelSize: win.scaled(11)
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
                 }
             }
         }

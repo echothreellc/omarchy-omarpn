@@ -62,7 +62,5 @@
   "Undo →": "Annuler →",
   "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.": "Pour un exposant négatif, appuyez sur ± après EEX. Pour LOGₓ, saisissez y puis la base x.",
   "Using the stack": "Utiliser la pile",
-  "← Redo": "← Rétablir",
-  "↶ Undo": "↶ Annuler",
-  "↷ Redo": "↷ Rétablir"
+  "← Redo": "← Rétablir"
 }

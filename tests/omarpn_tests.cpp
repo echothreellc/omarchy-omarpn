@@ -1555,6 +1555,12 @@ private slots:
         }
         clickKey("8");
         QVERIFY(!backend.editing());
+        clickKey("left");
+        for (auto key : {"7","8","9"}) QVERIFY(item(window->contentItem(), key)->isEnabled());
+        clickKey("8");
+        QVERIFY(backend.rows().isEmpty());
+        QVERIFY(!item(window->contentItem(), "8")->isEnabled());
+        backend.press("undo");
         clickKey("1");
         clickKey("0");
         QCOMPARE(backend.rows().last(), "10");
@@ -1680,6 +1686,13 @@ private slots:
             QCOMPARE(window->property("shift").toString(), QString());
         };
         backend.configure("significant", 20);
+        sequence("3 enter 4 left 7", "3");
+        QCOMPARE(backend.rows(), QStringList({"3", "4", "3"}));
+        QTest::keyClick(window, Qt::Key_Left);
+        QTest::keyClick(window, Qt::Key_8);
+        QCOMPARE(backend.rows(), QStringList({"3", "4"}));
+        sequence("2 0 0 enter 1 0 left 9", "20");
+        QCOMPARE(backend.rows(), QStringList({"200", "20"}));
         sequence("1 enter 3 shl", "8");
         sequence("4 right base", "15");
         sequence("1 enter 3 right and", "9");

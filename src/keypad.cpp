@@ -2,7 +2,7 @@
 
 namespace {
 const QVariantMap leftKeys{{"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
-                           {"shl","rol"}, {"shr","ror"},
+                           {"shl","rol"}, {"shr","ror"}, {"7","over"}, {"8","drop"}, {"9","%"},
                            {"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
                            {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"},
                            {"swap","roll"}, {"back","clear"}};

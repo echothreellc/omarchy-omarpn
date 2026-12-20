@@ -130,6 +130,9 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | EEX | — | Undo |
 | x↔y | ROLL by the entered depth | |
 | A–F | Store x in that register | |
+| 7 | OVER copies y to the top | |
+| 8 | DROP discards the entry or removes x | |
+| 9 | % computes x percent of y and keeps y | |
 | ⌫ | Clear stack | |
 
 Tap the **DEG** or **RAD** indicator to choose degrees or radians in the first two memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** still switches units directly.
@@ -233,7 +236,7 @@ Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its va
 - Fixed, scientific and engineering notation share a separate **Decimal places** setting from 0 to 15. Fixed notation switches to scientific for values too large or small to show.
 - **Decimal separator** defaults to **Automatic**, following the Omarchy locale or the system locale if no Omarchy language is set. Choose **Comma** or **Point** to override it. Both keys work for entry. Digit grouping uses the opposite separator. Copied numbers retain their stored precision and use a decimal point.
 - Keys highlight when pressed. A–F show only their letters. Tap a letter to recall its stored value.
-- The bottom row provides OVER (copy y), DROP, %, undo and redo. Tips, shortcuts, and version information are also available.
+- Tips, shortcuts, and version information are also available.
 
 ## Precision
 

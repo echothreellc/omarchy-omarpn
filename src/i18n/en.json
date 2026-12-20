@@ -62,7 +62,5 @@
   "Undo →": "Undo →",
   "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.": "Use ± after EEX for a negative exponent. LOGₓ takes y then base x.",
   "Using the stack": "Using the stack",
-  "← Redo": "← Redo",
-  "↶ Undo": "↶ Undo",
-  "↷ Redo": "↷ Redo"
+  "← Redo": "← Redo"
 }
