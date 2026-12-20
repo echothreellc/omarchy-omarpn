@@ -763,6 +763,44 @@ private slots:
         QCOMPARE(b.press("copy").copyText, QString::number(time % 256));
     }
 
+    void mixedArithmetic() {
+        Backend b;
+        auto check = [&](QString y, QString x, QString op, QString expected) {
+            b.press("clear");
+            b.press("paste", y);
+            b.press("paste", x);
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+        };
+        check("18446744073709551614", "#1", "+", "#18446744073709551615d");
+        b.press("8");
+        b.press("stws");
+        check("#255", "0.5", "+", "#0d");
+        check("-2", "#3", "+", "#3d");
+        check("2", "#5", "-", "#253d");
+        check("#5", "2", "-", "#3d");
+        check("#100", "2.5", "*", "#44d");
+        check("257", "#3", "*", "#3d");
+        check("7.4", "#2", "/", "#3d");
+        check("#7", "1.5", "/", "#3d");
+        check("#2", "7", "/", "#0d");
+        check("7", "2", "/", "3.5");
+        check("#4", "0.5", "^", "2");
+
+        b.press("clear");
+        for (auto key : {"#", "7", "enter", "stoA", "0", ".", "4"}) b.press(key);
+        const auto before = b.save();
+        b.press("/");
+        QCOMPARE(b.error(), "Division by zero");
+        QCOMPARE(b.save(), before);
+        b.press("back");
+        b.press("5");
+        b.press("/");
+        QCOMPARE(b.rows(), QStringList{"#7d"});
+        QCOMPARE(b.memory().first(), "#7d");
+    }
+
     void mixedEntry() {
         Backend b, restored;
         for (auto key : {"bin", "9", "space", "#", "1", "0", "space", "3", ".", "5", "enter"})
@@ -771,7 +809,7 @@ private slots:
         b.press("hex");
         QCOMPARE(b.rows(), QStringList({"9", "#2h", "3.5"}));
         b.press("+");
-        QCOMPARE(b.rows().last(), "5.5");
+        QCOMPARE(b.rows().last(), "#6h");
         b.press("paste", "#255d");
         QCOMPARE(b.rows().last(), "#FFh");
         b.press("#");
@@ -1030,6 +1068,14 @@ private slots:
         b.press("+");
         QCOMPARE(b.rows().last(), "#1b");
         b.press("dec");
+        b.press("2");
+        const auto beforeDivision = b.save();
+        b.press("/");
+        QCOMPARE(b.error(), "Division by zero"); // 2 wraps to zero at one bit.
+        QCOMPARE(b.save(), beforeDivision);
+        b.press("undo");
+        QCOMPARE(b.rows().last(), "#1d");
+        b.press("b2r");
         b.press("2");
         b.press("/");
         QCOMPARE(b.press("copy").copyText, "0.5");

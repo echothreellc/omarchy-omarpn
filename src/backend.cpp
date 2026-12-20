@@ -344,12 +344,17 @@ QString Backend::apply(const QString &key, const QString &payload) {
             x = Value(Decimal::integerText(x.text, 10, state.wordSize));
         return {};
     }
-    const auto x = s.takeLast();
+    auto x = s.takeLast();
     if (key == "swap") {
         s.insert(s.size()-1, x);
         return {};
     }
-    const auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    // HP 48 mixed arithmetic applies R→B before the four basic operations.
+    if (x.real != y.real && key.size() == 1 && QString("+-*/").contains(key)) {
+        auto &operand = x.real ? x : y;
+        operand = Value(Decimal::toWord(operand.text, state.wordSize), false);
+    }
     const bool word = !x.real && (!binary || !y.real);
     auto visible = [&](const Value &v) {
         return v.real ? v.text : Decimal::integerText(v.text, 10, state.wordSize);

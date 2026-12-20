@@ -139,7 +139,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 Press **BASE** directly below A or tap the base indicator at the top. The A–D keys become **BIN**, **OCT**, **DEC**, and **HEX**. The current base is highlighted. E and F become **STWS** and **RCWS**. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **B**, **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
 
-Ordinary numbers always use decimal digits, signed arithmetic and full precision. Press **#** before each unsigned word to use the selected base. For example, in HEX, **10 SPC #10 ENTER** puts decimal 10 and hexadecimal #10h (16) on the stack. Switch to BIN and only the word changes appearance, to **#10000b**.
+Ordinary numbers use decimal digits. Calculations between two ordinary numbers retain signed arithmetic and full precision. Press **#** before each unsigned word to use the selected base. For example, in HEX, **10 SPC #10 ENTER** puts decimal 10 and hexadecimal #10h (16) on the stack. Switch to BIN and only the word changes appearance, to **#10000b**.
 
 To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← 0 ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
 
@@ -178,7 +178,9 @@ These operations require integers. Data uses the low bits of the configured word
 
 Words in all four bases share an unsigned word size that defaults to **64 bits**. To set it, enter a bit count in DEC, open BASE, and tap **STWS** (Store Wordsize). This consumes X and rounds it to the nearest integer, which must be 1–64. **RCWS** (Recall Wordsize) pushes the current count as a decimal value. Undo and saved sessions include the word size.
 
-Narrowing the width hides high bits on the stack and in memory. Widening it reveals those bits again. Arithmetic between words uses the visible bits and wraps results to the selected width. Division drops the remainder. For example, set **8 STWS** in DEC and switch to HEX. **#FF ENTER #1 +** gives **#0h**, and **#7 ENTER #2 ÷** gives **#3h**. Mixing a word and an ordinary number uses decimal arithmetic.
+Narrowing the width hides high bits on the stack and in memory. Widening it reveals those bits again. Arithmetic between words uses the visible bits and wraps results to the selected width. Division drops the remainder. For example, set **8 STWS** in DEC and switch to HEX. **#FF ENTER #1 +** gives **#0h**, and **#7 ENTER #2 ÷** gives **#3h**.
+
+For **+**, **−**, **×** and **÷**, mixing a word and an ordinary number converts the ordinary number with **R→B** first. The result is a word. In DEC with 8-bit words, **#7 ENTER 2 ÷** gives **#3d**. For a decimal result, use **B→R** first. **#7 ENTER → # 2 ÷** gives **3.5**. If the divisor rounds or wraps to zero, the calculation stops and leaves the entry intact.
 
 ### Stack and memory
 
