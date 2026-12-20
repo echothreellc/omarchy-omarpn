@@ -14,15 +14,24 @@ Keep the compact keypad layout and visible stack depth as features are added.
 - [ ] Add a searchable calculation history with results that can be pushed back onto the stack at stored precision.
 - [ ] Let users view, rename, and clear individual memory registers while keeping the A–F shortcuts.
 
+## Optional MCP server
+
+Let an AI assistant use the running calculator through the Model Context Protocol (MCP). In shared mode, users can follow the calculation on screen, undo it, or continue by hand.
+
+- [ ] Add an opt-in setting, off by default. Connect a separate MCP stdio bridge to the running app through a local Unix socket restricted to the current user.
+- [ ] Expose tools to read the display, stack, and memory, send key sequences, evaluate RPN expressions, select the base and angle unit, and undo a calculation.
+- [ ] Use the [shared calculator engine](README.md#building-another-frontend) and return stored values as full-precision strings alongside formatted display values and errors.
+- [ ] Show an activity indicator during shared calculations. Apply each sequence as one undoable action and restore the prior state if any step fails.
+- [ ] Offer an isolated mode with its own stack, registers, modes, and history so an assistant can calculate without touching the user's session.
+- [ ] Limit tools to calculator operations. Exclude arbitrary code execution and unrestricted clipboard access.
+
 ## Accuracy and reliability
 
-- [x] Replace generic math errors with specific messages for division by zero, invalid logarithms, and other domain errors. Preserve the stack and unfinished entry on failure.
 - [ ] Save calculator state incrementally so it can be recovered after a crash.
 - [ ] Preserve undo and redo history across restarts, including whole-number swipe boundaries.
 
 ## Everyday use
 
-- [ ] Make the DEG/RAD indicator tappable to switch angle modes.
 - [ ] Remember the previous window size.
 - [ ] Offer optional keyboard shortcut hints when hovering over keys.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
@@ -35,3 +44,24 @@ Keep the compact keypad layout and visible stack depth as features are added.
 - [ ] Add unit conversions.
 - [ ] Support programmable keystroke sequences.
 - [ ] Add financial functions.
+
+## Completed
+
+### Since v0.3.0
+
+- [x] Keep A–F visible on keys 1–6 and dim the letters outside HEX mode.
+- [x] Add French and Spanish translations for the app, calculator errors, and launcher.
+
+### [v0.3.0](https://github.com/richharms/omarchy-rpncalc/releases/tag/v0.3.0)
+
+- [x] Add OCT, DEC, and HEX entry and display. Dim unavailable digits and preserve fractional values in decimal.
+- [x] Make both the base and DEG/RAD indicators tappable. Show choices in the existing memory row and keep the indicators aligned as stack depth changes.
+- [x] Leave an empty stack blank, ignore Enter at depth zero when idle, and identify missing X and Y values in errors.
+- [x] Build, test, install, and launch native x86-64 and ARM64 packages in CI before publishing them with verified checksums.
+
+### [v0.2.0](https://github.com/richharms/omarchy-rpncalc/releases/tag/v0.2.0)
+
+- [x] Separate the calculator engine from QML and add a headless CLI that accepts key presses and returns JSON display snapshots.
+- [x] Explain division by zero, invalid logarithms, and other math errors while preserving the stack, unfinished entry, memory, and undo history.
+- [x] Refine the keypad and shift highlighting, label X and Y, and show five stack levels by default with more visible in taller windows.
+- [x] Add German, simplify settings, and choose the decimal separator automatically from the locale.
