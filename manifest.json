@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "echothreellc.omarpn",
+  "name": "OmaRPN",
+  "version": "1.0.0",
+  "author": "Echo Three, LLC",
+  "description": "Open the separately installed OmaRPN scientific calculator from the bar.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Widget.qml" },
+  "barWidget": {
+    "displayName": "OmaRPN",
+    "description": "Launch OmaRPN",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

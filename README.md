@@ -6,7 +6,7 @@
 
 OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
+**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 <p align="center">
   <img src="preview.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
@@ -69,6 +69,26 @@ After installation, run `omarpn-theme-icon` once as your regular user. It adds O
 The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
 
 </details>
+
+## Omarchy bar widget
+
+The optional shell plugin adds a calculator button to the Omarchy 4.5 or 4.6 bar. It requires the **OmaRPN desktop app** installed [as described above](#install-on-omarchy). Check that `command -v omarpn` finds the executable before enabling the widget. Installing the plugin alone does not install the calculator.
+
+### Install and enable
+
+```sh
+omarchy plugin add https://github.com/echothreellc/omarchy-omarpn --enable
+```
+
+Click the calculator icon to run `omarpn` through the shell. The widget uses the bar's font and colors and runs no background process. To enable an already installed widget, run `omarchy plugin enable echothreellc.omarpn`.
+
+### Remove the widget
+
+```sh
+omarchy plugin remove echothreellc.omarpn
+```
+
+Removing the widget leaves the desktop app and its saved session intact.
 
 ## First calculation
 
