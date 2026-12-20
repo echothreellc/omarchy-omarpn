@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "echothreellc.omarpn",
   "name": "OmaRPN",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Echo Three, LLC",
   "description": "Open the separately installed OmaRPN scientific calculator from the bar.",
   "kinds": ["bar-widget"],

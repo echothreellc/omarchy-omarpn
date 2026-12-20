@@ -80,7 +80,7 @@ The optional shell plugin adds a calculator button to the Omarchy 4.5 or 4.6 bar
 omarchy plugin add https://github.com/echothreellc/omarchy-omarpn --enable
 ```
 
-Click the calculator icon to run `omarpn` through the shell. The widget uses the bar's font and colors and runs no background process. To enable an already installed widget, run `omarchy plugin enable echothreellc.omarpn`.
+Click the calculator icon to run `omarpn` through the shell. The widget uses a monochrome version of the OmaRPN launcher icon and runs no background process. To enable an already installed widget, run `omarchy plugin enable echothreellc.omarpn`.
 
 ### Remove the widget
 
