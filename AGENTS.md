@@ -18,8 +18,8 @@ RPN Calc is a compact, keyboard-friendly scientific RPN calculator for Omarchy. 
 - `src/theme.cpp`, `src/translator.cpp`, and `src/floating.cpp` handle desktop integration.
   Scope floating requests to this process at startup. Respect later manual tiling.
   Avoid changing the user's Hyprland configuration.
-- Add translatable UI text with `qsTr()` or `tr()` and update `src/i18n/en.json`,
-  `src/i18n/da.json`, and `src/i18n/de.json`. Register new bundled files in `src/resources.qrc`.
+- Add translatable UI text with `qsTr()` or `tr()` and update every catalog in
+  `src/i18n/`. Register new bundled files in `src/resources.qrc`.
 
 ## Calculator behavior to protect
 

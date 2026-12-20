@@ -601,12 +601,13 @@ ApplicationWindow {
                         id: quickKey
                         required property string modelData
                         Layout.fillWidth: true
-                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: win.scaled(28)
                         Layout.preferredHeight: win.scaled(30)
                         text: modelData === "undo" ? qsTr("↶ Undo") : modelData === "redo" ? qsTr("↷ Redo") : win.label(modelData)
                         onClicked: { settings.close(); win.run(modelData) }
                         contentItem: Label {
                             text: quickKey.text
+                            fontSizeMode: Text.HorizontalFit
                             color: win.accent
                             font.pixelSize: win.scaled(11)
                             horizontalAlignment: Text.AlignHCenter

@@ -162,7 +162,7 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 
 ## Display and settings
 
-RPN Calc follows the language selected in Omarchy and supports English, Danish, and German.
+RPN Calc follows the language selected in Omarchy and supports English, Danish, French, German, and Spanish.
 
 Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its values. Use − and + to adjust precision.
 

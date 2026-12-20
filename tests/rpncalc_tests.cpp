@@ -1004,14 +1004,28 @@ private slots:
         QVERIFY(translator.translate("Main", "Save").isNull());
     }
 
-    void bundledGermanCatalog() {
-        QCOMPARE(readCatalog(":/i18n/de.json").keys(), readCatalog(":/i18n/en.json").keys());
+    void bundledCatalogs_data() {
+        QTest::addColumn<QString>("locale");
+        QTest::addColumn<QString>("settings");
+        QTest::addColumn<QString>("invalid");
+        QTest::newRow("German") << QString("de-DE") << QString("Einstellungen") << QString("Ungültige Zahl");
+        QTest::newRow("French") << QString("fr-FR") << QString("Réglages") << QString("Nombre invalide");
+        QTest::newRow("Spanish") << QString("es-ES") << QString("Ajustes") << QString("Número no válido");
+    }
+
+    void bundledCatalogs() {
+        QFETCH(QString, locale);
+        QFETCH(QString, settings);
+        QFETCH(QString, invalid);
+        const auto catalog = readCatalog(":/i18n/" + locale.section('-', 0, 0) + ".json");
+        QCOMPARE(catalog.keys(), readCatalog(":/i18n/en.json").keys());
         QTemporaryDir dir;
         const auto path = dir.filePath("language");
-        QVERIFY(write(path, "de-DE\n"));
+        QVERIFY(write(path, locale.toUtf8() + "\n"));
         Translator translator(path);
-        QCOMPARE(translator.translate("Main", "Settings"), QString("Einstellungen"));
-        QCOMPARE(translator.translate("Backend", "Invalid number"), QString("Ungültige Zahl"));
+        QCOMPARE(translator.translate("Main", "Settings"), settings);
+        QCOMPARE(translator.translate("Backend", "Invalid number"), invalid);
+        QVERIFY(Backend().decimalComma());
     }
 
     void translatorFollowsTheLanguageFile() {
