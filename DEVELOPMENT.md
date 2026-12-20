@@ -9,7 +9,10 @@ The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer,
 | `bin/build` | Build the release executable at `build/omarpn` |
 | `bin/test` | Rebuild and run the Qt tests offscreen |
 | `bin/coverage` | Check line coverage with GCC and gcov |
+| `.github/check-plugin` | Validate the widget, its manifest, and Marketplace compatibility |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
+
+The plugin check uses Git, tar, curl, jq, Node.js 22.14+ and Qt 6 tools. Run it from a checkout with new plugin files added to Git. It copies tracked files into `build/`, downloads checksum-pinned Omarchy and Marketplace validators, and runs QML lint and an offscreen launcher test. It does not touch your running shell.
 
 CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 

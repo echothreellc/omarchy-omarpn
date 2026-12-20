@@ -1,0 +1,43 @@
+#!/bin/bash
+# Check the files Git will publish, without symlinks from local build directories.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+work=$(mktemp -d "$PWD/build/plugin-check.XXXXXX")
+mkdir "$work/plugin"
+git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$work/plugin"
+
+# Pin both the upstream revision and the digest before executing either tool.
+cd "$work"
+fetch() {
+    curl --fail --silent --show-error --retry 3 "$1" -o "$2"
+    echo "$3  $2" | sha256sum --check
+}
+fetch https://raw.githubusercontent.com/omacom/omarchy/9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c/bin/omarchy-plugin-validate \
+    validate b6f6aba33a329a5ccd339050fbb2ce82272b791dd1f0d6a28c1837caa035b8c4
+fetch https://raw.githubusercontent.com/omacom/omarchy-plugin-marketplace/ccda20c2e794349ae2ccb8af35b92ff673177475/site/assets/js/compat-check.js \
+    compat-check.mjs c99f56cf0bc724ebe785f8e76fb15e03e9efe406a9a7798344e7fb46503d9e10
+
+bash validate "$work/plugin"
+cd plugin
+node --input-type=module <<'JS'
+import { readFileSync, readdirSync } from 'node:fs';
+import { checkRepositoryReadiness } from '../compat-check.mjs';
+
+const files = readdirSync('.', { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => [entry.parentPath, entry.name].join('/').replace(/^\.\//, ''));
+const textFiles = files.filter(path => !path.endsWith('.png'))
+    .map(path => ({ path, content: readFileSync(path, 'utf8') }));
+const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
+const report = checkRepositoryReadiness({
+    treeEntries: files.map(path => ({ path, type: 'blob' })),
+    manifest, textFiles, qmlFiles: textFiles.filter(file => file.path.endsWith('.qml'))
+});
+console.log(report.summary, report.checks);
+if (report.status !== 'compatible') process.exit(1);
+JS
+
+/usr/lib/qt6/bin/qmllint --max-warnings 0 ./*.qml
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+    /usr/lib/qt6/bin/qmltestrunner -input tests/tst_widget.qml

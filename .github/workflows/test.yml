@@ -59,6 +59,12 @@ jobs:
       - name: Install the package's dependencies
         run: pacman -S --noconfirm --needed base-devel cmake mpfr dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
 
+      - name: Validate the shell plugin and Marketplace listing
+        if: matrix.arch == 'x86_64'
+        run: |
+          pacman -S --noconfirm --needed jq nodejs
+          .github/check-plugin
+
       - name: Lint QML and validate launcher
         run: |
           /usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
