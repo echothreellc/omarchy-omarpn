@@ -109,8 +109,9 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | 1/x | eˣ | Natural logarithm |
 | ENTER | Switch degrees/radians | Hyperbolic mode |
 | ± | π | Euler’s number |
-| EEX | Undo one keystroke | |
-| x↔y | ROLL by the entered depth | |
+| # | R→B converts x to an unsigned word | B→R converts x to an ordinary decimal |
+| . or , | EEX (enter exponent) | |
+| x↔y | Undo one keystroke | ROLL by the entered depth |
 | A–F | Store x in that register | |
 | 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
 | 7 | OVER copies y to the top | |
@@ -138,14 +139,20 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 Press **BASE** directly below A or tap the base indicator at the top. The A–D keys become **BIN**, **OCT**, **DEC**, and **HEX**. The current base is highlighted. E and F become **STWS** and **RCWS**. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **B**, **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
 
-- **BIN** accepts only 0 and 1. Keys 2–9 dim.
-- **OCT** accepts 0–7. The 8 and 9 keys dim.
-- **HEX** accepts 0–9 and A–F. The letters on keys 1–6 stay visible but dim outside HEX. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
-- **DEC** accepts decimal points and exponents. In BIN, OCT, and HEX, fractions and values outside the 64-decimal-digit integer range show a **DEC** prefix. DEC retains full precision and signed arithmetic at every word size.
+Ordinary numbers always use decimal digits, signed arithmetic and full precision. Press **#** before each unsigned word to use the selected base. For example, in HEX, **10 SPC #10 ENTER** puts decimal 10 and hexadecimal #10h (16) on the stack. Switch to BIN and only the word changes appearance, to **#10000b**.
 
-Try typing **255** in DEC, then switch to HEX to see **FF**, OCT to see **377**, or BIN to see **11111111**. Switching commits a complete entry in its original base. An incomplete exponent keeps the entry and base unchanged. Undo restores the previous base and entry.
+To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← 0 ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
 
-Copy and paste use the selected base for integers. A **DEC** prefix on copied fractional or large values preserves the full stored decimal value on paste. In BIN, OCT, and HEX, entry and paste keep the low 64 bits.
+After **#**, the keypad dims unavailable digits and disables the decimal point and EEX. SPC starts a fresh decimal entry. Backspace over **#** to return to decimal input.
+
+- **BIN** accepts 0 and 1.
+- **OCT** accepts 0–7.
+- **DEC** accepts 0–9.
+- **HEX** accepts 0–9 and A–F. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. During hexadecimal entry, C and E enter digits. The A–F toolbar still controls memory.
+
+Switching bases commits a complete entry in its original base. An incomplete exponent or bare **#** keeps the entry and base unchanged. Undo restores the previous base and entry.
+
+Copying a stacked word includes its base suffix. Paste accepts **#101b**, **#377o**, **#255d** and **#FFh** in any base. A word without a suffix uses the selected base. Unprefixed numbers paste as decimals. Word entry and paste keep the low 64 bits.
 
 ### Programmer keys
 
@@ -165,26 +172,26 @@ Use the row below A–F in any base, including DEC. On the keyboard, **Ctrl+1** 
 - **BSET**, **BCLR**, and **BTST** set, clear, or test bit X of Y. The low bit is position 0. BTST returns 1 or 0.
 - **MASKL** and **MASKR** set the leftmost or rightmost X bits of an otherwise empty word. X can range from zero through the word size.
 
-These operations require integers. Data uses the low bits of the configured word and results are unsigned. Counts and positions use the full nonnegative input. For example, with 8-bit words in HEX, **81 ENTER 1 ← SHL** rotates left to give **3**, and **4 ← BASE** produces **F0**.
+These operations require integers. Data uses the low bits of the configured word and results are unsigned. Counts and positions use the full nonnegative input. For example, with 8-bit words in HEX, **#81 ENTER 1 ← SHL** rotates left to give **#3h**, and **4 ← BASE** produces **#F0h**.
 
 ### Word size
 
-BIN, OCT, and HEX share an unsigned word size that defaults to **64 bits**. To set it, enter a bit count in DEC, open BASE, and tap **STWS** (Store Wordsize). This consumes X and rounds it to the nearest integer, which must be 1–64. **RCWS** (Recall Wordsize) pushes the current count as a decimal value. Undo and saved sessions include the word size.
+Words in all four bases share an unsigned word size that defaults to **64 bits**. To set it, enter a bit count in DEC, open BASE, and tap **STWS** (Store Wordsize). This consumes X and rounds it to the nearest integer, which must be 1–64. **RCWS** (Recall Wordsize) pushes the current count as a decimal value. Undo and saved sessions include the word size.
 
-Narrowing the width hides high bits on the stack and in memory. Widening it reveals those bits again. Integer calculations use the visible bits and wrap results to the selected width. Division drops the remainder. For example, set **8 STWS** in DEC and switch to HEX. **FF ENTER 1 +** gives **0**, and **7 ENTER 2 ÷** gives **3**.
+Narrowing the width hides high bits on the stack and in memory. Widening it reveals those bits again. Arithmetic between words uses the visible bits and wraps results to the selected width. Division drops the remainder. For example, set **8 STWS** in DEC and switch to HEX. **#FF ENTER #1 +** gives **#0h**, and **#7 ENTER #2 ÷** gives **#3h**. Mixing a word and an ordinary number uses decimal arithmetic.
 
 ### Stack and memory
 
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
-- SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. EEX starts the exponent, then ± changes its sign.
-- ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 ← x↔y` to bring 10 to the top.
+- SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.
+- ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 → x↔y` to bring 10 to the top.
 - **← A** stores x in A without removing it. Tap **A** to recall. B–F work the same way.
 - x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
 - % keeps the base. Try `80 Enter 15 % +` for 80 plus 15% (92).
 
 ### Undo and redo
 
-Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← EEX**, press **Left** then **E**, or use **Ctrl+Z**.
+Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← x↔y**, press **Left** then **E**, or use **Ctrl+Z**.
 
 History holds up to 100 changes and resets when you reopen the app. The stack, unfinished input, angle mode, memory, and settings are saved locally on normal exit.
 
@@ -199,12 +206,13 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
 | F3 then S or R | Store or recall the word size |
 | F4 then D or R | Select degrees or radians |
-| A–F | Enter hexadecimal digits in HEX |
-| 0–9, period or comma | Enter a number in the selected base |
-| E, N | Exponent in DEC, change sign |
+| # | Start a word in the selected base |
+| A–F | Enter hexadecimal digits after # in HEX |
+| 0–9, period or comma | Enter a decimal number or continue a word with valid digits |
+| E, N | Exponent during ordinary entry, change sign |
 | + − * / ^ % | Add, subtract, multiply, divide, y to the power x, percent |
 | X, P, R | Swap, π, square root |
-| S, C, T | Sine, cosine (outside HEX), tangent |
+| S, C, T | Sine, cosine (outside hexadecimal entry), tangent |
 | Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |

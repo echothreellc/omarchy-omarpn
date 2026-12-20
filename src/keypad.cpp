@@ -1,12 +1,12 @@
 #include "backend.h"
 
 namespace {
-const QVariantMap leftKeys{{"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
+const QVariantMap leftKeys{{".","e"}, {"#","r2b"}, {"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
                            {"shl","rol"}, {"shr","ror"}, {"7","over"}, {"8","drop"}, {"9","%"}, {"0","tsec"},
                            {"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
                            {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"},
-                           {"e","undo"}, {"swap","roll"}, {"back","clear"}};
-const QVariantMap rightKeys{{"base","maskr"}, {"and","bset"}, {"or","bclr"}, {"xor","btst"},
+                           {"e","undo"}, {"swap","undo"}, {"back","clear"}};
+const QVariantMap rightKeys{{"swap","roll"}, {"#","b2r"}, {"base","maskr"}, {"and","bset"}, {"or","bclr"}, {"xor","btst"},
                             {"shl","popcount"}, {"shr","asr"}, {"0","tmsc"},
                             {"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
                             {"sign","euler"}};
@@ -28,7 +28,7 @@ QString trig(QString action, bool hyperbolic) {
 QString Backend::actionFor(const QString &key) const {
     if (!activeMenu.isEmpty() && baseKeys.contains(key))
         return (activeMenu == "base" ? baseKeys : angleKeys).value(key).toString();
-    if (state.base == 16 && shift == "left" && hexKeys.contains(key)) return hexKeys.value(key).toString();
+    if (entryBase() == 16 && shift == "left" && hexKeys.contains(key)) return hexKeys.value(key).toString();
     if (second && secondKeys.contains(key)) return secondKeys.value(key).toString();
     if (shift == "left" && secondKeys.contains(key)) return "sto" + key;
     if (shift == "left") return trig(leftKeys.value(key, key).toString(), hyperbolic);
@@ -37,13 +37,13 @@ QString Backend::actionFor(const QString &key) const {
 }
 
 bool Backend::disabledDigit(const QString &key) const {
-    return (key.size() == 1 && key[0].digitValue() >= state.base)
-        || (state.base != 10 && (key == "." || key == "e"));
+    return (key.size() == 1 && key[0].digitValue() >= entryBase())
+        || (enteringWord() && (key == "." || key == "e"));
 }
 
 QVariantMap Backend::display() const {
     QVariantMap commands, left = leftKeys;
-    if (state.base == 16) left.insert(hexKeys);
+    if (entryBase() == 16) left.insert(hexKeys);
     // Include only keys whose action can differ from their physical identity.
     for (const auto &layer : {left, rightKeys, secondKeys}) {
         for (auto it = layer.cbegin(); it != layer.cend(); ++it)
@@ -60,6 +60,7 @@ QVariantMap Backend::display() const {
     }
     for (const QString &key : QStringList{"2", "3", "4", "5", "6", "7", "8", "9", ".", "e"})
         if (disabledDigit(actionFor(key))) disabled << key;
+    snapshot.insert("hexEntry", entryBase() == 16);
     snapshot.insert("disabled", disabled);
     snapshot.insert("wordSize", state.wordSize);
     snapshot.insert("base", state.base == 2 ? "BIN" : state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");

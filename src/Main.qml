@@ -61,7 +61,7 @@ ApplicationWindow {
     readonly property color lavender: win.light ? "#6344a5" : "#c2adff"
     readonly property color cyan: win.light ? "#006c75" : "#67e4e9"
     readonly property var labels: ({
-        "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
+        "r2b":"R→B", "b2r":"B→R", "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "tsec":"TSEC", "tmsc":"TMSC", "^":"yˣ", "fact":"x!",
@@ -97,11 +97,11 @@ ApplicationWindow {
         onTriggered: win.shortcutKey = ""
     }
     Instantiator {
-        model: Object.keys(win.bindings).concat("0123456789.+-*/^%".split(""), ["A", "B", "D", "F"])
+        model: Object.keys(win.bindings).concat("0123456789.#+-*/^%".split(""), ["A", "B", "D", "F"])
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
-            readonly property bool hexLetter: win.radix === "HEX" && /^[A-F]$/.test(modelData)
+            readonly property bool hexLetter: win.screenData.hexEntry && /^[A-F]$/.test(modelData)
                                               && !(win.choosingMode && modelData === "D")
                                               && !(win.baseMenu && modelData === "B")
                                               && !(win.shift !== "" && modelData === "E")
@@ -172,7 +172,7 @@ ApplicationWindow {
                 Label {
                     objectName: "hexLegend-" + key.modelData
                     visible: text.length > 0
-                    opacity: win.radix === "HEX" ? 1 : 0.45
+                    opacity: win.screenData.hexEntry ? 1 : 0.45
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.leftMargin: win.scaled(5)
@@ -183,7 +183,7 @@ ApplicationWindow {
                     font.bold: true
                 }
                 Row {
-                    visible: row.legends || key.digitWithLegend
+                    visible: row.legends || key.digitWithLegend || key.decimal
                     y: key.digitWithLegend ? win.scaled(1) : 0
                     transformOrigin: Item.Top
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -391,7 +391,7 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.radix === "HEX" ? "1–6 → A–F" : qsTr("Store A–F")) : win.screenData.editing ? qsTr("Entry") : "")
+                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : win.screenData.editing ? qsTr("Entry") : "")
             }
         }
         Rectangle {
@@ -494,7 +494,7 @@ ApplicationWindow {
         }
         PadRow { keys: "base and or xor shl shr"; legends: true }
         PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true }
-        PadRow { keys: "enter sign e swap back"; legends: true }
+        PadRow { keys: "enter sign # swap back"; legends: true }
         PadRow { keys: "second 7 8 9 /"; large: true }
         PadRow { keys: "left 4 5 6 *"; large: true }
         PadRow { keys: "right 1 2 3 -"; large: true }
@@ -611,7 +611,7 @@ ApplicationWindow {
                     text: settings.page === "tips" ? qsTr("Swipe right on the stack to undo and left to redo.") + "\n\n"
                         + qsTr("Press ← then A–F to store x. Tap the letter to recall it.") + "\n\n"
                         + qsTr("Separate numbers with SPC. ENTER finishes the line or duplicates x when idle.") + "\n\n"
-                        + qsTr("Type a depth, then ← and x↔y to roll that level to the top.") + "\n\n"
+                        + qsTr("Type a depth, then → and x↔y to roll that level to the top.") + "\n\n"
                         + qsTr("Use ± after EEX for a negative exponent. LOGₓ takes y then base x.")
                         : qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
                 }
@@ -641,7 +641,8 @@ ApplicationWindow {
                     ["F1", qsTr("Settings")],
                     ["F3  B O D H", "BIN / OCT / DEC / HEX"],
                     ["F4  D / R", "DEG / RAD"],
-                    ["HEX  ← 1–6", "A–F"],
+                    ["← .", "EEX"],
+                    ["HEX  #  ← 1–6", "A–F"],
                     ["← / → / F2", "←   /   →   /   2nd"],
                     ["0–9 . , E N",qsTr("Number, exponent, sign")],
                     ["+ − * / ^ %",qsTr("Arithmetic")],

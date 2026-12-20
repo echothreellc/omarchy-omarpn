@@ -25,19 +25,21 @@ bool Backend::decimalComma() const {
     return mode == 0 ? QLocale().decimalPoint() == "," : mode == 1;
 }
 
+static QString wordText(const QString &text, int base, int bits) {
+    const auto suffix = base == 2 ? 'b' : base == 8 ? 'o' : base == 16 ? 'h' : 'd';
+    return "#" + Decimal::integerText(text, base, bits) + suffix;
+}
+
+static Decimal::Result parseEntry(const QString &part, int base) {
+    return part.startsWith('#') ? Decimal::parse(part.mid(1), base, true) : Decimal::parse(part);
+}
+
 QStringList Backend::numbers(const QList<Value> &values, const QString &entry, QStringList rows) const {
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
-        if (state.base != 10 && !value.real) {
-            const auto integer = Decimal::integerText(value.text, state.base, state.wordSize);
-            if (!integer.isEmpty()) {
-                rows << integer;
-                continue;
-            }
-        }
-        const auto text = Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma());
-        rows << (state.base == 10 ? text : "DEC " + text);
+        rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
+                            : wordText(value.text, state.base, state.wordSize));
     }
     if (!entry.isEmpty()) rows << (decimalComma() ? QString(entry).replace('.', ',') : entry);
     return rows;
@@ -55,7 +57,7 @@ QByteArray Backend::save() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    out << quint32(0x52504e33) << state.stack << state.input << state.registers << state.degrees
+    out << quint32(0x52504e34) << state.stack << state.input << state.registers << state.degrees
         << quint8(state.wordSize) << quint8(state.base);
     return data;
 }
@@ -66,8 +68,8 @@ void Backend::restore(const QByteArray &data) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
-    if (header >= 0x52504e31 && header <= 0x52504e33) {
-        if (header == 0x52504e33) {
+    if (header >= 0x52504e31 && header <= 0x52504e34) {
+        if (header >= 0x52504e33) {
             quint8 bits = 0;
             in >> s.stack >> s.input >> s.registers >> s.degrees >> bits;
             if (bits < 1 || bits > 64) return;
@@ -95,19 +97,27 @@ void Backend::restore(const QByteArray &data) {
         for (double v : registers) s.registers << QString::number(v, 'g', QLocale::FloatingPointShortest);
     } else return;
     static const QRegularExpression entry("\\A-?[0-9]+(?:\\.[0-9]*)?(?:e-?[0-9]*)?\\z");
+    if (header < 0x52504e34 && s.base != 10 && !s.input.isEmpty())
+        s.input.replace(QRegularExpression("(^| )(?=[^ ])"), "\\1#");
     const auto parts = s.input.split(' ', Qt::SkipEmptyParts);
     if (in.status() != QDataStream::Ok || !in.atEnd() || s.registers.size() != 6 ||
         s.stack.size() + parts.size() > 100 || s.input.startsWith(' ') || s.input.contains("  ")) return;
     for (const auto &part : parts) {
-        if (part.size() > (s.base == 2 ? Decimal::maxBits + part.startsWith('-') : 26)) return;
-        if (s.base == 10) {
-            if (!entry.match(part).hasMatch()) return;
-        } else if (part.startsWith('+') || part != part.toUpper() || Decimal::parse(part, s.base).value.isEmpty()) return;
+        if (part.startsWith('#')) {
+            const auto digits = part.mid(1);
+            if (digits.size() > (s.base == 2 ? Decimal::maxBits + digits.startsWith('-') : 26)
+                || digits.startsWith('+') || digits != digits.toUpper()
+                || (!digits.isEmpty() && parseEntry(part, s.base).value.isEmpty())) return;
+        } else if (part.size() > 26 || !entry.match(part).hasMatch()) return;
     }
     for (auto *list : {&s.stack, &s.registers}) {
         for (auto &value : *list) {
             value.text = Decimal::parse(value.text).value;
             if (value.text.isEmpty()) return;
+            const bool integer = !Decimal::integerText(value.text, 10, 64).isEmpty();
+            if (header < 0x52504e34)
+                value.real = s.base == 10 || !integer || (header == 0x52504e33 && value.real);
+            else if (!value.real && !integer) return;
         }
     }
     resetModes();
@@ -138,11 +148,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         if (editing()) copied = state.input.trimmed().section(' ', -1);
         else if (!state.stack.isEmpty()) {
             const auto &x = state.stack.last();
-            copied = x.text;
-            if (state.base != 10) {
-                const auto integer = x.real ? QString() : Decimal::integerText(copied, state.base, state.wordSize);
-                copied = integer.isEmpty() ? "DEC " + copied : integer;
-            }
+            copied = x.real ? x.text : wordText(x.text, state.base, state.wordSize);
         }
     } else {
         // Commit an entry and its operation together, including on undo.
@@ -203,7 +209,7 @@ QString Backend::apply(const QString &key, const QString &payload) {
     if (key == "enter" && !editing() && s.isEmpty()) return {};
     if (key == "space") {
         if (current.isEmpty()) return {};
-        const auto parsed = Decimal::parse(current, state.base);
+        const auto parsed = parseEntry(current, state.base);
         if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
         input += ' ';
         return {};
@@ -220,36 +226,43 @@ QString Backend::apply(const QString &key, const QString &payload) {
     if (key == "back" || key == "drop") {
         if (editing()) {
             input.chop(key == "back" ? 1 : input.size());
-            if (input.mid(start) == "-") input.chop(1);
+            if (input.mid(start) == "-" || input.mid(start) == "#-") input.chop(1);
         }
         else if (!s.isEmpty()) s.removeLast();
         return {};
     }
+    if (key == "#") {
+        if (!current.isEmpty()) return tr("Invalid number");
+        if (s.size() + input.count(' ') >= 100) return full;
+        input += '#';
+        return {};
+    }
     const bool hexLetter = key.size() == 4 && key.startsWith("hex") && QString("ABCDEF").contains(key.back());
     if (hexLetter || (key.size() == 1 && QString("0123456789.e").contains(key))) {
-        if ((hexLetter && state.base != 16) || disabledDigit(key)) return tr("Invalid number");
+        if ((hexLetter && entryBase() != 16) || disabledDigit(key)) return tr("Invalid number");
         if (s.size() + input.count(' ') >= 100) return full;
         if (key == "." && (current.contains('.') || current.contains('e'))) return {};
         if (key == "e" && current.contains('e')) return {};
         if (current.isEmpty() && (key == "." || key == "e")) input += key == "." ? "0" : "1";
-        if (state.base == 2) {
-            const auto bits = current.size() - current.startsWith('-');
+        if (entryBase() == 2) {
+            const auto bits = current.size() - 1 - current.startsWith("#-");
             if (bits >= Decimal::maxBits) return tr("Numeric overflow");
-        } else if (current.size() >= 24) return tr("Invalid number");
+        } else if (current.size() - enteringWord() >= 24) return tr("Invalid number");
         input += hexLetter ? key.right(1) : key;
         return {};
     }
     if (key == "sign" && !current.isEmpty()) {
-        int pos = start + current.indexOf('e') + 1;
+        if (current == "#") return tr("Invalid number");
+        int pos = start + current.indexOf('e') + 1 + enteringWord();
         if (input.mid(pos, 1) == "-") input.remove(pos, 1);
         else input.insert(pos, '-');
         return {};
     }
     if (editing()) {
         for (const auto &part : input.split(' ', Qt::SkipEmptyParts)) {
-            const auto parsed = Decimal::parse(part, state.base);
+            const auto parsed = parseEntry(part, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
-            s.append(parsed.value);
+            s.append(Value(parsed.value, !part.startsWith('#')));
         }
         input.clear();
         if (key == "enter") return {};
@@ -304,11 +317,17 @@ QString Backend::apply(const QString &key, const QString &payload) {
             const int n = QRandomGenerator::global()->bounded(1000000000);
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
-            const auto text = payload.trimmed();
-            const auto parsed = text.startsWith("DEC ") ? Decimal::parse(text.mid(4))
-                                                        : Decimal::parse(text, state.base);
+            auto text = payload.trimmed();
+            if (text.startsWith("DEC ")) text.remove(0, 4);
+            int base = state.base;
+            if (text.startsWith('#') && QString("bohd").contains(text.back())) {
+                const auto suffix = text.back();
+                base = suffix == 'b' ? 2 : suffix == 'o' ? 8 : suffix == 'h' ? 16 : 10;
+                text.chop(1);
+            }
+            const auto parsed = parseEntry(text, base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
-            s.append(Value(parsed.value, text.startsWith("DEC ")));
+            s.append(Value(parsed.value, !text.startsWith('#')));
         } else {
             const int depth = key == "over" ? 2 : 1;
             const auto value = s.at(s.size() - depth);
@@ -317,16 +336,30 @@ QString Backend::apply(const QString &key, const QString &payload) {
         return {};
     }
     if (s.isEmpty()) return tr("Need X value");
+    if (key == "r2b" || key == "b2r") {
+        auto &x = s.last();
+        if (key == "r2b" && x.real)
+            x = Value(Decimal::toWord(x.text, state.wordSize), false);
+        else if (key == "b2r" && !x.real)
+            x = Value(Decimal::integerText(x.text, 10, state.wordSize));
+        return {};
+    }
     const auto x = s.takeLast();
     if (key == "swap") {
         s.insert(s.size()-1, x);
         return {};
     }
     const auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    const bool word = !x.real && (!binary || !y.real);
+    auto visible = [&](const Value &v) {
+        return v.real ? v.text : Decimal::integerText(v.text, 10, state.wordSize);
+    };
     const auto result = bitArity ? Decimal::calculateBits(key, x.text, y.text, state.wordSize)
-        : state.base == 10 || x.real || y.real
-        ? Decimal::calculate(key, x.text, y.text, degrees())
-        : Decimal::calculateWord(key, x.text, y.text, state.wordSize, degrees());
-    if (result.error == Decimal::Error::None) s.append(result.value);
+        : word ? Decimal::calculateWord(key, x.text, y.text, state.wordSize, degrees())
+               : Decimal::calculate(key, visible(x), visible(y), degrees());
+    if (result.error == Decimal::Error::None) {
+        const bool real = (!bitArity && !word) || Decimal::integerText(result.value, 10, 64).isEmpty();
+        s.append(Value(result.value, real));
+    }
     return mathMessage(result.error);
 }

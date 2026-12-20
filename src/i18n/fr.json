@@ -56,7 +56,7 @@
   "Swap / π / square root": "Échanger / π / racine carrée",
   "Swipe right on the stack to undo and left to redo.": "Balayez la pile vers la droite pour annuler ou vers la gauche pour rétablir.",
   "Tangent undefined at this angle": "Tangente non définie pour cet angle",
-  "Type a depth, then ← and x↔y to roll that level to the top.": "Saisissez un numéro de niveau, puis appuyez sur ← et x↔y pour placer sa valeur au sommet de la pile.",
+  "Type a depth, then → and x↔y to roll that level to the top.": "Saisissez un numéro de niveau, puis appuyez sur → et x↔y pour placer sa valeur au sommet de la pile.",
   "Undefined result": "Résultat indéfini",
   "Undo / redo": "Annuler / rétablir",
   "Undo →": "Annuler →",

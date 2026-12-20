@@ -49,14 +49,14 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | Display field | Meaning |
 | --- | --- |
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
-| `hexLegends` | Permanent hexadecimal legends indexed by digit key, active only in HEX. |
+| `hexLegends` | Permanent hexadecimal legends indexed by digit key, active when `hexEntry` is true. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
 | `base`, `wordSize`, `baseMenu`, `angleMenu`, `disabled` | Active base, unsigned word width in bits, which selector is open, and unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex hexF hexF dec` returns 255.
+Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex '#' hexF hexF dec` returns `#255d`.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
@@ -66,6 +66,9 @@ Send the physical key ID after `left` or `right`. The table lists the resolved a
 
 | Physical key | After `left` | After `right` |
 | --- | --- | --- |
+| `.` | `e` | — |
+| `#` | `r2b` | `b2r` |
+| `swap` | `undo` | `roll` |
 | `base` | `maskl` | `maskr` |
 | `and` | `nand` | `bset` |
 | `or` | `nor` | `bclr` |
@@ -76,15 +79,15 @@ Send the physical key ID after `left` or `right`. The table lists the resolved a
 | `8` | `drop` | — |
 | `9` | `%` | — |
 
-Refresh `disabled` after each shift. In BIN, for example, pressing `left` enables keys 7–9 for stack operations. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
+Refresh `disabled` after each shift. During BIN word entry, for example, pressing `left` enables keys 7–9 for OVER, DROP and %. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
 
 Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. Ordinary DEC arithmetic keeps its full precision. See [Programmer keys](README.md#programmer-keys) for details.
 
-Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `3` in HEX and the second returns `2`.
+Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `#3h` in HEX and the second returns `#2h`.
 
 ```sh
-./build/omarpn-cli 8 base E base D 8 1 enter 1 left shl
-./build/omarpn-cli 8 base E base D 8 1 enter 1 left shl right shl
+./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl
+./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl right shl
 ```
 
 ## Packaging and releases

@@ -35,9 +35,9 @@ private:
     QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     struct Value {
         QString text;
-        bool real = false; // RCWS returns a decimal count even in a narrow binary word.
+        bool real = true;
         Value() = default;
-        Value(const QString &text, bool real = false) : text(text), real(real) {}
+        Value(const QString &text, bool real = true) : text(text), real(real) {}
         bool operator==(const Value &v) const { return text == v.text && real == v.real; }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) { return out << v.text << v.real; }
         friend QDataStream &operator>>(QDataStream &in, Value &v) { return in >> v.text >> v.real; }
@@ -63,6 +63,8 @@ private:
     QString activeMenu;
     bool second = false;
     bool hyperbolic = false;
+    bool enteringWord() const { return state.input.section(' ', -1).startsWith('#'); }
+    int entryBase() const { return enteringWord() ? state.base : 10; }
     bool disabledDigit(const QString &key) const;
     QString actionFor(const QString &key) const;
     void resetModes();

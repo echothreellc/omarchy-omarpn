@@ -56,7 +56,7 @@
   "Swap / π / square root": "Intercambiar / π / √x",
   "Swipe right on the stack to undo and left to redo.": "Desliza el dedo sobre la pila hacia la derecha para deshacer o hacia la izquierda para rehacer.",
   "Tangent undefined at this angle": "Tangente indefinida para este ángulo",
-  "Type a depth, then ← and x↔y to roll that level to the top.": "Introduce el número de nivel y pulsa ← y luego x↔y para llevar su valor a la cima de la pila.",
+  "Type a depth, then → and x↔y to roll that level to the top.": "Introduce el número de nivel y pulsa → y luego x↔y para llevar su valor a la cima de la pila.",
   "Undefined result": "Resultado indefinido",
   "Undo / redo": "Deshacer / rehacer",
   "Undo →": "Deshacer →",
