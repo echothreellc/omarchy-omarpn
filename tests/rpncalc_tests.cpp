@@ -1160,9 +1160,19 @@ private slots:
                 QTest::mouseMove(window, origin + QPoint(dx * i / steps, 0), 10);
             QTest::mouseRelease(window, Qt::LeftButton, {}, origin + QPoint(dx, 0));
         };
+        auto stackLabel = [&](int index) {
+            auto *label = item(stack, QString("stack-label-%1").arg(index));
+            return label ? label->property("text").toString() : QString();
+        };
         backend.press("clear");
+        QTRY_COMPARE(stackLabel(0), QString("X 1"));
+        QCOMPARE(stackLabel(1), QString("Y 2"));
+        QCOMPARE(stackLabel(2), QString("3"));
         backend.press("5");
         backend.press("6");
+        QCOMPARE(stackLabel(0), QString("›"));
+        QCOMPARE(stackLabel(1), QString("X 1"));
+        QCOMPARE(stackLabel(2), QString("Y 2"));
         swipe(110);
         QTest::mouseClick(window, Qt::LeftButton, {}, stack->mapToScene(stack->boundingRect().center()).toPoint());
         QVERIFY(backend.rows().isEmpty());

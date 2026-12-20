@@ -106,6 +106,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 ### Stack and memory
 
+- **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
 - SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. EEX starts the exponent, then ± changes its sign.
 - ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 ← x↔y` to bring 10 to the top.
 - **← A** stores x in A without removing it. Tap **A** to recall. B–F work the same way.

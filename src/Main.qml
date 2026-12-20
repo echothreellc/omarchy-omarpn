@@ -367,9 +367,12 @@ ApplicationWindow {
                         anchors.leftMargin: win.scaled(4)
                         anchors.rightMargin: win.scaled(4)
                         StackText {
-                            text: level.entering ? "›" : level.index + (win.screenData.editing ? 0 : 1)
-                            Layout.preferredWidth: win.scaled(24)
-                            horizontalAlignment: Text.AlignHCenter
+                            objectName: "stack-label-" + level.index
+                            readonly property int number: level.index + (win.screenData.editing ? 0 : 1)
+                            text: level.entering ? "›" : number === 1 ? "X 1" : number === 2 ? "Y 2" : String(number)
+                            Layout.preferredWidth: win.scaled(28)
+                            rightPadding: win.scaled(3)
+                            horizontalAlignment: Text.AlignRight
                             font.pixelSize: win.scaled(level.entering ? 16 : 12)
                             color: level.index || win.light ? win.ink : win.accent
                             opacity: level.index ? 0.65 : 1
