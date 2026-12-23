@@ -4,7 +4,7 @@
 [![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](DEVELOPMENT.md#building-and-testing)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
+OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
 
 **[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
@@ -22,26 +22,25 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 **Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
 
-Choose the **v0.5.0** package matching the output of `uname -m`.
+Choose the **v0.6.0** package matching the output of `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.5.0/omarpn-0.5.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.5.0/omarpn-0.5.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package in `~/Downloads` and leave it compressed. Run the entire block. It checks the package against the SHA-256 digest pinned here and only requests administrator privileges if the check succeeds. If verification fails, stop and discard the download.
+Save the matching package in `~/Downloads` and leave it compressed. Use the GitHub CLI (`gh`) to verify the package against the immutable v0.6.0 release before installing. If verification fails, stop and discard the download.
 
 ```sh
 (
   cd "$HOME/Downloads" || exit 1
   arch=$(uname -m)
   case "$arch" in
-    x86_64)  digest=0af425caf25ae010c864a762a174a682b9764f5cb07c80308f1466c7d6efa432 ;;
-    aarch64) digest=bd418cbe685e678c66792fe2fcaed2a000f01d49c15ae7e154f998c6ffe97eb4 ;;
+    x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.5.0-1-$arch.pkg.tar.zst"
-  printf '%s  %s\n' "$digest" "$package" | sha256sum --check - &&
+  package="omarpn-0.6.0-1-$arch.pkg.tar.zst"
+  gh release verify-asset v0.6.0 "./$package" --repo echothreellc/omarchy-omarpn &&
     sudo pacman -U "./$package"
 )
 ```
@@ -99,6 +98,8 @@ Operators finish the current entry automatically. An empty stack shows blank val
 
 ## Keypad
 
+Press **?** or open **☰ → Key reference** to browse functions and worked examples. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
+
 Tap the lavender **←** or cyan **→**, then the key below the matching legend. The shift clears after one operation. Tap the same arrow again or press Escape to cancel.
 
 | Key | ← Lavender | → Cyan |
@@ -109,13 +110,17 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | 1/x | eˣ | Natural logarithm |
 | ENTER | Switch degrees/radians | Hyperbolic mode |
 | ± | π | Euler’s number |
-| EEX | Undo one keystroke | |
-| x↔y | ROLL by the entered depth | |
+| # | R→B converts x to an unsigned word | B→R converts x to an ordinary decimal |
+| . or , | EEX (enter exponent) | |
+| x↔y | Undo one keystroke | ROLL by the entered depth |
 | A–F | Store x in that register | |
+| 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
 | 7 | OVER copies y to the top | |
 | 8 | DROP discards the entry or removes x | |
 | 9 | % computes x percent of y and keeps y | |
 | ⌫ | Clear stack | |
+
+Both timestamps count from midnight UTC on January 1, 1970. Redo restores the original timestamp. Copy preserves the full integer even when the display rounds it.
 
 Tap the **DEG** or **RAD** indicator to choose degrees or radians in the first two memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** still switches units directly.
 
@@ -135,14 +140,28 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 Press **BASE** directly below A or tap the base indicator at the top. The A–D keys become **BIN**, **OCT**, **DEC**, and **HEX**. The current base is highlighted. E and F become **STWS** and **RCWS**. Choose a base to restore the memory keys, or tap the indicator again or press Escape to cancel. On a keyboard, press **F3** followed by **B**, **O**, **D**, or **H**. New sessions start in decimal. The saved session remembers your choice.
 
-- **BIN** accepts only 0 and 1. Keys 2–9 dim.
-- **OCT** accepts 0–7. The 8 and 9 keys dim.
-- **HEX** accepts 0–9 and A–F. The letters on keys 1–6 stay visible but dim outside HEX. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. In HEX, C and E enter digits. Use the on-screen COS key for cosine. The A–F toolbar still controls memory.
-- **DEC** accepts decimal points and exponents. In BIN, OCT, and HEX, fractions and values outside the 64-decimal-digit integer range show a **DEC** prefix. DEC retains full precision and signed arithmetic at every word size.
+Ordinary numbers use decimal digits. Calculations between two ordinary numbers retain signed arithmetic and full precision. Press **#** before each unsigned word to use the selected base. For example, in HEX, **10 SPC #10 ENTER** puts decimal 10 and hexadecimal #10h (16) on the stack. Switch to BIN and only the word changes appearance, to **#10000b**.
 
-Try typing **255** in DEC, then switch to HEX to see **FF**, OCT to see **377**, or BIN to see **11111111**. Switching commits a complete entry in its original base. An incomplete exponent keeps the entry and base unchanged. Undo restores the previous base and entry.
+To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← 0 ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
 
-Copy and paste use the selected base for integers. A **DEC** prefix on copied fractional or large values preserves the full stored decimal value on paste. In BIN, OCT, and HEX, entry and paste keep the low 64 bits.
+<p align="center">
+  <img src="preview-hex.png" width="320" alt="OmaRPN in HEX showing decimal 16 and 255 alongside their hexadecimal equivalents #10h and #FFh">
+</p>
+
+To enter one word in a different base, type a lowercase suffix on the keyboard. In HEX, `#1010b` gives `#Ah`, `#377o` gives `#FFh`, and `#255d` also gives `#FFh`. In DEC, `#FFh` gives `#255d`. Use uppercase **B** and **D** for hexadecimal digits to distinguish them from **b** and **d**. The calculator checks typed digits against the suffix or, if omitted, the selected base when you finish the number.
+
+On the keypad, press **#** then **BASE** and choose the input base before entering digits. For example, with DEC selected, **# BASE HEX ← 6 ← 6 ENTER** gives **#255d**. The suffix stays at the end of the entry, and the stack display base stays DEC. Backspace removes the suffix first.
+
+After **#**, the keypad dims unavailable digits and disables the decimal point and EEX. SPC starts a fresh decimal entry. Backspace over **#** to return to decimal input.
+
+- **BIN** accepts 0 and 1.
+- **OCT** accepts 0–7.
+- **DEC** accepts 0–9.
+- **HEX** accepts 0–9 and A–F. Tap the lavender **←** before each digit from **1** through **6** to enter A through F, or type the letters directly. During hexadecimal entry, C and E enter digits. The A–F toolbar still controls memory.
+
+Switching bases commits a complete entry in its original base. An incomplete exponent or an invalid word keeps the entry and display base unchanged. Undo restores the previous base and entry.
+
+Copying a stacked word includes its base suffix. Paste accepts **#101b**, **#377o**, **#255d** and **#FFh** in any base. A word without a suffix uses the selected base. Unprefixed numbers paste as decimals. Word entry and paste keep the low 64 bits.
 
 ### Programmer keys
 
@@ -157,31 +176,34 @@ Use the row below A–F in any base, including DEC. On the keyboard, **Ctrl+1** 
 | SHL | ROL | #B |
 | SHR | ROR | ASR |
 
-- **AND**, **OR**, **XOR**, **NAND**, and **NOR** combine Y and X bit by bit. **NOT** inverts X. **#B** counts its set bits.
+- With ordinary numbers, **AND**, **OR**, **XOR**, **NOT**, **NAND**, and **NOR** use Boolean logic. Zero is false. Every other value, including a negative number or fraction, is true. The result is an ordinary 0 or 1.
+- With a word operand, these keys operate bit by bit and return a word. For example, in DEC, **2 ENTER 4 AND** gives **1**, while **#2 ENTER #4 AND** gives **#0d**. **#B** counts set bits.
 - **SHL** and **SHR** shift Y left or right by X positions, filling with zeros. **ASR** copies the high bit into the vacated positions. **ROL** and **ROR** rotate left and right, wrapping around at the word size.
 - **BSET**, **BCLR**, and **BTST** set, clear, or test bit X of Y. The low bit is position 0. BTST returns 1 or 0.
 - **MASKL** and **MASKR** set the leftmost or rightmost X bits of an otherwise empty word. X can range from zero through the word size.
 
-These operations require integers. Data uses the low bits of the configured word and results are unsigned. Counts and positions use the full nonnegative input. For example, with 8-bit words in HEX, **81 ENTER 1 ← SHL** rotates left to give **3**, and **4 ← BASE** produces **F0**.
+Bitwise operations require integers. Data uses the low bits of the configured word and results are unsigned. Counts and positions use the full nonnegative input. For example, with 8-bit words in HEX, **#81 ENTER 1 ← SHL** rotates left to give **#3h**, and **4 ← BASE** produces **#F0h**.
 
 ### Word size
 
-BIN, OCT, and HEX share an unsigned word size that defaults to **64 bits**. To set it, enter a bit count in DEC, open BASE, and tap **STWS** (Store Wordsize). This consumes X and rounds it to the nearest integer, which must be 1–64. **RCWS** (Recall Wordsize) pushes the current count as a decimal value. Undo and saved sessions include the word size.
+Words in all four bases share an unsigned word size that defaults to **64 bits**. To set it, enter a bit count in DEC, open BASE, and tap **STWS** (Store Wordsize). This consumes X and rounds it to the nearest integer, which must be 1–64. **RCWS** (Recall Wordsize) pushes the current count as a decimal value. Undo and saved sessions include the word size.
 
-Narrowing the width hides high bits on the stack and in memory. Widening it reveals those bits again. Integer calculations use the visible bits and wrap results to the selected width. Division drops the remainder. For example, set **8 STWS** in DEC and switch to HEX. **FF ENTER 1 +** gives **0**, and **7 ENTER 2 ÷** gives **3**.
+Narrowing the width hides high bits on the stack and in memory. Widening it reveals those bits again. Arithmetic between words uses the visible bits and wraps results to the selected width. Division drops the remainder. For example, set **8 STWS** in DEC and switch to HEX. **#FF ENTER #1 +** gives **#0h**, and **#7 ENTER #2 ÷** gives **#3h**.
+
+For **+**, **−**, **×** and **÷**, mixing a word and an ordinary number converts the ordinary number with **R→B** first. The result is a word. In DEC with 8-bit words, **#7 ENTER 2 ÷** gives **#3d**. For a decimal result, use **B→R** first. **#7 ENTER → # 2 ÷** gives **3.5**. If the divisor rounds or wraps to zero, the calculation stops and leaves the entry intact.
 
 ### Stack and memory
 
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
-- SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. EEX starts the exponent, then ± changes its sign.
-- ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 ← x↔y` to bring 10 to the top.
+- SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.
+- ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 → x↔y` to bring 10 to the top.
 - **← A** stores x in A without removing it. Tap **A** to recall. B–F work the same way.
 - x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
 - % keeps the base. Try `80 Enter 15 % +` for 80 plus 15% (92).
 
 ### Undo and redo
 
-Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← EEX**, press **Left** then **E**, or use **Ctrl+Z**.
+Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← x↔y**, press **Left** then **E**, or use **Ctrl+Z**.
 
 History holds up to 100 changes and resets when you reopen the app. The stack, unfinished input, angle mode, memory, and settings are saved locally on normal exit.
 
@@ -196,12 +218,14 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
 | F3 then S or R | Store or recall the word size |
 | F4 then D or R | Select degrees or radians |
-| A–F | Enter hexadecimal digits in HEX |
-| 0–9, period or comma | Enter a number in the selected base |
-| E, N | Exponent in DEC, change sign |
+| # | Start a word in the selected base |
+| A–F | Enter hexadecimal digits in a word |
+| b, o, d, h | Specify the input base of the current word |
+| 0–9, period or comma | Enter a decimal number or continue a word with valid digits |
+| E, N | Exponent during ordinary entry, change sign |
 | + − * / ^ % | Add, subtract, multiply, divide, y to the power x, percent |
 | X, P, R | Swap, π, square root |
-| S, C, T | Sine, cosine (outside HEX), tangent |
+| S, C, T | Sine, cosine (outside hexadecimal entry), tangent |
 | Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
@@ -242,5 +266,7 @@ The status line identifies missing operands. For example, **+** on an empty stac
 
 HP’s RPN calculators inspired the stack display and paired shift keys.
 Tom Kerrigan’s iOS calculator inspired the compact touchscreen keypad.
-[Omacalc](https://github.com/omacom/omacalc) inspired the Omarchy theme integration
+Omacalc inspired the Omarchy theme integration
 and the way the interface scales with the window.
+
+OmaRPN is an independent project by Echo Three, LLC. No affiliation with or endorsement by the creators of these products is implied.

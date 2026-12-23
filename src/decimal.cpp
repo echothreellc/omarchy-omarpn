@@ -73,13 +73,14 @@ static quint64 word(const QString &value, int bits, int base = 10) {
     return (value.startsWith('-') ? -n : n) & wordMask(bits);
 }
 
-Decimal::Result Decimal::parse(const QString &text, int base) {
-    if (base != 10) {
+Decimal::Result Decimal::parse(const QString &text, int base, bool integer) {
+    if (integer || base != 10) {
         static const QRegularExpression binary("\\A[+-]?[01]+\\z");
         static const QRegularExpression octal("\\A[+-]?[0-7]+\\z");
         static const QRegularExpression hex("\\A[+-]?[0-9A-Fa-f]+\\z");
-        const auto &pattern = base == 2 ? binary : base == 8 ? octal : hex;
-        if ((base != 2 && base != 8 && base != 16) || text.size() > 100
+        static const QRegularExpression decimal("\\A[+-]?[0-9]+\\z");
+        const auto &pattern = base == 2 ? binary : base == 8 ? octal : base == 10 ? decimal : hex;
+        if ((base != 2 && base != 8 && base != 10 && base != 16) || text.size() > 100
                 || !pattern.match(text).hasMatch())
             return {{}, Error::InvalidNumber};
         return {QString::number(word(text, maxBits, base))};
@@ -97,6 +98,15 @@ static bool isInteger(const QString &value) {
 QString Decimal::integerText(const QString &value, int base, int bits) {
     if (!isInteger(value)) return {};
     return QString::number(word(value, bits), base).toUpper();
+}
+
+QString Decimal::toWord(const QString &value, int bits) {
+    Number n(value), modulus;
+    if (mpfr_sgn(n.v) < 0) return "0";
+    mpfr_round(n.v, n.v);
+    mpfr_set_ui_2exp(modulus.v, 1, bits, nearest);
+    mpfr_fmod(n.v, n.v, modulus.v, nearest);
+    return n.format().value;
 }
 
 int Decimal::wordSize(const QString &value) {

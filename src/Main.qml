@@ -58,16 +58,20 @@ ApplicationWindow {
     readonly property color accentInk: theme.accentForeground
     readonly property color displaySurface: Qt.tint(panel, Qt.alpha(ink, light ? 0.055 : 0.04))
     readonly property real keyRadius: scaled(5)
+    readonly property string arrowPath: "M1 5 H10 V1 L19 8 L10 15 V11 H1 Z"
     readonly property color lavender: win.light ? "#6344a5" : "#c2adff"
     readonly property color cyan: win.light ? "#006c75" : "#67e4e9"
     readonly property var labels: ({
-        "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
+        "r2b":"R→B", "b2r":"B→R", "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
-        "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "^":"yˣ", "fact":"x!",
+        "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "tsec":"TSEC", "tmsc":"TMSC", "^":"yˣ", "fact":"x!",
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
         "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"
     })
+    function legendOpacity(side: string): real {
+        return shift === "" ? 0.9 : shift === side ? 1 : 0.55
+    }
     function label(k: string): string {
         if (k.length === 4 && k.startsWith("hex")) return k.slice(3)
         return labels[k] || k.toUpperCase()
@@ -78,7 +82,7 @@ ApplicationWindow {
     }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; onActivated: Qt.quit() }
+    Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
@@ -90,6 +94,8 @@ ApplicationWindow {
     Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
     Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
     Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
+    readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
+                                       && !settings.visible && !help.visible
     property string shortcutKey: ""
     Timer {
         id: releaseShortcut
@@ -97,26 +103,33 @@ ApplicationWindow {
         onTriggered: win.shortcutKey = ""
     }
     Instantiator {
-        model: Object.keys(win.bindings).concat("0123456789.+-*/^%".split(""), ["A", "B", "D", "F"])
+        model: Object.keys(win.bindings).concat("0123456789.#+-*/^%".split(""))
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
-            readonly property bool hexLetter: win.radix === "HEX" && /^[A-F]$/.test(modelData)
-                                              && !(win.choosingMode && modelData === "D")
-                                              && !(win.baseMenu && modelData === "B")
-                                              && !(win.shift !== "" && modelData === "E")
             enabled: !help.visible && !settings.visible
-                     && (hexLetter || !["A", "B", "D", "F"].includes(modelData))
+                     && !(win.typingWord && /^[0-9A-F]$/.test(modelData))
             onActivated: {
                 const key = win.angleMenu && modelData === "R" ? "rad"
                           : win.baseMenu && modelData === "S" ? "E"
                           : win.baseMenu && modelData === "R" ? "F"
-                          : hexLetter ? "hex" + modelData : win.bindings[modelData] || modelData
+                          : win.bindings[modelData] || modelData
                 win.shortcutKey = key
                 releaseShortcut.restart()
                 win.run(key)
             }
         }
+    }
+
+    component Legend: Label {
+        required property string side
+        required property string keyId
+        objectName: "legend-" + keyId + "-" + side
+        visible: text.length > 0
+        opacity: win.legendOpacity(side)
+        text: win.label(win.screenData[side][keyId] ?? "")
+        color: side === "left" ? win.lavender : win.cyan
+        font.weight: Font.DemiBold
     }
 
     component PadRow: RowLayout {
@@ -150,15 +163,15 @@ ApplicationWindow {
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
                 readonly property bool shifted: win.shift !== ""
                                                 && !!win.screenData[win.shift][modelData]
-                readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.68 : 1
+                readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.5 : 1
                 readonly property bool eraser: modelData === "back"
                 readonly property bool decimal: modelData === "."
                 readonly property bool digit: /^[0-9]$/.test(modelData)
-                readonly property bool stackKey: digit && !!win.screenData.left[modelData] && !win.screenData.hexLegends[modelData]
+                readonly property bool digitWithLegend: digit && !!win.screenData.left[modelData] && !win.screenData.hexLegends[modelData]
                 readonly property bool op: ["+","-","*","/"].includes(modelData)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : 100)
+                Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : modelData === "base" ? 120 : 100)
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
                 enabled: !win.screenData.disabled.includes(modelData)
@@ -172,44 +185,44 @@ ApplicationWindow {
                 Label {
                     objectName: "hexLegend-" + key.modelData
                     visible: text.length > 0
-                    opacity: win.radix === "HEX" ? 1 : 0.45
+                    opacity: win.screenData.hexEntry ? win.legendOpacity("left") : 0.5
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.leftMargin: win.scaled(5)
                     anchors.topMargin: win.scaled(2)
                     text: win.label(win.screenData.hexLegends[key.modelData] ?? "")
                     color: win.lavender
-                    font.pixelSize: win.scaled(key.shifted ? 14 : 11)
-                    font.bold: true
+                    font.pixelSize: win.scaled(11)
+                    font.weight: Font.DemiBold
                 }
-                Label {
-                    visible: key.stackKey
+                Item {
+                    id: legends
+                    anchors.alignWhenCentered: false
+                    visible: row.legends || key.digitWithLegend || key.decimal
+                    y: win.scaled(1)
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: win.scaled(1)
-                    text: visible ? win.label(win.screenData.left[key.modelData]) : ""
-                    color: win.lavender
-                    font.pixelSize: win.scaled(9)
-                    font.weight: key.shifted ? Font.Bold : Font.DemiBold
-                }
-                Row {
-                    visible: row.legends
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    scale: Math.min(1, (key.width - win.scaled(2)) / Math.max(1, implicitWidth))
-                    spacing: win.scaled(4)
-                    Repeater {
-                        model: ["left", "right"]
-                        delegate: Label {
-                            required property string modelData
-                            readonly property bool leftSide: modelData === "left"
-                            objectName: "legend-" + key.modelData + "-" + modelData
-                            visible: text.length > 0
-                            opacity: win.shift !== "" && win.shift !== modelData ? 0.62 : 1
-                            text: win.label(win.screenData[modelData][key.modelData] ?? "")
-                            color: leftSide ? win.lavender : win.cyan
-                            font.pixelSize: win.scaled(11)
-                            font.weight: win.shift === modelData ? Font.Bold : Font.DemiBold
-                        }
+                    // Keep full letter height even when long legends need to fit side by side.
+                    readonly property real available: Math.max(1, key.width - win.scaled(4))
+                    width: lavenderLabel.implicitWidth + cyanLabel.implicitWidth
+                           + (lavenderLabel.text && cyanLabel.text ? win.scaled(4) : 0)
+                    transform: Scale {
+                        origin.x: legends.width / 2
+                        xScale: Math.min(1, legends.available / Math.max(1, legends.width))
+                    }
+
+                    Legend {
+                        id: lavenderLabel
+                        keyId: key.modelData
+                        side: "left"
+                        anchors.left: parent.left
+                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
+                    }
+                    Legend {
+                        id: cyanLabel
+                        keyId: key.modelData
+                        side: "right"
+                        anchors.right: parent.right
+                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
                     }
                 }
                 onClicked: win.run(modelData)
@@ -284,14 +297,14 @@ ApplicationWindow {
                             PathSvg {
                                 path: key.eraser
                                     ? "M1 8 L6 2 H19 V14 H6 Z M10 5.5 L15 10.5 M15 5.5 L10 10.5"
-                                    : "M1 5 H10 V1 L19 8 L10 15 V11 H1 Z"
+                                    : win.arrowPath
                             }
                         }
                     }
                 }
                 contentItem: Label {
                     visible: !key.arrow && !key.eraser
-                    topPadding: key.stackKey ? win.scaled(10) : 0
+                    topPadding: key.digitWithLegend ? win.scaled(10) : 0
                     opacity: key.faceOpacity
                     text: key.modelData === "enter" ? key.text + "  ↵" : key.text
                     color: key.primary ? win.accentInk
@@ -299,7 +312,7 @@ ApplicationWindow {
                            : key.op || row.registers ? win.accent : win.ink
                     font.pixelSize: win.scaled(key.decimal ? 27 : key.digit ? 22
                                                : key.op || key.modelData === "menu" ? 20 : 12)
-                    font.weight: key.digit ? Font.Medium : Font.DemiBold
+                    font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     fontSizeMode: Text.Fit
@@ -329,6 +342,17 @@ ApplicationWindow {
     }
 
     ColumnLayout {
+        focus: true
+        // Shortcuts fold letter case. Use the typed character to distinguish
+        // binary/decimal suffixes from hexadecimal B and D.
+        Keys.onPressed: event => {
+            if (!win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+                return
+            const ch = event.text
+            if (!/^[0-9a-fA-Foh]$/.test(ch)) return
+            win.run("word" + ch)
+            event.accepted = true
+        }
         anchors.centerIn: parent
         // Limit horizontal stretch on ultrawide displays.
         width: Math.min(win.scaled(640), parent.width - 2 * win.scaled(8))
@@ -337,22 +361,32 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
-            Column {
-                spacing: win.scaled(2)
+            Item {
+                id: stackIcon
+                // Keep every bar the same number of physical pixels at fractional display scales.
+                readonly property real dpr: Screen.devicePixelRatio
+                readonly property real stroke: Math.round(1.5 * win.uiScale * dpr) / dpr
+                readonly property real pitch: stroke + Math.round(2 * win.uiScale * dpr) / dpr
+                implicitWidth: win.scaled(14)
+                implicitHeight: 2 * pitch + stroke
                 Repeater {
                     model: 3
                     Rectangle {
                         required property int index
+                        y: index * stackIcon.pitch
                         width: win.scaled(8 + index * 3)
-                        height: win.scaled(2)
+                        height: stackIcon.stroke
                         color: win.accent
                     }
                 }
             }
             Label {
                 id: depthLabel
+                objectName: "stackDepth"
                 text: win.screenData.depth
-                font.bold: true
+                font.family: stack.typeface
+                font.pixelSize: stack.labelSize
+                font.letterSpacing: stack.tracking
                 horizontalAlignment: Text.AlignHCenter
                 Layout.preferredWidth: Math.ceil(depthMetrics.advanceWidth)
                 TextMetrics {
@@ -374,8 +408,34 @@ ApplicationWindow {
                 onClicked: win.run("angles")
             }
             Label {
-                visible: win.second || win.hyperbolic
-                text: win.second ? "2nd" : "HYP"
+                objectName: "shiftIndicator"
+                visible: win.second || win.shift !== ""
+                Layout.preferredWidth: win.scaled(23)
+                horizontalAlignment: Text.AlignHCenter
+                text: win.second ? "2nd" : ""
+                font.pixelSize: win.scaled(11)
+                font.bold: true
+                color: win.accent
+                Accessible.name: win.second ? text : win.label(win.shift)
+                Shape {
+                    objectName: "shiftArrow"
+                    visible: win.shift !== ""
+                    anchors.centerIn: parent
+                    width: 20
+                    height: 16
+                    scale: win.uiScale * 0.8
+                    rotation: win.shift === "left" ? 180 : 0
+                    ShapePath {
+                        strokeColor: "transparent"
+                        fillColor: win.shift === "left" ? win.lavender : win.cyan
+                        PathSvg { path: win.arrowPath }
+                    }
+                }
+            }
+            Label {
+                objectName: "hypIndicator"
+                visible: win.hyperbolic
+                text: "HYP"
                 font.pixelSize: win.scaled(11)
                 font.bold: true
                 color: win.accent
@@ -389,7 +449,7 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.radix === "HEX" ? "1–6 → A–F" : qsTr("Store A–F")) : win.screenData.editing ? qsTr("Entry") : "")
+                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : win.screenData.editing ? qsTr("Entry") : "")
             }
         }
         Rectangle {
@@ -420,6 +480,8 @@ ApplicationWindow {
             }
             ListView {
                 id: stack
+                readonly property int labelSize: win.scaled(12)
+                readonly property real tracking: 0.5 * win.uiScale
                 readonly property string typeface: ["iA Writer Mono S", "Liberation Mono"].find(
                     family => Qt.fontFamilies().includes(family)) || "monospace"
                 anchors.fill: parent
@@ -436,7 +498,7 @@ ApplicationWindow {
                     verticalAlignment: Text.AlignVCenter
                     font.family: stack.typeface
                     font.pixelSize: win.scaled(17)
-                    font.letterSpacing: 0.5 * win.uiScale
+                    font.letterSpacing: stack.tracking
                     fontSizeMode: Text.HorizontalFit
                     color: win.ink
                 }
@@ -461,7 +523,7 @@ ApplicationWindow {
                             Layout.preferredWidth: win.scaled(28)
                             rightPadding: win.scaled(3)
                             horizontalAlignment: Text.AlignRight
-                            font.pixelSize: win.scaled(level.entering ? 16 : 12)
+                            font.pixelSize: level.entering ? win.scaled(16) : stack.labelSize
                             color: level.index || win.light ? win.ink : win.accent
                             opacity: level.index ? 0.65 : 1
                         }
@@ -490,7 +552,7 @@ ApplicationWindow {
         }
         PadRow { keys: "base and or xor shl shr"; legends: true }
         PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true }
-        PadRow { keys: "enter sign e swap back"; legends: true }
+        PadRow { keys: "enter sign # swap back"; legends: true }
         PadRow { keys: "second 7 8 9 /"; large: true }
         PadRow { keys: "left 4 5 6 *"; large: true }
         PadRow { keys: "right 1 2 3 -"; large: true }
@@ -516,7 +578,7 @@ ApplicationWindow {
             win.prefs.notation === 0
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
-            ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Shortcuts"), "›"],
+            ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
         function choose(name: string) {
@@ -607,54 +669,20 @@ ApplicationWindow {
                     text: settings.page === "tips" ? qsTr("Swipe right on the stack to undo and left to redo.") + "\n\n"
                         + qsTr("Press ← then A–F to store x. Tap the letter to recall it.") + "\n\n"
                         + qsTr("Separate numbers with SPC. ENTER finishes the line or duplicates x when idle.") + "\n\n"
-                        + qsTr("Type a depth, then ← and x↔y to roll that level to the top.") + "\n\n"
+                        + qsTr("Type a depth, then → and x↔y to roll that level to the top.") + "\n\n"
                         + qsTr("Use ± after EEX for a negative exponent. LOGₓ takes y then base x.")
                         : qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
                 }
             }
         }
     }
-    Popup {
+    KeyReference {
         id: help
-        objectName: "help"
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        width: Math.min(win.scaled(400), win.width - win.scaled(20))
-        padding: win.scaled(12)
-        font.pixelSize: win.scaled(14)
-        background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
-        contentItem: ColumnLayout {
-            spacing: win.scaled(5)
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
-            Label { text: qsTr("Shortcuts"); font.bold: true; color: win.accent }
-            Repeater {
-                model: [
-                    ["3 Enter 4 +",qsTr("Example → 7")],
-                    ["Enter",qsTr("Push or duplicate")],
-                    ["Space", "SPC"],
-                    ["F1", qsTr("Settings")],
-                    ["F3  B O D H", "BIN / OCT / DEC / HEX"],
-                    ["F4  D / R", "DEG / RAD"],
-                    ["HEX  ← 1–6", "A–F"],
-                    ["← / → / F2", "←   /   →   /   2nd"],
-                    ["0–9 . , E N",qsTr("Number, exponent, sign")],
-                    ["+ − * / ^ %",qsTr("Arithmetic")],
-                    ["X / P / R",qsTr("Swap / π / square root")],
-                    ["S C T", "sin   cos   tan"],
-                    ["Backspace / Del",qsTr("Erase / drop")],
-                    ["Ctrl+Del",qsTr("Clear stack")],
-                    ["Ctrl+Z / Ctrl+Shift+Z",qsTr("Undo / redo")],
-                    ["Ctrl+C / Ctrl+V",qsTr("Copy / paste")],
-                    ["? / Esc / Q",qsTr("Help / close / quit")]
-                ]
-                delegate: RowLayout {
-                    required property var modelData
-                    Label { text: modelData[0]; color: win.accent }
-                    Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: modelData[1]; wrapMode: Text.Wrap }
-                }
-            }
-        }
+        scaleFactor: win.uiScale
+        rtl: win.rightToLeft
+        ink: win.ink
+        panel: win.panel
+        accent: win.accent
+        radius: theme.radius
     }
 }

@@ -49,14 +49,17 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | Display field | Meaning |
 | --- | --- |
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
-| `hexLegends` | Permanent hexadecimal legends indexed by digit key, active only in HEX. |
+| `wordEntry` | True when the current token starts with `#`. |
+| `hexLegends` | Permanent hexadecimal legends indexed by digit key, active when `hexEntry` is true. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
 | `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
 | `base`, `wordSize`, `baseMenu`, `angleMenu`, `disabled` | Active base, unsigned word width in bits, which selector is open, and unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. In HEX, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex hexF hexF dec` returns 255.
+Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex '#' hexF hexF dec` returns `#255d`.
+
+To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
@@ -66,6 +69,9 @@ Send the physical key ID after `left` or `right`. The table lists the resolved a
 
 | Physical key | After `left` | After `right` |
 | --- | --- | --- |
+| `.` | `e` | — |
+| `#` | `r2b` | `b2r` |
+| `swap` | `undo` | `roll` |
 | `base` | `maskl` | `maskr` |
 | `and` | `nand` | `bset` |
 | `or` | `nor` | `bclr` |
@@ -76,32 +82,32 @@ Send the physical key ID after `left` or `right`. The table lists the resolved a
 | `8` | `drop` | — |
 | `9` | `%` | — |
 
-Refresh `disabled` after each shift. In BIN, for example, pressing `left` enables keys 7–9 for stack operations. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
+Refresh `disabled` after each shift. During BIN word entry, for example, pressing `left` enables keys 7–9 for OVER, DROP and %. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
 
-Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. Ordinary DEC arithmetic keeps its full precision. See [Programmer keys](README.md#programmer-keys) for details.
+AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitwise logic if any operand is a word. Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. For `+`, `-`, `*` and `/`, a word operand triggers `r2b` conversion of its real counterpart. Two real operands keep full precision in every base. See [Programmer keys](README.md#programmer-keys) for details.
 
-Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `3` in HEX and the second returns `2`.
+Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `#3h` in HEX and the second returns `#2h`.
 
 ```sh
-./build/omarpn-cli 8 base E base D 8 1 enter 1 left shl
-./build/omarpn-cli 8 base E base D 8 1 enter 1 left shl right shl
+./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl
+./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl right shl
 ```
 
 ## Packaging and releases
 
-Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release.
+Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
 
-On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.5.0` with the version in `CMakeLists.txt`.
+On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.6.0` with the version in `CMakeLists.txt`.
 
 ```sh
 sudo pacman -S --needed desktop-file-utils hicolor-icon-theme qt6-wayland ttf-liberation xdg-desktop-portal
-bin/package v0.5.0
+bin/package v0.6.0
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 
 `bin/package` fills in the version and source checksum in [the Arch recipe](packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
 
-**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.5.0 from the current commit, run `git tag v0.5.0` followed by `git push origin v0.5.0`.
+**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.6.0 from the current commit, run `git tag v0.6.0` followed by `git push origin v0.6.0`.
 
 GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and launches the calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
