@@ -29,18 +29,19 @@ Choose the **v0.6.0** package matching the output of `uname -m`.
 | `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-x86_64.pkg.tar.zst) |
 | `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package in `~/Downloads` and leave it compressed. Use the GitHub CLI (`gh`) to verify the package against the immutable v0.6.0 release before installing. If verification fails, stop and discard the download.
+Save the matching package in `~/Downloads` and leave it compressed. Run the entire block. It checks the package against the SHA-256 digest pinned here and only requests administrator privileges if the check succeeds. If verification fails, stop and discard the download.
 
 ```sh
 (
   cd "$HOME/Downloads" || exit 1
   arch=$(uname -m)
   case "$arch" in
-    x86_64|aarch64) ;;
+    x86_64)  digest=ddef3ae54fc956bd9f57df15933a2e6f2658fc43351b83402b40dd9c1e317faf ;;
+    aarch64) digest=3794989e479378fbecb2574a16a4b0b6c6bed0725d4aa907a4d4c4c3f7ea928e ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
   package="omarpn-0.6.0-1-$arch.pkg.tar.zst"
-  gh release verify-asset v0.6.0 "./$package" --repo echothreellc/omarchy-omarpn &&
+  printf '%s  %s\n' "$digest" "$package" | sha256sum --check - &&
     sudo pacman -U "./$package"
 )
 ```
