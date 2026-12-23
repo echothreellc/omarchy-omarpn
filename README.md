@@ -22,26 +22,25 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 **Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
 
-Choose the **v0.5.0** package matching the output of `uname -m`.
+Choose the **v0.6.0** package matching the output of `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.5.0/omarpn-0.5.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.5.0/omarpn-0.5.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package in `~/Downloads` and leave it compressed. Run the entire block. It checks the package against the SHA-256 digest pinned here and only requests administrator privileges if the check succeeds. If verification fails, stop and discard the download.
+Save the matching package in `~/Downloads` and leave it compressed. Use the GitHub CLI (`gh`) to verify the package against the immutable v0.6.0 release before installing. If verification fails, stop and discard the download.
 
 ```sh
 (
   cd "$HOME/Downloads" || exit 1
   arch=$(uname -m)
   case "$arch" in
-    x86_64)  digest=0af425caf25ae010c864a762a174a682b9764f5cb07c80308f1466c7d6efa432 ;;
-    aarch64) digest=bd418cbe685e678c66792fe2fcaed2a000f01d49c15ae7e154f998c6ffe97eb4 ;;
+    x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.5.0-1-$arch.pkg.tar.zst"
-  printf '%s  %s\n' "$digest" "$package" | sha256sum --check - &&
+  package="omarpn-0.6.0-1-$arch.pkg.tar.zst"
+  gh release verify-asset v0.6.0 "./$package" --repo echothreellc/omarchy-omarpn &&
     sudo pacman -U "./$package"
 )
 ```

@@ -136,6 +136,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          # Publish only the curated changes from this tag's source archive.
+          name="omarpn-${GITHUB_REF_NAME#v}"
+          tar -xOzf "$name.tar.gz" "$name/ROADMAP.md" |
+            awk -v tag="$GITHUB_REF_NAME" '
+              /^##+ / { selected = (index($2, "[" tag "](") == 1) }
+              selected && /^- \[x\] / { sub(/^- \[x\] /, "- "); print }
+            ' > ../notes.md
+          test -s ../notes.md
+          {
+            printf '\n## SHA-256\n\n```text\n'
+            cat SHA256SUMS
+            echo '```'
+          } >> ../notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes --title "OmaRPN $GITHUB_REF_NAME" \
+            --verify-tag --notes-file ../notes.md --title "OmaRPN $GITHUB_REF_NAME" \
             ./*.pkg.tar.zst ./*.tar.gz SHA256SUMS

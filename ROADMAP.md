@@ -36,7 +36,6 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 ## Everyday use
 
 - [ ] Remember the previous window size.
-- [ ] Offer optional keyboard shortcut hints when hovering over keys.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.
 
@@ -56,6 +55,16 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 - [ ] Add financial functions.
 
 ## Completed
+
+### [v0.6.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.6.0)
+
+- [x] Enter ordinary numbers in decimal in every base. Press **#** to enter a word. Use lowercase suffixes such as `#FFh` to specify a different input base.
+- [x] Convert between ordinary numbers and words with **← #** and **→ #**. Mixed addition, subtraction, multiplication and division use the selected word size.
+- [x] Use Boolean logic on ordinary numbers and bitwise logic on words.
+- [x] Find **EEX** on **← .**, **UNDO** on **← x↔y** and **ROLL** on **→ x↔y**. Read the active shift beside the angle indicator.
+- [x] Push Unix time in seconds with **← 0** or milliseconds with **→ 0**.
+- [x] Press **?** to search the key reference for functions, worked examples and shortcuts.
+- [x] Restore v0.5.0 sessions, including memory registers and unfinished entries.
 
 ### [v0.5.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.5.0)
 
