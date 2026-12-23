@@ -4,7 +4,7 @@
 [![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](DEVELOPMENT.md#building-and-testing)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), an HP-inspired keypad, and a scrollable 100-level stack.
+OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
 
 **[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
@@ -267,5 +267,7 @@ The status line identifies missing operands. For example, **+** on an empty stac
 
 HP’s RPN calculators inspired the stack display and paired shift keys.
 Tom Kerrigan’s iOS calculator inspired the compact touchscreen keypad.
-[Omacalc](https://github.com/omacom/omacalc) inspired the Omarchy theme integration
+Omacalc inspired the Omarchy theme integration
 and the way the interface scales with the window.
+
+OmaRPN is an independent project by Echo Three, LLC. No affiliation with or endorsement by the creators of these products is implied.
