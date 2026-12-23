@@ -1231,6 +1231,48 @@ private slots:
         QCOMPARE(restored.display()["wordSize"].toInt(), 64);
     }
 
+    // Frozen Backend::save() output from v0.5.0 (12e6cf0), independent of the current writer.
+    void migrate050HexSession() {
+        // 0.5, 8 STWS, RAD, HEX, 1AB STO A, RCWS STO B, then unfinished F SPC A.
+        Backend b;
+        b.configure("separator", 2);
+        b.restore(QByteArray::fromBase64(
+            "UlBOMwAAAAMAAAAGADAALgA1AAAAAAYANAAyADcAAAAAAgA4AQAAAAYARgAgAEEAAAAGAAAA"
+            "BgA0ADIANwAAAAACADgBAAAAAgAwAAAAAAIAMAAAAAACADAAAAAAAgAwAAAIEA=="));
+        QCOMPARE(b.display()["base"].toString(), "HEX");
+        QCOMPARE(b.display()["wordSize"].toInt(), 8);
+        QVERIFY(!b.degrees());
+        QVERIFY(b.editing());
+        QCOMPARE(b.rows(), QStringList({"0.5", "#ABh", "8", "#F #A"}));
+        QCOMPARE(b.memory().at(0), "#ABh");
+        QCOMPARE(b.memory().at(1), "8");
+
+        Backend reopened;
+        reopened.configure("separator", 2);
+        reopened.restore(b.save());
+        QCOMPARE(reopened.rows(), b.rows());
+        QCOMPARE(reopened.memory(), b.memory());
+        reopened.press("-");
+        QCOMPARE(reopened.rows().last(), "#5h");
+        for (auto key : {"1", "6", "stws", "A"}) reopened.press(key);
+        QCOMPARE(reopened.rows(), QStringList({"0.5", "#1ABh", "8", "#5h", "#1ABh"}));
+    }
+
+    void migrate050DecimalSession() {
+        // 42 STO A followed by an unfinished negative exponent.
+        Backend b;
+        b.restore(QByteArray::fromBase64(
+            "UlBOMwAAAAEAAAAEADQAMgAAAAAGADEAZQAtAAAABgAAAAQANAAyAAAAAAIAMAAAAAACADAA"
+            "AAAAAgAwAAAAAAIAMAAAAAACADAAAUAK"));
+        QCOMPARE(b.rows(), QStringList({"42", "1e-"}));
+        b.press("2");
+        b.press("+");
+        QCOMPARE(b.press("copy").copyText, "42.01");
+        b.press("hex");
+        QCOMPARE(b.memory().first(), "42");
+        QCOMPARE(b.press("copy").copyText, "42.01");
+    }
+
     void importsRpnCalcProfile() {
         QTemporaryDir home;
         QVERIFY(home.isValid());
