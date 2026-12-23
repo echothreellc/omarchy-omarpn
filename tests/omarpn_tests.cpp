@@ -1964,10 +1964,14 @@ private slots:
         QTRY_VERIFY(mode->isVisible() && mode->width() > 0);
         QCOMPARE(mode->property("text").toString(), "2nd");
         QVERIFY(!arrow->isVisible());
+        // A newly visible label can still have geometry from a previous shift.
+        // Finish the status row layout before sampling either position.
+        mode->parentItem()->ensurePolished();
         const auto modeCenter = mode->mapToScene(mode->boundingRect().center());
         clickKey("left");
         QTRY_VERIFY(arrow->isVisible());
         QCOMPARE(arrow->rotation(), 180.0);
+        mode->parentItem()->ensurePolished();
         QTRY_VERIFY(QLineF(modeCenter, arrow->mapToScene(arrow->boundingRect().center())).length() <= 1);
         QCOMPARE(leftLegend->opacity(), 1.0);
         QCOMPARE(rightLegend->opacity(), 0.55);
