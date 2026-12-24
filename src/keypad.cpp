@@ -7,7 +7,7 @@ const QVariantMap leftKeys{{".","e"}, {"#","r2b"}, {"base","maskl"}, {"and","nan
                            {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"},
                            {"e","undo"}, {"swap","undo"}, {"back","clear"}};
 const QVariantMap rightKeys{{"swap","roll"}, {"#","b2r"}, {"base","maskr"}, {"and","bset"}, {"or","bclr"}, {"xor","btst"},
-                            {"shl","popcount"}, {"shr","asr"}, {"0","tmsc"},
+                            {"shl","popcount"}, {"shr","asr"}, {"0","tmsc"}, {"7","toq"}, {"8","toqpi"}, {"9","eval"},
                             {"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
                             {"sign","euler"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},

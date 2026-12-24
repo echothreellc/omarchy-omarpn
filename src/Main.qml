@@ -65,6 +65,7 @@ ApplicationWindow {
         "r2b":"R→B", "b2r":"B→R", "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
         "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
+        "toq":"→Q", "toqpi":"→Qπ", "eval":"EVAL",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "tsec":"TSEC", "tmsc":"TMSC", "^":"yˣ", "fact":"x!",
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
         "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"

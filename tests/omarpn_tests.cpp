@@ -395,6 +395,116 @@ private slots:
         QCOMPARE(b.save(), saved);
     }
 
+    void fractions() {
+        Backend b;
+        auto paste = [&](const QString &v) { b.press("paste", v); };
+        auto check = [&](const QString &op, const QString &expected) {
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows().last(), expected);
+        };
+        paste("3/4");
+        paste("2/3");
+        check("+", "17/12");
+        paste("1/6");
+        check("-", "5/4");
+        check("inv", "4/5");
+        check("square", "16/25");
+        check("sign", "-16/25");
+        paste("-2/3");
+        check("/", "24/25");
+        paste("0.25");
+        check("*", "6/25");
+        check("eval", "0.24");
+        check("toq", "6/25");
+        check("undo", "0.24");
+        check("redo", "6/25");
+        paste("1/3");
+        check("enter", "1/3");
+        check("+", "2/3");
+        paste("1/3");
+        check("+", "1");
+        paste("7.896");
+        check("toq", "987/125");
+        paste("1/-8");
+        check("eval", "-0.125");
+        paste("1/4");
+        check("sqrt", "0.5");
+        paste("1/2");
+        paste("1e2");
+        check("+", "201/2");
+        paste("1");
+        paste("3");
+        b.press("/");
+        check("toq", "1/3");
+        QCOMPARE(b.press("copy").copyText, QString("1/3"));
+        b.press("stoA");
+        b.press("sto", "third");
+        b.press("pi");
+        paste("2");
+        b.press("/");
+        check("toqpi", "π/2");
+        check("sign", "-π/2");
+        paste("2");
+        check("*", "-π");
+        paste("π");
+        check("/", "-1");
+        b.press("tau");
+        check("toqpi", "2π");
+        b.press("stoB");
+        b.press("pi");
+        const auto original = b.press("copy").copyText;
+        b.press("toq");
+        QVERIFY(b.rows().last().startsWith("≈"));
+        QCOMPARE(b.press("copy").copyText, original);
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.rows(), b.rows());
+        restored.press("eval");
+        QCOMPARE(restored.press("copy").copyText, original);
+        restored.press("A");
+        restored.press("rcl", "third");
+        restored.press("+");
+        QCOMPARE(restored.rows().last(), QString("2/3"));
+        restored.press("B");
+        QCOMPARE(restored.rows().last(), QString("2π"));
+        restored.press("rad");
+        restored.press("sin");
+        QCOMPARE(restored.rows().last(), QString("0"));
+    }
+
+    void fractionErrors() {
+        Backend b;
+        b.press("paste", "1/3");
+        b.press("stoA");
+        b.press("7");
+        const auto saved = b.save();
+        for (const auto *text : {"1/0", "1//2", "/3", "0/0"}) {
+            b.press("paste", text);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.save(), saved);
+        }
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"1/3"});
+        b.press("paste", "0/1");
+        b.press("/");
+        QCOMPARE(b.error(), QString("Division by zero"));
+        QCOMPARE(b.rows(), QStringList({"1/3", "0"}));
+        b.press("drop");
+        b.press("A");
+        b.press("+");
+        QCOMPARE(b.rows().last(), QString("2/3"));
+        b.press("paste", "#3d");
+        b.press("toq");
+        QCOMPARE(b.error(), QString("Invalid number"));
+        b.press("paste", QString(200, '9') + "/7");
+        b.press("square");
+        QCOMPARE(b.error(), QString("Numeric overflow"));
+        b.press("paste", "1e-300");
+        b.press("toqpi");
+        QCOMPARE(b.error(), QString("Numeric underflow"));
+    }
+
     void namedVariables() {
         Backend b;
         b.press("sto", "radius");
@@ -2131,6 +2241,11 @@ private slots:
         sequence("4 left sqrt", "16");
         sequence("2 left ^", "100");
         sequence("0 left inv", "1");
+        sequence("1 space 3 / right 7", "1/3");
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_9);
+        QCOMPARE(backend.rows().last(), QString("0.33333333333333333333"));
+        sequence("left sign right 8", "π");
         sequence("left sign", "3.1415926535897932385");
         sequence("1 space 2 space 3 space 3 right swap", "1");
         sequence("1 left back", "");
@@ -2315,7 +2430,7 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("7"));
         backend.press("clear");
         auto checkLegends = [&] {
-            for (const QString name : {"swap", "#", "base", "0", "sqrt", "sign"}) {
+            for (const QString name : {"swap", "#", "base", "0", "7", "8", "9", "sqrt", "sign"}) {
                 auto *key = item(window->contentItem(), name);
                 auto *left = item(window->contentItem(), "legend-" + name + "-left");
                 auto *right = item(window->contentItem(), "legend-" + name + "-right");

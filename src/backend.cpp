@@ -50,7 +50,8 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, Q
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
-        rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
+        if (!value.fraction.isEmpty()) rows << value.fraction;
+        else rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
                             : wordText(value.text, state.base, state.wordSize));
     }
     if (!entry.isEmpty()) rows << (decimalComma() ? QString(entry).replace('.', ',') : entry);
@@ -69,7 +70,7 @@ QVariantMap Backend::variables(bool full) const {
     QVariantMap result;
     for (auto it = state.variables.cbegin(); it != state.variables.cend(); ++it) {
         const auto &value = it.value();
-        result.insert(it.key(), full && value.real ? value.text : numbers({value}, {}).first());
+        result.insert(it.key(), full && value.real ? value.operand() : numbers({value}, {}).first());
     }
     return result;
 }
@@ -145,6 +146,11 @@ void Backend::restore(const QByteArray &data) {
     const auto validate = [header, &s](Value &value) {
         value.text = Decimal::parse(value.text).value;
         if (value.text.isEmpty()) return false;
+        if (!value.fraction.isEmpty()) {
+            const auto f = value.exact() ? Decimal::parseFraction(value.fraction)
+                : Decimal::approximate(value.text, value.fraction.contains("π"));
+            return f.label == value.fraction && f.decimal == value.text;
+        }
         const bool integer = !Decimal::integerText(value.text, 10, 64).isEmpty();
         if (header < 0x52504e34)
             value.real = s.base == 10 || !integer || (header == 0x52504e33 && value.real);
@@ -183,7 +189,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         if (editing()) copied = state.input.trimmed().section(' ', -1);
         else if (!state.stack.isEmpty()) {
             const auto &x = state.stack.last();
-            copied = x.real ? x.text : wordText(x.text, state.base, state.wordSize);
+            copied = x.real ? x.operand() : wordText(x.text, state.base, state.wordSize);
         }
     } else {
         // Commit an entry and its operation together, including on undo.
@@ -394,6 +400,13 @@ QString Backend::apply(const QString &action, const QString &payload) {
         } else if (key == "paste") {
             auto text = payload.trimmed();
             if (text.startsWith("DEC ")) text.remove(0, 4);
+            if (text.contains('/') || text.contains("π")) {
+                const auto f = Decimal::parseFraction(text);
+                if (f.error != Decimal::Error::None) return mathMessage(f.error);
+                s.append(Value(f.decimal));
+                s.last().fraction = f.label;
+                return {};
+            }
             const auto parsed = parseEntry(text, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
             s.append(Value(parsed.value, !text.startsWith('#')));
@@ -405,6 +418,17 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     if (s.isEmpty()) return tr("Need X value");
+    if (key == "toq" || key == "toqpi" || key == "eval") {
+        auto &x = s.last();
+        if (!x.real) return tr("Invalid number");
+        if (key == "eval") x.fraction.clear();
+        else if (x.fraction.isEmpty() || x.fraction.contains("π") != (key == "toqpi")) {
+            const auto f = Decimal::approximate(x.text, key == "toqpi");
+            if (f.error != Decimal::Error::None) return mathMessage(f.error);
+            x.fraction = f.label;
+        }
+        return {};
+    }
     if (key == "r2b" || key == "b2r") {
         auto &x = s.last();
         if (key == "r2b" && x.real)
@@ -419,6 +443,15 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    if (x.real && y.real && (x.exact() || y.exact())) {
+        const auto f = Decimal::fractionOperation(key, x.operand(), y.operand());
+        if (f.error != Decimal::Error::None) return mathMessage(f.error);
+        if (!f.label.isEmpty()) {
+            s.append(Value(f.decimal));
+            s.last().fraction = f.label;
+            return {};
+        }
+    }
     if (x.real && y.real && (key == "and" || key == "or" || key == "xor" ||
                              key == "not" || key == "nand" || key == "nor")) {
         // Logical operations on ordinary numbers have one-bit truth tables.

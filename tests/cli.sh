@@ -12,6 +12,13 @@ for name in pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
+[[ $("$cli" 3/4 2/3 +) == 17/12 ]]
+[[ $("$cli" 1/3 1/3 + 1/3 +) == 1 ]]
+[[ $("$cli" 0.125 toq) == 1/8 ]]
+[[ $("$cli" pi 2 / toqpi) == π/2 ]]
+[[ $("$cli" 1/8 eval) == 0.125 ]]
+if error=$("$cli" --json 3/4 1/0); then exit 1; fi
+[[ $error == *'"rows":["3/4"]'* && $error == *'Division by zero'* ]]
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]

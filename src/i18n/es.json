@@ -28,6 +28,7 @@
   "Invalid variable name": "Nombre de variable no válido",
   "Log base must be > 0 and ≠ 1": "La base del log debe ser > 0 y ≠ 1",
   "Log requires a positive value": "El log requiere un número positivo",
+  "Show a fraction, a multiple of π, or the decimal value.": "Mostrar una fracción, un múltiplo de π o el valor decimal.",
   "Unknown variable": "Variable desconocida",
   "Word size must be 1–64": "El tamaño de palabra debe ser de 1 a 64",
   "Integers required": "Se requieren enteros",

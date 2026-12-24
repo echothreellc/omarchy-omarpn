@@ -98,7 +98,7 @@ static void printJson(QTextStream &output, const QVariantMap &display) {
 }
 
 static const QStringList operations = QString(
-    "+ - * / ^ % mod root sqrt square inv sign fact pi euler tau phi random "
+    "+ - * / ^ % mod root sqrt square inv sign fact toq toqpi eval pi euler tau phi random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop roll clear undo redo "

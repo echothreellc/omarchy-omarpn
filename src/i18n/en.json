@@ -28,6 +28,7 @@
   "Invalid variable name": "Invalid variable name",
   "Log base must be > 0 and ≠ 1": "Log base must be > 0 and ≠ 1",
   "Log requires a positive value": "Log requires a positive value",
+  "Show a fraction, a multiple of π, or the decimal value.": "Show a fraction, a multiple of π, or the decimal value.",
   "Unknown variable": "Unknown variable",
   "Word size must be 1–64": "Word size must be 1–64",
   "Integers required": "Integers required",

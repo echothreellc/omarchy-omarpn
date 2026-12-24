@@ -40,6 +40,7 @@ Popup {
             ["yˣ · 10ˣ · LOG", qsTr("Raise y to x. Left raises 10 to x. Right takes the base-10 log."), "2 ENTER 3 yˣ  ⇒  8"],
             ["1/x · eˣ · LN", qsTr("Take the reciprocal. Left gives e to the power x. Right gives the natural log."), "1 → 1/x  ⇒  0"],
             ["± · π · e", qsTr("Change sign. Left enters π and right enters Euler’s number."), "← ±  ⇒  3.14159…"],
+            ["→Q · →Qπ · EVAL", qsTr("Show a fraction, a multiple of π, or the decimal value."), "1 SPC 3 ÷ → 7  ⇒  1/3"],
             ["MOD · 2nd C", qsTr("Find the remainder of y divided by x."), "17 ENTER 5 2nd C  ⇒  2"],
             ["x! · 2nd D", qsTr("Calculate the factorial of x."), "5 2nd D  ⇒  120"],
             ["LOGₓ · 2nd E", qsTr("Find the logarithm of y to base x."), "8 ENTER 2 2nd E  ⇒  3"],

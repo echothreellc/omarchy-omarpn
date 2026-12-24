@@ -14,6 +14,15 @@ struct Result {
     Error error = Error::None;
 };
 
+struct Fraction {
+    QString decimal;
+    QString label;
+    Error error = Error::None;
+};
+Fraction parseFraction(const QString &text);
+Fraction approximate(const QString &decimal, bool timesPi);
+Fraction fractionOperation(const QString &key, const QString &x, const QString &y);
+
 Result parse(const QString &text, int base = 10, bool integer = false);
 // Returns an empty string for values that require decimal notation.
 QString integerText(const QString &value, int base, int bits);

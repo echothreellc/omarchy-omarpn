@@ -37,11 +37,27 @@ private:
     struct Value {
         QString text;
         bool real = true;
+        QString fraction;
+        bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
+        QString operand() const { return exact() ? fraction : text; }
         Value() = default;
         Value(const QString &text, bool real = true) : text(text), real(real) {}
-        bool operator==(const Value &v) const { return text == v.text && real == v.real; }
-        friend QDataStream &operator<<(QDataStream &out, const Value &v) { return out << v.text << v.real; }
-        friend QDataStream &operator>>(QDataStream &in, Value &v) { return in >> v.text >> v.real; }
+        bool operator==(const Value &v) const {
+            return text == v.text && real == v.real && fraction == v.fraction;
+        }
+        friend QDataStream &operator<<(QDataStream &out, const Value &v) {
+            // Tags 0 and 1 match the word/real boolean in older sessions.
+            out << v.text << quint8(v.fraction.isEmpty() ? v.real : 2);
+            if (!v.fraction.isEmpty()) out << v.fraction;
+            return out;
+        }
+        friend QDataStream &operator>>(QDataStream &in, Value &v) {
+            quint8 type = 0;
+            in >> v.text >> type;
+            v.real = type != 0;
+            if (type == 2) in >> v.fraction;
+            return in;
+        }
     };
     QStringList numbers(const QList<Value> &values, const QString &entry, QStringList rows = {}) const;
     struct State {

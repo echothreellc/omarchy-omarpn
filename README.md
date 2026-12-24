@@ -58,7 +58,7 @@ To uninstall the Arch package, run `sudo pacman -R omarpn`.
 Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake libedit mpfr qt6-base qt6-declarative qt6-svg
+sudo pacman -S --needed git base-devel cmake libedit gmp mpfr qt6-base qt6-declarative qt6-svg
 git clone https://github.com/echothreellc/omarchy-omarpn.git
 cd omarchy-omarpn
 bin/build
@@ -84,7 +84,7 @@ The running calculator follows the palette automatically. The standalone launche
 ## Command-line calculator
 
 Build and install just `omarpn-cli` with CMake, a C++17 compiler, pkg-config,
-Qt 6 Core, libedit and MPFR 4.2 or later. The CLI runs without a graphical session.
+Qt 6 Core, libedit, GMP and MPFR 4.2 or later. The CLI runs without a graphical session.
 
 ```sh
 cmake -S . -B build/cli -DOMARPN_BUILD_GUI=OFF
@@ -193,6 +193,33 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+## Fractions
+
+Enter a fraction as one CLI operand or paste it into the desktop calculator.
+For example, `3/4 2/3 +` gives `17/12`. A separate `/` still divides y by x.
+To get a fraction with the keypad, press **1 SPC 3 ÷ → 7** for `1/3`.
+
+| CLI | Cyan shift | Example | Result |
+| --- | --- | --- | --- |
+| `toq` | **→ 7** (→Q) | `7.896 toq` | `987/125` |
+| `toqpi` | **→ 8** (→Qπ) | `pi 2 / toqpi` | `π/2` |
+| `eval` | **→ 9** (EVAL) | `1/8 eval` | `0.125` |
+
+Fractions use [GMP](https://gmplib.org/) and reduce automatically. With a
+fraction operand, addition, subtraction, multiplication, division, sign
+change, reciprocal and square keep exact rational results. For example,
+`1/3 1/3 + 1/3 +` gives exactly `1`. Numerators and denominators can each
+have up to 256 digits. A zero denominator leaves the stack unchanged.
+Compatible multiples of π also simplify, for example `π/2 3 *` gives `3π/2`.
+Other operations such as trigonometry use the stored decimal value.
+
+**→Q** and **→Qπ** look for a simple fraction of x or x/π using continued
+fractions with denominators up to 1,000,000. A result that differs at stored
+precision is marked **≈**. In that case, calculations, copy and **EVAL** use
+the original decimal. Otherwise copy preserves the fraction. **EVAL** returns
+the top value to decimal form. Stack levels, registers, named variables,
+undo and saved sessions retain each value's representation independently.
+
 ## Keypad
 
 Press **?** or open **☰ → Key reference** to browse functions and worked examples. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
@@ -212,9 +239,9 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | x↔y | Undo one keystroke | ROLL by the entered depth |
 | A–F | Store x in that register | |
 | 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
-| 7 | OVER copies y to the top | |
-| 8 | DROP discards the entry or removes x | |
-| 9 | % computes x percent of y and keeps y | |
+| 7 | OVER copies y to the top | →Q converts x to a fraction |
+| 8 | DROP discards the entry or removes x | →Qπ expresses x as a multiple of π |
+| 9 | % computes x percent of y and keeps y | EVAL returns x to decimal form |
 | ⌫ | Clear stack | |
 
 Both timestamps count from midnight UTC on January 1, 1970. Redo restores the original timestamp. Copy preserves the full integer even when the display rounds it.
@@ -348,12 +375,12 @@ OmaRPN uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific func
 | Stage | Precision |
 | --- | --- |
 | Calculation | At least 512 bits of working precision (about 154 decimal digits) |
-| Storage | Up to 64 significant decimal digits for stack values, memory, copied results, and saved sessions |
+| Decimal storage | Up to 64 significant decimal digits for stack values, memory, copied results, and saved sessions |
 | Display | 1–20 significant digits in Automatic mode, with 10 by default |
 
 Try `1 Enter 3 /`. The default display shows `0.3333333333`, but the next operation uses all 64 stored digits. Changing the display precision never changes the value on the stack.
 
-Each operation rounds its result for storage, so subtracting nearly equal values can still lose precision. The supported decimal exponent range is −10,000 to +10,000. A result above this range reports overflow. A nonzero result too small to store reports underflow.
+Each decimal operation rounds its result for storage, so subtracting nearly equal values can still lose precision. The supported decimal exponent range is −10,000 to +10,000. A result above this range reports overflow. A nonzero result too small to store reports underflow.
 
 ### Correcting an error
 

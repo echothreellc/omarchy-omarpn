@@ -1,6 +1,7 @@
 #include "decimal.h"
 #include <QRegularExpression>
 #include <mpfr.h>
+#include <gmpxx.h>
 
 namespace {
 using Decimal::Error;
@@ -384,4 +385,117 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
     if (mpfr_overflow_p()) return {{}, Error::Overflow};
     if (mpfr_underflow_p()) return {{}, Error::Underflow};
     return result.format();
+}
+
+namespace {
+// Bound both pasted fractions and repeated exact operations such as squaring.
+constexpr int fractionDigits = 256;
+
+Decimal::Fraction reduced(const mpq_class &q, bool timesPi) {
+    auto numerator = QString::fromStdString(q.get_num().get_str());
+    const auto denominator = QString::fromStdString(q.get_den().get_str());
+    if (numerator.size() - numerator.startsWith('-') > fractionDigits || denominator.size() > fractionDigits)
+        return {{}, {}, Error::Overflow};
+    Number value;
+    mpfr_set_q(value.v, q.get_mpq_t(), nearest);
+    if (timesPi && q != 0) {
+        Number p;
+        mpfr_const_pi(p.v, nearest);
+        mpfr_mul(value.v, value.v, p.v, nearest);
+        if (abs(q.get_num()) == 1) numerator.chop(1);
+        numerator += "π";
+    }
+    if (denominator != "1") numerator += "/" + denominator;
+    return {value.format().value, numerator};
+}
+
+// Accept canonical fraction labels and stored decimal operands. Decimal input
+// is converted in base ten, without an intermediate floating-point rounding.
+mpq_class coefficient(QString text) {
+    if (text.contains("π")) {
+        text.remove("π");
+        if (text.isEmpty() || text.startsWith('/')) text.prepend('1');
+        if (text == "-" || text.startsWith("-/")) text.insert(1, '1');
+    }
+    if (text.contains('/')) return mpq_class(text.toStdString(), 10);
+    int exponent = text.section('e', 1).toInt();
+    text = text.section('e', 0, 0);
+    const int dot = text.indexOf('.');
+    if (dot >= 0) {
+        exponent -= text.size() - dot - 1;
+        text.remove('.');
+    }
+    mpz_class scale;
+    mpz_ui_pow_ui(scale.get_mpz_t(), 10, std::abs(exponent));
+    mpq_class q(text.toStdString(), 10);
+    if (exponent < 0) q /= scale;
+    else q *= scale;
+    return q;
+}
+}
+
+Decimal::Fraction Decimal::parseFraction(const QString &text) {
+    static const QRegularExpression syntax(R"(\A([+-]?)([0-9]*)(π?)(?:/([+-]?[0-9]+))?\z)");
+    const auto m = syntax.match(text);
+    if (!m.hasMatch() || (m.captured(2).isEmpty() && m.captured(3).isEmpty()) ||
+        m.capturedLength(2) > fractionDigits || m.capturedLength(4) > fractionDigits + 1)
+        return {{}, {}, Error::InvalidNumber};
+    auto integer = [](QString digits) {
+        digits.remove('+');
+        return mpz_class(digits.isEmpty() ? "1" : digits.toStdString(), 10);
+    };
+    mpq_class q(integer(m.captured(2)), integer(m.captured(4)));
+    if (q.get_den() == 0) return {{}, {}, Error::DivisionByZero};
+    q.canonicalize();
+    if (m.captured(1) == "-") q = -q;
+    return reduced(q, !m.captured(3).isEmpty());
+}
+
+Decimal::Fraction Decimal::approximate(const QString &decimal, bool timesPi) {
+    Number value(decimal);
+    if (timesPi) {
+        Number p;
+        mpfr_const_pi(p.v, nearest);
+        mpfr_div(value.v, value.v, p.v, nearest);
+    }
+    // Continued-fraction convergents. Stop at a simple match or the denominator limit.
+    mpq_class target;
+    mpfr_get_q(target.get_mpq_t(), value.v);
+    mpz_class a = abs(target.get_num()), b = target.get_den();
+    mpz_class p0 = 0, p1 = 1, q0 = 1, q1 = 0;
+    while (b != 0) {
+        const mpz_class k = a / b;
+        const mpz_class q = k * q1 + q0;
+        if (q > 1000000) break;
+        const mpz_class p = k * p1 + p0;
+        p0 = p1; p1 = p;
+        q0 = q1; q1 = q;
+        if (abs(mpq_class(p, q) - abs(target)) * 10000000000UL <= abs(target)) break;
+        a %= b;
+        a.swap(b);
+    }
+    if (p1 == 0 && target != 0) return {{}, {}, Error::Underflow};
+    if (target < 0) p1 = -p1;
+    auto result = reduced(mpq_class(p1, q1), timesPi);
+    if (result.error == Error::None && result.decimal != decimal) {
+        result.label.prepend("≈");
+        result.decimal = decimal;
+    }
+    return result;
+}
+
+Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &x, const QString &y) {
+    // Empty result delegates non-rational operations to the decimal engine.
+    const bool xp = x.contains("π"), yp = y.contains("π");
+    const auto a = coefficient(x);
+    const auto b = coefficient(y);
+    if ((key == "/" || key == "inv") && a == 0) return {{}, {}, Error::DivisionByZero};
+    if (key == "sign") return reduced(-a, xp);
+    if (key == "inv" && !xp) return reduced(1 / a, false);
+    if (key == "square" && !xp) return reduced(a * a, false);
+    if (key == "+" && xp == yp) return reduced(b + a, xp);
+    if (key == "-" && xp == yp) return reduced(b - a, xp);
+    if (key == "*" && !(xp && yp)) return reduced(b * a, xp || yp);
+    if (key == "/" && (!xp || yp)) return reduced(b / a, yp && !xp);
+    return {};
 }
