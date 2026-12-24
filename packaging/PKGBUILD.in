@@ -11,7 +11,7 @@ options=('!debug')
 depends=('glibc' 'gcc-libs' 'hicolor-icon-theme' 'mpfr>=4.2' 'qt6-base'
          'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal')
 optdepends=('ttf-ia-writer: preferred stack display font')
-makedepends=('cmake' 'gcc' 'make' 'pkgconf')
+makedepends=('cmake' 'gcc' 'libedit' 'make' 'pkgconf')
 checkdepends=('desktop-file-utils' 'ttf-liberation')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('@SHA256@')

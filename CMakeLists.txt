@@ -13,6 +13,7 @@ option(OMARPN_BUILD_GUI "Build the Omarchy desktop application" ON)
 find_package(Qt6 REQUIRED COMPONENTS Core)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr>=4.2)
+pkg_check_modules(LIBEDIT REQUIRED IMPORTED_TARGET libedit)
 
 add_library(omarpn_core STATIC src/backend.cpp src/decimal.cpp src/keypad.cpp)
 target_include_directories(omarpn_core PUBLIC src)
@@ -20,12 +21,16 @@ target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE PkgConfig::MPFR)
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
 
 add_executable(omarpn-cli src/cli.cpp)
-target_link_libraries(omarpn-cli PRIVATE omarpn_core)
+target_link_libraries(omarpn-cli PRIVATE omarpn_core PkgConfig::LIBEDIT)
 enable_testing()
-add_test(NAME headless COMMAND omarpn-cli 3 enter 4 + left sqrt)
+add_test(NAME cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.sh $<TARGET_FILE:omarpn-cli>)
+add_test(NAME headless COMMAND omarpn-cli --keys 3 enter 4 + left sqrt)
 set_tests_properties(headless PROPERTIES PASS_REGULAR_EXPRESSION [=["rows":\["49"\]]=])
 
+include(GNUInstallDirs)
 if(NOT OMARPN_BUILD_GUI)
+  install(TARGETS omarpn-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omarpn-cli)
   return()
 endif()
 
@@ -47,7 +52,6 @@ set_tests_properties(omarpn_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscre
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.
-include(GNUInstallDirs)
 install(TARGETS omarpn RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/omarpn.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # Use one drawing for the Omarchy template, Qt window and standalone icon.

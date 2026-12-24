@@ -2,7 +2,7 @@
 
 ## Building and testing
 
-The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
+The build requires CMake, a C++17 compiler, make, pkg-config, libedit, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
 
 | Command | Purpose |
 | --- | --- |
@@ -19,7 +19,7 @@ See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation is
 
 The [design proposals](proposals/README.md) cover [local MCP access](proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](proposals/CROSS_PLATFORM.md).
 
-The desktop app and the command-line example share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
+The desktop app and the command-line calculator share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 
@@ -27,10 +27,10 @@ To build and test just the engine and command-line client, run these commands fr
 cmake -S . -B build/headless -DOMARPN_BUILD_GUI=OFF
 cmake --build build/headless
 ctest --test-dir build/headless --output-on-failure
-./build/headless/omarpn-cli 3 enter 4 + left sqrt
+./build/headless/omarpn-cli --keys 3 enter 4 + left sqrt
 ```
 
-This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With no arguments, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
+This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With `--keys` alone, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
 
 For a C++ client, link `omarpn_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
 
@@ -57,9 +57,9 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex '#' hexF hexF dec` returns `#255d`.
+Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli --keys hex '#' hexF hexF dec` returns `#255d`.
 
-To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
+To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli --keys bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
@@ -89,8 +89,8 @@ AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitw
 Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `#3h` in HEX and the second returns `#2h`.
 
 ```sh
-./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl
-./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl right shl
+./build/omarpn-cli --keys 8 base E base D '#' 8 1 enter 1 left shl
+./build/omarpn-cli --keys 8 base E base D '#' 8 1 enter 1 left shl right shl
 ```
 
 ## Packaging and releases

@@ -57,7 +57,7 @@ jobs:
           bin/package "$GITHUB_REF_NAME" --check-tag
 
       - name: Install the package's dependencies
-        run: pacman -S --noconfirm --needed base-devel cmake mpfr dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
+        run: pacman -S --noconfirm --needed base-devel cmake libedit mpfr dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
 
       - name: Lint QML and validate launcher
         run: |

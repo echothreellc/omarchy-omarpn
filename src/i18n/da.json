@@ -22,6 +22,7 @@
   "Fixed": "Fast",
   "Group thousands": "Gruppér tusinder",
   "Help / close / quit": "Hjælp / luk / afslut",
+  "History entry not found": "Historikposten blev ikke fundet",
   "Invalid number": "Ugyldigt tal",
   "Invalid stack level": "Ugyldigt stakniveau",
   "Log base must be > 0 and ≠ 1": "Logbase skal være > 0 og ≠ 1",

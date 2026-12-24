@@ -34,7 +34,7 @@ The lavender shift turns the square root key into square. The display previews 9
 One Undo returns to the empty stack. Alternatively, pressing ENTER and × by hand gives 25. The same arithmetic can be tried today in a separate [headless calculator](../DEVELOPMENT.md#building-another-frontend).
 
 ```sh
-./build/omarpn-cli 3 enter left sqrt 4 left sqrt + sqrt
+./build/omarpn-cli --keys 3 enter left sqrt 4 left sqrt + sqrt
 ```
 
 ## Architecture
@@ -54,7 +54,7 @@ flowchart TD
 - **Engine.** Use [Backend](../src/backend.h) for every session. Resolve physical keys in [keypad.cpp](../src/keypad.cpp) and keep all arithmetic in the existing MPFR engine. The bridge should have no dependency on QML, clipboard services, or simulated keyboard input.
 - **Display.** [CalculatorView](../src/calculatorview.cpp) already refreshes the GUI on `Backend::changed()`. Extend it to present temporary previews separately from committed state. The normal desktop input path continues to work when MCP is disabled.
 
-The existing [CLI](../src/cli.cpp) owns a separate calculator and prints JSON snapshots. Launching it for every request would lose state between calls and leave the desktop display untouched.
+The existing [CLI](../src/cli.cpp) owns a separate calculator and prints JSON snapshots with `--keys`. Launching it for every request would lose state between calls and leave the desktop display untouched.
 
 ## Access and session lifetime
 

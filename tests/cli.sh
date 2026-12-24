@@ -1,0 +1,65 @@
+#!/bin/bash
+set -euo pipefail
+cli=$1
+export XDG_STATE_HOME
+XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
+trap 'rm -rf "$XDG_STATE_HOME"' EXIT
+history_file=$XDG_STATE_HOME/omarpn-cli/history
+[[ $("$cli" 12 5 -) == 7 ]]
+[[ $("$cli" '12 3 /') == 4 ]]
+[[ $("$cli" 2 3 ^) == 8 ]]
+[[ $("$cli" 27 3 root) == 3 ]]
+[[ $("$cli" -2.5 1e2 '*') == -250 ]]
+[[ $(printf '3 square\n4 square\n+ sqrt\n' | "$cli") == 5 ]]
+[[ $("$cli" --full 1 3 /) == 0.3333333333333333333333333333333333333333333333333333333333333333 ]]
+[[ $("$cli" --json 12 3 /) == *'"rows":["4"]'* ]]
+if error=$("$cli" 1 0 / 2 2>&1); then exit 1; fi
+[[ $error == '/: Division by zero' ]]
+if error=$("$cli" --json 1 0 /); then exit 1; fi
+[[ $error == *'"rows":["1","0"]'* ]]
+snapshots=$(printf 'paste 5\nenter\n+\n' | "$cli" --keys)
+[[ $(wc -l <<< "$snapshots") == 3 && $snapshots == *'"rows":["10"]'* ]]
+
+# Recall the newer of two commands and insert a zero to run 120 3 /.
+[[ ! -e $history_file ]]
+if command -v script >/dev/null; then
+    session=$(printf '7\n12 3 /\n\033[A\033[A\033[B\033[D\033[D\033[D\033[D\033[D\033[C0\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'2  4\r\n1  40\r\n'* ]]
+    session=$(printf '\033[A\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'2  40\r\n1  40\r\n'* ]]
+    state_file=$XDG_STATE_HOME/omarpn-cli/session
+    [[ $(stat -c %a "$state_file") == 600 ]]
+    printf 'clear 8 stws rad hex 42 stoA 2 +\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
+    before=$(sha256sum "$history_file" "$state_file")
+    session=$(printf '9\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *$'1  9\r\n'* && $session != *'1  44'* ]]
+    [[ $("$cli" A) == 0 && $(printf 'A\n' | "$cli") == 0 ]]
+    [[ $(sha256sum "$history_file" "$state_file") == "$before" ]]
+    session=$(printf 'A rcws pi cos #FF\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'5  44\r\n4  42\r\n3  8\r\n2  -1\r\n1  #FFh\r\n'* ]]
+    [[ $(stat -c %a "$history_file") == 600 ]]
+    # Load a legacy file, exceed the limit, then restart with raw commands.
+    { echo "#omarpn-history 50"; seq 100; } > "$history_file"
+    session=$(printf '101\nhistory\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'    2  2\r\n'* && $session == *$'  100  100\r\n  101  101\r\n'* ]]
+    session=$(printf 'history 2\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'   99  100\r\n  100  101\r\n'* && $session != *'  98  99'* ]]
+    session=$(printf '17\n17\nhistory\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *$'   1  17\r\n'* && $session != *'   2  17'* ]]
+    session=$(printf '!!\n9 sqrt\n!!\n4\n!1\n!-2\nsquare\n!sq\n!?sqrt?\n!99\n+\nhistory 2\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'!!: History entry not found'* && $session == *'!99: History entry not found'* ]]
+    [[ $session == *$'!!\r\n9 sqrt\r\n'* && $session == *$'!1\r\n9 sqrt\r\n'* ]]
+    [[ $session == *$'!-2\r\n4\r\n'* && $session == *$'!sq\r\nsquare\r\n'* ]]
+    [[ $session == *$'!?sqrt?\r\n9 sqrt\r\n'* && $session == *$'1  259\r\n'* ]]
+    [[ $session == *$'    6  9 sqrt\r\n    7  +\r\n'* ]]
+    diff <(seq 2 101) "$history_file"
+fi

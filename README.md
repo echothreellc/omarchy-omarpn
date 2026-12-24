@@ -6,7 +6,7 @@
 
 OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
+**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [CLI](#command-line-calculator) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 <p align="center">
   <img src="preview.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
@@ -58,7 +58,7 @@ To uninstall the Arch package, run `sudo pacman -R omarpn`.
 Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-svg
+sudo pacman -S --needed git base-devel cmake libedit mpfr qt6-base qt6-declarative qt6-svg
 git clone https://github.com/echothreellc/omarchy-omarpn.git
 cd omarchy-omarpn
 bin/build
@@ -80,6 +80,67 @@ After installation, run `omarpn-theme-icon` once as your regular user. It adds O
 The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
 
 </details>
+
+## Command-line calculator
+
+Build and install just `omarpn-cli` with CMake, a C++17 compiler, pkg-config,
+Qt 6 Core, libedit and MPFR 4.2 or later. The CLI runs without a graphical session.
+
+```sh
+cmake -S . -B build/cli -DOMARPN_BUILD_GUI=OFF
+cmake --build build/cli
+cmake --install build/cli --prefix "$HOME/.local"
+```
+
+With `~/.local/bin` on your PATH, try these calculations.
+
+```sh
+omarpn-cli 12 3 /                  # 4
+omarpn-cli '3 square 4 square + sqrt'  # 5
+omarpn-cli '-2.5 100 *'           # -250
+printf '12 3 /\n2 +\n' | omarpn-cli  # 6
+```
+
+Each number pushes one operand. Use `enter` to duplicate the top value.
+Quote expressions containing `*` so the shell leaves it intact. Run
+`omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
+Use **↑** and **↓** to recall commands across launches. Use **←** and
+**→** to move the cursor, edit the line, then press **Enter** to run it.
+Type `help` for operations, `undo` to reverse a step, or `quit` to exit.
+
+The interactive CLI saves the stack, six registers, angle unit, number base,
+and word size after each change. It keeps the last 100 command lines, skipping
+consecutive duplicates. Type `history` for a numbered list or `history 10` for
+the last ten commands. Numbers keep increasing during a session. After command
+101, the list runs from 2 to 101. The history file stores only commands, so
+the next launch numbers those same entries from 1 to 100. Listing history
+leaves the stack and history unchanged.
+Undo and redo apply only to the current session.
+The CLI stores its own state under `$XDG_STATE_HOME/omarpn-cli/` (default
+`~/.local/state/omarpn-cli/`), separate from the desktop calculator.
+If several terminals are open, the most recent stack or mode change wins.
+
+At the interactive prompt, enter a shortcut on its own line to echo and run
+a previous command. History records the expanded command. A failed lookup
+leaves both the stack and history unchanged.
+
+| Shortcut | Command to run |
+| --- | --- |
+| `!!` | Previous command |
+| `!42` | Entry numbered 42 in `history` |
+| `!-3` | Third most recent command |
+| `!sin` | Most recent command starting with `sin` |
+| `!?sqrt?` | Most recent command containing `sqrt` |
+
+Run `omarpn-cli --fresh` to start empty without reading or writing either file.
+One-shot calculations, pipes, `--json` and `--keys` always run in isolation.
+
+Arguments and pipes print the final top value. Use `--full` for stored precision
+or `--json` for a final display snapshot. A failed operation stops batch input
+with exit status 1. In the prompt, the operands remain available for correction.
+
+**Existing scripts** should add `--keys` to keep the original keypad and JSON
+protocol. See [the command-line examples](DEVELOPMENT.md) for details.
 
 ## Omarchy bar widget
 

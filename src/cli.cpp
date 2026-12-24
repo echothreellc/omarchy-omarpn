@@ -1,31 +1,263 @@
 #include "backend.h"
 #include <QCoreApplication>
+#include <QDir>
 #include <QJsonDocument>
+#include <QLockFile>
+#include <QSaveFile>
 #include <QTextStream>
 
-// A small second frontend. Each line is a key, optionally "paste <number>".
-// Command-line arguments are also keys, with only the final display printed.
-int main(int argc, char **argv) {
-    QCoreApplication app(argc, argv);
-    Backend engine;
-    QTextStream input(stdin), output(stdout);
-    const auto keys = app.arguments().mid(1);
+#include <cstdlib>
+#include <editline/readline.h>
+#include <unistd.h>
+
+namespace {
+constexpr int historyLimit = 100;
+
+QString stateDirectory() {
+    QString root = qEnvironmentVariable("XDG_STATE_HOME");
+    if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.local/state";
+    return root + "/omarpn-cli";
+}
+
+struct History {
+    quint64 first = 1;
+    QList<QByteArray> lines;
+
+    QByteArray lookup(const QByteArray &query) const {
+        if (query == "!") return lines.value(lines.size() - 1);
+        if (query.isEmpty()) return {};
+        if (query.front() == '-' || (query.front() >= '0' && query.front() <= '9')) {
+            const bool relative = query.front() == '-';
+            bool ok;
+            const auto n = query.mid(relative ? 1 : 0).toULongLong(&ok);
+            const auto size = quint64(lines.size());
+            if (!ok || !n) return {};
+            if (relative) return n <= size ? lines.at(size - n) : QByteArray();
+            return n >= first && n - first < size ? lines.at(n - first) : QByteArray();
+        }
+        const bool contains = query.startsWith('?');
+        if (contains && (query.size() < 3 || !query.endsWith('?'))) return {};
+        const auto text = contains ? query.sliced(1, query.size() - 2) : query;
+        for (auto it = lines.crbegin(); it != lines.crend(); ++it) {
+            if (contains ? it->contains(text) : it->startsWith(text)) return *it;
+        }
+        return {};
+    }
+
+    void append(const QByteArray &command) {
+        lines.append(command);
+        if (lines.size() > historyLimit) {
+            lines.removeFirst();
+            ++first;
+        }
+    }
+};
+
+History recentCommands(const QString &path) {
+    QFile file(path);
+    History history;
+    if (file.open(QIODevice::ReadOnly)) {
+        while (!file.atEnd()) {
+            const auto line = file.readLine().trimmed();
+            // Ignore the numbering header written by the previous CLI.
+            if (history.lines.isEmpty() && line.startsWith("#omarpn-history ") &&
+                line.mid(16).toULongLong()) continue;
+            if (!line.isEmpty()) history.append(line);
+        }
+    }
+    history.first = 1;
+    return history;
+}
+
+void savePrivate(const QString &path, const QByteArray &data) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) ||
+        !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
+        file.write(data) != data.size() || !file.commit())
+        qWarning().noquote() << path << file.errorString();
+}
+
+void remember(const QString &path, History &commands, const QByteArray &command) {
+    if (!commands.lines.isEmpty() && commands.lines.last() == command) return;
+    commands.append(command);
+    add_history(command.constData());
+    if (path.isEmpty()) return;
+
+    // Merge only on disk so other terminals never change this session's numbers.
+    QLockFile lock(path + ".lock");
+    if (!lock.tryLock(100)) return;
+    auto saved = recentCommands(path);
+    if (!saved.lines.isEmpty() && saved.lines.last() == command) return;
+    saved.append(command);
+    savePrivate(path, saved.lines.join('\n') + '\n');
+}
+}
+
+static void printJson(QTextStream &output, const QVariantMap &display) {
+    output << QString::fromUtf8(QJsonDocument::fromVariant(display).toJson(QJsonDocument::Compact)) << Qt::endl;
+}
+
+static int keySession(Backend &engine, const QStringList &keys, QTextStream &input, QTextStream &output) {
     auto press = [&](const QString &key) {
         const auto event = engine.press(key.section(' ', 0, 0), key.section(' ', 1));
         auto display = engine.display();
         if (!event.copyText.isEmpty()) display.insert("copyText", event.copyText);
         return display;
     };
-    auto print = [&](const QVariantMap &display) {
-        output << QString::fromUtf8(QJsonDocument::fromVariant(display).toJson(QJsonDocument::Compact)) << Qt::endl;
-    };
     if (keys.isEmpty()) {
         QString line;
-        while (input.readLineInto(&line)) print(press(line));
+        while (input.readLineInto(&line)) printJson(output, press(line));
     } else {
         QVariantMap display;
         for (const auto &key : keys) display = press(key);
-        print(display);
+        printJson(output, display);
     }
-    return engine.display().value("error").toString().isEmpty() ? 0 : 1;
+    return engine.error().isEmpty() ? 0 : 1;
+}
+
+static const QStringList operations = QString(
+    "+ - * / ^ % mod root sqrt square inv sign fact pi euler random "
+    "ln log logx exp ten deg rad sin cos tan asin acos atan "
+    "sinh cosh tanh asinh acosh atanh "
+    "enter swap over drop roll clear undo redo "
+    "stoA stoB stoC stoD stoE stoF A B C D E F "
+    "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
+    "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
+).split(' ');
+
+static void help(QTextStream &out) {
+    out << "omarpn-cli [--fresh] [--full | --json] [12 3 / ...]\n"
+           "omarpn-cli --keys [1 2 enter 3 / ...]\n"
+           "omarpn-cli '3 square 4 square + sqrt'  →  5\n\n";
+    int width = 0;
+    for (const auto &op : operations) {
+        if (width + op.size() > 72) {
+            out << '\n';
+            width = 0;
+        }
+        out << op << ' ';
+        width += op.size() + 1;
+    }
+    out << "\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n";
+}
+
+int main(int argc, char **argv) {
+    QCoreApplication app(argc, argv);
+    Backend engine;
+    QTextStream input(stdin), output(stdout), errors(stderr);
+    auto args = app.arguments().mid(1);
+    if (args.value(0) == "--keys")
+        return keySession(engine, args.mid(1), input, output);
+    if (args.value(0) == "--help" || args.value(0) == "-h") {
+        help(output);
+        return 0;
+    }
+    const bool fresh = args.removeAll("--fresh") > 0;
+    const bool full = args.value(0) == "--full";
+    const bool json = args.value(0) == "--json";
+    if (full || json) args.removeFirst();
+    const bool interactive = !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    auto evaluate = [&](const QString &line) {
+        for (const auto &token : line.simplified().split(' ', Qt::SkipEmptyParts)) {
+            // Each number is a complete operand. Let the engine parse it at full precision.
+            if (operations.contains(token)) engine.press(token);
+            else engine.press("paste", token);
+            if (!engine.error().isEmpty()) {
+                if (json) printJson(output, engine.display());
+                else errors << token << ": " << engine.error() << Qt::endl;
+                return false;
+            }
+        }
+        return true;
+    };
+    auto print = [&] {
+        auto rows = engine.rows();
+        if (rows.isEmpty()) return;
+        if (full) rows.last() = engine.press("copy").copyText;
+        if (interactive) {
+            for (int i = 0; i < rows.size(); ++i)
+                output << rows.size() - i << "  " << rows[i] << '\n';
+        } else {
+            output << rows.last() << Qt::endl;
+        }
+    };
+    if (!args.isEmpty()) {
+        if (!evaluate(args.join(' '))) return 1;
+    } else {
+        QString history, session;
+        History commands;
+        QByteArray lastState;
+        if (interactive && !fresh) {
+            const auto dir = stateDirectory();
+            if (QDir().mkpath(dir)) {
+                history = dir + "/history";
+                session = dir + "/session";
+                QFile saved(session);
+                if (saved.open(QIODevice::ReadOnly)) engine.restore(saved.readAll());
+                lastState = engine.save();
+                print();
+            } else {
+                qWarning().noquote() << dir << qt_error_string();
+            }
+        }
+        if (interactive) {
+            using_history();
+            stifle_history(historyLimit);
+            if (!history.isEmpty()) commands = recentCommands(history);
+            for (const auto &command : commands.lines) add_history(command.constData());
+        }
+        QString line;
+        while (true) {
+            if (interactive) {
+                output.flush();
+                char *entry = readline("omarpn> ");
+                if (!entry) break;
+                line = QString::fromUtf8(entry);
+                std::free(entry);
+            } else if (!input.readLineInto(&line)) {
+                break;
+            }
+            line = line.trimmed();
+            if (line.isEmpty()) continue;
+            if (interactive && line.startsWith('!') && line.size() > 1) {
+                const auto match = commands.lookup(line.mid(1).toUtf8());
+                if (match.isEmpty()) {
+                    errors << line << ": " << QObject::tr("History entry not found") << Qt::endl;
+                    continue;
+                }
+                line = QString::fromUtf8(match);
+                output << line << Qt::endl;
+            }
+            if (interactive && line == "quit") break;
+            if (interactive && line.simplified().section(' ', 0, 0) == "history") {
+                bool ok = true;
+                const int count = line == "history" ? historyLimit
+                    : line.simplified().section(' ', 1).toInt(&ok);
+                if (!ok || count < 0) {
+                    errors << "history [N]" << Qt::endl;
+                    continue;
+                }
+                for (int i = qMax(0, int(commands.lines.size()) - count); i < commands.lines.size(); ++i)
+                    output << QString::number(commands.first + i).rightJustified(5) << "  " << commands.lines[i] << '\n';
+                continue;
+            }
+            if (interactive) remember(history, commands, line.toUtf8());
+            if (interactive && line == "help") {
+                help(output);
+                continue;
+            }
+            if (!evaluate(line) && !interactive) return 1;
+            if (!session.isEmpty()) {
+                const auto state = engine.save();
+                if (state != lastState) {
+                    savePrivate(session, state);
+                    lastState = state;
+                }
+            }
+            if (interactive) print();
+        }
+    }
+    if (json) printJson(output, engine.display());
+    else if (!interactive) print();
+    return 0;
 }

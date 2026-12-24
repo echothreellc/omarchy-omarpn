@@ -22,6 +22,7 @@
   "Fixed": "Fijo",
   "Group thousands": "Agrupar millares",
   "Help / close / quit": "Ayuda / cerrar / salir",
+  "History entry not found": "No se encontró la entrada del historial",
   "Invalid number": "Número no válido",
   "Invalid stack level": "Nivel de pila no válido",
   "Log base must be > 0 and ≠ 1": "La base del log debe ser > 0 y ≠ 1",
