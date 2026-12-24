@@ -395,6 +395,53 @@ private slots:
         QCOMPARE(b.save(), saved);
     }
 
+    void namedVariables() {
+        Backend b;
+        b.press("sto", "radius");
+        QCOMPARE(b.error(), QString("Need X value"));
+        b.press("paste", "1.234567890123456789");
+        b.press("stoA");
+        b.press("sto", "radius");
+        QVERIFY(b.rows().isEmpty());
+        QCOMPARE(b.variables().value("radius").toString(), QString("1.23456789"));
+        b.press("paste", "#255d");
+        b.press("sto", "mask");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.variables(true), b.variables(true));
+        restored.press("hex");
+        restored.press("rcl", "mask");
+        QCOMPARE(restored.press("copy").copyText, QString("#FFh"));
+        restored.press("rcl", "radius");
+        QCOMPARE(restored.press("copy").copyText, QString("1.234567890123456789"));
+        restored.press("sto", "mask");
+        restored.press("undo");
+        QCOMPARE(restored.variables().value("mask").toString(), QString("#FFh"));
+        b.press("purg", "mask");
+        QVERIFY(!b.variables().contains("mask"));
+        b.press("undo");
+        QVERIFY(b.variables().contains("mask"));
+        b.press("redo");
+        QVERIFY(!b.variables().contains("mask"));
+        b.press("7");
+        const auto before = b.save();
+        b.press("rcl", "missing");
+        QCOMPARE(b.error(), QString("Unknown variable"));
+        QCOMPARE(b.save(), before);
+        b.press("sto", "A");
+        QCOMPARE(b.error(), QString("Invalid variable name"));
+        QCOMPARE(b.save(), before);
+        b.press("undo");
+        QVERIFY(b.rows().isEmpty());
+        b.press("A");
+        QCOMPARE(b.press("copy").copyText, QString("1.234567890123456789"));
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        const auto full = b.save();
+        b.press("rcl", "radius");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.save(), full);
+    }
+
     void namedConstants() {
         Backend b;
         b.press("tau");

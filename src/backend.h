@@ -21,6 +21,7 @@ public:
     void configure(const QString &name, const QVariant &value);
     QStringList rows() const;
     QStringList memory() const;
+    QVariantMap variables(bool full = false) const;
     QString error() const { return message; }
     bool decimalComma() const;
     bool degrees() const { return state.degrees; }
@@ -47,6 +48,7 @@ private:
         QList<Value> stack;
         QString input;
         QList<Value> registers = QList<Value>(6, Value("0"));
+        QMap<QString, Value> variables;
         int wordSize = 64;
         bool degrees = true;
         int base = 10;

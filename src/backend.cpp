@@ -65,12 +65,27 @@ QStringList Backend::memory() const {
     return numbers(state.registers, {});
 }
 
+QVariantMap Backend::variables(bool full) const {
+    QVariantMap result;
+    for (auto it = state.variables.cbegin(); it != state.variables.cend(); ++it) {
+        const auto &value = it.value();
+        result.insert(it.key(), full && value.real ? value.text : numbers({value}, {}).first());
+    }
+    return result;
+}
+
+static bool validName(const QString &name) {
+    static const QRegularExpression pattern(R"(\A[A-Za-z][A-Za-z0-9_]*\z)");
+    return pattern.match(name).hasMatch() && !(name.size() == 1 && QString("ABCDEF").contains(name));
+}
+
 QByteArray Backend::save() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    out << quint32(0x52504e34) << state.stack << state.input << state.registers << state.degrees
+    out << quint32(state.variables.isEmpty() ? 0x52504e34 : 0x52504e35) << state.stack << state.input << state.registers << state.degrees
         << quint8(state.wordSize) << quint8(state.base);
+    if (!state.variables.isEmpty()) out << state.variables;
     return data;
 }
 
@@ -80,7 +95,7 @@ void Backend::restore(const QByteArray &data) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
-    if (header >= 0x52504e31 && header <= 0x52504e34) {
+    if (header >= 0x52504e31 && header <= 0x52504e35) {
         if (header >= 0x52504e33) {
             quint8 bits = 0;
             in >> s.stack >> s.input >> s.registers >> s.degrees >> bits;
@@ -98,6 +113,7 @@ void Backend::restore(const QByteArray &data) {
             in >> base;
             if (base != 2 && base != 8 && base != 10 && base != 16) return;
             s.base = base;
+            if (header >= 0x52504e35) in >> s.variables;
         }
     } else if (header <= 100) {
         // The first release stored QList<double> and no format marker.
@@ -119,23 +135,26 @@ void Backend::restore(const QByteArray &data) {
             const int suffix = suffixBase(part.back());
             const auto digits = part.mid(1, part.size() - 1 - bool(suffix));
             // The current keyboard entry may still be waiting for a suffix.
-            const bool pending = header == 0x52504e34 && !suffix && (s.input == part || s.input.endsWith(" " + part));
+            const bool pending = header >= 0x52504e34 && !suffix && (s.input == part || s.input.endsWith(" " + part));
             const int base = suffix ? suffix : s.base;
             if (digits.size() > Decimal::maxBits + digits.startsWith('-')
                 || digits.startsWith('+') || digits != digits.toUpper()
                 || (!digits.isEmpty() && Decimal::parse(digits, pending ? 16 : base, true).value.isEmpty())) return;
         } else if (part.size() > 26 || !entry.match(part).hasMatch()) return;
     }
-    for (auto *list : {&s.stack, &s.registers}) {
-        for (auto &value : *list) {
-            value.text = Decimal::parse(value.text).value;
-            if (value.text.isEmpty()) return;
-            const bool integer = !Decimal::integerText(value.text, 10, 64).isEmpty();
-            if (header < 0x52504e34)
-                value.real = s.base == 10 || !integer || (header == 0x52504e33 && value.real);
-            else if (!value.real && !integer) return;
-        }
-    }
+    const auto validate = [header, &s](Value &value) {
+        value.text = Decimal::parse(value.text).value;
+        if (value.text.isEmpty()) return false;
+        const bool integer = !Decimal::integerText(value.text, 10, 64).isEmpty();
+        if (header < 0x52504e34)
+            value.real = s.base == 10 || !integer || (header == 0x52504e33 && value.real);
+        return value.real || integer;
+    };
+    for (auto *list : {&s.stack, &s.registers})
+        for (auto &value : *list)
+            if (!validate(value)) return;
+    for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
+        if (!validName(it.key()) || !validate(it.value())) return;
     resetModes();
     state = s;
     message.clear();
@@ -173,7 +192,8 @@ QString Backend::execute(const QString &key, const QString &payload) {
         if (!message.isEmpty()) {
             state = before;
         } else if (state.input != before.input || state.stack != before.stack ||
-                   state.registers != before.registers || state.degrees != before.degrees ||
+                   state.variables != before.variables || state.registers != before.registers ||
+                   state.degrees != before.degrees ||
                    state.base != before.base || state.wordSize != before.wordSize) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";
@@ -307,6 +327,21 @@ QString Backend::apply(const QString &action, const QString &payload) {
     }
     if (target) {
         state.base = target;
+        return {};
+    }
+    if (key == "sto" || key == "rcl" || key == "purg") {
+        if (!validName(payload)) return tr("Invalid variable name");
+        if (key == "sto") {
+            if (s.isEmpty()) return tr("Need X value");
+            state.variables.insert(payload, s.takeLast());
+        } else {
+            if (!state.variables.contains(payload)) return tr("Unknown variable");
+            if (key == "purg") state.variables.remove(payload);
+            else {
+                if (s.size() >= 100) return full;
+                s.append(state.variables.value(payload));
+            }
+        }
         return {};
     }
     if (key == "stws") {

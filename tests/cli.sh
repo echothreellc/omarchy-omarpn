@@ -5,6 +5,13 @@ export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+[[ $("$cli" "5 'radius' sto 'radius' rcl square pi *") == 78.53981634 ]]
+[[ $("$cli" 5 radius sto vars) == 'radius = 5' ]]
+[[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
+for name in pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+    if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
+    [[ $error == *'Invalid variable name'* ]]
+done
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]
@@ -77,4 +84,9 @@ if command -v script >/dev/null; then
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'1  6\r\n'* && $session == *$'!!\r\nfact\r\n1  720\r\n'* && $session == *$'1  60\r\n'* ]]
     diff <(seq 2 101) "$history_file"
+    printf 'clear 11 radius sto\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
+    session=$(printf 'vars\nradius rcl\nradius purg\nradius rcl\nundo\nradius rcl +\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *'radius = 11'* && $session == *'Unknown variable'* && $session == *$'1  22\r\n'* ]]
 fi

@@ -116,7 +116,7 @@ Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
 Type `help` for operations, `undo` to reverse a step, or `quit` to exit.
 
-The interactive CLI saves the stack, six registers, angle unit, number base,
+The interactive CLI saves the stack, six registers, named variables, angle unit, number base,
 and word size after each change. It keeps the last 100 command lines, skipping
 consecutive duplicates. Type `history` for a numbered list or `history 10` for
 the last ten commands. Numbers keep increasing during a session. After command
@@ -149,6 +149,33 @@ with exit status 1. In the prompt, the operands remain available for correction.
 
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
 protocol. See [the command-line examples](DEVELOPMENT.md) for details.
+
+### Named variables
+
+Use `sto` to move the top value into a named variable, `rcl` to push a copy,
+and `purg` to delete the variable. Type `vars` to list names and values in
+alphabetical order. Try these lines at the interactive prompt.
+
+```text
+5 radius sto
+vars
+'radius' rcl square pi *
+radius purg
+```
+
+The calculation gives `78.53981634`. To run it from a shell, use
+`omarpn-cli '5 radius sto radius rcl square pi *'`. In JSON mode the
+`variables` field lists the formatted values.
+
+Names are case-sensitive. Start with an ASCII letter and use letters,
+digits or underscores after it. Single quotes around a name are optional.
+With or without quotes, names cannot be CLI commands, constants, `e`, or
+registers `A` through `F`. A name must immediately precede its operation
+on the same line.
+
+Storing again replaces the previous value. Named `sto` consumes the top
+value, while `stoA` through `stoF` leave it on the stack. Variables retain
+full precision and word type. Use `undo` to reverse a store or deletion.
 
 ## Omarchy bar widget
 

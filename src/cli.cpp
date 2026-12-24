@@ -97,9 +97,32 @@ static void printJson(QTextStream &output, const QVariantMap &display) {
     output << QString::fromUtf8(QJsonDocument::fromVariant(display).toJson(QJsonDocument::Compact)) << Qt::endl;
 }
 
+static const QStringList operations = QString(
+    "+ - * / ^ % mod root sqrt square inv sign fact pi euler tau phi random "
+    "ln log logx exp ten deg rad sin cos tan asin acos atan "
+    "sinh cosh tanh asinh acosh atanh "
+    "enter swap over drop roll clear undo redo "
+    "stoA stoB stoC stoD stoE stoF A B C D E F "
+    "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
+    "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
+).split(' ');
+
+static const QStringList variableActions{"sto", "rcl", "purg"};
+
+static QString variableName(QString token) {
+    if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
+        token = token.sliced(1, token.size() - 2);
+    static const QStringList reserved{"vars", "help", "history", "quit", "e"};
+    if (operations.contains(token) || variableActions.contains(token) || reserved.contains(token))
+        return {};
+    return token;
+}
+
 static int keySession(Backend &engine, const QStringList &keys, QTextStream &input, QTextStream &output) {
     auto press = [&](const QString &key) {
-        const auto event = engine.press(key.section(' ', 0, 0), key.section(' ', 1));
+        const auto action = key.section(' ', 0, 0);
+        const auto payload = key.section(' ', 1);
+        const auto event = engine.press(action, variableActions.contains(action) ? variableName(payload) : payload);
         auto display = engine.display();
         if (!event.copyText.isEmpty()) display.insert("copyText", event.copyText);
         return display;
@@ -115,16 +138,6 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
     return engine.error().isEmpty() ? 0 : 1;
 }
 
-static const QStringList operations = QString(
-    "+ - * / ^ % mod root sqrt square inv sign fact pi euler tau phi random "
-    "ln log logx exp ten deg rad sin cos tan asin acos atan "
-    "sinh cosh tanh asinh acosh atanh "
-    "enter swap over drop roll clear undo redo "
-    "stoA stoB stoC stoD stoE stoF A B C D E F "
-    "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
-    "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
-).split(' ');
-
 static void help(QTextStream &out) {
     out << "omarpn-cli [--fresh] [--full | --json] [12 3 / ...]\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
@@ -138,7 +151,7 @@ static void help(QTextStream &out) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n";
+    out << "\n'name' sto   'name' rcl   'name' purg   vars\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n";
 }
 
 int main(int argc, char **argv) {
@@ -157,13 +170,27 @@ int main(int argc, char **argv) {
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
     const bool interactive = !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    bool listVariables = false;
+    auto snapshot = [&] {
+        auto display = engine.display();
+        display.insert("variables", engine.variables());
+        printJson(output, display);
+    };
     auto evaluate = [&](const QString &line) {
-        for (const auto &token : line.simplified().split(' ', Qt::SkipEmptyParts)) {
-            // Each number is a complete operand. Let the engine parse it at full precision.
-            if (operations.contains(token)) engine.press(token);
-            else engine.press("paste", token);
+        const auto tokens = line.simplified().split(' ', Qt::SkipEmptyParts);
+        for (int i = 0; i < tokens.size(); ++i) {
+            const auto &token = tokens[i];
+            listVariables = token == "vars" && i == tokens.size() - 1;
+            if (listVariables) continue;
+            if (variableActions.contains(tokens.value(i + 1))) {
+                engine.press(tokens[++i], variableName(token));
+            } else if (operations.contains(token) || variableActions.contains(token)) {
+                engine.press(token);
+            } else {
+                engine.press("paste", token);
+            }
             if (!engine.error().isEmpty()) {
-                if (json) printJson(output, engine.display());
+                if (json) snapshot();
                 else errors << token << ": " << engine.error() << Qt::endl;
                 return false;
             }
@@ -171,6 +198,12 @@ int main(int argc, char **argv) {
         return true;
     };
     auto print = [&] {
+        if (listVariables) {
+            const auto vars = engine.variables(full);
+            for (auto it = vars.cbegin(); it != vars.cend(); ++it)
+                output << it.key() << " = " << it.value().toString() << '\n';
+            return;
+        }
         auto rows = engine.rows();
         if (rows.isEmpty()) return;
         if (full) rows.last() = engine.press("copy").copyText;
@@ -257,7 +290,7 @@ int main(int argc, char **argv) {
             if (interactive) print();
         }
     }
-    if (json) printJson(output, engine.display());
+    if (json) snapshot();
     else if (!interactive) print();
     return 0;
 }
