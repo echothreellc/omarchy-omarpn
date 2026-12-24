@@ -48,6 +48,7 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 
 | Display field | Meaning |
 | --- | --- |
+| `observations` | Number of values in the single-variable statistics dataset. |
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
 | `wordEntry` | True when the current token starts with `#`. |
 | `hexLegends` | Permanent hexadecimal legends indexed by digit key, active when `hexEntry` is true. |

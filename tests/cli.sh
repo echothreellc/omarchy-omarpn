@@ -8,7 +8,7 @@ history_file=$XDG_STATE_HOME/omarpn-cli/history
 [[ $("$cli" "5 'radius' sto 'radius' rcl square pi *") == 78.53981634 ]]
 [[ $("$cli" 5 radius sto vars) == 'radius = 5' ]]
 [[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
-for name in pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -19,6 +19,11 @@ done
 [[ $("$cli" 1/8 eval) == 0.125 ]]
 if error=$("$cli" --json 3/4 1/0); then exit 1; fi
 [[ $error == *'"rows":["3/4"]'* && $error == *'Division by zero'* ]]
+[[ $("$cli" '10 sig+ 20 sig+ 30 sig+ sdev') == 10 ]]
+[[ $("$cli" '10 sig+ 20 sig+ sig-') == 20 ]]
+[[ $("$cli" '10 sig+ clsig nsig') == 0 ]]
+if error=$("$cli" --json 5 sig+ 7 var); then exit 1; fi
+[[ $error == *'"observations":1'* && $error == *'"rows":["7"]'* ]]
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]
@@ -91,6 +96,11 @@ if command -v script >/dev/null; then
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'1  6\r\n'* && $session == *$'!!\r\nfact\r\n1  720\r\n'* && $session == *$'1  60\r\n'* ]]
     diff <(seq 2 101) "$history_file"
+    printf 'clear 10 sig+ 20 sig+\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
+    session=$(printf 'mean\nclsig\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'1  15\r\n'* ]]
     printf 'clear 11 radius sto\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
     session=$(printf 'vars\nradius rcl\nradius purg\nradius rcl\nundo\nradius rcl +\nquit\n' |

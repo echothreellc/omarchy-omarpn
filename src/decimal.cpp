@@ -499,3 +499,31 @@ Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &
     if (key == "/" && (!xp || yp)) return reduced(b / a, yp && !xp);
     return {};
 }
+
+// The backend checks the dataset and sample size before calling. Accumulate
+// exactly so subtracting two large, nearly equal terms cannot erase the variance.
+Decimal::Result Decimal::statistic(const QString &key, const QStringList &values) {
+    const bool extreme = key == "minsig" || key == "maxsig";
+    const bool spread = !extreme && key != "mean" && key != "tot";
+    mpq_class sum, squares, result;
+    for (qsizetype i = 0; i < values.size(); ++i) {
+        const auto x = coefficient(values[i]);
+        if (extreme) {
+            if (!i || (key == "minsig" ? x < result : x > result)) result = x;
+        } else {
+            sum += x;
+            if (spread) squares += x * x;
+        }
+    }
+    const long n = values.size();
+    if (key == "tot") result = sum;
+    if (key == "mean") result = sum / n;
+    if (spread) {
+        const bool sample = key == "sdev" || key == "var";
+        result = (squares - sum * sum / n) / (sample ? n - 1 : n);
+    }
+    Number number;
+    mpfr_set_q(number.v, result.get_mpq_t(), nearest);
+    if (key == "sdev" || key == "psdev") mpfr_sqrt(number.v, number.v, nearest);
+    return number.format();
+}

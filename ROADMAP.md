@@ -10,6 +10,13 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 - [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
 - [ ] Compare randomized calculations with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
 
+## Statistics
+
+- [x] Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
+- [ ] Add matrix values and extend the dataset to HP-style `ΣDAT` with multiple observations and variables. Compute statistics by column.
+- [ ] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
+- [ ] Add `median` as an extension based on the HP 48G example program. Cover odd and even sample sizes.
+
 ## Other high priorities
 
 - [ ] Add a searchable calculation history with results that can be pushed back onto the stack at stored precision.

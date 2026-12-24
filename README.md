@@ -193,6 +193,41 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+## Statistics
+
+Press **F5** or choose **☰ → Statistics** to open the statistics menu.
+Each command uses a single dataset independent of the stack and A–F registers.
+The menu shows the current observation count beside **NΣ**.
+
+| CLI | GUI | Effect |
+| --- | --- | --- |
+| `sig+` | Σ+ | Move x from the stack into the dataset |
+| `sig-` | Σ− | Remove the newest observation and push it onto the stack |
+| `nsig` | NΣ | Push the observation count |
+| `clsig` | CLΣ | Clear the dataset and leave the stack intact |
+| `mean` | MEAN | Arithmetic mean |
+| `tot` | TOT | Sum of the observations |
+| `minsig` | MINΣ | Smallest observation |
+| `maxsig` | MAXΣ | Largest observation |
+| `sdev` | SDEV | Sample standard deviation |
+| `psdev` | PSDEV | Population standard deviation |
+| `var` | VAR | Sample variance |
+| `pvar` | PVAR | Population variance |
+
+Try `omarpn-cli '10 sig+ 20 sig+ 30 sig+ mean'` to get **20**. At the
+interactive prompt, enter the same expression, then type `sdev` to push
+**10** above the mean. Calculating a statistic leaves the observations
+available for reuse. Use `clsig` before starting another dataset.
+
+Sample variance uses n − 1 and requires at least two observations.
+Population variance uses n and requires at least one. Each standard
+deviation is the square root of the corresponding variance. Enter real
+numbers or fractions. Convert binary words with `b2r` before adding them.
+
+Clearing the stack keeps the data. Undo and redo include dataset changes.
+The desktop and interactive CLI each save their own observations across
+launches. Batch commands and `--fresh` sessions start empty.
+
 ## Fractions
 
 Enter a fraction as one CLI operand or paste it into the desktop calculator.
@@ -342,6 +377,7 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
 | F3 then S or R | Store or recall the word size |
 | F4 then D or R | Select degrees or radians |
+| F5 | Open statistics |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
 | b, o, d, h | Specify the input base of the current word |

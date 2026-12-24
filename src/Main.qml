@@ -81,6 +81,14 @@ ApplicationWindow {
         if (calculator.press(key)) stack.positionViewAtBeginning()
         if (key === "menu") settings.open()
     }
+    Shortcut {
+        sequence: "F5"
+        enabled: !help.visible
+        onActivated: {
+            settings.page = "statistics"
+            settings.open()
+        }
+    }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
@@ -564,7 +572,7 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page ? 490 : 347), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page ? 490 : 385), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -579,12 +587,13 @@ ApplicationWindow {
             win.prefs.notation === 0
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
+            ["statistics", qsTr("Statistics"), "F5"],
             ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
-            if (["tips","about"].includes(name)) { page = name; return }
+            if (["tips","about","statistics"].includes(name)) { page = name; return }
             win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
@@ -656,8 +665,63 @@ ApplicationWindow {
                     }
                 }
             }
+            GridLayout {
+                id: statistics
+                visible: settings.page === "statistics"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                columns: 2
+                columnSpacing: win.scaled(5)
+                rowSpacing: win.scaled(5)
+                Repeater {
+                    model: [
+                        ["sig+", "Σ+", qsTr("Add x")], ["sig-", "Σ−", qsTr("Return last")],
+                        ["nsig", "NΣ", qsTr("Count")], ["clsig", "CLΣ", qsTr("Clear data")],
+                        ["mean", "MEAN", qsTr("Mean")], ["tot", "TOT", qsTr("Total")],
+                        ["minsig", "MINΣ", qsTr("Minimum")], ["maxsig", "MAXΣ", qsTr("Maximum")],
+                        ["sdev", "SDEV", qsTr("Sample std. dev.")], ["psdev", "PSDEV", qsTr("Population std. dev.")],
+                        ["var", "VAR", qsTr("Sample variance")], ["pvar", "PVAR", qsTr("Population variance")]
+                    ]
+                    delegate: AbstractButton {
+                        id: stat
+                        required property var modelData
+                        objectName: "stat-" + modelData[0]
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 1
+                        padding: win.scaled(4)
+                        text: modelData[1] + " " + modelData[2]
+                        onClicked: {
+                            settings.close()
+                            win.run(modelData[0])
+                        }
+                        background: Rectangle {
+                            color: Qt.tint(win.panel, Qt.alpha(win.ink, stat.hovered || stat.down ? 0.15 : 0.05))
+                            border.color: stat.visualFocus ? win.accent : "transparent"
+                            radius: win.keyRadius
+                        }
+                        contentItem: ColumnLayout {
+                            spacing: 0
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                font.bold: true
+                                color: win.accent
+                                text: stat.modelData[1] + (stat.modelData[0] === "nsig" ? " = " + win.screenData.observations : "")
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                fontSizeMode: Text.HorizontalFit
+                                font.pixelSize: win.scaled(12)
+                                text: stat.modelData[2]
+                            }
+                        }
+                    }
+                }
+            }
             ScrollView {
-                visible: settings.page !== ""
+                visible: settings.page === "tips" || settings.page === "about"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

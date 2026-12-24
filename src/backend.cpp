@@ -7,6 +7,11 @@
 #include <QLocale>
 #include <QRandomGenerator>
 
+const QStringList Backend::statisticsKeys{
+    "sig+", "sig-", "nsig", "clsig", "mean", "tot",
+    "minsig", "maxsig", "sdev", "psdev", "var", "pvar"
+};
+
 void Backend::configure(const QString &name, const QVariant &value) {
     if (!preferences.contains(name)) return;
     if (name == "significant") {
@@ -84,9 +89,12 @@ QByteArray Backend::save() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    out << quint32(state.variables.isEmpty() ? 0x52504e34 : 0x52504e35) << state.stack << state.input << state.registers << state.degrees
+    const quint32 header = !state.observations.isEmpty() ? 0x52504e36
+        : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
+    out << header << state.stack << state.input << state.registers << state.degrees
         << quint8(state.wordSize) << quint8(state.base);
-    if (!state.variables.isEmpty()) out << state.variables;
+    if (header >= 0x52504e35) out << state.variables;
+    if (header >= 0x52504e36) out << state.observations;
     return data;
 }
 
@@ -96,7 +104,7 @@ void Backend::restore(const QByteArray &data) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
-    if (header >= 0x52504e31 && header <= 0x52504e35) {
+    if (header >= 0x52504e31 && header <= 0x52504e36) {
         if (header >= 0x52504e33) {
             quint8 bits = 0;
             in >> s.stack >> s.input >> s.registers >> s.degrees >> bits;
@@ -115,6 +123,7 @@ void Backend::restore(const QByteArray &data) {
             if (base != 2 && base != 8 && base != 10 && base != 16) return;
             s.base = base;
             if (header >= 0x52504e35) in >> s.variables;
+            if (header >= 0x52504e36) in >> s.observations;
         }
     } else if (header <= 100) {
         // The first release stored QList<double> and no format marker.
@@ -159,6 +168,8 @@ void Backend::restore(const QByteArray &data) {
     for (auto *list : {&s.stack, &s.registers})
         for (auto &value : *list)
             if (!validate(value)) return;
+    for (auto &value : s.observations)
+        if (!value.real || !validate(value)) return;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
         if (!validName(it.key()) || !validate(it.value())) return;
     resetModes();
@@ -199,7 +210,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
             state = before;
         } else if (state.input != before.input || state.stack != before.stack ||
                    state.variables != before.variables || state.registers != before.registers ||
-                   state.degrees != before.degrees ||
+                   state.observations != before.observations || state.degrees != before.degrees ||
                    state.base != before.base || state.wordSize != before.wordSize) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";
@@ -333,6 +344,33 @@ QString Backend::apply(const QString &action, const QString &payload) {
     }
     if (target) {
         state.base = target;
+        return {};
+    }
+    if (statisticsKeys.contains(key)) {
+        auto &data = state.observations;
+        if (key == "sig+") {
+            if (s.isEmpty()) return tr("Need X value");
+            if (!s.last().real) return tr("Invalid number");
+            data.append(s.takeLast());
+        } else if (key == "clsig") {
+            data.clear();
+        } else {
+            if (s.size() >= 100) return full;
+            if (key == "nsig") s.append(QString::number(data.size()));
+            else if (data.isEmpty()) return tr("No observations");
+            else if (key == "sig-") s.append(data.takeLast());
+            else {
+                if ((key == "sdev" || key == "var") && data.size() < 2)
+                    return tr("Need at least two observations");
+                QStringList values;
+                values.reserve(data.size());
+                for (const auto &v : std::as_const(data))
+                    values.append(v.fraction.contains("π") ? v.text : v.operand());
+                const auto result = Decimal::statistic(key, values);
+                if (result.error != Decimal::Error::None) return mathMessage(result.error);
+                s.append(result.value);
+            }
+        }
         return {};
     }
     if (key == "sto" || key == "rcl" || key == "purg") {

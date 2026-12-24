@@ -395,6 +395,111 @@ private slots:
         QCOMPARE(b.save(), saved);
     }
 
+    void statistics() {
+        Backend b;
+        auto add = [&](QString text) {
+            b.press("paste", text);
+            b.press("sig+");
+            QVERIFY(b.error().isEmpty());
+        };
+        auto check = [&](QString command, QString expected) {
+            b.press(command);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+        };
+        check("nsig", "0");
+        b.press("paste", "42");
+        b.press("stoA");
+        add("10");
+        check("psdev", "0");
+        check("pvar", "0");
+        add("20");
+        add("30");
+        check("nsig", "3");
+        check("mean", "20");
+        check("tot", "60");
+        check("minsig", "10");
+        check("maxsig", "30");
+        check("sdev", "10");
+        check("var", "100");
+        check("pvar", "66.66666666666666666666666666666666666666666666666666666666666667");
+        check("psdev", "8.164965809277260327324280249019637973219824935522233761442308558");
+        QCOMPARE(b.rows(), QStringList{"42"});
+        b.press("sig-");
+        QCOMPARE(b.rows(), QStringList({"42", "30"}));
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"42"});
+        b.press("clsig");
+        QCOMPARE(b.display()["observations"].toInt(), 0);
+        b.press("undo");
+        QCOMPARE(b.display()["observations"].toInt(), 3);
+        b.press("redo");
+        check("nsig", "0");
+        check("A", "42");
+
+        // Exact cancellation and variance near a large common offset.
+        add("1e500");
+        add("1");
+        add("-1e500");
+        check("tot", "1");
+        b.press("clsig");
+        add("1000000000000000000000000000001");
+        add("1000000000000000000000000000003");
+        check("var", "2");
+        check("pvar", "1");
+        b.press("clsig");
+        add("1/3");
+        add("2/3");
+        check("mean", "0.5");
+        b.press("sto", "answer");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.save(), b.save());
+        restored.press("sig-");
+        QCOMPARE(restored.rows(), QStringList{"2/3"});
+        restored.press("rcl", "answer");
+        QCOMPARE(restored.rows().last(), QString("42"));
+        b.press("clear");
+        check("nsig", "2");
+    }
+
+    void statisticsErrors() {
+        Backend b;
+        auto fails = [&](QString command, QString message) {
+            const auto saved = b.save();
+            b.press(command);
+            QCOMPARE(b.error(), message);
+            QCOMPARE(b.save(), saved);
+        };
+        fails("sig+", "Need X value");
+        fails("sig-", "No observations");
+        fails("mean", "No observations");
+        b.press("paste", "#3d");
+        fails("sig+", "Invalid number");
+        b.press("clear");
+        b.press("5");
+        b.press("sig+");
+        b.press("2");
+        fails("sdev", "Need at least two observations");
+        fails("var", "Need at least two observations");
+        b.press("undo");
+        QVERIFY(b.rows().isEmpty());
+        b.press("sig-");
+        QCOMPARE(b.rows(), QStringList{"5"});
+        b.press("undo");
+        b.press("paste", "1");
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        fails("sig-", "Stack full");
+        fails("mean", "Stack full");
+        b.press("clear");
+        b.press("paste", "1e10000");
+        b.press("sig+");
+        fails("var", "Numeric overflow");
+        b.press("sig-");
+        QCOMPARE(b.press("copy").copyText, QString("1e10000"));
+    }
+
     void fractions() {
         Backend b;
         auto paste = [&](const QString &v) { b.press("paste", v); };
@@ -2311,6 +2416,21 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
+        option("statistics");
+        QTRY_COMPARE(menu->property("page").toString(), QString("statistics"));
+        backend.press("clear");
+        backend.press("8");
+        option("stat-sig+");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.display()["observations"].toInt(), 1);
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("stat-mean");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"8"});
+        backend.press("clsig");
+        clickKey("menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
         option("group");
         QVERIFY(backend.options()["group"].toBool());
         option("significant-minus");

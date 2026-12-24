@@ -113,7 +113,8 @@ static QString variableName(QString token) {
     if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
         token = token.sliced(1, token.size() - 2);
     static const QStringList reserved{"vars", "help", "history", "quit", "e"};
-    if (operations.contains(token) || variableActions.contains(token) || reserved.contains(token))
+    if (operations.contains(token) || Backend::statisticsKeys.contains(token) ||
+        variableActions.contains(token) || reserved.contains(token))
         return {};
     return token;
 }
@@ -143,7 +144,7 @@ static void help(QTextStream &out) {
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
            "omarpn-cli '3 square 4 square + sqrt'  →  5\n\n";
     int width = 0;
-    for (const auto &op : operations) {
+    for (const auto &op : operations + Backend::statisticsKeys) {
         if (width + op.size() > 72) {
             out << '\n';
             width = 0;
@@ -184,7 +185,7 @@ int main(int argc, char **argv) {
             if (listVariables) continue;
             if (variableActions.contains(tokens.value(i + 1))) {
                 engine.press(tokens[++i], variableName(token));
-            } else if (operations.contains(token) || variableActions.contains(token)) {
+            } else if (operations.contains(token) || Backend::statisticsKeys.contains(token) || variableActions.contains(token)) {
                 engine.press(token);
             } else {
                 engine.press("paste", token);

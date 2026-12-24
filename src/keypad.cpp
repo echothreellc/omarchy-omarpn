@@ -67,6 +67,7 @@ QVariantMap Backend::display() const {
     snapshot.insert("base", state.base == 2 ? "BIN" : state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");
     snapshot.insert("rows", rows());
     snapshot.insert("depth", state.stack.size());
+    snapshot.insert("observations", state.observations.size());
     snapshot.insert("editing", editing());
     snapshot.insert("error", message);
     snapshot.insert("degrees", degrees());
