@@ -9,6 +9,12 @@ history_file=$XDG_STATE_HOME/omarpn-cli/history
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]
 [[ $("$cli" '5 !') == 120 ]]
+[[ $("$cli" --full euler) == 2.718281828459045235360287471352662497757247093699959574966967628 ]]
+if "$cli" e >/dev/null 2>&1; then exit 1; fi
+[[ $("$cli" --keys 1 e 3 enter) == *'"rows":["1000"]'* ]]
+[[ $("$cli" 42 stoE drop E) == 42 ]]
+[[ $("$cli" rad tau sin) == 0 ]]
+[[ $("$cli" phi) == 1.618033989 ]]
 [[ $("$cli" 0 '!') == 1 ]]
 [[ $("$cli" 5 fact) == 120 ]]
 if error=$("$cli" --json 1.5 '!'); then exit 1; fi

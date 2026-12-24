@@ -24,5 +24,7 @@ Result calculateBits(const QString &key, const QString &x, const QString &y, int
 Result calculateWord(const QString &key, const QString &x, const QString &y, int bits, bool degrees);
 QString display(const QString &value, int mode, int precision, bool group, bool swap);
 QString pi();
+QString tau();
+QString phi();
 Result calculate(const QString &key, const QString &x, const QString &y, bool degrees);
 }

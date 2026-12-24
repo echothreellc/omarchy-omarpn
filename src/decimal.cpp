@@ -266,6 +266,21 @@ QString Decimal::pi() {
     return p.format().value;
 }
 
+QString Decimal::tau() {
+    Number t;
+    mpfr_const_pi(t.v, nearest);
+    mpfr_mul_ui(t.v, t.v, 2, nearest);
+    return t.format().value;
+}
+
+QString Decimal::phi() {
+    Number p;
+    mpfr_sqrt_ui(p.v, 5, nearest);
+    mpfr_add_ui(p.v, p.v, 1, nearest);
+    mpfr_div_ui(p.v, p.v, 2, nearest);
+    return p.format().value;
+}
+
 Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, bool degrees) {
     Number x(value), result;
     auto r = result.v;
@@ -305,16 +320,16 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
             mpfr_div_ui(quarter.v, quarter.v, 2, nearest);
             mpfr_div(turns.v, x.v, quarter.v, nearest);
             const long n = mpfr_get_si(turns.v, nearest);
-            const auto fullPi = pi();
-            for (const auto &unit : {quarter.format().value, fullPi}) {
-                Number multiple(unit);
-                mpfr_mul_si(candidate.v, multiple.v, n, nearest);
-                if (unit == fullPi) mpfr_div_ui(candidate.v, candidate.v, 2, nearest);
-                if (candidate.format().value == value) {
-                    mpfr_set_si(x.v, (n % 4) * 90, nearest);
-                    degrees = true;
-                    break;
-                }
+            // A directly rounded turn (tau) can differ from twice stored pi.
+            const auto matches = [&](const Number &unit, unsigned divisor) {
+                mpfr_mul_si(candidate.v, unit.v, n, nearest);
+                mpfr_div_ui(candidate.v, candidate.v, divisor, nearest);
+                return candidate.format().value == value;
+            };
+            if (matches(quarter, 1) || matches(Number(quarter.format().value), 1)
+                || matches(Number(pi()), 2)) {
+                mpfr_set_si(x.v, (n % 4) * 90, nearest);
+                degrees = true;
             }
         }
         if (degrees) {

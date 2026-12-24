@@ -395,6 +395,19 @@ private slots:
         QCOMPARE(b.save(), saved);
     }
 
+    void namedConstants() {
+        Backend b;
+        b.press("tau");
+        QCOMPARE(b.press("copy").copyText, QString("6.283185307179586476925286766559005768394338798750211641949889185"));
+        b.press("rad");
+        b.press("sin");
+        QCOMPARE(b.press("copy").copyText, QString("0"));
+        b.press("phi");
+        QCOMPARE(b.press("copy").copyText, QString("1.618033988749894848204586834365638117720309179805762862135448623"));
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"0"});
+    }
+
     void calculations_data() {
         QTest::addColumn<QString>("keys");
         QTest::addColumn<QString>("answer");

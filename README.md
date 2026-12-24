@@ -102,6 +102,11 @@ omarpn-cli '-2.5 100 *'           # -250
 printf '12 3 /\n2 +\n' | omarpn-cli  # 6
 ```
 
+Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
+(the golden ratio) as operands. For example, `omarpn-cli 'tau 3 *'` gives
+the circumference of a circle with radius 3. In `--keys` mode, `e` still
+starts an exponent.
+
 Each number pushes one operand. Use `enter` to duplicate the top value.
 Use `!` or `fact` as a separate token to calculate the factorial of the top
 value. It must be an integer from 0 through 4000.

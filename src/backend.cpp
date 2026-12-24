@@ -342,7 +342,7 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     const bool timestamp = key == "tsec" || key == "tmsc";
-    if (reg >= 0 || timestamp || key == "pi" || key == "euler" || key == "random" || key == "paste" || key == "enter" || key == "over") {
+    if (reg >= 0 || timestamp || key == "pi" || key == "tau" || key == "phi" || key == "euler" || key == "random" || key == "paste" || key == "enter" || key == "over") {
         if (s.size() >= 100) return full;
         if (reg >= 0) s.append(state.registers[reg]);
         else if (timestamp) {
@@ -350,6 +350,8 @@ QString Backend::apply(const QString &action, const QString &payload) {
                                            : QDateTime::currentMSecsSinceEpoch();
             s.append(QString::number(now));
         } else if (key == "pi") s.append(Decimal::pi());
+        else if (key == "tau") s.append(Decimal::tau());
+        else if (key == "phi") s.append(Decimal::phi());
         else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", false).value);
         else if (key == "random") {
             const int n = QRandomGenerator::global()->bounded(1000000000);
