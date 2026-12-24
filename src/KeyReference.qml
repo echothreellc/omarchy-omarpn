@@ -86,6 +86,7 @@ Popup {
             ["HEX  #  ← 1–6", "A–F"],
             ["← / → / F2", "←   /   →   /   2nd"],
             ["F5",qsTr("Statistics")],
+            ["F6",qsTr("Units")],
             ["0–9 . , E N",qsTr("Number, exponent, sign")],
             ["+ − * / ^ %",qsTr("Arithmetic")],
             ["X / P / R",qsTr("Swap / π / square root")],

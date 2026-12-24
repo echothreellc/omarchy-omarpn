@@ -1,5 +1,7 @@
 #include "decimal.h"
 #include <QRegularExpression>
+#include <QMap>
+#include <array>
 #include <mpfr.h>
 #include <gmpxx.h>
 
@@ -526,4 +528,226 @@ Decimal::Result Decimal::statistic(const QString &key, const QStringList &values
     mpfr_set_q(number.v, result.get_mpq_t(), nearest);
     if (key == "sdev" || key == "psdev") mpfr_sqrt(number.v, number.v, nearest);
     return number.format();
+}
+
+namespace {
+// SI exponents in kg, m, s, A, K, mol, cd and rad. Keep plane angles distinct
+// from scalars so an angle cannot be accidentally added to an ordinary number.
+using Dimensions = std::array<int, 8>;
+struct Unit {
+    Dimensions dimensions{};
+    mpq_class scale = 1;
+    mpq_class offset = 0; // SI value = (reading + offset) * scale
+};
+
+const QMap<QString, Unit> &unitTable() {
+    // International inch and pound, standard gravity, US liquid measures.
+    // NIST SP 811 Appendix B.9. Derive related factors without rounding.
+    static const auto table = [] {
+        const mpq_class inch(127, 5000), foot = 12 * inch, pound(45359237, 100000000);
+        const mpq_class gallon = 231 * inch * inch * inch, lbf = pound * mpq_class(196133, 20000);
+        const mpq_class pi = coefficient(Decimal::pi());
+        const Dimensions length{0,1}, area{0,2}, volume{0,3}, mass{1}, time{0,0,1},
+            speed{0,1,-1}, temp{0,0,0,0,1}, angle{0,0,0,0,0,0,0,1},
+            force{1,1,-2}, pressure{1,-1,-2}, energy{1,2,-2}, power{1,2,-3},
+            frequency{0,0,-1}, current{0,0,0,1}, voltage{1,2,-3,-1},
+            resistance{1,2,-3,-2}, capacitance{-1,-2,4,2};
+        QMap<QString, Unit> units;
+        units.insert("nm", {length,mpq_class(1,1000000000)});
+        units.insert("um", {length,mpq_class(1,1000000)});
+        units.insert("mm", {length,mpq_class(1,1000)});
+        units.insert("cm", {length,mpq_class(1,100)});
+        units.insert("m", {length});
+        units.insert("km", {length,1000});
+        units.insert("in", {length,inch});
+        units.insert("ft", {length,foot});
+        units.insert("yd", {length,3*foot});
+        units.insert("mi", {length,5280*foot});
+        units.insert("nmi", {length,1852});
+        units.insert("ha", {area,10000});
+        units.insert("acre", {area,43560*foot*foot});
+        units.insert("mL", {volume,mpq_class(1,1000000)});
+        units.insert("L", {volume,mpq_class(1,1000)});
+        units.insert("tsp", {volume,gallon/768});
+        units.insert("tbsp", {volume,gallon/256});
+        units.insert("floz", {volume,gallon/128});
+        units.insert("cup", {volume,gallon/16});
+        units.insert("pt", {volume,gallon/8});
+        units.insert("qt", {volume,gallon/4});
+        units.insert("gal", {volume,gallon});
+        units.insert("galUK", {volume,mpq_class(454609,100000000)});
+        units.insert("ug", {mass,mpq_class(1,1000000000)});
+        units.insert("mg", {mass,mpq_class(1,1000000)});
+        units.insert("g", {mass,mpq_class(1,1000)});
+        units.insert("kg", {mass});
+        units.insert("t", {mass,1000});
+        units.insert("oz", {mass,pound/16});
+        units.insert("lb", {mass,pound});
+        units.insert("st", {mass,14*pound});
+        units.insert("ns", {time,mpq_class(1,1000000000)});
+        units.insert("us", {time,mpq_class(1,1000000)});
+        units.insert("ms", {time,mpq_class(1,1000)});
+        units.insert("s", {time});
+        units.insert("min", {time,60});
+        units.insert("hr", {time,3600});
+        units.insert("d", {time,86400});
+        units.insert("wk", {time,604800});
+        units.insert("mph", {speed,5280*foot/3600});
+        units.insert("knot", {speed,mpq_class(463,900)});
+        units.insert("K", {temp});
+        units.insert("degC", {temp,1,mpq_class(5463,20)});
+        units.insert("degF", {temp,mpq_class(5,9),mpq_class(45967,100)});
+        units.insert("degR", {temp,mpq_class(5,9)});
+        units.insert("rad", {angle});
+        units.insert("deg", {angle,pi/180});
+        units.insert("grad", {angle,pi/200});
+        units.insert("N", {force});
+        units.insert("kN", {force,1000});
+        units.insert("lbf", {force,lbf});
+        units.insert("Pa", {pressure});
+        units.insert("kPa", {pressure,1000});
+        units.insert("MPa", {pressure,1000000});
+        units.insert("bar", {pressure,100000});
+        units.insert("atm", {pressure,101325});
+        units.insert("psi", {pressure,lbf/(inch*inch)});
+        units.insert("torr", {pressure,mpq_class(20265,152)});
+        units.insert("J", {energy});
+        units.insert("kJ", {energy,1000});
+        units.insert("cal", {energy,mpq_class(523,125)});
+        units.insert("kcal", {energy,4184});
+        units.insert("Wh", {energy,3600});
+        units.insert("kWh", {energy,3600000});
+        units.insert("W", {power});
+        units.insert("kW", {power,1000});
+        units.insert("MW", {power,1000000});
+        units.insert("hp", {power,550*foot*lbf});
+        units.insert("Hz", {frequency});
+        units.insert("kHz", {frequency,1000});
+        units.insert("MHz", {frequency,1000000});
+        units.insert("GHz", {frequency,1000000000});
+        units.insert("A", {current});
+        units.insert("mA", {current,mpq_class(1,1000)});
+        units.insert("V", {voltage});
+        units.insert("mV", {voltage,mpq_class(1,1000)});
+        units.insert("kV", {voltage,1000});
+        units.insert("ohm", {resistance});
+        units.insert("kohm", {resistance,1000});
+        units.insert("F", {capacitance});
+        units.insert("uF", {capacitance,mpq_class(1,1000000)});
+        units.insert("C", {{0,0,1,1}});
+        units.insert("H", {{1,2,-2,-2}});
+        units.insert("mol", {{0,0,0,0,0,1}});
+        units.insert("cd", {{0,0,0,0,0,0,1}});
+        return units;
+    }();
+    return table;
+}
+
+using Powers = QMap<QString, int>;
+
+bool parseUnit(const QString &text, Unit &unit, Powers &powers) {
+    if (text.isEmpty()) return true; // ordinary scalar
+    if (text.size() > 128) return false;
+    static const QRegularExpression term(R"(([A-Za-z]+)(?:\^(-?[0-9]{1,2}))?)");
+    int pos = text.startsWith("1/") ? 1 : 0;
+    while (pos < text.size()) {
+        int sign = 1;
+        if (pos) {
+            const auto op = text[pos++];
+            if (op != '*' && op != '/') return false;
+            if (op == '/') sign = -1;
+        }
+        const auto m = term.match(text, pos, QRegularExpression::NormalMatch,
+                                  QRegularExpression::AnchorAtOffsetMatchOption);
+        if (!m.hasMatch()) return false;
+        const auto symbol = m.captured(1);
+        const auto it = unitTable().constFind(symbol);
+        if (it == unitTable().cend()) return false;
+        const int exponent = sign * (m.hasCaptured(2) ? m.captured(2).toInt() : 1);
+        if (!exponent || std::abs(exponent) > 12) return false;
+        if (it->offset != 0) {
+            if (text != symbol) return false;
+            unit.offset = it->offset;
+        }
+        powers[symbol] += exponent;
+        for (size_t i = 0; i < unit.dimensions.size(); ++i)
+            unit.dimensions[i] += exponent * it->dimensions[i];
+        for (int j = 0; j < std::abs(exponent); ++j) {
+            if (exponent > 0) unit.scale *= it->scale;
+            else unit.scale /= it->scale;
+        }
+        pos = m.capturedEnd();
+    }
+    return true;
+}
+
+QString unitText(const Powers &terms) {
+    QStringList numerator, denominator;
+    for (auto it = terms.cbegin(); it != terms.cend(); ++it) {
+        const int n = std::abs(it.value());
+        if (n) (it.value() > 0 ? numerator : denominator)
+            << it.key() + (n == 1 ? QString() : "^" + QString::number(n));
+    }
+    if (denominator.isEmpty()) return numerator.join('*');
+    return (numerator.isEmpty() ? QString("1") : numerator.join('*')) + "/" + denominator.join('/');
+}
+
+QString siName(const Dimensions &dimensions) {
+    static const QStringList symbols{"kg","m","s","A","K","mol","cd","rad"};
+    Powers terms;
+    for (size_t i = 0; i < dimensions.size(); ++i) terms[symbols[i]] = dimensions[i];
+    return unitText(terms);
+}
+}
+
+bool Decimal::validUnit(const QString &unit) {
+    Unit ignored;
+    Powers terms;
+    return parseUnit(unit, ignored, terms);
+}
+
+Decimal::Quantity Decimal::quantity(const QString &key, const QString &x, const QString &xu,
+                                    const QString &y, const QString &yu) {
+    Unit a, b;
+    Powers ax, by;
+    const Quantity incompatible{{{}, Error::IncompatibleUnits}, {}};
+    // Only validated unit strings from the backend reach arithmetic.
+    parseUnit(xu, a, ax);
+    parseUnit(yu, b, by);
+    const mpq_class xv = coefficient(x), yv = coefficient(y);
+    mpq_class result;
+    QString unit;
+    if (key == "convert" || key == "+" || key == "-") {
+        if (a.dimensions != b.dimensions || xu.isEmpty() || yu.isEmpty()) return incompatible;
+        if (key != "convert" && a.offset != b.offset) return incompatible;
+        result = (yv + b.offset) * b.scale / a.scale - a.offset;
+        if (key == "+") result += xv;
+        if (key == "-") result -= xv;
+        unit = xu;
+    } else if (key == "ubase") {
+        if (xu.isEmpty()) return incompatible;
+        result = (xv + a.offset) * a.scale;
+        unit = siName(a.dimensions);
+    } else if (key == "sign") {
+        result = -xv;
+        unit = xu;
+    } else if (key == "*" || key == "/" || key == "square" || key == "inv") {
+        if (a.offset != 0 || b.offset != 0) return incompatible;
+        if ((key == "/" || key == "inv") && xv == 0) return {{{}, Error::DivisionByZero}, {}};
+        if (key == "square") { by = ax; result = xv * xv; }
+        if (key == "inv") result = 1 / xv;
+        if (key == "*") result = yv * xv;
+        if (key == "/") result = yv / xv;
+        const int direction = key == "/" || key == "inv" ? -1 : 1;
+        for (auto it = ax.cbegin(); it != ax.cend(); ++it) by[it.key()] += direction * it.value();
+        unit = unitText(by);
+        if (key == "/" && a.dimensions == b.dimensions) {
+            result *= b.scale / a.scale;
+            unit.clear();
+        }
+    } else return incompatible;
+    if (!validUnit(unit)) return {{{}, Error::InvalidUnit}, {}};
+    Number value;
+    mpfr_set_q(value.v, result.get_mpq_t(), nearest);
+    return {value.format(), unit};
 }

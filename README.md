@@ -193,6 +193,55 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+## Units
+
+Enter a number and its unit together with an underscore. In the desktop app,
+press **F6** or choose **☰ → Units**. Choose a category and tap a unit to
+attach it to x. If x already has units, the same action converts it. You can
+also paste quantities such as `1/2_ft` or `9.81_m/s^2`.
+
+`convert` takes the value from y and the target unit from x. The numerical
+part of x is ignored. `ubase` expresses x in SI base units. Both commands
+are available at the bottom of the Units menu.
+
+| CLI expression | Result |
+| --- | --- |
+| `100_km 1_mi convert` | `62.13711922_mi` |
+| `60_mph 1_m/s convert` | `26.8224_m/s` |
+| `32_degF 1_degC convert` | `0_degC` |
+| `2_ft 3_in +` | `27_in` |
+| `12_m 3_s /` | `4_m/s` |
+| `1_N ubase` | `1_kg*m/s^2` |
+
+Addition and subtraction use x's unit. Products, quotients, squares and
+reciprocals combine units. Dividing like dimensions cancels the units.
+Use `*`, `/` and integer exponents from −12 to 12 (excluding zero) inside
+unit expressions. Products and quotients group left to right. Quote a shell
+argument containing `*` to avoid filename expansion.
+
+Units are case-sensitive. Use `degF` for Fahrenheit and `degC` for Celsius.
+Convert these offset scales to Kelvin before multiplication or division.
+For addition or subtraction, first put both temperatures on the same scale.
+US liquid measures are used except for `galUK` (imperial). `hp` is mechanical
+horsepower, `cal` is the thermochemical calorie, and `u` denotes micro in the
+listed symbols. Use one of these symbols or combine them into a compound unit.
+
+| Category | Units |
+| --- | --- |
+| Length | `nm` `um` `mm` `cm` `m` `km` `in` `ft` `yd` `mi` `nmi` |
+| Area | `mm^2` `cm^2` `m^2` `km^2` `in^2` `ft^2` `yd^2` `mi^2` `ha` `acre` |
+| Volume | `cm^3` `m^3` `in^3` `ft^3` `mL` `L` `tsp` `tbsp` `floz` `cup` `pt` `qt` `gal` `galUK` |
+| Mass | `ug` `mg` `g` `kg` `t` `oz` `lb` `st` |
+| Time | `ns` `us` `ms` `s` `min` `hr` `d` `wk` |
+| Speed | `m/s` `km/hr` `ft/s` `mph` `knot` |
+| Temperature | `degC` `degF` `K` `degR` |
+| Angle | `deg` `rad` `grad` |
+| Force and pressure | `N` `kN` `lbf` `Pa` `kPa` `MPa` `bar` `atm` `psi` `torr` |
+| Energy and power | `J` `kJ` `cal` `kcal` `Wh` `kWh` `W` `kW` `MW` `hp` |
+| Frequency | `Hz` `kHz` `MHz` `GHz` |
+| Electrical units | `A` `mA` `V` `mV` `kV` `ohm` `kohm` `F` `uF` `C` `H` |
+| Other SI base units | `mol` `cd` |
+
 ## Statistics
 
 Press **F5** or choose **☰ → Statistics** to open the statistics menu.
@@ -378,6 +427,7 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | F3 then S or R | Store or recall the word size |
 | F4 then D or R | Select degrees or radians |
 | F5 | Open statistics |
+| F6 | Open units |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
 | b, o, d, h | Specify the input base of the current word |

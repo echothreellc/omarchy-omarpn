@@ -24,6 +24,13 @@ if error=$("$cli" --json 3/4 1/0); then exit 1; fi
 [[ $("$cli" '10 sig+ clsig nsig') == 0 ]]
 if error=$("$cli" --json 5 sig+ 7 var); then exit 1; fi
 [[ $error == *'"observations":1'* && $error == *'"rows":["7"]'* ]]
+[[ $("$cli" 100_km 1_mi convert) == 62.13711922_mi ]]
+[[ $("$cli" 1_hr 1_s convert) == 3600_s ]]
+[[ $("$cli" 32_degF 1_degC convert) == 0_degC ]]
+[[ $("$cli" 1_N ubase) == '1_kg*m/s^2' ]]
+[[ $("$cli" 2_ft 3_in +) == 27_in ]]
+if error=$("$cli" --json 2_m 1_s convert); then exit 1; fi
+[[ $error == *'"rows":["2_m","1_s"]'* && $error == *'Incompatible units'* ]]
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]

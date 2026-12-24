@@ -39,24 +39,31 @@ private:
         QString text;
         bool real = true;
         QString fraction;
+        QString unit;
+        QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
+        QString magnitude() const { return fraction.contains("π") ? text : operand(); }
         bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
         QString operand() const { return exact() ? fraction : text; }
         Value() = default;
         Value(const QString &text, bool real = true) : text(text), real(real) {}
         bool operator==(const Value &v) const {
-            return text == v.text && real == v.real && fraction == v.fraction;
+            return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
             // Tags 0 and 1 match the word/real boolean in older sessions.
-            out << v.text << quint8(v.fraction.isEmpty() ? v.real : 2);
+            const quint8 type = v.fraction.isEmpty() ? v.real : 2;
+            out << v.text << quint8(v.unit.isEmpty() ? type : type + 2);
             if (!v.fraction.isEmpty()) out << v.fraction;
+            if (!v.unit.isEmpty()) out << v.unit;
             return out;
         }
         friend QDataStream &operator>>(QDataStream &in, Value &v) {
             quint8 type = 0;
             in >> v.text >> type;
             v.real = type != 0;
-            if (type == 2) in >> v.fraction;
+            if (type == 2 || type == 4) in >> v.fraction;
+            if (type == 3 || type == 4) in >> v.unit;
+            if (type > 4 || (type >= 3 && v.unit.isEmpty())) in.setStatus(QDataStream::ReadCorruptData);
             return in;
         }
     };

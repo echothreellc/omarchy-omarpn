@@ -5,7 +5,7 @@
 namespace Decimal {
 inline constexpr int maxBits = 64;
 enum class Error {
-    None, InvalidNumber, DivisionByZero, LogArgument, LogBase, NegativeSquareRoot,
+    None, InvalidUnit, IncompatibleUnits, InvalidNumber, DivisionByZero, LogArgument, LogBase, NegativeSquareRoot,
     ZeroDegree, InvalidRoot, Factorial, Tangent, InverseTrig, Acosh, Atanh,
     Undefined, Overflow, Underflow, IntegerRequired, InvalidBit, InvalidCount
 };
@@ -14,6 +14,14 @@ struct Result {
     QString value;
     Error error = Error::None;
 };
+
+struct Quantity {
+    Result number;
+    QString unit;
+};
+bool validUnit(const QString &unit);
+Quantity quantity(const QString &key, const QString &x, const QString &xu,
+                  const QString &y, const QString &yu);
 
 struct Fraction {
     QString decimal;

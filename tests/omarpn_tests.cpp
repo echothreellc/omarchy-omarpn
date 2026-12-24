@@ -395,6 +395,109 @@ private slots:
         QCOMPARE(b.save(), saved);
     }
 
+    void quantities() {
+        Backend b;
+        auto check = [&](const QString &input, const QString &expected) {
+            b.press("clear");
+            for (const auto &token : input.split(' ')) {
+                if (token[0].isDigit() || (token.startsWith('-') && token.size() > 1)) b.press("paste", token);
+                else b.press(token);
+                QVERIFY2(b.error().isEmpty(), qPrintable(input));
+            }
+            QCOMPARE(b.press("copy").copyText, expected);
+        };
+        check("2_ft 3_in +", "27_in");
+        check("1_m 25_cm -", "75_cm");
+        check("1/2_ft 0_in convert", "6_in");
+        check("60_mph 1_m/s convert", "26.8224_m/s");
+        check("1_kg*m/s^2 2_N convert", "1_N");
+        check("1_N ubase", "1_kg*m/s^2");
+        check("1_Hz ubase", "1_1/s");
+        check("1_1/s 1_Hz convert", "1_Hz");
+        check("1_m^2 1_cm^2 convert", "10000_cm^2");
+        check("1_s^-1 1_Hz convert", "1_Hz");
+        check("1_lb 1_kg convert", "0.45359237_kg");
+        check("1_gal 1_L convert", "3.785411784_L");
+        check("1_galUK 1_L convert", "4.54609_L");
+        check("1_hp 1_W convert", "745.69987158227022_W");
+        check("1_atm 1_torr convert", "760_torr");
+        check("1_kWh 1_J convert", "3600000_J");
+        check("1_A 12_V * 1_W convert", "12_W");
+        check("1_uF 1_F convert", "1e-6_F");
+        check("0_degC 1_degF convert", "32_degF");
+        check("212_degF 1_degC convert", "100_degC");
+        check("-40_degF 1_degC convert", "-40_degC");
+        check("0_degC ubase", "273.15_K");
+        check("2_m sign", "-2_m");
+        check("3_m square", "9_m^2");
+        check("2_s inv", "0.5_1/s");
+        check("2_km 5_m /", "400");
+        check("2 3_m *", "6_m");
+        check("3_m 2 /", "1.5_m");
+        check("2_m 3_m *", "6_m^2");
+        check("10 2_m /", "5_1/m");
+        check("8 2 /", "4");
+        check("1 unit:ft unit:in", "12_in");
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"1_ft"});
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"12_in"});
+    }
+
+    void quantityStorageAndErrors() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("sto", "width");
+        b.press("paste", "1.234567890123456789_km");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.save(), b.save());
+        QCOMPARE(restored.press("copy").copyText, QString("1.234567890123456789_km"));
+        QCOMPARE(restored.memory().first(), QString("1/3_m"));
+        QCOMPARE(restored.variables(true)["width"].toString(), QString("1/3_m"));
+        restored.press("rcl", "width");
+        restored.press("A");
+        QCOMPARE(restored.rows().last(), QString("1/3_m"));
+        auto fails = [&](QString key, QString payload = {}) {
+            const auto saved = b.save();
+            b.press(key, payload);
+            QVERIFY2(!b.error().isEmpty(), qPrintable(key + payload));
+            QCOMPARE(b.save(), saved);
+        };
+        for (auto text : {"1_", "1_°F", "1_unknown", "1_m+", "1_m/", "1_m^0", "1_m^13",
+                          "1_m//s", "1_degC/s", "#1d_m", "1_m_s"}) fails("paste", text);
+        fails("paste", "1_" + QString(129, 'm'));
+        fails("unit:s");
+        fails("unit:bad");
+        fails("sig+");
+        fails("r2b");
+        fails("stws");
+        fails("sin");
+        b.press("paste", "1_s");
+        fails("roll");
+        fails("convert");
+        fails("+");
+        b.press("undo");
+        QCOMPARE(b.rows().size(), 1);
+        b.press("paste", "0_s");
+        fails("/");
+        b.press("paste", "#3d");
+        fails("*");
+        b.press("paste", "1_degC");
+        b.press("paste", "1_degF");
+        fails("+");
+        fails("*");
+        b.press("paste", "1_m^12");
+        fails("square");
+        b.press("4");
+        fails("ubase");
+        fails("convert");
+        QVERIFY(b.editing());
+        b.press("unit:m");
+        QCOMPARE(b.rows().last(), QString("4_m"));
+    }
+
     void statistics() {
         Backend b;
         auto add = [&](QString text) {
@@ -2416,6 +2519,20 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
+        backend.press("clear");
+        backend.press("2");
+        option("units");
+        QTRY_COMPARE(menu->property("page").toString(), QString("units"));
+        option("unit-ft");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"2_ft"});
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("unit-in");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"24_in"});
+        clickKey("menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
         option("statistics");
         QTRY_COMPARE(menu->property("page").toString(), QString("statistics"));
         backend.press("clear");
@@ -2589,6 +2706,22 @@ private slots:
         window->resize(292, 440);
         QTRY_VERIFY(button->width() < keySize.width());
         QTRY_COMPARE(stack->property("levels").toInt(), 5);
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto *category = item(content, "unitCategory");
+        QVERIFY(category);
+        category->setProperty("currentIndex", 2); // Volume has the most choices.
+        QTRY_VERIFY(item(content, "unit-galUK"));
+        auto *lastUnit = item(content, "unit-galUK");
+        auto *convert = item(content, "unit-convert");
+        QVERIFY(convert && lastUnit->isVisible());
+        QTRY_VERIFY(lastUnit->height() > 0);
+        QVERIFY(lastUnit->mapToScene({0, lastUnit->height()}).y() <= convert->mapToScene({0, 0}).y());
+        QVERIFY(convert->mapToScene({0, convert->height()}).y() <= window->height());
+        option("unit-galUK");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows().last(), QString("9_galUK"));
+        backend.press("undo");
         auto *exponent = item(window->contentItem(), "legend-.-left");
         auto *undoLegend = item(window->contentItem(), "legend-swap-left");
         QVERIFY(exponent && undoLegend);

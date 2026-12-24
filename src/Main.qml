@@ -89,6 +89,14 @@ ApplicationWindow {
             settings.open()
         }
     }
+    Shortcut {
+        sequence: "F6"
+        enabled: !help.visible
+        onActivated: {
+            settings.page = "units"
+            settings.open()
+        }
+    }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
@@ -572,7 +580,7 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page ? 490 : 385), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page ? 490 : 420), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -588,12 +596,13 @@ ApplicationWindow {
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
             ["statistics", qsTr("Statistics"), "F5"],
+            ["units", qsTr("Units"), "F6"],
             ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
-            if (["tips","about","statistics"].includes(name)) { page = name; return }
+            if (["tips","about","statistics","units"].includes(name)) { page = name; return }
             win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
@@ -662,6 +671,78 @@ ApplicationWindow {
                             horizontalAlignment: Text.AlignHCenter
                         }
                         StepKey { step: 1 }
+                    }
+                }
+            }
+            ColumnLayout {
+                id: units
+                visible: settings.page === "units"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: win.scaled(6)
+                readonly property var categories: [
+                    [qsTr("Length"), "nm um mm cm m km in ft yd mi nmi"],
+                    [qsTr("Area"), "mm^2 cm^2 m^2 km^2 in^2 ft^2 yd^2 mi^2 ha acre"],
+                    [qsTr("Volume"), "cm^3 m^3 in^3 ft^3 mL L tsp tbsp floz cup pt qt gal galUK"],
+                    [qsTr("Mass"), "ug mg g kg t oz lb st"],
+                    [qsTr("Time"), "ns us ms s min hr d wk"],
+                    [qsTr("Speed"), "m/s km/hr ft/s mph knot"],
+                    [qsTr("Temperature"), "degC degF K degR"],
+                    [qsTr("Angle"), "deg rad grad"],
+                    [qsTr("Force and pressure"), "N kN lbf Pa kPa MPa bar atm psi torr"],
+                    [qsTr("Energy and power"), "J kJ cal kcal Wh kWh W kW MW hp"],
+                    [qsTr("Frequency"), "Hz kHz MHz GHz"],
+                    [qsTr("Electrical units"), "A mA V mV kV ohm kohm F uF C H"],
+                    [qsTr("Other SI base units"), "mol cd"]
+                ]
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Select a unit to attach it to x or convert x.")
+                }
+                ComboBox {
+                    id: category
+                    objectName: "unitCategory"
+                    Layout.fillWidth: true
+                    model: units.categories.map(group => group[0])
+                }
+                GridLayout {
+                    columns: 3
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Repeater {
+                        model: units.categories[category.currentIndex]?.[1].split(" ") ?? []
+                        delegate: Button {
+                            required property string modelData
+                            objectName: "unit-" + modelData
+                            Layout.preferredWidth: 1
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.maximumHeight: win.scaled(59)
+                            text: modelData
+                            font.capitalization: Font.MixedCase
+                            onClicked: {
+                                settings.close()
+                                win.run("unit:" + modelData)
+                            }
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Repeater {
+                        model: ["convert", "ubase"]
+                        delegate: Button {
+                            required property string modelData
+                            objectName: "unit-" + modelData
+                            text: modelData.toUpperCase()
+                            Layout.fillWidth: true
+                            onClicked: {
+                                settings.close()
+                                win.run(modelData)
+                            }
+                        }
                     }
                 }
             }

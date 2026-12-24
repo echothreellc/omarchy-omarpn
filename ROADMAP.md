@@ -57,7 +57,7 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 
 - [ ] Support exact rational arithmetic and fraction display.
 - [ ] Add complex numbers.
-- [ ] Add unit conversions.
+- [x] Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
 - [ ] Support programmable keystroke sequences.
 - [ ] Add financial functions.
 

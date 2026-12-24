@@ -98,7 +98,7 @@ static void printJson(QTextStream &output, const QVariantMap &display) {
 }
 
 static const QStringList operations = QString(
-    "+ - * / ^ % mod root sqrt square inv sign fact toq toqpi eval pi euler tau phi random "
+    "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop roll clear undo redo "
@@ -141,6 +141,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
 
 static void help(QTextStream &out) {
     out << "omarpn-cli [--fresh] [--full | --json] [12 3 / ...]\n"
+           "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
            "omarpn-cli '3 square 4 square + sqrt'  →  5\n\n";
     int width = 0;

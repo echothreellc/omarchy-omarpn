@@ -58,6 +58,7 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, Q
         if (!value.fraction.isEmpty()) rows << value.fraction;
         else rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
                             : wordText(value.text, state.base, state.wordSize));
+        rows.last() += value.suffix();
     }
     if (!entry.isEmpty()) rows << (decimalComma() ? QString(entry).replace('.', ',') : entry);
     return rows;
@@ -75,7 +76,7 @@ QVariantMap Backend::variables(bool full) const {
     QVariantMap result;
     for (auto it = state.variables.cbegin(); it != state.variables.cend(); ++it) {
         const auto &value = it.value();
-        result.insert(it.key(), full && value.real ? value.operand() : numbers({value}, {}).first());
+        result.insert(it.key(), full && value.real ? value.operand() + value.suffix() : numbers({value}, {}).first());
     }
     return result;
 }
@@ -154,7 +155,7 @@ void Backend::restore(const QByteArray &data) {
     }
     const auto validate = [header, &s](Value &value) {
         value.text = Decimal::parse(value.text).value;
-        if (value.text.isEmpty()) return false;
+        if (value.text.isEmpty() || !Decimal::validUnit(value.unit)) return false;
         if (!value.fraction.isEmpty()) {
             const auto f = value.exact() ? Decimal::parseFraction(value.fraction)
                 : Decimal::approximate(value.text, value.fraction.contains("π"));
@@ -169,7 +170,7 @@ void Backend::restore(const QByteArray &data) {
         for (auto &value : *list)
             if (!validate(value)) return;
     for (auto &value : s.observations)
-        if (!value.real || !validate(value)) return;
+        if (!value.real || !value.unit.isEmpty() || !validate(value)) return;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
         if (!validName(it.key()) || !validate(it.value())) return;
     resetModes();
@@ -200,7 +201,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         if (editing()) copied = state.input.trimmed().section(' ', -1);
         else if (!state.stack.isEmpty()) {
             const auto &x = state.stack.last();
-            copied = x.real ? x.operand() : wordText(x.text, state.base, state.wordSize);
+            copied = x.real ? x.operand() + x.suffix() : wordText(x.text, state.base, state.wordSize);
         }
     } else {
         // Commit an entry and its operation together, including on undo.
@@ -229,6 +230,8 @@ QString Backend::execute(const QString &key, const QString &payload) {
 static QString mathMessage(Decimal::Error error) {
     using Decimal::Error;
     switch (error) {
+    case Error::InvalidUnit: return Backend::tr("Invalid unit");
+    case Error::IncompatibleUnits: return Backend::tr("Incompatible units");
     case Error::IntegerRequired: return Backend::tr("Integers required");
     case Error::InvalidBit: return Backend::tr("Invalid bit position");
     case Error::InvalidCount: return Backend::tr("Invalid bit count");
@@ -350,7 +353,7 @@ QString Backend::apply(const QString &action, const QString &payload) {
         auto &data = state.observations;
         if (key == "sig+") {
             if (s.isEmpty()) return tr("Need X value");
-            if (!s.last().real) return tr("Invalid number");
+            if (!s.last().real || !s.last().unit.isEmpty()) return tr("Invalid number");
             data.append(s.takeLast());
         } else if (key == "clsig") {
             data.clear();
@@ -365,7 +368,7 @@ QString Backend::apply(const QString &action, const QString &payload) {
                 QStringList values;
                 values.reserve(data.size());
                 for (const auto &v : std::as_const(data))
-                    values.append(v.fraction.contains("π") ? v.text : v.operand());
+                    values.append(v.magnitude());
                 const auto result = Decimal::statistic(key, values);
                 if (result.error != Decimal::Error::None) return mathMessage(result.error);
                 s.append(result.value);
@@ -390,6 +393,7 @@ QString Backend::apply(const QString &action, const QString &payload) {
     }
     if (key == "stws") {
         if (s.isEmpty()) return tr("Need X value");
+        if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         const int bits = Decimal::wordSize(s.last().text);
         if (!bits) return tr("Word size must be 1–64");
         s.removeLast();
@@ -402,11 +406,12 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     const int bitArity = Decimal::bitArity(key);
-    const bool binary = bitArity == 2 || key == "swap" || key == "root" || key == "mod" || key == "logx"
+    const bool binary = bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
         || (key.size() == 1 && QString("+-*/^%").contains(key));
     if ((binary || key == "roll" || key == "over") && s.size() < 2)
         return s.isEmpty() ? tr("Need X and Y values") : tr("Need Y value");
     if (key == "roll") {
+        if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         bool ok;
         const int depth = s.takeLast().text.toInt(&ok);
         if (!ok || depth < 1 || depth > s.size()) return tr("Invalid stack level");
@@ -438,16 +443,25 @@ QString Backend::apply(const QString &action, const QString &payload) {
         } else if (key == "paste") {
             auto text = payload.trimmed();
             if (text.startsWith("DEC ")) text.remove(0, 4);
+            QString unit;
+            const auto separator = text.indexOf('_');
+            if (separator >= 0) {
+                unit = text.mid(separator + 1);
+                text.truncate(separator);
+                if (text.startsWith('#') || unit.isEmpty() || !Decimal::validUnit(unit))
+                    return tr("Invalid unit");
+            }
             if (text.contains('/') || text.contains("π")) {
                 const auto f = Decimal::parseFraction(text);
                 if (f.error != Decimal::Error::None) return mathMessage(f.error);
                 s.append(Value(f.decimal));
                 s.last().fraction = f.label;
-                return {};
+            } else {
+                const auto parsed = parseEntry(text, state.base);
+                if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
+                s.append(Value(parsed.value, !text.startsWith('#')));
             }
-            const auto parsed = parseEntry(text, state.base);
-            if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
-            s.append(Value(parsed.value, !text.startsWith('#')));
+            s.last().unit = unit;
         } else {
             const int depth = key == "over" ? 2 : 1;
             const auto value = s.at(s.size() - depth);
@@ -467,7 +481,21 @@ QString Backend::apply(const QString &action, const QString &payload) {
         }
         return {};
     }
+    if (key.startsWith("unit:")) {
+        const auto unit = key.mid(5);
+        auto &x = s.last();
+        if (!x.real || unit.isEmpty() || !Decimal::validUnit(unit)) return tr("Invalid unit");
+        if (x.unit.isEmpty()) x.unit = unit;
+        else {
+            const auto converted = Decimal::quantity("convert", "1", unit, x.magnitude(), x.unit);
+            if (converted.number.error != Decimal::Error::None) return mathMessage(converted.number.error);
+            x = Value(converted.number.value);
+            x.unit = unit;
+        }
+        return {};
+    }
     if (key == "r2b" || key == "b2r") {
+        if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         auto &x = s.last();
         if (key == "r2b" && x.real)
             x = Value(Decimal::toWord(x.text, state.wordSize), false);
@@ -481,6 +509,14 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    if (key == "convert" || key == "ubase" || !x.unit.isEmpty() || !y.unit.isEmpty()) {
+        if (!x.real || !y.real) return tr("Incompatible units");
+        const auto result = Decimal::quantity(key, x.magnitude(), x.unit, y.magnitude(), y.unit);
+        if (result.number.error != Decimal::Error::None) return mathMessage(result.number.error);
+        s.append(Value(result.number.value));
+        s.last().unit = result.unit;
+        return {};
+    }
     if (x.real && y.real && (x.exact() || y.exact())) {
         const auto f = Decimal::fractionOperation(key, x.operand(), y.operand());
         if (f.error != Decimal::Error::None) return mathMessage(f.error);
