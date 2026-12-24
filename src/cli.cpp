@@ -116,7 +116,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
 }
 
 static const QStringList operations = QString(
-    "+ - * / ^ % mod root sqrt square inv sign ! fact pi euler tau phi random "
+    "+ - * / ^ % mod root sqrt square inv sign fact pi euler tau phi random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop roll clear undo redo "
@@ -160,8 +160,7 @@ int main(int argc, char **argv) {
     auto evaluate = [&](const QString &line) {
         for (const auto &token : line.simplified().split(' ', Qt::SkipEmptyParts)) {
             // Each number is a complete operand. Let the engine parse it at full precision.
-            if (token == "!") engine.press("fact");
-            else if (operations.contains(token)) engine.press(token);
+            if (operations.contains(token)) engine.press(token);
             else engine.press("paste", token);
             if (!engine.error().isEmpty()) {
                 if (json) printJson(output, engine.display());

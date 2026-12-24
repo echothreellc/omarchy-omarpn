@@ -8,16 +8,17 @@ history_file=$XDG_STATE_HOME/omarpn-cli/history
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]
-[[ $("$cli" '5 !') == 120 ]]
+if error=$("$cli" --json 5 '!'); then exit 1; fi
+[[ $error == *'"rows":["5"]'* ]]
 [[ $("$cli" --full euler) == 2.718281828459045235360287471352662497757247093699959574966967628 ]]
 if "$cli" e >/dev/null 2>&1; then exit 1; fi
 [[ $("$cli" --keys 1 e 3 enter) == *'"rows":["1000"]'* ]]
 [[ $("$cli" 42 stoE drop E) == 42 ]]
 [[ $("$cli" rad tau sin) == 0 ]]
 [[ $("$cli" phi) == 1.618033989 ]]
-[[ $("$cli" 0 '!') == 1 ]]
+[[ $("$cli" 0 fact) == 1 ]]
 [[ $("$cli" 5 fact) == 120 ]]
-if error=$("$cli" --json 1.5 '!'); then exit 1; fi
+if error=$("$cli" --json 1.5 fact); then exit 1; fi
 [[ $error == *'"rows":["1.5"]'* && $error == *'Factorial needs an integer'* ]]
 [[ $("$cli" 27 3 root) == 3 ]]
 [[ $("$cli" -2.5 1e2 '*') == -250 ]]
@@ -72,8 +73,8 @@ if command -v script >/dev/null; then
     [[ $session == *$'!-2\r\n4\r\n'* && $session == *$'!sq\r\nsquare\r\n'* ]]
     [[ $session == *$'!?sqrt?\r\n9 sqrt\r\n'* && $session == *$'1  259\r\n'* ]]
     [[ $session == *$'    6  9 sqrt\r\n    7  +\r\n'* ]]
-    session=$(printf '3\n!\n!!\n5\n! 2 /\nquit\n' |
+    session=$(printf '3\nfact\n!!\n5\nfact 2 /\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *$'1  6\r\n'* && $session == *$'!!\r\n!\r\n1  720\r\n'* && $session == *$'1  60\r\n'* ]]
+    [[ $session == *$'1  6\r\n'* && $session == *$'!!\r\nfact\r\n1  720\r\n'* && $session == *$'1  60\r\n'* ]]
     diff <(seq 2 101) "$history_file"
 fi
