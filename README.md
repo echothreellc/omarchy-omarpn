@@ -96,12 +96,15 @@ With `~/.local/bin` on your PATH, try these calculations.
 
 ```sh
 omarpn-cli 12 3 /                  # 4
+omarpn-cli '5 !'                   # 120
 omarpn-cli '3 square 4 square + sqrt'  # 5
 omarpn-cli '-2.5 100 *'           # -250
 printf '12 3 /\n2 +\n' | omarpn-cli  # 6
 ```
 
 Each number pushes one operand. Use `enter` to duplicate the top value.
+Use `!` or `fact` as a separate token to calculate the factorial of the top
+value. It must be an integer from 0 through 4000.
 Quote expressions containing `*` so the shell leaves it intact. Run
 `omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
 Use **↑** and **↓** to recall commands across launches. Use **←** and

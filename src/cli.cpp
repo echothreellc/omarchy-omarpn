@@ -116,7 +116,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
 }
 
 static const QStringList operations = QString(
-    "+ - * / ^ % mod root sqrt square inv sign fact pi euler random "
+    "+ - * / ^ % mod root sqrt square inv sign ! fact pi euler random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop roll clear undo redo "
@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
     auto evaluate = [&](const QString &line) {
         for (const auto &token : line.simplified().split(' ', Qt::SkipEmptyParts)) {
             // Each number is a complete operand. Let the engine parse it at full precision.
-            if (operations.contains(token)) engine.press(token);
+            if (operations.contains(token)) engine.press(token == "!" ? QStringLiteral("fact") : token);
             else engine.press("paste", token);
             if (!engine.error().isEmpty()) {
                 if (json) printJson(output, engine.display());
@@ -219,7 +219,7 @@ int main(int argc, char **argv) {
             }
             line = line.trimmed();
             if (line.isEmpty()) continue;
-            if (interactive && line.startsWith('!') && line.size() > 1) {
+            if (interactive && line.startsWith('!') && line.size() > 1 && !line[1].isSpace()) {
                 const auto match = commands.lookup(line.mid(1).toUtf8());
                 if (match.isEmpty()) {
                     errors << line << ": " << QObject::tr("History entry not found") << Qt::endl;
