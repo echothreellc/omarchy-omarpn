@@ -338,6 +338,32 @@ ApplicationWindow {
         }
     }
 
+    component MenuKey: AbstractButton {
+        id: menuKey
+        property bool operation: false
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 1
+        padding: win.scaled(4)
+        background: Rectangle {
+            readonly property bool highlighted: menuKey.hovered || menuKey.down || menuKey.operation
+            color: Qt.tint(win.panel, Qt.alpha(highlighted ? win.accent : win.ink,
+                            menuKey.down ? 0.35 : menuKey.hovered ? 0.24 : menuKey.operation ? 0.19 : 0.07))
+            border.color: menuKey.visualFocus ? win.accent : "transparent"
+            radius: win.keyRadius
+        }
+        contentItem: Label {
+            text: menuKey.text
+            color: menuKey.operation ? win.accent : win.ink
+            font.pixelSize: win.scaled(menuKey.operation ? 13 : 16)
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            fontSizeMode: Text.Fit
+        }
+    }
+
     component ModeButton: AbstractButton {
         id: modeButton
         required property bool expanded
@@ -708,19 +734,19 @@ ApplicationWindow {
                 }
                 GridLayout {
                     columns: 3
+                    columnSpacing: win.scaled(5)
+                    rowSpacing: win.scaled(5)
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.preferredHeight: Math.ceil(choices.count / columns) * win.scaled(52)
+                    Layout.maximumHeight: Layout.preferredHeight
                     Repeater {
+                        id: choices
                         model: units.categories[category.currentIndex]?.[1].split(" ") ?? []
-                        delegate: Button {
+                        delegate: MenuKey {
                             required property string modelData
                             objectName: "unit-" + modelData
-                            Layout.preferredWidth: 1
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.maximumHeight: win.scaled(59)
                             text: modelData
-                            font.capitalization: Font.MixedCase
                             onClicked: {
                                 settings.close()
                                 win.run("unit:" + modelData)
@@ -731,13 +757,16 @@ ApplicationWindow {
                 Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(42)
+                    spacing: win.scaled(5)
                     Repeater {
                         model: ["convert", "ubase"]
-                        delegate: Button {
+                        delegate: MenuKey {
                             required property string modelData
                             objectName: "unit-" + modelData
+                            operation: true
                             text: modelData.toUpperCase()
-                            Layout.fillWidth: true
                             onClicked: {
                                 settings.close()
                                 win.run(modelData)
@@ -763,24 +792,14 @@ ApplicationWindow {
                         ["sdev", "SDEV", qsTr("Sample std. dev.")], ["psdev", "PSDEV", qsTr("Population std. dev.")],
                         ["var", "VAR", qsTr("Sample variance")], ["pvar", "PVAR", qsTr("Population variance")]
                     ]
-                    delegate: AbstractButton {
+                    delegate: MenuKey {
                         id: stat
                         required property var modelData
                         objectName: "stat-" + modelData[0]
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        Layout.preferredHeight: 1
-                        padding: win.scaled(4)
                         text: modelData[1] + " " + modelData[2]
                         onClicked: {
                             settings.close()
                             win.run(modelData[0])
-                        }
-                        background: Rectangle {
-                            color: Qt.tint(win.panel, Qt.alpha(win.ink, stat.hovered || stat.down ? 0.15 : 0.05))
-                            border.color: stat.visualFocus ? win.accent : "transparent"
-                            radius: win.keyRadius
                         }
                         contentItem: ColumnLayout {
                             spacing: 0

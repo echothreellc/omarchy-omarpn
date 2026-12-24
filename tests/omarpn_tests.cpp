@@ -2715,7 +2715,9 @@ private slots:
         auto *lastUnit = item(content, "unit-galUK");
         auto *convert = item(content, "unit-convert");
         QVERIFY(convert && lastUnit->isVisible());
-        QTRY_VERIFY(lastUnit->height() > 0);
+        QTRY_VERIFY(lastUnit->height() >= 32);
+        QVERIFY(convert->height() >= 32);
+        QVERIFY(convert->height() <= lastUnit->height() * 1.5);
         QVERIFY(lastUnit->mapToScene({0, lastUnit->height()}).y() <= convert->mapToScene({0, 0}).y());
         QVERIFY(convert->mapToScene({0, convert->height()}).y() <= window->height());
         option("unit-galUK");
