@@ -101,7 +101,7 @@ static const QStringList operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
-    "enter swap over drop roll clear undo redo "
+    "enter swap over drop pick roll clear undo redo "
     "stoA stoB stoC stoD stoE stoF A B C D E F "
     "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"

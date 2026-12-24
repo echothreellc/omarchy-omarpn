@@ -408,14 +408,17 @@ QString Backend::apply(const QString &action, const QString &payload) {
     const int bitArity = Decimal::bitArity(key);
     const bool binary = bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
         || (key.size() == 1 && QString("+-*/^%").contains(key));
-    if ((binary || key == "roll" || key == "over") && s.size() < 2)
+    const bool indexed = key == "roll" || key == "pick";
+    if ((binary || indexed || key == "over") && s.size() < 2)
         return s.isEmpty() ? tr("Need X and Y values") : tr("Need Y value");
-    if (key == "roll") {
+    if (indexed) {
         if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         bool ok;
         const int depth = s.takeLast().text.toInt(&ok);
         if (!ok || depth < 1 || depth > s.size()) return tr("Invalid stack level");
-        s.move(s.size() - depth, s.size() - 1);
+        const auto index = s.size() - depth;
+        if (key == "pick") s.append(s.at(index));
+        else s.move(index, s.size() - 1);
         return {};
     }
     const auto name = key.startsWith("sto") ? key.mid(3) : key;

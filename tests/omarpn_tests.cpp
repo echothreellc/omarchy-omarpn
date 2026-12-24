@@ -940,7 +940,7 @@ private slots:
             QCOMPARE(b.error(), "Need X value");
             QVERIFY(!b.canUndo());
         }
-        for (auto key : {"+", "-", "*", "/", "^", "%", "root", "mod", "logx", "swap", "over", "roll"}) {
+        for (auto key : {"+", "-", "*", "/", "^", "%", "root", "mod", "logx", "swap", "over", "roll", "pick"}) {
             Backend b;
             b.press(key);
             QCOMPARE(b.error(), "Need X and Y values");
@@ -952,14 +952,46 @@ private slots:
             b.press("enter");
             b.press(key);
             QCOMPARE(b.error(), "Need Y value");
-            b.press(QString(key) == "roll" ? "1" : "3");
+            b.press((QString(key) == "roll" || QString(key) == "pick") ? "1" : "3");
             b.press(key);
             QVERIFY2(b.error().isEmpty(), key);
         }
     }
 
+    void pickCopiesStoredValue() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("paste", "20");
+        b.press("2");
+        const auto before = b.save();
+        b.press("pick");
+        QCOMPARE(b.rows(), QStringList({"1/3_m", "20", "1/3_m"}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        for (const auto *bad : {"0", "-1", "1.5", "4", "2_m"}) {
+            b.press("paste", bad);
+            const auto saved = b.save();
+            b.press("pick");
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.save(), saved);
+            b.press("undo");
+            QCOMPARE(b.rows().size(), 3);
+        }
+        b.press("clear");
+        b.press("pi");
+        const auto pi = b.press("copy").copyText;
+        for (int i = 2; i <= 99; ++i) b.press("paste", QString::number(i));
+        b.press("paste", "99");
+        b.press("pick");
+        QCOMPARE(b.rows().size(), 100);
+        QCOMPARE(b.press("copy").copyText, pi);
+    }
+
     void rejectedOperationsLeaveStateIntact() {
-        for (QString sequence : {"1 e space", "1 enter 2 roll", "roll", "1 roll", "sqrt",
+        for (QString sequence : {"1 e space", "1 enter 2 roll", "1 enter 2 pick", "roll", "1 roll", "sqrt",
                                  "over", "stoA", "1 +", "1 swap", "1 over", "1 e sign enter"}) {
             Backend b;
             auto keys = sequence.split(' ');

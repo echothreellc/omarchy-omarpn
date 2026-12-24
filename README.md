@@ -116,6 +116,11 @@ Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
 Type `help` for operations, `undo` to reverse a step, or `quit` to exit.
 
+Use `n pick` to copy level n to the top or `n roll` to move it there.
+Both consume the depth before counting from x (level 1). For example,
+`10 20 30 3 pick` leaves `10 20 30 10` on the stack. `1 pick` duplicates x
+like `enter`, and `2 pick` copies y like `over`.
+
 The interactive CLI saves the stack, six registers, named variables, angle unit, number base,
 and word size after each change. It keeps the last 100 command lines, skipping
 consecutive duplicates. Type `history` for a numbered list or `history 10` for

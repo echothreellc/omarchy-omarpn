@@ -8,7 +8,7 @@ history_file=$XDG_STATE_HOME/omarpn-cli/history
 [[ $("$cli" "5 'radius' sto 'radius' rcl square pi *") == 78.53981634 ]]
 [[ $("$cli" 5 radius sto vars) == 'radius = 5' ]]
 [[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
-for name in mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -31,6 +31,11 @@ if error=$("$cli" --json 5 sig+ 7 var); then exit 1; fi
 [[ $("$cli" 2_ft 3_in +) == 27_in ]]
 if error=$("$cli" --json 2_m 1_s convert); then exit 1; fi
 [[ $error == *'"rows":["2_m","1_s"]'* && $error == *'Incompatible units'* ]]
+[[ $("$cli" --json 10 20 30 3 pick) == *'"rows":["10","20","30","10"]'* ]]
+[[ $("$cli" 10 20 1 pick) == 20 ]]
+[[ $("$cli" 10 20 2 pick) == 10 ]]
+if error=$("$cli" --json 10 2 pick); then exit 1; fi
+[[ $error == *'"rows":["10","2"]'* && $error == *'Invalid stack level'* ]]
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]
