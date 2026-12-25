@@ -669,6 +669,25 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Actions")
         t.send(b"\033\x04")
         t.expect(b"\033[?1049l")
+    # Phase 9C compact monochrome navigation
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.resize(40, 10)
+        t.send(b"\033OPmatrix writer\x0c")
+        t.expect(b"Next cell")
+        t.expect(b"Matrix Writer")
+        t.resize(90, 24)
+        t.send(b"\x0c")
+        t.expect(b"Next cell")
+        t.send(b"\033")
+        t.expect(b"Type to filter")
+        t.send(b"\033")
+        t.expect(b"Stack")
+        t.resize(40, 10)
+        t.send(b"\033[18~" + "界".encode() * 20 + b"lastpart\x0c")
+        t.expect(b"lastpart")
+        t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

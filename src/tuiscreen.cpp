@@ -453,11 +453,14 @@ static void drawHints(const QStringList &footer, int row = LINES - 1) {
         const auto action = split < 0 ? std::wstring{} : printable(hint.mid(split + 2));
         const int gap = col == 1 ? 0 : 3;
         const int size = cells(key) + (action.empty() ? 0 : 1 + cells(action));
-        if (col + gap + size > COLS - 1) break;
+        if (col + gap + size > COLS - 1) {
+            if (col < COLS - 2 && wcwidth(L'…') == 1) put(row, COLS - 2, L"…", 1);
+            break;
+        }
         if (gap) put(row, col + 1, separator, 1);
         col += gap;
         put(row, col, key, cells(key), split < 0 ? A_NORMAL : A_BOLD | COLOR_PAIR(1));
-        if (!action.empty()) put(row, col + cells(key) + 1, action, cells(action), A_DIM);
+        if (!action.empty()) put(row, col + cells(key) + 1, action, cells(action), COLORS ? A_DIM : A_NORMAL);
         col += size;
     }
 }
@@ -699,7 +702,12 @@ static void calculatorPanel(const Panel &panel, int height) {
     frame(LINES - 5 - extra, 0, LINES - 2, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
     const auto line = panel.searchable ? "/ " + panel.filter :
                       panel.matches.isEmpty() ? QString() : panel.current().label;
-    put(LINES - 4 - extra, 2, printable(line), width);
+    if (panel.searchable && cells(printable(line)) > width) {
+        // Keep the end of the filter visible, even when it includes wide characters.
+        Draft filter;
+        filter.set(panel.filter);
+        inputLine(LINES - 4 - extra, filter, L"/");
+    } else put(LINES - 4 - extra, 2, printable(line), width);
     const auto details = panel.preview.split('\n');
     for (int i = 0; i <= extra; ++i)
         put(LINES - 3 - extra + i, 2, printable(details.value(i)), width,
@@ -731,6 +739,9 @@ static void menuPanel(Menu &menu, int height) {
         curs_set(1);
         const int top = LINES >= 24 ? 2 : 1;
         frame(top, 0, top + height + 1, COLS, menu.title());
+        const bool compact = width < 62;
+        if (compact && !actions && !menu.items.isEmpty())
+            right(top + height + 1, 2, width, " " + menu.items.at(menu.selected).context + " ", A_BOLD);
         const int first = qMax(0, menu.selected - height + 1);
         if (menu.items.isEmpty()) put(top + 1, 2, printable(QObject::tr("No matches")), width);
         for (int i = first; i < first + height && i < menu.items.size(); ++i) {
@@ -738,14 +749,12 @@ static void menuPanel(Menu &menu, int height) {
             const bool active = i == menu.selected;
             const int style = active ? A_REVERSE : A_NORMAL;
             const int row = top + 1 + i - first;
-            const int context = actions ? 0 : cells(printable(item.context)) + 2;
+            const int context = actions || compact ? 0 : cells(printable(item.context)) + 2;
             if (active) selectionMarker(row, width);
-            if (width - context >= 46) {
-                put(row, 4, printable(item.key), 15, active ? style : COLOR_PAIR(3));
-                put(row, 21, printable(item.label), width - context - 19, style);
-            } else {
-                put(row, 4, printable(item.hint()), width - context - 2, style);
-            }
+            const auto key = printable(item.key);
+            const int gap = key.empty() ? 0 : compact ? cells(key) + 2 : qMax(17, cells(key) + 2);
+            put(row, 4, key, cells(key), active ? style : COLOR_PAIR(3));
+            put(row, 4 + gap, printable(item.label), width - context - gap - 2, style);
             if (context) right(row, COLS - 2 - context, context, item.context, active ? style : A_DIM);
         }
         frame(LINES - 4, 0, LINES - 2, COLS);
