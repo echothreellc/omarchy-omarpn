@@ -929,19 +929,39 @@ private slots:
         QCOMPARE(copy.rows(), QStringList({"4", "5", "2", "3"}));
     }
 
+    void postTestLoops() {
+        Backend b;
+        b.press("program", "nested << do do 1 + until enter 2 mod end 1 + until enter 6 >= end >>");
+        b.press("program", "skip << if 0 then do 0 inv until 0 end else 7 end >>");
+        b.press("program", "once << do 8 until -1/2 end >>");
+        b.press("paste", "0");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "nested");
+        QCOMPARE(copy.rows(), QStringList{"6"});
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "skip");
+        copy.press("call", "once");
+        QCOMPARE(copy.rows(), QStringList({"0", "7", "8"}));
+    }
+
     void loopErrorsRollBack() {
         Backend b;
         b.press("paste", "42");
         const auto initial = b.saveWithHistory();
         for (const auto &body : {"for", "for pi next", "for if next", "for i end", "next", "step", "for step next",
                                  "start", "start step next", "start end", "start if next end",
-                                 "while 1 end", "repeat end", "while 1 repeat", "for i if 1 then next end",
+                                 "do end", "until end", "do until 1", "do until until end",
+                                 "do repeat end", "while until end", "while 1 end", "repeat end", "while 1 repeat", "for i if 1 then next end",
                                  "while 1 repeat else end", "while for i repeat next end"}) {
             b.press("program", QString("bad << ") + body + " >>");
             QCOMPARE(b.error(), QString("Invalid program"));
             QCOMPARE(b.saveWithHistory(), initial);
         }
-        for (const auto &body : {"start next", "1 2_m start next",
+        for (const auto &body : {"clear do until end", "do 7 stoA until 1_m end",
+                                 "do until 0 end", "start next", "1 2_m start next",
                                  "clear 1 2 start step", "1 2 start 7 stoA 0 step", "1 2 start 1_m step",
                                  "1 20000 start next", "1 2 start 7 stoA 1 0 / next",
                                  "clear 1 2 for i step", "1 2 for i 1_m step",

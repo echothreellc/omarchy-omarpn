@@ -3,7 +3,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
-const QStringList Backend::controlWords{"if", "then", "else", "end", "for", "start", "next", "step", "while", "repeat"};
+const QStringList Backend::controlWords{"if", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
@@ -67,7 +67,7 @@ bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
     const auto words = source.split(' ');
     if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
-    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, WhileTest, WhileBody };
+    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, WhileTest, WhileBody, DoBody, DoTest };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
@@ -91,6 +91,11 @@ bool Backend::validProgram(const QString &source) {
             blocks.append(Block::Counter);
         } else if (word == "next" || word == "step") {
             if (blocks.isEmpty() || blocks.takeLast() != Block::Counter) return false;
+        } else if (word == "do") {
+            blocks.append(Block::DoBody);
+        } else if (word == "until") {
+            if (blocks.isEmpty() || blocks.last() != Block::DoBody) return false;
+            blocks.last() = Block::DoTest;
         } else if (word == "while") {
             blocks.append(Block::WhileTest);
         } else if (word == "repeat") {
@@ -106,7 +111,8 @@ bool Backend::validProgram(const QString &source) {
             blocks.last() = Block::FalseBranch;
         } else if (word == "end") {
             if (blocks.isEmpty() || (blocks.last() != Block::TrueBranch &&
-                blocks.last() != Block::FalseBranch && blocks.last() != Block::WhileBody)) return false;
+                blocks.last() != Block::FalseBranch && blocks.last() != Block::WhileBody &&
+                blocks.last() != Block::DoTest)) return false;
             blocks.removeLast();
         } else if (word == "<<" || word == "undo" || word == "redo" ||
             word.startsWith(':') || reports.contains(word) || word == "quit" ||
@@ -129,7 +135,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         Value hidden;
     };
     QList<Counter> counters;
-    // Each active end closes an if (-1) or jumps back to a while test.
+    // Each active end matches the index of its opening if, while or do.
     QList<int> branches;
     const auto scalar = [](const Value &v) {
         return v.real && !v.isProgram() && v.unit.isEmpty();
@@ -138,29 +144,34 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     for (int i = 0; i < tokens.size(); ++i) {
         if (--remaining < 0) return tr("Program limit exceeded");
         const auto &token = tokens[i];
+        const bool opensBlock = token == "if" || token == "while" || token == "do";
         // Skip the inactive branch without evaluating its tests or binding locals.
         if (skipping) {
-            if (token == "if" || token == "while") ++skipping;
+            if (opensBlock) ++skipping;
             else if (token == "end") {
                 if (--skipping == 0) branches.removeLast();
             }
             else if (token == "else" && skipping == 1) skipping = 0;
             continue;
         }
-        if (token == "if" || token == "while") {
-            branches.append(token == "while" ? i : -1);
+        if (opensBlock) {
+            branches.append(i);
             continue;
         }
-        if (token == "end") {
-            const int restart = branches.takeLast();
-            if (restart >= 0) i = restart - 1;
+        if (token == "until") continue; // The test follows and end consumes it.
+        if (token == "end" && tokens[branches.last()] != "do") {
+            const int open = branches.takeLast();
+            if (tokens[open] == "while") i = open - 1;
             continue;
         }
-        if (token == "then" || token == "repeat") {
+        if (token == "then" || token == "repeat" || token == "end") {
             if (state.stack.isEmpty()) return tr("Need X value");
             const auto test = state.stack.takeLast();
             if (!scalar(test)) return tr("Invalid number");
-            if (test.text == "0") skipping = 1;
+            if (token == "end") {
+                const int open = branches.takeLast();
+                if (test.text == "0") i = open - 1;
+            } else if (test.text == "0") skipping = 1;
             continue;
         }
         if (token == "else") {

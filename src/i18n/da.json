@@ -198,6 +198,7 @@
   "step takes a nonzero increment from the stack each time. A negative increment counts down.": "step henter hver gang en trinstørrelse forskellig fra nul fra stakken. Et negativt trin tæller ned.",
   "Run at least once without a named counter. Use next to add 1 or step to take an increment from the stack.": "Kør mindst én gang uden en navngivet tæller. Brug next til at lægge 1 til eller step til at hente trinstørrelsen fra stakken.",
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Kør én gang, øg derefter den lokale tæller med 1 og gentag, så længe den ikke overstiger slutværdien.",
+  "Run the body at least once. end removes the test value and repeats the loop if it is zero.": "Kør løkken mindst én gang. end fjerner testværdien og gentager løkken, hvis værdien er nul.",
   "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat fjerner testværdien. Udfør løkken og test igen, så længe værdien er forskellig fra nul.",
   "Execute the program on top of the stack or convert a fraction to decimal.": "Kør programmet øverst på stakken eller konvertér en brøk til decimaltal."
 }

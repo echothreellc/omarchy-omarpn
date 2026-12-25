@@ -632,12 +632,27 @@ Here `enter` duplicates x so the comparison leaves the original number
 available. `repeat` removes the test value. Zero skips the body and exits.
 Any other unitless real value runs the body, then `end` returns to the test.
 
+Use `do … until … end` to run the body at least once and test after each pass.
+
+```text
+omarpn> << do 1 + until enter 3 >= end >> up sto
+omarpn> 0 up
+X 1  3
+omarpn> 5 up
+Y 2  3
+X 1  6
+```
+
+Here `1 +` runs before the comparison, even when the input already exceeds 3.
+The test after `until` must leave a unitless real number on top of the stack.
+`end` removes that number, repeats on zero and exits on any nonzero value.
+
 Loops can nest and use local variables and conditionals. Iterations and
 nested calls share the 10,000-instruction limit. If the limit is reached,
 a counter cannot advance at stored precision, or an operation fails,
-the calculator restores the state from before the call. Use `help start`, `help for`, `help step`
-or `help while` at the prompt. The lowercase names `start`, `for`, `next`, `step`, `while`
-and `repeat` are reserved.
+the calculator restores the state from before the call. Use `help start`, `help for`,
+`help step`, `help while` or `help do` at the prompt. The lowercase names
+`start`, `for`, `next`, `step`, `while`, `repeat`, `do` and `until` are reserved.
 
 ## Omarchy bar widget
 

@@ -19,6 +19,8 @@ inline CommandHelp commandHelp(const QString &topic) {
                  QObject::tr("Run once, then increment the local counter by 1 and repeat while it is at most the finish value.")}},
         {"step", {"first last for i … increment step     first last start … increment step", "<< 0 5 1 for i i + -2 step >> odds sto odds → 9",
                   QObject::tr("step takes a nonzero increment from the stack each time. A negative increment counts down.")}},
+        {"do", {"do … until … end", "<< do 1 + until enter 3 >= end >> up sto 0 up → 3",
+                QObject::tr("Run the body at least once. end removes the test value and repeats the loop if it is zero.")}},
         {"while", {"while … repeat … end", "<< while enter 0 > repeat 1 - end >> down sto 3 down → 0",
                    QObject::tr("repeat removes the test value. Run the body and test again while the value is nonzero.")}},
         {"if", {"if … then … [else …] end", "<< if 1 then 7 else 9 end >> choose sto choose → 7",
@@ -139,6 +141,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
     if (topic == "next") return topics.value("for");
+    if (topic == "until") return topics.value("do");
     if (topic == "repeat") return topics.value("while");
     if (topic == "then" || topic == "else" || topic == "end") return topics.value("if");
     if (topic == "!=") return topics.value("≠");
