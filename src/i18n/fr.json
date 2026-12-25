@@ -188,5 +188,7 @@
   "Named sessions require an interactive terminal without --fresh.": "Les sessions nommées nécessitent un terminal interactif sans --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Exécuter un fichier RPN sur la pile actuelle. En cas d’erreur, l’état précédent est restauré.",
   "Invalid setting": "Paramètre invalide",
-  "Show stored precision once. Without an argument, show x.": "Afficher une fois la précision enregistrée. Sans argument, afficher x."
+  "Show stored precision once. Without an argument, show x.": "Afficher une fois la précision enregistrée. Sans argument, afficher x.",
+  "Invalid program": "Programme invalide",
+  "Program limit exceeded": "Limite du programme dépassée"
 }

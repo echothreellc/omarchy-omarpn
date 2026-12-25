@@ -713,6 +713,85 @@ private slots:
         QCOMPARE(b.error(), QString("Numeric underflow"));
     }
 
+    void namedPrograms() {
+        Backend b;
+        b.press("program", "cube << 3 ^ >>");
+        QCOMPARE(b.program("cube"), QString("<< 3 ^ >>"));
+        b.press("program", "twice << 2 * >>");
+        b.press("program", "combined << cube twice >>");
+        b.press("paste", "3");
+        const auto before = b.save();
+        b.press("call", "combined");
+        QCOMPARE(b.rows(), QStringList{"54"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"54"});
+        b.press("rcl", "cube");
+        QCOMPARE(b.press("copy").copyText, QString("<< 3 ^ >>"));
+        b.press("stoA");
+        b.recordResult("cube rcl");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(restored.memory().first(), QString("<< 3 ^ >>"));
+        QCOMPARE(restored.results().first().value, QString("<< 3 ^ >>"));
+        restored.press("sto", "another");
+        restored.press("purg", "cube");
+        QVERIFY(restored.program("cube").isEmpty());
+        restored.press("undo");
+        restored.press("paste", "2");
+        restored.press("call", "another");
+        QCOMPARE(restored.rows().last(), QString("8"));
+        restored.press("paste", "1/3_m");
+        restored.press("call", "twice");
+        QCOMPARE(restored.press("copy").copyText, QString("0.") + QString(63, '6') + "7_m");
+        restored.press("paste", "1/3");
+        restored.press("call", "twice");
+        QCOMPARE(restored.press("copy").copyText, QString("2/3"));
+        restored.press("program", "identity << enter drop >>");
+        for (const auto &value : {"#FFh", "1/3_m", "1.23456789012345678901234567890123456789"}) {
+            restored.press("paste", value);
+            const auto exact = restored.press("copy").copyText;
+            restored.press("call", "identity");
+            QCOMPARE(restored.press("copy").copyText, exact);
+            restored.press("drop");
+        }
+    }
+
+    void failedProgramsAreAtomic() {
+        Backend b;
+        b.press("paste", "9");
+        b.press("program", "bad << stoA 1 sig+ rad 5 temp sto 0 / >>");
+        b.press("program", "outer << 2 * bad >>");
+        b.press("program", "loopA << loopB >>");
+        b.press("program", "loopB << loopA >>");
+        b.press("program", "many << " + QString("enter drop ").repeated(2500) + ">>");
+        b.press("program", "budget << many many >>");
+        b.press("paste", "5");
+        b.press("undo");
+        const auto before = b.saveWithHistory();
+        for (const auto &name : {"outer", "loopA", "budget", "missing"}) {
+            b.press("call", name);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << :run >>", "a << << 3 >> >>"}) {
+            b.press("program", definition);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("redo");
+        QCOMPARE(b.rows().last(), QString("5"));
+        b.press("rcl", "bad");
+        const auto withProgram = b.saveWithHistory();
+        for (const auto &op : {"sig+", "stws", "+", "sqrt"}) {
+            b.press(op);
+            QCOMPARE(b.error(), QString("Invalid number"));
+            QCOMPARE(b.saveWithHistory(), withProgram);
+        }
+    }
+
     void namedVariables() {
         Backend b;
         b.press("sto", "radius");

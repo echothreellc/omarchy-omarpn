@@ -11,7 +11,7 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR
 | `bin/coverage` | Check line coverage with GCC and gcov |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
@@ -63,6 +63,14 @@ Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. S
 To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli --keys bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
+
+### Named programs
+
+The [shared instruction parser](src/program.cpp) maps expression tokens to
+backend actions. For a direct client, use `press("program", "cube << 3 ^ >>")`
+to define a program and `press("call", "cube")` to execute it. Inspect the
+source with `program("cube")`. Nested operations use `apply()` so the outer
+call owns rollback, undo and the change notification.
 
 ### Programmer and stack keys
 

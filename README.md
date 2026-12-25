@@ -433,6 +433,50 @@ Storing again replaces the previous value. Named `sto` consumes the top
 value, while `stoA` through `stoF` leave it on the stack. Variables retain
 full precision and word type. Use `undo` to reverse a store or deletion.
 
+### Named RPN programs
+
+Store a sequence of operations under a name and use it inline at the prompt:
+
+```text
+omarpn> << 3 ^ >> 'cube' sto
+omarpn> 3 cube 4 square +
+X 1  43
+```
+
+Put spaces around `<<` and `>>` and keep the definition on one line. From a
+shell, quote the whole expression to protect the delimiters from redirection:
+
+```sh
+omarpn-cli '<< 3 ^ >> cube sto 3 cube 4 square +'
+```
+
+Programs use the current stack, modes and memory. Try `<< + 2 / >> avg sto`
+followed by `10 20 avg` to get 15. A program can call another by name.
+For example, `<< cube 2 * >> twiceCube sto` makes `3 twiceCube` return 54.
+Calls look up the current definition at execution time. Use `name rcl` to
+read a numeric variable in a program.
+
+| Command | Effect |
+| --- | --- |
+| `vars` | List programs and numeric variables together |
+| `help cube` | Show the definition without changing the stack |
+| `cube rcl` | Push the program itself onto the stack |
+| `cube rcl backup sto` | Copy the program to another name |
+| `cube purg` | Delete the definition |
+
+Programs share the naming rules and storage of [named variables](#named-variables).
+Storing a number or program under an existing name replaces its previous value.
+Names complete with **Tab**. Definitions persist per session. Use
+[`startup.rpn`](#automatic-startup-script) to define common programs on launch.
+Script files can define and call programs too.
+
+A successful call is one undo step. A failure restores the state immediately
+before the call, including operands, registers, variables and modes. Earlier
+operations on the same line remain in effect. A call can nest up to 32 levels
+and execute up to 10,000 instructions in total. Each definition can contain
+up to 10,000 tokens. Program bodies exclude nested definitions, reports,
+interactive commands, `undo` and `redo`.
+
 ## Omarchy bar widget
 
 The optional [OmaRPN launcher](https://github.com/echothreellc/omarchy-omarpn-plugin#installation) adds a button to the Omarchy bar. Install the desktop calculator first. The launcher has its own repository and updates independently of the calculator.

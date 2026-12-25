@@ -29,7 +29,7 @@ Follow HP User RPL conventions in the shared calculator engine. Named RPN
 programs replace the proposed CLI aliases so both frontends can use the same
 definitions. Start with stack operations and add mathematical functions later.
 
-- [ ] **1. Named RPN programs.** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
+- [x] **1. [Named RPN programs](README.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
   - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
   - Persist definitions per session. Support CLI Tab completion, `help cube`, script files and `startup.rpn`.
   - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.

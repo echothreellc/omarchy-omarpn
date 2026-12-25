@@ -16,7 +16,7 @@ pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr>=4.2)
 pkg_check_modules(GMPXX REQUIRED IMPORTED_TARGET gmpxx)
 pkg_check_modules(LIBEDIT REQUIRED IMPORTED_TARGET libedit)
 
-add_library(omarpn_core STATIC src/backend.cpp src/decimal.cpp src/keypad.cpp)
+add_library(omarpn_core STATIC src/backend.cpp src/program.cpp src/decimal.cpp src/keypad.cpp)
 target_include_directories(omarpn_core PUBLIC src)
 target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE PkgConfig::MPFR PkgConfig::GMPXX)
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)

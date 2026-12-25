@@ -166,32 +166,9 @@ static void printJson(QTextStream &output, const QVariantMap &display) {
     output << QString::fromUtf8(QJsonDocument::fromVariant(display).toJson(QJsonDocument::Compact)) << Qt::endl;
 }
 
-static const QStringList operations = QString(
-    "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
-    "ln log logx exp ten deg rad sin cos tan asin acos atan "
-    "sinh cosh tanh asinh acosh atanh "
-    "enter swap over drop pick roll lastx lastarg result clear undo redo "
-    "stoA stoB stoC stoD stoE stoF A B C D E F "
-    "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
-    "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
-).split(' ');
-
-static const QStringList reports{"stack", "regs", "status", "vars"};
-static const QStringList variableActions{"sto", "rcl", "purg"};
-
-static QString variableName(QString token) {
-    if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
-        token = token.sliced(1, token.size() - 2);
-    static const QStringList reserved{"help", "history", "results", "quit", "e"};
-    if (operations.contains(token) || Backend::statisticsKeys.contains(token) ||
-        variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
-        return {};
-    return token;
-}
-
 namespace {
 // libedit's callbacks have no user-data argument. Refresh names before each prompt.
-QStringList variableNames;
+QStringList variableNames, programNames;
 QStringList matches;
 
 char *nextMatch(const char *, int index) {
@@ -220,11 +197,10 @@ char **complete(const char *text, int start, int) {
     } else if (prefix.startsWith("'")) {
         for (const auto &name : variableNames) offer("'" + name + "'");
     } else {
-        static const QStringList commands = operations + Backend::statisticsKeys + variableActions + reports;
+        static const QStringList commands = Backend::operations + Backend::statisticsKeys + Backend::variableActions + Backend::reports;
         for (const auto &command : commands) offer(command);
         const bool topic = QString::fromUtf8(rl_line_buffer, start).trimmed() == "help";
-        if (!topic)
-            for (const auto &name : variableNames) offer(name);
+        for (const auto &name : topic ? programNames : variableNames) offer(name);
         if (start == 0 || topic) {
             for (const auto &command : {"help", "history", "results", "quit", ":run", ":full"}) offer(command);
         }
@@ -238,7 +214,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
     auto press = [&](const QString &key) {
         const auto action = key.section(' ', 0, 0);
         const auto payload = key.section(' ', 1);
-        const auto event = engine.press(action, variableActions.contains(action) ? variableName(payload) : payload);
+        const auto event = engine.press(action, Backend::variableActions.contains(action) ? Backend::variableName(payload) : payload);
         auto display = engine.display();
         if (!event.copyText.isEmpty()) display.insert("copyText", event.copyText);
         return display;
@@ -295,7 +271,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
            "omarpn-cli '3 square 4 square + sqrt'  →  5\n\n";
     int width = 0;
-    for (const auto &op : operations + Backend::statisticsKeys) {
+    for (const auto &op : Backend::operations + Backend::statisticsKeys) {
         if (width + op.size() > 72) {
             out << '\n';
             width = 0;
@@ -303,7 +279,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -399,23 +375,12 @@ int main(int argc, char **argv) {
         for (int i = 0; i < tokens.size(); ++i) {
             const auto &token = tokens[i];
             report.clear();
-            if (i == tokens.size() - 1 && reports.contains(token)) {
+            if (i == tokens.size() - 1 && Backend::reports.contains(token)) {
                 report = token;
                 break;
             }
-            static const QRegularExpression index("^[+-]?[0-9]+$");
-            if (tokens.value(i + 1) == "result" && !variableActions.contains(tokens.value(i + 2)) &&
-                index.match(token).hasMatch()) {
-                // A literal lookup is one undoable push. Failed lookups leave no index behind.
-                engine.press("result", token);
-                ++i;
-            } else if (variableActions.contains(tokens.value(i + 1))) {
-                engine.press(tokens[++i], variableName(token));
-            } else if (operations.contains(token) || Backend::statisticsKeys.contains(token) || variableActions.contains(token)) {
-                engine.press(token);
-            } else {
-                engine.press("paste", token);
-            }
+            const auto step = engine.instruction(tokens, i);
+            engine.press(step.action, step.payload);
             if (!engine.error().isEmpty()) {
                 if (json) snapshot();
                 if (!path.isEmpty()) errors << path << ':' << lineNumber << ": ";
@@ -575,6 +540,9 @@ int main(int argc, char **argv) {
             if (interactive) {
                 output.flush();
                 variableNames = engine.variables(true).keys();
+                programNames.clear();
+                for (const auto &name : variableNames)
+                    if (!engine.program(name).isEmpty()) programNames.append(name);
                 char *entry = readline(prompt.constData());
                 if (!entry) break;
                 line = QString::fromUtf8(entry);
@@ -640,7 +608,9 @@ int main(int argc, char **argv) {
             }
             if (interactive) remember(history, commands, line.toUtf8());
             if (interactive && command == "help") {
-                help(output, errors, line.mid(4).simplified());
+                const auto source = engine.program(argument);
+                if (source.isEmpty()) help(output, errors, argument);
+                else output << argument << " = " << source << Qt::endl;
                 continue;
             }
             if (interactive && command == ":run") {

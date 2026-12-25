@@ -32,6 +32,16 @@ for name in result results stack regs status lastx lastarg pick mean var nsig cl
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
+[[ $("$cli" "<< 3 ^ >> 'cube' sto 3 cube 4 square +") == 43 ]]
+[[ $("$cli" '<< 3 ^ >> cube sto cube rcl') == '<< 3 ^ >>' ]]
+[[ $("$cli" '<< + 2 / >> avg sto 10 20 avg') == 15 ]]
+[[ $("$cli" '<< scale rcl * >> times sto 3 scale sto 4 times') == 12 ]]
+[[ $("$cli" '<< 2 * >> twice sto vars') == 'twice = << 2 * >>' ]]
+for bad in '<< 2' '<< 2 >>' '<< 2 >> pi sto' "<< 2 >> 'sqrt' sto" '<< 2 >> A sto' '<< 2 >> history sto'; do
+    if "$cli" "$bad" 2>/dev/null; then exit 1; fi
+done
+if error=$("$cli" --json '<< 1 0 / >> bad sto 9 bad'); then exit 1; fi
+[[ $error == *'"rows":["9"]'* && $error == *'Division by zero'* ]]
 [[ $("$cli" 3/4 2/3 +) == 17/12 ]]
 [[ $("$cli" 1/3 1/3 + 1/3 +) == 1 ]]
 [[ $("$cli" 0.125 toq) == 1/8 ]]
@@ -296,6 +306,14 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
     [[ $session == *'Angle = DEG'*'Base = DEC'* && $session != *'Invalid setting'* ]]
     [[ $("$cli" pi 2>&1) == 3.141592654 ]]
+    printf "<< 3 ^ >> 'cube' sto\n3 cube\n" > "$script_file"
+    [[ $("$cli" -f "$script_file") == 27 ]]
+    session=$(printf ':run %s\nhelp cub\t\n2 cub\t\nquit\n' "$script_file" |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session programs' /dev/null)
+    [[ $session == *'X 1  27'*'cube = << 3 ^ >>'*'X 1  8'* ]]
+    session=$(printf '4 cube\ncube purg\nvars\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session programs' /dev/null)
+    [[ $session == *'X 1  64'* && $session != *'cube = '* ]]
     # Startup runs after session restore, including when no config file exists.
     export XDG_CONFIG_HOME="$XDG_STATE_HOME/startup-config"
     mkdir -p "$XDG_CONFIG_HOME/omarpn-cli"
@@ -318,4 +336,8 @@ EOF
     session=$(printf 'vars\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
     [[ $session != *'gravity = '* ]]
     [[ -z $("$cli" vars) ]]
+    printf '<< 2 * >> twice sto\n' > "$startup"
+    session=$(printf '7 twice\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'X 1  14'* ]]
 fi

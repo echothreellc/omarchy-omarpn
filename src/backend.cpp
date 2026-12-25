@@ -55,7 +55,8 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
-        if (full && value.real) rows << value.operand();
+        if (value.isProgram()) rows << value.text;
+        else if (full && value.real) rows << value.operand();
         else if (!value.fraction.isEmpty()) rows << value.fraction;
         else rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
                             : wordText(value.text, state.base, state.wordSize));
@@ -122,6 +123,7 @@ QByteArray Backend::encodeState(const State &state) {
 }
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
+    if (value.isProgram()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validProgram(value.text);
     value.text = Decimal::parse(value.text).value;
     if (value.text.isEmpty() || !Decimal::validUnit(value.unit)) return false;
     if (!value.fraction.isEmpty()) {
@@ -213,7 +215,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     if (header >= 0x52504e37 && !validate(s.lastX)) return false;
     if (header == argumentsHeader && !validate(s.lastY)) return false;
     for (auto &value : s.observations)
-        if (!value.real || !value.unit.isEmpty() || !validate(value)) return false;
+        if (!value.real || value.isProgram() || !value.unit.isEmpty() || !validate(value)) return false;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
         if (!validName(it.key()) || !validate(it.value())) return false;
     return true;
@@ -462,11 +464,23 @@ QString Backend::apply(const QString &action, const QString &payload) {
         state.base = target;
         return {};
     }
+    if (key == "program") {
+        const auto source = payload.section(' ', 1);
+        if (!validProgram(source)) return tr("Invalid program");
+        const auto name = variableName(payload.section(' ', 0, 0));
+        if (!validName(name)) return tr("Invalid variable name");
+        state.variables.insert(name, Value(source));
+        return {};
+    }
+    if (key == "call") {
+        int remaining = instructionLimit;
+        return runProgram(payload, 0, remaining);
+    }
     if (statisticsKeys.contains(key)) {
         auto &data = state.observations;
         if (key == "sig+") {
             if (s.isEmpty()) return tr("Need X value");
-            if (!s.last().real || !s.last().unit.isEmpty()) return tr("Invalid number");
+            if (s.last().isProgram() || !s.last().real || !s.last().unit.isEmpty()) return tr("Invalid number");
             data.append(s.takeLast());
         } else if (key == "clsig") {
             data.clear();
@@ -490,7 +504,7 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     if (key == "sto" || key == "rcl" || key == "purg") {
-        if (!validName(payload)) return tr("Invalid variable name");
+        if (!validName(payload) || variableName(payload).isEmpty()) return tr("Invalid variable name");
         if (key == "sto") {
             if (s.isEmpty()) return tr("Need X value");
             state.variables.insert(payload, s.takeLast());
@@ -506,6 +520,7 @@ QString Backend::apply(const QString &action, const QString &payload) {
     }
     if (key == "stws") {
         if (s.isEmpty()) return tr("Need X value");
+        if (s.last().isProgram()) return tr("Invalid number");
         if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         const int bits = Decimal::wordSize(s.last().text);
         if (!bits) return tr("Word size must be 1–64");
@@ -607,6 +622,7 @@ QString Backend::apply(const QString &action, const QString &payload) {
     if (s.isEmpty()) return tr("Need X value");
     // Capture the original operand before conversions. press() rolls back failed operations.
     if (key != "swap") {
+        if (s.last().isProgram() || (binary && s.at(s.size() - 2).isProgram())) return tr("Invalid number");
         state.lastX = s.last();
         state.lastY = binary ? s.at(s.size() - 2) : Value{};
     }

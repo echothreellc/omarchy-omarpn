@@ -37,7 +37,7 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   register inspection. Leave `mem` unassigned. The CLI uses `!` for history expansion.
 - Keep CLI requests scoped to the CLI and shared engine. Flag any proposed GUI
   changes before adding buttons, shortcuts or menus.
-- Register commands in the appropriate list in `src/cli.cpp` or in
+- Register commands in the appropriate list in `src/program.cpp` or in
   `Backend::statisticsKeys`. Check parsing, Tab completion and reserved variable
   names together. Optional quotes around a name must never bypass keyword checks.
 - Add `help <command>` in `src/clihelp.h` and document the command in the README.
@@ -88,7 +88,7 @@ Run commands from the repository root. Keep generated files under `build/`.
 | --- | --- |
 | `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
 | `bin/test` | Rebuild and run CLI, headless and offscreen Qt tests |
-| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, and `keypad.cpp` |
+| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |
 

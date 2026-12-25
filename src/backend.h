@@ -21,7 +21,12 @@ public:
     void configure(const QString &name, const QVariant &value);
     QStringList rows(bool full = false) const;
     QStringList memory(bool full = false) const;
-    static const QStringList statisticsKeys;
+    static const QStringList statisticsKeys, operations, variableActions, reports;
+    static QString variableName(QString token);
+    QString program(const QString &name) const;
+    // Read one instruction, advancing i over any additional tokens it consumes.
+    struct Instruction { QString action, payload; };
+    Instruction instruction(const QStringList &tokens, int &i) const;
     QVariantMap variables(bool full = false) const;
     struct ResultRow {
         quint64 number;
@@ -55,6 +60,7 @@ private:
         bool real = true;
         QString fraction;
         QString unit;
+        bool isProgram() const { return text.startsWith("<< "); }
         QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
         QString magnitude() const { return fraction.contains("π") ? text : operand(); }
         bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
@@ -65,6 +71,7 @@ private:
             return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
+            if (v.isProgram()) return out << v.text << quint8(5);
             // Tags 0 and 1 match the word/real boolean in older sessions.
             const quint8 type = v.fraction.isEmpty() ? v.real : 2;
             out << v.text << quint8(v.unit.isEmpty() ? type : type + 2);
@@ -75,6 +82,8 @@ private:
         friend QDataStream &operator>>(QDataStream &in, Value &v) {
             quint8 type = 0;
             in >> v.text >> type;
+            if (type == 5 && v.isProgram()) return in;
+            if (v.isProgram()) in.setStatus(QDataStream::ReadCorruptData);
             v.real = type != 0;
             if (type == 2 || type == 4) in >> v.fraction;
             if (type == 3 || type == 4) in >> v.unit;
@@ -123,5 +132,8 @@ private:
     QString actionFor(const QString &key) const;
     void resetModes();
     QString execute(const QString &key, const QString &payload);
+    static constexpr int instructionLimit = 10000;
+    static bool validProgram(const QString &source);
+    QString runProgram(const QString &name, int depth, int &remaining);
     QString apply(const QString &key, const QString &payload);
 };
