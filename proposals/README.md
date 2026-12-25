@@ -10,6 +10,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | [Complex numbers](COMPLEX_NUMBERS.md) | Rectangular arithmetic, polar display, scientific functions and desktop entry. |
 | [Vectors and matrices](VECTORS_AND_MATRICES.md) | Array objects, linear algebra and the shared Matrix Writer. |
 | [Advanced statistics](ADVANCED_STATISTICS.md) | Multivariable ΣDAT, regression, curve fitting, distributions and inference. |
+| [Numerical differential testing](NUMERICAL_TESTING.md) | Independent high-precision checks, seeded replay and decimal midpoint rounding. |
 
 ## Suggested delivery order for arrays and statistics
 

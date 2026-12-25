@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export MPMATH_NOGMPY=1
+export PYTHONPATH="$PWD/build/numeric-deps${PYTHONPATH:+:$PYTHONPATH}"
+if [[ ${1:-} != --help && ${1:-} != -h ]]; then
+    cmake -S . -B build >/dev/null
+    cmake --build build --target omarpn_numeric -j"$(nproc)" >/dev/null
+fi
+exec python3 -B tests/numeric.py "$@"

@@ -43,21 +43,44 @@ struct Number {
     Number &operator=(const Number &) = delete;
     ~Number() { mpfr_clear(v); }
 
-    Result format(int precision = digits) const {
+    Result format(mpfr_rnd_t rounding = nearest) const {
         if (!mpfr_number_p(v)) return {{}, Error::Undefined};
         if (mpfr_zero_p(v)) return {"0"};
         mpfr_exp_t exponent;
         char buffer[digits + 3];
-        mpfr_get_str(buffer, &exponent, 10, precision, v, nearest);
+        mpfr_get_str(buffer, &exponent, 10, digits, v, rounding);
         if (exponent < -9999) return {{}, Error::Underflow};
         if (exponent > 10001) return {{}, Error::Overflow};
         QString mantissa = QString::fromLatin1(buffer);
         const bool negative = mantissa.startsWith('-');
         if (negative) mantissa.remove(0, 1);
-        mantissa = standardText(mantissa, exponent, precision);
+        mantissa = standardText(mantissa, exponent, digits);
         return {negative ? "-" + mantissa : mantissa};
     }
 };
+
+mpq_class coefficient(QString text);
+
+// A binary approximation can land on either side of an exact decimal
+// midpoint. Only check the rational operands if the guard digit could be 5.
+mpfr_rnd_t arithmeticRounding(const QString &key, const QString &y, const QString &x, mpfr_srcptr result) {
+    char buffer[digits + 3];
+    mpfr_exp_t exponent;
+    mpfr_get_str(buffer, &exponent, 10, digits + 1, result, nearest);
+    const char *mantissa = buffer + (buffer[0] == '-');
+    if (mantissa[digits] != '5') return nearest;
+
+    mpq_class exact = coefficient(y);
+    const auto operand = coefficient(x);
+    if (key == "+") exact += operand;
+    else if (key == "-") exact -= operand;
+    else if (key == "*") exact *= operand;
+    else exact /= operand;
+    const auto midpoint = coefficient(QString::fromLatin1(mantissa) + "e" + QString::number(exponent - digits - 1));
+    const int side = cmp(abs(exact), midpoint);
+    const bool odd = (mantissa[digits - 1] - '0') % 2;
+    return side > 0 || (side == 0 && odd) ? MPFR_RNDA : MPFR_RNDZ;
+}
 }
 
 static quint64 wordMask(int bits) {
@@ -387,6 +410,8 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
     if (mpfr_divby0_p()) return {{}, Error::DivisionByZero};
     if (mpfr_overflow_p()) return {{}, Error::Overflow};
     if (mpfr_underflow_p()) return {{}, Error::Underflow};
+    if (key == "+" || key == "-" || key == "*" || key == "/")
+        return result.format(arithmeticRounding(key, base, value, r));
     return result.format();
 }
 

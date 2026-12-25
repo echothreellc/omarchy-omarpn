@@ -157,7 +157,7 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 ## Accuracy and reliability
 
 - [x] [Save desktop calculator state incrementally](README.md#desktop-autosave) so it can be recovered after a crash.
-- [ ] Compare randomized calculations with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
+- [x] [Compare randomized calculations](proposals/NUMERICAL_TESTING.md) with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
 
 ## Cross-platform support
 

@@ -1,0 +1,244 @@
+"""Seeded differential tests for the shared RPN engine."""
+import argparse
+from decimal import Context, Decimal as D, InvalidOperation, ROUND_HALF_EVEN, localcontext
+from fractions import Fraction
+import json
+import math
+import operator
+from pathlib import Path
+import random
+import secrets
+import subprocess
+import sys
+import time
+
+try:
+    import mpmath as mp
+except ImportError:
+    sys.exit("Install python-mpmath or run uv pip install --target build/numeric-deps mpmath")
+
+if mp.libmp.BACKEND != "python":
+    sys.exit("The reference requires mpmath's pure Python backend")
+
+STORAGE = Context(prec=64, rounding=ROUND_HALF_EVEN)
+BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
+GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
+          "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
+          "factorial", "domain")
+BOUNDARIES = {
+    "0 inv": "Division by zero",
+    "1 0 /": "Division by zero",
+    "0 ln": "Log requires a positive value",
+    "1 0 root": "Root degree cannot be zero",
+    "-8 2 root": "No real root",
+    "1 atanh": "ATANH requires |x| < 1",
+    "1e10000 10 *": "Numeric overflow",
+    "1e-10000 10 /": "Numeric underflow",
+    "1e63 1 + 1e63 -": D(1),
+    "1e64 1 + 1e64 -": D(0),
+    "1e9000 1e-8000 *": D("1e1000"),
+    "deg 90 tan": "Tangent undefined at this angle",
+    "grad -100 tan": "Tangent undefined at this angle",
+    "rad pi 2 / tan": "Tangent undefined at this angle",
+}
+
+
+def stored(value):
+    if isinstance(value, str):
+        return "!" + value
+    if isinstance(value, Fraction):
+        return str(value)  # Compare exact rational labels, including integer reductions.
+    if isinstance(value, mp.mpf):
+        value = D(mp.nstr(value, mp.mp.dps - 10))
+    result = STORAGE.create_decimal(value)
+    if result and result.adjusted() > 10000:
+        return "!Numeric overflow"
+    if result and result.adjusted() < -10000:
+        return "!Numeric underflow"
+    return result
+
+
+def calculate(group, rng):
+    """Generate exact decimal inputs. Only the reference uses the working context."""
+    pick = rng.choice
+    integer = rng.randint
+
+    def sign():
+        return pick((-1, 1))
+
+    def decimal(scale=20):
+        return D(sign() * integer(1, 10**18 - 1)).scaleb(integer(-scale, scale) - 17)
+
+    if group in ("arithmetic", "extreme"):
+        scale = 9970 if group == "extreme" else 20
+        y, x = decimal(scale), decimal(scale)
+        op = pick(tuple(BINARY))
+        return f"{y} {x} {op}", BINARY[op](y, x)
+    if group == "cancel":
+        y = D(sign() * integer(10**62, 10**63 - 1)).scaleb(integer(-100, 100))
+        x = y + D(sign() * integer(1, 9)).scaleb(y.adjusted() - 63)
+        return f"{y} {x} -", y - x
+    if group == "chain":
+        y, x, z = decimal(), decimal(), decimal()
+        # A real stack operation stores its result before the next one starts.
+        intermediate = stored(y / x)
+        return f"{y} {x} / {z} +", intermediate + z
+    if group == "fraction":
+        a, b = sign() * integer(1, 99999), integer(2, 99999)
+        c, d = sign() * integer(1, 99999), integer(2, 99999)
+        op = pick(tuple(BINARY))
+        return f"{a}/{b} {c}/{d} {op}", BINARY[op](Fraction(a, b), Fraction(c, d))
+    if group == "statistics":
+        offset = pick((0, 10**integer(20, 60)))
+        data = [offset + integer(-999, 999) for _ in range(integer(2, 12))]
+        n = len(data)
+        mean = D(sum(data)) / n
+        op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev"))
+        # Two-pass centered variance, independent of the engine's raw moments.
+        variance = sum((D(x) - mean)**2 for x in data) / (n - int(op in ("var", "sdev")))
+        result = {"mean": mean, "tot": D(sum(data))}.get(op, variance)
+        if op.endswith("sdev"):
+            result = result.sqrt()
+        return " ".join(f"{x} sig+" for x in data) + " " + op, result
+    if group == "root":
+        y = abs(decimal(500))
+        if pick((True, False)):
+            return f"{y} sqrt", y.sqrt()
+        n = integer(2, 17)
+        if n % 2:
+            y *= sign()
+        return f"{y} {n} root", (-1 if y < 0 else 1) * mp.root(str(abs(y)), n)
+    if group == "power":
+        y = abs(decimal(5))
+        x = D(sign() * integer(1, 9999)).scaleb(-2)
+        return f"{y} {x} ^", mp.power(str(y), str(x))
+    if group == "log":
+        x = pick((abs(decimal(800)), D(1) + D(sign()).scaleb(-integer(2, 62))))
+        op = pick(("ln", "log"))
+        return f"{x} {op}", x.ln() if op == "ln" else x.log10()
+    if group == "exp":
+        x = D(integer(-2400000, 2400000)).scaleb(-2)
+        return f"{x} exp", x.exp()
+    if group in ("trig", "pole"):
+        if group == "pole":
+            mode, quarter = pick((("deg", 90), ("grad", 100)))
+            x = D(quarter * sign()) + D(sign()).scaleb(-integer(1, 60))
+            op = "tan"
+        else:
+            mode = pick(("deg", "grad", "rad"))
+            x = decimal(4)
+            op = pick(("sin", "cos", "tan"))
+        angle = mp.mpf(str(x))
+        if mode != "rad":
+            angle *= mp.pi / (180 if mode == "deg" else 200)
+        return f"{mode} {x} {op}", getattr(mp, op)(angle)
+    if group == "inverse":
+        x = sign() * (D(1) + D(sign()).scaleb(-integer(1, 62)))
+        op = pick(("asin", "acos"))
+        result = "ASIN and ACOS require |x| ≤ 1" if abs(x) > 1 else getattr(mp, op)(str(x))
+        return f"rad {x} {op}", result
+    if group == "hyperbolic":
+        x = D(integer(-100000, 100000)).scaleb(-3)
+        op = pick(("sinh", "cosh", "tanh", "asinh"))
+        return f"{x} {op}", getattr(mp, op)(str(x))
+    if group == "factorial":
+        n = integer(0, 400)
+        return f"{n} fact", D(math.factorial(n))
+    if group == "domain":
+        x = -abs(decimal())
+        return f"{x} sqrt", "Square root of negative number"
+    raise ValueError(group)
+
+
+def reference(seed, index, digits=250):
+    with localcontext() as ctx, mp.workdps(digits):
+        ctx.prec = digits
+        if index <= len(BOUNDARIES):
+            line, result = list(BOUNDARIES.items())[index - 1]
+        else:
+            group = GROUPS[(index - len(BOUNDARIES) - 1) % len(GROUPS)]
+            line, result = calculate(group, random.Random(f"{seed}:{index}"))
+        return line, stored(result)
+
+
+def compare(expected, actual):
+    if isinstance(expected, str):
+        return None if expected == actual else "error or fraction mismatch"
+    try:
+        value = D(actual)
+    except InvalidOperation:
+        return "unexpected error or non-decimal result"
+    if value == expected:
+        return None
+    if value.is_finite() and expected and abs(value - expected) == D(1).scaleb(expected.adjusted() - 63):
+        return "one last-place unit"
+    return "value mismatch"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", type=int, help="random seed (generated if omitted)")
+    size = parser.add_mutually_exclusive_group()
+    size.add_argument("--extended", action="store_const", dest="count", const=100000)
+    size.add_argument("--stress", action="store_const", dest="count", const=1000000)
+    size.add_argument("--count", type=int, help="number of calculations (default 10000)")
+    size.add_argument("--case", type=int, help="run one numbered case from the specified seed")
+    args = parser.parse_args()
+    if args.seed is None:
+        if args.case is not None:
+            parser.error("--case requires --seed")
+        args.seed = secrets.randbits(64)
+    if args.case is not None and args.case < 1:
+        parser.error("case numbers start at 1")
+    first = args.case or 1
+    count = 1 if args.case else (10000 if args.count is None else args.count)
+    if count < 1:
+        parser.error("count must be positive")
+    print(f"Seed {args.seed}, {count} cases, mpmath {mp.__version__} (python)", flush=True)
+    start = time.monotonic()
+    failures = 0
+    suffix = f"-case-{first}" if args.case else ""
+    report = Path(f"build/numeric-{args.seed}{suffix}-failures.jsonl")
+    with report.open("w") as log:
+        for begin in range(first, first + count, 1000):
+            batch = range(begin, min(begin + 1000, first + count))
+            cases = [reference(args.seed, i) for i in batch]
+            lines = "".join(line + "\n" for line, _ in cases)
+            try:
+                proc = subprocess.run(["build/omarpn_numeric"], input=lines, text=True,
+                                      stdout=subprocess.PIPE, timeout=30)
+                output = proc.stdout.splitlines()
+                status = f"driver exit {proc.returncode}"
+            except subprocess.TimeoutExpired as exc:
+                output = (exc.stdout or b"").decode().splitlines()
+                status = "driver timeout"
+                proc = None
+            if len(output) > len(cases) or (len(output) == len(cases) and (not proc or proc.returncode)):
+                sys.exit(f"{status} after case {batch[-1]} with {len(output)} responses")
+            for pos, (line, expected) in enumerate(cases):
+                i = begin + pos
+                actual = output[pos] if pos < len(output) else status
+                issue = compare(expected, actual)
+                if issue:
+                    retry_line, retry = reference(args.seed, i, 500)
+                    if retry_line != line or retry != expected:
+                        issue = f"unstable reference at 500 digits ({retry})"
+                    failure = dict(seed=args.seed, case=i, input=line, expected=str(expected),
+                                   actual=actual, issue=issue)
+                    print(json.dumps(failure, ensure_ascii=False), file=log, flush=True)
+                    failures += 1
+                    if failures <= 5:
+                        print(f"{issue}: {line}\n  expected {expected}\n  actual   {actual}\n"
+                              f"  bin/numeric-test --seed {args.seed} --case {i}", file=sys.stderr)
+                    if pos >= len(output):
+                        sys.exit(f"{status} at case {i}. See {report}")
+                elif args.case:
+                    print(f"{line} → {actual}")
+    print(f"{count - failures} passed, {failures} failed in {time.monotonic() - start:.2f}s")
+    if failures:
+        sys.exit(f"Failures recorded in {report}")
+    report.unlink()
+
+
+if __name__ == "__main__":
+    main()

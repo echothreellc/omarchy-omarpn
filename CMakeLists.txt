@@ -23,6 +23,8 @@ target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
 
 add_executable(omarpn-cli src/cli.cpp src/clieditor.cpp src/clisessions.cpp)
 target_link_libraries(omarpn-cli PRIVATE omarpn_core PkgConfig::LIBEDIT)
+add_executable(omarpn_numeric EXCLUDE_FROM_ALL tests/numeric_driver.cpp)
+target_link_libraries(omarpn_numeric PRIVATE omarpn_core)
 enable_testing()
 add_test(NAME cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.sh $<TARGET_FILE:omarpn-cli>)
 add_test(NAME headless COMMAND omarpn-cli --keys 3 enter 4 + left sqrt)

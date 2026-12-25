@@ -8,12 +8,52 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR
 | --- | --- |
 | `bin/build` | Build the release executable at `build/omarpn` |
 | `bin/test` | Rebuild and run the Qt tests offscreen |
+| `bin/numeric-test` | Compare 10,000 calculations against independent references |
 | `bin/coverage` | Check line coverage with GCC and gcov |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
 CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
+
+## Numerical differential testing
+
+See the [design proposal](proposals/NUMERICAL_TESTING.md) for the comparison rules, case selection and the first rounding defect found.
+
+Install `python-mpmath` for this test only. Alternatively, use
+`uv pip install --target build/numeric-deps mpmath` from the repository root.
+The launcher builds a test-only executable linked against `omarpn_core`.
+Neither Python nor the test executable ships with the calculator.
+
+```sh
+bin/numeric-test                            # 10,000 cases with a new seed
+bin/numeric-test --extended --seed 4829107  # 100,000 cases in CI
+bin/numeric-test --stress --seed 4829107    # 1,000,000 cases
+bin/numeric-test --count 2000 --seed 73
+bin/numeric-test --seed 4829107 --case 15186
+```
+
+Every run starts with fixed boundary checks. Subsequent cases cycle through
+arithmetic, extreme exponents, cancellation, chained operations, exact
+fractions, statistics, roots, powers, logs, exponentials, trigonometry,
+hyperbolic functions, factorials and domain errors. Each case gets its own
+random generator derived from the seed and one-based case number. The
+driver starts a clean calculator for each expression.
+
+The reference uses Python decimals, exact fractions and integers, and the
+pure-Python backend of mpmath. It uses 250 decimal digits for inexact work
+and rounds intermediate stack results to 64 digits with ties to even.
+It checks exact fraction labels and expected error messages separately.
+Any discrepancy fails the run, including a single last-place difference.
+The runner recalculates mismatches at 500 digits to detect an unstable
+reference. A timeout or premature driver exit also fails the run.
+
+On failure, inspect `build/numeric-<seed>-failures.jsonl`. Each record
+includes the input, seed, case number, expected and actual outputs and
+failure category. Replaying a single case uses a separate report. CI
+uploads failures by architecture. Keep the original expression when
+reporting a discrepancy, since the generator can change between revisions.
+Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 ## Building another frontend
 

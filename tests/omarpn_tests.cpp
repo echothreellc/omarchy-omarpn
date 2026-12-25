@@ -1452,6 +1452,34 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"0"});
     }
 
+    void decimalMidpointsRoundToEven() {
+        // Differential seed 4829107, case 15186. The stored quotient plus
+        // the last operand ends in ...415, exactly halfway at 64 digits.
+        Backend b;
+        b.press("paste", "0.00057552834894403780");
+        b.press("paste", "0.00882631488004017365");
+        b.press("/");
+        b.press("paste", "0.0696161789156812705");
+        b.press("+");
+        QCOMPARE(b.press("copy").copyText,
+                 "0.1348221404937728781406338564806230717288433309252661234218933942");
+
+        const auto zeros = QString(62, '0');
+        auto check = [&](QString y, QString x, QString op, QString expected) {
+            Backend calc;
+            calc.press("paste", y);
+            calc.press("paste", x);
+            calc.press(op);
+            QCOMPARE(calc.press("copy").copyText, expected);
+        };
+        check("1", "5e-64", "+", "1");
+        check("-1", "5e-64", "-", "-1");
+        check("1." + zeros + "1", "1.5", "*", "1.5" + QString(61, '0') + "2");
+        check("2." + zeros + "1", "2", "/", "1");
+        check("1", "4.99e-64", "+", "1");
+        check("1", "5.01e-64", "+", "1." + zeros + "1");
+    }
+
     void calculations_data() {
         QTest::addColumn<QString>("keys");
         QTest::addColumn<QString>("answer");

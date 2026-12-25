@@ -100,6 +100,7 @@ Run commands from the repository root. Keep generated files under `build/`.
 | --- | --- |
 | `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
 | `bin/test` | Rebuild and run CLI, headless and offscreen Qt tests |
+| `bin/numeric-test` | [Compare mathematical results](DEVELOPMENT.md#numerical-differential-testing) against independent references |
 | `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |

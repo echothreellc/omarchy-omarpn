@@ -57,7 +57,7 @@ jobs:
           bin/package "$GITHUB_REF_NAME" --check-tag
 
       - name: Install the package's dependencies
-        run: pacman -S --noconfirm --needed base-devel cmake libedit gmp mpfr dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
+        run: pacman -S --noconfirm --needed base-devel cmake libedit gmp mpfr python-mpmath dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
 
       - name: Lint QML and validate launcher
         run: |
@@ -79,6 +79,17 @@ jobs:
 
       - name: Test
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/test'
+
+      - name: Compare numerical results against independent references
+        run: su tester -c 'bin/numeric-test --extended --seed 4829107'
+
+      - name: Save numerical discrepancies
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: numeric-failures-${{ matrix.arch }}
+          path: build/numeric-*-failures.jsonl
+          if-no-files-found: ignore
 
       - name: Check calculator coverage
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/coverage'
