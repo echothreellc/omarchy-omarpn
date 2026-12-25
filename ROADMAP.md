@@ -22,8 +22,17 @@ Checked items below describe the current development branch. The [release histor
 - [x] Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
 - [x] Support [angular units](README.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
-- [ ] Add complex numbers.
 - [ ] Add financial functions.
+
+## Complex numbers
+
+Follow the [complex numbers proposal](proposals/COMPLEX_NUMBERS.md).
+
+- [x] Move negation to `neg` and implement real `sign`.
+- [ ] Add rectangular complex values, arithmetic, storage and recall.
+- [ ] Add magnitude, argument, complex `sign` and polar display.
+- [ ] Extend roots, powers and scientific functions to complex inputs.
+- [ ] Add desktop entry, inspection and a Complex menu.
 
 ## Vectors and matrices
 

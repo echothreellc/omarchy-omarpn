@@ -97,7 +97,7 @@ proper arities. For example, `'magnitude(v)=sqrt(dot(v,v))' define` followed by
 
 Follow [matrix arithmetic](https://www.hp.com/ctg/Manual/c00442262.pdf#page=175)
 and [special matrix construction](https://www.hp.com/ctg/Manual/c00442262.pdf#page=166).
-Support equal-shape addition and subtraction, negation with `sign`, scalar
+Support equal-shape addition and subtraction, negation with `neg`, scalar
 multiplication and division, matrix multiplication and matrix-vector products.
 For multiplication, check inner dimensions before consuming either operand.
 
