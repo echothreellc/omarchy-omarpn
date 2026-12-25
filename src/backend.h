@@ -30,6 +30,7 @@ public:
     bool canRedo() const { return !redo.isEmpty(); }
     bool editing() const { return !state.input.isEmpty(); }
     QByteArray save() const;
+    QByteArray saveWithHistory() const;
     void restore(const QByteArray &data);
 signals:
     void changed();
@@ -79,6 +80,9 @@ private:
         bool degrees = true;
         int base = 10;
     } state;
+    static QByteArray encodeState(const State &state);
+    static bool decodeState(const QByteArray &data, State &s);
+    static constexpr int historyLimit = 100;
     struct HistoryStep {
         State snapshot;
         quint64 group;

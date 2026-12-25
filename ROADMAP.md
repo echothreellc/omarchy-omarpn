@@ -38,7 +38,8 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 ## Accuracy and reliability
 
 - [ ] Save calculator state incrementally so it can be recovered after a crash.
-- [ ] Preserve undo and redo history across restarts, including whole-number swipe boundaries.
+- [x] Preserve undo and redo history across interactive CLI restarts.
+- [ ] Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
 
 ## Everyday use
 

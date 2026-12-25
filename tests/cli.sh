@@ -172,4 +172,18 @@ if command -v script >/dev/null; then
     session=$(printf 'vars\nradi\trcl\nradius purg\nradius rcl\nundo\nradius rcl +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *'radius = 11'* && $session == *'Unknown variable'* && $session == *$'X 1  22\r\n'* ]]
+    # Quit between undo and redo, including an isolated session in between.
+    original_state_home=$XDG_STATE_HOME
+    XDG_STATE_HOME="$original_state_home/restart"
+    printf '10 4 /\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
+    session=$(printf 'undo\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'X 1  2.5\r\n'*$'Y 2  10\r\nX 1  4\r\n'* ]]
+    printf '99\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null >/dev/null
+    session=$(printf 'redo\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *$'Y 2  10\r\nX 1  4\r\n'*$'X 1  2.5\r\n'* ]]
+    XDG_STATE_HOME=$original_state_home
 fi

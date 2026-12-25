@@ -88,6 +88,10 @@ static bool validName(const QString &name) {
 }
 
 QByteArray Backend::save() const {
+    return encodeState(state);
+}
+
+QByteArray Backend::encodeState(const State &state) {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
@@ -102,8 +106,7 @@ QByteArray Backend::save() const {
     return data;
 }
 
-void Backend::restore(const QByteArray &data) {
-    State s;
+bool Backend::decodeState(const QByteArray &data, State &s) {
     QDataStream in(data);
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
@@ -112,7 +115,7 @@ void Backend::restore(const QByteArray &data) {
         if (header >= 0x52504e33) {
             quint8 bits = 0;
             in >> s.stack >> s.input >> s.registers >> s.degrees >> bits;
-            if (bits < 1 || bits > 64) return;
+            if (bits < 1 || bits > 64) return false;
             s.wordSize = bits;
         } else {
             QStringList stack, registers;
@@ -124,7 +127,7 @@ void Backend::restore(const QByteArray &data) {
         if (header >= 0x52504e32) {
             quint8 base = 0;
             in >> base;
-            if (base != 2 && base != 8 && base != 10 && base != 16) return;
+            if (base != 2 && base != 8 && base != 10 && base != 16) return false;
             s.base = base;
             if (header >= 0x52504e35) in >> s.variables;
             if (header >= 0x52504e36) in >> s.observations;
@@ -138,13 +141,13 @@ void Backend::restore(const QByteArray &data) {
         s.registers.clear();
         for (double v : stack) s.stack << QString::number(v, 'g', QLocale::FloatingPointShortest);
         for (double v : registers) s.registers << QString::number(v, 'g', QLocale::FloatingPointShortest);
-    } else return;
+    } else return false;
     static const QRegularExpression entry("\\A-?[0-9]+(?:\\.[0-9]*)?(?:e-?[0-9]*)?\\z");
     if (header < 0x52504e34 && s.base != 10 && !s.input.isEmpty())
         s.input.replace(QRegularExpression("(^| )(?=[^ ])"), "\\1#");
     const auto parts = s.input.split(' ', Qt::SkipEmptyParts);
     if (in.status() != QDataStream::Ok || !in.atEnd() || s.registers.size() != 6 ||
-        s.stack.size() + parts.size() > 100 || s.input.startsWith(' ') || s.input.contains("  ")) return;
+        s.stack.size() + parts.size() > 100 || s.input.startsWith(' ') || s.input.contains("  ")) return false;
     for (const auto &part : parts) {
         if (part.startsWith('#')) {
             const int suffix = suffixBase(part.back());
@@ -154,8 +157,8 @@ void Backend::restore(const QByteArray &data) {
             const int base = suffix ? suffix : s.base;
             if (digits.size() > Decimal::maxBits + digits.startsWith('-')
                 || digits.startsWith('+') || digits != digits.toUpper()
-                || (!digits.isEmpty() && Decimal::parse(digits, pending ? 16 : base, true).value.isEmpty())) return;
-        } else if (part.size() > 26 || !entry.match(part).hasMatch()) return;
+                || (!digits.isEmpty() && Decimal::parse(digits, pending ? 16 : base, true).value.isEmpty())) return false;
+        } else if (part.size() > 26 || !entry.match(part).hasMatch()) return false;
     }
     const auto validate = [header, &s](Value &value) {
         value.text = Decimal::parse(value.text).value;
@@ -172,17 +175,58 @@ void Backend::restore(const QByteArray &data) {
     };
     for (auto *list : {&s.stack, &s.registers})
         for (auto &value : *list)
-            if (!validate(value)) return;
-    if (header >= 0x52504e37 && !validate(s.lastX)) return;
+            if (!validate(value)) return false;
+    if (header >= 0x52504e37 && !validate(s.lastX)) return false;
     for (auto &value : s.observations)
-        if (!value.real || !value.unit.isEmpty() || !validate(value)) return;
+        if (!value.real || !value.unit.isEmpty() || !validate(value)) return false;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
-        if (!validName(it.key()) || !validate(it.value())) return;
+        if (!validName(it.key()) || !validate(it.value())) return false;
+    return true;
+}
+
+// RPN8 wraps independent state records so snapshots cannot nest more history.
+static constexpr quint32 historyHeader = 0x52504e38;
+
+QByteArray Backend::saveWithHistory() const {
+    QByteArray data;
+    QDataStream out(&data, QIODevice::WriteOnly);
+    out.setVersion(QDataStream::Qt_6_0);
+    out << historyHeader << save() << quint8(undo.size()) << quint8(redo.size());
+    for (const auto *steps : {&undo, &redo})
+        for (const auto &step : *steps)
+            out << step.group << step.typing << encodeState(step.snapshot);
+    return data;
+}
+
+void Backend::restore(const QByteArray &data) {
+    State current;
+    QList<HistoryStep> past, future;
+    quint64 group = 0;
+    QDataStream in(data);
+    in.setVersion(QDataStream::Qt_6_0);
+    quint32 header = 0;
+    in >> header;
+    if (header == historyHeader) {
+        QByteArray record;
+        quint8 pastCount = 0, futureCount = 0;
+        in >> record >> pastCount >> futureCount;
+        if (pastCount + futureCount > historyLimit || !decodeState(record, current)) return;
+        for (int i = 0; i < pastCount + futureCount; ++i) {
+            HistoryStep step{};
+            in >> step.group >> step.typing >> record;
+            if (!decodeState(record, step.snapshot)) return;
+            group = qMax(group, step.group);
+            (i < pastCount ? past : future).append(std::move(step));
+        }
+        if (in.status() != QDataStream::Ok || !in.atEnd()) return;
+    } else if (!decodeState(data, current)) return;
+
     resetModes();
-    state = s;
+    state = std::move(current);
     message.clear();
-    undo.clear();
-    redo.clear();
+    undo = std::move(past);
+    redo = std::move(future);
+    nextGroup = group;
     emit changed();
 }
 
@@ -224,7 +268,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
                 && !before.input.isEmpty() && !undo.isEmpty() && undo.last().typing;
             const auto group = continues ? undo.last().group : ++nextGroup;
             undo.append({before, group, typing});
-            if (undo.size() > 100) undo.removeFirst();
+            if (undo.size() > historyLimit) undo.removeFirst();
             redo.clear();
         }
     }

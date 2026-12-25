@@ -170,7 +170,11 @@ the last ten commands. Numbers keep increasing during a session. After command
 101, the list runs from 2 to 101. The history file stores only commands, so
 the next launch numbers those same entries from 1 to 100. Listing history
 leaves the stack and history unchanged.
-Undo and redo apply only to the current session.
+The interactive CLI also saves up to 100 calculator steps across launches.
+Each change counts separately, so `10 4 /` takes three steps. After restarting,
+`undo` restores 10 and 4. You can quit, reopen and use `redo` to divide again.
+A new calculator change clears redo. Command history is separate, so even
+after `clear`, previous values may still be recovered with `undo`.
 The CLI stores its own state under `$XDG_STATE_HOME/omarpn-cli/` (default
 `~/.local/state/omarpn-cli/`), separate from the desktop calculator.
 If several terminals are open, the most recent stack or mode change wins.

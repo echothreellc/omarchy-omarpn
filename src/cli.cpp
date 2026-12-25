@@ -343,7 +343,7 @@ int main(int argc, char **argv) {
                 session = dir + "/session";
                 QFile saved(session);
                 if (saved.open(QIODevice::ReadOnly)) engine.restore(saved.readAll());
-                lastState = engine.save();
+                lastState = engine.saveWithHistory();
                 print();
             } else {
                 qWarning().noquote() << dir << qt_error_string();
@@ -403,7 +403,7 @@ int main(int argc, char **argv) {
             }
             if (!evaluate(line) && !interactive) return 1;
             if (!session.isEmpty()) {
-                const auto state = engine.save();
+                const auto state = engine.saveWithHistory();
                 if (state != lastState) {
                     savePrivate(session, state);
                     lastState = state;

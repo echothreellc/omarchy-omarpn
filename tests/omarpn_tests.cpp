@@ -975,6 +975,78 @@ private slots:
         QCOMPARE(b.memory(true).last(), QString("1/3"));
     }
 
+    void persistentUndoRedo() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("sto", "length");
+        b.press("paste", "12");
+        b.press("sig+");
+        b.press("rad");
+        const auto before = b.save();
+        b.press("rcl", "length");
+        const auto middle = b.save();
+        b.press("eval");
+        b.press("hex");
+        const auto after = b.save();
+        b.press("undo");
+        b.press("undo");
+        const auto session = b.saveWithHistory();
+        Backend reopened;
+        reopened.restore(session);
+        QCOMPARE(reopened.save(), middle);
+        QCOMPARE(reopened.saveWithHistory(), session);
+        reopened.press("undo");
+        QCOMPARE(reopened.save(), before);
+        for (int i = 0; i < 3; ++i) reopened.press("redo");
+        QCOMPARE(reopened.save(), after);
+        QVERIFY(!reopened.canRedo());
+
+        const auto intact = reopened.saveWithHistory();
+        for (const auto &bad : {session.chopped(1), session + "x", session.left(8)}) {
+            reopened.restore(bad);
+            QCOMPARE(reopened.saveWithHistory(), intact);
+        }
+        reopened.restore(session);
+        reopened.press("sqrt");
+        QVERIFY(!reopened.error().isEmpty());
+        QVERIFY(reopened.canRedo());
+        reopened.press("drop");
+        QVERIFY(!reopened.canRedo());
+        reopened.restore(middle);
+        QVERIFY(!reopened.canUndo());
+        QVERIFY(!reopened.canRedo());
+    }
+
+    void persistentUndoLimitAndGroups() {
+        Backend b;
+        b.press("paste", "7");
+        for (int i = 0; i < 100; ++i) b.press("angle");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        for (int i = 0; i < 100; ++i) {
+            QVERIFY(restored.canUndo());
+            restored.press("undo");
+        }
+        QVERIFY(!restored.canUndo());
+        QCOMPARE(restored.rows(), QStringList{"7"});
+        b.restore(restored.saveWithHistory());
+        for (int i = 0; i < 100; ++i) {
+            QVERIFY(b.canRedo());
+            b.press("redo");
+        }
+        QVERIFY(!b.canRedo());
+        b.press("1");
+        restored.restore(b.saveWithHistory());
+        restored.press("2");
+        restored.press("enter");
+        restored.press("undoEntry");
+        QCOMPARE(restored.rows(), QStringList{"7"});
+        b.restore(restored.saveWithHistory());
+        b.press("redoEntry");
+        QCOMPARE(b.rows(), QStringList({"7", "12"}));
+    }
+
     void lastXRecallsOriginalOperand() {
         Backend b;
         b.press("1");
