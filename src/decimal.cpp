@@ -1597,48 +1597,121 @@ Decimal::Fraction Decimal::determinant2(const QString &a, const QString &b, cons
                          a.contains('/') || b.contains('/') || c.contains('/') || d.contains('/'));
 }
 
-QList<Decimal::Result> Decimal::pairedStatistics(const QString &key, const QStringList &x,
-                                                const QStringList &y, const QString &input) {
-    Q_ASSERT(x.size() == y.size() && x.size() >= 2);
-    const long n = x.size();
-    mpq_class sx, sy, xx, yy, xy;
-    for (int i = 0; i < n; ++i) {
-        const auto a = coefficient(x[i]);
-        const auto b = coefficient(y[i]);
-        sx += a;
-        sy += b;
-        xy += a * b;
-        if (key != "cov") xx += a * a;
-        if (key == "corr") yy += b * b;
-    }
-    // Center exactly before conversion, even for offsets far larger than the spread.
-    xy -= sx * sy / n;
-    const auto rounded = [](const mpq_class &value) {
-        Number number;
+namespace {
+// Retain the entire binary logarithm as a rational during centering and
+// prediction. The extra guard bits cover closely spaced decimal inputs.
+bool logCoordinate(mpq_class &value) {
+    if (value <= 0) return false;
+    Number number;
+    mpfr_set_prec(number.v, 1024);
+    if (value > mpq_class(1, 2) && value < 2) {
+        value -= 1;
         mpfr_set_q(number.v, value.get_mpq_t(), nearest);
-        return number.format(decimalRounding(number.v, [&] { return value; }));
-    };
-    if (key == "cov") return {rounded(xy / (n - 1))};
-    xx -= sx * sx / n;
-    if (key != "corr") {
-        if (xx == 0) return {Result{{}, Error::SingularFit}};
-        const mpq_class slope = xy / xx;
-        const mpq_class intercept = (sy - slope * sx) / n;
-        if (key == "lr") return {rounded(intercept), rounded(slope)};
-        // Predict with the unrounded line, including for inverse prediction.
-        const auto value = coefficient(input);
-        if (key == "predy") return {rounded(intercept + slope * value)};
-        if (slope == 0) return {Result{{}, Error::DivisionByZero}};
-        return {rounded((value - intercept) / slope)};
+        mpfr_log1p(number.v, number.v, nearest);
+    } else {
+        mpfr_set_q(number.v, value.get_mpq_t(), nearest);
+        mpfr_log(number.v, number.v, nearest);
     }
-    yy -= sy * sy / n;
-    if (xx == 0 || yy == 0) return {Result{{}, Error::Undefined}};
-    Number result;
-    const mpq_class squared = xy * xy / (xx * yy);
-    mpfr_set_q(result.v, squared.get_mpq_t(), nearest);
-    mpfr_sqrt(result.v, result.v, nearest);
-    if (xy < 0) mpfr_neg(result.v, result.v, nearest);
-    return {result.format()};
+    mpfr_get_q(value.get_mpq_t(), number.v);
+    return true;
+}
+
+struct FitMoments {
+    bool logX, logY;
+    mpq_class sx, sy, xx, yy, xy;
+
+    explicit FitMoments(const QString &model)
+        : logX(model == "logfit" || model == "pwrfit"),
+          logY(model == "expfit" || model == "pwrfit") {}
+
+    // Independently rounded logs need not satisfy identities such as
+    // ln(8) = 3 ln(2) exactly. Only clear cancellation at the scale of
+    // the two operands, never small standalone values or exact linear data.
+    mpq_class difference(const mpq_class &a, const mpq_class &b) const {
+        const mpq_class delta = a - b;
+        if ((logX || logY) && (abs(delta) << 900) < abs(a)) return 0;
+        return delta;
+    }
+
+    bool calculate(const QStringList &x, const QStringList &y) {
+        Q_ASSERT(x.size() == y.size() && x.size() >= 2);
+        const long n = x.size();
+        for (int i = 0; i < n; ++i) {
+            auto a = coefficient(x[i]);
+            auto b = coefficient(y[i]);
+            if ((logX && !logCoordinate(a)) || (logY && !logCoordinate(b))) return false;
+            sx += a;
+            sy += b;
+            xx += a * a;
+            yy += b * b;
+            xy += a * b;
+        }
+        xx -= sx * sx / n;
+        yy -= sy * sy / n;
+        xy = difference(xy, sx * sy / n);
+        return true;
+    }
+
+    mpq_class squaredCorrelation() const { return xy * xy / (xx * yy); }
+};
+
+Result fitValue(const mpq_class &value, bool exponential = false) {
+    Number number;
+    mpfr_set_q(number.v, value.get_mpq_t(), nearest);
+    if (!exponential) return number.format(decimalRounding(number.v, [&] { return value; }));
+    mpfr_exp(number.v, number.v, nearest);
+    if (mpfr_inf_p(number.v)) return {{}, Error::Overflow};
+    if (mpfr_zero_p(number.v)) return {{}, Error::Underflow};
+    return number.format();
+}
+}
+
+QString Decimal::bestFit(const QStringList &x, const QStringList &y, const QStringList &models) {
+    // Rank by |r| without taking square roots. Compare at working precision
+    // so guard-bit noise from logarithms cannot break a perfect-fit tie.
+    QString best;
+    Number score, highest;
+    for (const auto &model : models) {
+        FitMoments fit(model);
+        if (!fit.calculate(x, y) || fit.xx == 0) continue;
+        if (fit.yy == 0) return "linfit";
+        const auto squared = fit.squaredCorrelation();
+        mpfr_set_q(score.v, squared.get_mpq_t(), nearest);
+        if (best.isEmpty() || mpfr_greater_p(score.v, highest.v)) {
+            best = model;
+            mpfr_set(highest.v, score.v, nearest);
+        }
+    }
+    return best;
+}
+
+QList<Decimal::Result> Decimal::pairedStatistics(const QString &key, const QStringList &x,
+                                                const QStringList &y, const QString &model,
+                                                const QString &input) {
+    FitMoments fit(model);
+    if (!fit.calculate(x, y)) return {Result{{}, Error::LogArgument}};
+    const long n = x.size();
+    if (key == "cov") return {fitValue(fit.xy / (n - 1))};
+    if (key == "corr") {
+        if (fit.xx == 0 || fit.yy == 0) return {Result{{}, Error::Undefined}};
+        Number result;
+        const auto squared = fit.squaredCorrelation();
+        mpfr_set_q(result.v, squared.get_mpq_t(), nearest);
+        mpfr_sqrt(result.v, result.v, nearest);
+        if (fit.xy < 0) mpfr_neg(result.v, result.v, nearest);
+        return {result.format()};
+    }
+    if (fit.xx == 0) return {Result{{}, Error::SingularFit}};
+    const mpq_class slope = fit.xy / fit.xx;
+    const mpq_class intercept = fit.difference(fit.sy, slope * fit.sx) / n;
+    if (key == "lr") return {fitValue(intercept, fit.logY), fitValue(slope)};
+    auto value = coefficient(input);
+    const bool forward = key == "predy";
+    if ((forward ? fit.logX : fit.logY) && !logCoordinate(value))
+        return {Result{{}, Error::LogArgument}};
+    if (forward) return {fitValue(fit.difference(intercept, -slope * value), fit.logY)};
+    if (slope == 0) return {Result{{}, Error::DivisionByZero}};
+    return {fitValue(fit.difference(value, intercept) / slope, fit.logX)};
 }
 
 // The backend checks the dataset and sample size before calling. Accumulate

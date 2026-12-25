@@ -537,9 +537,9 @@ int main(int argc, char **argv) {
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
                 "msgbox disp cllcd freeze undo redo clear drop dup enter swap over pick roll result lastx lastarg sto purg define "
-                "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig stosig colsig xcol ycol linfit"
+                "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig stosig colsig xcol ycol bestfit"
             ).split(' ');
-            if (!expression.isEmpty() && !controls.contains(expression.last()))
+            if (!expression.isEmpty() && !controls.contains(expression.last()) && !Backend::fitModels.contains(expression.last()))
                 target.recordResult(expression.join(' '));
         }
         return true;
@@ -588,6 +588,7 @@ int main(int argc, char **argv) {
                    << (stored ? QString("--full") : engine.options().value("significant").toString()) << '\n'
                    << colors.label(QObject::tr("Stack depth")) << " = " << display.value("depth").toInt() << '\n'
                    << colors.label(QObject::tr("Observations")) << " = " << display.value("observations").toInt() << '\n';
+            output << colors.label(QObject::tr("Fit model")) << " = " << display.value("fitModel").toString() << '\n';
             if (display.value("complexMode") == "POLAR") output << "POLAR\n";
             return;
         }

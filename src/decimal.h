@@ -50,8 +50,9 @@ Fraction approximate(const QString &decimal, bool timesPi);
 Fraction fractionOperation(const QString &key, const QString &x, const QString &y);
 
 bool compare(const QString &key, const QString &y, const QString &x);
+QString bestFit(const QStringList &x, const QStringList &y, const QStringList &models);
 QList<Result> pairedStatistics(const QString &key, const QStringList &x, const QStringList &y,
-                               const QString &input);
+                               const QString &model, const QString &input);
 Result statistic(const QString &key, const QStringList &values);
 Result parse(const QString &text, int base = 10, bool integer = false);
 // Returns an empty string for values that require decimal notation.

@@ -189,7 +189,7 @@ of an expression. These commands leave stack values, registers and undo history 
 | --- | --- |
 | `stack` | Every occupied level, right-aligned up to 100, with `X 1` at the bottom and `Y 2` above it |
 | `regs` | All six registers, A through F |
-| `status` | Angle unit, base, word size, precision, stack depth and observation count |
+| `status` | Angle unit, base, word size, precision, stack depth, observation count and fit model |
 | `vars` | Named variables and their values |
 
 At the interactive prompt, use `:full` for a one-time view at stored precision.
@@ -1972,9 +1972,13 @@ The menu shows the current observation count beside **NΣ**.
 | `corr` | — | Pearson correlation of the selected columns |
 | `cov` | — | Sample covariance of the selected columns |
 | `linfit` | — | Select the linear model (default) |
-| `lr` | — | Push the intercept followed by the slope |
+| `logfit` | — | Select the logarithmic model |
+| `expfit` | — | Select the exponential model |
+| `pwrfit` | — | Select the power model |
+| `bestfit` | — | Choose a model by absolute correlation |
+| `lr` | — | Push the fitted coefficients b then m |
 | `x predy` | — | Replace x with the fitted y value |
-| `y predx` | — | Solve the fitted line for x given y |
+| `y predx` | — | Solve the fitted equation for x given y |
 
 For example, store two observations, append a third and recall the matrix.
 
@@ -2028,7 +2032,7 @@ launches. Batch commands and `--fresh` sessions start empty.
 
 ### Correlation and covariance
 
-For the exam data above, select hours studied first and exam score second.
+With the default linear model, select hours studied first and exam score second.
 The two selectors are consumed. Each calculation pushes one scalar.
 
 ```text
@@ -2041,7 +2045,7 @@ X 1  16.25
 
 Columns start at 1. The default pair is 1 and 2. To change just the
 dependent column in a three-column dataset, use `3 ycol`. Selecting the
-same column twice gives its sample variance with `cov`. Descriptive
+same column twice in linear mode gives its sample variance with `cov`. Descriptive
 statistics such as `mean` continue to use all columns.
 
 You can choose columns before entering data. OmaRPN rounds each index to
@@ -2059,10 +2063,9 @@ covariance zero and correlation undefined. OmaRPN reports
 
 ### Linear regression and prediction
 
-`lr` fits **y = b + m × x** by least squares using the selected columns.
+In linear mode, `lr` fits **y = b + m × x** by least squares using the selected columns.
 The intercept b goes to level 2 and the slope m to level 1. Leave two free
-stack levels for the result. Linear is the only model currently available,
-so `linfit` is optional.
+stack levels for the result. Use `linfit` to return to linear mode.
 
 ```text
 omarpn> [[1 65][2 70][3 75][4 85][5 90]] stosig
@@ -2087,6 +2090,47 @@ Predictions use unrounded coefficients and save the original input in LAST X.
 The fit requires at least two rows with distinct independent values.
 A constant independent column gives `Singular fit`. For a horizontal line,
 `predy` returns the intercept and `predx` reports `Division by zero`.
+
+### Nonlinear fitting and model selection
+
+Choose a model before running `lr`, `corr`, `cov`, `predx` or `predy`.
+The model commands leave the stack unchanged. `status` shows the active
+model. Clearing or replacing observations keeps the model and columns.
+Undo, redo and saved sessions include the model. Older sessions start
+in `linfit`.
+
+| Model | Fitted equation | Columns used for regression, correlation and covariance | Required values |
+| --- | --- | --- | --- |
+| `linfit` | y = b + m × x | x, y | All real x and y |
+| `logfit` | y = b + m × ln(x) | ln(x), y | x > 0 |
+| `expfit` | y = b × exp(m × x) | x, ln(y) | y > 0 |
+| `pwrfit` | y = b × xᵐ | ln(x), ln(y) | x > 0 and y > 0 |
+
+OmaRPN fits a straight line to the transformed data by least squares. For `expfit` and `pwrfit`, the fitted line has
+intercept ln(b). `lr` returns **b** on level 2 and **m** on level 1.
+Predictions take and return values on the original scale. The positivity
+rules also apply to prediction inputs. An invalid value in any row makes
+the calculation fail. Descriptive statistics always use the original data.
+
+For example, the following observations follow y = 3 × x².
+
+```text
+omarpn> [[1 3][2 12][3 27]] stosig bestfit lr
+Y 2  3
+X 1  2
+omarpn> clear 4 predy
+X 1  48
+omarpn> clear 48 predx
+X 1  4
+```
+
+`bestfit` chooses the model with the greatest absolute Pearson correlation
+after transformation. Decreasing curves compete on equal terms with
+increasing ones. A model must accept every row to qualify. Ties prefer
+`linfit`, then `logfit`, `expfit` and `pwrfit`. A constant y column selects
+`linfit` for a horizontal line. A constant x column gives `Singular fit`
+and preserves the previous model. After editing the data, run `bestfit`
+again to compare models. Predictions automatically refit the selected model.
 
 ## Fractions
 

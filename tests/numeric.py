@@ -26,7 +26,7 @@ BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
           "factorial", "domain", "complex", "polar", "complex_scientific", "complex_power",
-          "complex_trig", "complex_cuts")
+          "complex_trig", "complex_cuts", "curve_fit")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -160,6 +160,33 @@ def calculate(group, rng):
         c, d = sign() * integer(1, 99999), integer(2, 99999)
         op = pick(tuple(BINARY))
         return f"{a}/{b} {c}/{d} {op}", BINARY[op](Fraction(a, b), Fraction(c, d))
+    if group == "curve_fit":
+        # Noisy positive pairs with both increasing and decreasing trends.
+        rows = [(i, 10*i + integer(1, 9)) for i in range(1, integer(5, 11))]
+        if sign() < 0:
+            rows = [(i, rows[-i][1]) for i, _ in rows]
+        model = pick(("expfit", "logfit", "pwrfit"))
+        op = pick(("lr", "lr drop", "corr", "cov", "predx", "predy"))
+        log_x, log_y = model != "expfit", model != "logfit"
+        x = [mp.log(i) if log_x else mp.mpf(i) for i, _ in rows]
+        y = [mp.log(j) if log_y else mp.mpf(j) for _, j in rows]
+        mx, my = mp.fsum(x) / len(x), mp.fsum(y) / len(y)
+        xx = mp.fsum((a - mx)**2 for a in x)
+        yy = mp.fsum((b - my)**2 for b in y)
+        xy = mp.fsum((a - mx)*(b - my) for a, b in zip(x, y))
+        slope = xy / xx
+        intercept = my - slope * mx
+        values = {"lr": slope, "lr drop": mp.exp(intercept) if log_y else intercept,
+                  "corr": xy / mp.sqrt(xx*yy), "cov": xy / (len(x) - 1)}
+        matrix = "".join(f"[{i} {j}]" for i, j in rows)
+        line = f"[{matrix}] stosig {model}"
+        if op in values:
+            return f"{line} {op}", values[op]
+        if op == "predy":
+            fitted = intercept + slope * (mp.log(3) if log_x else 3)
+            return f"{line} 3 predy", mp.exp(fitted) if log_y else fitted
+        inverse = ((mp.log(35) if log_y else 35) - intercept) / slope
+        return f"{line} 35 predx", mp.exp(inverse) if log_x else inverse
     if group == "statistics":
         offset = pick((0, 10**integer(20, 60)))
         data = [offset + integer(-999, 999) for _ in range(integer(2, 12))]

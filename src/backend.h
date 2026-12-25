@@ -51,7 +51,7 @@ public:
     void configure(const QString &name, const QVariant &value);
     QStringList rows(bool full = false) const;
     QStringList memory(bool full = false) const;
-    static const QStringList statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
+    static const QStringList fitModels, statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
     static const QStringList inputFlags;
     static QStringList tokenize(const QString &line, bool groupLists = true);
     static QString variableName(QString token);
@@ -294,6 +294,7 @@ private:
         QMap<QString, Value> variables;
         Value observations = Value::array(true);
         int xColumn = 1, yColumn = 2;
+        QString fitModel = "linfit";
         int observationCount() const {
             return observations.items.isEmpty() ? 0 : observations.rowCount();
         }

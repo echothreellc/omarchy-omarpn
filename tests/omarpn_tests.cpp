@@ -905,6 +905,132 @@ private slots:
         QCOMPARE(b.rows().last(), "2");
     }
 
+    // HP 48G Advanced User's Reference 3-37 (BESTFIT), 3-177 (LR).
+    // GX ROM R confirms transformed CORR/COV, original-scale b, selection
+    // by |r| on decreasing data and linear precedence for a two-row tie.
+    void nonlinearRegression() {
+        Backend b;
+        auto run = [&](QString key, QString payload = {}) {
+            b.press(key, payload);
+            QCOMPARE(b.error(), QString());
+        };
+        auto load = [&](QString data) {
+            run("clear");
+            run("paste", data);
+            run("stosig");
+        };
+        auto check = [&](QString key, QString expected) {
+            run(key);
+            QCOMPARE(b.press("copy").copyText, expected);
+            run("drop");
+        };
+        auto fails = [&](QString op, QString message) {
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), message);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        auto best = [&](QString data, QString model) {
+            load(data);
+            run("bestfit");
+            QCOMPARE(b.display()["fitModel"].toString(), model);
+            QVERIFY(b.rows().isEmpty());
+        };
+        fails("bestfit", "No observations");
+        load("[[1 2]]");
+        fails("bestfit", "Need at least two observations");
+        run("pwrfit");
+        load("[[1 2][1 3]]");
+        fails("bestfit", "Singular fit");
+        best("[[1 3][2 12][3 27]]", "pwrfit");
+        check("lr", "2");
+        QCOMPARE(b.press("copy").copyText, "3");
+        run("paste", "4");
+        check("predy", "48");
+        run("paste", "48");
+        check("predx", "4");
+        run("paste", "0");
+        fails("predx", "Log requires a positive value");
+        fails("predy", "Log requires a positive value");
+        best("[[1 2][2 5][4 8][8 11]]", "logfit");
+        run("paste", "8");
+        check("predy", "11");
+        run("paste", "-1");
+        check("predx", "0.5");
+        load("[[1 0][2 1][4 2][8 3]]");
+        run("lr");
+        QCOMPARE(b.rows().first(), "0");
+        run("paste", "0.5");
+        check("predy", "-1");
+        load("[[1 1e-500][2 2e-500]]");
+        run("paste", "1");
+        check("predy", "1e-500");
+        best("[[0 3][1 6][2 12]]", "expfit");
+        check("corr", "1");
+        check("cov", "0.6931471805599453094172321214581765680755001343602552541206800095");
+        run("lr");
+        QCOMPARE(b.rows().first(), "3");
+        run("paste", "-1");
+        check("predy", "1.5");
+        run("paste", "3");
+        check("predx", "0");
+        run("paste", "1e12");
+        fails("predy", "Numeric overflow");
+        run("paste", "-1e12");
+        fails("predy", "Numeric underflow");
+        best("[[1 4][2 2][3 1]]", "expfit");
+        check("corr", "-1");
+        run("paste", "8");
+        check("predx", "0");
+        load("[[1 3][2 0][3 12]]");
+        for (const auto op : {"lr", "corr", "cov"}) fails(op, "Log requires a positive value");
+        check("mean", "[2 5]");
+        run("logfit");
+        load("[[-1 3][2 4][3 5]]");
+        fails("lr", "Log requires a positive value");
+        best("[[-1 -4][0 -2][1 -1]]", "linfit");
+        best("[[1 2][2 5][4 8][8 11.1]]", "logfit");
+        best("[[0 3][1 6][2 12][3 24.2]]", "expfit");
+        best("[[1 3][2 12][3 27][4 48.2]]", "pwrfit");
+        best("[[1 5][2 7][3 9.1][4 11]]", "linfit");
+        run("pwrfit");
+        best("[[1 1][2 2]]", "linfit");
+        best("[[1 3][2 6][3 9]]", "linfit");
+        best("[[1 7][2 7][3 7]]", "linfit");
+        run("paste", "5");
+        check("predy", "7");
+    }
+
+    void fitModelSession() {
+        Backend b;
+        const auto legacy = b.save();
+        b.press("paste", "[[1 2 3][2 4 12][3 6 27]]");
+        b.press("stosig");
+        b.press("paste", "3");
+        b.press("ycol");
+        b.press("bestfit");
+        QCOMPARE(b.display()["fitModel"].toString(), "pwrfit");
+        const auto saved = b.save();
+        b.press("linfit");
+        b.press("undo");
+        QCOMPARE(b.save(), saved);
+        Backend copy;
+        QVERIFY(copy.restore(b.saveWithHistory()));
+        copy.press("redo");
+        QCOMPARE(copy.display()["fitModel"].toString(), "linfit");
+        copy.press("undo");
+        copy.press("paste", "4");
+        copy.press("predy");
+        QCOMPARE(copy.rows().last(), "48");
+        copy.press("clsig");
+        QCOMPARE(copy.display()["fitModel"].toString(), "pwrfit");
+        auto corrupt = saved;
+        corrupt[9] = 'z';
+        QVERIFY(!copy.restore(corrupt));
+        QVERIFY(copy.restore(legacy));
+        QCOMPARE(copy.display()["fitModel"].toString(), "linfit");
+    }
+
     void statisticsErrors() {
         Backend b;
         auto fails = [&](QString command, QString message) {

@@ -1,7 +1,7 @@
 # Advanced statistics
 
-**Phases 1–4 are implemented. Nonlinear fitting and later phases are proposed.**
-OmaRPN supports [matrix datasets, column-wise statistics, correlation, covariance and linear regression](../../README.md#statistics).
+**Phases 1–5 are implemented. The desktop editor and distributions are proposed.**
+OmaRPN supports [matrix datasets, column-wise statistics, correlation, covariance and curve fitting](../../README.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
 [statistics roadmap](../../ROADMAP.md#statistics).
@@ -148,11 +148,11 @@ data and selected columns after edits.
 | `pwrfit` | PWRFIT | Power |
 | `bestfit` | BESTFIT | Select a model |
 
-Use the [48 Handbook statistics command index](https://literature.hpcalc.org/books/hp48-handbook-ed1.pdf#page=146)
-as a starting point. For each model, define its transforms,
-coefficient representation, domain checks, effect on CORR and COV, prediction
-rules and BESTFIT ranking and tie behavior. Never discard invalid rows
-silently. Test the selection on exact synthetic data and on data with noise.
+The [fitting reference](../../README.md#nonlinear-fitting-and-model-selection)
+documents the equations, domains, coefficients, predictions and tie order.
+See the HP 48G Advanced User’s Reference, pages 3-37 and 3-177.
+`bestfit` compares absolute correlations using all rows and keeps the
+chosen model until the next selection.
 
 ### 6. Desktop statistics interface
 

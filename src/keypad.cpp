@@ -96,6 +96,7 @@ QVariantMap Backend::display(bool desktop) const {
     }
     snapshot.insert("depth", state.stack.size());
     snapshot.insert("observations", state.observationCount());
+    snapshot.insert("fitModel", state.fitModel);
     snapshot.insert("editing", editing());
     snapshot.insert("error", message);
     snapshot.insert("degrees", degrees());

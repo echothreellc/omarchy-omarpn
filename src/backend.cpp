@@ -9,10 +9,11 @@
 #include <QLocale>
 #include <QRandomGenerator>
 
-const QStringList Backend::statisticsKeys{
+const QStringList Backend::fitModels{"linfit", "logfit", "expfit", "pwrfit"};
+const QStringList Backend::statisticsKeys = fitModels + QStringList{
     "sig+", "sig-", "nsig", "clsig", "stosig", "rclsig", "mean", "median", "tot",
     "minsig", "maxsig", "sdev", "psdev", "var", "pvar",
-    "colsig", "xcol", "ycol", "corr", "cov", "linfit", "lr", "predx", "predy"
+    "colsig", "xcol", "ycol", "corr", "cov", "bestfit", "lr", "predx", "predy"
 };
 
 void Backend::configure(const QString &name, const QVariant &value) {
@@ -236,6 +237,8 @@ static constexpr quint32 polarHeader = 0x52504e42;
 static constexpr quint32 manyArgsHeader = 0x52504e43;
 // RPND prefixes snapshots with non-default statistics columns.
 static constexpr quint32 columnsHeader = 0x52504e44;
+// RPNE stores a non-default model independently of columns and polar mode.
+static constexpr quint32 modelHeader = 0x52504e45;
 static constexpr quint32 argumentsHeader = 0x52504e41;
 
 QByteArray Backend::encodeState(const State &state) {
@@ -247,6 +250,7 @@ QByteArray Backend::encodeState(const State &state) {
         : !state.lastArgs.isEmpty() ? 0x52504e37
         : !state.observations.items.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
+    if (state.fitModel != "linfit") out << modelHeader << state.fitModel;
     if (state.xColumn != 1 || state.yColumn != 2)
         out << columnsHeader << quint16(state.xColumn) << quint16(state.yColumn);
     if (state.polar) out << polarHeader;
@@ -354,6 +358,10 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
+    if (header == modelHeader) {
+        in >> s.fitModel >> header;
+        if (!fitModels.contains(s.fitModel) || header < 0x52504e34) return false;
+    }
     if (header == columnsHeader) {
         quint16 x = 0, y = 0;
         in >> x >> y >> header;
@@ -556,7 +564,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         } else if (state.input != before.input || state.stack != before.stack ||
                    state.lastArgs != before.lastArgs ||
                    state.variables != before.variables || state.registers != before.registers ||
-                   state.xColumn != before.xColumn || state.yColumn != before.yColumn ||
+                   state.fitModel != before.fitModel || state.xColumn != before.xColumn || state.yColumn != before.yColumn ||
                    !(state.observations == before.observations) || state.angle != before.angle || state.polar != before.polar ||
                    state.base != before.base || state.wordSize != before.wordSize) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
@@ -1728,8 +1736,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (statisticsKeys.contains(key)) {
-        // Linear is the only model currently available.
-        if (key == "linfit") return {};
+        if (fitModels.contains(key)) {
+            state.fitModel = key;
+            return {};
+        }
         auto &data = state.observations;
         if (key == "colsig" || key == "xcol" || key == "ycol") {
             const int count = key == "colsig" ? 2 : 1;
@@ -1769,10 +1779,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             if (predict) {
                 if (s.isEmpty()) return tr("Need X value");
                 if (!s.constLast().isUnitlessReal()) return tr("Invalid number");
-            } else if (s.size() + (key == "lr" ? 2 : 1) > 100) return full;
+            } else if (key != "bestfit" && s.size() + (key == "lr" ? 2 : 1) > 100) return full;
             if (key == "nsig") s.append(Value::real(QString::number(state.observationCount())));
             else if (data.items.isEmpty()) return tr("No observations");
-            else if (key == "corr" || key == "cov" || key == "lr" || predict) {
+            else if (key == "corr" || key == "cov" || key == "lr" || key == "bestfit" || predict) {
                 if (state.xColumn > data.columns || state.yColumn > data.columns)
                     return tr("Invalid array index");
                 if (data.rowCount() < 2) return tr("Need at least two observations");
@@ -1781,7 +1791,14 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
                     x.append(data.items.at(offset + state.xColumn - 1).magnitude());
                     y.append(data.items.at(offset + state.yColumn - 1).magnitude());
                 }
-                const auto results = Decimal::pairedStatistics(key, x, y, predict ? s.constLast().magnitude() : QString());
+                if (key == "bestfit") {
+                    const auto best = Decimal::bestFit(x, y, fitModels);
+                    if (best.isEmpty()) return tr("Singular fit");
+                    state.fitModel = best;
+                    return {};
+                }
+                const auto results = Decimal::pairedStatistics(key, x, y, state.fitModel,
+                                                               predict ? s.constLast().magnitude() : QString());
                 for (const auto &result : results)
                     if (result.error != Decimal::Error::None) return mathMessage(result.error);
                 if (predict) state.takeArgs(1);

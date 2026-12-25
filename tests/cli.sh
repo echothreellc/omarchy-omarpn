@@ -694,6 +694,20 @@ if error=$("$cli" --json '<< 1 0 / >> bad sto 9 bad'); then exit 1; fi
 [[ $("$cli" 1/8 eval) == 0.125 ]]
 if error=$("$cli" --json 3/4 1/0); then exit 1; fi
 [[ $error == *'"rows":["3/4"]'* && $error == *'Division by zero'* ]]
+# HP 48G Advanced User's Reference 3-37 and 3-177.
+for op in expfit logfit pwrfit bestfit; do
+    "$cli" help "$op" >/dev/null
+    for name in "$op" "'$op'"; do
+        if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
+    done
+done
+[[ $("$cli" '[[1 2][2 5][4 8]] stosig logfit 8 predy') == 11 ]]
+[[ $("$cli" '[[0 3][1 6][2 12]] stosig expfit 3 predy') == 24 ]]
+[[ $("$cli" '[[1 3][2 12][3 27]] stosig pwrfit lr stack') == $'Y 2  3\nX 1  2' ]]
+[[ $("$cli" '[[1 3][2 12][3 27]] stosig bestfit 4 predy') == 48 ]]
+[[ $("$cli" '[[1 4][2 2][3 1]] stosig bestfit status') == *'Fit model = expfit' ]]
+[[ $("$cli" '[[1 3][2 12][3 27]] stosig << bestfit 48 predx >> eval') == 4 ]]
+[[ $("$cli" '[[1 3][2 12][3 27]] stosig bestfit undo status') == *'Fit model = linfit' ]]
 # HP 48G User's Guide H-12 and H-18. Predictions refit without prior LR.
 for op in linfit lr predx predy; do
     "$cli" help "$op" >/dev/null
@@ -770,7 +784,7 @@ stack=$("$cli" {1..100} stack)
 [[ $("$cli" --full 1.234567890123456 stoB regs) == *'B = 1.234567890123456'* ]]
 [[ $("$cli" --json 42 stoA regs) == *'"registers":{"A":"42"'* ]]
 [[ $("$cli" 17 mem sto mem rcl) == 17 ]]
-[[ $("$cli" 8 stws rad hex 7 sig+ 1 status) == $'Angle = RAD\nBase = HEX\nWord size (bits) = 8\nSignificant digits = 10\nStack depth = 1\nObservations = 1' ]]
+[[ $("$cli" 8 stws rad hex 7 sig+ 1 status) == $'Angle = RAD\nBase = HEX\nWord size (bits) = 8\nSignificant digits = 10\nStack depth = 1\nObservations = 1\nFit model = linfit' ]]
 [[ $(printf '5 stoC\nregs\n' | "$cli") == *'C = 5'* ]]
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
@@ -1091,6 +1105,13 @@ EOF
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/fit" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $session == *$'\033[36mlinfit\033[0m'*$'\033[36mlr\033[0m'*'Invalid number'*$'\033[36mpredy\033[0m'*$'\033[1;32m9\033[0m'*$'\033[36mpredx\033[0m'*$'\033[1;32m4\033[0m'* ]]
     [[ $(cat "$XDG_STATE_HOME/fit/omarpn-cli/history") == $'[[1 3][2 5]] stosig\nlinfit\nlr\n[1] predy\n4 predy\n9 predx' ]]
+    session=$(printf '[[0 3][1 6][2 12]] stosig\nlogf\t\nlr\nexpf\t\npwrf\t\nbestf\t\nstatus\nquit\n' |
+        NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/models" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *$'\033[36mlogfit\033[0m'*'Log requires a positive value'*$'\033[36mexpfit\033[0m'*$'\033[36mpwrfit\033[0m'*$'\033[36mbestfit\033[0m'*' = expfit'* ]]
+    [[ $(cat "$XDG_STATE_HOME/models/omarpn-cli/history") == $'[[0 3][1 6][2 12]] stosig\nlogfit\nlr\nexpfit\npwrfit\nbestfit\nstatus' ]]
+    session=$(printf '3 predy\nquit\n' |
+        NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/models" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *$'\033[1;32m24\033[0m'* ]]
     # Exercise the live editor, including the last repaint before Return.
     session=$(printf '%s\n' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
         '[[1][2 3]]' '[1 dup]' '[1_m]' '(2,-3e4)' '(1,)' 'π/2' '1/0' '1/2_m' \
@@ -1106,9 +1127,10 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
-    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
+    [[ $session == *'bestfit 4 predy'*$'\033[1;32m48\033[0m'* && $session != *$'\033[36mbestfit'* ]]
     [[ $session == *'linfit lr 3 predy'*$'\033[1;32m0\033[0m'* && $session != *$'\033[36mpredy'* ]]
     [[ $session == *'1 2 colsig cov'*$'\033[1;32m-1\033[0m'* && $session != *$'\033[36mcolsig'* ]]
     [[ $session == *'[[7 8]] stosig rclsig median'*'[7 8]'* && $session != *$'\033[36mstosig'* && $session != *$'\033[36mmedian'* ]]
