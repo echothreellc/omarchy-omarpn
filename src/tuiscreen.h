@@ -36,8 +36,8 @@ struct View {
     bool review = false;
     Menu menu;
     QStringList candidates;
-    bool palette = false;
-    bool files = false;
+    enum Palette { NoPalette, Commands, Files, SessionCommands, Sessions, FullTargets, HelpTopics };
+    Palette palette = NoPalette;
     bool submitPalette = false;
     int candidate = 0;
     QString session, angle, base, wordSize, message;

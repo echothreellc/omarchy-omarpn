@@ -59,6 +59,18 @@ Type `/run ` and pause for 500 ms to browse files, or press Tab immediately.
 Choose a directory to continue inside it. Choose a file to review the
 path, then press Enter to run it. Paths can contain spaces.
 
+After these commands, type a space and pause for 500 ms or press Tab.
+
+| Command | Suggestions |
+| --- | --- |
+| `/session` | Session commands. Only `help` is available with `--fresh`. |
+| `/session use`, `/session delete` | Existing session names, except with `--fresh`. Deletion still requires confirmation. |
+| `/full` | `regs`, `results`, `stack` and `vars`. Type a level number to inspect it directly. |
+| `/help` | Calculator operations, slash commands and saved programs. |
+
+Type to filter. Enter accepts a suggestion for review. If you've typed
+an exact match, Enter runs it directly.
+
 Both terminal clients accept `/help`, `/history`, `/results`, `/full`, `/run`,
 `/session` and `/quit`. See [slash commands](docs/manual/cli.md#slash-commands)
 for examples.

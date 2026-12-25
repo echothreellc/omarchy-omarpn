@@ -341,6 +341,18 @@ completion. Show directories with a trailing slash and keep the parent
 path intact. Selecting a file fills the draft. A separate Enter runs it.
 An exact typed path runs on Enter even if the palette is visible.
 
+After these commands, type a space and pause for 500 ms or press Tab.
+
+| Command | Suggestions |
+| --- | --- |
+| `/session` | Session commands. Only `help` is available with `--fresh`. |
+| `/session use`, `/session delete` | Existing session names, except with `--fresh`. Deletion still requires confirmation. |
+| `/full` | `regs`, `results`, `stack` and `vars`. Type a level number to inspect it directly. |
+| `/help` | Calculator operations, slash commands and saved programs. |
+
+Type to filter. Enter accepts a suggestion for review. If you've typed
+an exact match, Enter runs it directly.
+
 ### Keyboard shortcuts and action menu
 
 | Prompt shortcut | Action |

@@ -454,5 +454,9 @@
   "Copy vector": "Vektor kopieren",
   "Copy as table": "Als Tabelle kopieren",
   "Array grid": "Array-Ansicht",
-  "Files": "Dateien"
+  "Files": "Dateien",
+  "Sessions": "Sitzungen",
+  "Session commands": "Sitzungsbefehle",
+  "Full precision": "Volle Genauigkeit",
+  "Help topics": "Hilfethemen"
 }

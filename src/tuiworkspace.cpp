@@ -221,20 +221,33 @@ bool Workspace::paletteReady() {
     return view.palette || !view.message.isEmpty();
 }
 
+static View::Palette argumentPalette(const QString &line, bool fresh) {
+    const auto space = line.lastIndexOf(' ');
+    if (space < 0) return View::NoPalette;
+    const auto before = line.left(space).simplified();
+    if (before == "/help") return View::HelpTopics;
+    if (before == "/full" && (space + 1 == line.size() || !line.at(space + 1).isDigit()))
+        return View::FullTargets;
+    if (before == "/session") return View::SessionCommands;
+    if (!fresh && (before == "/session use" || before == "/session delete")) return View::Sessions;
+    return View::NoPalette;
+}
+
 void Workspace::updatePalette(bool immediate) {
-    // Only /run takes a palette beyond the first token.
     if (draft.cursor != draft.text.size()) return;
     const auto start = draft.text.rfind(L'\n') + 1;
     const auto slash = draft.text.find_first_not_of(L" \t", start);
     if (slash == draft.text.npos || draft.text[slash] != L'/') return;
     const auto space = draft.text.find_first_of(L" \t", slash);
     const bool files = !start && space == slash + 4 && draft.text.compare(slash, 4, L"/run") == 0;
-    if (space != draft.text.npos && !files) return;
+    const bool arguments = !start && space != draft.text.npos &&
+                           argumentPalette(QString::fromStdWString(draft.text), fresh);
+    if (space != draft.text.npos && !files && !arguments) return;
     if (!immediate) {
         paletteDelay.start();
         return;
     }
-    if (files) {
+    if (files || arguments) {
         complete();
         return;
     }
@@ -243,7 +256,7 @@ void Workspace::updatePalette(bool immediate) {
     for (const auto &command : Terminal::slashCommands(start != 0))
         if (command.startsWith(prefix)) view.candidates.append(command);
     if (view.candidates.isEmpty()) return;
-    view.palette = true;
+    view.palette = View::Commands;
     view.submitPalette = view.candidates.first() == prefix;
     view.candidate = 0;
     prefixStart = slash;
@@ -269,32 +282,39 @@ void Workspace::complete() {
     if (result.files) {
         const auto end = draft.text.find_first_of(L"/\n", draft.cursor);
         prefixEnd = end == draft.text.npos ? draft.text.size() : end;
-        view.files = view.palette = true;
+        view.palette = View::Files;
+    } else if (!continuing) {
+        view.palette = argumentPalette(context, fresh);
+    }
+    if (view.palette) {
         view.submitPalette = result.candidates.first() == context.mid(result.start) && draft.cursor == draft.text.size();
     }
     while (!result.files && prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
            draft.text[prefixEnd] != L'{' && draft.text[prefixEnd] != L'}') ++prefixEnd;
     view.candidates = result.candidates;
     view.candidate = 0;
-    if (!result.files && view.candidates.size() == 1) acceptCompletion();
+    if (!view.palette && view.candidates.size() == 1) acceptCompletion();
 }
 
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
-    if (!view.files && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])) &&
-        !(view.palette && (word == L"/back" || word == L"/cancel" || word == L"/show" || word == L"/quit")))
+    const bool takesArgument = (view.palette == View::Commands &&
+        (word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
+         word == L"/results" || word == L"/history")) ||
+        (view.palette == View::SessionCommands && word != L"list" && word != L"-" && word != L"help");
+    if ((takesArgument || !view.palette) && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))
         word += L' ';
-    const bool nextDirectory = view.files ? word.back() == L'/' : word == L"/run ";
-    if (view.files && nextDirectory && prefixEnd < draft.text.size() && draft.text[prefixEnd] == L'/')
+    const bool nextDirectory = view.palette == View::Files && word.back() == L'/';
+    if (view.palette == View::Files && nextDirectory && prefixEnd < draft.text.size() && draft.text[prefixEnd] == L'/')
         ++prefixEnd;
     draft.replace(prefixStart, prefixEnd, word);
-    view.files = view.palette = false;
-    if (nextDirectory) updatePalette(false);
+    view.palette = View::NoPalette;
+    if (nextDirectory || takesArgument) updatePalette(false);
     view.candidates.clear();
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
-    const bool filtering = view.palette && (view.files || event.key != Key::Text || event.character != L' ');
+    const bool filtering = view.palette && (view.palette == View::Files || event.key != Key::Text || event.character != L' ');
     const bool pending = paletteDelay.isValid();
     paletteDelay.invalidate();
     const bool browsing = view.inspector && !view.inspector->expanded && view.inspector->plain.isEmpty();
@@ -420,11 +440,11 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             const int step = key == Key::PageUp || key == Key::PageDown ? 5 : 1;
             const int delta = key == Key::Up || key == Key::PageUp ? -step : step;
             view.candidate = (view.candidate + delta % count + count) % count;
-            view.submitPalette = view.palette && view.candidates[view.candidate] == "/";
+            view.submitPalette = view.palette == View::Commands && view.candidates[view.candidate] == "/";
             return true;
         }
         view.candidates.clear();
-        view.files = view.palette = false;
+        view.palette = View::NoPalette;
         if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) return true;
     }
     if (view.menu.page != Page::None) {

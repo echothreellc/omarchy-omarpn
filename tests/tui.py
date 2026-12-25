@@ -197,6 +197,72 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"/run ~/sample scripts/add t")
         t.send(b"\x15\x04")
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/sess\t")
+        t.expect(b"Session commands")
+        assert b"delete" not in t.expect(b"help")
+        t.send(b"\r\x0c")
+        t.expect(b"/session help")
+        t.send(b"\x15\x04")
+
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"1 3 /\r/full ")
+        t.expect(b"Full precision")
+        for target in (b"regs", b"results", b"stack", b"vars"):
+            t.expect(target)
+        t.send(b"st\r\x0c")
+        t.expect(b"/full stack")
+        t.send(b"\r\x0c")
+        t.expect(b"0." + b"3" * 64)
+        t.send(b"\r/full 1")
+        time.sleep(0.65)
+        t.send(b"\x0c")
+        frame = t.expect(b"/full 1")
+        assert b"Full precision" not in frame and b"No matches" not in frame
+        t.send(b"\x15/help ")
+        t.expect(b"Help topics")
+        t.send(b"sq\x0c")
+        t.expect(b"sqrt")
+        t.send(b"rt\r\x0c")
+        t.expect(b"49 sqrt")
+        t.send(b"\r/help /q\t\x0c")
+        t.expect(b"/help /quit")
+        t.send(b"\x15\x04")
+
+    with launch("--session", "palette", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/session copy demo1\r/session copy demo2\r/session ")
+        started = time.monotonic()
+        t.expect(b"Session commands")
+        assert time.monotonic() - started >= 0.48
+        for command in (b"list", b"new", b"use", b"-", b"copy", b"rename", b"delete", b"help"):
+            t.expect(command)
+        t.send(b"u\r\x0c")
+        t.expect(b"/session use")
+        t.send(b"dem")
+        started = time.monotonic()
+        t.expect(b"Sessions")
+        assert time.monotonic() - started >= 0.48
+        t.expect(b"demo1")
+        t.expect(b"demo2")
+        t.send(b"\033OB\r\x0c")
+        t.expect(b"palette")
+        t.expect(b"/session use demo2")
+        t.send(b"\r")
+        t.expect(b"Switched to session demo2")
+        t.send(b"/session delete dem\t")
+        t.expect(b"Sessions")
+        t.send(b"\033\x0c")
+        t.expect(b"/session delete dem")
+        t.send(b"o1")
+        t.expect(b"Sessions")
+        t.send(b"\r")
+        t.expect(b"Delete session 'demo1'")
+        t.send(b"n\r\x04")
+    assert (state / "sessions/demo1").is_dir()
+
     with launch("--session", "idle", "--no-config") as t:
         t.expect(b"OmaRPN")
         t.send(b"\r1/3_m\r  \r<<\r/cancel\r\r\x0c")

@@ -454,5 +454,9 @@
   "Copy vector": "Kopiér vektor",
   "Copy as table": "Kopiér som tabel",
   "Array grid": "Tabelvisning",
-  "Files": "Filer"
+  "Files": "Filer",
+  "Sessions": "Sessioner",
+  "Session commands": "Sessionskommandoer",
+  "Full precision": "Fuld præcision",
+  "Help topics": "Hjælpeemner"
 }
