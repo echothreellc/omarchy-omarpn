@@ -26,7 +26,7 @@ error that needs attention.
 An experienced `omarpn-cli` user should be able to complete a calculation
 session in `omarpn-tui` without learning a new shortcut. Start with focus
 at the prompt. Keep typed commands available even when a dedicated view
-exists. Accept `quit` or Ctrl+D at an empty prompt to exit.
+exists. Accept `:quit` or Ctrl+D at an empty prompt to exit.
 
 Let users discover extra features as they work. Show relevant shortcuts
 in the footer, explain them in F1 help and offer actions through Ctrl+O.
@@ -329,10 +329,10 @@ commands and libedit bindings. A program reading keys owns its input.
 | Alt+S | Manage sessions |
 | Ctrl+R | Search history and preview a match |
 | Ctrl+O | Open the action menu |
-| Ctrl+Q | Quit when the terminal delivers the key |
+| Ctrl+D | Quit at an empty prompt |
 
-Keep `quit` and Ctrl+D at an empty prompt available. Terminals with XON/XOFF
-may consume Ctrl+Q. Preserve flow control and offer Quit in the action menu.
+Use `:quit` for an explicit exit in both terminal clients. Preserve
+terminal flow control and offer Quit in the action menu.
 Expose Alt actions there too for terminals that intercept Meta keys.
 Distinguish an Esc-prefixed Alt sequence from a standalone Esc before
 canceling a draft. Apply the same draft safeguards to every exit path.
@@ -832,7 +832,7 @@ after keyboard and resize testing on both architectures.
 - For the first release, run the same keyboard-only session in both
   interfaces with `--fresh --no-config`. Enter `3 4 +`, recall it with ↑,
   change `+` to `*` and submit. Type `undo` to restore `7 3 4`, then `redo`
-  to restore 12 above 7. Type `quit` and verify terminal restoration.
+  to restore 12 above 7. Type `:quit` and verify terminal restoration.
   Repeat the exit with Ctrl+D at an empty prompt. Require no function
   keys, action menu or mouse throughout.
 

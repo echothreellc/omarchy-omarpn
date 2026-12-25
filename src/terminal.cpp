@@ -185,7 +185,7 @@ Reply Workspace::submit(QString line) {
     }
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
-    if (line == "quit") {
+    if (line == ":quit") {
         reply.action = Action::Quit;
     } else if (command == ":session") {
         const bool changed = sessions.manage(argument, [&](Backend &target) {

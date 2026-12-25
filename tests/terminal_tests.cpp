@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
         QProcess shell;
         shell.start("script", {"-qec", "\"$OMARPN_CLI\" --no-config --no-color --session parity", "/dev/null"});
         CHECK(shell.waitForStarted());
-        shell.write(lines.join('\n').toUtf8() + "\nquit\n");
+        shell.write(lines.join('\n').toUtf8() + "\n:quit\n");
         shell.closeWriteChannel();
         CHECK(shell.waitForFinished(10000) && shell.exitCode() == 0);
         CHECK(shell.readAllStandardOutput().contains(diagnostic.toUtf8()));
@@ -59,6 +59,19 @@ int main(int argc, char **argv) {
         CHECK(saved.results(true).size() == engine.results(true).size());
     }
 
+    const auto prior = engine.saveWithHistory();
+    const auto previousLines = workspace.sessions.history().lines;
+    CHECK(workspace.submit(":quit").action == Terminal::Action::Quit);
+    CHECK(engine.saveWithHistory() == prior);
+    CHECK(workspace.sessions.history().lines == previousLines);
+    CHECK(Terminal::complete(engine, ":q", false, false).candidates == QStringList{":quit"});
+    CHECK(Terminal::complete(engine, "help :q", false, false).candidates == QStringList{":quit"});
+    CHECK(!Terminal::complete(engine, "qu", false, false).candidates.contains("quit"));
+    CHECK(Terminal::lookupHelp(engine, ":quit").usage == ":quit");
+    CHECK(Terminal::lookupHelp(engine, "quit").usage.isEmpty());
+    CHECK(!workspace.submit(":quit extra").evaluation.ok());
+    CHECK(!workspace.submit(":q").evaluation.ok());
+    CHECK(!workspace.submit("quit").evaluation.ok());
     CHECK(!workspace.submit(":full 99").evaluation.ok());
     CHECK(workspace.sessions.open("work"));
     workspace.submit(":session copy other");

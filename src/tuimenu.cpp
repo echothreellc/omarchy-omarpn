@@ -53,7 +53,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::Command, "vars", QObject::tr("Variables"), prompt, "vars"},
         {Action::ToggleMemory, {}, QObject::tr("Toggle memory pane"), prompt},
         {Action::Quit, "Ctrl+D", QObject::tr("Quit"), prompt},
-        {Action::None, "Ctrl+Q", QObject::tr("Quit"), prompt}
+        {Action::None, ":quit", QObject::tr("Quit"), prompt}
     };
     if (activeOnly) return common + (report ? navigation : input);
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});

@@ -131,7 +131,7 @@ omarpn-cli --list-sessions --json
 
 The prompt shows the active name, for example `omarpn[work]>`. Each name
 has its own stack, registers, variables, statistics, modes, last operands,
-undo/redo, saved results and command history. Type `quit` and reopen the same
+undo/redo, saved results and command history. Type `:quit` and reopen the same
 name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
 when a default name is configured.
 

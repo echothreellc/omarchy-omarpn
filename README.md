@@ -25,6 +25,8 @@ Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/
 ## Command-line calculator
 
 Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
+To exit, type `:quit` or press Ctrl+D at an empty prompt.
+
 The first command here finds a matrix’s eigenvalues. The next adds a list
 and a string, then converts 100 km to miles.
 
@@ -85,7 +87,7 @@ Use Shift+Enter to insert a newline. If your terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
 newlines for review and undoes in one step. Enter submits the draft as
 one command, joining physical lines with spaces. Soft wraps are visual only.
-Type `quit` or press Ctrl+D at an empty prompt to exit. Ctrl+Z suspends
+Type `:quit` or press Ctrl+D at an empty prompt to exit. Ctrl+Z suspends
 the calculator and `fg` resumes it.
 
 Ctrl+R searches history as you type. Repeat Ctrl+R for older matches,

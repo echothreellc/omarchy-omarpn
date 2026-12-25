@@ -77,7 +77,10 @@ For `27 3 root → 3`, the rightmost input is x (3) and the number below it
 is y (27). Results also show the top of the stack on the right.
 Press **Tab** after `help sqr` to complete `sqrt`. From the shell, use
 `omarpn-cli help sqrt` or `omarpn-cli --help sqrt`. Help leaves the stack
-and undo history unchanged. Type `undo` to reverse a step or `quit` to exit.
+and undo history unchanged. Type `undo` to reverse a step or `:quit` to exit.
+Ctrl+D also exits at an empty prompt. Enter `:quit` by itself. It stays
+out of command history. The name `quit` is available for RPN variables
+and programs.
 
 
 ## Terminal colors

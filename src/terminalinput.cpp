@@ -42,7 +42,7 @@ Completion complete(const Backend &engine, const QString &left, bool continuing,
         for (const auto &name : engine.variables(true).keys())
             if (!topic || !engine.program(name).isEmpty()) offer(name);
         if ((before.isEmpty() && !continuing) || topic) {
-            for (const auto &command : {"help", "history", "results", "quit", ":run", ":full", ":session"}) offer(command);
+            for (const auto &command : {"help", "history", "results", ":quit", ":run", ":full", ":session"}) offer(command);
         }
     }
     matches.removeDuplicates();
@@ -73,7 +73,7 @@ bool incomplete(const QString &line) {
 QList<Span> classify(const Backend &engine, const QString &line) {
     static const QStringList commands = Backend::operations + Backend::controlWords +
         Backend::reports + Backend::variableActions + Backend::statisticsKeys +
-        QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→", "help", "history", "results", "quit",
+        QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→", "help", "history", "results", ":quit",
                     ":full", ":run", ":session", ":back", ":show", ":cancel"};
     static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
     QList<Span> result;

@@ -47,7 +47,7 @@ X 1  42
 Relative paths start in the directory where you launched the CLI. You can
 use `~/` or an absolute path. The rest of the line is the path, so enter
 spaces without quotes. Only RPN expressions and reports run inside the file.
-Shell commands and interactive commands such as `:run` and `quit` are unavailable.
+Shell commands and interactive commands such as `:run` and `:quit` are unavailable.
 
 Successful runs use the current session’s variables, registers and modes.
 Each operation keeps its usual undo step. Command history records the

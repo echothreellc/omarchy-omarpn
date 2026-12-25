@@ -228,7 +228,7 @@ Event Screen::next(int timeout) {
     if (!pasting) {
         switch (c) {
         case '\n': case '\r': return {Key::Enter};
-        case 4: case 17: return {Key::Quit};
+        case 4: return {Key::Quit};
         case 8: case 127: return {Key::Backspace};
         case 12: clearok(stdscr, true); return {Key::Redraw};
         case 1: return {Key::Home};

@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"12")
         t.send(b" 34 +\r")
         t.expect(b"46")
-        t.send(b"quit\r")
+        t.send(b":quit\r")
         t.expect(b"\033[?1049l")
     assert not state.exists()
 
@@ -109,8 +109,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")
             assert bool(termios.tcgetattr(t.master)[0] & termios.IXON) == flow
-            t.send(b"\x04" if flow else b"\x11")
+            if not flow:
+                t.send(b"\x11\x0c")
+                t.expect(b"OmaRPN")
+            t.send(b"\x04")
             t.expect(b"\033[?1049l")
+
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"quit\r42\x04\r\x0c")
+        t.expect(b"Stack [1]")
+        t.expect(b"42")
+        t.send(b":qu\t\x0c")
+        t.expect(b":quit")
+        t.send(b"\r")
+        t.expect(b"\033[?1049l")
 
     history = state / "sessions/work/history"
     with launch("--session", "work", "--no-color") as t:
@@ -229,7 +242,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Stack")
         t.expect(b"100  1")
         t.expect("╰─".encode())
-        t.send(b"\033[6~\rquit\r")
+        t.send(b"\033[6~\r:quit\r")
     lines = (state / "sessions/workspace/history").read_bytes().splitlines()
     assert lines[:4] == [b"3 4 +", b"3 4 *", b"undo", b"redo"]
     assert lines[6] == b"<< 3 * >> triple sto" and len(lines) == 11
@@ -392,7 +405,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         cli = str(Path(binary).with_name("omarpn-cli"))
         return subprocess.run(["script", "-qec", '"$OMARPN_CLI" --session shared --no-config --no-color',
                                "/dev/null"], env=dict(os.environ, OMARPN_CLI=cli, TERM="xterm"),
-                              input=data + b"quit\n", capture_output=True, timeout=5, check=True).stdout
+                              input=data + b":quit\n", capture_output=True, timeout=5, check=True).stdout
 
     precision = b"1." + b"0" * 62 + b"1"
     cli_session(b"[[1 65][2 70][3 75][4 85][5 90]] stosig 1 2 colsig linfit\n" + precision + b"\n")
@@ -406,7 +419,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"57.5")
         t.expect(b"6.5")
         t.expect(b"96.5")
-        t.send(b"quit\r")
+        t.send(b":quit\r")
     restored = cli_session(b"undo\nredo\n:full stack\nhistory\n")
     assert b"X 1  96.5" in restored and b"1e-63" in restored and b"6 predy" in restored
 
@@ -416,7 +429,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"129")
         t.send(b"\x17\x19 2 *\r\x0c")
         t.expect(b"258")
-        t.send(b"undo\rquit\r")
+        t.send(b"undo\r:quit\r")
     assert (state / "sessions/edits/history").read_bytes().splitlines() == [b"2 3 +", b"129 2 *", b"undo"]
 
     with launch("--session", "multiline", "--no-config", "--no-color") as t:
@@ -433,7 +446,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"5 *")
         t.send(b"\r\x0c")
         t.expect(b"20")
-        t.send(b"1 " * 19 + b"\033OA9\rquit\r")
+        t.send(b"1 " * 19 + b"\033OA9\r:quit\r")
     lines = (state / "sessions/multiline/history").read_bytes().splitlines()
     assert lines == [b"42", b"73 2 +", b"4 5 *", b"1 91 " + b"1 " * 16 + b"1"], lines
 
@@ -454,7 +467,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
                 assert b"\033[35m" not in frame and b"\033[31m" not in frame
             t.send(b"\r\x0c")
             t.expect(b"Completed:")
-            t.send(b"quit\r")
+            t.send(b":quit\r")
         assert (state / f"sessions/{name}/history").read_bytes() == sample + b"\n"
 
     with launch("--session", "completion", "--no-config", "--no-color") as t:
@@ -468,7 +481,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"<< 3 * >> tripler sto\r2 tripl\t\r49 sq\t\033OB\r\x0c")
         t.expect(b"49 sqrt")
         assert b"49 sq\n" not in (state / "sessions/completion/history").read_bytes()
-        t.send(b"\rquit\r")
+        t.send(b"\r:quit\r")
     assert (state / "sessions/completion/history").read_bytes().splitlines() == [
         b"49 sqrt", b"2 radi_us sto", b"'radi_us' rcl", b"60_mph 1_m/s convert",
         b"<< 3 * >> tripler sto", b"2 tripler", b"49 sqrt"]
@@ -495,7 +508,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
             b"49 sqrt", b"81 sqrt", b"1 32 +"]
         t.send(b" 2 *\r\x0c")
         t.expect(b"14")
-        t.send(b"quit\r")
+        t.send(b":quit\r")
     assert (state / "sessions/search/history").read_bytes().endswith(b"49 sqrt 2 *\n")
 
     editor = Path(root, "test editor.py")
@@ -542,7 +555,7 @@ else:
         t.expect(b"<< 3 * >> triple sto")
         t.send(b"\x7f\x0c")
         t.expect(b"triple st")
-        t.send(b"\x15quit\r")
+        t.send(b"\x15:quit\r")
     assert (state / "sessions/external/history").read_bytes().splitlines() == [
         b"<< 3 * >> triple sto", b"17 triple"]
 
@@ -567,7 +580,7 @@ else:
                 t.expect(b"Editor failed")
             t.send(b"2\r\x0c")
             t.expect("123  →  123".encode())
-            t.send(b"quit\r")
+            t.send(b":quit\r")
         assert not Path(Path(root, "path").read_text()).parent.exists()
 
     f9 = b"\033[20~"
