@@ -209,6 +209,34 @@ with exit status 1. In the prompt, the operands remain available for correction.
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
 protocol. See [the command-line examples](DEVELOPMENT.md) for details.
 
+### Script files
+
+Save the following as `triangle.rpn`:
+
+```text
+#!/usr/bin/env -S omarpn-cli -f
+# Find the hypotenuse
+3 square
+4 square    # second side
++ sqrt
+```
+
+Run `omarpn-cli --file triangle.rpn` to print **5**. The short form is
+`omarpn-cli -f triangle.rpn`. With `omarpn-cli` on your PATH, the optional
+first line also lets you run `chmod +x triangle.rpn` and then `./triangle.rpn`.
+
+Each script starts empty and shares one stack across lines. Use the same
+RPN expressions as at the prompt, without shell quoting. Blank lines are
+ignored. A standalone `#` starts a comment through the end of the line.
+Word literals such as `#FFh` remain valid.
+
+Only the final x is printed by default. End with `stack`, `regs`, `vars` or
+`status` for a report. Use `--full` for stored precision or `--json` for a
+single final snapshot. The first failed operation stops execution with exit
+status 1 and a filename and line number on standard error. Scripts leave
+saved sessions and history untouched. Interactive commands such as `history`
+and `quit` are unavailable in scripts.
+
 ### Named sessions
 
 Start or resume a named session from the shell:

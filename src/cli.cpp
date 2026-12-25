@@ -3,6 +3,7 @@
 #include "decimal.h"
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QLockFile>
@@ -225,6 +226,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         return true;
     }
     out << "omarpn-cli [--fresh | --session NAME] [--no-color] [--full]\n"
+           "omarpn-cli [--full | --json] (--file | -f) PATH\n"
            "omarpn-cli --list-sessions\n"
            "omarpn-cli [--full | --json] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
@@ -251,6 +253,28 @@ int main(int argc, char **argv) {
     auto args = app.arguments().mid(1);
     if (args.value(0) == "--keys")
         return keySession(engine, args.mid(1), input, output);
+    QFile script;
+    const auto fileOption = args.indexOf(QRegularExpression("^(--file|-f)$"));
+    if (fileOption >= 0) {
+        const auto path = args.value(fileOption + 1);
+        if (path.isEmpty() || path.startsWith("--") || path == "-f") {
+            errors << "omarpn-cli [--full | --json] --file PATH" << Qt::endl;
+            return 1;
+        }
+        args.remove(fileOption, 2);
+        args.removeAll("--no-color");
+        args.removeAll("--fresh");
+        if (!args.isEmpty() && !(args.size() == 1 && (args.first() == "--json" || args.first() == "--full"))) {
+            errors << "omarpn-cli [--full | --json] --file PATH" << Qt::endl;
+            return 1;
+        }
+        script.setFileName(path);
+        if (!script.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            errors << path << ": " << script.errorString() << Qt::endl;
+            return 1;
+        }
+        input.setDevice(&script);
+    }
     const QString sessionsRoot = stateDirectory() + "/sessions";
     if (args.value(0) == "--list-sessions") {
         if (args.size() != 1) {
@@ -280,7 +304,7 @@ int main(int argc, char **argv) {
     const bool full = args.value(0) == "--full";
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
-    const bool interactive = !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    const bool interactive = !script.isOpen() && !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
     if (!sessionName.isEmpty() && (fresh || !interactive)) {
         errors << QObject::tr("Named sessions require an interactive terminal without --fresh.") << Qt::endl;
         return 1;
@@ -302,6 +326,7 @@ int main(int argc, char **argv) {
         }
         printJson(output, display);
     };
+    qsizetype lineNumber = 0;
     auto evaluate = [&](const QString &line) {
         const auto tokens = line.simplified().split(' ', Qt::SkipEmptyParts);
         for (int i = 0; i < tokens.size(); ++i) {
@@ -326,7 +351,8 @@ int main(int argc, char **argv) {
             }
             if (!engine.error().isEmpty()) {
                 if (json) snapshot();
-                else errors << diagnostics.error(token + ": " + engine.error()) << Qt::endl;
+                if (script.isOpen()) errors << script.fileName() << ':' << lineNumber << ": ";
+                if (!json || script.isOpen()) errors << diagnostics.error(token + ": " + engine.error()) << Qt::endl;
                 return false;
             }
         }
@@ -433,7 +459,18 @@ int main(int argc, char **argv) {
                 line = QString::fromUtf8(entry);
                 std::free(entry);
             } else if (!input.readLineInto(&line)) {
+                if (script.isOpen() && script.error() != QFileDevice::NoError) {
+                    errors << script.fileName() << ": " << script.errorString() << Qt::endl;
+                    return 1;
+                }
                 break;
+            } else if (script.isOpen()) {
+                ++lineNumber;
+                if (lineNumber == 1 && line.startsWith("#!")) continue;
+                // A bare # starts a comment. #FFh and other word literals are operands.
+                static const QRegularExpression comment(R"((?:^|\s)#(?=\s|$))");
+                const auto start = line.indexOf(comment);
+                if (start >= 0) line.truncate(start);
             }
             line = line.trimmed();
             if (line.isEmpty()) continue;

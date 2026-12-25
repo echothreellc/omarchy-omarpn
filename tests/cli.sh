@@ -93,7 +93,24 @@ if error=$("$cli" --json 1 0 /); then exit 1; fi
 snapshots=$(printf 'paste 5\nenter\n+\n' | "$cli" --keys)
 [[ $(wc -l <<< "$snapshots") == 3 && $snapshots == *'"rows":["10"]'* ]]
 
-# Recall the newer of two commands and insert a zero to run 120 3 /.
+# Script files share one isolated stack across lines.
+script_file="$XDG_STATE_HOME/test script.rpn"
+printf '#!/usr/bin/env -S omarpn-cli -f\n# Hypotenuse\n\n3 square\n4 square # second side\n+ sqrt\n' > "$script_file"
+[[ $("$cli" --file "$script_file") == 5 ]]
+[[ $("$cli" -f "$script_file" --json) == *'"rows":["5"]'* ]]
+printf 'hex #FFh\n#1h -\n10\nstack\n# end\n' > "$script_file"
+[[ $("$cli" -f "$script_file") == $'Y 2  #FEh\nX 1  10' ]]
+printf '1 3 /\n' > "$script_file"
+[[ $("$cli" --full -f "$script_file") == "$("$cli" --full 1 3 /)" ]]
+printf '9\n\n# fail here\n0 /\nclear\n' > "$script_file"
+if error=$("$cli" -f "$script_file" 2>&1); then exit 1; fi
+[[ $error == "$script_file:4: /: Division by zero" ]]
+if error=$("$cli" --json --file "$script_file" 2>"$XDG_STATE_HOME/diagnostic"); then exit 1; fi
+[[ $error == *'"rows":["9","0"]'* && $(<"$XDG_STATE_HOME/diagnostic") == "$script_file:4: /: Division by zero" ]]
+if "$cli" --file 2>/dev/null; then exit 1; fi
+if "$cli" -f "$script_file.missing" 2>/dev/null; then exit 1; fi
+if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
+if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
     # The editor must account for invisible prompt bytes during completion and search.
