@@ -80,7 +80,9 @@ levels, roll and delete remain available.
 
 Press **Y** in the stack browser to copy the stored literal with `wl-copy`
 on local Wayland. Over SSH or if the clipboard is unavailable, Y opens
-a plain, scrollable value for native terminal selection. Esc goes back.
+a plain, scrollable value for native terminal selection. In this fallback
+the table shows spaces between cells. Use the array literal to preserve
+row boundaries when copying a wrapped table. Esc goes back.
 
 On local Wayland with `wl-copy` and terminal mouse support, drag over
 text to copy what you see. Double-click a number or triple-click a line.

@@ -328,7 +328,9 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         }
         if (selection.plain.isEmpty() && !selection.array.isEmpty()) {
             const auto &array = selection.array;
-            if (key == Key::PageUp || key == Key::PageDown) scroll(selection.scroll);
+            // The detail pane may be only two lines high, even on a full grid.
+            if (key == Key::PageUp) selection.scroll = qMax(0, selection.scroll - 1);
+            else if (key == Key::PageDown) ++selection.scroll;
             else if (key == Key::Text && event.character == L' ') {
                 selection.expanded = false;
                 selection.array.clear();

@@ -1,6 +1,6 @@
 # Full-screen terminal calculator
 
-**Phases 1–2 and 3A–3E complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is planned before Phase 4.
+**Phases 1–3 complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
 The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
@@ -450,7 +450,7 @@ level deletion needs shared backend support and regression tests.
 
 #### Phase 3F. Structured array inspection
 
-**Planned.** Give matrices and vectors a read-only grid in the desktop and
+**Complete.** Matrices and vectors have a read-only grid in the desktop and
 terminal stack inspectors, with aligned tables in interactive CLI reports.
 Keep bracket notation available for copying, serialization and interchange.
 
@@ -487,8 +487,9 @@ long values only in the grid. Wrap the stored value in the cell pane and
 allow scrolling for full precision. For fractions show the exact form and
 decimal equivalent. Keep the selected cell visible through resizes.
 
-Inside the grid, Y copies the stored cell and Esc returns to the same
-stack level. In the stack browser, Y still copies the entire array.
+Inside the grid, Y copies the stored cell, A copies the whole array, T copies
+the table as TSV and Esc returns to the same stack level. In the stack
+browser, Y still copies the entire array.
 Keep pick, roll and delete in the browser so grid navigation cannot
 mutate the stack.
 

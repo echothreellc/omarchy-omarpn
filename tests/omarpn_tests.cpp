@@ -1529,12 +1529,51 @@ private slots:
         QCOMPARE(copy.saveWithHistory(), b.saveWithHistory());
     }
 
+    void inspectionPreservesArraysAndHistory() {
+        Backend b;
+        b.configure("significant", 3);
+        b.press("paste", "4");
+        b.press("sq");
+        b.press("paste", "[1/3 2.34567890123456789 -2]");
+        b.press("paste", "[[1 2 3][4/5 6 7]]");
+        b.press("drop");
+        b.press("undo");
+        QVERIFY(b.canRedo());
+        const auto before = b.saveWithHistory();
+        const auto matrix = b.inspectLevel(1);
+        QCOMPARE(matrix["table"].toString(), "1\t2\t3\n4/5\t6\t7");
+        QCOMPARE(matrix["cells"].toList().at(3).toMap()["coordinate"].toString(), "[2,1]");
+        const auto vector = b.inspectLevel(2);
+        QCOMPARE(vector["rows"].toInt(), 1);
+        QCOMPARE(vector["columns"].toInt(), 3);
+        QCOMPARE(vector["table"].toString(), "1/3\t2.34567890123456789\t-2");
+        const auto cell = vector["cells"].toList().at(1).toMap();
+        QCOMPARE(cell["coordinate"].toString(), "[2]");
+        QCOMPARE(cell["display"].toString(), "2.35");
+        QCOMPARE(cell["literal"].toString(), "2.34567890123456789");
+        Backend copy;
+        copy.configure("significant", 3);
+        for (const auto &array : {vector, matrix}) {
+            copy.press("paste", array["literal"].toString());
+            QCOMPARE(copy.inspectLevel(1), array);
+        }
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("redo");
+        QCOMPARE(b.rows(true).last(), vector["literal"].toString());
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), "4");
+    }
+
     // HP 48G User's Guide 14-3. Check range and replay without relying on a seed.
     void randomArrays() {
         Backend b;
         b.press("paste", "{32 32}");
         b.press("ranm");
-        QCOMPARE(b.inspectLevel(1)["dimensions"].toString(), "32 × 32");
+        const auto array = b.inspectLevel(1);
+        QCOMPARE(array["dimensions"].toString(), "32 × 32");
+        const auto inspected = array["cells"].toList();
+        QCOMPARE(inspected.size(), Backend::arrayLimit);
+        QCOMPARE(inspected.last().toMap()["coordinate"].toString(), "[32,32]");
         const auto literal = b.press("copy").copyText;
         const auto cells = QString(literal).remove('[').replace(']', ' ').split(' ', Qt::SkipEmptyParts);
         QCOMPARE(cells.size(), 1024);
@@ -6640,10 +6679,20 @@ private slots:
         QTRY_COMPARE(inspected("coordinate"), "Cell [1,1]");
         QCOMPARE(inspected("stored"), QString(exact).replace('.', ','));
         const auto originalSize = window->size();
+        const auto matrixHistory = backend.saveWithHistory();
+        auto *screen = QTest::createTouchDevice();
+        screen->setParent(window);
         for (auto size : {QSize(416, 620), QSize(292, 440), QSize(416, 800)}) {
             window->resize(size);
             option("inspect-cell-1-0");
             QTRY_COMPARE(inspected("coordinate"), "Cell [2,1]");
+            auto *first = item(content, "inspect-cell-0-0");
+            QVERIFY(first);
+            const auto point = first->mapToScene(first->boundingRect().center()).toPoint();
+            QTest::touchEvent(window, screen).press(0, point, window);
+            QTest::touchEvent(window, screen).release(0, point, window);
+            QTRY_COMPARE(inspected("coordinate"), "Cell [1,1]");
+            QTest::keyClick(window, Qt::Key_Down);
             QTest::keyClick(window, Qt::Key_Right);
             QTRY_COMPARE(inspected("stored"), "3");
             QTest::keyClick(window, Qt::Key_Up);
@@ -6658,6 +6707,16 @@ private slots:
         QGuiApplication::clipboard()->clear();
         option("copy-literal");
         QCOMPARE(QGuiApplication::clipboard()->text(), matrix);
+        closeInspector();
+        QCOMPARE(backend.saveWithHistory(), matrixHistory);
+        backend.press("paste", "[1/3 2 3 4 5]");
+        QTest::keyClick(window, Qt::Key_F9);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        for (int i = 0; i < 5; ++i) QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE(inspected("coordinate"), "Cell [5]");
+        QTRY_VERIFY(item(content, "inspect-cell-0-4"));
+        option("copy-literal");
+        QCOMPARE(QGuiApplication::clipboard()->text(), "[1/3 2 3 4 5]");
         closeInspector();
         backend.press("clear");
         backend.press("paste", "1/4_m");
@@ -6891,8 +6950,6 @@ private slots:
         swipe(15);
         QCOMPARE(backend.rows().last(), QString("56"));
 
-        auto *screen = QTest::createTouchDevice();
-        screen->setParent(window);
         auto touchSwipe = [&](QPoint delta) {
             const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
             auto gesture = QTest::touchEvent(window, screen, false);
