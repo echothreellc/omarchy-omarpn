@@ -513,5 +513,8 @@
   "Inspect": "Undersøg",
   "Locals": "Lokale variable",
   "Call frames": "Kaldstak",
-  "Caller": "Kalder"
+  "Caller": "Kalder",
+  "Resize": "Ændr størrelse",
+  "Columns": "Kolonner",
+  "Rows × columns": "Rækker × kolonner"
 }

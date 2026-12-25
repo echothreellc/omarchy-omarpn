@@ -860,7 +860,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     erase();
     if (small()) {
         curs_set(0);
-        resizeNotice(printable(view.source ? QString() : draft.text.empty() ?
+        resizeNotice(printable(view.source || view.grid ? QString() : draft.text.empty() ?
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
         return finish();
     }
@@ -870,7 +870,12 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         for (const auto &line : std::as_const(g.values)) values += line;
         drawGrid(values, g.width(), g, 0, LINES - 6,
                  g.title + QString("  ·  %1 × %2").arg(g.height()).arg(g.width()));
-        put(LINES - 5, 2, printable(g.error), COLS - 4, COLOR_PAIR(4));
+        if (!g.error.isEmpty()) put(LINES - 5, 2, printable(g.error), COLS - 4, COLOR_PAIR(4));
+        else if (!g.editor) {
+            const auto rows = g.vector ? QString() : "r " + QObject::tr("+ Row") + "   R " + QObject::tr("− Row") + "   ";
+            put(LINES - 5, 2, printable(rows + "c " + QObject::tr("+ Col") + "   C " +
+                QObject::tr("− Col") + "   z " + QObject::tr("Resize")), COLS - 4);
+        }
         frame(LINES - 4, 0, LINES - 2, COLS, QString());
         const auto marker = QString("[%1,%2]").arg(g.row + 1).arg(g.column + 1).toStdWString();
         curs_set(bool(g.editor));

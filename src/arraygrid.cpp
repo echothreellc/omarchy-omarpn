@@ -12,6 +12,34 @@ void ArrayGrid::advance(int step) {
     column = index % width();
 }
 
+bool ArrayGrid::change(bool byRow, bool insert) {
+    if (byRow && vector) return false;
+    const int size = byRow ? height() : width();
+    const int other = byRow ? width() : height();
+    if (insert ? size >= Backend::arrayLimit / other : size == 1) return false;
+    if (byRow) {
+        if (insert) values.insert(row + 1, QStringList(width(), "0"));
+        else values.removeAt(row);
+    } else {
+        for (auto &line : values) {
+            if (insert) line.insert(column + 1, "0");
+            else line.removeAt(column);
+        }
+    }
+    if (insert) ++(byRow ? row : column);
+    move(0, 0);
+    return true;
+}
+
+bool ArrayGrid::resize(int rows, int columns) {
+    if (rows < 1 || columns < 1 || rows > Backend::arrayLimit / columns ||
+        (vector && rows != 1)) return false;
+    values.resize(rows);
+    for (auto &line : values) line.resize(columns, "0");
+    move(0, 0);
+    return true;
+}
+
 bool ArrayGrid::store(QString text) {
     text = text.trimmed().replace(',', '.').replace(QChar(0x2212), '-');
     if (!Backend::validCell(text)) return false;

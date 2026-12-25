@@ -32,6 +32,17 @@ int main(int argc, char **argv) try {
         CHECK(grid.cell() == "4" && grid.literal() == "[[1/3 2][-1.25 4]]");
         grid.advance(-2);
         CHECK(grid.cell() == "2");
+        CHECK(grid.change(true, true) && grid.row == 1 && grid.cell() == "0");
+        CHECK(grid.change(false, true) && grid.column == 2 && grid.cell() == "0");
+        CHECK(grid.change(false, false) && grid.change(true, false));
+        CHECK(grid.literal() == "[[1/3 2][-1.25 4]]");
+        CHECK(!grid.resize(1025, 1) && !grid.resize(-1, 0));
+        CHECK(grid.resize(32, 32) && !grid.change(true, true));
+        CHECK(grid.resize(1, 1) && grid.cell() == "1/3");
+        CHECK(!grid.change(false, false) && !grid.change(true, false));
+        grid.vector = true;
+        CHECK(!grid.change(true, true) && !grid.resize(2, 1));
+        CHECK(grid.resize(1, 3) && grid.literal() == "[1/3 0 0]");
     }
     QString messages;
     QTextStream out(&messages);

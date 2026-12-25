@@ -513,5 +513,8 @@
   "Inspect": "Prüfen",
   "Locals": "Lokale Variablen",
   "Call frames": "Aufrufstapel",
-  "Caller": "Aufrufer"
+  "Caller": "Aufrufer",
+  "Resize": "Größe ändern",
+  "Columns": "Spalten",
+  "Rows × columns": "Zeilen × Spalten"
 }

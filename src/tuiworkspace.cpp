@@ -386,7 +386,22 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
     }
     switch (key) {
     case Key::Enter: g.editor.emplace().set(g.cell()); break;
-    case Key::Text: g.editor.emplace().edit(event); break;
+    case Key::Text: {
+        const auto ch = event.character;
+        bool ok = true;
+        if (ch == 'r' || ch == 'R' || ch == 'c' || ch == 'C') {
+            ok = g.change(ch == 'r' || ch == 'R', ch == 'r' || ch == 'c');
+        } else if (ch == 'z') {
+            QString size;
+            if (!screen.ask(g.vector ? QObject::tr("Columns") : QObject::tr("Rows × columns"), size)) return;
+            size.replace(QChar(0xd7), 'x').replace('X', 'x').replace(' ', 'x');
+            const auto parts = size.split('x', Qt::SkipEmptyParts);
+            ok = parts.size() == (g.vector ? 1 : 2) &&
+                 g.resize(g.vector ? 1 : parts.first().toInt(), parts.last().toInt());
+        } else g.editor.emplace().edit(event);
+        if (!ok) g.error = QObject::tr("Invalid array dimensions");
+        break;
+    }
     case Key::Left: g.move(0, -1); break;
     case Key::Right: g.move(0, 1); break;
     case Key::Up: g.move(-1, 0); break;

@@ -548,6 +548,19 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"[1,2]")
         t.expect(b"2")
         t.send(b"\033\x04")
+    # Phase 8C resize and structural edits
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033[18~matrix\rz3x4\r\x0c")
+        t.expect("3 × 4".encode())
+        t.send(b"rc\x0c")
+        t.expect(b"[2,2]")
+        t.resize(40, 10)
+        t.send(b"\x0c")
+        t.expect(b"[2,2]")
+        t.send(b"RC\x0c")
+        t.expect("3 × 4".encode())
+        t.send(b"\033\x04")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

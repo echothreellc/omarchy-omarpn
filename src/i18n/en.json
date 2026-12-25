@@ -513,5 +513,8 @@
   "Inspect": "Inspect",
   "Locals": "Locals",
   "Call frames": "Call frames",
-  "Caller": "Caller"
+  "Caller": "Caller",
+  "Resize": "Resize",
+  "Columns": "Columns",
+  "Rows × columns": "Rows × columns"
 }

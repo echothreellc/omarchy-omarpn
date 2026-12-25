@@ -513,5 +513,8 @@
   "Inspect": "Inspeccionar",
   "Locals": "Variables locales",
   "Call frames": "Pila de llamadas",
-  "Caller": "Llamador"
+  "Caller": "Llamador",
+  "Resize": "Redimensionar",
+  "Columns": "Columnas",
+  "Rows × columns": "Filas × columnas"
 }
