@@ -11,6 +11,7 @@
 
 const QStringList Backend::fitModels{"linfit", "logfit", "expfit", "pwrfit"};
 const QStringList Backend::statisticsKeys = fitModels + QStringList{
+    "utpn", "utpt", "utpc", "utpf",
     "sig+", "sig-", "nsig", "clsig", "stosig", "rclsig", "mean", "median", "tot",
     "minsig", "maxsig", "sdev", "psdev", "var", "pvar",
     "colsig", "xcol", "ycol", "corr", "cov", "bestfit", "lr", "predx", "predy"
@@ -1772,6 +1773,21 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (statisticsKeys.contains(key)) {
+        if (key.startsWith("utp")) {
+            const int count = key == "utpn" || key == "utpf" ? 3 : 2;
+            if (s.size() < count) return tr("Not enough arguments");
+            QStringList args;
+            for (int i = s.size() - count; i < s.size(); ++i) {
+                if (!s.at(i).isUnitlessReal()) return tr("Invalid number");
+                args.append(s.at(i).text);
+            }
+            const auto result = Decimal::upperTail(key, args);
+            if (result.error != Decimal::Error::None) return mathMessage(result.error);
+            state.lastArgs = s.last(count);
+            s.resize(s.size() - count);
+            s.append(Value::real(result.value));
+            return {};
+        }
         auto &data = state.observations;
         if (key == "colsig" || key == "xcol" || key == "ycol") {
             const int count = key == "colsig" ? 2 : 1;

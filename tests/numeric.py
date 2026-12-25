@@ -26,7 +26,7 @@ BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
           "factorial", "domain", "complex", "polar", "complex_scientific", "complex_power",
-          "complex_trig", "complex_cuts", "curve_fit")
+          "complex_trig", "complex_cuts", "curve_fit", "upper_tail")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -160,6 +160,19 @@ def calculate(group, rng):
         c, d = sign() * integer(1, 99999), integer(2, 99999)
         op = pick(tuple(BINARY))
         return f"{a}/{b} {c}/{d} {op}", BINARY[op](Fraction(a, b), Fraction(c, d))
+    if group == "upper_tail":
+        op = pick(("utpn", "utpc", "utpt", "utpf"))
+        n, d = integer(1, 100), integer(1, 100)
+        x = sign() * integer(1, 60)
+        if op == "utpn":
+            return f"{n} {d} {x} utpn", mp.erfc((x - n) / mp.sqrt(2*d)) / 2
+        if op == "utpc":
+            return f"{n} {abs(x)} utpc", mp.gammainc(n/2, abs(x)/2, mp.inf, regularized=True)
+        if op == "utpt":
+            half = mp.betainc(n/2, 0.5, 0, mp.mpf(n)/(n+x*x), regularized=True) / 2
+            return f"{n} {x} utpt", half if x > 0 else 1 - half
+        z = mp.mpf(d)/(d + n*abs(x))
+        return f"{n} {d} {abs(x)} utpf", mp.betainc(d/2, n/2, 0, z, regularized=True)
     if group == "curve_fit":
         # Noisy positive pairs with both increasing and decreasing trends.
         rows = [(i, 10*i + integer(1, 9)) for i in range(1, integer(5, 11))]

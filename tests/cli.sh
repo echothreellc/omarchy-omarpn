@@ -694,6 +694,18 @@ if error=$("$cli" --json '<< 1 0 / >> bad sto 9 bad'); then exit 1; fi
 [[ $("$cli" 1/8 eval) == 0.125 ]]
 if error=$("$cli" --json 3/4 1/0); then exit 1; fi
 [[ $error == *'"rows":["3/4"]'* && $error == *'Division by zero'* ]]
+# HP 48G Advanced User's Reference 3-363–366.
+for op in utpn utpt utpc utpf; do
+    "$cli" help "$op" >/dev/null
+    for name in "$op" "'$op'"; do
+        if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
+    done
+done
+[[ $("$cli" '2 4 4 utpn') == 0.1586552539 ]]
+[[ $("$cli" '2 2 utpc') == 0.3678794412 ]]
+[[ $("$cli" '1 1 utpt') == 0.25 ]]
+[[ $("$cli" '2 4 2 utpf') == 0.25 ]]
+[[ $("$cli" --json '8 2 4 2 << utpf >> eval lastarg') == *'"rows":["8","0.25","2","4","2"]'* ]]
 # HP 48G Advanced User's Reference 3-37 and 3-177.
 for op in expfit logfit pwrfit bestfit; do
     "$cli" help "$op" >/dev/null
@@ -1109,6 +1121,10 @@ EOF
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/models" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $session == *$'\033[36mlogfit\033[0m'*'Log requires a positive value'*$'\033[36mexpfit\033[0m'*$'\033[36mpwrfit\033[0m'*$'\033[36mbestfit\033[0m'*' = expfit'* ]]
     [[ $(cat "$XDG_STATE_HOME/models/omarpn-cli/history") == $'[[0 3][1 6][2 12]] stosig\nlogfit\nlr\nexpfit\npwrfit\nbestfit\nstatus' ]]
+    session=$(printf '2 4 4 utpn\t\n1 1 utpt\n0 2 utpc\n2 4 2 utpf\nquit\n' |
+        NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/tails" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *$'\033[36mutpn\033[0m'*$'\033[36mutpt\033[0m'*$'\033[36mutpc\033[0m'*'Invalid number'*$'\033[36mutpf\033[0m'*$'\033[1;32m0.25\033[0m'* ]]
+    [[ $(cat "$XDG_STATE_HOME/tails/omarpn-cli/history") == $'2 4 4 utpn\n1 1 utpt\n0 2 utpc\n2 4 2 utpf' ]]
     session=$(printf '3 predy\nquit\n' |
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/models" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $session == *$'\033[1;32m24\033[0m'* ]]
@@ -1127,10 +1143,11 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
-    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\n2 4 2 utpf\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
     [[ $session == *'bestfit 4 predy'*$'\033[1;32m48\033[0m'* && $session != *$'\033[36mbestfit'* ]]
+    [[ $session == *'2 4 2 utpf'*$'\033[1;32m0.25\033[0m'* && $session != *$'\033[36mutpf'* ]]
     [[ $session == *'linfit lr 3 predy'*$'\033[1;32m0\033[0m'* && $session != *$'\033[36mpredy'* ]]
     [[ $session == *'1 2 colsig cov'*$'\033[1;32m-1\033[0m'* && $session != *$'\033[36mcolsig'* ]]
     [[ $session == *'[[7 8]] stosig rclsig median'*'[7 8]'* && $session != *$'\033[36mstosig'* && $session != *$'\033[36mmedian'* ]]

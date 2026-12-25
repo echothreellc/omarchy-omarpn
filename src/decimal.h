@@ -50,6 +50,7 @@ Fraction approximate(const QString &decimal, bool timesPi);
 Fraction fractionOperation(const QString &key, const QString &x, const QString &y);
 
 bool compare(const QString &key, const QString &y, const QString &x);
+Result upperTail(const QString &key, const QStringList &args);
 QString bestFit(const QStringList &x, const QStringList &y, const QStringList &models);
 QList<Result> pairedStatistics(const QString &key, const QStringList &x, const QStringList &y,
                                const QString &model, const QString &input);

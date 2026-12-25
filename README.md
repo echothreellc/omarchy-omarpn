@@ -2158,6 +2158,31 @@ increasing ones. A model must accept every row to qualify. Ties prefer
 and preserves the previous model. After editing the data, run `bestfit`
 again to compare models. Predictions automatically refit the selected model.
 
+### Upper-tail probabilities
+
+These CLI and program commands replace their unitless real inputs with
+one probability, P(X > x). The threshold x goes on level 1. The commands
+work independently of ΣDAT, the selected columns and the regression model.
+
+| Command | Distribution | Example | Default display |
+| --- | --- | --- | --- |
+| `mean variance x utpn` | Normal | `2 4 4 utpn` | 0.1586552539 |
+| `n x utpt` | Student’s t | `1 1 utpt` | 0.25 |
+| `n x utpc` | Chi-square | `2 2 utpc` | 0.3678794412 |
+| `n1 n2 x utpf` | F | `2 4 2 utpf` | 0.25 |
+
+For the normal example, variance 4 means a standard deviation of 2.
+The threshold is one standard deviation above the mean. With zero variance,
+the probability is 1 below the mean and 0 at or above it. Negative variance
+is invalid.
+
+Degrees of freedom round to the nearest integer, with halves rounded up
+for positive inputs. OmaRPN accepts rounded values from 1 through 1,000,000.
+For F, enter numerator degrees first and denominator degrees second.
+Chi-square and F return 1 for nonpositive thresholds. For a two-sided
+Student’s t test with 9 degrees of freedom and observed t = −2, use
+`9 -2 abs utpt 2 *` to double the upper tail at the absolute statistic.
+
 ## Fractions
 
 Enter a fraction as one CLI operand or paste it into the desktop calculator.

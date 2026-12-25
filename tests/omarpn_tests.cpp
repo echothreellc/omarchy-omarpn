@@ -905,6 +905,63 @@ private slots:
         QCOMPARE(b.rows().last(), "2");
     }
 
+    // HP 48G Advanced User's Reference 3-363–366, UTPC/UTPF/UTPN/UTPT.
+    // Reference values from mpmath at 90 digits. The degree cap is local.
+    void upperTails() {
+        Backend b;
+        auto load = [&](QString args) {
+            b.press("clear");
+            for (const auto &arg : args.split(' ', Qt::SkipEmptyParts)) {
+                b.press("paste", arg);
+                QCOMPARE(b.error(), QString());
+            }
+        };
+        auto check = [&](QString args, QString key, QString expected) {
+            load(args);
+            b.press(key);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows().size(), 1);
+            QCOMPARE(b.press("copy").copyText, expected);
+        };
+        check("2 4 4", "utpn", "0.1586552539314570514147674543679620775220870332733956090126055498");
+        check("0 1 30", "utpn", "4.906713927148187059533809256580190471996984941392510590063234114e-198");
+        check("3 0 3", "utpn", "0");
+        check("3 0 2", "utpn", "1");
+        check("3 1", "utpc", "0.8012519569012008024251952946070454647015180080216612690003212681");
+        check("3.5 2", "utpc", "0.7357588823428846431910475403229217348916222620635356690156736034");
+        check("5 -2", "utpt", "0.9490302605850708218773194470788562846893009594171219453750412672");
+        check("0.5 1", "utpt", "0.25");
+        check("1 1e100", "utpt", "3.183098861837906715377675267450287240689192914809128974953346881e-101");
+        check("5 7 2", "utpf", "0.1956732448668233133427062669719144985173050626578630676372731406");
+        check("2 4.4 2", "utpf", "0.25");
+        check("2 4 -1", "utpf", "1");
+        check("1000000 0", "utpc", "1");
+        auto fails = [&](QString args, QString key, QString message) {
+            load(args);
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), message);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("2 4", "utpn", "Not enough arguments");
+        fails("1 [1]", "utpt", "Invalid number");
+        fails("1 -1 0", "utpn", "Invalid number");
+        fails("0.49 1", "utpc", "Invalid number");
+        fails("1 0 1", "utpf", "Invalid number");
+        fails("1000001 1", "utpt", "Invalid number");
+        fails("1 1e100", "utpc", "Numeric underflow");
+        fails("0 1 1e100", "utpn", "Numeric underflow");
+        check("2 4 1/2", "utpf", "0.64");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        restored.press("lastx");
+        QCOMPARE(restored.press("copy").copyText, "1/2");
+        b.press("undo");
+        QCOMPARE(b.press("copy").copyText, "1/2");
+        b.press("redo");
+        QCOMPARE(b.press("copy").copyText, "0.64");
+    }
+
     // HP 48G Advanced User's Reference 3-37 (BESTFIT), 3-177 (LR).
     // GX ROM R confirms transformed CORR/COV, original-scale b, selection
     // by |r| on decreasing data and linear precedence for a two-row tie.

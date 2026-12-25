@@ -167,16 +167,28 @@ plots remain possible follow-ups for a dedicated plot view.
 
 ### 7. Distributions and inference
 
-Start with UTPN, UTPT, UTPC and
-UTPF for normal, Student’s t, chi-square and F upper tails. Verify degrees
-of freedom, parameter order and which tail is returned. In particular,
+The shared engine and CLI implement UTPN, UTPT, UTPC and UTPF
+(HP 48G Advanced User’s Reference 3-363–366). The
 [normal upper-tail command](https://www.hp.com/ctg/Manual/c00442262.pdf#page=147)
-takes mean, **variance** and threshold in that order.
+takes mean, **variance** and threshold. See the
+[examples and parameter limits](../../README.md#upper-tail-probabilities).
 
-Treat confidence intervals, hypothesis tests and multiple regression as
-follow-up candidates.
-Specify assumptions, one- and two-sided alternatives and reported outputs.
-Multiple regression can reuse the matrix least-squares implementation.
+Recommended follow-ups in order of priority
+
+1. Start with a one-sample t test on independent observations from a normal
+   population with unknown variance. Require at least two observations and
+   positive sample variance. Report t, n − 1 degrees of freedom and p.
+   For greater, less and two-sided alternatives use the upper tail at t,
+   the upper tail at −t and twice the upper tail at |t| respectively.
+2. Add mean confidence intervals after implementing and testing inverse
+   t probabilities. For confidence 1 − α, use α/2 in each tail for two
+   endpoints or α for a single lower or upper bound. Report the estimate
+   and requested bounds. Require 0 < α < 1.
+3. Reuse the existing `lsq` solver for multiple regression.
+   Require a full-rank design with an explicit intercept convention.
+   Report coefficients in input order, residual sum of squares and residual
+   degrees of freedom. Coefficient tests additionally require independent
+   normal errors with common variance and positive residual degrees of freedom.
 
 ## Dependencies and acceptance
 

@@ -1985,3 +1985,111 @@ Decimal::Quantity Decimal::quantity(const QString &key, const QString &x, const 
     mpfr_set_q(value.v, result.get_mpq_t(), nearest);
     return {value.format(), unit};
 }
+
+// Regularized incomplete beta I_x(a,b). Keep x and 1-x separately so
+// a tiny tail survives even when its complement rounds to one.
+static void betaTail(mpfr_ptr out, mpfr_ptr x, mpfr_ptr y, int twiceA, int twiceB) {
+    using F = mpf_class;
+    F z(0, 512), a(twiceA, 512), b(twiceB, 512);
+    a /= 2;
+    b /= 2;
+    mpfr_get_f(z.get_mpf_t(), x, nearest);
+    const bool complement = z * (a + b + 2) > a + 1;
+    if (complement) {
+        std::swap(x, y);
+        std::swap(a, b);
+        mpfr_get_f(z.get_mpf_t(), x, nearest);
+    }
+
+    // DLMF 8.17.22. Track successive numerator/denominator convergents
+    // instead of dividing by potentially zero intermediate terms.
+    F p(1, 512), q(1, 512), prevP(0, 512), prevQ(1, 512);
+    const F tolerance = F(1, 512) >> 320;
+    for (long i = 1; ; ++i) {
+        const long m = i / 2;
+        F d(0, 512);
+        if (i % 2) d = -(a+m)*(a+b+m)*z / ((a+i-1)*(a+i));
+        else d = m*(b-m)*z / ((a+i-1)*(a+i));
+        prevP = p + d*prevP;
+        prevQ = q + d*prevQ;
+        p.swap(prevP);
+        q.swap(prevQ);
+        if (abs(p*prevQ - prevP*q) <= tolerance*abs(p*prevQ)) break;
+    }
+    Number alpha, beta, norm;
+    mpfr_set_f(alpha.v, a.get_mpf_t(), nearest);
+    mpfr_set_f(beta.v, b.get_mpf_t(), nearest);
+    mpfr_beta(norm.v, alpha.v, beta.v, nearest);
+    mpfr_pow(x, x, alpha.v, nearest);
+    mpfr_pow(y, y, beta.v, nearest);
+    p /= q*a;
+    mpfr_set_f(out, p.get_mpf_t(), nearest);
+    mpfr_mul(out, out, x, nearest);
+    mpfr_mul(out, out, y, nearest);
+    mpfr_div(out, out, norm.v, nearest);
+    if (complement) mpfr_ui_sub(out, 1, out, nearest);
+}
+
+Decimal::Result Decimal::upperTail(const QString &key, const QStringList &args) {
+    Number x(args.last()), out, a, b;
+    if (key == "utpn") {
+        Number mean(args[0]), variance(args[1]);
+        if (mpfr_sgn(variance.v) < 0) return {{}, Error::InvalidNumber};
+        if (mpfr_zero_p(variance.v)) return {mpfr_less_p(x.v, mean.v) ? "1" : "0"};
+        mpfr_sub(x.v, x.v, mean.v, nearest);
+        mpfr_mul_ui(a.v, variance.v, 2, nearest);
+        mpfr_sqrt(a.v, a.v, nearest);
+        mpfr_div(x.v, x.v, a.v, nearest);
+        mpfr_erfc(out.v, x.v, nearest);
+        mpfr_div_ui(out.v, out.v, 2, nearest);
+    } else {
+        constexpr int maxDegrees = 1000000;
+        const int n = roundedSize(args[0], maxDegrees);
+        const int d = key == "utpf" ? roundedSize(args[1], maxDegrees) : 1;
+        if (!n || !d) return {{}, Error::InvalidNumber};
+        const bool student = key == "utpt";
+        if (!student && mpfr_sgn(x.v) <= 0) return {"1"};
+        if (key == "utpc") {
+            // Markov applied to exp(X/4) bounds this tail by 2^(n/2) exp(-x/4).
+            if (mpfr_cmp_ui(x.v, 2*n + 100000) >= 0) return {{}, Error::Underflow};
+            // Q(s+1,z) = Q(s,z) + exp(-z) z^s / Gamma(s+1).
+            // Seed at s=1 or 1/2. Every added term is positive.
+            mpfr_div_ui(x.v, x.v, 2, nearest);
+            mpfr_neg(a.v, x.v, nearest);
+            mpfr_exp(a.v, a.v, nearest);
+            if (n % 2) {
+                mpfr_sqrt(b.v, x.v, nearest);
+                mpfr_erfc(out.v, b.v, nearest);
+                mpfr_mul(a.v, a.v, b.v, nearest);
+                mpfr_const_pi(b.v, nearest);
+                mpfr_sqrt(b.v, b.v, nearest);
+                mpfr_div(a.v, a.v, b.v, nearest);
+            } else {
+                mpfr_set(out.v, a.v, nearest);
+                mpfr_mul(a.v, a.v, x.v, nearest);
+            }
+            for (int k = n % 2 ? 1 : 2; k < n; k += 2) {
+                mpfr_mul_ui(a.v, a.v, 2, nearest);
+                mpfr_div_ui(a.v, a.v, k, nearest);
+                mpfr_add(out.v, out.v, a.v, nearest);
+                mpfr_mul(a.v, a.v, x.v, nearest);
+            }
+        } else {
+            // t² has the F(1,n) distribution. Reflect negative t at zero.
+            if (student) mpfr_sqr(b.v, x.v, nearest);
+            else mpfr_mul_ui(b.v, x.v, n, nearest);
+            const unsigned long denominator = student ? n : d;
+            Number sum;
+            mpfr_add_ui(sum.v, b.v, denominator, nearest);
+            mpfr_ui_div(a.v, denominator, sum.v, nearest);
+            mpfr_div(b.v, b.v, sum.v, nearest);
+            betaTail(out.v, a.v, b.v, denominator, student ? 1 : n);
+            if (student) {
+                mpfr_div_ui(out.v, out.v, 2, nearest);
+                if (mpfr_sgn(x.v) < 0) mpfr_ui_sub(out.v, 1, out.v, nearest);
+            }
+        }
+    }
+    if (mpfr_zero_p(out.v)) return {{}, Error::Underflow};
+    return out.format();
+}
