@@ -24,7 +24,7 @@ STORAGE = Context(prec=64, rounding=ROUND_HALF_EVEN)
 BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
-          "factorial", "domain", "complex", "polar", "complex_scientific")
+          "factorial", "domain", "complex", "polar", "complex_scientific", "complex_power")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -71,6 +71,13 @@ def calculate(group, rng):
     def decimal(scale=20):
         return D(sign() * integer(1, 10**18 - 1)).scaleb(integer(-scale, scale) - 17)
 
+    if group == "complex_power":
+        op = pick(("^", "root"))
+        a, b = decimal(15), decimal(15)
+        c, d = D(integer(1, 999) * sign()) / 100, D(integer(-999, 999)) / 100
+        z, w = mp.mpc(str(a), str(b)), mp.mpc(str(c), str(d))
+        result = mp.power(z, w if op == "^" else 1 / w)
+        return f"({a},{b}) ({c},{d}) {op}", (result.real, result.imag)
     if group == "complex_scientific":
         op = pick(("sqrt", "ln", "exp", "^"))
         a, b = decimal(2 if op == "exp" else 15), decimal(15)

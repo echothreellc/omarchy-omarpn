@@ -7,6 +7,27 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# Explicit complex domain and principal branches (HP 48G User's Guide 12-11–13).
+[[ $("$cli" '-8 3 root') == -2 ]]
+[[ $("$cli" '(-8,0) 3 root') == '(1,1.732050808)' ]]
+[[ $("$cli" '(-16,0) 4 root') == '(1.414213562,1.414213562)' ]]
+[[ $("$cli" '(-8,0) 1/3 ^ (-8,0) 3 root same') == 1 ]]
+[[ $("$cli" '(3,4) 0.5 ^') == '(2,1)' ]]
+[[ $("$cli" '(-4,0) 0.5 ^') == '(0,2)' ]]
+[[ $("$cli" '(-4,0) -2 root') == '(0,-0.5)' ]]
+[[ $("$cli" '(-4,-1e-400) 1/2 ^') == '(2.5e-401,-2)' ]]
+[[ $("$cli" '(-4,1e-400) 2 root') == '(2.5e-401,2)' ]]
+[[ $("$cli" '(-1,1) 2/3 ^ re') == 0 ]]
+[[ $("$cli" '(4,0) π ^') == '(77.88023365,0)' ]]
+[[ $("$cli" '(0,1) (4,0) ^') == '(1,0)' ]]
+[[ $("$cli" '(4,0) 1/2 root') == '(16,0)' ]]
+[[ $("$cli" '2 (0,1) ^') == '(0.7692389014,0.6389612763)' ]]
+[[ $("$cli" '4 (0,2) root') == '(0.7692389014,-0.6389612763)' ]]
+[[ $("$cli" '(0.6,0.8) (0,1) ^ im') == 0 ]]
+[[ $("$cli" '(1,1e-600) (0,1) ^ im') == 5e-1201 ]]
+[[ $("$cli" '(0,0) 0.5 ^') == '(0,0)' ]]
+[[ $("$cli" '(1e10000,0) 2 root') == '(1e5000,0)' ]]
+[[ $("$cli" "'f(z,w)=root(z,w)' define (-4,0) (2,0) f") == '(0,2)' ]]
 # HP 48G User's Guide 12-13. Explicit complex domain, principal branches.
 [[ $("$cli" '(-4,0) sqrt') == '(0,2)' ]]
 [[ $("$cli" '(0,0) sqrt') == '(0,0)' ]]

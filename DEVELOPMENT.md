@@ -43,7 +43,8 @@ arithmetic, extreme exponents, cancellation, chained operations, exact
 fractions, statistics, roots, powers, logs, exponentials, trigonometry,
 hyperbolic functions, factorials, domain errors, rectangular complex arithmetic,
 magnitudes, principal angles, complex directions, square roots, integer
-powers, exponentials and logarithms. Each case gets its own
+powers, exponentials, logarithms, complex powers and general roots.
+Each case gets its own
 random generator derived from the seed and one-based case number. The
 driver starts a clean calculator for each expression.
 

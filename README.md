@@ -348,22 +348,37 @@ still gives a real-domain error, while `(-1,0) sqrt` gives `(0,1)`.
 | `(3,-4) sqrt` | `(2,-1)` |
 | `(0,1) 4 ^` | `(1,0)` |
 | `(3,4) -2 ^` | `(-0.0112,-0.0384)` |
+| `(-4,0) 1/2 ^` | `(0,2)` |
+| `(-8,0) 3 root` | `(1,1.732050808)` |
+| `2 (0,1) ^` | `(0.7692389014,0.6389612763)` |
+| `4 (0,2) root` | `(0.7692389014,-0.6389612763)` |
 | `(0,0) exp` | `(1,0)` |
 | `(-1,0) ln` | `(0,π)` to stored precision |
 
 - `sqrt` returns the principal square root. Its real part is positive
   unless the result lies on the imaginary axis, where the imaginary part
   is nonnegative.
-- For `z n ^`, put the complex base on level 2 and a real integer exponent
-  on level 1. Negative exponents take the reciprocal. A zero exponent
-  gives `(1,0)`, including for a zero base. Zero to a negative power fails.
-  Fractional and complex exponents are outside this command's current scope.
+- Put the base on level 2 and the exponent or root degree on level 1.
+  A complex value in either position selects the principal complex result.
+  The other operand may be a unitless real, including an exact fraction.
+  With two real inputs, `-8 3 root` still returns `-2`.
+- For nonzero z, `z w ^` computes exp(w ln(z)) and `z w root` computes
+  exp(ln(z)/w). The degree w must be nonzero. Both use the principal
+  logarithm in radians in every angle mode. Each operation returns one
+  value. Integer powers use direct multiplication, so powers of `(0,1)`
+  stay exact.
+- A zero exponent gives `(1,0)`, including for a zero base. For a zero
+  base, positive real exponents or degrees give `(0,0)`, negative ones
+  report division by zero, and a nonzero imaginary part in the exponent
+  or degree gives an undefined result.
 - `exp` takes the imaginary component in radians. `ln` returns the natural
   logarithm of the magnitude and the principal angle in radians, even in
   DEG or GRAD. Its angle lies in (−π, π]. The logarithm of zero is undefined.
 - Both `sqrt` and `ln` have a branch cut along the negative real axis.
   On the cut they select the positive imaginary side. Just below the cut
-  the imaginary part is negative.
+  the imaginary part is negative. Noninteger powers and roots use the same
+  choice of logarithm. For example, `(-4,0) 2 root` gives `(0,2)`, while
+  `(-4,-1e-400) 2 root` gives `(2.5e-401,-2)`.
 
 Use the same operations on complex variables in quoted expressions.
 For example, `(-4,0) z sto 'sqrt(z)^2' eval` returns `(-4,0)`.

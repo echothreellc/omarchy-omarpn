@@ -161,7 +161,7 @@
   "Undo one keystroke. Swipe right for a whole entry or left to redo.": "Fortryd ét tastetryk. Stryg til højre for en hel indtastning eller til venstre for at gentage.",
   "Example": "Eksempel",
   "Unknown help topic: %1": "Ukendt hjælpeemne: %1",
-  "Take the xth root of y.": "Beregn den x-te rod af y.",
+  "A complex operand selects the principal value. The logarithm uses radians in every angle mode.": "En kompleks operand vælger hovedværdien. Logaritmen bruger radianer i alle vinkeltilstande.",
   "Take the principal square root. For negative real x, enter (x,0).": "Beregn kvadratrodens hovedværdi. Indtast (x,0) for negative reelle x.",
   "Recall register %1.": "Hent register %1.",
   "Store x in a named variable and remove x from the stack.": "Gem x i en navngiven variabel og fjern x fra stakken.",

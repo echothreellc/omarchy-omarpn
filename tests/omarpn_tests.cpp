@@ -899,6 +899,38 @@ private slots:
         }
     }
 
+    // Principal values from mpmath at 250 decimal digits. Complex inputs
+    // select this branch explicitly (HP 48G User's Guide 12-11–13).
+    void principalPowersAndRoots() {
+        for (auto mode : {"deg", "grad", "rad"}) {
+            Backend b;
+            b.configure("significant", 2);
+            b.press(mode);
+            b.press("paste", "(2,3)");
+            b.press("paste", "(4,-5)");
+            const auto before = b.save();
+            b.press("^");
+            QCOMPARE(b.press("copy").copyText,
+                     QString("(-18175.48769862527722289931000055104951828911753517812611338714564,"
+                             "-14117.56783925067617359574670843852204469512821533203632850484501)"));
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("root");
+            const auto after = b.save();
+            QCOMPARE(b.press("copy").copyText,
+                     QString("(0.9734587361983800034520621927682253301912265982675801083628561155,"
+                             "0.2509321295576377153463003109641356251818692192779764751947803754)"));
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("redo");
+            QCOMPARE(b.save(), after);
+            b.press("lastarg");
+            QCOMPARE(b.rows(true).mid(1), QStringList({"(2,3)", "(4,-5)"}));
+            b.press("lastx");
+            QCOMPARE(b.rows(true).last(), QString("(4,-5)"));
+        }
+    }
+
     void complexScientificErrors() {
         Backend b;
         b.press("paste", "(3,4)");
@@ -909,12 +941,22 @@ private slots:
             QCOMPARE(b.error(), expected);
             QCOMPARE(b.saveWithHistory(), before);
         };
-        for (auto exponent : {"0.5", "1/3", "π", "(2,0)"}) {
-            b.press("paste", exponent);
-            fails("^", "Integers required");
-            b.press("drop");
-        }
         b.press("paste", "(0,0)");
+        fails("root", "Root degree cannot be zero");
+        b.press("paste", "(0,1)");
+        fails("^", "Undefined result");
+        fails("root", "Undefined result");
+        b.press("drop");
+        b.press("paste", "-0.5");
+        fails("^", "Division by zero");
+        b.press("drop");
+        b.press("paste", "(-1,0)");
+        b.press("paste", "(0,1e100)");
+        fails("^", "Numeric underflow");
+        b.press("neg");
+        fails("^", "Numeric overflow");
+        b.press("drop");
+        b.press("drop");
         fails("ln", "Undefined result");
         b.press("paste", "-1");
         fails("^", "Division by zero");
@@ -954,7 +996,7 @@ private slots:
         const auto saved = b.save();
         QVERIFY(!b.restore(corrupt));
         QCOMPARE(b.save(), saved);
-        for (auto op : {"<", "sig+", "r->c", "root", "r2b"}) fails(op);
+        for (auto op : {"<", "sig+", "r->c", "sin", "r2b"}) fails(op);
         b.press("program", "bad << stoA (0,0) / >>");
         fails("call", "bad");
         b.press("0");

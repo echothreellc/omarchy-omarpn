@@ -509,9 +509,7 @@ Decimal::ComplexResult exactComplexResult(const mpq_class &real, const mpq_class
     return {r.value, i.value, r.error == Error::None ? i.error : r.error};
 }
 
-Decimal::ComplexResult complexPower(const QString &real, const QString &imaginary, const QString &power) {
-    const auto exponent = coefficient(power);
-    if (exponent.get_den() != 1) return {{}, {}, Error::IntegerRequired};
+Decimal::ComplexResult integerPower(const QString &real, const QString &imaginary, const mpq_class &exponent) {
     if (exponent == 0) return {"1", "0"};
     if (real == "0" && imaginary == "0") {
         if (exponent < 0) return {{}, {}, Error::DivisionByZero};
@@ -584,6 +582,74 @@ Decimal::ComplexResult complexPower(const QString &real, const QString &imaginar
     return complexResult(r, i);
 }
 
+// Form |z|² − 1 exactly near the unit circle, where even hypot(1, 1e-100)
+// rounds to one at the normal working precision.
+void logMagnitude(Number &out, const mpq_class &norm) {
+    if (norm > mpq_class(1, 2) && norm < 2) {
+        const mpq_class delta = norm - 1;
+        mpfr_set_q(out.v, delta.get_mpq_t(), nearest);
+        mpfr_log1p(out.v, out.v, nearest);
+    } else {
+        mpfr_set_q(out.v, norm.get_mpq_t(), nearest);
+        mpfr_log(out.v, out.v, nearest);
+    }
+    mpfr_div_2ui(out.v, out.v, 1, nearest);
+}
+
+Decimal::ComplexResult principalPower(const QString &real, const QString &imaginary,
+                                      mpq_class u, mpq_class v, bool root) {
+    // z root w uses the reciprocal of the degree without a stack rounding.
+    if (root) {
+        const mpq_class denominator = u*u + v*v;
+        if (denominator == 0) return {{}, {}, Error::ZeroDegree};
+        u /= denominator;
+        v /= -denominator;
+    }
+    if (v == 0 && u.get_den() == 1) return integerPower(real, imaginary, u);
+    const auto a = coefficient(real), b = coefficient(imaginary);
+    const mpq_class norm = a*a + b*b;
+    if (norm == 0) {
+        if (v != 0) return {{}, {}, Error::Undefined};
+        if (u < 0) return {{}, {}, Error::DivisionByZero};
+        return {"0", "0"};
+    }
+
+    // z^(u+iv) = exp(u log|z| − v arg z) cis(u arg z + v log|z|).
+    // Budget extra bits for angle reduction with large exponents and for
+    // tiny offsets from a branch cut or an exact multiple of a half-turn.
+    auto width = [](const mpq_class &q) {
+        return std::max(mpz_sizeinbase(q.get_num_mpz_t(), 2), mpz_sizeinbase(q.get_den_mpz_t(), 2));
+    };
+    const auto precision = 512 + width(a) + width(b) + width(u) + width(v);
+    Number x, y, logRadius, angle, pi, scale, phase, term, r, i;
+    for (auto *part : {&x, &y, &logRadius, &angle, &pi, &scale, &phase, &term, &r, &i})
+        mpfr_set_prec(part->v, precision);
+    mpfr_set_q(x.v, a.get_mpq_t(), nearest);
+    mpfr_set_q(y.v, b.get_mpq_t(), nearest);
+    logMagnitude(logRadius, norm);
+    // Measure the phase in multiples of π. atan2pi gives an exact +1 on
+    // the negative real axis, and sinpi/cospi preserve axial zeros.
+    mpfr_atan2pi(angle.v, y.v, x.v, nearest);
+    mpfr_const_pi(pi.v, nearest);
+    mpfr_mul_q(scale.v, logRadius.v, u.get_mpq_t(), nearest);
+    mpfr_mul_q(term.v, angle.v, v.get_mpq_t(), nearest);
+    mpfr_mul(term.v, term.v, pi.v, nearest);
+    mpfr_sub(scale.v, scale.v, term.v, nearest);
+    mpfr_exp(scale.v, scale.v, nearest);
+    if (mpfr_inf_p(scale.v)) return {{}, {}, Error::Overflow};
+    if (mpfr_zero_p(scale.v)) return {{}, {}, Error::Underflow};
+
+    mpfr_mul_q(phase.v, angle.v, u.get_mpq_t(), nearest);
+    mpfr_mul_q(term.v, logRadius.v, v.get_mpq_t(), nearest);
+    mpfr_div(term.v, term.v, pi.v, nearest);
+    mpfr_add(phase.v, phase.v, term.v, nearest);
+    mpfr_cospi(r.v, phase.v, nearest);
+    mpfr_sinpi(i.v, phase.v, nearest);
+    mpfr_mul(r.v, r.v, scale.v, nearest);
+    mpfr_mul(i.v, i.v, scale.v, nearest);
+    return complexResult(r, i);
+}
+
 Decimal::ComplexResult complexFunction(const QString &key, const QString &real, const QString &imaginary) {
     Number x(real), y(imaginary), r, i, temp;
     if (key == "sqrt") {
@@ -603,19 +669,8 @@ Decimal::ComplexResult complexFunction(const QString &key, const QString &real, 
         }
     } else if (key == "ln") {
         if (real == "0" && imaginary == "0") return {{}, {}, Error::Undefined};
-        // Near the unit circle, even hypot(1, 1e-100) can round to one.
-        // Form |z|² − 1 exactly before taking log1p.
         const auto a = coefficient(real), b = coefficient(imaginary);
-        const mpq_class norm = a*a + b*b;
-        if (norm > mpq_class(1, 2) && norm < 2) {
-            const mpq_class delta = norm - 1;
-            mpfr_set_q(temp.v, delta.get_mpq_t(), nearest);
-            mpfr_log1p(r.v, temp.v, nearest);
-        } else {
-            mpfr_set_q(temp.v, norm.get_mpq_t(), nearest);
-            mpfr_log(r.v, temp.v, nearest);
-        }
-        mpfr_div_2ui(r.v, r.v, 1, nearest);
+        logMagnitude(r, a*a + b*b);
         mpfr_atan2(i.v, y.v, x.v, nearest);
     } else {
         mpfr_exp(temp.v, x.v, nearest);
@@ -642,7 +697,8 @@ Decimal::ComplexResult Decimal::direction(const QString &real, const QString &im
 
 Decimal::ComplexResult Decimal::complexArithmetic(const QString &key, const QString &yr, const QString &yi,
                                                    const QString &xr, const QString &xi) {
-    if (key == "^") return complexPower(yr, yi, xr);
+    if (key == "^" || key == "root")
+        return principalPower(yr, yi, coefficient(xr), coefficient(xi), key == "root");
     if (key == "sqrt" || key == "ln" || key == "exp") return complexFunction(key, xr, xi);
     // Keep decimal products and exact fractions rational through cancellation.
     // Only the final coordinates pass through MPFR and the storage range checks.

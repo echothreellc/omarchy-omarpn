@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1–4A complete. General powers and roots are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–4B complete. Trigonometric and hyperbolic functions are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -126,11 +126,20 @@ part when the real part is zero. The imaginary part of `ln` uses the
 principal angle in radians regardless of display mode. Reject `ln` at zero.
 Use integer exponentiation directly so `(0,1) 4 ^` gives `(1,0)`.
 
-#### 4B. General powers and roots
+#### 4B. General powers and roots (complete)
 
-Evaluate GNU MPC for the remaining powers and roots. Before adding a dependency,
-compare branch behavior, precision and packaging on both Arch targets.
-Document principal values and branch cuts.
+Both commands use the [principal logarithm](../../README.md#complex-roots-powers-and-logarithms)
+when either operand is complex. The engine forms the reciprocal of a root
+degree exactly with GMP. MPFR evaluates the phase in multiples of π to keep
+axis-aligned results exact. Integer exponents retain the Phase 4A path.
+
+In a local x86_64 comparison, GNU MPC 1.4.1 selected the expected side of
+the negative real axis for a positive imaginary zero. At 512 and 1,024 bits,
+converting the decimal pair (0.6,0.8) to binary before raising it to i left
+a small nonzero imaginary part. The decimal pair lies exactly on the unit
+circle. Computing its squared magnitude as a rational before taking the
+logarithm preserves that property. This implementation keeps the existing
+GMP and MPFR dependencies on both Arch targets.
 
 #### 4C. Trigonometric and hyperbolic functions
 

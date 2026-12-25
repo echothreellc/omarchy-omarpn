@@ -161,7 +161,7 @@
   "Undo one keystroke. Swipe right for a whole entry or left to redo.": "Deshace una pulsación. Desliza a la derecha para deshacer una entrada o a la izquierda para rehacer.",
   "Example": "Ejemplo",
   "Unknown help topic: %1": "Tema de ayuda desconocido: %1",
-  "Take the xth root of y.": "Calcula la raíz de índice x de y.",
+  "A complex operand selects the principal value. The logarithm uses radians in every angle mode.": "Un operando complejo selecciona el valor principal. El logaritmo usa radianes en todos los modos angulares.",
   "Take the principal square root. For negative real x, enter (x,0).": "Calcula la raíz cuadrada principal. Para un real negativo x, introduce (x,0).",
   "Recall register %1.": "Recupera el registro %1.",
   "Store x in a named variable and remove x from the stack.": "Guarda x en una variable con nombre y quita x de la pila.",

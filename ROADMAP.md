@@ -21,7 +21,7 @@ Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 - [x] Add rectangular complex values, arithmetic, storage and recall.
 - [x] Add magnitude, argument, complex `sign` and polar display.
 - [x] Add principal complex square roots, integer powers, `exp` and `ln`.
-- [ ] Extend complex powers and roots to general exponents and degrees.
+- [x] Extend complex powers and roots to general exponents and degrees.
 - [ ] Add complex trigonometric and hyperbolic functions and their inverses.
 - [ ] Add desktop entry, inspection and a Complex menu.
 

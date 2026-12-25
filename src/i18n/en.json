@@ -161,7 +161,7 @@
   "Undo one keystroke. Swipe right for a whole entry or left to redo.": "Undo one keystroke. Swipe right for a whole entry or left to redo.",
   "Example": "Example",
   "Unknown help topic: %1": "Unknown help topic: %1",
-  "Take the xth root of y.": "Take the xth root of y.",
+  "A complex operand selects the principal value. The logarithm uses radians in every angle mode.": "A complex operand selects the principal value. The logarithm uses radians in every angle mode.",
   "Take the principal square root. For negative real x, enter (x,0).": "Take the principal square root. For negative real x, enter (x,0).",
   "Recall register %1.": "Recall register %1.",
   "Store x in a named variable and remove x from the stack.": "Store x in a named variable and remove x from the stack.",
