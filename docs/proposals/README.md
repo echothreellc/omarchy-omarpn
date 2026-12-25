@@ -9,6 +9,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | [Story problems in the CLI and TUI](LLM.md) | Use a local or hosted model to propose a calculation for isolated evaluation and review. |
 | [CLI session management](SESSION_MANAGEMENT.md) | Switch, inspect, copy, rename and delete sessions from the prompt. |
 | [Full-screen terminal calculator](TUI.md) | Omarchy terminal layouts, keyboard navigation, stack inspection, program editing and shared CLI sessions. |
+| [Shell completion](SHELL_COMPLETION.md) | Complete CLI and TUI invocations in Bash, Zsh and Fish. |
 | [Value type review](VALUE_TYPES.md) | Shared value kinds, session compatibility and future numeric types. |
 | [Complex numbers](COMPLEX_NUMBERS.md) | Rectangular arithmetic, polar display, scientific functions and desktop entry. |
 | [Game ideas](GAMES.md) | RPN game ideas, including vector and matrix puzzles, simulations, shared controls and HP 48 checks. |

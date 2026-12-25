@@ -1,3 +1,4 @@
+#include "shellcompletion.h"
 #include "backend.h"
 #include "terminal.h"
 #include "terminalinput.h"
@@ -264,6 +265,8 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
 }
 
 int main(int argc, char **argv) {
+    if (argc > 1 && QByteArrayView(argv[1]).startsWith("--complete-v"))
+        return Terminal::shellCompletion(Terminal::ShellClient::Cli, argc, argv);
     QCoreApplication app(argc, argv);
     Backend engine;
     QTextStream input(stdin), output(stdout), errors(stderr);

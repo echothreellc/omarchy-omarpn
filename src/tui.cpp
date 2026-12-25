@@ -1,3 +1,4 @@
+#include "shellcompletion.h"
 #include "terminal.h"
 #include "translator.h"
 #include "tuiworkspace.h"
@@ -117,6 +118,8 @@ int run(Options options, Translator &translator, QString &failure) {
 }
 
 int main(int argc, char **argv) {
+    if (argc > 1 && QByteArrayView(argv[1]).startsWith("--complete-v"))
+        return Terminal::shellCompletion(Terminal::ShellClient::Tui, argc, argv);
     QCoreApplication app(argc, argv);
     std::setlocale(LC_CTYPE, "");
     Translator translator;
