@@ -276,6 +276,7 @@ void Panel::updatePreview(const Backend &engine) {
     preview.clear();
     if (matches.isEmpty()) return;
     const auto &item = current();
+    if (item.action == "edit") { preview = item.label; return; }
     if (item.action == "preference") { preview = item.payload; return; }
     if (item.action == "open" || item.action == "info") {
         preview = item.action == "info" ? item.payload : item.label;
@@ -326,6 +327,26 @@ void Panel::updatePreview(const Backend &engine) {
         const auto rows = copy.rows();
         preview = "Y  " + rows.at(rows.size() - 2) + "   X  " + rows.last();
     } else if (copy.hasX()) preview = "X  " + copy.rows().last();
+}
+
+void Workspace::openPanel(const QString &name) {
+    auto &p = view.panel;
+    if (name != "Alt+H") {
+        p.open(name, engine, config);
+        return;
+    }
+    p = {};
+    p.id = name;
+    p.searchable = true;
+    const auto &history = commands.sessions.history();
+    p.title = QObject::tr("History") + QString(" [%1]").arg(history.lines.size());
+    p.status = QObject::tr("Enter  Review");
+    for (int i = history.lines.size() - 1; i >= 0; --i) {
+        const auto text = QString::fromUtf8(history.lines.at(i));
+        p.choices.append({QString::number(history.first + i), text, "edit", text});
+    }
+    p.filterChoices();
+    p.updatePreview(engine);
 }
 
 void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
@@ -385,6 +406,13 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     }
     if (p.matches.isEmpty() || p.invalid) return;
     auto item = p.current();
+    if (item.action == "edit") {
+        draft.replace(0, draft.text.size(), item.payload.toStdWString());
+        historyIndex = -1;
+        view.review = true;
+        p = {};
+        return;
+    }
     if (item.action == "info") return;
     if (item.action == "open") {
         p = {};

@@ -15,6 +15,7 @@ public:
 
 private:
     void panelInput(Event event, Screen &screen, QTextStream &output, QString &messages);
+    void openPanel(const QString &name);
     void help();
     Binding browse(Event event, int height);
     void search(Event event);

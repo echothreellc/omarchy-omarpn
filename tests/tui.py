@@ -237,6 +237,19 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"[99]")
         t.send(b"\x04")
 
+    # Phase 5E
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\r2 *\rdraft\033hQrT\x0c")
+        t.expect(b"History [2]")
+        t.expect(b"49 sqrt")
+        t.send(b"\033")
+        t.expect(b"draft")
+        t.send(b"\x0fhistory\rqrt\r\x0c")
+        t.expect(b"49 sqrt")
+        t.expect(b"Submit")
+        t.send(b"\x15\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")
@@ -1012,7 +1025,9 @@ else:
         t.expect(b"Fraction")
         t.expect(b"Unit  m")
         t.expect(b"1/3_m")
-        t.send(b"\033hex #FFh 4 stws\r" + f11 + b" \x0c")
+        t.send(b"\033\x0c")
+        t.expect(b"Stack")
+        t.send(b"hex #FFh 4 stws\r" + f11 + b" \x0c")
         t.expect(b"Word  HEX  4 bit")
         t.expect(b"Stored")
         t.expect(b"#FF")

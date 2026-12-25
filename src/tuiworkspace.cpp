@@ -502,7 +502,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         const auto item = browse(event, pageSize);
         switch (item.action) {
         case Action::Native: screen.nativeSelection(); return true;
-        case Action::Panel: view.panel.open(item.key, engine, config); return true;
+        case Action::Panel: openPanel(item.key); return true;
         case Action::Inspect: view.inspector.emplace(); return true;
         case Action::Shortcuts: view.menu.open(Page::Shortcuts, !view.report.isEmpty()); return true;
         case Action::Redraw: screen.repaint(); return true;
@@ -542,7 +542,8 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         return true;
     }
     if (key == Key::Panel) {
-        view.panel.open(event.character == 'M' ? "Alt+M" : "F" + QString::number(event.character), engine, config);
+        openPanel(event.character >= 'A' ? "Alt+" + QString::fromWCharArray(&event.character, 1)
+                                         : "F" + QString::number(event.character));
         return true;
     }
     if (key == Key::Inspect) { view.inspector.emplace(); return true; }
