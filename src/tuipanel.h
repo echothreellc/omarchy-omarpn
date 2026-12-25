@@ -14,6 +14,9 @@ struct Panel {
     int selected = 0, tab = 0;
     bool searchable = false, invalid = false;
 
+    QList<QStringList> observations;
+    int column = 0;
+    void statistics(const Backend &engine);
     void memory(const Backend &engine);
     void open(const QString &name, const Backend &engine);
     void filterChoices();

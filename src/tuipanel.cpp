@@ -70,8 +70,60 @@ void Panel::open(const QString &name, const Backend &engine) {
         for (const auto &symbol : Decimal::unitSymbols())
             choices.append({symbol, labels.value(symbol, title), "unit:" + symbol});
     }
+    if (id == "F8") {
+        title = QObject::tr("Statistics");
+        bool vector = false;
+        engine.readArray(observations, vector, true);
+        statistics(engine);
+    }
     filterChoices();
     updatePreview(engine);
+}
+
+static QString datasetStatus(const Backend &engine) {
+    const auto d = engine.display(true);
+    return QString("ΣDAT %1×%2  X=%3 Y=%4  %5")
+        .arg(d.value("observations").toInt()).arg(d.value("statColumns").toInt())
+        .arg(d.value("xColumn").toInt()).arg(d.value("yColumn").toInt())
+        .arg(d.value("fitModel").toString());
+}
+
+void Panel::statistics(const Backend &engine) {
+    choices.clear();
+    status = datasetStatus(engine);
+    searchable = !tab;
+    title = QObject::tr("Statistics") + "  ·  Tab " + (tab ? "↩" : "ΣDAT");
+    if (tab) {
+        if (observations.isEmpty()) {
+            status = QObject::tr("No observations");
+            return;
+        }
+        title += QString("   ← %1 →").arg(column + 1);
+        for (const auto &row : observations)
+            choices.append(Choice{QString::number(choices.size() + 1), row.mid(column).join("    "), {}});
+        return;
+    }
+    const QMap<QString, QString> labels{
+        {"mean", QObject::tr("Mean")}, {"median", QObject::tr("Median")},
+        {"minsig", QObject::tr("Minimum")}, {"maxsig", QObject::tr("Maximum")},
+        {"stosig", QObject::tr("Replace the dataset with the matrix in x.")},
+        {"sig+", QObject::tr("Add x")}, {"sig-", QObject::tr("Remove the latest observation and push it onto the stack.")},
+        {"lr", "Y = b   X = m"}, {"xcol", "← X →"}, {"ycol", "← Y →"}
+    };
+    for (const auto &key : QString("mean median tot minsig maxsig sdev psdev var pvar nsig "
+            "corr cov lr predx predy xcol ycol colsig linfit logfit expfit pwrfit bestfit "
+            "sig+ sig- rclsig stosig clsig utpn utpt utpc utpf").split(' ')) {
+        auto label = labels.value(key);
+        if (label.isEmpty()) label = key.startsWith("utp") ? commandHelp(key).usage : topicSummary(engine, key);
+        if (key == "xcol" || key == "ycol") {
+            const auto n = engine.display(true).value(key == "xcol" ? "xColumn" : "yColumn").toString();
+            choices.append({key, label, key, n});
+        } else {
+            const auto confirm = key == "clsig" ? QObject::tr("Delete %1? [y/N]").arg("ΣDAT") :
+                                 key == "stosig" ? QObject::tr("Replace %1? [y/N]").arg("ΣDAT") : QString();
+            choices.append({key, label, key, {}, confirm});
+        }
+    }
 }
 
 void Panel::memory(const Backend &engine) {
@@ -118,7 +170,22 @@ void Panel::filterChoices() {
 void Panel::navigate(const Event &event, int height, const Backend &engine) {
     const auto key = event.key;
     const int last = qMax(0, int(matches.size()) - 1);
-    if (key == Key::Tab && id == "Alt+M") {
+    if (key == Key::Tab && id == "F8") {
+        tab = !tab;
+        filter.clear();
+        statistics(engine);
+        filterChoices();
+    } else if (id == "F8" && (key == Key::Left || key == Key::Right) && !matches.isEmpty()) {
+        const int delta = key == Key::Left ? -1 : 1;
+        const int count = observations.isEmpty() ? Backend::arrayLimit : observations.first().size();
+        if (tab) {
+            column = qBound(0, column + delta, count - 1);
+            statistics(engine);
+            matches = choices;
+        } else if (current().action == "xcol" || current().action == "ycol") {
+            matches[selected].payload = QString::number(qBound(1, current().payload.toInt() + delta, count));
+        }
+    } else if (key == Key::Tab && id == "Alt+M") {
         tab = (tab + 1) % 3;
         memory(engine);
         filterChoices();
@@ -151,6 +218,10 @@ void Panel::updatePreview(const Backend &engine) {
     preview.clear();
     if (matches.isEmpty()) return;
     const auto &item = current();
+    if (id == "F8" && tab) {
+        preview = QString("[%1,%2]  ").arg(selected + 1).arg(column + 1) + observations[selected][column];
+        return;
+    }
     if (item.action.isEmpty()) return;
     if (item.action == "components") {
         preview = "(a,b)";
@@ -182,7 +253,10 @@ void Panel::updatePreview(const Backend &engine) {
     else if (item.action == "polar" || item.action == "rect") {
         preview = copy.display().value("complexMode").toString();
         if (copy.hasX()) preview += "   X  " + copy.rows().last();
-    } else if (item.action == "c→r") {
+    } else if (id == "F8" && (Backend::fitModels.contains(item.action) ||
+               QStringList{"xcol", "ycol", "colsig", "sig+", "stosig", "clsig", "bestfit"}.contains(item.action))) {
+        preview = datasetStatus(copy);
+    } else if (item.action == "c→r" || item.action == "lr") {
         const auto rows = copy.rows();
         preview = "Y  " + rows.at(rows.size() - 2) + "   X  " + rows.last();
     } else if (copy.hasX()) preview = "X  " + copy.rows().last();

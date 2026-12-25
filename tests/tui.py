@@ -165,6 +165,26 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"65_mph")
         t.send(b"\x04")
 
+    # Phase 4F
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"[[1 65][2 70][3 75][4 85][5 90]] stosig\r\033[19~\x0c")
+        t.expect(b"X=1 Y=2")
+        t.expect(b"[3 77]")
+        t.send(b"\t\033OC\033OB\x0c")
+        t.expect(b"[2,2]  70")
+        t.send(b"\tlR\x0c")
+        t.expect(b"Y  57.5   X  6.5")
+        t.send(b"\r\x0c")
+        t.expect(b"Stack")
+        t.expect(b"57.5")
+        t.expect(b"6.5")
+        t.send(b"undo\r6\r\033[19~predy\x0c")
+        t.expect(b"96.5")
+        t.send(b"\033")
+        t.expect(b"Stack")
+        t.send(b"\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

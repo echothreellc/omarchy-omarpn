@@ -209,6 +209,7 @@ Event Screen::next(int timeout) {
         case KEY_F(4): return {Key::Panel, 4};
         case KEY_F(6): return {Key::Panel, 6};
         case KEY_F(5): return {Key::Panel, 5};
+        case KEY_F(8): return {Key::Panel, 8};
         case KEY_F(11): return {Key::Inspect};
         case KEY_F(1): return {Key::Help};
         case KEY_UP: return {Key::Up};
