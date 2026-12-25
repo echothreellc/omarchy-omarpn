@@ -217,6 +217,8 @@ Event Screen::next(int timeout) {
         case KEY_F(4): return {Key::Panel, 4};
         case KEY_F(5): return {Key::Panel, 5};
         case KEY_F(6): return {Key::Panel, 6};
+        case KEY_BTAB: return {Key::BackTab};
+        case KEY_F(7): return {Key::Panel, 7};
         case KEY_F(8): return {Key::Panel, 8};
         case KEY_F(11): return {Key::Inspect};
         case KEY_F(12): return {Key::Panel, 12};
@@ -860,6 +862,28 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         curs_set(0);
         resizeNotice(printable(view.source ? QString() : draft.text.empty() ?
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
+        return finish();
+    }
+    if (view.grid) {
+        auto &g = *view.grid;
+        QStringList values;
+        for (const auto &line : std::as_const(g.values)) values += line;
+        drawGrid(values, g.width(), g, 0, LINES - 6,
+                 g.title + QString("  ·  %1 × %2").arg(g.height()).arg(g.width()));
+        put(LINES - 5, 2, printable(g.error), COLS - 4, COLOR_PAIR(4));
+        frame(LINES - 4, 0, LINES - 2, COLS, QString());
+        const auto marker = QString("[%1,%2]").arg(g.row + 1).arg(g.column + 1).toStdWString();
+        curs_set(bool(g.editor));
+        if (g.editor) {
+            drawHints({"Enter  " + QObject::tr("Apply"), "Esc  " + QObject::tr("Cancel"),
+                       "Ctrl+O  " + QObject::tr("Save")});
+            inputLine(LINES - 3, *g.editor, marker);
+        } else {
+            put(LINES - 3, 2, marker, 12, COLOR_PAIR(3));
+            put(LINES - 3, 3 + cells(marker), printable(g.cell()), COLS - 5 - cells(marker));
+            drawHints({"Enter  " + QObject::tr("Edit"), "Ctrl+O  " + QObject::tr("Save"),
+                       "Esc  " + QObject::tr("Cancel")});
+        }
         return finish();
     }
     if (view.source) {

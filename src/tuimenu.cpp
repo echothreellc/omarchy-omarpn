@@ -29,6 +29,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::Panel, "F4", QObject::tr("Angle"), prompt},
         {Action::Panel, "F5", QObject::tr("Units"), prompt},
         {Action::Panel, "F6", QObject::tr("Complex"), prompt},
+        {Action::Panel, "F7", QObject::tr("Matrix"), prompt},
         {Action::Panel, "F8", QObject::tr("Statistics"), prompt},
         {Action::Inspect, "F11", QObject::tr("Stack Inspector"), prompt},
         {Action::Panel, "F12", QObject::tr("Settings"), prompt},

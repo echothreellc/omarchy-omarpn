@@ -363,6 +363,57 @@ void Workspace::acceptCompletion() {
     view.candidates.clear();
 }
 
+void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    auto &g = *view.grid;
+    const auto key = event.key;
+    g.error.clear();
+    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) {
+        if (g.editor) g.editor.reset();
+        else view.grid.reset();
+        return;
+    }
+    if (g.editor) {
+        if (key != Key::Enter && key != Key::Tab && key != Key::BackTab && key != Key::Actions) {
+            if (key != Key::Newline && key != Key::Paste) g.editor->edit(event);
+            return;
+        }
+        if (!g.store(QString::fromStdWString(g.editor->text))) {
+            g.error = QObject::tr("Invalid cell (%1, %2)").arg(g.row + 1).arg(g.column + 1);
+            return;
+        }
+        g.editor.reset();
+        if (key == Key::Enter) return;
+    }
+    switch (key) {
+    case Key::Enter: g.editor.emplace().set(g.cell()); break;
+    case Key::Text: g.editor.emplace().edit(event); break;
+    case Key::Left: g.move(0, -1); break;
+    case Key::Right: g.move(0, 1); break;
+    case Key::Up: g.move(-1, 0); break;
+    case Key::Down: g.move(1, 0); break;
+    case Key::PageUp: g.move(-screen.panelHeight(), 0); break;
+    case Key::PageDown: g.move(screen.panelHeight(), 0); break;
+    case Key::Tab: g.advance(1); break;
+    case Key::BackTab: g.advance(-1); break;
+    case Key::Actions:
+        engine.press(g.destination, g.literal());
+        if (!engine.error().isEmpty()) {
+            g.error = engine.error();
+            return;
+        }
+        view.grid.reset();
+        engine.resetProgramDisplay();
+        refresh();
+        output.seek(0);
+        messages.clear();
+        commands.sessions.persist();
+        output.flush();
+        view.message = messages.simplified();
+        break;
+    default: break;
+    }
+}
+
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
     const bool filtering = view.palette && (view.palette == View::Files || view.palette == View::HelpTopics ||
                                             event.key != Key::Text || event.character != L' ');
@@ -379,6 +430,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         else if (key == Key::Down || key == Key::PageDown)
             offset += key == Key::Down ? 1 : pageSize;
     };
+    if (view.grid) {
+        gridInput(event, screen, output, messages);
+        return true;
+    }
     if (view.source) {
         sourceInput(event, screen, output, messages);
         return true;

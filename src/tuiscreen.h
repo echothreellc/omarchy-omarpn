@@ -51,7 +51,13 @@ struct SourceView {
     void load(const QString &key, const QString &source);
 };
 
+struct GridView : Terminal::ArrayGrid {
+    QString title, error, destination = "paste";
+    std::optional<Draft> editor;
+};
+
 struct View {
+    std::optional<GridView> grid;
     std::optional<SourceView> source;
     std::optional<Inspector> inspector;
     std::optional<Search> search;

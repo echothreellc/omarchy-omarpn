@@ -531,6 +531,23 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Step")
         t.process.send_signal(signal.SIGHUP)
     assert [file.read_bytes() for file in files] == checkpoint
+    # Phase 8B Matrix Writer
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"[[1/3 2][3 4]]\r\033[18~edit\r\x0c")
+        t.expect(b"[1,1]")
+        t.expect(b"1/3")
+        t.send(b"\t\033[Z\x0c")
+        t.expect(b"[1,1]")
+        t.send(b"\t17\x0f\033[18~edit\r\t\x0c")
+        t.expect(b"[1,2]")
+        t.expect(b"17")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"undo\r\033[18~edit\r\t\x0c")
+        t.expect(b"[1,2]")
+        t.expect(b"2")
+        t.send(b"\033\x04")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

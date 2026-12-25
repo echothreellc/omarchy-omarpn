@@ -80,6 +80,17 @@ void Panel::open(const QString &name, const Backend &engine, const Terminal::Con
         for (const auto &symbol : Decimal::unitSymbols())
             choices.append({symbol, labels.value(symbol, title), "unit:" + symbol});
     }
+    if (id == "F7") {
+        title = QObject::tr("Matrix");
+        searchable = true;
+        choices = {{"matrix", QObject::tr("New matrix"), "grid"},
+                   {"vector", QObject::tr("New vector"), "grid"}};
+        QList<QStringList> rows;
+        bool vector;
+        if (engine.readArray(rows, vector)) choices.prepend({"edit", QObject::tr("Edit x"), "grid"});
+        for (const auto &key : QString("trn det inv trace rank rref cond idn size dot cross lu qr lq svd svl").split(' '))
+            choices.append({key, commandHelp(key).usage, key});
+    }
     if (id == "F8") {
         title = QObject::tr("Statistics");
         bool vector = false;
@@ -94,7 +105,8 @@ void Panel::open(const QString &name, const Backend &engine, const Terminal::Con
                  d.value("wordSize").toString() + " bit   " + d.value("complexMode").toString();
         choices = {{"F1", QObject::tr("OmaRPN introduction"), "open"}, {"F3", QObject::tr("Base"), "open"},
                    {"F4", QObject::tr("Angle"), "open"}, {"F5", QObject::tr("Units"), "open"},
-                   {"F6", QObject::tr("Complex"), "open"}, {"F8", QObject::tr("Statistics"), "open"},
+                   {"F6", QObject::tr("Complex"), "open"}, {"F7", QObject::tr("Matrix"), "open"},
+                   {"F8", QObject::tr("Statistics"), "open"},
                    {"F11", QObject::tr("Stack Inspector"), "open"}, {"Alt+M", QObject::tr("Memory"), "open"}};
         Backend startup;
         startup.startSession(config.defaults);
@@ -289,7 +301,7 @@ void Panel::updatePreview(const Backend &engine) {
         preview = engine.inspectResult(item.key.toULongLong()).value("literal").toString();
         return;
     }
-    if (item.action == "edit") { preview = item.label; return; }
+    if (item.action == "grid" || item.action == "edit") { preview = item.label; return; }
     if (item.action == "source" || item.action == "preference") { preview = item.payload; return; }
     if (item.action == "open" || item.action == "info") {
         preview = item.action == "info" ? item.payload : item.label;
@@ -621,6 +633,21 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     }
     if (p.matches.isEmpty() || p.invalid) return;
     auto item = p.current();
+    if (item.action == "grid") {
+        auto &grid = view.grid.emplace();
+        grid.title = item.label;
+        grid.vector = item.key == "vector";
+        if (item.key == "edit") {
+            if (!engine.readArray(grid.values, grid.vector)) {
+                view.grid.reset();
+                p.preview = QObject::tr("Invalid array");
+                return;
+            }
+            grid.destination = "replaceArray";
+        }
+        p = {};
+        return;
+    }
     if (item.action == "source") {
         view.source.emplace().load(item.key, item.payload);
         view.source->session = commands.sessions.name();
