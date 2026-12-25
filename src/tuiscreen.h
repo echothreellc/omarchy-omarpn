@@ -26,12 +26,12 @@ public:
     Screen &operator=(const Screen &) = delete;
     ~Screen();
 
-    bool open(bool color);
+    bool open(bool color, bool highlight);
     Event next(int timeout = 75);
     bool program(const Backend::ProgramDisplay &lcd, const QString &prompt,
                  const Draft *answer, bool overwrite);
     bool small() const;
-    bool draw(View &view, const Draft &draft);
+    bool draw(View &view, const Draft &draft, const Backend &engine);
     int pageSize() const;
     int draftWidth() const;
     void repaint();
@@ -40,6 +40,7 @@ public:
 
 private:
     screen *terminal = nullptr;
+    bool highlightInput = false;
     bool pasteSupported = false;
     bool pasting = false;
     std::wstring pasted;

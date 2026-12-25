@@ -47,7 +47,7 @@ int run(Options options, Translator &translator, QString &failure) {
     QTextStream output(&messages);
     if (!options.noConfig) config.load(output);
     Tui::Screen screen;
-    if (!screen.open(config.colorsEnabled(options.noColor))) return 1;
+    if (!screen.open(config.colorsEnabled(options.noColor), config.highlight)) return 1;
 
     Backend engine;
     if (!options.noConfig) config.apply(engine, options.name, options.fresh);
@@ -84,7 +84,7 @@ int run(Options options, Translator &translator, QString &failure) {
     });
     while (true) {
         QCoreApplication::processEvents();
-        if (redraw && !screen.draw(app.view, app.draft)) return 1;
+        if (redraw && !screen.draw(app.view, app.draft, engine)) return 1;
         auto event = program.next();
         if (event.key == Tui::Key::Interrupt) event.key = Tui::Key::Cancel;
         using Tui::Key;

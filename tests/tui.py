@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
             t.expect(b"\033[?1049l")
 
     history = state / "sessions/work/history"
-    with launch("--session", "work") as t:
+    with launch("--session", "work", "--no-color") as t:
         t.expect(b"OmaRPN")
         with launch("--session", "work", status=1) as locked:
             locked.expect(b"--fresh")
@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.process.send_signal(signal.SIGTERM)
         t.expect(b"\033[?1049l")
     assert history.read_bytes() == b"1200 34 +\n"
-    with launch("--session", "work") as t:
+    with launch("--session", "work", "--no-color") as t:
         t.expect(b"1234")
         t.send(b"\x04")
 
@@ -148,7 +148,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"work")
         t.expect(b"1234")
         t.send(b"\x04")
-    with launch("--no-config", "--fresh") as t:
+    with launch("--no-config", "--fresh", "--no-color") as t:
         t.expect(b"Empty stack")
         # Move within the draft using the application-mode left arrow.
         t.send(b"23 4 +\033OD\033OD\033OD\033OD5\r")
@@ -226,7 +226,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
 
     examples = Path(__file__).resolve().parents[1] / "docs/examples"
     game = b":run " + os.fsencode(examples / "echohunt.rpn")
-    with launch("--session", "games", "--no-config") as t:
+    with launch("--session", "games", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
         t.send(game + b"\r")
         t.expect(b"ECHO HUNT")
@@ -302,7 +302,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect("3 4 +  →  7".encode())
         t.send(b"\x04")
 
-    with launch("--session", "help", "--no-config") as t:
+    with launch("--session", "help", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
         t.send(b"49 sqrt\033OP")
         t.expect(b"principal square root")
@@ -416,6 +416,26 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"1 " * 19 + b"\033OA9\rquit\r")
     lines = (state / "sessions/multiline/history").read_bytes().splitlines()
     assert lines == [b"42", b"73 2 +", b"4 5 *", b"1 91 " + b"1 " * 16 + b"1"], lines
+
+    sample = '"😀" drop 3_m 4_badunit'.encode()
+    for name, config, args in [("color", "highlight = on", []),
+                               ("plain", "highlight = off", []),
+                               ("mono", "highlight = on", ["--no-color"])]:
+        (state / "config").write_text(config + "\n")
+        with launch("--session", name, "--no-startup", *args) as t:
+            t.expect(b"OmaRPN")
+            t.send(b"\033[200~" + sample + b"\033[201~\x0c")
+            t.expect(b"OmaRPN")
+            frame = t.expect(b"_badunit")
+            if name == "color":
+                for role in (33, 36, 32, 35, 31):
+                    assert f"\033[{role}m".encode() in frame, frame
+            else:
+                assert b"\033[35m" not in frame and b"\033[31m" not in frame
+            t.send(b"\r\x0c")
+            t.expect(b"Completed:")
+            t.send(b"quit\r")
+        assert (state / f"sessions/{name}/history").read_bytes() == sample + b"\n"
 
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)

@@ -100,7 +100,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
 - [ ] **TUI phase 2.** [Command editor](docs/proposals/TUI.md#phase-2-milestones)
   - [x] 2A. Draft editing, selection and independent undo/redo
   - [x] 2B. Multiline editing, wrapping and bracketed paste
-  - [ ] 2C. Semantic syntax highlighting
+  - [x] 2C. Semantic syntax highlighting
   - [ ] 2D. Contextual Tab completion
   - [ ] 2E. Reverse history search
   - [ ] 2F. External editor and end-to-end verification

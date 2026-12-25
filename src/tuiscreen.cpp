@@ -1,4 +1,5 @@
 #include "tuiscreen.h"
+#include "terminalinput.h"
 #include <QObject>
 #include <csignal>
 #include <cwchar>
@@ -54,7 +55,7 @@ void Screen::pasteMode(bool enabled) {
     fflush(stdout);
 }
 
-bool Screen::open(bool color) {
+bool Screen::open(bool color, bool highlight) {
     // Install before newterm so ncurses leaves our signal handlers in place.
     struct sigaction action{};
     action.sa_handler = notify;
@@ -73,6 +74,9 @@ bool Screen::open(bool color) {
         init_pair(2, COLOR_GREEN, -1);
         init_pair(3, COLOR_CYAN, -1);
         init_pair(4, COLOR_RED, -1);
+        init_pair(5, COLOR_YELLOW, -1);
+        init_pair(6, COLOR_MAGENTA, -1);
+        highlightInput = highlight;
     }
     // Reserve Alt shortcuts without interpreting their Escape prefix as a
     // request to discard the draft. Do not override terminfo function keys.
@@ -428,7 +432,33 @@ static void menuPanel(Menu &menu, int height) {
     }
 }
 
-bool Screen::draw(View &view, const Draft &draft) {
+static int tokenStyle(Terminal::Role role) {
+    switch (role) {
+    case Terminal::Role::Command: return COLOR_PAIR(3);
+    case Terminal::Role::Number: return COLOR_PAIR(2);
+    case Terminal::Role::Name: return COLOR_PAIR(5);
+    case Terminal::Role::Unit: return COLOR_PAIR(6);
+    case Terminal::Role::Invalid: return COLOR_PAIR(4);
+    }
+    return A_NORMAL;
+}
+
+static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
+    const auto spans = Terminal::classify(engine, QString::fromStdWString(draft.text));
+    std::vector<int> styles(draft.text.size(), A_NORMAL);
+    // QString indexes UTF-16 units. The draft indexes Unicode characters,
+    // and only the final drawing step counts terminal cells.
+    qsizetype span = 0, offset = 0;
+    for (size_t i = 0; i < draft.text.size(); ++i) {
+        while (span < spans.size() && offset >= spans[span].start + spans[span].length) ++span;
+        if (span == spans.size()) break;
+        if (offset >= spans[span].start) styles[i] = tokenStyle(spans[span].role);
+        offset += draft.text[i] > 0xffff ? 2 : 1;
+    }
+    return styles;
+}
+
+bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (pasting) return true;
     erase();
     const auto edit = printable(draft.text.empty() ?
@@ -483,6 +513,7 @@ bool Screen::draw(View &view, const Draft &draft) {
     if (view.report.isEmpty()) {
         if (layout.rows.back().line > 1 && view.message.isEmpty())
             right(top - 1, 1, width, QObject::tr("Line %1").arg(layout.rows[layout.current].line));
+        const auto styles = highlightInput ? draftStyles(draft, engine) : std::vector<int>{};
         const int first = qMax(0, layout.current - height + 1);
         for (int i = 0; i < height; ++i) {
             const auto &row = layout.rows[first + i];
@@ -490,8 +521,9 @@ bool Screen::draw(View &view, const Draft &draft) {
             int x = 3;
             for (size_t j = row.begin; j < row.end; ++j) {
                 const int n = wcwidth(draft.text[j]);
-                put(top + i, x, draft.text.substr(j, 1), n,
-                    j >= draft.first() && j < draft.last() ? A_REVERSE : A_NORMAL);
+                int style = styles.empty() ? A_NORMAL : styles[j];
+                if (j >= draft.first() && j < draft.last()) style |= A_REVERSE;
+                put(top + i, x, draft.text.substr(j, 1), n, style);
                 x += n;
             }
         }

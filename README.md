@@ -48,6 +48,8 @@ Ctrl+W cuts a word, Ctrl+U and Ctrl+K cut to the start or end of the line,
 and Ctrl+Y pastes the last cut. Ctrl+_ undoes an edit. Ctrl+O offers
 **Undo edit** and **Redo edit** separately from calculator undo and redo.
 Esc releases a selection or offers to discard the draft. Ctrl+L repaints.
+The prompt uses the CLI token colors. Set `highlight = off` in the CLI config
+to disable syntax colors alone, or use `--no-color` for monochrome output.
 
 Use Shift+Enter to insert a newline. If your terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
