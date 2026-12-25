@@ -28,10 +28,23 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" '10 4 / lastarg -') == 6 ]]
 [[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
 [[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
-for name in result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in IF THEN ELSE END result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
+[[ $("$cli" '<< -> a b << IF a b > THEN a ELSE b END >> >> larger sto 9 3 larger') == 9 ]]
+[[ $("$cli" '<< IF 0 THEN 1 0 / ELSE 4 END >> choose sto choose') == 4 ]]
+[[ $("$cli" '1/2 0.5 ==') == 1 ]]
+[[ $("$cli" '0.3333333333333333333333333333333333333333333333333333333333333333 1/3 <') == 1 ]]
+[[ $("$cli" '1_m 2_m !=') == 1 ]]
+[[ $("$cli" '1 1 ≠') == 0 ]]
+[[ $("$cli" '3 3 ≤') == 1 ]]
+[[ $("$cli" '3 4 ≥') == 0 ]]
+[[ $("$cli" '4 3 <=') == 0 ]]
+[[ $("$cli" '4 4 >=') == 1 ]]
+[[ $("$cli" help THEN) == *'IF'*'ELSE'* ]]
+if "$cli" '3_m 4_s <' 2>/dev/null; then exit 1; fi
+if "$cli" '#1 1 ==' 2>/dev/null; then exit 1; fi
 [[ $("$cli" "<< 3 ^ >> 'cube' sto 3 cube 4 square +") == 43 ]]
 [[ $("$cli" "<< -> a b << a square b square + sqrt >> >> 'hypot' sto 3 4 hypot") == 5 ]]
 [[ $("$cli" '<< -> a b << a b - >> >> diff sto 10 4 diff') == 6 ]]

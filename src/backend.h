@@ -21,7 +21,7 @@ public:
     void configure(const QString &name, const QVariant &value);
     QStringList rows(bool full = false) const;
     QStringList memory(bool full = false) const;
-    static const QStringList statisticsKeys, operations, variableActions, reports;
+    static const QStringList statisticsKeys, operations, variableActions, reports, conditionals, comparisons;
     static QString variableName(QString token);
     QString program(const QString &name) const;
     // Read one instruction, advancing i over any additional tokens it consumes.

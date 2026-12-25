@@ -33,6 +33,7 @@ Fraction parseFraction(const QString &text);
 Fraction approximate(const QString &decimal, bool timesPi);
 Fraction fractionOperation(const QString &key, const QString &x, const QString &y);
 
+bool compare(const QString &key, const QString &y, const QString &x);
 Result statistic(const QString &key, const QStringList &values);
 Result parse(const QString &text, int base = 10, bool integer = false);
 // Returns an empty string for values that require decimal notation.

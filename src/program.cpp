@@ -2,6 +2,8 @@
 #include <QRegularExpression>
 #include <QSet>
 
+const QStringList Backend::conditionals{"IF", "THEN", "ELSE", "END"};
+const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
@@ -10,7 +12,7 @@ const QStringList Backend::operations = QString(
     "stoA stoB stoC stoD stoE stoF A B C D E F "
     "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
-).split(' ');
+).split(' ') + comparisons;
 
 const QStringList Backend::reports{"stack", "regs", "status", "vars"};
 const QStringList Backend::variableActions{"sto", "rcl", "purg"};
@@ -19,7 +21,7 @@ QString Backend::variableName(QString token) {
     if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
         token = token.sliced(1, token.size() - 2);
     static const QStringList reserved{"help", "history", "results", "quit", "e"};
-    if (operations.contains(token) || Backend::statisticsKeys.contains(token) ||
+    if (conditionals.contains(token) || operations.contains(token) || Backend::statisticsKeys.contains(token) ||
         variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
         return {};
     return token;
@@ -64,7 +66,8 @@ bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
     const auto words = source.split(' ');
     if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
-    int scopes = 0;
+    enum class Block { Local, Test, TrueBranch, FalseBranch };
+    QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
         if (word == "->") {
@@ -74,16 +77,28 @@ bool Backend::validProgram(const QString &source) {
                 if (!validName(name) || variableName(name).isEmpty() || names.contains(name)) return false;
                 names.insert(name);
             }
-            ++scopes;
+            blocks.append(Block::Local);
             if (names.isEmpty() || names.size() > 100 || i >= words.size() - 2 ||
-                words[i + 1] == ">>" || scopes > 32) return false;
+                words[i + 1] == ">>" || blocks.size() > 32) return false;
         } else if (word == ">>") {
-            if (--scopes < 0) return false;
+            if (blocks.isEmpty() || blocks.takeLast() != Block::Local) return false;
+        } else if (word == "IF") {
+            blocks.append(Block::Test);
+            if (blocks.size() > 32) return false;
+        } else if (word == "THEN") {
+            if (blocks.isEmpty() || blocks.last() != Block::Test) return false;
+            blocks.last() = Block::TrueBranch;
+        } else if (word == "ELSE") {
+            if (blocks.isEmpty() || blocks.last() != Block::TrueBranch) return false;
+            blocks.last() = Block::FalseBranch;
+        } else if (word == "END") {
+            if (blocks.isEmpty() || blocks.last() == Block::Test || blocks.last() == Block::Local) return false;
+            blocks.removeLast();
         } else if (word == "<<" || word == "undo" || word == "redo" ||
             word.startsWith(':') || reports.contains(word) || word == "quit" ||
             word == "history" || word == "help" || word == "results") return false;
     }
-    return scopes == 0;
+    return blocks.isEmpty();
 }
 
 QString Backend::runProgram(const QString &name, int depth, int &remaining) {
@@ -94,9 +109,30 @@ QString Backend::runProgram(const QString &name, int depth, int &remaining) {
     // Each invocation owns its local scopes. Called programs get their own list.
     QList<QMap<QString, Value>> scopes;
     const auto tokens = source.mid(3, source.size() - 6).split(' ');
+    int skipping = 0;
     for (int i = 0; i < tokens.size(); ++i) {
         if (--remaining < 0) return tr("Program limit exceeded");
-        if (tokens[i] == "->") {
+        const auto &token = tokens[i];
+        // Skip the inactive branch without evaluating its tests or binding locals.
+        if (skipping) {
+            if (token == "IF") ++skipping;
+            else if (token == "END") --skipping;
+            else if (token == "ELSE" && skipping == 1) skipping = 0;
+            continue;
+        }
+        if (token == "IF" || token == "END") continue;
+        if (token == "THEN") {
+            if (state.stack.isEmpty()) return tr("Need X value");
+            const auto test = state.stack.takeLast();
+            if (!test.real || test.isProgram() || !test.unit.isEmpty()) return tr("Invalid number");
+            if (test.text == "0") skipping = 1;
+            continue;
+        }
+        if (token == "ELSE") {
+            skipping = 1;
+            continue;
+        }
+        if (token == "->") {
             // validProgram checked the delimiters and names at definition or restore.
             const int open = tokens.indexOf("<<", i + 1);
             if (state.stack.size() < open - i - 1) return tr("Not enough arguments");
@@ -111,7 +147,6 @@ QString Backend::runProgram(const QString &name, int depth, int &remaining) {
             scopes.removeLast();
             continue;
         }
-        const auto &token = tokens[i];
         const auto step = instruction(tokens, i);
         const bool named = variableActions.contains(step.action);
         const auto &localName = named ? step.payload : token;

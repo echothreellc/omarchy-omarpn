@@ -553,7 +553,8 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     const int bitArity = Decimal::bitArity(key);
-    const bool binary = bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
+    const bool comparison = comparisons.contains(key);
+    const bool binary = comparison || bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
         || (key.size() == 1 && QString("+-*/^%").contains(key));
     const bool indexed = key == "roll" || key == "pick";
     if ((binary || indexed || key == "over") && s.size() < 2)
@@ -665,6 +666,12 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    if (comparison) {
+        if (!x.real || !y.real) return tr("Invalid number");
+        if (x.unit != y.unit) return tr("Incompatible units");
+        s.append(Value(Decimal::compare(key, y.magnitude(), x.magnitude()) ? "1" : "0"));
+        return {};
+    }
     if (key == "convert" || key == "ubase" || !x.unit.isEmpty() || !y.unit.isEmpty()) {
         if (!x.real || !y.real) return tr("Incompatible units");
         const auto result = Decimal::quantity(key, x.magnitude(), x.unit, y.magnitude(), y.unit);

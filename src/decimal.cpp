@@ -486,6 +486,15 @@ Decimal::Fraction Decimal::approximate(const QString &decimal, bool timesPi) {
     return result;
 }
 
+bool Decimal::compare(const QString &key, const QString &y, const QString &x) {
+    const int order = cmp(coefficient(y), coefficient(x));
+    if (key == "==") return order == 0;
+    if (key == "≠" || key == "!=") return order != 0;
+    if (key == "≤" || key == "<=") return order <= 0;
+    if (key == "≥" || key == ">=") return order >= 0;
+    return key == "<" ? order < 0 : order > 0;
+}
+
 Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &x, const QString &y) {
     // Empty result delegates non-rational operations to the decimal engine.
     const bool xp = x.contains("π"), yp = y.contains("π");

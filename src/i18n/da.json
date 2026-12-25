@@ -192,5 +192,6 @@
   "Invalid program": "Ugyldigt program",
   "Program limit exceeded": "Programgrænse overskredet",
   "Not enough arguments": "For få argumenter",
-  "Cannot purge a local variable": "Kan ikke slette en lokal variabel"
+  "Cannot purge a local variable": "Kan ikke slette en lokal variabel",
+  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN fjerner x. En værdi forskellig fra nul udfører første gren, nul udfører den valgfrie ELSE-gren."
 }

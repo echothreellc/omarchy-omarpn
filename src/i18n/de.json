@@ -192,5 +192,6 @@
   "Invalid program": "Ungültiges Programm",
   "Program limit exceeded": "Programmlimit überschritten",
   "Not enough arguments": "Zu wenige Argumente",
-  "Cannot purge a local variable": "Lokale Variable kann nicht gelöscht werden"
+  "Cannot purge a local variable": "Lokale Variable kann nicht gelöscht werden",
+  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN entfernt x. Bei einem Wert ungleich null wird der erste Zweig ausgeführt, bei null der optionale ELSE-Zweig."
 }

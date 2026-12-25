@@ -13,6 +13,14 @@ struct CommandHelp {
 
 inline CommandHelp commandHelp(const QString &topic) {
     static const QHash<QString, CommandHelp> topics{
+        {"IF", {"IF … THEN … [ELSE …] END", "<< IF 1 THEN 7 ELSE 9 END >> choose sto choose → 7",
+                QObject::tr("THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.")}},
+        {"==", {"y x == → 0 | 1", "1/2 0.5 == → 1"}},
+        {"≠", {"y x ≠  (y x !=)", "3 4 ≠ → 1"}},
+        {"≤", {"y x ≤  (y x <=)", "3 3 ≤ → 1"}},
+        {"≥", {"y x ≥  (y x >=)", "3 4 ≥ → 0"}},
+        {"<", {"y x < → 0 | 1", "3 4 < → 1"}},
+        {">", {"y x > → 0 | 1", "3 4 > → 0"}},
         {"+", {"y x + → y + x", "7 3 + → 10"}},
         {"-", {"y x - → y − x", "7 3 - → 4"}},
         {"*", {"y x * → y × x", "7 3 * → 21"}},
@@ -120,6 +128,10 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
+    if (topic == "THEN" || topic == "ELSE" || topic == "END") return topics.value("IF");
+    if (topic == "!=") return topics.value("≠");
+    if (topic == "<=") return topics.value("≤");
+    if (topic == ">=") return topics.value("≥");
     if (topic == "!" || topic == "!!") return topics.value("history");
     const auto reg = topic.right(1);
     if (!reg.isEmpty() && QString("ABCDEF").contains(reg)) {

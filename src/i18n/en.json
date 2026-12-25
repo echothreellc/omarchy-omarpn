@@ -192,5 +192,6 @@
   "Invalid program": "Invalid program",
   "Program limit exceeded": "Program limit exceeded",
   "Not enough arguments": "Not enough arguments",
-  "Cannot purge a local variable": "Cannot purge a local variable"
+  "Cannot purge a local variable": "Cannot purge a local variable",
+  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch."
 }

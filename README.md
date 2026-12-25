@@ -503,8 +503,46 @@ the input and binds the result to `area` for the inner block.
 - An inner block can see outer locals and temporarily reuse their names.
   A called program has its own scopes. Locals disappear at the closing
   `>>`, leaving any same-named global variable or program intact.
-- Up to 32 local blocks can nest per program. Missing operands or an error
+- Up to 32 local and conditional blocks can nest per program. Missing operands or an error
   inside any block roll back the entire call.
+
+#### Conditionals
+
+Use uppercase `IF … THEN … ELSE … END` inside a named program. For example,
+this program returns the larger of two inputs:
+
+```text
+omarpn> << -> a b << IF a b > THEN a ELSE b END >> >> larger sto
+omarpn> 9 3 larger
+X 1  9
+```
+
+`THEN` removes the test value from the stack. Any nonzero unitless real
+number selects the first branch. Zero selects the optional `ELSE` branch.
+Only the selected branch runs. If you omit `ELSE`, a false test skips to
+`END`. For example, `<< IF enter 0 < THEN sign END >> positive sto` makes
+a negative input positive and leaves other inputs unchanged.
+
+Comparisons work both at the prompt and in programs. They compare y to x
+and return 1 for true or 0 for false. For example, `1/2 0.5 ==` returns 1.
+
+| Test | Operator | ASCII alternative |
+| --- | --- | --- |
+| Equal | `==` | |
+| Unequal | `≠` | `!=` |
+| Less or greater | `<`, `>` | |
+| Less than or equal | `≤` | `<=` |
+| Greater than or equal | `≥` | `>=` |
+
+Use real numbers or quantities with the same unit. Convert different units
+first and use `b2r` for binary words. Comparisons use stored values, including
+exact rational fractions. In the shell, quote the whole expression to protect
+`<` and `>` from redirection.
+
+The names `IF`, `THEN`, `ELSE` and `END` are reserved. Conditional blocks
+can nest inside each other and local blocks. Close each block before
+leaving the surrounding scope. The calculator rejects mismatched keywords
+when storing the definition. An error in a selected branch rolls back the call.
 
 ## Omarchy bar widget
 

@@ -759,6 +759,64 @@ private slots:
         }
     }
 
+    void conditionalPrograms() {
+        Backend b;
+        b.press("program", "classify << -> n << IF n 0 < THEN -1 ELSE IF n THEN 1 ELSE 0 END END >> >>");
+        QVERIFY(b.error().isEmpty());
+        b.press("program", "positive << IF enter 0 < THEN sign END >>");
+        b.press("program", "safe << IF enter THEN inv ELSE drop 0 END >>");
+        b.press("program", "skip << IF 0 THEN IF 1 THEN 1 0 / ELSE clear END ELSE 3 -> n << n >> END 4 + >>");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        for (const auto &input : {"-3", "0", "5"}) {
+            restored.press("paste", input);
+            const auto before = restored.save();
+            restored.press("call", "classify");
+            QCOMPARE(restored.rows().last(), QString(input == QString("-3") ? "-1" : input == QString("0") ? "0" : "1"));
+            if (before != restored.save()) restored.press("undo");
+            QCOMPARE(restored.save(), before);
+            restored.press("call", "positive");
+            QCOMPARE(restored.rows().last(), QString(input).remove('-'));
+            restored.press("drop");
+        }
+        restored.press("call", "skip");
+        QCOMPARE(restored.rows(), QStringList{"7"});
+        restored.press("paste", "0");
+        restored.press("call", "safe");
+        QVERIFY(restored.error().isEmpty());
+        QCOMPARE(restored.rows(), QStringList({"7", "0"}));
+        restored.press("paste", "-4");
+        restored.press("call", "safe");
+        QCOMPARE(restored.rows().last(), QString("-0.25"));
+    }
+
+    void invalidConditionalPrograms() {
+        Backend b;
+        b.press("program", "test << IF THEN 5 stoA 0 inv END >>");
+        const auto before = b.saveWithHistory();
+        for (const auto &body : {"IF 1 END", "IF 1 THEN 2", "THEN 2 END", "ELSE 2 END",
+                                 "IF 1 THEN ELSE ELSE END", "IF 1 THEN THEN END", "END",
+                                 "IF 1 THEN -> a << END >>", "-> a << IF a THEN >> END",
+                                 "-> IF << 1 >>"}) {
+            b.press("program", QString("test << ") + body + " >>");
+            QCOMPARE(b.error(), QString("Invalid program"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("program", "test << " + QString("IF 1 THEN ").repeated(33) + "2" + QString(" END").repeated(33) + " >>");
+        QCOMPARE(b.error(), QString("Invalid program"));
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Need X value"));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("paste", "1_m");
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Invalid number"));
+        b.press("paste", "1");
+        const auto live = b.saveWithHistory();
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Division by zero"));
+        QCOMPARE(b.saveWithHistory(), live);
+    }
+
     void localProgramParameters() {
         Backend b;
         b.press("paste", "99");
