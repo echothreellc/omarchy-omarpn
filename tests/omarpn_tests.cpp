@@ -4405,6 +4405,7 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("56"));
 
         auto *screen = QTest::createTouchDevice();
+        screen->setParent(window);
         auto touchSwipe = [&](QPoint delta) {
             const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
             auto gesture = QTest::touchEvent(window, screen, false);
