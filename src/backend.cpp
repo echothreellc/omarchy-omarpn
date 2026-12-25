@@ -41,6 +41,10 @@ static int suffixBase(QChar c) {
     return c == 'b' ? 2 : c == 'o' ? 8 : c == 'd' ? 10 : c == 'h' ? 16 : 0;
 }
 
+int Backend::commandBase(const QString &key) {
+    return key == "bin" ? 2 : key == "oct" ? 8 : key == "dec" ? 10 : key == "hex" ? 16 : 0;
+}
+
 int Backend::entryBase() const {
     if (!enteringWord()) return 10;
     const int base = suffixBase(state.input.back());
@@ -844,6 +848,14 @@ bool Backend::parseArray(const QString &text, Value &value) {
     return true;
 }
 
+bool Backend::validLiteral(const QString &text, int wordBase) const {
+    // An editor can preview a base change earlier on the same line.
+    if (wordBase && text.startsWith('#'))
+        return parseEntry(text, wordBase).error == Decimal::Error::None;
+    Value value;
+    return parseLiteral(text, value).isEmpty();
+}
+
 // Parse objects without executing their contents or borrowing stack capacity.
 QString Backend::parseLiteral(const QString &source, Value &value, int depth) const {
     auto text = source;
@@ -1517,7 +1529,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             key = ch.isDigit() ? QString(ch) : "hex" + QString(ch.toUpper());
         else return tr("Invalid number");
     }
-    const int target = key == "bin" ? 2 : key == "oct" ? 8 : key == "dec" ? 10 : key == "hex" ? 16 : 0;
+    const int target = commandBase(key);
     if (key.size() == 1 && suffixBase(key[0])) {
         if (!enteringWord() || suffixed) return tr("Invalid number");
         if (current != "#" && parseEntry(current + key, state.base).error != Decimal::Error::None)

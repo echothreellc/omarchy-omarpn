@@ -169,8 +169,13 @@ and undo history unchanged. Type `undo` to reverse a step or `quit` to exit.
 Interactive output follows your terminal palette. Cyan marks the prompt,
 stack levels and labels. Bold green highlights x and red marks errors.
 As you type, the CLI highlights commands and program delimiters in cyan,
-numbers in green, names and quoted expressions in yellow, and units in
-magenta. Red flags malformed numbers, unknown units and unexpected symbols.
+numeric literals in green, names and quoted text in yellow, and units in
+magenta. Numeric literals include fractions, complex numbers, integer
+words, vectors and matrices. The editor checks each array as a whole.
+For example, `[[3][4]] qr` shows the matrix in green and `qr` in cyan.
+A ragged matrix like `[[1][2 3]]` stays red until the rows have equal length.
+
+Red also flags malformed numbers, unknown units and unexpected symbols.
 A name can be a new variable, so its color does not imply it exists.
 Highlighting leaves the input and history unchanged.
 

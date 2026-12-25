@@ -921,6 +921,20 @@ EOF
     [[ $session == *$'\033[1;32m123_s\033[0m'*$'\033[33mradius\033[0m'*$'\033[36msto\033[0m'* ]]
     [[ $session == *$'\033[31m_badunit\033[0m'*$'\033[36m*\033[0m'* ]]
     [[ $(cat "$XDG_STATE_HOME/paint/omarpn-cli/history") == $'123_s\nradius sto\n2_badunit\n<< 2 * >> twice sto' ]]
+    # Exercise the live editor, including the last repaint before Return.
+    session=$(printf '%s\n' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
+        '[[1][2 3]]' '[1 dup]' '[1_m]' '(2,-3e4)' '(1,)' 'π/2' '1/0' '1/2_m' \
+        '#2b' 'hex #FF #101b' '#A' 'dec' '<< hex #FA >> #FF' '"[1 dup]"' "'1 + 2'" 'quit' |
+        NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
+    for literal in '[1/2  -2e3]' '[[1 2] [3 4]]' '[5 6]' '(2,-3e4)' 'π/2' '#FF' '#101b' '#A' '#FA'; do
+        [[ $session == *$'\033[32m'"$literal"$'\033[0m'* ]]
+    done
+    for literal in '[[1][2 3]]' '[1 dup]' '[1_m]' '(1,)' '1/0' '#2b' '#FF'; do
+        [[ $session == *$'\033[31m'"$literal"$'\033[0m'* ]]
+    done
+    [[ $session == *$'\033[32m[[3][4]]\033[0m \033[36mqr\033[0m'* ]]
+    [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
+    [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
     session=$(printf '49 sqrt\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]

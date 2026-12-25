@@ -60,6 +60,8 @@ public:
     struct Instruction { QString action, payload; };
     Instruction instruction(const QStringList &tokens, int &i) const;
     static constexpr int arrayLimit = 1024;
+    static int commandBase(const QString &key);
+    bool validLiteral(const QString &text, int wordBase = 0) const;
     static bool validCell(const QString &token);
     bool readArray(QList<QStringList> &rows, bool &vector) const;
     QVariantMap inspectLevel(int level) const;

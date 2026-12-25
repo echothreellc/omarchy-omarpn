@@ -1,6 +1,5 @@
 #include "clieditor.h"
 #include "backend.h"
-#include "decimal.h"
 #include <QRegularExpression>
 #include <histedit.h>
 #include <poll.h>
@@ -15,6 +14,7 @@ namespace {
 struct Editor {
     EditLine *line = el_init("omarpn-cli", stdin, stdout, stderr);
     History *history = history_init();
+    const Backend *engine = nullptr;
     CliEditor::Complete complete = nullptr;
     QByteArray prompt;
     int columns = 0;
@@ -59,38 +59,47 @@ QByteArray paint(const QString &line) {
         QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→", "help", "history", "results", "quit",
                     ":full", ":run", ":session", ":back", ":show", ":cancel"};
     static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
-    static const QRegularExpression word("^#[+-]?(?:[01]+b|[0-7]+o|[0-9]+d|[0-9A-Fa-f]+h?)$");
-    static const QRegularExpression tokens(R"(\x22(?:[^\x22\\]|\\.)*+\x22?|'[^']*'?|[{}]|[^\s{}]+|\s+)");
     auto colored = [](const QString &text, const char *style) {
         return QByteArray("\033[") + style + "m" + text.toUtf8() + "\033[0m";
     };
     QByteArray result;
-    auto parts = tokens.globalMatch(line);
-    while (parts.hasNext()) {
-        const auto token = parts.next().captured();
-        if (token.front().isSpace()) result += token.toUtf8();
-        else if (commands.contains(token)) result += colored(token, "36");
-        else if (token == "α" || token.startsWith('"') || token.startsWith("'") || name.match(token).hasMatch()) result += colored(token, "33");
-        else if (token.startsWith('('))
-            result += colored(token, Decimal::parseComplex(token).error == Decimal::Error::None ? "32" : "31");
-        else if (word.match(token).hasMatch() || token.startsWith('!')) result += colored(token, "32");
-        else {
-            const auto split = token.indexOf('_');
-            const auto value = token.left(split);
-            const bool fraction = value.contains('/') || value.contains("π");
-            const auto error = fraction ? Decimal::parseFraction(value).error : Decimal::parse(value).error;
-            if (error != Decimal::Error::None) result += colored(token, "31");
-            else {
-                result += colored(value, "32");
-                if (split >= 0) {
-                    const auto unit = token.mid(split + 1);
-                    static const QStringList aliases{"°", "°C", "°F", "′", "″"};
-                    const bool valid = !unit.isEmpty() && (aliases.contains(unit) || Decimal::validUnit(unit));
-                    result += colored(token.mid(split), valid ? "35" : "31");
-                }
+    // Use the same object boundaries as execution. Preserve every gap so
+    // repainting never changes the cursor position or spacing inside arrays.
+    int wordBase = 0;
+    QList<int> enclosingBases;
+    qsizetype offset = 0;
+    const auto words = Backend::tokenize(line, false);
+    for (const auto &token : words) {
+        const auto start = line.indexOf(token, offset);
+        result += line.mid(offset, start - offset).toUtf8();
+        offset = start + token.size();
+        if (commands.contains(token)) {
+            // Preview base changes locally inside a program definition.
+            if (token == "<<" || token == "«") enclosingBases.append(wordBase);
+            else if ((token == ">>" || token == "»") && !enclosingBases.isEmpty())
+                wordBase = enclosingBases.takeLast();
+            else if (const int base = Backend::commandBase(token)) wordBase = base;
+            result += colored(token, "36");
+        } else if (token.startsWith('"') || token.startsWith("'")) {
+            // An unfinished quote can contain spaces and command names.
+            if (token.size() == 1 || !token.endsWith(token.front())) {
+                result += colored(line.mid(start), "33");
+                return result;
             }
+            result += colored(token, "33");
+        } else if (token == "α" || name.match(token).hasMatch()) result += colored(token, "33");
+        else if (token.startsWith('!')) result += colored(token, "32");
+        else {
+            const bool valid = editor().engine->validLiteral(token, wordBase);
+            const auto split = token.indexOf('_');
+            if (split > 0 && !token.startsWith('[') && !token.startsWith('#') &&
+                (valid || editor().engine->validLiteral(token.left(split)))) {
+                result += colored(token.left(split), "32");
+                result += colored(token.mid(split), valid ? "35" : "31");
+            } else result += colored(token, valid ? "32" : "31");
         }
     }
+    result += line.mid(offset).toUtf8();
     return result;
 }
 
@@ -126,8 +135,9 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
 char *prompt(EditLine *) { return editor().prompt.data(); }
 }
 
-void CliEditor::setup(Complete complete, bool highlight) {
+void CliEditor::setup(const Backend &engine, Complete complete, bool highlight) {
     auto &e = editor();
+    e.engine = &engine;
     e.complete = complete;
     el_set(e.line, EL_EDITOR, "emacs");
     el_set(e.line, EL_SIGNAL, 1);

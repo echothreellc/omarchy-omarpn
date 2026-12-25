@@ -663,7 +663,7 @@ int main(int argc, char **argv) {
             attachProgramIO();
             sessions.persist();
             print(report, full);
-            CliEditor::setup(complete, colors.enabled && config.highlight);
+            CliEditor::setup(engine, complete, colors.enabled && config.highlight);
             sessions.reloadEditor();
         }
         QString line;
