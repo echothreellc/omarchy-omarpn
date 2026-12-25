@@ -4,6 +4,8 @@
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Both terminal clients share this behavior. The desktop, batch modes and calculator library need no model or network service.
 
+See [security risks and mitigations](#security-risks-and-mitigations) for the threat model and release checks.
+
 ## A first calculation
 
 ```text
@@ -314,11 +316,63 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 ## Terminal and privacy boundaries
 
 - Recognize `/ask` only at an interactive top-level prompt with idle entry. Treat the question as opaque text before history expansion, program collection, completion or highlighting. Exclude questions, clarification, generated text and edits from history, saved results metadata, transcripts and session files. Normal persistence applies to accepted values. Terminal scrollback and server logs are outside OmaRPN's control.
-- Send only the question, explicit follow-ups and bundled instructions or examples. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Show the destination and enabled models before first use and confirm remote transmission. Require HTTPS beyond loopback, validate certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
+- Send only the question, explicit follow-ups and bundled instructions or examples. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models before first transmission, including loopback. Require HTTPS beyond loopback, validate certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
 - The evaluator has no file operations. The terminal still reads preferences and saves accepted results. This API boundary provides no OS sandbox for the terminal or the model server. A strict filesystem confinement requirement would need a separately sandboxed process.
 - Share an asynchronous request controller across libedit and ncurses. Keep the UI responsive, allow Ctrl+C to cancel and ignore late replies. Use a request ID and session revision. Keep Qt Network in the terminal adapter. Reject requests from startup scripts, files, pipes, one-shot arguments, JSON and keypad modes. Preserve existing machine output.
 - Require a deliberate accept action. Empty Enter never accepts a preview. Edit opens an in-memory token editor with the same restrictions and re-evaluates locally. Clear model commentary and unit suggestions after editing. Cancel, EOF, timeout and failure leave state and undo untouched.
-- When repair is enabled, send only the original task, rejected tokens and a short application-defined arithmetic error to the same solver. Never retry permission violations, authentication errors, cancellations or malformed responses. Show the revised proposal for review.
+- When repair is enabled for a model-generated proposal, send only the original task, rejected tokens and a short application-defined arithmetic error to the same solver. Never retry permission violations, authentication errors, cancellations or malformed responses. Show the revised proposal for review.
+
+## Security risks and mitigations
+
+### Threat model
+
+Protect questions, credentials, calculator values, session integrity, terminal control, local files and the user's compute and API budget. Assume a pasted problem, model, embedding endpoint, retrieved match or cache file can be malicious. Treat provider errors and model names as untrusted too. Trust the installed application, reviewed operation registry and explicitly approved native dependencies. A compromised local account or provider is outside the protection of an in-process evaluator.
+
+There are three separate decisions. Authorizing transmission allows disclosure to the specified endpoint. Passing validation permits a private calculation. Accepting a preview permits one stack change. None grants the other two. Cancellation cannot recall a transmitted question. Undo cannot erase provider logs.
+
+Priorities below reflect potential impact before mitigation. Treat high-impact controls as release gates for the feature that introduces the risk.
+
+### High-impact risks
+
+| Risk and failure scenario | Required mitigation | Remaining exposure |
+| --- | --- | --- |
+| Prompt injection or unintended execution. A pasted question, example or solver reply requests a file read, MCP call or terminal command. | Follow [OWASP prompt injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Give models no tools. Validate the entire typed token array against the story profile before dispatch. Revalidate edits and repairs. Never interpret clarification text as commands. | A malicious reply can still propose plausible, incorrect arithmetic or ask the user for sensitive information. |
+| Credential disclosure. A changed config pairs an unrelated environment secret with an attacker's URL. | Before reading or sending credentials, require interactive approval bound to the normalized destination including port and base path, model names and variable name. Keep approval in memory outside preferences. Invalidate it on reload or binding changes. Reject redirects and never echo headers or raw errors. | The approved server receives the credential. Use a dedicated, revocable, scoped key. |
+| Unintended network access. An endpoint impersonates loopback, redirects a request or forwards data to another service. | Allow only explicitly configured HTTP(S) destinations. Permit cleartext only for direct literal loopback or locally pinned localhost. Bypass proxies for loopback. Verify TLS elsewhere. Apply the same rules to discovery, tests, indexing, clarification and retry. Never follow model-supplied URLs. | A local endpoint can log or relay requests. Confirm its deployment before sending confidential data. |
+| Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. Show all recipients before sending. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings and accepted values may persist. |
+| Terminal manipulation. Escape sequences alter the clipboard, forge an approval prompt or hide text. | Sanitize every untrusted display field before rendering, including errors and diagnostics. Keep prompts separate and application-owned. Discard pending input when entering confirmation. Require a fresh explicit action and reject stale or duplicate replies. | Plain language can still mislead the user. |
+| Native code execution through a substituted SQLite extension. | Prefer a trusted build or an absolute, system-owned package path with trusted parent directories. Never accept user-writable overrides. Use [SQLite C API loading controls](https://www.sqlite.org/c3ref/enable_load_extension.html) only on the private cache connection. Keep SQL `load_extension()` disabled and close the loading window on every exit path. Offer `cpp` to avoid loading native extensions. | Loaded code has the terminal process's permissions. Package provenance and updates matter even when the feature is optional. |
+
+### Integrity and availability risks
+
+| Risk | Mitigation and limitation |
+| --- | --- |
+| Incorrect answers or misleading units | Display quantities, assumptions and actual evaluated tokens. Check explicit target dimensions independently. Mark model-suggested units clearly. A valid expression can still answer the wrong question. |
+| Cache tampering or retrieval poisoning | Follow [SQLite guidance for untrusted databases](https://www.sqlite.org/security.html). Use defensive mode, disable trusted schema, reject unsafe file ownership and symlinks, bound reads and rebuild invalid caches. Test compatibility with `vec0` before enabling it. Hashes detect stale inputs. They cannot authenticate vectors. Resolve text only from the bundle and keep permissions independent of ranking. |
+| Resource exhaustion or unexpected charges | Enforce the [response limits](#response-contract) and [evaluator limits](#shared-restricted-calculation-api) before allocating or executing. Cap total indexing work, concurrent requests, decompressed bytes and retries. Show the number of uncached documents before remote indexing and require approval for that batch. Stop on cancellation. A provider can still bill work already submitted. |
+| Stale or cross-session results | Bind every request and preview to the session, revision, configuration and request ID. Invalidate on cancellation, edit, session switch or configuration change. Commit at most once. Test races with delayed replies. |
+
+### Security verification before release
+
+Use mock providers, disposable configuration and temporary cache directories. Run these checks in both terminal clients for every enabled adapter. Use synthetic secrets only.
+
+1. Capture every outbound request with distinct canaries in stack, registers, history, unrelated environment variables and local edits. Assert exact permitted fields and destination for each role. Verify zero transmissions before consent, after revocation and from noninteractive modes. Test redirected requests, invalid certificates, lookalike localhost names and changed credential bindings.
+2. Inject commands, duplicate JSON keys, terminal escape sequences, clipboard controls, misleading Unicode and pasted confirmation keys. Verify no file, shell, clipboard or MCP action, no forged acceptance and no rejected input in saved history. Compare state and undo history before and after each failure.
+3. Exercise oversized compressed replies, slow streams, excessive vector dimensions, repeated retries and stale responses. Verify bounded work, responsive cancellation and no double commit.
+4. Test corrupt caches, symlinked files and untrusted extension paths. Verify SQL extension loading stays disabled, `cpp` never probes an extension, `auto` reports safe fallback and explicit `sqlite-vec` fails closed. Verify no query text or user vectors in the database or its journal.
+
+## User manual and terminal parity
+
+Ship each milestone with instructions for both interactive `omarpn-cli` and `omarpn-tui`. Share `/config`, `/ask`, `/llm`, preferences, consent rules and calculation behavior. Show the CLI prompt and TUI panel separately where navigation differs. Keep all functions accessible by command in both clients. Explain that desktop, one-shot arguments, scripts, pipes, `--json` and `--keys` cannot invoke the assistant.
+
+Add a shared story problems chapter under `docs/manual/`. Link it from the [manual index](../manual/README.md), [terminal guide](../manual/cli.md), [preferences guide](../manual/sessions.md), project README and interactive help. Cover each feature as it ships:
+
+- Start with a local solver using only URL and model. Walk through one problem from each client, including consent, clarification, inspecting assumptions and units, editing RPN, accepting, undoing, discarding and cancelling.
+- Show native Ollama and hosted OpenAI setup, environment-based credentials, context and response budgets, diagnostics and how to disable the assistant. Explain which settings persist across clients.
+- Demonstrate the optional decision and embedding models independently. Explain retrieval limits, SQLite caching, backend selection, extension installation and verification, fallback, status, testing, rebuilding and clearing the cache.
+- Describe what leaves the machine, what persists locally, provider logging, retry costs and the limits of mathematical validation. Include recovery steps for unavailable models, failed authentication, timeouts, context overflow, invalid calculations and missing extensions.
+
+Before each release, follow the documented steps with temporary preferences in both clients. Verify the commands, controls, results and recovery paths against the shipped build. Label illustrative model replies and keep unimplemented options in this proposal.
 
 ## Delivery and verification
 
