@@ -402,7 +402,7 @@ int main(int argc, char **argv) {
             // Reports may follow a calculation. Only record the expression itself.
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
-                "undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
+                "disp cllcd freeze DISP CLLCD FREEZE undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
                 "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))
@@ -458,6 +458,15 @@ int main(int argc, char **argv) {
             for (auto it = vars.cbegin(); it != vars.cend(); ++it)
                 output << colors.label(it.key()) << " = " << it.value().toString() << '\n';
             return;
+        }
+        if (target.isEmpty() && !selected && engine.error().isEmpty()) {
+            const auto &lcd = engine.programDisplay();
+            auto visible = lcd.visibleLines();
+            if (!visible.isEmpty()) {
+                while (!visible.isEmpty() && visible.last().isEmpty()) visible.removeLast();
+                if (!visible.isEmpty()) output << visible.join('\n') << '\n';
+                if (lcd.mask & 2) return;
+            }
         }
         const auto rows = engine.rows(stored);
         if (rows.isEmpty()) {
@@ -528,6 +537,7 @@ int main(int argc, char **argv) {
             }
             line = line.trimmed();
             if (line.isEmpty()) continue;
+            if (interactive) engine.resetProgramDisplay();
             if (interactive && line.startsWith('!') && line.size() > 1 && !line[1].isSpace()) {
                 const auto match = commands.lookup(line.mid(1).toUtf8());
                 if (match.isEmpty()) {

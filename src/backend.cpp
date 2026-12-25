@@ -303,6 +303,7 @@ bool Backend::restore(const QByteArray &data) {
 
     resetModes();
     state = std::move(current);
+    resetProgramDisplay();
     message.clear();
     // Keep the most recent timeline steps, dropping the oldest undo entries first.
     const auto excess = qMax<qsizetype>(0, past.size() + future.size() - undoLimit);
@@ -346,10 +347,12 @@ QString Backend::execute(const QString &key, const QString &payload) {
     } else {
         // Commit an entry and its operation together, including on undo.
         State before = state;
+        const auto displayBefore = lcd;
         int remaining = instructionLimit;
         message = apply(key, payload, 0, remaining);
         if (!message.isEmpty()) {
             state = before;
+            lcd = displayBefore;
         } else if (state.input != before.input || state.stack != before.stack ||
                    !(state.lastX == before.lastX) || !(state.lastY == before.lastY) ||
                    state.variables != before.variables || state.registers != before.registers ||
@@ -394,6 +397,48 @@ static QString mathMessage(Decimal::Error error) {
     case Error::None: return {};
     default: return Backend::tr("Undefined result");
     }
+}
+
+static QString stringContents(const QString &literal) {
+    static const QRegularExpression escape(R"(\\([\x22\\]))");
+    return literal.sliced(1, literal.size() - 2).replace(escape, "\\1");
+}
+
+QStringList Backend::ProgramDisplay::visibleLines() const {
+    if (!active || !(mask & 3)) return {};
+    auto visible = lines;
+    for (int i = 0; i < visible.size(); ++i)
+        if (!(mask & (i < 2 ? 1 : 2))) visible[i].clear();
+    return visible;
+}
+
+QString Backend::displayCommand(const QString &key, int depth) {
+    auto &s = state.stack;
+    if (key == "cllcd") {
+        lcd.lines.fill(QString());
+    } else {
+        if (s.isEmpty()) return key == "disp" ? tr("Need X and Y values") : tr("Need X value");
+        if (key == "disp" && s.size() < 2) return tr("Need Y value");
+        const auto &x = s.last();
+        if (!x.real || x.isSymbolic() || !x.unit.isEmpty() || Decimal::integerText(x.text, 10, 64).isEmpty())
+            return tr("Invalid number");
+        const int n = Decimal::compare("<", x.text, "0") ? -1
+            : Decimal::compare(">", x.text, "7") ? 8 : x.text.toInt();
+        s.removeLast();
+        if (key == "freeze") {
+            lcd.mask = n < 0 || n > 7 ? 7 : n;
+            return {};
+        }
+        const auto object = s.takeLast();
+        const auto text = object.isString() ? stringContents(object.text) : numbers({object}, {}, false).first();
+        // HP's medium font fits 22 characters. Never split a surrogate pair.
+        const auto chars = text.toStdU32String();
+        lcd.lines[qBound(1, n, 7) - 1] = chars.size() > 22
+            ? QString::fromUcs4(chars.data(), 21) + "…" : text;
+    }
+    lcd.active = true;
+    if (!depth) lcd.mask = 3;
+    return {};
 }
 
 QString Backend::apply(const QString &action, const QString &payload, int depth, int &remaining) {
@@ -493,6 +538,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.base = target;
         return {};
     }
+    if (key == "DISP" || key == "CLLCD" || key == "FREEZE") key = key.toLower();
+    if (key == "disp" || key == "cllcd" || key == "freeze") return displayCommand(key, depth);
     if (key == "program") {
         // Keep one representation for execution, recall and saved sessions.
         const auto source = programSource(tokenize(payload.section(' ', 1)));
@@ -514,10 +561,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         if (s.isEmpty()) return tr("Need X value");
         if (!s.last().isString()) return tr("Invalid string");
         const auto original = s.takeLast();
-        auto body = original.text.sliced(1, original.text.size() - 2);
-        static const QRegularExpression escape(R"(\\([\x22\\]))");
-        body.replace(escape, "\\1");
-        const auto words = tokenize(body);
+        const auto words = tokenize(stringContents(original.text));
         const auto source = programSource(words);
         if (validProgram(source)) s.append(Value(source));
         else if (!words.isEmpty()) {

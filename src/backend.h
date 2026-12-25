@@ -17,6 +17,16 @@ public:
     KeyResult press(const QString &key, const QString &payload = {});
     QVariantMap display() const;
 
+    // A display lasts for one submission, independent of session and undo history.
+    struct ProgramDisplay {
+        QStringList lines = QStringList(7);
+        int mask = 0;
+        bool active = false;
+        QStringList visibleLines() const;
+    };
+    const ProgramDisplay &programDisplay() const { return lcd; }
+    void resetProgramDisplay() { lcd = {}; }
+
     // Host configuration, inspection and session persistence.
     QVariantMap options() const { return preferences; }
     void configure(const QString &name, const QVariant &value);
@@ -125,6 +135,7 @@ private:
         }
     };
     QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows = {}) const;
+    ProgramDisplay lcd;
     struct State {
         QList<Value> stack;
         Value lastX, lastY;
@@ -174,5 +185,6 @@ private:
     static bool validString(const QString &text);
     static bool validProgram(const QString &source);
     QString runProgram(const QString &source, int depth, int &remaining);
+    QString displayCommand(const QString &key, int depth);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining);
 };

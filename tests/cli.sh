@@ -29,6 +29,21 @@ for op in '→STR' 'STR→' '->str' 'str->'; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
+# HP 48G Advanced User's Reference 3-51, 3-88, 3-123. The CLI renders plain lines.
+[[ $("$cli" '"Hello" 1 disp') == Hello ]]
+[[ $("$cli" '42 cllcd stack') == 'X 1  42' ]]
+[[ $("$cli" '<< "Ready" 1 disp 7 freeze >> show sto show') == Ready ]]
+[[ $("$cli" '<< CLLCD "X" 1 DISP "O" 3 DISP 7 FREEZE >> board sto board') == $'X\n\nO' ]]
+[[ $("$cli" '<< "gone" 1 disp >> brief sto 42 brief') == 42 ]]
+[[ $("$cli" '42 "gone" 1 disp cllcd 7 freeze') == '' ]]
+[[ $("$cli" '42 "Title" 1 disp "hidden" 3 disp 1 freeze') == $'Title\n42' ]]
+[[ $("$cli" '"first" 1 disp "second" 1 disp') == second ]]
+[[ $("$cli" '"\"quoted\"" 1 disp') == '"quoted"' ]]
+[[ $("$cli" --json '42 "Hi" 1 disp 7 freeze') == *'"freeze":7'*'"lcd":["Hi","","","","","",""]'*'"rows":["42"]'* ]]
+for op in disp cllcd freeze DISP CLLCD FREEZE; do
+    "$cli" help "$op" >/dev/null
+    if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
+done
 # Compare complete output, including the final line ending.
 "$cli" --list-sessions | diff -u <(printf '(unnamed)\n') -
 [[ $("$cli" --list-sessions --json) == '{"default_session":null,"sessions":[null]}' ]]
@@ -252,6 +267,9 @@ if command -v script >/dev/null; then
     session=$(printf '%s\n' "\"it's  X\" ->st"$'\t' 'quit' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *"X 1  \"it's  X\""* ]]
+    session=$(printf '%s\n' '9 << "Ready" 1 disp 7 freeze >> show sto show' '1 +' 'quit' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *$'\r\nReady\r\nomarpn> 1 +\r\nX 1  10'* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x

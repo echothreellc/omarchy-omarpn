@@ -6,7 +6,7 @@
 const QStringList Backend::controlWords{"if", "iferr", "case", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"same", "==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
-    "+ - * / ^ % mod root sqrt square inv neg sign fact convert ubase toq toqpi →STR STR→ ->str str-> eval define pi euler tau phi random "
+    "+ - * / ^ % mod root sqrt square inv neg sign fact convert ubase toq toqpi cllcd disp freeze CLLCD DISP FREEZE →STR STR→ ->str str-> eval define pi euler tau phi random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop pick roll lastx lastarg result clear undo redo "
@@ -348,10 +348,12 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         }
         // Restore only the failing instruction, keeping earlier successful work.
         const State before = state;
+        const auto displayBefore = lcd;
         const auto error = executeToken(i);
         if (error.isEmpty()) continue;
         if (remaining < 0) return error;
         state = before;
+        lcd = displayBefore;
         const auto trap = traps.takeLast();
         branches.resize(trap.branches);
         scopes.resize(trap.scopes);

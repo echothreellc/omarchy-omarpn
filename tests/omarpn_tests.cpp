@@ -807,6 +807,75 @@ private slots:
         QCOMPARE(b.rows().last(), QString("\"undo\""));
     }
 
+    // HP 48G Advanced User's Reference 3-51, 3-88, 3-123 and 1-75–76.
+    void programDisplay() {
+        Backend b;
+        b.press("paste", "8");
+        b.press("square");
+        const auto original = b.saveWithHistory();
+        b.press("cllcd");
+        QCOMPARE(b.saveWithHistory(), original);
+        QCOMPARE(b.programDisplay().visibleLines(), QStringList(7));
+        b.press("program", R"(board << cllcd "Top" -1 disp 1/3 2 disp 2_m 3 disp "End" 8 disp 7 freeze >>)");
+        b.press("call", "board");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.rows(), QStringList{"64"});
+        const QStringList lines{"Top", "1/3", "2_m", "", "", "", "End"};
+        QCOMPARE(b.programDisplay().visibleLines(), lines);
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("8"));
+        for (int n : {0, 1, 2, 3, 4, 5, 6, 7, -1, 8}) {
+            b.press("paste", QString::number(n));
+            b.press("freeze");
+            const auto mask = n < 0 || n > 7 ? 7 : n;
+            const auto visible = b.programDisplay().visibleLines();
+            QCOMPARE(b.programDisplay().mask, mask);
+            QCOMPARE(visible.size(), (mask & 3) ? 7 : 0);
+            QCOMPARE(visible.value(1), (mask & 1) ? QString("1/3") : QString());
+            QCOMPARE(visible.value(6), (mask & 2) ? QString("End") : QString());
+        }
+        b.press("paste", "\"12345678901234567890😀XY\"");
+        b.press("paste", "4");
+        b.press("disp");
+        QCOMPARE(b.programDisplay().lines[3], QString("12345678901234567890😀…"));
+        QVERIFY(b.restore(b.saveWithHistory()));
+        QVERIFY(!b.programDisplay().active);
+        b.press("program", R"(brief << "gone" 1 disp >>)");
+        b.press("call", "brief");
+        QVERIFY(b.programDisplay().visibleLines().isEmpty());
+    }
+
+    void programDisplayErrors() {
+        Backend b;
+        auto fail = [&](QString command, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            const auto visible = b.programDisplay().visibleLines();
+            b.press(command, payload);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+            QCOMPARE(b.programDisplay().visibleLines(), visible);
+        };
+        fail("disp");
+        fail("freeze");
+        b.press("paste", "\"kept\"");
+        fail("disp");
+        fail("freeze");
+        for (QString invalid : {"1.5", "#1d", "2_m", "\"3\""}) {
+            b.press("paste", invalid);
+            fail("disp");
+            fail("freeze");
+            b.press("drop");
+        }
+        b.press("paste", "1");
+        b.press("disp");
+        b.press("program", R"(badDraw << cllcd "bad" 1 disp 0 freeze 0 inv >>)");
+        fail("call", "badDraw");
+        b.press("program", "recoverDraw << iferr badDraw then 7 freeze end >>");
+        b.press("call", "recoverDraw");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(b.programDisplay().visibleLines().first(), QString("kept"));
+    }
+
     void namedPrograms() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");

@@ -66,6 +66,10 @@ QVariantMap Backend::display() const {
     snapshot.insert("wordSize", state.wordSize);
     snapshot.insert("base", state.base == 2 ? "BIN" : state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");
     snapshot.insert("rows", rows());
+    if (lcd.active) {
+        snapshot.insert("lcd", lcd.visibleLines());
+        snapshot.insert("freeze", lcd.mask);
+    }
     snapshot.insert("depth", state.stack.size());
     snapshot.insert("observations", state.observations.size());
     snapshot.insert("editing", editing());

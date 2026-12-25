@@ -250,7 +250,8 @@ leaves both the stack and history unchanged.
 Run `omarpn-cli --fresh` to start empty without reading or writing either file.
 One-shot calculations, pipes, `--json` and `--keys` always run in isolation.
 
-Arguments and pipes print the final top value. Use `--full` for stored precision
+Arguments and pipes print the final top value by default. A [program display](#program-display)
+can replace it. Use `--full` for stored precision
 or `--json` for a final display snapshot. A failed operation stops batch input
 with exit status 1. In the prompt, the operands remain available for correction.
 
@@ -617,6 +618,53 @@ object on the stack. Use `eval` to run that object. A failed conversion
 restores the original string and calculator state. A successful conversion
 is one undo step. Display rounding can lose digits in a string, so use
 `lastx` to recover the original operand.
+
+### Program display
+
+Use the seven-line display to show a message or draw a board. Try this at
+the interactive prompt, pressing Enter after each line.
+
+```text
+<< cllcd
+" X | O | X" 1 disp
+"---+---+---" 2 disp
+" O | X | O" 3 disp
+"---+---+---" 4 disp
+"   |   | X" 5 disp
+7 freeze >> board sto
+board
+```
+
+```text
+ X | O | X
+---+---+---
+ O | X | O
+---+---+---
+   |   | X
+```
+
+| Command | Stack effect and display behavior |
+| --- | --- |
+| `object line disp` | Consume both values and replace one line. Strings lose their outer quotes. Other objects use display formatting. Lines below 1 select the top, above 7 the bottom. |
+| `cllcd` | Blank all seven lines without dropping any stack values. |
+| `mask freeze` | Consume the mask and keep selected areas visible when the program returns. Use `7 freeze` for the whole display. |
+
+The HP spellings `DISP`, `CLLCD` and `FREEZE` also work. Use unitless
+integers for line and mask. Add 1 for status (lines 1–2), 2 for stack
+(lines 3–7) and 4 for the menu (unused in the CLI). Zero restores normal
+output. Masks outside 0–7 select all areas. Each line fits 22 Unicode
+characters. Longer lines show the first 21 followed by an ellipsis.
+
+OmaRPN prints plain text once per submission, leaving terminal scrollback
+intact. Direct `disp` and `cllcd` automatically hold the display. Inside
+a program, use `freeze` before returning. A frozen stack area replaces
+normal result output. Explicit reports such as `stack` still work. The next
+interactive submission starts with a fresh display. Files and pipes produce
+one final display. Sessions and undo history store calculator values only.
+
+With display output, `--json` and `--keys` snapshots keep `rows` for the
+calculator stack and add `freeze` for the mask and `lcd` for the seven lines
+(blank for hidden areas, or an empty list when no text area is frozen).
 
 ### Named variables
 
