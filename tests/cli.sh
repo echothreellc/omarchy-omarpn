@@ -4,6 +4,7 @@ cli=$1
 export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
+export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
 [[ -z $("$cli" --list-sessions) ]]
 for name in '' .. ../outside /tmp/escape 'two words' --fresh; do
@@ -252,4 +253,40 @@ if command -v script >/dev/null; then
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *'omarpn> stack'*'X 1  5'* && $session != *'X 1  42'* ]]
     XDG_STATE_HOME=$original_state_home
+    mkdir -p "$XDG_CONFIG_HOME/omarpn-cli"
+    config=$XDG_CONFIG_HOME/omarpn-cli/config
+    cat > "$config" <<'EOF'
+# Personal settings
+default_session = desk
+color = never
+precision = 5 # significant digits
+stack_depth = 1
+angle = rad
+base = hex
+word_size = 8
+history_size = 2
+undo_size = 2
+results_size = 2
+precision = 99
+bogus = true
+EOF
+    session=$(printf 'status\n2 3\nstack\npi\nhistory\ndeg\nquit\n' |
+        NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *'config:12: Invalid setting'*'config:13: Invalid setting'* ]]
+    [[ $session == *'omarpn[desk]>'*'Angle = RAD'*'Base = HEX'*'Word size (bits) = 8'* ]]
+    [[ $session == *$'X 1  3\r\nomarpn[desk]> stack\r\nY 2  2\r\nX 1  3'*'X 1  3.1416'* && $session != *$'\033['* ]]
+    [[ $(cat "$XDG_STATE_HOME/omarpn-cli/sessions/desk/history") == $'pi\ndeg' ]]
+    session=$(printf 'status\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *'X 1  3.1416'*'Angle = DEG'* ]]
+    session=$(printf 'status\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session other' /dev/null)
+    [[ $session == *'omarpn[other]>'*'Angle = RAD'* ]]
+    session=$(printf 'status\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'omarpn> status'*'Angle = RAD'*'Stack depth = 0'* ]]
+    session=$(printf 'status\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
+    [[ $session == *'Angle = DEG'*'Base = DEC'* && $session != *'Invalid setting'* ]]
+    [[ $("$cli" pi 2>&1) == 3.141592654 ]]
 fi

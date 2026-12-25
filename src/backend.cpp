@@ -87,6 +87,16 @@ static bool validName(const QString &name) {
     return pattern.match(name).hasMatch() && !(name.size() == 1 && QString("ABCDEF").contains(name));
 }
 
+void Backend::startSession(const SessionDefaults &defaults) {
+    State initial;
+    initial.degrees = defaults.degrees;
+    initial.base = defaults.base;
+    initial.wordSize = defaults.wordSize;
+    undoLimit = defaults.undoLimit;
+    resultLimit = defaults.resultLimit;
+    restore(encodeState(initial));
+}
+
 QByteArray Backend::save() const {
     return encodeState(state);
 }
@@ -128,7 +138,7 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
 void Backend::recordResult(const QString &expression) {
     if (!message.isEmpty() || state.stack.isEmpty() || expression.isEmpty()) return;
     savedResults.append({expression, state.stack.last()});
-    if (savedResults.size() > historyLimit) {
+    if (savedResults.size() > resultLimit) {
         savedResults.removeFirst();
         ++firstResult;
     }
@@ -242,7 +252,7 @@ void Backend::restore(const QByteArray &data) {
         QByteArray record;
         quint8 pastCount = 0, futureCount = 0;
         in >> record >> pastCount >> futureCount;
-        if (pastCount + futureCount > historyLimit || !decodeState(record, current)) return;
+        if (pastCount + futureCount > 255 || !decodeState(record, current)) return;
         for (int i = 0; i < pastCount + futureCount; ++i) {
             HistoryStep step{};
             in >> step.group >> step.typing >> record;
@@ -253,7 +263,7 @@ void Backend::restore(const QByteArray &data) {
         if (header == resultsHeader) {
             quint8 count = 0;
             in >> first >> count;
-            if (!first || !count || count > historyLimit || first + count < first) return;
+            if (!first || !count || first + count < first) return;
             for (int i = 0; i < count; ++i) {
                 SavedResult entry;
                 in >> entry.expression >> entry.value;
@@ -267,6 +277,14 @@ void Backend::restore(const QByteArray &data) {
     resetModes();
     state = std::move(current);
     message.clear();
+    // Keep the most recent timeline steps, dropping the oldest undo entries first.
+    const auto excess = qMax<qsizetype>(0, past.size() + future.size() - undoLimit);
+    past.remove(0, qMin(excess, past.size()));
+    if (future.size() > undoLimit) future.remove(0, future.size() - undoLimit);
+    if (loadedResults.size() > resultLimit) {
+        first += loadedResults.size() - resultLimit;
+        loadedResults.remove(0, loadedResults.size() - resultLimit);
+    }
     undo = std::move(past);
     redo = std::move(future);
     savedResults = std::move(loadedResults);
@@ -314,7 +332,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
                 && !before.input.isEmpty() && !undo.isEmpty() && undo.last().typing;
             const auto group = continues ? undo.last().group : ++nextGroup;
             undo.append({before, group, typing});
-            if (undo.size() > historyLimit) undo.removeFirst();
+            if (undo.size() > undoLimit) undo.removeFirst();
             redo.clear();
         }
     }

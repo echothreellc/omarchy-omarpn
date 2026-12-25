@@ -186,5 +186,6 @@
   "Recall the operands of the last calculation in their original order.": "Hent operanderne fra den seneste beregning i deres oprindelige rækkefølge.",
   "Invalid session name": "Ugyldigt sessionsnavn",
   "Named sessions require an interactive terminal without --fresh.": "Navngivne sessioner kræver en interaktiv terminal uden --fresh.",
-  "Run an RPN file on the current stack. A failure restores the previous state.": "Kør en RPN-fil på den aktuelle stak. Ved fejl gendannes den tidligere tilstand."
+  "Run an RPN file on the current stack. A failure restores the previous state.": "Kør en RPN-fil på den aktuelle stak. Ved fejl gendannes den tidligere tilstand.",
+  "Invalid setting": "Ugyldig indstilling"
 }

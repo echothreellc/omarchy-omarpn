@@ -186,5 +186,6 @@
   "Recall the operands of the last calculation in their original order.": "Rappeler les opérandes du dernier calcul dans leur ordre initial.",
   "Invalid session name": "Nom de session incorrect",
   "Named sessions require an interactive terminal without --fresh.": "Les sessions nommées nécessitent un terminal interactif sans --fresh.",
-  "Run an RPN file on the current stack. A failure restores the previous state.": "Exécuter un fichier RPN sur la pile actuelle. En cas d’erreur, l’état précédent est restauré."
+  "Run an RPN file on the current stack. A failure restores the previous state.": "Exécuter un fichier RPN sur la pile actuelle. En cas d’erreur, l’état précédent est restauré.",
+  "Invalid setting": "Paramètre invalide"
 }

@@ -68,11 +68,13 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 - Keep interactive state separate from the desktop session. Use `--fresh` for
   manual experiments or a temporary absolute `XDG_STATE_HOME` to test persistence.
   One-shot arguments, pipes, `--json` and `--keys` must stay isolated.
+- Isolate tests from personal settings with a temporary `XDG_CONFIG_HOME`.
+  `--fresh` still loads interactive defaults. Add `--no-config` to skip them.
 - Preserve machine output. `--json` emits a final snapshot. `--keys` accepts
   keypad actions and emits one snapshot per input line or one final snapshot
   for command-line arguments. Keep prompts and ANSI escapes out of both.
   Honor `--no-color`, `NO_COLOR` and dumb terminals.
-- Command history and calculator undo are independent. Keep the last 100 commands,
+- Command history and calculator undo are independent. Keep the configured number of commands (100 by default),
   skip consecutive duplicates and save raw lines without numbers. Numbers advance
   as entries fall off and restart at 1 when loading the file. Preserve concurrent
   history merging and private file permissions.

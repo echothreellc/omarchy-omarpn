@@ -17,7 +17,6 @@
 #include <unistd.h>
 
 namespace {
-constexpr int historyLimit = 100;
 
 QString stateDirectory() {
     QString root = qEnvironmentVariable("XDG_STATE_HOME");
@@ -30,7 +29,62 @@ bool validSessionName(const QString &name) {
     return pattern.match(name).hasMatch();
 }
 
+struct Config {
+    Backend::SessionDefaults defaults;
+    QString session;
+    QString color = "auto";
+    int stackDepth = 100;
+    int precision = 10;
+    int historySize = 100;
+
+    bool assign(const QString &key, const QString &value) {
+        bool ok;
+        const int n = value.toInt(&ok);
+        const auto within = [&](int max) { return ok && n >= 1 && n <= max; };
+        if (key == "stack_depth" && within(100)) stackDepth = n;
+        else if (key == "precision" && within(20)) precision = n;
+        else if (key == "history_size" && within(10000)) historySize = n;
+        else if (key == "undo_size" && within(255)) defaults.undoLimit = n;
+        else if (key == "results_size" && within(255)) defaults.resultLimit = n;
+        else if (key == "word_size" && within(64)) defaults.wordSize = n;
+        else if (key == "angle" && (value == "deg" || value == "rad")) defaults.degrees = value == "deg";
+        else if (key == "base") {
+            static const QMap<QString, int> bases{{"bin", 2}, {"oct", 8}, {"dec", 10}, {"hex", 16}};
+            if (!bases.contains(value)) return false;
+            defaults.base = bases.value(value);
+        } else if (key == "color" && (value == "auto" || value == "never" || value == "always")) color = value;
+        else if (key == "default_session" && validSessionName(value)) session = value;
+        else return false;
+        return true;
+    }
+
+    void load(QTextStream &errors) {
+        QString root = qEnvironmentVariable("XDG_CONFIG_HOME");
+        if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.config";
+        QFile file(root + "/omarpn-cli/config");
+        if (!file.exists()) return;
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            errors << file.fileName() << ": " << file.errorString() << Qt::endl;
+            return;
+        }
+        QTextStream input(&file);
+        QString line;
+        int number = 0;
+        while (input.readLineInto(&line)) {
+            ++number;
+            line = line.section('#', 0, 0).trimmed();
+            if (line.isEmpty()) continue;
+            const auto split = line.indexOf('=');
+            if (split <= 0 || !assign(line.left(split).trimmed(), line.mid(split + 1).trimmed()))
+                errors << file.fileName() << ':' << number << ": "
+                       << QObject::tr("Invalid setting") << ": " << line << Qt::endl;
+        }
+    }
+};
+
 struct History {
+    explicit History(int limit) : limit(limit) {}
+    int limit;
     quint64 first = 1;
     QList<QByteArray> lines;
 
@@ -57,16 +111,16 @@ struct History {
 
     void append(const QByteArray &command) {
         lines.append(command);
-        if (lines.size() > historyLimit) {
+        if (lines.size() > limit) {
             lines.removeFirst();
             ++first;
         }
     }
 };
 
-History recentCommands(const QString &path) {
+History recentCommands(const QString &path, int limit) {
     QFile file(path);
-    History history;
+    History history(limit);
     if (file.open(QIODevice::ReadOnly)) {
         while (!file.atEnd()) {
             const auto line = file.readLine().trimmed();
@@ -97,7 +151,7 @@ void remember(const QString &path, History &commands, const QByteArray &command)
     // Merge only on disk so other terminals never change this session's numbers.
     QLockFile lock(path + ".lock");
     if (!lock.tryLock(100)) return;
-    auto saved = recentCommands(path);
+    auto saved = recentCommands(path, commands.limit);
     if (!saved.lines.isEmpty() && saved.lines.last() == command) return;
     saved.append(command);
     savePrivate(path, saved.lines.join('\n') + '\n');
@@ -225,7 +279,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         if (!entry.example.isEmpty()) out << QObject::tr("Example") << "  " << entry.example << '\n';
         return true;
     }
-    out << "omarpn-cli [--fresh | --session NAME] [--no-color] [--full]\n"
+    out << "omarpn-cli [--fresh | --session NAME] [--no-config] [--no-color] [--full]\n"
            "omarpn-cli [--full | --json] (--file | -f) PATH\n"
            "omarpn-cli --list-sessions\n"
            "omarpn-cli [--full | --json] 12 3 / ...\n"
@@ -253,6 +307,7 @@ int main(int argc, char **argv) {
     auto args = app.arguments().mid(1);
     if (args.value(0) == "--keys")
         return keySession(engine, args.mid(1), input, output);
+    const bool noConfig = args.removeAll("--no-config") > 0;
     QString scriptPath;
     const auto fileOption = args.indexOf(QRegularExpression("^(--file|-f)$"));
     if (fileOption >= 0) {
@@ -304,9 +359,17 @@ int main(int argc, char **argv) {
         errors << QObject::tr("Named sessions require an interactive terminal without --fresh.") << Qt::endl;
         return 1;
     }
+    Config config;
+    if (interactive && !noConfig) {
+        config.load(errors);
+        if (!fresh && sessionName.isEmpty()) sessionName = config.session;
+        engine.startSession(config.defaults);
+        engine.configure("significant", config.precision);
+    }
     const auto term = qgetenv("TERM");
     const Palette colors{interactive && !noColor && qgetenv("NO_COLOR").isEmpty()
-                         && !term.isEmpty() && term != "dumb"};
+                         && config.color != "never" && term != "dumb"
+                         && (!term.isEmpty() || config.color == "always")};
     const Palette diagnostics{colors.enabled && isatty(fileno(stderr))};
     QString report;
     auto snapshot = [&] {
@@ -417,7 +480,8 @@ int main(int argc, char **argv) {
             return;
         }
         if (interactive || report == "stack") {
-            for (int i = 0; i < rows.size(); ++i) {
+            const auto start = report == "stack" ? 0 : qMax<qsizetype>(0, rows.size() - config.stackDepth);
+            for (auto i = start; i < rows.size(); ++i) {
                 const auto level = rows.size() - i;
                 const QString label = level == 1 ? "X 1" : level == 2 ? "Y 2"
                     : QString::number(level).rightJustified(3);
@@ -434,7 +498,7 @@ int main(int argc, char **argv) {
         if (!evaluate(args.join(' '))) return 1;
     } else {
         QString history, session;
-        History commands;
+        History commands(config.historySize);
         QByteArray lastState;
         if (interactive && !fresh) {
             const auto dir = sessionName.isEmpty() ? stateDirectory() : sessionsRoot + "/" + sessionName;
@@ -465,8 +529,8 @@ int main(int argc, char **argv) {
             rl_completer_word_break_characters = breaks;
             rl_attempted_completion_function = complete;
             rl_completion_query_items = 200;
-            stifle_history(historyLimit);
-            if (!history.isEmpty()) commands = recentCommands(history);
+            stifle_history(config.historySize);
+            if (!history.isEmpty()) commands = recentCommands(history, config.historySize);
             for (const auto &command : commands.lines) add_history(command.constData());
         }
         const auto prompt = colors.prompt(sessionName);
@@ -517,7 +581,7 @@ int main(int argc, char **argv) {
             }
             if (interactive && command == "history") {
                 bool ok = true;
-                const int count = line == "history" ? historyLimit
+                const int count = line == "history" ? config.historySize
                     : line.simplified().section(' ', 1).toInt(&ok);
                 if (!ok || count < 0) {
                     errors << diagnostics.error("history [N]") << Qt::endl;

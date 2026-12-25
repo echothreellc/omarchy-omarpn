@@ -172,13 +172,13 @@ room for every operand. Older sessions that saved only x recall just that
 value until the next calculation.
 
 The interactive CLI saves the stack, last operands, six registers, named variables, angle unit, number base,
-and word size after each change. It keeps the last 100 command lines, skipping
+and word size after each change. By default it keeps the last 100 command lines, skipping
 consecutive duplicates. Type `history` for a numbered list or `history 10` for
 the last ten commands. Numbers keep increasing during a session. After command
 101, the list runs from 2 to 101. The history file stores only commands, so
 the next launch numbers those same entries from 1 to 100. Listing history
 leaves the stack and history unchanged.
-The interactive CLI also saves up to 100 calculator steps across launches.
+By default the interactive CLI saves up to 100 calculator steps across launches.
 Each change counts separately, so `10 4 /` takes three steps. After restarting,
 `undo` restores 10 and 4. You can quit, reopen and use `redo` to divide again.
 A new calculator change clears redo. Command history is separate, so even
@@ -259,6 +259,52 @@ Each operation keeps its usual undo step. Command history records the
 fails, the prompt reports the error and restores the calculator, undo/redo
 and results to their state before the run.
 
+### Startup configuration
+
+The interactive CLI reads `$XDG_CONFIG_HOME/omarpn-cli/config` (normally
+`~/.config/omarpn-cli/config`). The file is optional. Here are the built-in
+defaults, with an example named session commented out:
+
+```ini
+# Display
+color = auto
+stack_depth = 100
+precision = 10
+
+# New sessions
+angle = deg
+base = dec
+word_size = 64
+# default_session = work
+
+# History
+history_size = 100
+undo_size = 100
+results_size = 100
+```
+
+Use one setting per line. A `#` starts a comment. Invalid settings produce a
+warning with the file and line number. Other settings still apply.
+
+- `color` accepts `auto`, `never` or `always`. The last enables colors even
+  when `TERM` is unset. `--no-color`, `NO_COLOR` and `TERM=dumb` disable colors.
+- `stack_depth` (1–100) limits the automatic display to the top levels.
+  Type `stack` to see every level. `precision` (1–20) controls displayed
+  significant digits. `--full` shows stored precision.
+- `angle` (`deg` or `rad`), `base` (`bin`, `oct`, `dec` or `hex`) and
+  `word_size` (1–64 bits) apply to new sessions. Restored sessions keep
+  their saved modes.
+- `default_session` selects a [named session](#named-sessions). An explicit
+  `--session NAME` takes precedence. `--fresh` uses the configured defaults
+  without loading or saving a session.
+- `history_size` (1–10000) limits command lines. `undo_size` (1–255) limits
+  undo and redo steps combined. `results_size` (1–255) limits saved results.
+  Lower limits can discard older entries when the files are next saved.
+
+Use `--no-config` to skip this file. Combine it with `--fresh` for an empty
+calculator with built-in defaults. Batch expressions, pipes, `--file`,
+`--json`, `--keys` and the desktop app ignore this file.
+
 ### Named sessions
 
 Start or resume a named session from the shell:
@@ -272,8 +318,8 @@ omarpn-cli --list-sessions
 The prompt shows the active name, for example `omarpn[work]>`. Each name
 has its own stack, registers, variables, statistics, modes, last operands,
 undo/redo, saved results and command history. Type `quit` and reopen the same
-name to continue. Run `omarpn-cli` without a name for the original default
-session. `--list-sessions` prints only named sessions, one per line.
+name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
+when a default name is configured. `--list-sessions` prints only named sessions, one per line.
 
 Names are case-sensitive and contain 1–64 ASCII letters, digits, hyphens or
 underscores. Start with a letter or digit. Named sessions live under
@@ -307,7 +353,7 @@ its stored precision, fraction, units and word type. Recalling a random
 number gives you the original draw. Running a command again with `!2`
 uses command history and evaluates it again.
 
-The CLI keeps the last 100 results in its session file. Result numbers are
+By default the CLI keeps the last 100 results in its session file. Result numbers are
 independent of `history` and stay the same across restarts. Each successful
 calculation line saves its final x. Entering a value also counts. Failed lines,
 reports alone, stack rearrangements, `undo`, `redo` and standalone result

@@ -1036,6 +1036,42 @@ private slots:
         QCOMPARE(restored.error(), QString("Need X value"));
     }
 
+    void configurableSessionLimits() {
+        Backend b;
+        Backend::SessionDefaults defaults;
+        defaults.undoLimit = 150;
+        defaults.resultLimit = 150;
+        b.startSession(defaults);
+        QVERIFY(!b.canUndo());
+        for (int i = 1; i <= 151; ++i) {
+            b.press("clear");
+            b.press("paste", QString::number(i));
+            b.recordResult(QString::number(i));
+        }
+        const auto saved = b.saveWithHistory();
+        b.restore(saved);
+        QCOMPARE(b.results().size(), 150);
+        QCOMPARE(b.results().first().number, 2);
+        for (int i = 0; i < 150; ++i) b.press("undo");
+        QVERIFY(!b.canUndo());
+        const auto undone = b.saveWithHistory();
+        defaults.undoLimit = 2;
+        defaults.resultLimit = 2;
+        b.startSession(defaults);
+        b.restore(saved);
+        QCOMPARE(b.rows(), QStringList{"151"});
+        QCOMPARE(b.results().first().number, 150);
+        b.press("undo");
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"150"});
+        QVERIFY(!b.canUndo());
+        b.restore(undone);
+        b.press("redo");
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"77"});
+        QVERIFY(!b.canRedo());
+    }
+
     void persistentUndoRedo() {
         Backend b;
         b.press("paste", "1/3_m");

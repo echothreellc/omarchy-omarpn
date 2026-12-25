@@ -35,6 +35,14 @@ public:
     bool canUndo() const { return !undo.isEmpty(); }
     bool canRedo() const { return !redo.isEmpty(); }
     bool editing() const { return !state.input.isEmpty(); }
+    struct SessionDefaults {
+        bool degrees = true;
+        int base = 10;
+        int wordSize = 64;
+        quint8 undoLimit = 100;
+        quint8 resultLimit = 100;
+    };
+    void startSession(const SessionDefaults &defaults);
     QByteArray save() const;
     QByteArray saveWithHistory() const;
     void restore(const QByteArray &data);
@@ -95,7 +103,8 @@ private:
     static bool validateValue(Value &value, quint32 header, int base);
     static QByteArray encodeState(const State &state);
     static bool decodeState(const QByteArray &data, State &s);
-    static constexpr int historyLimit = 100;
+    quint8 undoLimit = 100;
+    quint8 resultLimit = 100;
     struct HistoryStep {
         State snapshot;
         quint64 group;
