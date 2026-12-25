@@ -2,7 +2,7 @@
 
 [← Desktop calculator](desktop.md) · [Manual](README.md) · [Full-screen terminal calculator →](tui.md)
 
-[Editing and completion](#editing-and-completion) · [Terminal colors](#terminal-colors) · [Reports and full precision](#reports-and-full-precision) · [Registers and stack operations](#registers-and-stack-operations) · [History and autosave](#history-and-autosave) · [Batch output and exit status](#batch-output-and-exit-status) · [Multiline editing](#multiline-editing)
+[Shell completion](#shell-completion) · [Editing and completion](#editing-and-completion) · [Terminal colors](#terminal-colors) · [Reports and full precision](#reports-and-full-precision) · [Registers and stack operations](#registers-and-stack-operations) · [History and autosave](#history-and-autosave) · [Batch output and exit status](#batch-output-and-exit-status) · [Multiline editing](#multiline-editing)
 
 With the combined package or a standard source install, run `omarpn-cli`
 to open the interactive calculator. Desktop and CLI sessions stay separate.
@@ -58,6 +58,60 @@ Use `fact` to calculate the factorial of the top
 value. It must be an integer from 0 through 4000.
 Quote expressions containing `*` so the shell leaves it intact. Run
 `omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
+
+## Shell completion
+
+In Bash, Zsh or Fish, type one of these lines and press Tab before
+launching the calculator. For the session example, include a space after
+`--session`. The file example assumes you are in the repository root.
+
+| Type | What to expect |
+| --- | --- |
+| `omarpn-cli --no-` | Options such as `--no-color` and `--no-config` |
+| `omarpn-tui --session ` | Saved session names shared by both clients |
+| `omarpn-cli -f docs/examples/h` | The script `hypot.rpn` |
+| `omarpn-cli 49 sqr` | `sqrt` |
+| `omarpn-cli help sq` | Matching help topics |
+| `omarpn-cli 100_k` | Units such as `100_km` and `100_kg` |
+
+Both clients suggest compatible launch options. The CLI also completes
+calculator words, register names and reports in expressions. After a
+[script path](scripts.md#pass-arguments-from-the-shell), type literals.
+Unit suffixes still complete there. A folder keeps the path open for
+the next component. Quote shell metacharacters as usual.
+
+The shell controls menus, sorting and insertion. Zsh and Fish can show
+descriptions. In Fish, move to the end of the token before completing.
+For completion inside a word in Zsh, enable `setopt COMPLETE_IN_WORD`.
+The provider ranks exact names before prefixes and substrings. Some
+shells further filter the results.
+
+Tab reads saved session names only when completing a session argument.
+It never opens a session, reads history, runs startup code or evaluates
+your input. For private names such as saved functions, launch the
+calculator and use [interactive completion](#editing-and-completion).
+
+### Enabling completion
+
+The Arch package and CMake install a completion file for each installed
+terminal client. Start a new shell after installation. For a custom
+prefix, put its `bin` directory on PATH and replace `/usr` below with
+the install prefix.
+
+- **Bash** uses `bash-completion` for automatic loading. To try the CLI
+  directly, run `source /usr/share/bash-completion/completions/omarpn-cli`.
+- **Zsh** looks for `_omarpn-cli` and `_omarpn-tui` in
+  `/usr/share/zsh/site-functions`. Include the directory in `fpath`
+  before running `autoload -Uz compinit && compinit`.
+- **Fish** loads files from `/usr/share/fish/vendor_completions.d`.
+  For a custom install, source the matching `omarpn-cli.fish` or
+  `omarpn-tui.fish` file from that prefix.
+
+If suggestions are missing, check `command -v omarpn-cli` or
+`command -v omarpn-tui`. The executable and completion files should
+come from the same build. For a source build without installation,
+use `build/` on PATH and the corresponding files under
+`build/completions/` in place of `/usr/share/`.
 
 ## Slash commands
 

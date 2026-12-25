@@ -8,6 +8,11 @@ For a trial with an empty stack, no saved settings and no startup script, run
 
 [Shortcuts](#finding-an-action) · [Editing](#editing-and-completion) · [Command palette](#command-palette) · [Panels](#calculator-panels) · [Stack Inspector](#stack-inspector) · [Programs](#programs-and-debugging) · [Sessions](#returning-to-work)
 
+Before launching, type `omarpn-tui --` and press Tab for options, or
+type `omarpn-tui --session ` with the trailing space and press Tab for
+saved names. See [shell completion](cli.md#shell-completion) for Bash,
+Zsh and Fish setup. Once the TUI opens, Tab uses its own editor.
+
 ## First calculation
 
 Type `3 4 +` and press Enter. X shows 7. Press Enter with the prompt

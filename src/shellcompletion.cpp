@@ -25,24 +25,7 @@ enum Mode { Interactive = 1, Expression = 2, Script = 4, Listing = 8, Exclusive 
 struct Option {
     const char *name;
     int modes;
-    const char *description;
-};
-const Option options[] = {
-    {"--fresh", Interactive, "Start without a saved session"},
-    {"--session", Interactive, "Open a named session"},
-    {"--no-config", Interactive | Listing, "Ignore configuration and startup script"},
-    {"--no-startup", Interactive, "Skip the startup script"},
-    {"--no-color", Interactive, "Disable terminal colors"},
-    {"--full", Interactive | Script | Expression, "Show stored precision"},
-    {"--json", Expression | Script | Listing, "Print a JSON snapshot"},
-    {"--list-sessions", Listing, "List saved sessions"},
-    {"--file", Script, "Run an RPN script"},
-    {"-f", Script, "Run an RPN script"},
-    {"--keys", Exclusive, "Read keypad actions"},
-    {"--import-hp48", Exclusive, "Import HP 48 source"},
-    {"--export-hp48", Exclusive, "Export HP 48 source"},
-    {"--help", Exclusive | Interactive, "Show help"},
-    {"-h", Exclusive | Interactive, "Show help"}
+    QString description;
 };
 
 bool matches(const Request &r, const QString &word) {
@@ -52,6 +35,8 @@ bool matches(const Request &r, const QString &word) {
 
 // Rank the editable token, preserving earlier operands in a quoted expression.
 QList<Candidate> vocabulary(const Request &r, bool topic, bool literalOnly = false) {
+    // The leading text is repeated in every candidate for a quoted expression.
+    if (r.prefix.size() > 4096) return {};
     const auto start = topic ? 0 : r.prefix.lastIndexOf(' ') + 1;
     const auto lead = r.prefix.left(start);
     const auto prefix = r.prefix.mid(start);
@@ -98,22 +83,34 @@ QList<Candidate> candidates(const Request &r) {
     const auto first = r.before.value(0);
     if (cli && (first == "help" || first == "/help" || first == "--help" || first == "-h"))
         return r.before.size() == 1 && r.after.isEmpty() ? vocabulary(r, true) : QList<Candidate>{};
-    if (cli && (first == "--import-hp48" || first == "--export-hp48"))
-        return r.before.size() == 1 ? QList<Candidate>{{"path", {}, {}}} : QList<Candidate>{};
+    if (cli && (first == "--import-hp48" || first == "--export-hp48")) {
+        if (r.before.size() != 1 || !r.after.isEmpty()) return {};
+        return {{"path", {}, {}}};
+    }
     if (cli && first == "--keys") return {};
     if (cli && (previous == "-f" || previous == "--file"))
         return {{"script-path", {}, {}}};
 
     QList<Candidate> result;
-    if (previous == "--session") {
-        if (r.before.contains("--fresh") || r.after.contains("--fresh")) return {};
-        for (const auto &name : CliSessions::names())
-            if (matches(r, name)) result.append({"session", name, {}});
-        return result;
-    }
-
     // Check both sides of the cursor, skipping option operands. A filename
     // can contain spaces or look like an expression.
+    static const Option options[] = {
+        {"--fresh", Interactive, QObject::tr("Start without a saved session")},
+        {"--session", Interactive, QObject::tr("Open a named session")},
+        {"--no-config", Interactive | Listing, QObject::tr("Ignore configuration and startup script")},
+        {"--no-startup", Interactive, QObject::tr("Skip the startup script")},
+        {"--no-color", Interactive, QObject::tr("Disable terminal colors")},
+        {"--full", Interactive | Script | Expression, QObject::tr("Show stored precision")},
+        {"--json", Expression | Script | Listing, QObject::tr("Print a JSON snapshot")},
+        {"--list-sessions", Listing, QObject::tr("List saved sessions")},
+        {"--file", Script, QObject::tr("Run an RPN script")},
+        {"-f", Script, QObject::tr("Run an RPN script")},
+        {"--keys", Exclusive, QObject::tr("Read keypad actions")},
+        {"--import-hp48", Exclusive, QObject::tr("Import HP 48 source")},
+        {"--export-hp48", Exclusive, QObject::tr("Export HP 48 source")},
+        {"--help", Exclusive | Interactive, QObject::tr("Show help")},
+        {"-h", Exclusive | Interactive, QObject::tr("Show help")}
+    };
     const auto words = r.before + r.after;
     int modes = cli ? Interactive | Script | Expression | Listing | Exclusive : Interactive;
     QStringList used;
@@ -122,7 +119,10 @@ QList<Candidate> candidates(const Request &r) {
         const auto &word = words[i];
         if (word == "--help" || word == "-h" || word == "--keys" ||
             word == "--import-hp48" || word == "--export-hp48") return {};
-        if (word == "-f" || word == "--file" || word == "--session") ++i;
+        if (word == "-f" || word == "--file" || word == "--session") {
+            // The active operand is absent from words. Keep the following flag.
+            if (i + 1 != r.before.size()) ++i;
+        }
         const auto opt = std::find_if(std::begin(options), std::end(options),
                                       [&](const Option &o) { return word == o.name; });
         if (opt == std::end(options)) {
@@ -137,6 +137,12 @@ QList<Candidate> candidates(const Request &r) {
         if (word == "-f" || word == "--file") script = true;
     }
     if (!modes) return {};
+    if (previous == "--session") {
+        if (!(modes & Interactive) || used.contains("--fresh")) return {};
+        for (const auto &name : CliSessions::names())
+            if (matches(r, name)) result.append({"session", name, {}});
+        return result;
+    }
     const bool fileArgs = r.before.contains("-f") || r.before.contains("--file");
     if (fileArgs && !r.prefix.startsWith("--")) return vocabulary(r, false, true);
     if (!expression) {
@@ -151,7 +157,7 @@ QList<Candidate> candidates(const Request &r) {
                 (name == "--no-config" && used.contains("--no-startup")) ||
                 (name == "--full" && used.contains("--json")) ||
                 (name == "--json" && used.contains("--full"))) continue;
-            result.append({"option", name, QObject::tr(option.description)});
+            result.append({"option", name, option.description});
         }
     }
     if ((modes & Expression) && !script && !r.prefix.startsWith("--"))

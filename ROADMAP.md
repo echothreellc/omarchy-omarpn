@@ -161,7 +161,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 9E. Localized shortcuts and full-screen terminal manual
   - [x] 9F. Redraw performance, numerical regressions and package checks
 - [x] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
-- [ ] **[Shell completion](docs/proposals/SHELL_COMPLETION.md#milestones-and-acceptance).** Complete CLI and TUI invocations in Bash, Zsh and Fish.
+- [x] **[Shell completion](docs/proposals/SHELL_COMPLETION.md#milestones-and-acceptance).** Complete CLI and TUI invocations in Bash, Zsh and Fish.
 
 ## Desktop experience
 

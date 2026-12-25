@@ -84,3 +84,24 @@ if not tui:
         assert not complete(flag, "sqrt", "")
     assert "sqrt" in complete("help", "square root")
     assert not complete("--session", "engineering", "sq")
+
+# A broken startup script, locked session and history must never affect Tab.
+config = home / "config/omarpn-cli"
+config.mkdir(parents=True)
+(config / "startup.rpn").write_text("something-invalid\n")
+(sessions / "science/session.lock").write_text("busy")
+(state / "omarpn-cli/history").write_text("private-command")
+before = {p: p.read_bytes() for p in home.rglob("*") if p.is_file()}
+assert "science" in complete("--session", "")
+assert "--json" not in complete("--session", "science", "--")
+if not tui:
+    assert not complete("private-command")
+    assert not complete("--keys", "--session", "")
+    assert not complete("--json", "--session", "")
+    assert not complete("--session", "", after=["--fresh"])
+    assert not complete("--json", "-f", "script", "--")
+    assert not complete("--file", "script", "--full", "--")
+    assert query(1, b"--export-hp48\0a\0\0") == "path\t\t\n"
+    assert "sqrt" in complete("49", "sq", after=["2", "+"])
+    assert complete("sq") == list(dict.fromkeys(complete("sq")))
+assert before == {p: p.read_bytes() for p in home.rglob("*") if p.is_file()}

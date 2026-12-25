@@ -29,6 +29,11 @@ for binary in omarpn omarpn-cli omarpn-tui; do
         exit 1
     fi
 done
+for client in omarpn-cli omarpn-tui; do
+    for file in "bash-completion/completions/$client" "zsh/site-functions/_$client" "fish/vendor_completions.d/$client.fish"; do
+        grep -Fxq "usr/share/$file" package-files || { echo "Missing $file in $package" >&2; exit 1; }
+    done
+done
 cp "$archive" "$package" "$out/"
 cd "$out"
 sha256sum "$archive" "${package##*/}" > SHA256SUMS

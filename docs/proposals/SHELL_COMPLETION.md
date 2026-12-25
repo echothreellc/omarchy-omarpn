@@ -1,6 +1,10 @@
 # Shell completion for the CLI and TUI
 
-**Proposed.** Track the seven milestones in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
+**Milestones 1A–1G implemented.** See [shell completion](../manual/cli.md#shell-completion)
+for setup and the [terminal roadmap](../../ROADMAP.md#terminal-experience) for status.
+Fish completes at the end of the current token. Zsh uses the shell’s
+`COMPLETE_IN_WORD` setting. The adapters follow each shell’s native
+filtering, so substring matches can differ from the interactive palette.
 
 Press Tab in Bash, Zsh or Fish before launching either terminal client.
 Both clients offer launch options and saved session names. The CLI also
@@ -97,7 +101,7 @@ completed, so TUI completion does not depend on a separate CLI executable
 being on PATH. Dispatch before normal startup, configuration, terminal
 initialization, session locking or script execution.
 
-The following protocol is proposed for version 1.
+Version 1 uses the following private protocol.
 
 1. Invoke `omarpn-cli --complete-v1 INDEX` or `omarpn-tui --complete-v1 INDEX`.
    The executable determines the client. Keep this internal switch out of
@@ -160,7 +164,7 @@ in the provider. Shell code owns cursor handling, escaping, path completion
 and presentation. Install through CMake under `CMAKE_INSTALL_DATADIR` and
 respect the install prefix and `DESTDIR`.
 
-| Shell | Integration | Proposed relative install paths |
+| Shell | Integration | Relative install paths |
 | --- | --- | --- |
 | Bash | Programmable completion using `complete` and `COMPREPLY`. Return insertions only. Request filename handling only for paths. | `bash-completion/completions/omarpn-cli` and `omarpn-tui` in the same directory |
 | Zsh | A completion function using `compadd` and native path helpers. Show descriptions and preserve groups where possible. | `zsh/site-functions/_omarpn-cli` and `_omarpn-tui` |

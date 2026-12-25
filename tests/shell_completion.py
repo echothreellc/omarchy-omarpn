@@ -10,22 +10,28 @@ import tempfile
 import termios
 import time
 
-shell, *clients = sys.argv[1:]
+shell, share, *clients = sys.argv[1:]
 if not shutil.which(shell):
     print("Missing", shell)
     sys.exit(77)
-root = Path(__file__).resolve().parents[1]
+adapter = {"bash": "bash-completion/completions/{}", "zsh": "zsh/site-functions/_{}",
+           "fish": "fish/vendor_completions.d/{}.fish"}[shell]
 tmp = tempfile.TemporaryDirectory(dir=Path.cwd())
 home = Path(tmp.name)
 for binary in clients:
     client = Path(binary).name
     (home / client).symlink_to(Path(binary).resolve())
-    template = (root / "share/completions" / (shell + ".in")).read_text()
+    source = Path(share).resolve() / adapter.format(client)
+    assert source.is_file(), source
     name = "_" + client if shell == "zsh" else client + ".completion"
-    (home / name).write_text(template.replace("@client@", client))
+    (home / name).symlink_to(source)
 
 (home / "two words.rpn").touch()
 (home / "two-other.txt").touch()
+(home / "δοκιμή.rpn").touch()
+(home / "wild*card.rpn").touch()
+(home / "quote's.rpn").touch()
+(home / ".hidden.rpn").touch()
 (home / "subdir").mkdir()
 (home / "subdir/test.rpn").touch()
 (home / "x$(touch BAD).rpn").touch()
@@ -96,6 +102,10 @@ try:
     check("omarpn-cli -f two\t", "{-f}{two words.rpn}")
     check("omarpn-cli -f subd\tte\t", "{-f}{subdir/test.rpn}")
     check("omarpn-cli -f x\t", "{-f}{x$(touch BAD).rpn}")
+    check("omarpn-cli -f wild\t", "{-f}{wild*card.rpn}")
+    check("omarpn-cli -f quote\t", "{-f}{quote's.rpn}")
+    check("omarpn-cli -f .hid\t", "{-f}{.hidden.rpn}")
+    check("omarpn-cli -f δοκ\t", "{-f}{δοκιμή.rpn}")
     assert not (home / "BAD").exists()
 finally:
     os.close(fd)

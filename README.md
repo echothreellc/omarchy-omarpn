@@ -26,6 +26,8 @@ Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/
 
 Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
 
+Bash, Zsh and Fish support [shell completion](docs/manual/cli.md#shell-completion) for both terminal clients.
+
 The CLI keeps exact fractions, polar complex numbers, vectors and quantities on the same stack.
 
 <img src="docs/screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">

@@ -10,7 +10,7 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Command-line calculator](cli.md)**
 
-[Editing and completion](cli.md#editing-and-completion) · [Terminal colors](cli.md#terminal-colors) · [Reports and full precision](cli.md#reports-and-full-precision) · [Registers and stack operations](cli.md#registers-and-stack-operations) · [History and autosave](cli.md#history-and-autosave) · [Batch output and exit status](cli.md#batch-output-and-exit-status) · [Multiline editing](cli.md#multiline-editing)
+[Shell completion](cli.md#shell-completion) · [Editing and completion](cli.md#editing-and-completion) · [Terminal colors](cli.md#terminal-colors) · [Reports and full precision](cli.md#reports-and-full-precision) · [Registers and stack operations](cli.md#registers-and-stack-operations) · [History and autosave](cli.md#history-and-autosave) · [Batch output and exit status](cli.md#batch-output-and-exit-status) · [Multiline editing](cli.md#multiline-editing)
 
 **[Full-screen terminal calculator](tui.md)**
 

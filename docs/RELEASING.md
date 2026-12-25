@@ -60,6 +60,7 @@ awk -v tag="$tag" '
 - [ ] Run as an ordinary user. Review coverage and any numerical discrepancies.
   The desktop, CLI and TUI ship in one package per architecture.
   Verify that native CI runs the installed TUI tests on x86-64 and ARM64.
+  Check that Bash, Zsh and Fish complete both installed clients on both architectures.
   Check F1, F7, F8, F11, terminal resizing and shell restoration
   against the [TUI verification guide](proposals/TUI.md#verification).
   Use the existing login session for local checks. The offscreen tests
