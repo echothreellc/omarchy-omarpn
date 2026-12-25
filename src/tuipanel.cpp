@@ -30,8 +30,34 @@ void Panel::open(const QString &name, const Backend &engine) {
                    {"CONJ", QObject::tr("Conjugate"), "conj"}, {"ABS", QObject::tr("Magnitude"), "abs"},
                    {"ARG", QObject::tr("Angle"), "arg"}, {"SIGN", QObject::tr("Direction"), "sign"}};
     }
+    if (id == "Alt+M") {
+        title = QObject::tr("Memory");
+        searchable = true;
+        memory(engine);
+    }
     filterChoices();
     updatePreview(engine);
+}
+
+void Panel::memory(const Backend &engine) {
+    choices.clear();
+    const auto vars = engine.variables();
+    const auto regs = engine.memory();
+    const auto action = QStringList{"RCL", "STO", "PURG"}.at(tab);
+    status = "Tab  ·  " + action + "    A–F  /  " + QObject::tr("Variables");
+    if (tab != 2) {
+        for (int i = 0; i < regs.size(); ++i) {
+            const auto name = QString("ABCDEF").mid(i, 1);
+            choices.append({name, "A–F  ·  " + regs[i], tab ? "sto" + name : name, {},
+                            tab ? QObject::tr("Replace %1? [y/N]").arg(name) : QString()});
+        }
+    }
+    for (auto it = vars.cbegin(); it != vars.cend(); ++it) {
+        const auto name = it.key();
+        choices.append({name, QObject::tr("Variables") + "  ·  " + it.value().toString(),
+                        action.toLower(), name, tab == 1 ? QObject::tr("Replace %1? [y/N]").arg(name) :
+                        tab == 2 ? QObject::tr("Delete %1? [y/N]").arg(name) : QString()});
+    }
 }
 
 void Panel::filterChoices() {
@@ -39,7 +65,8 @@ void Panel::filterChoices() {
     matches.clear();
     QList<Choice> prefixes, parts;
     for (const auto &item : choices) {
-        if (filter.isEmpty() || !item.key.compare(filter, Qt::CaseInsensitive))
+        if (!filter.isEmpty() && item.key == filter) matches.prepend(item);
+        else if (filter.isEmpty() || !item.key.compare(filter, Qt::CaseInsensitive))
             matches.append(item);
         else if (item.key.startsWith(filter, Qt::CaseInsensitive))
             prefixes.append(item);
@@ -48,12 +75,19 @@ void Panel::filterChoices() {
     }
     matches += prefixes;
     matches += parts;
+    if (id == "Alt+M" && tab == 1 && !filter.isEmpty() &&
+        (matches.isEmpty() || matches.first().key != filter))
+        matches.append({filter, "X → " + filter, "sto", filter});
 }
 
 void Panel::navigate(const Event &event, int height, const Backend &engine) {
     const auto key = event.key;
     const int last = qMax(0, int(matches.size()) - 1);
-    if (key == Key::Home) selected = 0;
+    if (key == Key::Tab && id == "Alt+M") {
+        tab = (tab + 1) % 3;
+        memory(engine);
+        filterChoices();
+    } else if (key == Key::Home) selected = 0;
     else if (key == Key::End) selected = last;
     else if (key == Key::Up || key == Key::PageUp)
         selected = qMax(0, selected - (key == Key::Up ? 1 : height));
@@ -98,7 +132,14 @@ void Panel::updatePreview(const Backend &engine) {
     apply(copy, item);
     invalid = !copy.error().isEmpty();
     if (invalid) preview = copy.error();
-    else if (id == "F3") {
+    else if (id == "Alt+M") {
+        if (tab == 0) {
+            View mode;
+            mode.base = copy.display().value("base").toString();
+            mode.wordSize = copy.display().value("wordSize").toString() + " bit";
+            preview = valueType(copy.inspectLevel(1), mode) + "  ·  " + copy.rows().last();
+        } else preview = tab == 1 ? engine.rows().last() + " → " + item.key : "PURG  " + item.key;
+    } else if (id == "F3") {
         const auto mode = copy.display();
         preview = mode.value("base").toString() + "  ·  " + mode.value("wordSize").toString() + " bit";
         if (copy.hasX()) preview += "   X  " + copy.rows().last();

@@ -460,5 +460,7 @@
   "Full precision": "Volle Genauigkeit",
   "Help topics": "Hilfethemen",
   "Saved program": "Gespeichertes Programm",
-  "Saved function": "Gespeicherte Funktion"
+  "Saved function": "Gespeicherte Funktion",
+  "Replace %1? [y/N]": "%1 ersetzen? [y/N]",
+  "Delete %1? [y/N]": "%1 löschen? [y/N]"
 }

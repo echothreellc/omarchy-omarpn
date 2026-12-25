@@ -132,6 +132,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect("∠".encode())
         t.send(b"\x15\x04")
 
+    # Phase 4D
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"42 stoA 7 speed sto\r\033msPeEd\x0c")
+        t.expect(b"RCL")
+        t.expect(b"speed")
+        t.expect(b"Decimal value")
+        t.send(b"\r\033m\tA\r")
+        t.expect(b"Replace A?")
+        t.send(b"y\r\033m\t\tspeed\r")
+        t.expect(b"Delete speed?")
+        t.send(b"n\r\033")
+        t.expect(b"Stack")
+        t.send(b"\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

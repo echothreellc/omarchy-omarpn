@@ -460,5 +460,7 @@
   "Full precision": "Fuld præcision",
   "Help topics": "Hjælpeemner",
   "Saved program": "Gemt program",
-  "Saved function": "Gemt funktion"
+  "Saved function": "Gemt funktion",
+  "Replace %1? [y/N]": "Erstat %1? [y/N]",
+  "Delete %1? [y/N]": "Slet %1? [y/N]"
 }

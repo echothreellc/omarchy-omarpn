@@ -51,6 +51,8 @@ struct View {
     bool hideMemory = false;
 };
 
+QString valueType(const QVariantMap &fields, const View &view);
+
 // The executable owns one terminal for its lifetime. All curses and signal
 // handling stays here, including while the process is stopped by the shell.
 class Screen {

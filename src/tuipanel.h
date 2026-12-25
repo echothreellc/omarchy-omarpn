@@ -11,9 +11,10 @@ struct Choice {
 struct Panel {
     QString id, title, status, filter, preview;
     QList<Choice> choices, matches;
-    int selected = 0;
+    int selected = 0, tab = 0;
     bool searchable = false, invalid = false;
 
+    void memory(const Backend &engine);
     void open(const QString &name, const Backend &engine);
     void filterChoices();
     void navigate(const Event &event, int height, const Backend &engine);

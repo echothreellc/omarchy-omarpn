@@ -532,7 +532,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         return true;
     }
     if (key == Key::Panel) {
-        view.panel.open("F" + QString::number(event.character), engine);
+        view.panel.open(event.character == 'M' ? "Alt+M" : "F" + QString::number(event.character), engine);
         return true;
     }
     if (key == Key::Inspect) { view.inspector.emplace(); return true; }

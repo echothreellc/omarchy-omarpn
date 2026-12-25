@@ -85,7 +85,8 @@ bool Screen::open(bool color, bool highlight) {
     }
     // Reserve Alt shortcuts without interpreting their Escape prefix as a
     // request to discard the draft. Do not override terminfo function keys.
-    for (const char *sequence : {"\033m", "\033p", "\033s"})
+    define_key("\033m", KEY_MAX + 7);
+    for (const char *sequence : {"\033p", "\033s"})
         define_key(sequence, KEY_MAX + 3);
     define_key("\033[1;5D", KEY_MAX + 4);
     define_key("\033[1;5C", KEY_MAX + 5);
@@ -199,6 +200,7 @@ Event Screen::next(int timeout) {
         }
         if (pasting) return {Key::Idle};
         switch (c) {
+        case KEY_MAX + 7: return {Key::Panel, 'M'};
         case KEY_MAX + 6: return {Key::Newline};
         case KEY_ENTER: return {Key::Enter};
         case KEY_BACKSPACE: return {Key::Backspace};
@@ -534,7 +536,7 @@ bool Screen::confirm(const QString &message) {
     return ask(message, answer) && (answer.toLower() == "y" || answer.toLower() == "yes");
 }
 
-static QString valueType(const QVariantMap &fields, const View &view) {
+QString valueType(const QVariantMap &fields, const View &view) {
     const auto size = fields.value("dimensions").toString();
     if (fields.contains("matrix")) return QObject::tr("Matrix (%1)").arg(size);
     if (fields.contains("vector")) return QObject::tr("Vector (%1)").arg(size);
