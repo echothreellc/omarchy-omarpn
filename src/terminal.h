@@ -42,6 +42,12 @@ struct Evaluation {
 
 // Batch evaluation never touches interactive history or session files.
 Evaluation evaluate(Backend &engine, const QString &line, bool record = false);
+struct TestRun {
+    QString error;
+    QStringList stack, display;
+};
+TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
+                const std::function<void(Backend &)> &attach = {});
 Evaluation runScript(Backend &engine, const QString &path, bool record = false);
 CommandHelp lookupHelp(const Backend &engine, const QString &topic);
 

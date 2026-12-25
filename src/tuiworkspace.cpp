@@ -2,8 +2,8 @@
 #include <cwctype>
 
 namespace Tui {
-Workspace::Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config)
-    : engine(engine), commands(commands), full(full), fresh(fresh), config(config) {
+Workspace::Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config, Program &program)
+    : program(program), engine(engine), commands(commands), full(full), fresh(fresh), config(config) {
     refresh();
 }
 

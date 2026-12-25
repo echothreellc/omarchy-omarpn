@@ -38,6 +38,8 @@ struct SourceView {
     Backend::DefinitionEdit change() const;
     Draft buffer;
     std::wstring baseline;
+    QStringList test;
+    int scroll = 0;
     bool editing = false;
     bool dirty() const { return baseline != buffer.text; }
     std::pair<size_t, size_t> delimiters() const;

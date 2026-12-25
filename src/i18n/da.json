@@ -498,5 +498,7 @@
   "Rename %1? References stay unchanged. [y/N]": "Omdøb %1? Referencer ændres ikke. [y/N]",
   "Save": "Gem",
   "Saved": "Gemt",
-  "Save pending": "Afventer gemning"
+  "Save pending": "Afventer gemning",
+  "Run copy": "Kør kopi",
+  "Test stack": "Teststak"
 }

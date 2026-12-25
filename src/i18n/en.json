@@ -498,5 +498,7 @@
   "Rename %1? References stay unchanged. [y/N]": "Rename %1? References stay unchanged. [y/N]",
   "Save": "Save",
   "Saved": "Saved",
-  "Save pending": "Save pending"
+  "Save pending": "Save pending",
+  "Run copy": "Run copy",
+  "Test stack": "Test stack"
 }

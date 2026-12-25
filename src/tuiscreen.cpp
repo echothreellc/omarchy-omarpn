@@ -409,12 +409,12 @@ void workspace(const View &view, int last) {
     }
 }
 
-void report(const QStringList &lines, int &scroll, int height, const QString &title, bool preview = false) {
+void report(const QStringList &lines, int &scroll, int height, const QString &title, bool preview = false, int left = 0) {
     // Wrap the original strings afresh on resize. Never feed display text back to the engine.
     const int top = LINES - 3 - height;
     const int margin = title.isEmpty() ? 0 : 2;
-    if (margin) frame(top, 0, LINES - 2, COLS, title);
-    const int width = COLS - 2 * margin;
+    if (margin) frame(top, left, LINES - 2, COLS - left, title);
+    const int width = COLS - left - 2 * margin;
     std::vector<std::wstring> rows;
     for (const auto &line : lines) {
         const auto text = printable(line);
@@ -434,7 +434,7 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
     }
     scroll = qBound(0, scroll, qMax(0, int(rows.size()) - height));
     for (int row = 0; row < height && row + scroll < int(rows.size()); ++row) {
-        put(top + 1 + row, margin, rows[row + scroll], width);
+        put(top + 1 + row, left + margin, rows[row + scroll], width);
     }
 }
 }
@@ -781,14 +781,23 @@ static void drawHints(const QStringList &footer) {
 
 int Screen::sourceWidth() const { return COLS - 10; }
 
-static void drawSource(const SourceView &source, const Backend &engine, bool highlight, int width) {
+static void drawSource(SourceView &source, const Backend &engine, bool highlight, int width) {
+    const bool testing = !source.test.isEmpty();
+    const int divider = testing && COLS >= 90 ? COLS * 3 / 5 : 0;
+    if (testing) {
+        report(source.test, source.scroll, LINES - 4, QObject::tr("Test stack"), false, divider);
+        curs_set(0);
+        drawHints({QObject::tr("Esc  Back"), "↑ ↓"});
+        if (!divider) return;
+        width = divider - 10;
+    }
     const auto &buffer = source.buffer;
     const auto layout = buffer.layout(width);
     const auto styles = highlight ? draftStyles(buffer, engine) : std::vector<int>{};
     const int height = LINES - 4;
     const int first = qMax(0, layout.current - height + 1);
     const auto [open, close] = source.delimiters();
-    frame(0, 0, LINES - 3, COLS, (source.editing ? QObject::tr("Edit") : QObject::tr("Programs")) +
+    frame(0, 0, LINES - 3, width + 10, (source.editing ? QObject::tr("Edit") : QObject::tr("Programs")) +
           "  ·  " + source.name + (source.dirty() ? " *" : ""));
     for (int i = first; i < int(layout.rows.size()) && i < first + height; ++i) {
         const auto &row = layout.rows[i];
@@ -807,12 +816,13 @@ static void drawSource(const SourceView &source, const Backend &engine, bool hig
             x += n;
         }
     }
+    if (testing) return;
     put(LINES - 2, 2, printable(source.status), COLS - 4, A_BOLD);
     curs_set(source.editing);
     if (source.editing) {
-        drawHints({"Ctrl+O  " + QObject::tr("Save"), "Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
+        drawHints({"Ctrl+O  " + QObject::tr("Save"), "Ctrl+R  " + QObject::tr("Run copy"), "Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
         move(1 + layout.current - first, 8 + layout.column);
-    } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), QObject::tr("Esc  Back")});
+    } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), "Ctrl+R  " + QObject::tr("Run copy"), QObject::tr("Esc  Back")});
 }
 
 bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {

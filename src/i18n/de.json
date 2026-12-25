@@ -498,5 +498,7 @@
   "Rename %1? References stay unchanged. [y/N]": "%1 umbenennen? Verweise bleiben unverändert. [y/N]",
   "Save": "Speichern",
   "Saved": "Gespeichert",
-  "Save pending": "Speichern ausstehend"
+  "Save pending": "Speichern ausstehend",
+  "Run copy": "Kopie testen",
+  "Test stack": "Teststapel"
 }

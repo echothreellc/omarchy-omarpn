@@ -224,6 +224,24 @@ int main(int argc, char **argv) try {
 
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     using D = Backend::DefinitionEdit;
+    {
+        Backend live;
+        CHECK(Terminal::evaluate(live, "<< 3 ^ >> cube sto << cube 2 * >> twiceCube sto 3").ok());
+        const auto before = live.saveWithHistory();
+        D trial{D::Replace, "twiceCube", live.program("twiceCube"), "twiceCube", "<< cube 4 * >>"};
+        CHECK(Terminal::runCopy(live, trial).stack == QStringList{"108"});
+        trial.source = "<< 5 stoA 0 / >>";
+        CHECK(!Terminal::runCopy(live, trial).error.isEmpty());
+        trial.source = "<< \"Ready\" msgbox >>";
+        int prompts = 0;
+        CHECK(!Terminal::runCopy(live, trial, [&](Backend &copy) {
+            copy.setProgramPrompt([&](const QString &, QString *, const Backend::InputOptions &) {
+                ++prompts;
+                return false;
+            });
+        }).error.isEmpty());
+        CHECK(prompts == 1 && live.saveWithHistory() == before);
+    }
     const auto check = [](const QString &source) {
         return Backend::checkDefinition({D::Create, {}, {}, "diff", source});
     };

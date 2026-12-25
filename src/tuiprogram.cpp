@@ -5,9 +5,15 @@
 
 namespace Tui {
 Program::Program(Backend &engine, Screen &screen) : engine(engine), screen(screen) {
-    engine.setProgramWait([this](int timeout) { return wait(timeout); });
-    engine.setProgramPrompt([this](const QString &message, QString *answer, const Backend::InputOptions &options) {
-        return prompt(message, answer, options);
+    attach(engine);
+}
+
+// The copy has its own LCD and callbacks but shares the terminal event
+// queue, including typeahead and close notifications, with the live run.
+void Program::attach(Backend &target) {
+    target.setProgramWait([this, &target](int timeout) { return wait(target, timeout); });
+    target.setProgramPrompt([this, &target](const QString &message, QString *answer, const Backend::InputOptions &options) {
+        return prompt(target, message, answer, options);
     });
 }
 
@@ -27,12 +33,12 @@ bool Program::cancelled(Key key) const {
     return closed != Key::Idle || key == Key::Quit || key == Key::Escape || key == Key::Interrupt || key == Key::External;
 }
 
-int Program::wait(int timeout) {
+int Program::wait(Backend &target, int timeout) {
     QElapsedTimer timer;
     timer.start();
     bool repaint = timeout != 0;
     while (true) {
-        if (repaint && !screen.program(engine.programDisplay(), {}, nullptr, false)) {
+        if (repaint && !screen.program(target.programDisplay(), &target == &engine ? QString() : QObject::tr("Run copy"), nullptr, false)) {
             closed = Key::Error;
             return -1;
         }
@@ -68,17 +74,18 @@ int Program::wait(int timeout) {
     }
 }
 
-bool Program::prompt(const QString &message, QString *answer, const Backend::InputOptions &options) {
+bool Program::prompt(Backend &target, const QString &message, QString *answer, const Backend::InputOptions &options) {
     Draft response;
     if (answer) {
         response.set(*answer);
         if (options.cursor >= 0) response.cursor = qMin(size_t(options.cursor), response.text.size());
     }
     auto label = options.retry ? QObject::tr("Invalid syntax") + "  " + message : message;
+    if (&target != &engine) label.prepend(QObject::tr("Run copy") + "  ·  ");
     if (!answer) label += "  " + QObject::tr("Press Enter to continue");
     bool redraw = true;
     while (true) {
-        if (redraw && !screen.program(engine.programDisplay(), label, answer ? &response : nullptr, options.overwrite)) {
+        if (redraw && !screen.program(target.programDisplay(), label, answer ? &response : nullptr, options.overwrite)) {
             closed = Key::Error;
             return false;
         }

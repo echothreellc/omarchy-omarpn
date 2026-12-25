@@ -498,5 +498,7 @@
   "Rename %1? References stay unchanged. [y/N]": "Renommer %1 ? Les références restent inchangées. [y/N]",
   "Save": "Enregistrer",
   "Saved": "Enregistré",
-  "Save pending": "Enregistrement en attente"
+  "Save pending": "Enregistrement en attente",
+  "Run copy": "Exécuter la copie",
+  "Test stack": "Pile de test"
 }

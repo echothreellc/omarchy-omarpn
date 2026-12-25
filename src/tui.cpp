@@ -71,7 +71,7 @@ int run(Options options, Translator &translator, QString &failure) {
     sessions.persist();
 
     Tui::Program program(engine, screen);
-    Tui::Workspace app(engine, workspace, options.full, options.fresh, config);
+    Tui::Workspace app(engine, workspace, options.full, options.fresh, config, program);
     output.flush();
     app.view.message = messages.simplified();
     bool redraw = true;

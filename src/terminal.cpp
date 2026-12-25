@@ -60,6 +60,19 @@ Evaluation evaluate(Backend &target, const QString &line, bool record) {
     return result;
 }
 
+TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
+                const std::function<void(Backend &)> &attach) {
+    Backend copy;
+    if (!copy.restore(live.save())) return {QObject::tr("Cannot read session"), {}, {}};
+    const auto options = live.options();
+    for (auto it = options.cbegin(); it != options.cend(); ++it) copy.configure(it.key(), it.value());
+    const auto error = copy.editDefinition(edit);
+    if (!error.isEmpty()) return {error, {}, {}};
+    if (attach) attach(copy);
+    copy.press("call", edit.target);
+    return {copy.error(), copy.rows(true), copy.programDisplay().visibleLines()};
+}
+
 Evaluation runScript(Backend &target, const QString &path, bool record) {
     Evaluation result;
     QFile script(path);

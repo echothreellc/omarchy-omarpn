@@ -4,9 +4,10 @@
 #include "tuiscreen.h"
 
 namespace Tui {
+class Program;
 class Workspace {
 public:
-    Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config);
+    Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config, Program &program);
     void refresh();
     bool paletteReady();
     bool input(Event event, Screen &screen, QTextStream &output, QString &messages);
@@ -36,6 +37,7 @@ private:
     QString submission();
     void present(const Terminal::Reply &reply, QTextStream &output);
 
+    Program &program;
     Backend &engine;
     Terminal::Workspace &commands;
     bool full, fresh;

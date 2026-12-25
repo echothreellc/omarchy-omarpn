@@ -191,6 +191,10 @@ load the expression into the editor for review before running it again.
 
 **Alt+P** searches named RPN programs and algebraic functions in the active session.
 Enter opens the source viewer. R runs the saved name on the live stack.
+Ctrl+R tests the saved source or unsaved draft on a copy of the current calculator.
+Esc closes the test stack without applying changes. At 90 columns or wider,
+the test stack appears beside the source.
+
 E edits a separate draft. Enter inserts an indented line and Tab adds two spaces.
 Ctrl+O saves the definition in one undo step. Invalid drafts stay open
 with the error location selected. In the browser, press Tab

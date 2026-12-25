@@ -1,4 +1,5 @@
 #include "tuiworkspace.h"
+#include "tuiprogram.h"
 
 namespace Tui {
 void SourceView::load(const QString &key, const QString &source) {
@@ -146,6 +147,28 @@ void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QS
     auto &source = *view.source;
     auto &buffer = source.buffer;
     const auto key = event.key;
+    if (!source.test.isEmpty()) {
+        const auto step = screen.panelHeight();
+        if (key == Key::Down || key == Key::PageDown) source.scroll += key == Key::Down ? 1 : step;
+        if (key == Key::Up || key == Key::PageUp) source.scroll -= key == Key::Up ? 1 : step;
+        if (key == Key::Escape || key == Key::Quit || key == Key::Cancel || key == Key::Enter)
+            source.test.clear();
+        return;
+    }
+    if (key == Key::Search) {
+        if (!source.validate()) return;
+        const auto run = Terminal::runCopy(engine, source.change(), [&](Backend &copy) { program.attach(copy); });
+        source.status.clear();
+        source.scroll = 0;
+        if (!run.error.isEmpty()) source.test.append(run.error);
+        source.test += run.display;
+        if (run.stack.isEmpty()) source.test.append(QObject::tr("Empty stack"));
+        for (int i = 0; i < run.stack.size(); ++i) {
+            const QString level = i == 0 ? "X 1" : i == 1 ? "Y 2" : QString::number(i + 1);
+            source.test.append(level + "  " + run.stack.at(run.stack.size() - 1 - i));
+        }
+        return;
+    }
     if (key == Key::Escape || key == Key::Quit || key == Key::Cancel) {
         if (source.dirty() && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return;
         if (source.original.isEmpty()) selectProgram({});
