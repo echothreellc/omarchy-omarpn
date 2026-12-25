@@ -157,7 +157,8 @@ static void printArray(QTextStream &out, const Palette &colors, const QString &l
     const int rows = array.value("rows").toInt(), columns = array.value("columns").toInt();
     const auto title = array.contains("matrix") ? QObject::tr("Matrix (%1)") : QObject::tr("Vector (%1)");
     out << label << "  " << title.arg(array.value("dimensions").toString()) << '\n';
-    const int width = terminalWidth();
+    constexpr int indent = 7; // Two spaces beyond the stack value column.
+    const int width = terminalWidth() - indent;
     const int gutter = QString::number(rows).size();
     QList<int> widths;
     QStringList values;
@@ -175,7 +176,7 @@ static void printArray(QTextStream &out, const Palette &colors, const QString &l
             used += widths[end++] + 2;
         if (start) out << '\n';
         for (int r = 0; r <= rows; ++r) {
-            out << colors.label((r ? QString::number(r) : QString()).rightJustified(gutter));
+            out << QString(indent, ' ') << colors.label((r ? QString::number(r) : QString()).rightJustified(gutter));
             for (int c = start; c < end; ++c) {
                 const auto text = r ? values.at((r - 1) * columns + c) : QString::number(c + 1);
                 out << QString(2 + widths[c] - ProgramScreen::cells(text), ' ')

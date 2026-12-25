@@ -885,9 +885,9 @@ if command -v script >/dev/null; then
     [[ $session == *$'Y 2  1/3_m\r\nX 1  1/3_m'* && $session != *'Z 3'* ]]
     [[ $(cat "$XDG_STATE_HOME/idle/omarpn-cli/history") == $'1/3_m\nundo' ]]
     session=$(printf '[[12345 67890 12345 67890][1/3 4 5 6]]\nstack\n/full\n/quit\n' |
-        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec 'stty cols 20; "$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec 'stty cols 22; "$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
     [[ $session == *$'X 1  [[2 × 4]]\r\n'* ]]
-    [[ $session == *$'X 1  Matrix (2 × 4)\r\n       1      2\r\n1  12345  67890\r\n2    1/3      4\r\n\r\n       3      4\r\n1  12345  67890\r\n2      5      6\r\n'* ]]
+    [[ $session == *$'X 1  Matrix (2 × 4)\r\n              1      2\r\n       1  12345  67890\r\n       2    1/3      4\r\n\r\n              3      4\r\n       1  12345  67890\r\n       2      5      6\r\n'* ]]
     [[ $session == *'X 1  [[12345 67890 12345 67890][1/3 4 5 6]]'* ]]
     session=$(printf '[5 6] [[5 2][2 3]] 5 6 /\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
@@ -1386,7 +1386,7 @@ EOF
     }
     session=$(printf '[[1/3 2][3 4]]\n/session copy first\n/session copy second --full\n/session use first\nstack\n/session use second\nundo\nredo\nstack\n/quit\n' |
         XDG_STATE_HOME="$original_state_home/arrays" run_session)
-    [[ $session == *'Switched to session first'*$'X 1  Matrix (2 × 2)\r\n     1  2\r\n1  1/3  2\r\n2    3  4'*'Switched to session second'*$'X 1  Matrix (2 × 2)\r\n     1  2\r\n1  1/3  2\r\n2    3  4'* ]]
+    [[ $session == *'Switched to session first'*$'X 1  Matrix (2 × 2)\r\n            1  2\r\n       1  1/3  2\r\n       2    3  4'*'Switched to session second'*$'X 1  Matrix (2 × 2)\r\n            1  2\r\n       1  1/3  2\r\n       2    3  4'* ]]
     [[ $("$cli" help /session) == *'/session copy NAME [--full]'*'/session delete NAME'* ]]
     session=$(printf "42\\n/session -\\n/ses\\tne\\tlab\\n8 stoA\\n3 length sto\\n<< 2 * >> twice sto\\n'cube(x)=x^3' define\\n9 sqrt\\n/session\\n/session co\\tarchive --f\\t\\n/session copy draft\\n/session re\\tengineering\\n/session list\\n/session -\\n!!\\n/session -\\n/session use dra\\t\\n/session\\nA\\nlength rcl\\n2 cube\\n/session use\\n/quit\\n" | run_session)
     [[ $session == *'No previous session'*'Created session lab'*'Variables = 1'*'Programs = 1'*'Functions = 1'* ]]
