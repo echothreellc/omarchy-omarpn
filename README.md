@@ -20,8 +20,6 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 ## Install on Omarchy
 
-**Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
-
 Both **v0.7.0** Arch packages include the desktop app (`omarpn`) and the
 command-line calculator (`omarpn-cli`). Choose the package matching `uname -m`.
 
