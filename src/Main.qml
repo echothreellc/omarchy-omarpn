@@ -28,7 +28,8 @@ ApplicationWindow {
     maximumHeight: initialSize ? startupHeight : 16777215
     onFrameSwapped: if (initialSize) initialSize = false
     visible: true
-    title: "OmaRPN"
+    property bool temporarySession: false
+    title: temporarySession ? qsTr("OmaRPN (temporary)") : "OmaRPN"
     color: win.panel
 
     Material.theme: win.light ? Material.Light : Material.Dark

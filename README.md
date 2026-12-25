@@ -1181,7 +1181,19 @@ For **+**, **−**, **×** and **÷**, mixing a word and an ordinary number conv
 
 Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← x↔y**, press **Left** then **E**, or use **Ctrl+Z**.
 
-History holds up to 100 changes and resets when you reopen the app. The stack, unfinished input, angle mode, memory, and settings are saved locally on normal exit.
+The desktop app remembers up to 100 undo and redo steps across launches.
+Swipes still follow number boundaries after reopening.
+
+### Desktop autosave
+
+After about two seconds without changes, OmaRPN saves the stack,
+unfinished input, memory, statistics, modes, settings and undo/redo history.
+Closing normally saves pending changes immediately. After a crash, the app
+restores the last completed save. Changes since that save can be lost.
+
+The first window owns the saved session. Additional windows open a copy of
+the last save and show **OmaRPN (temporary)** in the title. Their changes
+stay temporary even if the first window closes. CLI sessions are separate.
 
 ## Keyboard
 

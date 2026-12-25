@@ -36,7 +36,7 @@ if(NOT OMARPN_BUILD_GUI)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Gui Network Qml Quick QuickControls2 DBus Test)
-add_library(omarpn_desktop STATIC src/calculatorview.cpp src/theme.cpp src/translator.cpp src/floating.cpp)
+add_library(omarpn_desktop STATIC src/desktopsession.cpp src/calculatorview.cpp src/theme.cpp src/translator.cpp src/floating.cpp)
 target_link_libraries(omarpn_desktop PUBLIC omarpn_core
   Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
 

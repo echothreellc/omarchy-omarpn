@@ -22,6 +22,8 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 - `src/cli.cpp` owns shell commands, reports, completion candidates and terminal output.
 - `src/clieditor.cpp` owns libedit integration and live syntax highlighting. Keep
   ANSI sequences out of input buffers, history and the shared engine.
+- `src/desktopsession.cpp` owns desktop profile locking, autosave and restore.
+  Preserve swipe groups with `saveWithHistory()` and keep previews isolated.
 - `src/clisessions.cpp` manages interactive sessions, command history and locks.
   Keep session files isolated from batch modes and `--fresh`.
 - `src/keypad.cpp` owns shift modes, key interpretation, and display snapshots.

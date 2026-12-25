@@ -19,6 +19,7 @@
 
 #include "backend.h"
 #include "calculatorview.h"
+#include "desktopsession.h"
 #include "floating.h"
 #include "theme.h"
 #include "translator.h"
@@ -2660,6 +2661,105 @@ private slots:
         QCOMPARE(b.press("copy").copyText, "42.01");
     }
 
+    void desktopSavesUnfinishedEntry() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings settings(home.filePath("session.conf"), QSettings::IniFormat);
+        Backend b;
+        const auto previous = b.save();
+        settings.setValue("session", previous);
+        settings.sync();
+        DesktopSession session(b, settings);
+        QVERIFY(!session.temporary());
+        for (auto key : {"1", "2", "e", "neg"}) b.press(key);
+        QTest::qWait(700);
+        QCOMPARE(settings.value("session").toByteArray(), previous);
+        QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), b.saveWithHistory(), 5000);
+        Backend copy;
+        QVERIFY(copy.restore(settings.value("session").toByteArray()));
+        QVERIFY(copy.editing());
+        QCOMPARE(copy.rows(), QStringList{"12e-"});
+        copy.press("undoEntry");
+        QVERIFY(copy.rows().isEmpty());
+    }
+
+    void desktopSessionRecovery() {
+        // A separate process exercises both the event-loop shutdown path and
+        // abrupt termination without sharing QSettings' in-process cache.
+        const auto path = qEnvironmentVariable("OMARPN_TEST_PROFILE");
+        if (!path.isEmpty()) {
+            Backend b;
+            QSettings settings(path, QSettings::IniFormat);
+            DesktopSession session(b, settings);
+            QVERIFY(!session.temporary());
+            if (qEnvironmentVariableIsSet("OMARPN_TEST_QUIT")) {
+                QVERIFY(b.canRedo());
+                b.press("redoEntry");
+                b.configure("significant", 17);
+                QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+            } else {
+                for (auto key : {"4", "2", "enter", "stoA", "5", "6", "enter", "undoEntry"})
+                    b.press(key);
+                b.configure("group", true);
+            }
+            QCoreApplication::exec();
+            return;
+        }
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const auto file = home.filePath("session.conf");
+        QSettings settings(file, QSettings::IniFormat);
+        Backend original;
+        settings.setValue("session", original.save());
+        settings.sync();
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("OMARPN_TEST_PROFILE", file);
+        env.remove("OMARPN_TEST_QUIT");
+        QProcess child;
+        child.setProcessEnvironment(env);
+        child.setProgram(QCoreApplication::applicationFilePath());
+        child.setArguments({"desktopSessionRecovery"});
+        child.start();
+        QVERIFY(child.waitForStarted());
+        QTRY_VERIFY_WITH_TIMEOUT((settings.sync(), settings.value("group").toBool()), 5000);
+        {
+            Backend second;
+            DesktopSession copy(second, settings);
+            QVERIFY(copy.temporary());
+            QCOMPARE(second.rows(), QStringList{"42"});
+            second.press("clear");
+            QTest::qWait(2200);
+        }
+        child.kill();
+        QVERIFY(child.waitForFinished());
+        settings.sync();
+        Backend restored;
+        QVERIFY(restored.restore(settings.value("session").toByteArray()));
+        QCOMPARE(restored.rows(), QStringList{"42"});
+        QCOMPARE(restored.memory().first(), "42");
+        QVERIFY(restored.canUndo());
+        QVERIFY(restored.canRedo());
+
+        // The killed process left its lock behind. Recover it and quit
+        // before the debounce timer can run.
+        env.insert("OMARPN_TEST_QUIT", "1");
+        child.setProcessEnvironment(env);
+        child.start();
+        QVERIFY(child.waitForFinished(5000));
+        QCOMPARE(child.exitCode(), 0);
+        settings.sync();
+        Backend reopened;
+        DesktopSession session(reopened, settings);
+        QVERIFY(!session.temporary());
+        QCOMPARE(reopened.options().value("significant").toInt(), 17);
+        QCOMPARE(reopened.rows(), QStringList({"42", "56"}));
+        reopened.press("undo");
+        QCOMPARE(reopened.rows(), QStringList({"42", "56"}));
+        QVERIFY(reopened.editing());
+        reopened.press("undoEntry");
+        QCOMPARE(reopened.rows(), QStringList{"42"});
+    }
+
     void importsRpnCalcProfile() {
         QTemporaryDir home;
         QVERIFY(home.isValid());
@@ -3138,6 +3238,11 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
+
+        QCOMPARE(window->title(), "OmaRPN");
+        QVERIFY(window->setProperty("temporarySession", true));
+        QCOMPARE(window->title(), "OmaRPN (temporary)");
+        QVERIFY(window->setProperty("temporarySession", false));
 
         auto *pulse = item(window->contentItem(), "feedback-3");
         QVERIFY(pulse);

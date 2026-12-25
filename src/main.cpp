@@ -10,9 +10,11 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QUrl>
+#include <optional>
 
 #include "backend.h"
 #include "calculatorview.h"
+#include "desktopsession.h"
 #include "floating.h"
 #include "theme.h"
 #include "translator.h"
@@ -44,32 +46,10 @@ int main(int argc, char *argv[]) {
     refreshIcon();
     Backend backend;
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
-    if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
-        // Import the previous app's session once, leaving the original intact.
-        QSettings settings;
-        if (!settings.contains("session")) {
-            QSettings legacy("Omarchy", "rpncalc");
-            legacy.setFallbacksEnabled(false);
-            auto keys = backend.options().keys();
-            keys << "session" << "swap";
-            for (const auto &key : keys)
-                if (legacy.contains(key) && !settings.contains(key))
-                    settings.setValue(key, legacy.value(key));
-        }
-        backend.restore(settings.value("session").toByteArray());
-        // Older versions saved false even when the user never changed the default.
-        if (!settings.contains("separator") && settings.value("swap").toBool())
-            backend.configure("separator", 1);
-        for (const auto &name : backend.options().keys())
-            if (settings.contains(name)) backend.configure(name, settings.value(name));
-        QObject::connect(&app, &QGuiApplication::aboutToQuit, &backend, [&backend] {
-            QSettings settings;
-            settings.setValue("session", backend.save());
-            const auto options = backend.options();
-            for (auto it = options.begin(); it != options.end(); ++it)
-                settings.setValue(it.key(), it.value());
-        });
-    }
+    QSettings settings;
+    std::optional<DesktopSession> session;
+    if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT"))
+        session.emplace(backend, settings);
 
     CalculatorView calculator(backend);
     QQmlApplicationEngine engine;
@@ -77,6 +57,8 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("calculator", &calculator);
+    if (session && session->temporary())
+        engine.setInitialProperties({{"temporarySession", true}});
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

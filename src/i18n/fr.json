@@ -187,6 +187,7 @@
   "Recall the operands of the last calculation in their original order.": "Rappeler les opérandes du dernier calcul dans leur ordre initial.",
   "(default)": "(par défaut)",
   "(default, not saved)": "(par défaut, non enregistrée)",
+  "OmaRPN (temporary)": "OmaRPN (temporaire)",
   "(fresh)": "(temporaire)",
   "(unnamed)": "(sans nom)",
   "Session already open in another terminal": "Session déjà ouverte dans un autre terminal",

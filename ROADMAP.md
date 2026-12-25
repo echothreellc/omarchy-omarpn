@@ -104,7 +104,7 @@ Start multivariable statistics once array storage and row and column access are 
 - [ ] Let users tap a stack level to duplicate its value and long-press to copy, move or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
 - [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
 - [ ] Add searchable calculation history and full-precision result recall to the desktop app.
-- [ ] Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
+- [x] Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
 - [ ] Remember the previous window size.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.
@@ -156,7 +156,7 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 
 ## Accuracy and reliability
 
-- [ ] Save desktop calculator state incrementally so it can be recovered after a crash.
+- [x] [Save desktop calculator state incrementally](README.md#desktop-autosave) so it can be recovered after a crash.
 - [ ] Compare randomized calculations with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
 
 ## Cross-platform support
