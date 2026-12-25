@@ -176,11 +176,57 @@ supports multivariable data.
 
 ### 7. Advanced linear algebra
 
-Review RANK, COND, RREF, LU, LQ, QR, SCHUR, SVD, SVL, EGV and EGVL. For each decomposition specify output order,
-permutations, normalization and singular cases. Test reconstruction and
-residuals. Equivalent signs or eigenvector scales can describe the same
-answer. Start with real results. Defer complex eigenpairs, including those
-of real matrices, to Phase 8. Reject unsupported results without losing inputs.
+Deliver Phase 7 in four stages, in order. Each stage covers real inputs
+and real results. Follow the [command verification guide](../../DEVELOPMENT.md#command-verification)
+and check command names, operand order, result levels and error recovery
+on the HP 48GX. Document normalization, singular cases and any extensions
+in help and the README. Include engine and CLI regressions for each stage.
+
+Check numerical results at stored precision against independent references.
+Allow equivalent signs and eigenvector scales. Test insufficient stack
+space for multiple outputs and verify that errors and unsupported results
+preserve inputs, LAST X, LASTARG and undo history.
+
+#### 7A. Rank, conditioning and row reduction
+
+Commands include `RANK`, `COND` and `RREF`.
+
+Verify the norm used by COND and how RANK and RREF treat small pivots.
+Document any differences from the exact rank decisions in Phase 5.
+Test rectangular, singular and nearly dependent matrices at different
+scales. Check pivot positions and that applying RREF twice gives the
+same result. Verify the condition number against independent references.
+If an operation needs singular values, share the internal calculation
+with 7C.
+
+#### 7B. LU, LQ and QR decompositions
+
+Commands include `LU`, `LQ` and `QR`.
+
+Record factor dimensions and permutation conventions. Reconstruct the
+input from the returned factors and permutations. Check triangular
+structure and orthogonality where applicable. Include a matrix that
+requires a row swap, tall and wide inputs, and rank-deficient cases.
+
+#### 7C. Singular values and SVD
+
+Commands include `SVL` and `SVD`.
+
+Verify singular value order, factor shapes and the orientation of the
+right singular vectors. Compare SVL with SVD and independent references.
+Check reconstruction and orthogonality for rectangular matrices,
+repeated singular values and zero singular values. Compare subspaces
+when the choice of basis is arbitrary.
+
+#### 7D. Schur decomposition and real eigenpairs
+
+Commands include `SCHUR`, `EGV` and `EGVL`.
+
+Verify the Schur form and factor order. Check reconstruction and
+orthogonality. Compare EGVL with EGV and check each residual A v − λ v.
+Cover nonsymmetric matrices, repeated eigenvalues and defective matrices.
+Verify how SCHUR handles real 2 × 2 blocks. Defer complex eigenpairs,
+including those of real matrices, to Phase 8.
 
 ### 8. Complex vectors and matrices
 

@@ -19,12 +19,15 @@ These documents describe proposed changes and the decisions behind implemented f
 
 1. Build shared array objects, storage and display.
 2. Add vector and matrix operations, indexing and row and column access.
-3. Reuse those objects for ΣDAT and descriptive statistics.
-4. Add correlation, covariance, regression, prediction and model selection.
-5. Implement linear systems and factorization as needed.
-6. Build the Matrix Writer and connect it to the desktop calculator.
-7. Extend the desktop statistics interface and add advanced analysis.
-8. Extend array operations and the Matrix Writer to complex values. Keep ΣDAT real.
+3. Implement square solves and minimum-norm least squares.
+4. Build the desktop Matrix Writer.
+5. Follow [stages 7A–7D](VECTORS_AND_MATRICES.md#7-advanced-linear-algebra) for advanced linear algebra.
+6. Extend arrays and the Matrix Writer to complex values in Phase 8. Keep ΣDAT real.
+
+Statistics can proceed independently after step 2. Start with ΣDAT and
+descriptive statistics, then add correlation, covariance, regression,
+prediction and model selection. Reuse the Matrix Writer from step 4 for
+the desktop statistics interface.
 
 The phase numbers in each proposal track its own work. Multiline array input and
 CSV/TSV support are shared [terminal proposals](../../ROADMAP.md#terminal-experience).
