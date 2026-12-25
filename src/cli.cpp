@@ -321,7 +321,9 @@ int main(int argc, char **argv) {
         if (interactive || report == "stack") {
             for (int i = 0; i < rows.size(); ++i) {
                 const auto level = rows.size() - i;
-                output << colors.label(QString::number(level)) << "  "
+                const QString label = level == 1 ? "X 1" : level == 2 ? "Y 2"
+                    : QString::number(level).rightJustified(3);
+                output << colors.label(label) << "  "
                        << (level == 1 ? colors.result(rows[i]) : rows[i]) << '\n';
             }
         } else {

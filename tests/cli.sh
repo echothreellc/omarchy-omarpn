@@ -46,8 +46,10 @@ if error=$("$cli" --json 2_m 1_s convert); then exit 1; fi
 if error=$("$cli" --json 10 2 pick); then exit 1; fi
 [[ $error == *'"rows":["10","2"]'* && $error == *'Invalid stack level'* ]]
 [[ $("$cli" stack) == 'Empty stack' ]]
-[[ $("$cli" 10 20 30 stack) == $'3  10\n2  20\n1  30' ]]
-[[ $("$cli" --full 1.234567890123456 2 stack) == $'2  1.234567890123456\n1  2' ]]
+[[ $("$cli" 10 20 30 stack) == $'  3  10\nY 2  20\nX 1  30' ]]
+[[ $("$cli" --full 1.234567890123456 2 stack) == $'Y 2  1.234567890123456\nX 1  2' ]]
+stack=$("$cli" {1..100} stack)
+[[ $stack == $'100  1\n 99  2\n'*$'\n 10  91\n  9  92\n'*$'\nY 2  99\nX 1  100' ]]
 [[ $("$cli" 7 stoA 1/3_m stoF regs) == $'A = 7\nB = 0\nC = 0\nD = 0\nE = 0\nF = 1/3_m' ]]
 [[ $("$cli" --full 1.234567890123456 stoB regs) == *'B = 1.234567890123456'* ]]
 [[ $("$cli" --json 42 stoA regs) == *'"registers":{"A":"42"'* ]]
@@ -90,36 +92,36 @@ if command -v script >/dev/null; then
     [[ $prompt == *$'\033[1;36momarpn' ]]
     printf '49 sqr\t\n2\n\022sqrt\n0 /\nquit\n' >&"${COLOR[1]}"
     session=$(cat <&"${COLOR[0]}")
-    [[ $session == *$'\033[36m2\033[0m  2\r\n\033[36m1\033[0m  \033[1;32m7\033[0m'* ]]
+    [[ $session == *$'\033[36mY 2\033[0m  2\r\n\033[36mX 1\033[0m  \033[1;32m7\033[0m'* ]]
     [[ $session == *$'\033[31m/: Division by zero\033[0m'* ]]
     session=$(printf '3 4 +\nquit\n' |
         NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-color --fresh' /dev/null)
-    [[ $session != *$'\033['* && $session == *'1  7'* ]]
+    [[ $session != *$'\033['* && $session == *'X 1  7'* ]]
     session=$(printf '3 4 +\nquit\n' |
         NO_COLOR= OMARPN_CLI="$cli" TERM=dumb timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session != *$'\033['* && $session == *'1  7'* ]]
+    [[ $session != *$'\033['* && $session == *'X 1  7'* ]]
     export NO_COLOR=1
     session=$(printf '9 square\nhelp sqr\t\nhelp bogus\nundo\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *'49 sqrt → 7'*'Unknown help topic: bogus'*$'1  9\r\n'* ]]
+    [[ $session == *'49 sqrt → 7'*'Unknown help topic: bogus'*$'X 1  9\r\n'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *$'1  7\r\n'* && $session == *$'1  1\r\n'* && $session == *$'1  26.8224_m/s\r\n'* ]]
-    [[ $session == *$'1  4\r\n'* && $session == *sqrt*square* && $session != *'Invalid '* ]]
+    [[ $session == *$'X 1  7\r\n'* && $session == *$'X 1  1\r\n'* && $session == *$'X 1  26.8224_m/s\r\n'* ]]
+    [[ $session == *$'X 1  4\r\n'* && $session == *sqrt*square* && $session != *'Invalid '* ]]
     session=$(printf '7\n12 3 /\n\033[A\033[A\033[B\033[D\033[D\033[D\033[D\033[D\033[C0\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
-    [[ $session == *$'2  4\r\n1  40\r\n'* ]]
+    [[ $session == *$'Y 2  4\r\nX 1  40\r\n'* ]]
     session=$(printf '\033[A\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
-    [[ $session == *$'2  40\r\n1  40\r\n'* ]]
+    [[ $session == *$'Y 2  40\r\nX 1  40\r\n'* ]]
     # Wait for the prompt so the terminal passes Ctrl+R to libedit instead
     # of consuming it as the line discipline's reprint character.
     coproc SEARCH { OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null; }
     read -r -d '>' -t 4 -u "${SEARCH[0]}" prompt
     printf '\022 /\022\n\022120\007\nstack\nquit\n' >&"${SEARCH[1]}"
     session=$(cat <&"${SEARCH[0]}")
-    [[ $session == *$'stack\r\n5  7\r\n4  4\r\n3  40\r\n2  40\r\n1  4\r\n'* ]]
+    [[ $session == *$'stack\r\n  5  7\r\n  4  4\r\n  3  40\r\nY 2  40\r\nX 1  4\r\n'* ]]
     state_file=$XDG_STATE_HOME/omarpn-cli/session
     [[ $(stat -c %a "$state_file") == 600 ]]
     printf 'clear 8 stws rad hex 42 stoA 2 +\nquit\n' |
@@ -127,17 +129,17 @@ if command -v script >/dev/null; then
     before=$(sha256sum "$history_file" "$state_file")
     session=$(printf '9\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *$'1  9\r\n'* && $session != *'1  44'* ]]
+    [[ $session == *$'X 1  9\r\n'* && $session != *'X 1  44'* ]]
     [[ $("$cli" A) == 0 && $(printf 'A\n' | "$cli") == 0 ]]
     [[ $(sha256sum "$history_file" "$state_file") == "$before" ]]
     session=$(printf 'A rcws pi cos #FF\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
-    [[ $session == *$'5  44\r\n4  42\r\n3  8\r\n2  -1\r\n1  #FFh\r\n'* ]]
+    [[ $session == *$'  5  44\r\n  4  42\r\n  3  8\r\nY 2  -1\r\nX 1  #FFh\r\n'* ]]
     [[ $(stat -c %a "$history_file") == 600 ]]
     session=$(printf '3 stoA\n4\n+\nstack\nregs\nstatus\nundo\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *$'stack\r\n1  7\r\n'* && $session == *$'regs\r\nA = 3\r\n'* ]]
-    [[ $session == *$'status\r\nAngle = DEG\r\n'* && $session == *$'undo\r\n2  3\r\n1  4\r\n'* ]]
+    [[ $session == *$'stack\r\nX 1  7\r\n'* && $session == *$'regs\r\nA = 3\r\n'* ]]
+    [[ $session == *$'status\r\nAngle = DEG\r\n'* && $session == *$'undo\r\nY 2  3\r\nX 1  4\r\n'* ]]
     # Load a legacy file, exceed the limit, then restart with raw commands.
     { echo "#omarpn-history 50"; seq 100; } > "$history_file"
     session=$(printf '101\nhistory\nquit\n' |
@@ -154,20 +156,20 @@ if command -v script >/dev/null; then
     [[ $session == *'!!: History entry not found'* && $session == *'!99: History entry not found'* ]]
     [[ $session == *$'!!\r\n9 sqrt\r\n'* && $session == *$'!1\r\n9 sqrt\r\n'* ]]
     [[ $session == *$'!-2\r\n4\r\n'* && $session == *$'!sq\r\nsquare\r\n'* ]]
-    [[ $session == *$'!?sqrt?\r\n9 sqrt\r\n'* && $session == *$'1  259\r\n'* ]]
+    [[ $session == *$'!?sqrt?\r\n9 sqrt\r\n'* && $session == *$'X 1  259\r\n'* ]]
     [[ $session == *$'    6  9 sqrt\r\n    7  +\r\n'* ]]
     session=$(printf '3\nfact\n!!\n5\nfact 2 /\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *$'1  6\r\n'* && $session == *$'!!\r\nfact\r\n1  720\r\n'* && $session == *$'1  60\r\n'* ]]
+    [[ $session == *$'X 1  6\r\n'* && $session == *$'!!\r\nfact\r\nX 1  720\r\n'* && $session == *$'X 1  60\r\n'* ]]
     diff <(seq 2 101) "$history_file"
     printf 'clear 10 sig+ 20 sig+\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
     session=$(printf 'mean\nclsig\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
-    [[ $session == *$'1  15\r\n'* ]]
+    [[ $session == *$'X 1  15\r\n'* ]]
     printf 'clear 11 radius sto\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
     session=$(printf 'vars\nradi\trcl\nradius purg\nradius rcl\nundo\nradius rcl +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
-    [[ $session == *'radius = 11'* && $session == *'Unknown variable'* && $session == *$'1  22\r\n'* ]]
+    [[ $session == *'radius = 11'* && $session == *'Unknown variable'* && $session == *$'X 1  22\r\n'* ]]
 fi

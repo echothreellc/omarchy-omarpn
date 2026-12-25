@@ -140,7 +140,7 @@ of an expression. These commands leave stack values, registers and undo history 
 
 | Command | Output |
 | --- | --- |
-| `stack` | Every level, numbered with x at level 1 |
+| `stack` | Every occupied level, right-aligned up to 100, with `X 1` at the bottom and `Y 2` above it |
 | `regs` | All six registers, A through F |
 | `status` | Angle unit, base, word size, precision, stack depth and observation count |
 | `vars` | Named variables and their values |
