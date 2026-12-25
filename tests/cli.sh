@@ -7,6 +7,31 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G User's Guide 14-2–3, 14-7, 14-10–11. Named forms from the
+# Advanced User's Reference 3-59, 3-128, 3-143, 3-245, 3-266 and 3-353.
+[[ $("$cli" '[[1 2][3 4]] [[5 6][7 8]] *') == '[[19 22][43 50]]' ]]
+[[ $("$cli" '[[1 2 3][4 5 6]] [1 0 -1] *') == '[-2 -2]' ]]
+[[ $("$cli" '[[1 2]] trn') == '[[1][2]]' ]]
+[[ $("$cli" '[[1 2]] size') == '{ 1 2 }' ]]
+[[ $("$cli" '[[1 2 3][4 5 6]] {2 1} get') == 4 ]]
+[[ $("$cli" '[[1 2 3][4 5 6]] 4 99 put') == '[[1 2 3][99 5 6]]' ]]
+[[ $("$cli" '[1 2] {2} 3 put 2 get') == 3 ]]
+[[ $("$cli" '2 idn') == '[[1 0][0 1]]' ]]
+[[ $("$cli" '{2 3} 7 con') == '[[7 7 7][7 7 7]]' ]]
+[[ $("$cli" '[1 2 3] {2 2} rdm') == '[[1 2][3 0]]' ]]
+[[ $("$cli" '{2 3} ranm size') == '{ 2 3 }' ]]
+[[ $("$cli" "[[1 2]] data sto 'data' trn data") == '[[1][2]]' ]]
+[[ $("$cli" "[[1 2]] data sto 'data' {2 2} rdm 'data' idn data") == '[[1 0][0 1]]' ]]
+[[ $("$cli" "<< -> mat << 'mat' 5 con 'mat' {1 2} 9 put mat >> >> fill sto [[1 2]] fill") == '[[5 9]]' ]]
+[[ $("$cli" "'gram(m)=trn(m)*m' define [[1 2][3 4]] gram") == '[[10 14][14 20]]' ]]
+[[ $("$cli" "'idn(2)' eval") == '[[1 0][0 1]]' ]]
+for op in trn idn con rdm ranm; do
+    "$cli" help "$op" >/dev/null
+    for name in "$op" "'$op'"; do
+        if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
+    done
+done
+if "$cli" "1 data sto 'data' idn" 2>/dev/null; then exit 1; fi
 # HP 48G User's Guide 13-4–5. Cartesian subset, CROSS requires three elements.
 [[ $("$cli" '[1 2 3] [4 5 6] dot') == 32 ]]
 [[ $("$cli" '[1 0 0] [0 1 0] cross') == '[0 0 1]' ]]
@@ -863,6 +888,9 @@ EOF
     session=$(printf '[1 2] [3 4] dot\t\n[1 0 0] [0 1 0] cro\t\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *$'X 1  11\r\n'*$'X 1  [0 0 1]\r\n'* ]]
+    session=$(printf '2 id\ttr\tsize\n[1 2 3] {2 2} rd\t\n{2 3} ranm\tsize\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'X 1  { 2 2 }'*'X 1  [[1 2][3 0]]'*'X 1  { 2 3 }'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

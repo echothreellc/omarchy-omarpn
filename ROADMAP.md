@@ -36,7 +36,7 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 
 - [x] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
 - [x] Add vector arithmetic, magnitude, dot and cross products.
-- [ ] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
+- [x] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
 - [ ] Support row, column and submatrix operations.
 - [ ] Add determinants, inverses and linear system solvers.
 - [ ] Build a desktop Matrix Writer shared with Statistics.

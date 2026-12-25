@@ -887,6 +887,155 @@ private slots:
         QCOMPARE(b.saveWithHistory(), before);
     }
 
+    // HP 48G User's Guide 14-2–3, 14-10–11. Multiplication computes y times x.
+    void matrixOperations() {
+        auto check = [](QString y, QString x, QString op, QString expected) {
+            Backend b;
+            b.configure("significant", 2);
+            if (!y.isEmpty()) b.press("paste", y);
+            b.press("paste", x);
+            QCOMPARE(b.error(), QString());
+            const auto args = b.rows(true);
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), QStringList{expected});
+            QCOMPARE(b.press("copy").copyText, expected);
+            Backend copy;
+            QVERIFY(copy.restore(b.saveWithHistory()));
+            copy.press("undo");
+            QCOMPARE(copy.save(), before);
+            copy.press("redo");
+            copy.press("lastx");
+            QCOMPARE(copy.rows(true).last(), args.last());
+            copy.press("drop");
+            copy.press("lastarg");
+            QCOMPARE(copy.rows(true), QStringList{expected} + args);
+        };
+        check("[[1 2][3 4]]", "[[5 6][7 8]]", "*", "[[19 22][43 50]]");
+        check("[[1 2 3][4 5 6]]", "[[1 2][3 4][5 6]]", "*", "[[22 28][49 64]]");
+        check("[[1 2 3][4 5 6]]", "[1 0 -1]", "*", "[-2 -2]");
+        check("[[1 2]]", "[[3][4]]", "*", "[[11]]");
+        check("[[1 2]]", "[3 4]", "*", "[11]");
+        check("[[1/3 1/2]]", "[[1][1]]", "*", "[[5/6]]");
+        check("[[1e10000 1 -1e10000]]", "[1e10000 2 1e10000]", "*", "[2]");
+        check("[[1 2]]", "[[4 1]]", "-", "[[-3 1]]");
+        check("[[1][2]]", "[[4][1]]", "+", "[[5][3]]");
+        check("", "[[1 -2]]", "neg", "[[-1 2]]");
+        check("2", "[[1 2]]", "*", "[[2 4]]");
+        check("[[1 2]]", "2", "/", "[[0.5 1]]");
+        check("", "[[1 2 3][4 5 6]]", "trn", "[[1 4][2 5][3 6]]");
+        check("", "[[1/3 1.234567890123456789]]", "trn", "[[1/3][1.234567890123456789]]");
+        check("", "2.5", "idn", "[[1 0 0][0 1 0][0 0 1]]");
+        check("", "[[9]]", "idn", "[[1]]");
+        check("{2 3}", "7", "con", "[[7 7 7][7 7 7]]");
+        check("{2}", "1/3", "con", "[1/3 1/3]");
+        check("[[1][2]]", "3", "con", "[[3][3]]");
+        check("[1 2 3]", "{2 2}", "rdm", "[[1 2][3 0]]");
+        check("[[1 2][3 4]]", "{3}", "rdm", "[1 2 3]");
+        check("", "[[1 2 3][4 5 6]]", "size", "{ 2 3 }");
+        check("", "[1]", "size", "{ 1 }");
+    }
+
+    // HP 48G Advanced User's Reference 3-128, 3-245 and 3-310.
+    void matrixAccess() {
+        Backend b;
+        const QString original = "[[1 2 3][4 5 6]]";
+        b.press("paste", "9");
+        b.press("sqrt");
+        b.press("drop");
+        b.press("paste", original);
+        b.press("stoA");
+        b.press("sto", "data");
+        b.press("paste", "'data'");
+        b.press("paste", "{2 1}");
+        b.press("paste", "1/3");
+        const auto before = b.save();
+        b.press("put");
+        QVERIFY(b.rows().isEmpty());
+        QCOMPARE(b.memory(true).first(), original);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("paste", "'data'");
+        b.press("paste", "4");
+        b.press("get");
+        b.press("lastx");
+        QCOMPARE(b.rows(true), QStringList({"1/3", "9"}));
+        b.press("A");
+        b.press("paste", "6");
+        b.press("paste", "4/2");
+        b.press("put");
+        QCOMPARE(b.rows(true).last(), "[[1 2 3][4 5 2/1]]");
+        b.press("paste", "{2 3}");
+        b.press("get");
+        QCOMPARE(b.rows(true).last(), "2");
+        Backend copy;
+        QVERIFY(copy.restore(b.saveWithHistory()));
+        QCOMPARE(copy.saveWithHistory(), b.saveWithHistory());
+    }
+
+    // HP 48G User's Guide 14-3. Check range and replay without relying on a seed.
+    void randomArrays() {
+        Backend b;
+        b.press("paste", "{32 32}");
+        b.press("ranm");
+        QCOMPARE(b.inspectLevel(1)["dimensions"].toString(), "32 × 32");
+        const auto literal = b.press("copy").copyText;
+        const auto cells = QString(literal).remove('[').replace(']', ' ').split(' ', Qt::SkipEmptyParts);
+        QCOMPARE(cells.size(), 1024);
+        for (const auto &cell : cells) {
+            bool ok;
+            const int n = cell.toInt(&ok);
+            QVERIFY(ok && n >= -9 && n <= 9);
+        }
+        b.press("undo");
+        b.press("redo");
+        QCOMPARE(b.press("copy").copyText, literal);
+        b.press("paste", "[1 2 3]");
+        b.press("ranm");
+        b.press("size");
+        QCOMPARE(b.rows(true).last(), "{ 3 }");
+    }
+
+    void matrixRecovery() {
+        auto fail = [](QStringList args, QString op, QString error) {
+            Backend b;
+            for (const auto &value : args) {
+                b.press("paste", value);
+                QCOMPARE(b.error(), QString());
+            }
+            b.press("paste", "8");
+            b.press("undo");
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+            b.press("redo");
+            QCOMPARE(b.rows().last(), "8");
+        };
+        fail({}, "idn", "Need X value");
+        fail({"[1]"}, "rdm", "Need Y value");
+        fail({"'missing'"}, "trn", "Unknown variable");
+        fail({"[1]"}, "trn", "Invalid array");
+        fail({"1", "{1}"}, "rdm", "Invalid array");
+        fail({"[[1 2]]"}, "idn", "Invalid array dimensions");
+        fail({"33"}, "idn", "Invalid array dimensions");
+        for (auto shape : {"{}", "{1 2 3}", "{0}", "{1.5 2}", "{1_m}", "{2147483647 2}"})
+            fail({shape, "1"}, "con", "Invalid array dimensions");
+        fail({"{1}", "(1,2)"}, "con", "Invalid number");
+        fail({"[[1 2]]", "[[1][2]]"}, "+", "Invalid array dimensions");
+        fail({"[[1 2]]", "[1]"}, "*", "Invalid array dimensions");
+        fail({"[[1 2]]", "[1 2]"}, "+", "Invalid number");
+        fail({"[[1 2]]", "0"}, "/", "Division by zero");
+        fail({"[[9e10000]]", "[2]"}, "*", "Numeric overflow");
+        fail({"[[1]]", "1", "3_m"}, "put", "Invalid number");
+        for (auto index : {"0", "3", "{1}", "{0 1}", "{1 3}", "{1 1.5}", "{1 #1d}"})
+            fail({"[[1 2]]", index}, "get", "Invalid array index");
+        fail({"<< 32 idn dup * >>"}, "eval", "Program limit exceeded");
+        fail({"<< 1 10 start 32 idn drop next >>"}, "eval", "Program limit exceeded");
+    }
+
     void arrayFailures() {
         Backend b;
         b.press("paste", "[1 2]");

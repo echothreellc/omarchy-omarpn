@@ -44,7 +44,7 @@ class Backend::Algebra {
                 if (!take(")")) return false;
             }
             static const QStringList unary = QString(
-                "sqrt sq square re im conj inv neg sign abs arg fact ln log exp ten sin cos tan asin acos atan "
+                "sqrt sq square re im conj inv neg sign abs trn idn arg fact ln log exp ten sin cos tan asin acos atan "
                 "sinh cosh tanh asinh acosh atanh").split(' ');
             static const QStringList binary{"root", "logx", "mod", "dot", "cross"};
             if (unary.contains(token) || binary.contains(token)) {
@@ -147,7 +147,7 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
         case Term::Variable: {
             const auto value = locals.contains(term.text) ? locals.value(term.text) : state.variables.value(term.text);
             if (value.isMissing()) return tr("Unknown variable");
-            if (!value.isScalar() && !value.isComplex() && !value.isVector()) return tr("Invalid number");
+            if (!value.isScalar() && !value.isComplex() && !value.isArray()) return tr("Invalid number");
             if (stack.size() >= 100) return tr("Stack full");
             stack.append(value);
             break;

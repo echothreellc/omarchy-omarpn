@@ -293,7 +293,8 @@ stack, registers, variables and last operands, counting copies. In programs,
 each cell parsed from a literal costs one additional instruction. Reduced
 integer fractions keep `/1` so they retain their exact type on copy.
 Commands, units, binary words and complex pairs are invalid inside an
-array. Matrix arithmetic and array indexing are planned.
+array. Use [matrix calculations and indexing](#matrix-calculations-and-indexing)
+to work with individual elements.
 
 Arrays work in RPN programs, named variables, registers A–F, saved results
 and sessions. Above 12 elements, the stack shows a dimension summary.
@@ -335,6 +336,56 @@ The lowercase command names `dot` and `cross` are reserved.
 omarpn-cli "'magnitude(v)=sqrt(dot(v,v))' define [3 4] magnitude"  # 5
 omarpn-cli "[1 2 3] u sto [4 5 6] v sto 'cross(u,v)' eval"      # [-3 6 -3]
 ```
+
+#### Matrix calculations and indexing
+
+For `y x *`, the columns of **y** must match the rows of **x**. The product
+has the rows of y and the columns of x. A matrix times a vector returns
+a vector. A matrix times a one-column matrix returns a one-column matrix.
+Addition and subtraction require matching dimensions. A unitless real
+scalar can multiply on either side. For division, put the scalar in x.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| Matrix product | `[[1 2][3 4]] [[5 6][7 8]] *` | `[[19 22][43 50]]` |
+| Matrix times vector | `[[1 2 3][4 5 6]] [1 0 -1] *` | `[-2 -2]` |
+| Add | `[[1 2]] [[3 4]] +` | `[[4 6]]` |
+| Subtract | `[[1 2]] [[4 1]] -` | `[[-3 1]]` |
+| Negate | `[[1 -2]] neg` | `[[-1 2]]` |
+| Scale | `2 [[1 2]] *` | `[[2 4]]` |
+| Divide | `[[1 2]] 2 /` | `[[0.5 1]]` |
+| Transpose | `[[1 2 3][4 5 6]] trn` | `[[1 4][2 5][3 6]]` |
+| Identity | `2 idn` | `[[1 0][0 1]]` |
+| Constant array | `{2 3} 7 con` | `[[7 7 7][7 7 7]]` |
+| Reshape | `[1 2 3] {2 2} rdm` | `[[1 2][3 0]]` |
+| Random array dimensions | `{2 3} ranm size` | `{ 2 3 }` |
+| Read by row and column | `[[1 2 3][4 5 6]] {2 1} get` | `4` |
+| Replace by position | `[[1 2 3][4 5 6]] 4 9 put` | `[[1 2 3][9 5 6]]` |
+
+`size` returns a [list](#lists) of dimensions. Use `{n}` for a vector or
+`{rows columns}` for a matrix. Dimensions and positions start at 1 and
+must be integers. Matrix positions count across each row before continuing
+to the next. For a vector, `2` and `{2}` both select the second element.
+
+- `idn` takes a square matrix or a real size rounded to the nearest integer
+  from 1 to 32. Halfway values round away from zero.
+- `con` and `ranm` accept a dimension list or an array of the desired shape.
+  `ranm` draws integers from −9 through 9. Zero has probability 10% and
+  each other integer has probability 5%.
+- `rdm` reads in row order and drops excess elements or pads with zeros.
+- `get` and `put` preserve LAST X. A quoted name with `get` reads the stored
+  element. With `put`, `trn`, `idn`, `con` or `rdm`, a quoted array name
+  updates the variable in place and leaves no result. Use `rcl` for a copy.
+
+```sh
+omarpn-cli "[[1 2][3 4]] data sto 'data' {2 1} 99 put data rcl"  # [[1 2][99 4]]
+omarpn-cli "'gram(m)=trn(m)*m' define [[1 2][3 4]] gram"        # [[10 14][14 20]]
+```
+
+In programs, matrix multiplication costs one extra instruction per scalar
+product term. Constructors, transpose and componentwise calculations cost
+one extra instruction per output element. Failed operations preserve the
+stack and stored values.
 
 ### Complex numbers
 
@@ -1478,7 +1529,7 @@ omarpn-cli "'2+3*4' eval"
   `sq`, `square`, `inv`, `neg`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
   hyperbolic functions and their inverses, `root(y,x)`, `logx(y,x)` and
   `mod(y,x)`. For [vectors](#vector-calculations), use `abs(x)`, `dot(y,x)`
-  and `cross(y,x)`. Argument order follows the corresponding stack command.
+  and `cross(y,x)`. Matrices support `trn(x)` and `idn(x)`. Argument order follows the corresponding stack command.
 - Parameters are local. Other names refer to stored values at call time.
   For example, `2 rate sto 'price(x)=x*rate' define 7 price` returns 14.
   Names follow the [variable rules](#named-variables). The command `define`

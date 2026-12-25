@@ -161,7 +161,7 @@ QVariantMap Backend::typedValues(bool includeRegisters) const {
     auto collect = [](auto &self, const Value &value, QVariantMap &map, const QString &name) -> void {
         if (value.isArray()) {
             QVariantList shape, values;
-            if (value.isMatrix()) shape.append(value.items.size() / value.columns);
+            if (value.isMatrix()) shape.append(value.rowCount());
             shape.append(value.columns);
             QVariantList row;
             for (const auto &cell : value.items) {
@@ -934,9 +934,16 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     }
     if (key == "size") {
         const auto x = s.takeLast();
-        if (!x.unit.isEmpty() || x.isAlgebraic() || x.isArray()) return tr("Invalid list");
-        const auto n = x.isList() ? x.items.size() : x.isString() ? stringContents(x.text).toUcs4().size() : 1;
-        s.append(Value::real(QString::number(n)));
+        if (!x.unit.isEmpty() || x.isAlgebraic()) return tr("Invalid list");
+        if (x.isArray()) {
+            auto shape = Value::list();
+            if (x.isMatrix()) shape.items.append(Value::real(QString::number(x.rowCount())));
+            shape.items.append(Value::real(QString::number(x.columns)));
+            s.append(shape);
+        } else {
+            const auto n = x.isList() ? x.items.size() : x.isString() ? stringContents(x.text).toUcs4().size() : 1;
+            s.append(Value::real(QString::number(n)));
+        }
         state.lastX = x;
         state.lastY = {};
         return {};
@@ -959,59 +966,200 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     }
 
     const bool put = key == "put";
-    const auto replacement = put ? s.takeLast() : Value{};
-    auto position = s.takeLast();
+    auto replacement = put ? s.takeLast() : Value{};
+    const auto position = s.takeLast();
     auto target = s.takeLast();
-    if (position.isList() && position.items.size() == 1) position = position.items.value(0);
-    bool ok;
-    const int index = position.text.toInt(&ok);
-    if (!ok || !position.isUnitlessReal() || index < 1) return tr("Invalid list index");
-    Value *list = &target;
+    Value *object;
+    const auto error = resolveTarget(target, scopes, object);
+    if (!error.isEmpty()) return error;
+    int index = position.positiveIndex();
+    if (object->isMatrix() && position.isList()) {
+        if (position.items.size() != 2) return tr("Invalid array index");
+        const int row = position.items[0].positiveIndex();
+        const int column = position.items[1].positiveIndex();
+        if (!row || row > object->rowCount() || !column || column > object->columns)
+            return tr("Invalid array index");
+        index = (row - 1) * object->columns + column;
+    } else if (position.isList() && position.items.size() == 1) {
+        index = position.items.first().positiveIndex();
+    }
+    if (!object->isList() && !object->isArray()) return tr("Invalid list");
+    if (!index || index > object->items.size())
+        return object->isArray() ? tr("Invalid array index") : tr("Invalid list index");
+    if (put) {
+        if (object->isArray() && !replacement.prepareCell()) return tr("Invalid number");
+        auto updated = *object;
+        updated.items[index - 1] = replacement;
+        int budget = listLimit;
+        if (updated.isList() && !fitsList(updated, listDepth, budget)) return tr("Invalid list");
+        if (object == &target) s.append(updated);
+        else *object = updated;
+    } else {
+        auto item = object->items.at(index - 1);
+        // Array literals retain /1 for copying. Scalar exact integers omit it.
+        if (object->isArray() && item.fraction.endsWith("/1")) item.fraction.chop(2);
+        s.append(item);
+    }
+    return {};
+}
+
+int Backend::Value::positiveIndex() const {
+    const int n = operand().toInt();
+    return isUnitlessReal() && n > 0 ? n : 0;
+}
+
+// Every stored cell must round-trip through the numeric array literal grammar.
+bool Backend::Value::prepareCell() {
+    if (!isUnitlessReal() || fraction.contains("π") || fraction.startsWith("≈")) return false;
+    if (exact() && !fraction.contains('/')) fraction += "/1";
+    return true;
+}
+
+QString Backend::resolveTarget(Value &target, Scopes *scopes, Value *&object) {
+    object = &target;
     if (target.isAlgebraic()) {
         const auto name = variableName(target.text);
         if (!validName(name)) return tr("Invalid variable name");
-        list = nullptr;
+        object = nullptr;
         if (scopes) {
             for (auto it = scopes->rbegin(); it != scopes->rend(); ++it) {
                 auto local = it->find(name);
                 if (local != it->end()) {
-                    list = &local.value();
+                    object = &local.value();
                     break;
                 }
             }
         }
-        if (!list) {
+        if (!object) {
             auto variable = state.variables.find(name);
             if (variable == state.variables.end()) return tr("Unknown variable");
-            list = &variable.value();
+            object = &variable.value();
         }
     }
-    if (!list->isList()) return tr("Invalid list");
-    if (index > list->items.size()) return tr("Invalid list index");
-    if (put) {
-        auto updated = *list;
-        updated.items[index - 1] = replacement;
-        int budget = listLimit;
-        if (!fitsList(updated, listDepth, budget)) return tr("Invalid list");
-        if (list == &target) s.append(updated);
-        else *list = updated;
-    } else s.append(list->items.at(index - 1));
     return {};
 }
 
-QString Backend::vectorCommand(const QString &key, bool binary, int &remaining) {
+QString Backend::constructArray(const QString &key, Scopes *scopes, int &remaining) {
+    auto &s = state.stack;
+    const bool binary = key == "con" || key == "rdm";
+    if (s.isEmpty()) return binary ? tr("Need X and Y values") : tr("Need X value");
+    if (binary && s.size() < 2) return tr("Need Y value");
+    const auto x = s.takeLast();
+    auto target = binary ? s.takeLast() : x;
+    Value *source;
+    const auto error = resolveTarget(target, scopes, source);
+    if (!error.isEmpty()) return error;
+    const bool named = source != &target;
+    if (named && (!source->isArray() || key == "ranm")) return tr("Invalid array");
+
+    const auto &shape = key == "rdm" ? x : *source;
+    bool matrix = true;
+    int rows = 1, columns = 0;
+    if (key == "trn") {
+        if (!source->isMatrix()) return tr("Invalid array");
+        rows = source->columns;
+        columns = source->rowCount();
+    } else if (key == "idn") {
+        if (source->isUnitlessReal()) rows = columns = Decimal::roundedSize(source->text, arrayLimit);
+        else if (source->isMatrix() && source->rowCount() == source->columns) rows = columns = source->columns;
+    } else if (key != "rdm" && shape.isArray()) {
+        matrix = shape.isMatrix();
+        rows = shape.rowCount();
+        columns = shape.columns;
+    } else if (shape.isList() && (shape.items.size() == 1 || shape.items.size() == 2)) {
+        matrix = shape.items.size() == 2;
+        if (matrix) rows = shape.items.first().positiveIndex();
+        columns = shape.items.last().positiveIndex();
+    }
+    if (!rows || !columns || rows > arrayLimit / columns) return tr("Invalid array dimensions");
+    const int count = rows * columns;
+    if ((remaining -= count) < 0) return tr("Program limit exceeded");
+    auto result = Value::array(matrix);
+    result.columns = columns;
+    if (key == "rdm") {
+        if (!source->isArray()) return tr("Invalid array");
+        result.items = source->items;
+        result.items.resize(count, Value::real("0"));
+    } else if (key == "trn") {
+        for (int col = 0; col < rows; ++col)
+            for (int row = 0; row < columns; ++row)
+                result.items.append(source->items.at(row * rows + col));
+    } else if (key == "ranm") {
+        // Twenty equiprobable outcomes with two encodings of zero.
+        for (int i = 0; i < count; ++i) {
+            const int draw = QRandomGenerator::global()->bounded(20);
+            result.items.append(Value::real(QString::number(draw < 10 ? draw : 10 - draw)));
+        }
+    } else {
+        auto fill = key == "con" ? x : Value::real("0");
+        if (!fill.prepareCell()) return tr("Invalid number");
+        result.items.fill(fill, count);
+        if (key == "idn")
+            for (int i = 0; i < count; i += columns + 1) result.items[i] = Value::real("1");
+    }
+    if (named) *source = result;
+    else {
+        state.lastX = x;
+        state.lastY = binary ? target : Value{};
+        s.append(result);
+    }
+    return {};
+}
+
+QString Backend::matrixProduct(int depth, int &remaining) {
+    auto &s = state.stack;
+    const auto &left = s.at(s.size() - 2);
+    const auto &right = s.constLast();
+    const int inner = left.columns;
+    const int rows = left.rowCount();
+    const int columns = right.isVector() ? 1 : right.columns;
+    if (inner != (right.isVector() ? right.columns : right.rowCount()) || rows > arrayLimit / columns)
+        return tr("Invalid array dimensions");
+    if (depth && (remaining -= rows * columns * inner) < 0) return tr("Program limit exceeded");
+
+    // Prepare each column once. The dot product accumulates before rounding.
+    QList<QStringList> cols(columns);
+    for (int k = 0; k < inner; ++k)
+        for (int j = 0; j < columns; ++j)
+            cols[j].append(right.items[k * columns + j].operand());
+    auto result = Value::array(right.isMatrix());
+    result.items.reserve(rows * columns);
+    result.columns = right.isVector() ? rows : columns;
+    for (int i = 0; i < rows; ++i) {
+        QStringList row;
+        for (int k = 0; k < inner; ++k) row.append(left.items[i * inner + k].operand());
+        for (const auto &column : std::as_const(cols)) {
+            const auto product = Decimal::dotProduct(row, column);
+            if (product.error != Decimal::Error::None) return mathMessage(product.error);
+            auto cell = Value::real(product.decimal);
+            cell.fraction = product.label;
+            cell.prepareCell();
+            result.items.append(cell);
+        }
+    }
+    state.lastX = s.takeLast();
+    state.lastY = s.takeLast();
+    s.append(result);
+    return {};
+}
+
+QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     auto &stack = state.stack;
     state.lastX = stack.takeLast();
     state.lastY = binary ? stack.takeLast() : Value{};
-    // Put the vector on the left for scaling without changing LASTARG.
-    const bool reverse = key == "*" && state.lastX.isVector();
+    // Put the array on the left for scaling without changing LASTARG.
+    const bool reverse = key == "*" && state.lastX.isArray();
     const auto &left = !binary || reverse ? state.lastX : state.lastY;
     const auto &right = reverse ? state.lastY : state.lastX;
     const bool scale = key == "*" || key == "/";
-    if (!left.isVector() || (binary && (scale ? !right.isUnitlessReal() : !right.isVector())))
+    const bool vectorsOnly = key == "dot" || key == "cross";
+    if (!left.isArray() || (vectorsOnly && !left.isVector())) return tr("Invalid number");
+    if (scale && !right.isUnitlessReal()) return tr("Invalid number");
+    if (binary && !scale && (!right.isArray() || left.isMatrix() != right.isMatrix()))
         return tr("Invalid number");
-    const int n = left.columns;
-    if (binary && !scale && n != right.columns) return tr("Vector lengths must match");
+    const int n = left.items.size();
+    if (binary && !scale && (n != right.items.size() || left.columns != right.columns))
+        return left.isMatrix() ? tr("Invalid array dimensions") : tr("Vector lengths must match");
     if (key == "cross" && n != 3) return tr("CROSS requires two 3D vectors");
     if ((remaining -= n) < 0) return tr("Program limit exceeded");
 
@@ -1034,8 +1182,8 @@ QString Backend::vectorCommand(const QString &key, bool binary, int &remaining) 
         return {};
     }
 
-    auto result = Value::array(false);
-    result.columns = n;
+    auto result = Value::array(left.isMatrix());
+    result.columns = left.columns;
     result.items.reserve(n);
     for (int i = 0; i < n; ++i) {
         Decimal::Fraction cell;
@@ -1058,7 +1206,7 @@ QString Backend::vectorCommand(const QString &key, bool binary, int &remaining) 
         if (cell.error != Decimal::Error::None) return mathMessage(cell.error);
         auto component = Value::real(cell.decimal);
         component.fraction = cell.label;
-        if (!cell.label.isEmpty() && !cell.label.contains('/')) component.fraction += "/1";
+        component.prepareCell();
         result.items.append(component);
     }
     stack.append(result);
@@ -1175,6 +1323,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (key == "key") return waitCommand(true, remaining);
     if (key == "wait") return waitCommand(false, remaining);
     if (listCommands.contains(key)) return listCommand(key, scopes);
+    if (key == "trn" || key == "idn" || key == "con" || key == "rdm" || key == "ranm")
+        return constructArray(key, scopes, remaining);
     if (key == "input") return promptCommand(true, remaining);
     if (key == "msgbox") return promptCommand(false, remaining);
     if (key == "disp" || key == "cllcd" || key == "freeze") return displayCommand(key, depth);
@@ -1287,7 +1437,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         if (s.isEmpty()) return tr("Need X value");
         if (!s.last().isScalar()) return tr("Invalid number");
         if (!s.last().unit.isEmpty()) return tr("Incompatible units");
-        const int bits = Decimal::wordSize(s.last().text);
+        const int bits = Decimal::roundedSize(s.last().text, Decimal::maxBits);
         if (!bits) return tr("Word size must be 1–64");
         s.removeLast();
         state.wordSize = bits;
@@ -1402,10 +1552,12 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value::string(literal));
         return {};
     }
-    if (product || ((key == "abs" || key == "neg") && s.last().isVector()) ||
+    if (key == "*" && s.at(s.size() - 2).isMatrix() && s.last().isArray())
+        return matrixProduct(depth, remaining);
+    if (product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||
         ((key == "+" || key == "-" || key == "*" || key == "/") &&
-         (s.last().isVector() || s.at(s.size() - 2).isVector())))
-        return vectorCommand(key, binary, remaining);
+         (s.last().isArray() || s.at(s.size() - 2).isArray())))
+        return arrayCommand(key, binary, remaining);
     if (key == "abs" || key == "arg" || (key == "sign" && s.last().isComplex())) {
         const auto x = s.takeLast();
         if (!x.isComplex() && !x.isUnitlessReal()) return tr("Invalid number");

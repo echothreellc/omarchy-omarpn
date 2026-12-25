@@ -123,6 +123,9 @@ private:
         bool isVector() const { return kind == Kind::Vector; }
         bool isArray() const { return isMatrix() || isVector(); }
         static Value array(bool matrix) { return Value(matrix ? Kind::Matrix : Kind::Vector, {}); }
+        int rowCount() const { return items.size() / columns; }
+        int positiveIndex() const;
+        bool prepareCell();
         int arrayCells() const {
             if (isArray()) return items.size();
             int count = 0;
@@ -130,7 +133,7 @@ private:
             return count;
         }
         QString dimensions() const {
-            return isMatrix() ? QString("%1 × %2").arg(items.size() / columns).arg(columns)
+            return isMatrix() ? QString("%1 × %2").arg(rowCount()).arg(columns)
                               : QString::number(columns);
         }
         QString text;
@@ -333,7 +336,10 @@ private:
     static bool parseCell(const QString &token, Value &cell);
     static bool parseArray(const QString &text, Value &value);
     QString parseLiteral(const QString &text, Value &value, int depth = 0) const;
-    QString vectorCommand(const QString &key, bool binary, int &remaining);
+    QString resolveTarget(Value &target, Scopes *scopes, Value *&object);
+    QString constructArray(const QString &key, Scopes *scopes, int &remaining);
+    QString matrixProduct(int depth, int &remaining);
+    QString arrayCommand(const QString &key, bool binary, int &remaining);
     QString listCommand(const QString &key, Scopes *scopes);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining, Scopes *scopes = nullptr);
 };

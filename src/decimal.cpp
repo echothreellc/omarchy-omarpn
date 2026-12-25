@@ -152,10 +152,10 @@ QString Decimal::toWord(const QString &value, int bits) {
     return n.format().value;
 }
 
-int Decimal::wordSize(const QString &value) {
+int Decimal::roundedSize(const QString &value, int maximum) {
     Number n(value);
     mpfr_round(n.v, n.v);
-    if (mpfr_cmp_ui(n.v, 1) < 0 || mpfr_cmp_ui(n.v, 64) > 0) return 0;
+    if (mpfr_cmp_ui(n.v, 1) < 0 || mpfr_cmp_ui(n.v, maximum) > 0) return 0;
     return mpfr_get_ui(n.v, nearest);
 }
 

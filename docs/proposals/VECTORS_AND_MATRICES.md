@@ -1,7 +1,8 @@
 # Vectors and matrices
 
-**Phases 1 and 2 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices)
-and [vector calculations](../../README.md#vector-calculations). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
+**Phases 1–3 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+[vector calculations](../../README.md#vector-calculations) and
+[matrix calculations](../../README.md#matrix-calculations-and-indexing). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -98,11 +99,12 @@ before checking the stored exponent range.
 
 ### 3. Basic matrix operations and access
 
-Follow [matrix arithmetic](https://www.hp.com/ctg/Manual/c00442262.pdf#page=175)
+The implementation follows [matrix arithmetic](https://www.hp.com/ctg/Manual/c00442262.pdf#page=175)
 and [special matrix construction](https://www.hp.com/ctg/Manual/c00442262.pdf#page=166).
-Support equal-shape addition and subtraction, negation with `neg`, scalar
-multiplication and division, matrix multiplication and matrix-vector products.
-For multiplication, check inner dimensions before consuming either operand.
+Matrices support equal-shape addition and subtraction, negation with `neg`,
+scalar multiplication and division, matrix multiplication and matrix-vector
+products. Multiplication checks inner dimensions and the 1,024-cell output
+limit before computing each entry with the vector dot product.
 
 | CLI input | Expected x |
 | --- | --- |
@@ -112,15 +114,16 @@ For multiplication, check inner dimensions before consuming either operand.
 | `[[10 20][30 40]] {2 1} get` | `30` |
 | `[[10 20][30 40]] {2 1} 99 put` | `[[10 20][99 40]]` |
 
-Reuse [existing lists](../../README.md#lists) for dimensions and coordinates.
-Validate their length, integer entries and bounds when used for indexing.
-Extend `size`, `get` and `put` without changing list or string behavior.
-Test both indexing forms on rectangular matrices. Verify named array access
-separately from stack access before enabling it. Preserve the existing
-named list `put` behavior, which updates the variable and returns no value.
+`size` returns `{n}` for vectors and `{rows columns}` for matrices.
+`get` and `put` accept one-based positions or coordinate lists. Quoted
+names address stored arrays directly. Named `put`, `con`, `rdm`, `idn` and
+`trn` update the variable without pushing a result.
 
-Cover IDN, CON, RDM and RANM. Specify dimension forms,
-resize order, padding and random-element range before enabling each command.
+`idn` accepts a rounded size or a square matrix. `con` and `ranm` accept
+dimensions or a template array. [Random elements](https://www.hp.com/ctg/Manual/c00442262.pdf#page=167)
+range from −9 to 9 with twice the probability for zero.
+[Reshaping](https://www.hp.com/ctg/Manual/c00442262.pdf#page=174) with
+`rdm` preserves row order, truncates excess cells and pads with zeros.
 
 ### 4. Rows, columns and submatrices
 

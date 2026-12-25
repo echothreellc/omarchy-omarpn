@@ -53,7 +53,7 @@ Result parse(const QString &text, int base = 10, bool integer = false);
 // Returns an empty string for values that require decimal notation.
 QString integerText(const QString &value, int base, int bits);
 QString toWord(const QString &value, int bits);
-int wordSize(const QString &value);
+int roundedSize(const QString &value, int maximum);
 int bitArity(const QString &key);
 Result calculateBits(const QString &key, const QString &x, const QString &y, int bits);
 // For both calculation paths, turn is units per revolution or zero for radians.
