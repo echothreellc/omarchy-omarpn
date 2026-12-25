@@ -55,6 +55,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "Ctrl+Y", QObject::tr("Yank"), prompt},
         {Action::Command, "stack", QObject::tr("Stack"), prompt, "stack"},
         {Action::Command, "status", QObject::tr("Status"), prompt, "status"},
+        {Action::Panel, "Alt+P", QObject::tr("Programs"), prompt},
         {Action::Panel, "Alt+R", QObject::tr("Results"), prompt},
         {Action::None, "/results", QObject::tr("Results"), prompt},
         {Action::Panel, "Alt+S", QObject::tr("Sessions"), prompt},

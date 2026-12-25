@@ -3050,6 +3050,23 @@ private slots:
         QCOMPARE(b.saveWithHistory(), before);
     }
 
+    void definitionCatalog() {
+        Backend b;
+        b.press("program", "cube << 3 ^ >>");
+        b.press("paste", "'diff(a,b)=a-b'");
+        b.press("sto", "alias");
+        b.press("paste", "'1+2'");
+        b.press("sto", "expr");
+        const auto before = b.saveWithHistory();
+        const auto defs = b.definitions();
+        QCOMPARE(defs.size(), 2);
+        QCOMPARE(defs.first().name, "alias");
+        QCOMPARE(defs.first().declared, "diff");
+        QCOMPARE(defs.first().parameters, QStringList({"a", "b"}));
+        QCOMPARE(defs.last().source, "<< 3 ^ >>");
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void namedPrograms() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");

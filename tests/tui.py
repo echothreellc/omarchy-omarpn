@@ -274,6 +274,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"1/3_m")
         t.send(b"\x04")
 
+    # Phase 6A
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033p")
+        t.expect(b"No matches")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"<< 3 ^ >> cube sto 'diff(a,b)=a-b' define\r12\033pUb\x0c")
+        t.expect(b"Programs")
+        t.expect(b"cube")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b" 2 +\r")
+        t.expect(b"14")
+        t.send(b"\x04")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

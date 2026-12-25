@@ -189,6 +189,8 @@ In Results, Enter recalls the original value and Space inspects it.
 Ctrl+Y copies the value and Ctrl+G copies its expression. Press → to
 load the expression into the editor for review before running it again.
 
+**Alt+P** searches named RPN programs and algebraic functions in the active session.
+
 **Alt+S** browses saved sessions. Enter switches to the selected session.
 Tab opens actions, including **Set as default** for the next launch.
 Copy and rename act on the active calculator. Delete acts on the selected

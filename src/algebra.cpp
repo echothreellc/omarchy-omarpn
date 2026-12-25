@@ -110,6 +110,19 @@ public:
     }
 };
 
+QList<Backend::Definition> Backend::definitions() const {
+    QList<Definition> result;
+    for (auto it = state.variables.cbegin(); it != state.variables.cend(); ++it) {
+        if (it->isProgram()) result.append({Definition::Program, it.key(), it->text, {}, {}});
+        else if (it->isEquation()) {
+            Algebra parsed;
+            parsed.parse(it->text);
+            result.append({Definition::Function, it.key(), it->text, parsed.function, parsed.parameters});
+        }
+    }
+    return result;
+}
+
 bool Backend::validAlgebraic(const QString &source) {
     Algebra algebra;
     return algebra.parse(source);

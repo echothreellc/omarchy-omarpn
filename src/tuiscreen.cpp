@@ -90,6 +90,7 @@ bool Screen::open(bool color, bool highlight) {
     define_key("\033h", KEY_MAX + 8);
     define_key("\033m", KEY_MAX + 7);
     define_key("\033p", KEY_MAX + 3);
+    define_key("\033p", KEY_MAX + 11);
     define_key("\033s", KEY_MAX + 10);
     define_key("\033[1;5D", KEY_MAX + 4);
     define_key("\033[1;5C", KEY_MAX + 5);
@@ -203,6 +204,7 @@ Event Screen::next(int timeout) {
         }
         if (pasting) return {Key::Idle};
         switch (c) {
+        case KEY_MAX + 11: return {Key::Panel, 'P'};
         case KEY_MAX + 10: return {Key::Panel, 'S'};
         case KEY_MAX + 9: return {Key::Panel, 'R'};
         case KEY_MAX + 8: return {Key::Panel, 'H'};

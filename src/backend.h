@@ -57,6 +57,12 @@ public:
     static QStringList tokenize(const QString &line, bool groupLists = true);
     static QString variableName(QString token);
     QString program(const QString &name) const;
+    struct Definition {
+        enum Kind { Program, Function } kind = Program;
+        QString name, source, declared;
+        QStringList parameters;
+    };
+    QList<Definition> definitions() const;
     // Read one instruction, advancing i over any additional tokens it consumes.
     struct Instruction { QString action, payload; };
     Instruction instruction(const QStringList &tokens, int &i) const;

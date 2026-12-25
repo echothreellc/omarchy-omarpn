@@ -223,6 +223,7 @@ int main(int argc, char **argv) try {
     CHECK(engine.saveWithHistory() == checkpoint);
 
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
+    CHECK(!engine.definitions().isEmpty());
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
     const auto match = Terminal::complete(engine, "/help cub", false);
     CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));

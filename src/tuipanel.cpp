@@ -257,7 +257,11 @@ void Panel::navigate(const Event &event, int height, const Backend &engine) {
         if (searchable) {
             if (key == Key::Text) filter += ch;
             else if (!filter.isEmpty()) filter.chop(filter.back().isLowSurrogate() ? 2 : 1);
+            const auto prior = matches.isEmpty() ? QString() : current().key;
             filterChoices();
+            if (id == "Alt+P" && key == Key::Backspace)
+                for (int i = 0; i < matches.size(); ++i)
+                    if (matches[i].key == prior) selected = i;
         } else if (key == Key::Text) {
             for (int i = 0; i < matches.size(); ++i)
                 if (!matches[i].key.compare(ch, Qt::CaseInsensitive)) selected = i;
@@ -375,6 +379,21 @@ void Workspace::sessionPreview(bool refreshList) {
 
 void Workspace::openPanel(const QString &name) {
     auto &p = view.panel;
+    if (name == "Alt+P") {
+        p = {};
+        p.id = name;
+        p.searchable = true;
+        p.title = QObject::tr("Programs") + "  ·  " + QObject::tr("Functions");
+        p.status = view.session;
+        for (const auto &def : engine.definitions()) {
+            const auto signature = def.kind == Backend::Definition::Program ? QString("RPN") :
+                def.declared + "(" + def.parameters.join(", ") + ")";
+            p.choices.append({def.name, signature, "info", def.source});
+        }
+        p.filterChoices();
+        p.updatePreview(engine);
+        return;
+    }
     if (name == "Alt+S") {
         if (fresh) {
             view.message = QObject::tr("Session management unavailable with --fresh");
