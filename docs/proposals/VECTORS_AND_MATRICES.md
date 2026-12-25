@@ -239,24 +239,64 @@ Both eigenvalue commands reject complex pairs until Phase 8.
 
 ### 8. Complex vectors and matrices
 
+Phase 8 is a separate extension to the completed seven-phase plan.
+All six stages are open. Before assigning semantics to DOT or TRN,
+verify both on the HP 48GX and record the results using the
+[command verification guide](../../DEVELOPMENT.md#command-verification).
+
+Prefer existing keys and shortcuts throughout Phase 8. Keep the balanced
+three-column F9 layout and adapt Matrix Writer for complex cell entry.
+After verifying HP 48GX behavior, check whether TRN and CONJ together
+cover both transpose operations before considering a dedicated command.
+
+#### 8A. Entry, storage and display
+
 Reuse the [scalar complex syntax](../../README.md#complex-numbers) in vectors
 such as `[1 (3,4)]` and matrices such as `[[(0,1) 2][3 (4,-1)]]`.
 Promote real entries to complex values with zero imaginary part when any
-entry is complex. Preserve complex type through zero imaginary results,
-element access, storage, undo and session restore. Keep ΣDAT real.
+entry is complex. Preserve complex type through element access, storage,
+undo and session restore. Keep ΣDAT real.
 
-Extend arithmetic, matrix products, determinants, inverses and solves to
-mixed real and complex operands. Use the Euclidean norm, so `[3 (0,4)] abs`
-returns the real value 5. Verify HP behavior for DOT and TRN before assigning
-semantics. Test plain and conjugate transpose separately. For `[(0,1)]`
-paired with itself, a bilinear product gives −1 and a Hermitian product
-gives 1. Use distinct operands to check which argument is conjugated.
-Document any extensions using the [command verification guide](../../DEVELOPMENT.md#command-verification).
+Honor RECT/POLAR for display. Preserve full rectangular pairs for copy,
+serialization and typed JSON. Test CLI highlighting, malformed cells,
+raw history and compatibility with existing real arrays and sessions.
 
-Test complex eigenpairs of `[[0 -1][1 0]]` against eigenvalues ±i and
-check each residual A v − λ v. Extend Matrix Writer and Stack Inspector
-to show both components. Honor RECT/POLAR for display and preserve full
-rectangular pairs for editing, copy and serialization.
+#### 8B. Complex vector arithmetic
+
+Extend vector arithmetic, ABS, DOT and CROSS to mixed real and complex
+operands. Use the Euclidean norm, so `[3 (0,4)] abs` returns the real value 5.
+For `[(0,1)]` paired with itself, a bilinear product gives −1 and a Hermitian
+product gives 1. Use distinct operands to check which argument is conjugated.
+Preserve complex type when a complex arithmetic result has zero imaginary part.
+
+#### 8C. Complex matrix arithmetic and transpose
+
+Extend elementwise arithmetic, scalar operations and matrix products to
+mixed operands. Test plain and conjugate transpose separately with a
+nonsymmetric rectangular matrix. Document the verified TRN convention
+and identify any OmaRPN extensions.
+
+#### 8D. Determinants, inverses and linear systems
+
+Extend determinants, inverses, square solves and least squares to complex
+operands. Check inverse products, solution residuals and minimum-norm
+solutions against independent references. Include singular, rank-deficient
+and nearly dependent inputs.
+
+#### 8E. Complex decompositions and eigenpairs
+
+Extend the Phase 7 decompositions to complex matrices. Verify factor order,
+reconstruction and unitarity where applicable. Support complex eigenpairs
+of real matrices while preserving real Schur blocks for real input.
+Check `[[0 -1][1 0]]` against eigenvalues ±i and verify each residual A v − λ v.
+
+#### 8F. Matrix Writer and compatibility audit
+
+Extend Matrix Writer and Stack Inspector to show both components. Edit
+full-precision rectangular pairs even in POLAR mode. Test editing, paste,
+copy and session restore across desktop and CLI. Audit HP 48GX behavior,
+program interchange, CLI highlighting, completion, help and examples.
+Document intentional differences and run the numerical and release checks.
 
 ## Shared presentation and interchange
 
