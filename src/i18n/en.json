@@ -472,5 +472,7 @@
   "Next launch": "Next launch",
   "Built-in": "Built-in",
   "Lower limits can discard older entries on save.": "Lower limits can discard older entries on save.",
-  "Manage terminal preferences.": "Manage terminal preferences."
+  "Manage terminal preferences.": "Manage terminal preferences.",
+  "Preferences": "Preferences",
+  "Restore %1? [y/N]": "Restore %1? [y/N]"
 }

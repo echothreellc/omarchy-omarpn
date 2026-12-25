@@ -66,6 +66,7 @@ public:
     const Config launch;
     QTextStream &output, &errors;
     std::function<bool(const QString &)> confirm;
+    QString settingDetails(const QString &name, bool changesOnly = false) const;
     bool configure(const QString &args);
     CliSessions sessions;
     std::function<void(const QString &)> onExpansion;

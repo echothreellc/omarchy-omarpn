@@ -113,6 +113,19 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"--no-config")
         t.send(b"\x04")
 
+    with launch("--fresh") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033[24~\tprecision\x0c")
+        t.expect(b"Preferences")
+        t.expect(b"Built-in")
+        t.send(b"\r15\r")
+        t.expect(b"precision = 15")
+        t.send(b"\033[24~\tprecision\033[3~")
+        t.expect(b"Restore precision?")
+        t.send(b"y\r")
+        t.expect(b"precision = 10")
+        t.send(b"\x04")
+
     # Phase 4B
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")

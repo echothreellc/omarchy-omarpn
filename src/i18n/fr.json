@@ -472,5 +472,7 @@
   "Next launch": "Prochain lancement",
   "Built-in": "Par défaut",
   "Lower limits can discard older entries on save.": "Des limites réduites peuvent supprimer des entrées anciennes à l’enregistrement.",
-  "Manage terminal preferences.": "Gérer les préférences du terminal."
+  "Manage terminal preferences.": "Gérer les préférences du terminal.",
+  "Preferences": "Préférences",
+  "Restore %1? [y/N]": "Rétablir %1 ? [y/N]"
 }

@@ -472,5 +472,7 @@
   "Next launch": "Næste start",
   "Built-in": "Indbygget",
   "Lower limits can discard older entries on save.": "Lavere grænser kan fjerne ældre poster ved lagring.",
-  "Manage terminal preferences.": "Administrer terminalindstillinger."
+  "Manage terminal preferences.": "Administrer terminalindstillinger.",
+  "Preferences": "Indstillinger",
+  "Restore %1? [y/N]": "Gendan %1? [y/N]"
 }

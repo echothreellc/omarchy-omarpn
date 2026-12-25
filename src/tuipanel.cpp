@@ -87,7 +87,7 @@ void Panel::open(const QString &name, const Backend &engine, const Terminal::Con
         statistics(engine);
     }
     if (id == "F12") {
-        title = QObject::tr("Settings");
+        title = QObject::tr("Settings") + "  ·  Tab  " + QObject::tr("Preferences");
         searchable = true;
         const auto d = engine.display();
         status = engine.angleUnit() + "   " + d.value("base").toString() + "   " +
@@ -276,6 +276,7 @@ void Panel::updatePreview(const Backend &engine) {
     preview.clear();
     if (matches.isEmpty()) return;
     const auto &item = current();
+    if (item.action == "preference") { preview = item.payload; return; }
     if (item.action == "open" || item.action == "info") {
         preview = item.action == "info" ? item.payload : item.label;
         return;
@@ -332,6 +333,50 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     const auto key = event.key;
     if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) {
         p = {};
+        return;
+    }
+    if (p.id == "F12" && key == Key::Tab) {
+        if (p.tab) p.open("F12", engine, config);
+        else {
+            p.tab = 1;
+            p.title = QObject::tr("Preferences") + "  ·  Tab  " + QObject::tr("Settings");
+            p.status = config.enabled ? "Enter  /config set    Del  /config unset" : "--no-config";
+            p.choices.clear();
+            p.filter.clear();
+            for (auto it = Terminal::Config::registry().cbegin(); it != Terminal::Config::registry().cend(); ++it) {
+                const auto name = it.key();
+                const auto saved = config.value(name);
+                auto label = (config.saved.contains(name) ? "*  " : "   ") + saved;
+                const auto range = it->range + "   " + QObject::tr("Built-in") + " " + it->initial +
+                                   "   " + commands.settingDetails(name);
+                p.choices.append({name, label, config.enabled ? "preference" : "info", range});
+            }
+            p.filterChoices();
+            p.updatePreview(engine);
+        }
+        return;
+    }
+    if ((key == Key::Enter || key == Key::Delete) && !p.matches.isEmpty() &&
+        p.current().action == "preference") {
+        const auto name = p.current().key;
+        QString value;
+        if (key == Key::Delete) {
+            if (!screen.confirm(QObject::tr("Restore %1? [y/N]").arg(name))) return;
+        } else {
+            if (!screen.ask(name + "  " + p.preview, value) || value.isEmpty()) return;
+            if (!Terminal::Config().assign(name, value)) {
+                p.preview = QObject::tr("Invalid setting");
+                return;
+            }
+        }
+        messages.clear();
+        output.seek(0);
+        const bool ok = commands.configure(key == Key::Delete ? "unset " + name : "set " + name + " " + value);
+        output.flush();
+        if (!ok) { p.preview = messages.simplified(); return; }
+        refresh();
+        p = {};
+        view.message = messages.simplified();
         return;
     }
     if (key != Key::Enter) {

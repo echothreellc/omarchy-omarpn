@@ -472,5 +472,7 @@
   "Next launch": "Nächster Start",
   "Built-in": "Vorgabe",
   "Lower limits can discard older entries on save.": "Kleinere Grenzen können beim Speichern ältere Einträge entfernen.",
-  "Manage terminal preferences.": "Terminaleinstellungen verwalten."
+  "Manage terminal preferences.": "Terminaleinstellungen verwalten.",
+  "Preferences": "Einstellungen",
+  "Restore %1? [y/N]": "%1 zurücksetzen? [y/N]"
 }

@@ -100,7 +100,7 @@ leave typed command history alone.
 | F6 | Complex | E prompts for two components. I pushes the imaginary unit. R and P select rectangular and polar display. |
 | F8 | Statistics | Filter by command or description. Tab toggles the observation table. Use ← and → to scroll columns or choose a column on `xcol` and `ycol`. |
 | Alt+M | Memory | Tab cycles through recall, store and purge. Filter by name. Store can create a variable. Replacement and deletion require confirmation. |
-| F12 | Settings | Open a view or use ← and → to preview a display setting. Changes last for this launch. The config rows show startup defaults. |
+| F12 | Settings | Open a view or use ← and → to preview a display setting. Changes last for this launch. Tab opens persistent Preferences. Enter edits a saved value and Delete restores its default after confirmation. |
 
 Try `65_mph`, Enter, **F5**, then type `m/s`. The preview shows
 `29.0576_m/s`. Press Enter to convert or Esc to keep the original.

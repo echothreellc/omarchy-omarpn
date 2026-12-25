@@ -164,6 +164,25 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
 }
 
 namespace Terminal {
+QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
+    const auto spec = Config::registry().value(name);
+    QString live = launch.value(name);
+    QString scope = QObject::tr("Next launch");
+    if (!spec.option.isEmpty()) {
+        scope = QObject::tr("This launch");
+        const auto option = engine.options().value(spec.option);
+        live = spec.values().isEmpty() ? option.toString() : spec.values().value(option.toInt());
+    } else if (name == "angle" || name == "base" || name == "word_size") {
+        scope = QObject::tr("New sessions");
+        live = name == "angle" ? engine.angleUnit().toLower() :
+           engine.display().value(name == "base" ? "base" : "wordSize").toString().toLower();
+    } else if (name == "default_session") live = sessions.name();
+    if (live != preferences.value(name))
+        scope += " ≠ " + QObject::tr("This launch") + " " + (live.isEmpty() ? "—" : live);
+    else if (changesOnly && !preferences.saved.contains(name)) return {};
+    return scope;
+}
+
 bool Workspace::configure(const QString &args) {
     static const QRegularExpression syntax(R"(^(\w+)(?:\s+(\w+)(?:\s+(.+))?)?$)");
     const auto match = syntax.match(args);
@@ -209,22 +228,10 @@ bool Workspace::configure(const QString &args) {
     for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it) {
         const auto name = it.key();
         if (!key.isEmpty() && name != key) continue;
-        QString live = launch.value(name);
-        QString scope = QObject::tr("Next launch");
-        if (!it->option.isEmpty()) {
-            scope = QObject::tr("This launch");
-            const auto option = engine.options().value(it->option);
-            live = it->values().isEmpty() ? option.toString() : it->values().value(option.toInt());
-        } else if (name == "angle" || name == "base" || name == "word_size") {
-            scope = QObject::tr("New sessions");
-            live = name == "angle" ? engine.angleUnit().toLower() :
-                   engine.display().value(name == "base" ? "base" : "wordSize").toString().toLower();
-        } else if (name == "default_session") live = sessions.name();
-        if (args.isEmpty() && !preferences.saved.contains(name) && live == preferences.value(name)) continue;
+        const auto details = settingDetails(name, args.isEmpty());
+        if (details.isEmpty()) continue;
         const auto shown = [](const QString &v) { return v.isEmpty() ? QString("—") : v; };
-        output << name << " = " << shown(preferences.value(name)) << "  ·  " << scope;
-        if (live != preferences.value(name) || op == "get")
-            output << "  ·  " << QObject::tr("This launch") << " " << shown(live);
+        output << name << " = " << shown(preferences.value(name)) << "  ·  " << details;
         if (op == "get") output << "  ·  " << QObject::tr("Built-in") << " " << shown(it->initial) << "  " << it->range;
         output << '\n';
     }
