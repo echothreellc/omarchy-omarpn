@@ -9,5 +9,5 @@ void resetHistory(int limit, const QList<QByteArray> &lines);
 void remember(const QByteArray &command);
 int readKey(bool blocking);
 bool readResponse(QString &text, int cursor, bool overwrite);
-bool read(const QByteArray &prompt, QString &line, bool continuing = false);
+bool read(const QByteArray &prompt, QString &line, bool continuing = false, bool *backspace = nullptr);
 }

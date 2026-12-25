@@ -444,5 +444,8 @@
   "Show the multiline draft.": "Show the multiline draft.",
   "Remove the last draft line.": "Remove the last draft line.",
   "Discard the multiline draft.": "Discard the multiline draft.",
-  "Division": "Division"
+  "Division": "Division",
+  "Duplicate X": "Duplicate X",
+  "Empty prompt": "Empty prompt",
+  "Drop X": "Drop X"
 }

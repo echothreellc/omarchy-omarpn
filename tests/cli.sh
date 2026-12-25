@@ -879,6 +879,18 @@ if command -v script >/dev/null; then
     done
     # Plain-text assertions need predictable output. Color tests override this locally.
     export NO_COLOR=1
+    [[ $(printf '7\n\nstack\n' | "$cli") == 'X 1  7' ]]
+    session=$(printf '\n1/3_m\n  \n<<\n/cancel\n\nundo\n/quit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/idle" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null)
+    [[ $session == *$'Y 2  1/3_m\r\nX 1  1/3_m'* && $session != *'Z 3'* ]]
+    [[ $(cat "$XDG_STATE_HOME/idle/omarpn-cli/history") == $'1/3_m\nundo' ]]
+    # Wait until libedit owns Backspace so the terminal driver cannot consume it.
+    coproc ERASE { XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null; }
+    read -r -d '>' -t 4 -u "${ERASE[0]}" prompt
+    printf '\1777\n89\177\n\177stack\nundo\n\010stack\n/quit\n' >&"${ERASE[1]}"
+    session=$(cat <&"${ERASE[0]}")
+    [[ $session == *$'stack\r\nX 1  7\r\n'*$'undo\r\nY 2  7\r\nX 1  8\r\n'*$'stack\r\nX 1  7\r\n'* ]]
+    [[ $(cat "$XDG_STATE_HOME/backspace/omarpn-cli/history") == $'7\n8\nstack\nundo\nstack' ]]
     session=$(printf '%s\n' "\"it's  X\" ->st"$'\t' '/quit' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *"X 1  \"it's  X\""* ]]
@@ -1229,7 +1241,7 @@ EOF
     # of consuming it as the line discipline's reprint character.
     coproc SEARCH { OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null; }
     read -r -d '>' -t 4 -u "${SEARCH[0]}" prompt
-    printf '\022 /\022\n\022120\007\nstack\n/quit\n' >&"${SEARCH[1]}"
+    printf '\022 /\022\n\022120\007stack\n/quit\n' >&"${SEARCH[1]}"
     session=$(cat <&"${SEARCH[0]}")
     [[ $session == *$'stack\r\n  5  7\r\n  4  4\r\n  3  40\r\nY 2  40\r\nX 1  4\r\n'* ]]
     state_file=$XDG_STATE_HOME/omarpn-cli/session

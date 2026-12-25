@@ -17,6 +17,7 @@ struct Editor {
     History *history = history_init();
     const Backend *engine = nullptr;
     bool fresh = false, continuing = false;
+    bool allowDrop = false, dropped = false;
     QByteArray prompt;
     int columns = 0;
     QString pendingCompletion;
@@ -29,6 +30,20 @@ struct Editor {
 Editor &editor() {
     static Editor instance;
     return instance;
+}
+
+unsigned char backspaceKey(EditLine *el, int) {
+    const auto *line = el_wline(el);
+    if (line->cursor != line->buffer) {
+        el_deletestr(el, 1);
+        return CC_REFRESH;
+    }
+    auto &e = editor();
+    if (line->lastchar != line->buffer || !e.allowDrop || !e.engine->hasX()) return CC_NORM;
+    // Finish the read through libedit so it restores the terminal and advances the prompt.
+    e.dropped = true;
+    el_push(el, "\n");
+    return CC_NORM;
 }
 
 unsigned char completeWord(EditLine *el, int) {
@@ -116,6 +131,9 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
     el_set(e.line, EL_ADDFN, "complete", "Complete a word", completeWord);
     el_set(e.line, EL_BIND, "^I", "complete", nullptr);
     el_set(e.line, EL_BIND, "^R", "em-inc-search-prev", nullptr);
+    el_set(e.line, EL_ADDFN, "backspace", "Erase a character or drop X", backspaceKey);
+    el_set(e.line, EL_BIND, "^?", "backspace", nullptr);
+    el_set(e.line, EL_BIND, "^H", "backspace", nullptr);
     if (highlight) el_wset(e.line, EL_GETCFN, nextCharacter);
 }
 
@@ -211,8 +229,10 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
     return submitted;
 }
 
-bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing) {
+bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, bool *backspace) {
     auto &e = editor();
+    e.allowDrop = backspace && !continuing;
+    e.dropped = false;
     e.continuing = continuing;
     e.pendingCompletion.clear();
     e.prompt = prompt;
@@ -221,6 +241,8 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing) {
     int count = 0;
     const char *input = el_gets(e.line, &count);
     if (!input) return false;
-    line = QString::fromUtf8(input, count).trimmed();
+    if (backspace) *backspace = e.dropped;
+    line = QString::fromUtf8(input, count);
+    if (line.endsWith('\n')) line.chop(1);
     return true;
 }

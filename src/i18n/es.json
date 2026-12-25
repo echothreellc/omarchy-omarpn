@@ -444,5 +444,8 @@
   "Show the multiline draft.": "Mostrar el borrador multilínea.",
   "Remove the last draft line.": "Eliminar la última línea del borrador.",
   "Discard the multiline draft.": "Descartar el borrador multilínea.",
-  "Division": "División"
+  "Division": "División",
+  "Duplicate X": "Duplicar X",
+  "Empty prompt": "Entrada vacía",
+  "Drop X": "Eliminar X"
 }

@@ -763,6 +763,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         footer = QStringList{view.submitPalette ? "Enter  " + QObject::tr("Run") : QObject::tr("Enter  Select"),
                              QObject::tr("Esc  Back"), "Tab  " + QObject::tr("Complete word")};
     }
+    if (!choices && draft.text.empty() && !view.stack.isEmpty()) footer[0] = "Enter  " + QObject::tr("Duplicate X");
     if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
     drawHints(footer);
     if (boxed) {

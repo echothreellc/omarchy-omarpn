@@ -56,6 +56,8 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "/quit", QObject::tr("Quit"), prompt}
     };
     if (activeOnly) return common + (report ? navigation : input);
+    common.append({Action::None, "Enter", QObject::tr("Duplicate X"), QObject::tr("Empty prompt")});
+    common.append({Action::None, "Backspace", QObject::tr("Drop X"), QObject::tr("Empty prompt")});
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
     const auto inspector = QObject::tr("Stack Inspector");
     common.append({Action::None, "Enter", "pick", inspector});

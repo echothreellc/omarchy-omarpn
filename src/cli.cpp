@@ -147,17 +147,19 @@ struct ProgramScreen {
 
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
-static bool readCommand(QString &line, const QByteArray &prompt, const QByteArray &more,
+static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt, const QByteArray &more,
                         QTextStream &output) {
     QStringList draft;
     while (true) {
         const bool continuing = !draft.isEmpty();
-        if (!CliEditor::read(continuing ? more : prompt, line, continuing)) return false;
+        if (!CliEditor::read(continuing ? more : prompt, line, continuing, &backspace)) return false;
+        if (!continuing && line.isEmpty()) return true;
+        line = line.trimmed();
+        if (line.isEmpty()) continue;
         if (continuing) {
-            if (line.isEmpty()) continue;
             if (line == "/cancel") {
-                line.clear();
-                return true;
+                draft.clear();
+                continue;
             }
             if (line == "/back") {
                 draft.removeLast();
@@ -465,7 +467,7 @@ int main(int argc, char **argv) {
             output << QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name) << ' ' << Qt::flush;
             QString answer;
             if (!CliEditor::read({}, answer)) return false;
-            answer = answer.toLower();
+            answer = answer.trimmed().toLower();
             return answer == "y" || answer == "yes";
         };
         workspace.onExpansion = [&](const QString &line) { output << line << Qt::endl; };
@@ -473,10 +475,12 @@ int main(int argc, char **argv) {
         while (true) {
             output.flush();
             const auto prompt = colors.prompt(config.prompt, sessions.name(), engine, fresh);
-            if (!readCommand(line, prompt, colors.styledPrompt("...>"), output)) break;
-            if (line.isEmpty()) continue;
+            bool backspace = false;
+            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output)) break;
             screen.reset();
-            const auto reply = workspace.submit(line);
+            const auto reply = line.isEmpty()
+                ? workspace.idle(backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)
+                : workspace.submit(line);
             handle(reply.evaluation);
             if (reply.action == Terminal::Action::Quit) break;
             if (reply.action == Terminal::Action::Display) print(report, reply.stored, reply.level);

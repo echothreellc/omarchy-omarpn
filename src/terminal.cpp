@@ -166,6 +166,22 @@ Evaluation Workspace::startup(Backend &target) const {
     return result;
 }
 
+Reply Workspace::idle(IdleKey key) {
+    Reply reply;
+    if (!engine.hasX()) return reply;
+    engine.resetProgramDisplay();
+    const QString action = key == IdleKey::Enter ? "enter" : "back";
+    engine.press(action);
+    if (!engine.error().isEmpty()) {
+        reply.evaluation.token = action;
+        reply.evaluation.error = engine.error();
+    }
+    reply.action = Action::Display;
+    reply.stored = full;
+    sessions.persist();
+    return reply;
+}
+
 Reply Workspace::submit(QString line) {
     Reply reply;
     line = line.trimmed();

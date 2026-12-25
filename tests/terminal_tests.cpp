@@ -19,6 +19,35 @@ int main(int argc, char **argv) {
     QString messages;
     QTextStream out(&messages);
     Terminal::Config config;
+    {
+        Backend calculator;
+        Terminal::Workspace prompt(calculator, config, out, out, false);
+        const auto empty = calculator.saveWithHistory();
+        prompt.idle(Terminal::IdleKey::Backspace);
+        prompt.idle(Terminal::IdleKey::Enter);
+        CHECK(calculator.saveWithHistory() == empty);
+        CHECK(prompt.submit("1/3_m").evaluation.ok());
+        const auto count = calculator.results(true).size();
+        prompt.submit("  ");
+        CHECK(prompt.idle(Terminal::IdleKey::Enter).action == Terminal::Action::Display);
+        CHECK(calculator.rows(true) == QStringList({"1/3_m", "1/3_m"}));
+        CHECK(prompt.sessions.history().lines == QList<QByteArray>{"1/3_m"});
+        CHECK(calculator.results(true).size() == count);
+        CHECK(prompt.idle(Terminal::IdleKey::Backspace).evaluation.ok());
+        CHECK(calculator.rows(true) == QStringList{"1/3_m"});
+        CHECK(prompt.submit("undo").evaluation.ok());
+        CHECK(calculator.rows(true).size() == 2);
+        CHECK(prompt.submit("undo").evaluation.ok());
+        CHECK(calculator.rows(true) == QStringList{"1/3_m"});
+        CHECK(prompt.submit("0").evaluation.ok());
+        CHECK(prompt.idle(Terminal::IdleKey::Enter).evaluation.ok());
+        CHECK(calculator.rows(true) == QStringList({"1/3_m", "0", "0"}));
+        CHECK(prompt.submit(QString("1 ").repeated(97)).evaluation.ok());
+        const auto full = calculator.saveWithHistory();
+        CHECK(prompt.idle(Terminal::IdleKey::Enter).evaluation.error == "Stack full");
+        CHECK(calculator.saveWithHistory() == full);
+    }
+
     Backend engine;
     Terminal::Workspace workspace(engine, config, out, out, false);
     QList<QByteArray> appended;

@@ -397,7 +397,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         case Action::Newline: draft.edit({Key::Newline}); return true;
         case Action::Previous: key = Key::Previous; break;
         case Action::Next: key = Key::Next; break;
-        case Action::Run: key = Key::Enter; break;
+        case Action::Run:
+            if (!editing) return true;
+            key = Key::Enter;
+            break;
         case Action::Clear:
         case Action::Back: key = Key::Escape; break;
         case Action::Quit: return editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"));
@@ -442,12 +445,14 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         historyIndex = -1;
         draft.set({});
         view.message.clear();
-    } else if (key == Key::Enter) {
+    } else if (key == Key::Enter || (key == Key::Backspace && !editing)) {
         if (line.isEmpty()) line = submission();
-        if (line.isEmpty()) return true;
+        if (editing && line.isEmpty()) return true;
         output.seek(0);
         messages.clear();
-        const auto reply = commands.submit(line);
+        const auto reply = line.isEmpty()
+            ? commands.idle(key == Key::Backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)
+            : commands.submit(line);
         if (reply.action == Terminal::Action::Quit) return false;
         refresh();
         if (!reply.evaluation.ok()) view.frozen.clear();

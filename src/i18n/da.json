@@ -444,5 +444,8 @@
   "Show the multiline draft.": "Vis kladden med flere linjer.",
   "Remove the last draft line.": "Fjern sidste linje i kladden.",
   "Discard the multiline draft.": "Kassér kladden med flere linjer.",
-  "Division": "Division"
+  "Division": "Division",
+  "Duplicate X": "Dupliker X",
+  "Empty prompt": "Tom prompt",
+  "Drop X": "Fjern X"
 }

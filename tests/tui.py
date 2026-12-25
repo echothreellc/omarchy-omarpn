@@ -170,6 +170,24 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\r")
         t.expect(b"\033[?1049l")
 
+    with launch("--session", "idle", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\r1/3_m\r  \r<<\r/cancel\r\r\x0c")
+        t.expect(b"Stack [2]")
+        t.expect(b"Y 2")
+        t.expect(b"1/3_m")
+        t.expect(b"X 1")
+        t.expect(b"1/3_m")
+        t.expect(b"Duplicate X")
+        t.send(b"9\x7f\x7f\x0c")
+        t.expect(b"Stack [1]")
+        t.send(b"undo\r\x0c")
+        t.expect(b"Stack [2]")
+        t.send(b"\x08\x0c")
+        t.expect(b"Stack [1]")
+        t.send(b"\x04")
+    assert (state / "sessions/idle/history").read_bytes().splitlines() == [b"1/3_m", b"undo"]
+
     history = state / "sessions/work/history"
     with launch("--session", "work", "--no-color") as t:
         t.expect(b"OmaRPN")

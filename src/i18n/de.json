@@ -444,5 +444,8 @@
   "Show the multiline draft.": "Mehrzeiligen Entwurf anzeigen.",
   "Remove the last draft line.": "Letzte Entwurfszeile entfernen.",
   "Discard the multiline draft.": "Mehrzeiligen Entwurf verwerfen.",
-  "Division": "Division"
+  "Division": "Division",
+  "Duplicate X": "X duplizieren",
+  "Empty prompt": "Leere Eingabe",
+  "Drop X": "X entfernen"
 }

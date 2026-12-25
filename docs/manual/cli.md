@@ -31,6 +31,13 @@ Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
 the circumference of a circle with radius 3. In `--keys` mode, `e` still
 starts an exponent.
 
+At an empty interactive prompt in the CLI or TUI, Enter duplicates X,
+including zero. The copy retains the full value and can be undone with
+`undo`. Backspace at an empty prompt removes X immediately. With text
+in the prompt it edits the draft. An empty stack stays empty. Neither
+shortcut adds a command to history.
+Whitespace-only input and blank lines in scripts and pipes are ignored.
+
 Each number pushes one operand. Use `dup` to copy the top object,
 `sq` to square x and `rand` to push a random number strictly between 0 and 1.
 `enter`, `square` and `random` are also accepted. On an empty stack `dup`

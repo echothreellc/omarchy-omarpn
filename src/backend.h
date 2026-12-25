@@ -87,6 +87,7 @@ public:
     bool canUndo() const { return !undo.isEmpty(); }
     bool canRedo() const { return !redo.isEmpty(); }
     bool editing() const { return !state.input.isEmpty(); }
+    bool hasX() const { return editing() || !state.stack.isEmpty(); }
     struct SessionDefaults {
         Angle angle = Angle::Degrees;
         int base = 10;

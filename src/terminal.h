@@ -43,6 +43,8 @@ struct Reply {
     QList<Backend::ResultRow> results;
 };
 
+enum class IdleKey { Enter, Backspace };
+
 class Workspace {
 public:
     Workspace(Backend &engine, const Config &config, QTextStream &output, QTextStream &errors,
@@ -50,6 +52,7 @@ public:
     CliSessions sessions;
     std::function<void(const QString &)> onExpansion;
     Evaluation startup(Backend &target) const;
+    Reply idle(IdleKey key);
     Reply submit(QString line);
 
 private:

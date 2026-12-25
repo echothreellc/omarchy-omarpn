@@ -243,7 +243,8 @@ copying](#highlight-to-copy) in the draft from phase 3.
 
 | Key | Editor behavior |
 | --- | --- |
-| Enter | Submit a complete draft or continue incomplete input |
+| Enter | Duplicate X at an empty prompt, submit a complete draft or continue incomplete input |
+| Backspace | Remove X at an empty prompt or erase a character in the draft |
 | Shift+Enter | Insert a newline even when the draft is complete |
 | Ctrl+G | Open the external editor at the ordinary prompt. During reverse search or a program input request, retain CLI cancellation behavior |
 | ↑ / ↓ | Move by display row. Browse older or newer history at the top or bottom |

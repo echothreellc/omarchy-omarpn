@@ -444,5 +444,8 @@
   "Show the multiline draft.": "Afficher le brouillon multiligne.",
   "Remove the last draft line.": "Supprimer la dernière ligne du brouillon.",
   "Discard the multiline draft.": "Abandonner le brouillon multiligne.",
-  "Division": "Division"
+  "Division": "Division",
+  "Duplicate X": "Dupliquer X",
+  "Empty prompt": "Invite vide",
+  "Drop X": "Retirer X"
 }
