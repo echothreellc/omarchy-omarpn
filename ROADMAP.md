@@ -172,7 +172,14 @@ See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy
 - [ ] Share a restricted in-memory RPN evaluator with the proposed MCP calculation tool.
 - [ ] Add interactive `/ask` with isolated evaluation, editable previews and one-step acceptance.
 - [ ] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
-- [ ] Compare optional decision and embedding models against a single solver on a fixed problem set.
+
+Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnostics-and-implementation-milestones) before adding decision-model hints.
+
+- [ ] R1. Bundle verified mathematical references and examples with stable IDs and keyword search.
+- [ ] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
+- [ ] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
+- [ ] R4. Integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
+- [ ] Evaluate decision-model hints for topic and unit identification independently and alongside retrieval.
 
 ## Optional MCP server
 

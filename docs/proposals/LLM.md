@@ -67,6 +67,9 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm-retries` | `0` | Allow at most one repair request when explicitly set to 1. |
 | `llm-decision-model` | unset | Optional classifier on the configured server. |
 | `llm-embedding-model` | unset | Optional retrieval model on the configured server. |
+| `llm-retrieval-count` | `4` | Maximum number of reference entries per question. |
+| `llm-retrieval-budget` | `2048` | Maximum prompt tokens for retrieved references. |
+| `llm-retrieval-cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
 
 Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
 
@@ -90,9 +93,90 @@ For the native Ollama setup above, the following model names illustrate the opti
 
 **Decision model.** If the small model supports classification through chat, ask for one of `calculate`, `clarify`, `unsupported` or `uncertain` and an optional topic from a fixed list. Cap its reply at 64 tokens. A missing trip duration might produce `clarify` and `rates`. Let the solver check that suggestion against the question. Initially use labels only to prioritize examples. Measure false refusals and unnecessary clarifications before allowing a shortcut. A dedicated classifier with a different input or label format needs an adapter and a documented label mapping. Never let a label authorize a command, select a URL or grant access to data.
 
-**Embedding model.** Look up a few relevant worked examples from a bundled, reviewed catalog. For “How fast did I travel?”, retrieve distance divided by time even when the question never says “rate”. Use [OpenAI-compatible embeddings](https://docs.ollama.com/api/openai-compatibility) or [native Ollama embeddings](https://docs.ollama.com/capabilities/embeddings). Embed the catalog lazily, cache it in memory by endpoint, model and catalog version, and compare the question vector using cosine similarity. Check dimensions, finite components and nonzero norms. Include at most three matching examples within budget. Never index files, sessions, history or previous questions. Keep the allowed operation list independent of retrieval.
+**Embedding model.** Use semantic search to select reviewed references for the solver. Each auxiliary model is optional. On failure, report the fallback and continue with the compact reference if time remains.
 
-On an auxiliary error, unknown label or poor match, continue with the compact reference if time remains. Report the fallback. Compare keyword lookup before adding vector search. A small catalog may fit in the prompt without either model.
+## Mathematical knowledge library and retrieval
+
+Retrieval-augmented generation (RAG) gives the solver a few relevant references within a fixed prompt budget. Build the library before the optional decision model so retrieval quality can be measured on its own. The library also supports offline keyword search without any model.
+
+### Opt-in behavior
+
+Ordinary calculator use requires no model, index, SQLite cache or network access. Configuring only the solver leaves both auxiliary models disabled. The bundled reference can support local keyword lookup without generating embeddings. Only setting `llm-embedding-model` enables vector retrieval on an authorized request. Selecting `sqlite` alone never enables embeddings or opens a cache. Unsetting the embedding model stops indexing and releases the in-memory index. Clear any previously persisted vectors explicitly before disabling persistence. The decision model works independently. Neither terminal feature requires MCP.
+
+### Reviewed content
+
+Bundle versioned JSON with both terminal clients. Register bundled resources in `src/resources.qrc` and verify headless packaging. Give each entry a stable ID, kind, topic, searchable description, synonyms, required operations, reference text and optional verified example. Cover commands and stack effects, formulas, units, worked problems, common mistakes and everyday terminology. Link operations to the restricted catalog by canonical name. Generate syntax and operand order from that catalog to avoid maintaining conflicting definitions.
+
+For example, this entry applies once the unit-aware profile includes `sq`, `pi` and conversion.
+
+```json
+{
+  "id": "geometry.cylinder.capacity",
+  "kind": "worked-example",
+  "topic": "geometry",
+  "description": "Capacity of a full cylindrical tank given its inside diameter and height",
+  "synonyms": ["round tank", "feet across", "how much water fits"],
+  "requires": ["/", "sq", "pi", "*", "convert"],
+  "reference": "Radius is half the diameter. Volume is π times radius squared times height.",
+  "example": {
+    "question": "A cylindrical tank is 6 feet across inside and 8 feet high. How many US gallons fit?",
+    "tokens": ["6_ft", "2", "/", "sq", "pi", "*", "8_ft", "*", "1_gal", "convert"],
+    "expectedDisplay": "1692.053643_gal"
+  }
+}
+```
+
+Validate IDs, references, units and operation dependencies at build or test time. Execute examples at fixed display settings and compare stored values against independent references. For this tank the reference is 72π cubic feet times 1,728 cubic inches per cubic foot divided by 231 cubic inches per US gallon. Keep benchmark questions separate from bundled examples.
+
+### Building the index
+
+```text
+/config set llm-embedding-model nomic-embed-text:latest
+/config set llm-retrieval-count 4
+/config set llm-retrieval-budget 2048
+/config set llm-retrieval-cache sqlite
+```
+
+1. On the first authorized search, build a deterministic document string per entry from its topic, description, synonyms, reference and example question. Keep executable examples in the trusted bundle. Record a version for the formatting and any model-specific document and query prefixes.
+2. Resolve the cache namespace from the provider, endpoint identity, embedding model and revision, formatting version and language. Hash the exact input for each ID. Compare the bundle manifest on each load. Reuse unchanged entries and embed only missing or changed documents. Exclude deleted IDs immediately. Rebuild the whole namespace if model revision or vector dimension changes. If a mutable tag changes without a detectable revision, allow a manual rebuild.
+3. Send bounded batches through [OpenAI-compatible embeddings](https://docs.ollama.com/api/openai-compatibility) or [native Ollama embeddings](https://docs.ollama.com/capabilities/embeddings). Match responses to input positions. Reject incomplete or duplicate positions, inconsistent dimensions, nonfinite elements, zero norms and oversized payloads. Give indexing its own bounded response size based on batch size and dimension. Keep the solver's 128 KiB limit separate.
+4. Normalize vectors to unit length and pack them into a contiguous float32 array with a parallel array of stable IDs. Publish a complete snapshot only after validation. Release it on configuration change. Keep cold builds cancellable, show progress and fall back to keyword lookup if the request deadline cannot accommodate indexing.
+
+### SQLite persistence and in-memory ranking
+
+Use `memory` by default. Offer `sqlite` to share completed catalog embeddings across CLI and TUI launches without repeating inference. Both modes use the same exact cosine search. SQLite handles persistence and keyed lookup. No vector extension or external database service is required.
+
+Proposed cache schema:
+
+```sql
+CREATE TABLE catalog_vectors (
+    namespace TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    input_hash TEXT NOT NULL,
+    dimensions INTEGER NOT NULL CHECK (dimensions BETWEEN 1 AND 8192),
+    vector BLOB NOT NULL CHECK (length(vector) = 4 * dimensions),
+    PRIMARY KEY (namespace, entry_id)
+) WITHOUT ROWID;
+```
+
+Use a versioned schema and little-endian float32 encoding. Treat the database as disposable. Check size, IDs, hashes, dimensions and numeric validity again on load. Resolve all reference text and tokens from the bundled library. Store only opaque namespace identifiers and catalog vector records. Never persist user questions, query vectors, matches, model replies, credentials or calculator state.
+
+The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/omarpn/` (default `~/.cache/omarpn/`) with a private directory and owner-only files. Neither models nor the evaluator choose paths or issue SQL. Use bound parameters. Build outside write transactions, then atomically update changed rows and prune removed rows within the namespace. Keep lock waits short for concurrent terminals. On unavailable SQLite support, contention, corruption or unwritable storage, report the fallback and continue in memory. Keep the SQLite dependency optional and confined to terminal builds. Do not touch this file in memory mode.
+
+### Query and prompt assembly
+
+1. Embed the question with the same model and matching query format. Discard its vector after ranking. For “How much water fits in a round tank 6 feet across and 8 feet tall?”, look for cylinder capacity, diameter to radius, volume conversion and gallon ambiguity. Ask about the shape and gallon convention if unclear.
+2. Filter unsupported entries using the active profile. Compute the dot product of the normalized query and each normalized document. Rank descending with stable ID tie-breaking. A flat scan costs O(entries × dimensions). At 768 dimensions, 1,000 vectors occupy about 2.93 MiB before metadata. Benchmark larger libraries before considering approximate search.
+3. Preserve exact command and unit matches. Remove duplicate examples, skip low-quality matches using thresholds calibrated per model and allow fewer than four results. Optional classifier topics can boost relevance. Never exclude all other topics based on a predicted label.
+4. Reserve room for instructions, question, clarification and output first. Include whole entries up to the smaller of the remaining context and retrieval budget, subject to the count limit. Skip oversized entries. Show reference IDs in the preview for inspection. Similarity is a ranking signal and cannot establish correctness.
+5. Send the assembled prompt to `granite4.2:3b` in the example setup. Apply the same independent token and dimensional checks even when a retrieved example looks identical. If embeddings are disabled or unavailable, use local keyword matches or the compact reference. Never switch servers.
+
+### Diagnostics and implementation milestones
+
+- **R1 — Library.** Ship reviewed entries, schema checks, verified examples and deterministic keyword lookup. Reuse the content for conventional help. Keep future semantic help, formula lookup, example discovery and MCP reference access independently selectable.
+- **R2 — Index.** Add model adapters, in-memory ranking and `/llm retrieval test TEXT`. Show ranked IDs, scores and budget decisions without contacting the solver. Apply the same consent, history exclusion and cancellation rules as `/ask`. Test fixed synthetic vectors, ties, poor matches and invalid responses without network access.
+- **R3 — Persistence.** Add optional SQLite caching. Keep `/llm retrieval status` local and show mode, model, entry count, dimensions and cache health. Provide explicit `/llm retrieval rebuild` and `/llm retrieval clear` for the active namespace. Clear only owned records and memory. Test cold starts, cross-client reuse, changed entries, model swaps, concurrent writers, interrupted rebuilds, corrupted rows and privacy exclusions.
+- **R4 — Solver integration.** Test prompt limits and unsupported operations. Label relevant IDs for held-out paraphrases and unrelated questions. Measure recall at four, first relevant rank, irrelevant matches, cold and warm latency, API calls, memory and prompt tokens. Compare final answer accuracy against solver-only and keyword baselines before adding classifier hints. Retain simple keyword retrieval when extra inference offers no measurable benefit.
 
 ## Unit identification and dimensional analysis
 
@@ -176,7 +260,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 
 1. Build the shared evaluator and catalog. Test invalid tokens in every position, hidden commands, malformed numbers, domain errors, operand order, cancellation and limits. Verify stored precision, LAST X, undo, redo and stale-session rejection. Run engine coverage.
 2. Deliver the two-setting OpenAI-compatible path in both terminals. Add native Ollama context control and explicit authentication tests. Use a local mock server in CI. Check exact payloads, secret redaction, redirects, timeout, late responses, oversized replies, injection attempts and zero requests while disabled. Exercise both terminals through pseudo-terminals with highlighting on and off. Inspect raw history and saved sessions. Update help, completion, translations, README and manuals at implementation time.
-3. Evaluate roughly 50 fixed story problems with independently checked answers, expected units, ambiguous questions and unsupported tasks. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Keep live model tests opt-in.
+3. Complete [retrieval milestones R1–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Evaluate roughly 50 fixed story problems with independently checked answers, expected units, ambiguous questions and unsupported tasks. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Keep live model tests opt-in.
 4. Test the [unit-aware profile](#unit-identification-and-dimensional-analysis) with mixed measurements, compound units, temperature offsets, dimensionless ratios, ambiguous gallons and deliberately incompatible results. Compare deterministic parsing alone with classifier hints and structured extraction. Score quantity recognition, target selection, unnecessary clarification and incorrect acceptance separately. Verify typed values survive acceptance and undo/redo.
 5. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
 
