@@ -1,0 +1,81 @@
+"""Drive a clean interactive shell, using stub functions to check the argv after Tab."""
+import os
+from pathlib import Path
+import pty
+import select
+import shutil
+import sys
+import tempfile
+import termios
+import time
+
+shell, *clients = sys.argv[1:]
+if not shutil.which(shell):
+    print("Missing", shell)
+    sys.exit(77)
+root = Path(__file__).resolve().parents[1]
+tmp = tempfile.TemporaryDirectory(dir=Path.cwd())
+home = Path(tmp.name)
+for binary in clients:
+    client = Path(binary).name
+    (home / client).symlink_to(Path(binary).resolve())
+    template = (root / "share/completions" / (shell + ".in")).read_text()
+    (home / (client + ".completion")).write_text(template.replace("@client@", client))
+
+(home / "two words.rpn").touch()
+(home / "two-other.txt").touch()
+(home / "subdir").mkdir()
+(home / "x$(touch BAD).rpn").touch()
+(home / "state/omarpn-cli/sessions/engineering").mkdir(parents=True)
+env = dict(os.environ, HOME=str(home), PATH=str(home) + ":" + os.environ["PATH"],
+           XDG_CONFIG_HOME=str(home / "config"), XDG_STATE_HOME=str(home / "state"),
+           TERM="xterm", PS1="READY> ", INPUTRC="/dev/null", HISTFILE="/dev/null")
+setup = ""
+for binary in clients:
+    client = Path(binary).name
+    setup += f"source ./{client}.completion\n"
+    setup += f"{client}() {{ printf '{{%s}}' \"$@\"; echo; }}\n"
+
+pid, fd = pty.fork()
+if not pid:
+    os.chdir(home)
+    termios.tcsetwinsize(0, (30, 200))
+    os.execvpe(shell, [shell, "--noprofile", "--norc", "-i"], env)
+
+
+def until(token):
+    output = b""
+    deadline = time.monotonic() + 5
+    while token not in output:
+        if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
+            raise AssertionError((token, output[-800:]))
+        output += os.read(fd, 65536)
+    return output
+
+
+def check(line, expected):
+    os.write(fd, (line + "\r").encode())
+    out = until(b"READY> ")
+    assert expected.encode() in out, (line, expected, out[-600:])
+
+
+try:
+    until(b"READY> ")
+    for line in setup.splitlines():
+        os.write(fd, (line + "\r").encode())
+        until(b"READY> ")
+    for binary in clients:
+        client = Path(binary).name
+        check(client + " --no-col\t", "{--no-color}")
+        check(client + " --session eng\t", "{--session}{engineering}")
+    check("omarpn-cli 49 sqr\t", "{49}{sqrt}")
+    check("omarpn-cli --no-cor\033[D\t\005", "{--no-color}")
+    check("omarpn-cli '49 sqr\t", "{49 sqrt}")
+    check("omarpn-cli -f ~/two\t", "{-f}{" + str(home / "two words.rpn") + "}")
+    check("omarpn-cli -f two\t", "{-f}{two words.rpn}")
+    check("omarpn-cli -f subd\t", "{-f}{subdir/}")
+    check("omarpn-cli -f x\t", "{-f}{x$(touch BAD).rpn}")
+    assert not (home / "BAD").exists()
+finally:
+    os.close(fd)
+    os.waitpid(pid, 0)
