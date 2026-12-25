@@ -258,6 +258,12 @@ EOF
     session=$(printf '5 twice\nresults <<\nquit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/multi" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session multiline' /dev/null)
     [[ $session == *'X 1  10'*'No matching results'* ]]
+    # Only automatic output is folded. Both explicit stack reports show all levels.
+    session=$(printf '1 2 3 4 5 6 7 8 9 10\n11 12\nstack\n:full stack\n:full 2\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *$'9 10\r\n 10  1\r\n'*$'11 12\r\n  ⋮  2 more\r\n 10  3\r\n'* ]]
+    [[ $session == *$'omarpn> stack\r\n 12  1\r\n 11  2\r\n'*$'omarpn> :full stack\r\n 12  1\r\n'* ]]
+    [[ $session == *$'omarpn> :full 2\r\nY 2  11\r\n'* && $(grep -c '⋮' <<< "$session") == 1 ]]
     # Verify live painting before submitting, then edit and check the raw history.
     coproc PAINT { NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/paint" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null; }
     read -r -d '>' -t 4 -u "${PAINT[0]}" prompt
@@ -502,6 +508,7 @@ EOF
     session=$(printf 'status\n2 3\nstack\npi\nhistory\ndeg\nquit\n' |
         NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *'config:12: Invalid setting'*'config:13: Invalid setting'* ]]
+    [[ $session == *$'  ⋮  1 more\r\nX 1  3\r\n'* ]]
     [[ $session == *'omarpn[desk]>'*'Angle = RAD'*'Base = HEX'*'Word size (bits) = 8'* ]]
     [[ $session == *$'X 1  3\r\nomarpn[desk]> stack\r\nY 2  2\r\nX 1  3'*'X 1  3.1416'* && $session != *$'\033['* ]]
     [[ $(cat "$XDG_STATE_HOME/omarpn-cli/sessions/desk/history") == $'pi\ndeg' ]]

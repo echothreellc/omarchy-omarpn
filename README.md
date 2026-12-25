@@ -299,7 +299,7 @@ defaults, with an example named session commented out:
 # Display
 color = auto
 highlight = on
-stack_depth = 100
+stack_depth = 10
 precision = 10
 
 # New sessions
@@ -321,8 +321,10 @@ warning with the file and line number. Other settings still apply.
   when `TERM` is unset. `--no-color`, `NO_COLOR` and `TERM=dumb` disable colors.
 - `highlight` accepts `on` or `off`. Use `highlight = off` to keep colored
   prompts, results and errors while typing in plain text.
-- `stack_depth` (1–100) limits the automatic display to the top levels.
-  Type `stack` to see every level. `precision` (1–20) controls displayed
+- `stack_depth` (1–100) sets how many levels appear automatically (default 10).
+  With 17 levels, `⋮  7 more` appears above the top 10. Type `stack` to see
+  every level or set `stack_depth = 100` to always show the full stack.
+- `precision` (1–20) controls displayed
   significant digits. `--full` shows stored precision.
 - `angle` (`deg`, `rad` or `grad`), `base` (`bin`, `oct`, `dec` or `hex`) and
   `word_size` (1–64 bits) apply to new sessions. Restored sessions keep

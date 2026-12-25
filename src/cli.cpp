@@ -27,7 +27,7 @@ struct Config {
     QString color = "auto";
     QString prompt;
     bool highlight = true;
-    int stackDepth = 100;
+    int stackDepth = 10;
     int precision = 10;
     int historySize = 100;
 
@@ -155,6 +155,9 @@ struct Palette {
     bool enabled;
 
     QString label(const QString &text) const { return style(text, "\033[36m"); }
+    QString hidden(qsizetype count) const {
+        return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
+    }
     QString result(const QString &text) const { return style(text, "\033[1;32m"); }
     QString error(const QString &text) const { return style(text, "\033[31m"); }
 
@@ -467,6 +470,7 @@ int main(int argc, char **argv) {
         if (interactive || target == "stack") {
             const auto start = selected ? rows.size() - selected
                 : target == "stack" ? 0 : qMax<qsizetype>(0, rows.size() - config.stackDepth);
+            if (!selected && start > 0) output << colors.hidden(start) << '\n';
             const auto end = selected ? start + 1 : rows.size();
             for (auto i = start; i < end; ++i) {
                 const auto level = rows.size() - i;
