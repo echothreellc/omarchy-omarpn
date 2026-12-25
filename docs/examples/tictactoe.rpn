@@ -23,7 +23,7 @@
     message 7 disp
 >> >> ttBoard sto
 
-# WAIT returns the keyboard position and plane, not the digit.
+# wait returns the keyboard position and plane, not the digit.
 << 0 wait -> code <<
     case
         code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end

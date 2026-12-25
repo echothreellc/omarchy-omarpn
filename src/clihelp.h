@@ -40,35 +40,35 @@ inline CommandHelp commandHelp(const QString &topic) {
         {">", {"y x > → 0 | 1", "3 4 > → 0"}},
         {"+", {"y x + → y + x", "7 3 + → 10     \"X\" 2 + → \"X2\"",
                QObject::tr("Lists concatenate in y, x order. Otherwise a string joins the displayed operands.")}},
-        {"get", {"list index get → item     'name' index GET → item", "{ 7 4 9 } 2 get → 4",
+        {"get", {"list index get → item     'name' index get → item", "{ 7 4 9 } 2 get → 4",
                  QObject::tr("Read one element. Positions start at 1.")}},
-        {"put", {"list index item put → list     'name' index item PUT", "{ 7 4 9 } 2 8 put → { 7 8 9 }",
+        {"put", {"list index item put → list     'name' index item put", "{ 7 4 9 } 2 8 put → { 7 8 9 }",
                  QObject::tr("Replace one element. A quoted list name updates the variable and returns nothing.")}},
-        {"size", {"list size → n     \"text\" SIZE → n", "{ 7 { 8 9 } } size → 2",
+        {"size", {"list size → n     \"text\" size → n", "{ 7 { 8 9 } } size → 2",
                   QObject::tr("Count top-level elements or Unicode characters.")}},
-        {"pos", {"list item pos → n     \"text\" \"part\" POS → n", "{ 7 4 7 } 4 pos → 2",
+        {"pos", {"list item pos → n     \"text\" \"part\" pos → n", "{ 7 4 7 } 4 pos → 2",
                  QObject::tr("Return the first position, starting at 1, or 0 if absent.")}},
-        {"→LIST", {"x₁ … xₙ n →LIST → { x₁ … xₙ }     ->list", "7 4 9 3 ->list → { 7 4 9 }",
+        {"→list", {"x₁ … xₙ n →list → { x₁ … xₙ }     ->list", "7 4 9 3 ->list → { 7 4 9 }",
                    QObject::tr("Pack n objects in stack order. OmaRPN accepts ASCII arrows.")}},
-        {"LIST→", {"{ x₁ … xₙ } LIST→ → x₁ … xₙ n     list->", "{ 7 4 9 } list-> → 7 4 9 3",
+        {"list→", {"{ x₁ … xₙ } list→ → x₁ … xₙ n     list->", "{ 7 4 9 } list-> → 7 4 9 3",
                    QObject::tr("Expand one level and put the count on top. OmaRPN accepts ASCII arrows.")}},
-        {"key", {"key → 0 | rc 1     KEY", "key → 0",
+        {"key", {"key → 0 | rc 1", "key → 0",
                  QObject::tr("Poll the terminal. Return 0 if idle, or a row-column code followed by 1.")}},
-        {"wait", {"seconds wait     0 wait → rc.p     -1 wait → rc.p     WAIT", "42 0.1 wait → 42",
+        {"wait", {"seconds wait     0 wait → rc.p     -1 wait → rc.p", "42 0.1 wait → 42",
                   QObject::tr("Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.")}},
-        {"input", {"\"prompt\" \"initial\" input → \"reply\"     INPUT", "\"Move?\" \"5\" input",
+        {"input", {"\"prompt\" \"initial\" input → \"reply\"", "\"Move?\" \"5\" input",
                    QObject::tr("Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.")}},
-        {"msgbox", {"\"message\" msgbox     MSGBOX", "\"X wins\" msgbox",
+        {"msgbox", {"\"message\" msgbox", "\"X wins\" msgbox",
                     QObject::tr("Show up to 75 characters in the terminal and wait for Enter.")}},
-        {"disp", {"y x disp     y x DISP", "\"Hello\" 1 disp → Hello",
+        {"disp", {"y x disp", "\"Hello\" 1 disp → Hello",
                   QObject::tr("Display y on line x (1–7). OmaRPN shows direct output automatically. Use freeze in programs.")}},
-        {"cllcd", {"cllcd     CLLCD", "42 cllcd stack → X 1  42",
+        {"cllcd", {"cllcd", "42 cllcd stack → X 1  42",
                    QObject::tr("Clear the seven display lines and keep the stack.")}},
-        {"freeze", {"mask freeze     mask FREEZE", "<< \"Ready\" 1 disp 7 freeze >> show sto show → Ready",
+        {"freeze", {"mask freeze", "<< \"Ready\" 1 disp 7 freeze >> show sto show → Ready",
                     QObject::tr("Keep display areas until the next CLI submission. Add 1 for status, 2 for stack and 4 for menu (unused).")}},
-        {"→STR", {"x →STR → \"text\"     x ->str", "42 →STR → \"42\"",
+        {"→str", {"x →str → \"text\"     x ->str", "42 →str → \"42\"",
                    QObject::tr("Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.")}},
-        {"STR→", {"\"text\" STR→     \"text\" str->", "\"7 3 -\" STR→ → 4",
+        {"str→", {"\"text\" str→     \"text\" str->", "\"7 3 -\" str→ → 4",
                    QObject::tr("Execute trusted RPN text with program limits. str-> is an OmaRPN alias.")}},
         {"-", {"y x - → y − x", "7 3 - → 4"}},
         {"*", {"y x * → y × x", "7 3 * → 21"}},
@@ -181,13 +181,10 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
-    if (topic == "GET" || topic == "PUT" || topic == "SIZE" || topic == "POS") return topics.value(topic.toLower());
-    if (topic == "->list") return topics.value("→LIST");
-    if (topic == "list->") return topics.value("LIST→");
-    if (topic == "INPUT" || topic == "MSGBOX" || topic == "KEY" || topic == "WAIT") return topics.value(topic.toLower());
-    if (topic == "DISP" || topic == "CLLCD" || topic == "FREEZE") return topics.value(topic.toLower());
-    if (topic == "->str") return topics.value("→STR");
-    if (topic == "str->") return topics.value("STR→");
+    if (topic == "->list") return topics.value("→list");
+    if (topic == "list->") return topics.value("list→");
+    if (topic == "->str") return topics.value("→str");
+    if (topic == "str->") return topics.value("str→");
     if (topic == "next") return topics.value("for");
     if (topic == "until") return topics.value("do");
     if (topic == "repeat") return topics.value("while");

@@ -612,9 +612,8 @@ bool Backend::fitsList(const Value &v, int depth, int &budget) {
 
 QString Backend::listCommand(const QString &key, Scopes *scopes) {
     auto &s = state.stack;
-    const auto op = key.toLower();
     if (s.isEmpty()) return tr("Need X value");
-    if (key == "→LIST" || key == "->list") {
+    if (key == "→list" || key == "->list") {
         const auto count = s.takeLast();
         bool ok;
         const int n = count.text.toInt(&ok);
@@ -630,7 +629,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         state.lastY = {};
         return {};
     }
-    if (key == "LIST→" || key == "list->") {
+    if (key == "list→" || key == "list->") {
         const auto list = s.takeLast();
         if (!list.isList()) return tr("Invalid list");
         if (s.size() + list.items.size() >= 100) return tr("Stack full");
@@ -640,7 +639,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         state.lastY = {};
         return {};
     }
-    if (op == "size") {
+    if (key == "size") {
         const auto x = s.takeLast();
         if (!x.unit.isEmpty() || x.isAlgebraic()) return tr("Invalid list");
         const auto n = x.isList() ? x.items.size() : x.isString() ? stringContents(x.text).toUcs4().size() : 1;
@@ -649,8 +648,8 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         state.lastY = {};
         return {};
     }
-    if (s.size() < (op == "put" ? 3 : 2)) return tr("Not enough arguments");
-    if (op == "pos") {
+    if (s.size() < (key == "put" ? 3 : 2)) return tr("Not enough arguments");
+    if (key == "pos") {
         const auto x = s.takeLast();
         const auto y = s.takeLast();
         qsizetype index;
@@ -666,7 +665,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         return {};
     }
 
-    const bool put = op == "put";
+    const bool put = key == "put";
     const auto replacement = put ? s.takeLast() : Value{};
     auto position = s.takeLast();
     auto target = s.takeLast();
@@ -804,12 +803,11 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.base = target;
         return {};
     }
-    if (key == "key" || key == "KEY") return waitCommand(true, remaining);
-    if (key == "wait" || key == "WAIT") return waitCommand(false, remaining);
+    if (key == "key") return waitCommand(true, remaining);
+    if (key == "wait") return waitCommand(false, remaining);
     if (listCommands.contains(key)) return listCommand(key, scopes);
-    if (key == "input" || key == "INPUT") return promptCommand(true, remaining);
-    if (key == "msgbox" || key == "MSGBOX") return promptCommand(false, remaining);
-    if (key == "DISP" || key == "CLLCD" || key == "FREEZE") key = key.toLower();
+    if (key == "input") return promptCommand(true, remaining);
+    if (key == "msgbox") return promptCommand(false, remaining);
     if (key == "disp" || key == "cllcd" || key == "freeze") return displayCommand(key, depth);
     if (key == "program") {
         // Keep one representation for execution, recall and saved sessions.
@@ -828,7 +826,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.variables.insert(name, equation);
         return {};
     }
-    if (key == "STR→" || key == "str->") {
+    if (key == "str→" || key == "str->") {
         if (s.isEmpty()) return tr("Need X value");
         if (!s.last().isString()) return tr("Invalid string");
         const auto original = s.takeLast();
@@ -994,7 +992,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     const bool concatenate = key == "+" && (s.last().isString() || s.at(s.size() - 2).isString());
-    if (concatenate || key == "→STR" || key == "->str") {
+    if (concatenate || key == "→str" || key == "->str") {
         auto contents = [&](const Value &v) {
             if (v.isString()) return v.text.sliced(1, v.text.size() - 2);
             return escapeString(numbers({v}, {}, false).first());

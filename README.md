@@ -142,6 +142,13 @@ history. Press **Ctrl+R** again for an older match, **Enter** to run the
 match, or **Ctrl+G** to cancel. Search includes saved commands unless you
 started with `--fresh`.
 
+Commands and control words are lowercase and case-sensitive. The register
+commands keep their uppercase letters (`A` through `F` and `stoA` through
+`stoF`). Only exact spellings are reserved, even inside single quotes.
+For example, `pos` searches a list or string, while `POS` and `Pos` are
+distinct variable names. Conversion commands accept both ASCII and Unicode
+arrows (`->str` or `→str`, `str->` or `str→`, `->list` or `→list`, `list->` or `list→`).
+
 Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
 `60_mp` and press **Tab** to complete `60_mph`. Matching is case-sensitive.
@@ -626,9 +633,7 @@ Packing, unpacking, `size` and `pos` save the original x in LAST X.
 Unpacking needs room for every item and the count on the 100-level stack.
 For strings, `size` counts Unicode code points and `pos` finds a substring.
 
-The HP spellings `→LIST`, `LIST→`, `GET`, `PUT`, `SIZE` and `POS` also work.
-Each spelling shown is reserved, including inside quotes. Mixed-case names
-such as `Pos` remain available for variables.
+The Unicode spellings `→list` and `list→` also work.
 
 ### Strings
 
@@ -640,8 +645,8 @@ up to 65,536 UTF-16 code units including quotes and escapes.
 
 | Command | Effect | Example |
 | --- | --- | --- |
-| `→STR` or `->str` | Convert x using the current display format. An existing string stays unchanged. | `42 →STR` gives `"42"` |
-| `STR→` or `str->` | Consume a string and execute its contents as RPN. | `"7 3 -" STR→` gives `4` |
+| `→str` or `->str` | Convert x using the current display format. An existing string stays unchanged. | `42 →str` gives `"42"` |
+| `str→` or `str->` | Consume a string and execute its contents as RPN. | `"7 3 -" str→` gives `4` |
 | `+` | If either operand is a string and neither is a list, join y then x, converting the other operand as above. | `"Score: " 12 +` gives `"Score: 12"` |
 
 The ASCII arrow spellings are OmaRPN aliases. Quote the whole expression in
@@ -652,7 +657,7 @@ omarpn-cli '<< "Player " swap + >> label sto "X" label'  # "Player X"
 omarpn-cli '10 "3 -" str->'                             # 7
 ```
 
-Use `STR→` only with trusted text. It can change variables and calculator
+Use `str→` only with trusted text. It can change variables and calculator
 modes. It shares program limits and exclusions, including the ban on
 interactive commands and reports. A program literal becomes a program
 object on the stack. Use `eval` to run that object. A failed conversion
@@ -690,8 +695,7 @@ board
 | `cllcd` | Blank all seven lines without dropping any stack values. |
 | `mask freeze` | Consume the mask and keep selected areas visible when the program returns. Use `7 freeze` for the whole display. |
 
-The HP spellings `DISP`, `CLLCD` and `FREEZE` also work. Use unitless
-integers for line and mask. Add 1 for status (lines 1–2), 2 for stack
+Use unitless integers for line and mask. Add 1 for status (lines 1–2), 2 for stack
 (lines 3–7) and 4 for the menu (unused in the CLI). Zero restores normal
 output. Masks outside 0–7 select all areas. Each line fits 22 Unicode
 characters. Longer lines show the first 21 followed by an ellipsis.
@@ -710,7 +714,7 @@ calculator stack and add `freeze` for the mask and `lcd` for the seven lines
 ### Interactive programs
 
 `input` and `msgbox` pause a running program for a terminal response.
-The HP spellings `INPUT` and `MSGBOX` also work. Try these at the prompt.
+Try these at the prompt.
 
 ```text
 "Move (1–9)?" "5" input
@@ -767,8 +771,8 @@ build/omarpn-cli --file docs/examples/blackjack.rpn
 
 | Command | Stack effect |
 | --- | --- |
-| `key` or `KEY` | Poll once. Push 0 when idle. With a key, push the HP row-column code followed by 1. |
-| `0 wait` or `0 WAIT` | Consume 0, wait for a key without Enter and return its HP row-column code with the keyboard plane after the decimal point. |
+| `key` | Poll once. Push 0 when idle. With a key, push the HP row-column code followed by 1. |
+| `0 wait` | Consume 0, wait for a key without Enter and return its HP row-column code with the keyboard plane after the decimal point. |
 | `-1 wait` | Same as `0 wait`. The CLI has no HP menu area to redraw. |
 | `seconds wait` | Consume a positive duration and pause for that many seconds. Fractional seconds work. |
 
@@ -832,10 +836,6 @@ interchangeable with `<<`, `>>` and `->`, including in scripts. Keep spaces
 around these symbols. Use [multiline editing](#multiline-editing) at the
 prompt or keep each definition on one line in a script. The calculator
 stores the ASCII form, which is what `rcl`, `vars` and `help cube` display.
-
-Control words are lowercase and case-sensitive, just like `eval` and `sto`.
-In older scripts, change uppercase control words to lowercase. Keep the
-original case of variable names and unit symbols.
 
 From a shell, quote the whole expression to protect the delimiters from redirection:
 

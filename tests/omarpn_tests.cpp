@@ -762,14 +762,14 @@ private slots:
         b.press("clear");
         b.configure("significant", 3);
         b.press("paste", "1.23456");
-        b.press("→STR");
+        b.press("→str");
         QCOMPARE(b.rows().last(), QString("\"1.23\""));
         b.press("lastx");
         QCOMPARE(b.rows(true).last(), QString("1.23456"));
         b.press("clear");
         b.press("paste", "\"9 4 - 2\"");
         const auto before = b.save();
-        b.press("STR→");
+        b.press("str→");
         QCOMPARE(b.rows(), QStringList({"5", "2"}));
         b.press("undo");
         QCOMPARE(b.save(), before);
@@ -791,7 +791,7 @@ private slots:
         fails("paste", "\"unfinished");
         fails("program", "bad << \"unfinished >>");
         b.press("paste", "\"3 temp sto rad 0 /\"");
-        fails("STR→");
+        fails("str→");
         fails("square");
         b.press("paste", "\"undo\"");
         fails("str->");
@@ -876,7 +876,7 @@ private slots:
         QCOMPARE(b.programDisplay().visibleLines().first(), QString("kept"));
     }
 
-    // HP 48G Advanced User's Reference 3-154–156 (two-string INPUT), 3-196 (MSGBOX).
+    // HP 48G Advanced User's Reference 3-154–156 (two-string input), 3-196 (msgbox).
     void interactivePrograms() {
         Backend b;
         QStringList prompts, defaults;
@@ -890,7 +890,7 @@ private slots:
         });
         b.press("paste", "5");
         b.press("square");
-        b.press("program", R"(ask << "Name?" "Guest" INPUT "Thanks" MSGBOX >>)");
+        b.press("program", R"(ask << "Name?" "Guest" input "Thanks" msgbox >>)");
         const auto before = b.save();
         b.press("call", "ask");
         QCOMPARE(b.error(), QString());
@@ -951,14 +951,14 @@ private slots:
         int timeout = 0;
         int reply = 821;
         b.setProgramWait([&](int ms) { timeout = ms; return reply; });
-        b.press("KEY");
+        b.press("key");
         QCOMPARE(timeout, 0);
         QCOMPARE(b.rows(), QStringList({"82", "1"}));
         b.press("clear");
         for (QString argument : {"0", "-1"}) {
             b.press("paste", argument);
             const auto before = b.save();
-            b.press("WAIT");
+            b.press("wait");
             QCOMPARE(timeout, -1);
             QCOMPARE(b.rows(), QStringList{"82.1"});
             b.press("undo");
@@ -1037,6 +1037,16 @@ private slots:
         QCOMPARE(b.rows().size(), 100);
     }
 
+    void commandCase() {
+        const auto commands = Backend::operations + Backend::statisticsKeys + Backend::controlWords
+                            + Backend::variableActions + Backend::reports;
+        for (const auto &command : commands) {
+            if (command.size() == 1 && QString("ABCDEF").contains(command)) continue;
+            if (command.size() == 4 && command.startsWith("sto") && QString("ABCDEF").contains(command.back())) continue;
+            QCOMPARE(command, command.toLower());
+        }
+    }
+
     // HP 48G Advanced User's Reference 3-128, 3-169, 3-234, 3-245,
     // 3-310 and 3-395. ASCII arrows and Unicode strings are OmaRPN extensions.
     void listObjects() {
@@ -1060,8 +1070,8 @@ private slots:
         QCOMPARE(restored.memory(true).first(), literal);
         restored.press("lastx");
         restored.press("paste", "{2}");
-        restored.press("GET");
-        restored.press("LIST→");
+        restored.press("get");
+        restored.press("list→");
         QCOMPARE(restored.rows(true), QStringList({"5", "1/3", "#15d", "2_m", "3"}));
         restored.press("->list");
         QCOMPARE(restored.rows(true), QStringList({"5", "{ 1/3 #15d 2_m }"}));
@@ -1075,7 +1085,7 @@ private slots:
         b.press("paste", "1");
         b.press("paste", "\"X\"");
         const auto before = b.save();
-        b.press("PUT");
+        b.press("put");
         QVERIFY(b.rows().isEmpty());
         QVERIFY(b.variables().value("board").toString().startsWith("{ \"X\" "));
         QCOMPARE(b.memory(true).first(), literal);
@@ -1104,7 +1114,7 @@ private slots:
         fail("put");
         b.press("paste", "3");
         fail("get");
-        fail("→LIST");
+        fail("→list");
         b.press("paste", "9");
         fail("put");
         b.press("drop");
@@ -1132,7 +1142,7 @@ private slots:
             b.press("+");
         }
         QVERIFY(b.error().isEmpty());
-        fail("LIST→");
+        fail("list→");
         b.press("enter");
         fail("+");
         b.press("drop");

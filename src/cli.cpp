@@ -436,7 +436,7 @@ int main(int argc, char **argv) {
             // Reports may follow a calculation. Only record the expression itself.
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
-                "msgbox MSGBOX disp cllcd freeze DISP CLLCD FREEZE undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
+                "msgbox disp cllcd freeze undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
                 "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))

@@ -10,22 +10,22 @@ history_file=$XDG_STATE_HOME/omarpn-cli/history
 # HP 48G Advanced User's Reference 3-333–334, 3-395. ASCII arrows are OmaRPN aliases.
 [[ $("$cli" '"Score: " 12 +') == '"Score: 12"' ]]
 [[ $("$cli" '12 " points" +') == '"12 points"' ]]
-[[ $("$cli" '"X" →STR ->str "" +') == '"X"' ]]
+[[ $("$cli" '"X" →str ->str "" +') == '"X"' ]]
 [[ $("$cli" '"7 3 -" str->') == 4 ]]
-[[ $("$cli" '10 "3 -" STR→') == 7 ]]
-[[ $("$cli" '"\"X\"" STR→') == '"X"' ]]
+[[ $("$cli" '10 "3 -" str→') == 7 ]]
+[[ $("$cli" '"\"X\"" str→') == '"X"' ]]
 [[ $("$cli" '<< "X  #  >> _°" >> msg sto msg rcl ->str str-> eval') == '"X  #  >> _°"' ]]
 [[ $("$cli" '<< -> item << "a" item + >> >> prefix sto "b" prefix') == '"ab"' ]]
 [[ $("$cli" '"hello" label sto label rcl "hello" same') == 1 ]]
 [[ $("$cli" 'hex #FFh ->str') == '"#FFh"' ]]
 [[ $("$cli" '1/3 ->str') == '"1/3"' ]]
 [[ $("$cli" '2_m ->str') == '"2_m"' ]]
-[[ $("$cli" '"« → n « n square » »" STR→ 5 swap eval') == 25 ]]
+[[ $("$cli" '"« → n « n square » »" str→ 5 swap eval') == 25 ]]
 [[ $("$cli" '7 "" str->') == 7 ]]
 [[ $("$cli" '"1 2 +" eval') == '"1 2 +"' ]]
 printf '%s\n' '"a # b" # ignored' > "$XDG_STATE_HOME/strings.rpn"
 [[ $("$cli" -f "$XDG_STATE_HOME/strings.rpn") == '"a # b"' ]]
-for op in '→STR' 'STR→' '->str' 'str->'; do
+for op in '→str' 'str→' '->str' 'str->'; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
@@ -33,19 +33,19 @@ done
 [[ $("$cli" '"Hello" 1 disp') == Hello ]]
 [[ $("$cli" '42 cllcd stack') == 'X 1  42' ]]
 [[ $("$cli" '<< "Ready" 1 disp 7 freeze >> show sto show') == Ready ]]
-[[ $("$cli" '<< CLLCD "X" 1 DISP "O" 3 DISP 7 FREEZE >> board sto board') == $'X\n\nO' ]]
+[[ $("$cli" '<< cllcd "X" 1 disp "O" 3 disp 7 freeze >> board sto board') == $'X\n\nO' ]]
 [[ $("$cli" '<< "gone" 1 disp >> brief sto 42 brief') == 42 ]]
 [[ $("$cli" '42 "gone" 1 disp cllcd 7 freeze') == '' ]]
 [[ $("$cli" '42 "Title" 1 disp "hidden" 3 disp 1 freeze') == $'Title\n42' ]]
 [[ $("$cli" '"first" 1 disp "second" 1 disp') == second ]]
 [[ $("$cli" '"\"quoted\"" 1 disp') == '"quoted"' ]]
 [[ $("$cli" --json '42 "Hi" 1 disp 7 freeze') == *'"freeze":7'*'"lcd":["Hi","","","","","",""]'*'"rows":["42"]'* ]]
-for op in disp cllcd freeze DISP CLLCD FREEZE; do
+for op in disp cllcd freeze; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
 # HP 48G Advanced User's Reference 3-154–156, 3-196. No prompts in machine output.
-for op in input INPUT msgbox MSGBOX; do
+for op in input msgbox; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
@@ -55,10 +55,10 @@ if snapshot=$("$cli" --keys 'paste "Hello"' msgbox); then exit 1; fi
 [[ $snapshot == *'"error":"Program prompts require an interactive terminal"'* ]]
 if printf '%s\n' '"Prompt" "" input' '99' | "$cli" 2>/dev/null; then exit 1; fi
 # HP 48G Advanced User's Reference 3-159–160 and 3-373–374.
-[[ $("$cli" KEY </dev/null) == 0 ]]
+[[ $("$cli" key </dev/null) == 0 ]]
 [[ $("$cli" '42 0.01 wait') == 42 ]]
-if "$cli" '0 WAIT' </dev/null 2>/dev/null; then exit 1; fi
-for op in KEY key WAIT wait; do
+if "$cli" '0 wait' </dev/null 2>/dev/null; then exit 1; fi
+for op in key wait; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
@@ -78,34 +78,42 @@ printf '%s\n' '21 21 0 1 bjResult' >> "$XDG_STATE_HOME/deal.rpn"
 [[ $("$cli" -f "$XDG_STATE_HOME/deal.rpn") == '"Dealer blackjack"' ]]
 # HP 48G Advanced User's Reference 3-128, 3-169, 3-234, 3-245, 3-310, 3-395.
 [[ $("$cli" '{7 4 9} 2 get') == 4 ]]
-[[ $("$cli" '{7 4 9} {2} 8 PUT') == '{ 7 8 9 }' ]]
+[[ $("$cli" '{7 4 9} {2} 8 put') == '{ 7 8 9 }' ]]
 [[ $("$cli" '{7 {8 9}} size') == 2 ]]
 [[ $("$cli" '{7 4 7} 4 pos') == 2 ]]
-[[ $("$cli" '{7 4 7} 7 POS') == 1 ]]
-[[ $("$cli" '{7 4 7} 9 POS') == 0 ]]
+[[ $("$cli" '{7 4 7} 7 pos') == 1 ]]
+[[ $("$cli" '{7 4 7} 9 pos') == 0 ]]
 [[ $("$cli" '7 4 9 3 ->list') == '{ 7 4 9 }' ]]
 [[ $("$cli" '{7 4 9} list-> stack') == $'  4  7\n  3  4\nY 2  9\nX 1  3' ]]
-[[ $("$cli" '0 →LIST LIST→') == 0 ]]
+[[ $("$cli" '0 →list list→') == 0 ]]
 [[ $("$cli" '0 ->list') == '{ }' ]]
 [[ $("$cli" '{1 2} {3 4} +') == '{ 1 2 3 4 }' ]]
 [[ $("$cli" '1 {2} + "end" +') == '{ 1 2 "end" }' ]]
 [[ $("$cli" '{1 {2}} enter same') == 1 ]]
 [[ $("$cli" '{1 {2}} {2} pos') == 2 ]]
-[[ $("$cli" '"a😀b" SIZE') == 3 ]]
-[[ $("$cli" '"a😀b" "b" POS') == 3 ]]
+[[ $("$cli" '"a😀b" size') == 3 ]]
+[[ $("$cli" '"a😀b" "b" pos') == 3 ]]
 [[ $("$cli" '"a😀b" "x" pos') == 0 ]]
 [[ $("$cli" '7 size') == 1 ]]
-[[ $("$cli" '{ 1 "a  } {" {2} } ->str str-> 2 GET') == '"a  } {"' ]]
+[[ $("$cli" '{ 1 "a  } {" {2} } ->str str-> 2 get') == '"a  } {"' ]]
 [[ $("$cli" '{« → n « n 3 - » »} 1 get 8 swap eval') == 5 ]]
-[[ $("$cli" '{1/3 #1h 2_m} LIST→ →LIST') == '{ 1/3 #1d 2_m }' ]]
+[[ $("$cli" '{1/3 #1h 2_m} list→ →list') == '{ 1/3 #1d 2_m }' ]]
 [[ $("$cli" "{0 0} board sto 'board' 2 7 put 'board' 2 get") == 7 ]]
-[[ $("$cli" "<< -> board << 'board' 2 8 PUT 'board' 2 GET >> >> change sto {0 0} change") == 8 ]]
+[[ $("$cli" "<< -> board << 'board' 2 8 put 'board' 2 get >> >> change sto {0 0} change") == 8 ]]
 [[ $("$cli" '<< { 0 0 } 1 9 put >> fill sto fill') == '{ 9 0 }' ]]
-[[ $("$cli" '1 Pos sto Pos rcl') == 1 ]]
+# Commands reserve only their exact spellings, even with optional name quotes.
+for name in CLLCD DISP FREEZE INPUT MSGBOX KEY WAIT GET PUT SIZE POS Pos GeT; do
+    [[ $("$cli" "42 '$name' sto $name rcl") == 42 ]]
+    [[ $("$cli" "<< -> $name << $name 1 + >> >> inc sto 2 inc") == 3 ]]
+done
+for op in CLLCD DISP FREEZE INPUT MSGBOX KEY WAIT GET PUT SIZE POS '→STR' 'STR→' '→LIST' 'LIST→'; do
+    if "$cli" help "$op" 2>/dev/null; then exit 1; fi
+    if "$cli" "$op" </dev/null 2>/dev/null; then exit 1; fi
+done
 [[ $("$cli" --json '{1 2} board sto board rcl') == *'"rows":["{ 1 2 }"]'*'"variables":{"board":"{ 1 2 }"}'* ]]
 printf '%s\n' '{1 # comment' '  { "a # b" 3 }' '} 2 get 1 get' > "$XDG_STATE_HOME/list.rpn"
 [[ $("$cli" -f "$XDG_STATE_HOME/list.rpn") == '"a # b"' ]]
-for op in get GET put PUT size SIZE pos POS '->list' '→LIST' 'LIST→' 'list->'; do
+for op in get put size pos '->list' '→list' 'list→' 'list->'; do
     "$cli" help "$op" >/dev/null
     for name in "$op" "'$op'"; do
         if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
@@ -345,7 +353,7 @@ if command -v script >/dev/null; then
 
 "X wins" msgbox
 
-"Name?" "A" INPUT
+"Name?" "A" input
 da
 "Literal?" "" input
 !1
@@ -361,7 +369,7 @@ EOF
     printf '%s\n' '<< "Board" 1 disp "Move?" "" input str-> 2 * >> turn sto turn' > "$XDG_STATE_HOME/turn.rpn"
     session=$(printf '4\n' | OMARPN_CLI="$cli" RPN_FILE="$XDG_STATE_HOME/turn.rpn" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null)
     [[ $session == *$'Board\r\nMove?\r\n> 4\r\n8\r' ]]
-    session=$(printf '1hS' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" "0 WAIT KEY -1 wait stack"' /dev/null)
+    session=$(printf '1hS' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" "0 wait key -1 wait stack"' /dev/null)
     [[ $session == *$'4  82.1\r\n  3  22\r\nY 2  1\r\nX 1  41.4'* ]]
     session=$(printf '0 wait\n\0073 4 +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
