@@ -114,9 +114,7 @@ bool Backend::validProgram(const QString &source) {
     return blocks.isEmpty();
 }
 
-QString Backend::runProgram(const QString &name, int depth, int &remaining) {
-    // Copy the body before executing it. A program may change variables.
-    const auto source = program(name);
+QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     if (source.isEmpty()) return tr("Unknown variable");
     if (depth >= 32) return tr("Program limit exceeded");
     // Each invocation owns its local scopes. Called programs get their own list.
@@ -239,8 +237,7 @@ QString Backend::runProgram(const QString &name, int depth, int &remaining) {
             continue;
         }
         // Only the outer execute() takes an undo snapshot and emits changed().
-        const auto error = step.action == "call" ? runProgram(step.payload, depth + 1, remaining)
-                                                : apply(step.action, step.payload);
+        const auto error = apply(step.action, step.payload, depth + 1, remaining);
         if (!error.isEmpty()) return error;
     }
     return {};

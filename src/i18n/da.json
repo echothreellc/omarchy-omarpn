@@ -195,5 +195,6 @@
   "Cannot purge a local variable": "Kan ikke slette en lokal variabel",
   "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN fjerner x. En værdi forskellig fra nul udfører første gren, nul udfører den valgfrie ELSE-gren.",
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Kør én gang, øg derefter den lokale tæller med 1 og gentag, så længe den ikke overstiger slutværdien.",
-  "REPEAT removes the test value. Run the body and test again while the value is nonzero.": "REPEAT fjerner testværdien. Udfør løkken og test igen, så længe værdien er forskellig fra nul."
+  "REPEAT removes the test value. Run the body and test again while the value is nonzero.": "REPEAT fjerner testværdien. Udfør løkken og test igen, så længe værdien er forskellig fra nul.",
+  "Execute the program on top of the stack or convert a fraction to decimal.": "Kør programmet øverst på stakken eller konvertér en brøk til decimaltal."
 }

@@ -461,8 +461,16 @@ read a numeric variable in a program.
 | `vars` | List programs and numeric variables together |
 | `help cube` | Show the definition without changing the stack |
 | `cube rcl` | Push the program itself onto the stack |
+| `3 cube rcl eval` | Execute the recalled program on 3 to get 27 |
 | `cube rcl backup sto` | Copy the program to another name |
 | `cube purg` | Delete the definition |
+
+When x is a program, `eval` removes it and runs that copy on the remaining
+stack. Redefining or deleting the original name after `rcl` leaves the
+recalled copy intact. A failed `eval` restores the program and its inputs.
+Undoing a successful `eval` also restores both. Nested calls share the same
+execution limits as calls by name. For fractions, `eval` still converts to
+decimal, so `1/8 eval` returns 0.125.
 
 Programs share the naming rules and storage of [named variables](#named-variables).
 Storing a number or program under an existing name replaces its previous value.

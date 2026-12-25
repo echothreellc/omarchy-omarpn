@@ -135,6 +135,6 @@ private:
     static constexpr int instructionLimit = 10000;
     static bool validName(const QString &name);
     static bool validProgram(const QString &source);
-    QString runProgram(const QString &name, int depth, int &remaining);
-    QString apply(const QString &key, const QString &payload);
+    QString runProgram(const QString &source, int depth, int &remaining);
+    QString apply(const QString &key, const QString &payload, int depth, int &remaining);
 };

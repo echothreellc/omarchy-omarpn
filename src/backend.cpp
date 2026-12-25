@@ -320,7 +320,8 @@ QString Backend::execute(const QString &key, const QString &payload) {
     } else {
         // Commit an entry and its operation together, including on undo.
         State before = state;
-        message = apply(key, payload);
+        int remaining = instructionLimit;
+        message = apply(key, payload, 0, remaining);
         if (!message.isEmpty()) {
             state = before;
         } else if (state.input != before.input || state.stack != before.stack ||
@@ -369,7 +370,7 @@ static QString mathMessage(Decimal::Error error) {
     }
 }
 
-QString Backend::apply(const QString &action, const QString &payload) {
+QString Backend::apply(const QString &action, const QString &payload, int depth, int &remaining) {
     QString key = action;
     auto &s = state.stack;
     auto &input = state.input;
@@ -472,10 +473,9 @@ QString Backend::apply(const QString &action, const QString &payload) {
         state.variables.insert(name, Value(source));
         return {};
     }
-    if (key == "call") {
-        int remaining = instructionLimit;
-        return runProgram(payload, 0, remaining);
-    }
+    if (key == "call") return runProgram(program(payload), depth, remaining);
+    if (key == "eval" && !s.isEmpty() && s.last().isProgram())
+        return runProgram(s.takeLast().text, depth, remaining);
     if (statisticsKeys.contains(key)) {
         auto &data = state.observations;
         if (key == "sig+") {

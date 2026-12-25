@@ -759,6 +759,36 @@ private slots:
         }
     }
 
+    void evaluateRecalledProgram() {
+        Backend b;
+        b.press("program", "cube << 3 ^ >>");
+        b.press("paste", "3");
+        b.press("rcl", "cube");
+        b.press("purg", "cube");
+        const auto before = b.save();
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"27"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"27"});
+        b.press("lastarg");
+        QCOMPARE(b.rows(), QStringList({"27", "3", "3"}));
+
+        b.press("program", "bad << 1 stoA 0 / >>");
+        b.press("program", "loop << loop rcl eval >>");
+        b.press("program", "many << " + QString("enter drop ").repeated(2500) + ">>");
+        b.press("program", "budget << many rcl eval many rcl eval >>");
+        for (const auto &name : {"bad", "loop", "budget"}) {
+            b.press("rcl", name);
+            const auto checkpoint = b.saveWithHistory();
+            b.press("eval");
+            QCOMPARE(b.error(), QString(name == QString("bad") ? "Division by zero" : "Program limit exceeded"));
+            QCOMPARE(b.saveWithHistory(), checkpoint);
+            b.press("drop");
+        }
+    }
+
     void programLoops() {
         Backend b;
         b.press("paste", "99");

@@ -60,6 +60,9 @@ if "$cli" '#1 1 ==' 2>/dev/null; then exit 1; fi
 [[ $("$cli" '<< -> a << a >> >> id sto id rcl') == '<< -> a << a >> >>' ]]
 if error=$("$cli" '<< -> a b << a b + >> >> sum2 sto 1 sum2' 2>&1); then exit 1; fi
 [[ $error == *'Not enough arguments'* ]]
+[[ $("$cli" "<< 3 ^ >> cube sto 3 'cube' rcl eval") == 27 ]]
+[[ $("$cli" '<< square >> sq sto << sq rcl eval 1 + >> f sto 4 f') == 17 ]]
+[[ $("$cli" help eval) == *'1/8 eval → 0.125'*'cube rcl eval → 27'* ]]
 [[ $("$cli" '<< 3 ^ >> cube sto cube rcl') == '<< 3 ^ >>' ]]
 [[ $("$cli" '<< + 2 / >> avg sto 10 20 avg') == 15 ]]
 [[ $("$cli" '<< scale rcl * >> times sto 3 scale sto 4 times') == 12 ]]
