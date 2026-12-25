@@ -86,6 +86,7 @@
   "Point": "Point",
   "Press ← then A–F to store x. Tap the letter to recall it.": "Appuyez sur ← puis sur une touche de A à F pour mémoriser x. Appuyez sur la lettre pour rappeler la valeur.",
   "Push or duplicate": "Empiler ou dupliquer",
+  "OmaRPN selects polar display directly. Copy and --full keep rectangular coordinates.": "OmaRPN active directement l’affichage polaire. La copie et --full conservent les coordonnées rectangulaires.",
   "OmaRPN %1": "OmaRPN %1",
   "Root degree cannot be zero": "L’indice de la racine doit être non nul",
   "Scientific": "Scientifique",

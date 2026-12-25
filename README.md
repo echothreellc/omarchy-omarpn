@@ -130,7 +130,7 @@ Each number pushes one operand. Use `dup` to copy the top object,
 `enter`, `square` and `random` are also accepted. On an empty stack `dup`
 reports a missing operand and `enter` does nothing. Random sequences use
 Qt’s random generator and do not reproduce the HP seed sequence.
-Use `neg` to negate x and `sign` to get −1, 0 or 1 according to its sign.
+For real x, use `neg` to negate x and `sign` to get −1, 0 or 1 according to its sign.
 For example, `-7 neg` gives `7` and `-7 sign` gives `-1`. The keypad’s
 **±** key still changes the sign, including during exponent entry.
 In `--keys` mode, the legacy key ID `sign` still presses **±**.
@@ -295,11 +295,32 @@ omarpn-cli '2 (0,1) /'           # (0,-2)
 | Negate | `(3,4) neg` | `(-3,-4)` |
 | Square | `(3,4) sq` | `(-7,24)` |
 | Reciprocal | `(3,4) inv` | `(0.12,-0.16)` |
+| Magnitude | `(3,4) abs` | `5` |
+| Principal angle | `deg (0,2) arg` | `90` |
+| Unit direction | `(3,4) sign` | `(0.6,0.8)` |
+| Polar display | `deg polar (1,1)` | `1.414213562 ∠ 45°` |
+| Rectangular display | `polar (3,4) rect` | `(3,4)` |
+
+Use `abs` and `arg` on complex numbers or unitless reals. The angle lies
+in (−180°, 180°] in DEG, (−π, π] in RAD and (−200, 200] in GRAD. On the
+negative real axis, `arg` returns the positive half-turn. At zero, `arg`
+reports an undefined result. For nonzero complex z, `sign` returns z/|z|.
+At the origin, `(0,0) sign` returns `(0,0)`.
+
+OmaRPN's `polar` command selects polar display directly. Use `rect` to
+restore the default. Both commands work on an empty stack, support undo
+and persist in named sessions. Angle and precision changes redraw the
+view. Continue to enter pairs as `(a,b)`. Copy, `:full` and `--full` always
+return rectangular coordinates. The origin displays as `0 ∠ —`. If the
+radius or angle exceeds the supported exponent range, the display falls
+back to rectangular coordinates. JSON reports `complexMode` as `RECT` or
+`POLAR` and keeps rectangular components in `typed`.
 
 The Unicode commands `r→c` and `c→r` work too. Combine two unitless reals,
 including fractions. Split, component access and conjugation require a pair.
-Use `re(z)`, `im(z)` and `conj(z)` in quoted expressions with a complex variable
-or parameter. The lowercase names `re`, `im` and `conj` are reserved.
+Use `re(z)`, `im(z)`, `conj(z)`, `abs(z)`, `arg(z)` and `sign(z)` in quoted
+expressions with a complex variable or parameter. The lowercase names
+`re`, `im`, `conj`, `abs`, `arg`, `polar` and `rect` are reserved.
 
 For `+`, `-`, `*` and `/`, a unitless real paired with a complex number has
 imaginary part zero. Results stay complex even when that part is zero.
@@ -941,6 +962,9 @@ It preserves name case and string contents. Use quoted targets for `sto`,
 `rcl` and `purg`. Avoid names that match HP commands. For example, `POS`
 is a valid OmaRPN variable but conflicts with the HP command, so export
 rejects it. Use a name such as `cursorPos` instead.
+
+Use `rect`, `abs`, `arg` and `sign` in portable programs. The OmaRPN display
+command `polar` is unavailable in HP transfers.
 
 Unsupported objects include units, exact fraction
 literals, quoted algebraic expressions and strings with embedded escapes.

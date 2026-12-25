@@ -44,7 +44,7 @@ class Backend::Algebra {
                 if (!take(")")) return false;
             }
             static const QStringList unary = QString(
-                "sqrt sq square re im conj inv neg sign fact ln log exp ten sin cos tan asin acos atan "
+                "sqrt sq square re im conj inv neg sign abs arg fact ln log exp ten sin cos tan asin acos atan "
                 "sinh cosh tanh asinh acosh atanh").split(' ');
             static const QStringList binary{"root", "logx", "mod"};
             if (unary.contains(token) || binary.contains(token)) {

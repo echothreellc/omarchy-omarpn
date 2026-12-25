@@ -58,7 +58,7 @@ QString decode(const QString &source) {
 // Only map commands with a known spelling on the 48. Names are case sensitive.
 bool isCommand(const QString &word) {
     static const auto commands = Backend::controlWords + QString(
-        "dup drop over swap roll pick clear lastarg rand sq inv neg sign re im conj r→c c→r mod ln log exp "
+        "dup drop over swap roll pick clear lastarg rand sq inv neg sign abs arg rect re im conj r→c c→r mod ln log exp "
         "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh and or xor not "
         "sto rcl eval same get put size pos →list list→ →str str→ disp cllcd freeze "
         "input msgbox key wait").split(' ');

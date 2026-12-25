@@ -24,7 +24,7 @@ STORAGE = Context(prec=64, rounding=ROUND_HALF_EVEN)
 BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
-          "factorial", "domain", "complex")
+          "factorial", "domain", "complex", "polar")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -71,6 +71,21 @@ def calculate(group, rng):
     def decimal(scale=20):
         return D(sign() * integer(1, 10**18 - 1)).scaleb(integer(-scale, scale) - 17)
 
+    if group == "polar":
+        a, b = decimal(60), decimal(60)
+        z = mp.mpc(str(a), str(b))
+        literal = f"({a},{b})"
+        op = pick(("abs", "arg", "sign"))
+        if op == "abs":
+            return f"{literal} abs", abs(z)
+        if op == "sign":
+            unit = z / abs(z)
+            return f"{literal} sign", (unit.real, unit.imag)
+        mode = pick(("deg", "grad", "rad"))
+        angle = mp.arg(z)
+        if mode != "rad":
+            angle *= (180 if mode == "deg" else 200) / mp.pi
+        return f"{mode} {literal} arg", angle
     if group == "complex":
         a, b, c, d = (decimal() for _ in range(4))
         op = pick(tuple(BINARY))

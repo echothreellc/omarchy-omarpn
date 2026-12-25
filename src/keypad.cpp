@@ -75,6 +75,7 @@ QVariantMap Backend::display() const {
     snapshot.insert("editing", editing());
     snapshot.insert("error", message);
     snapshot.insert("degrees", degrees());
+    snapshot.insert("complexMode", state.polar ? "POLAR" : "RECT");
     snapshot.insert("angleUnit", angleUnit());
     snapshot.insert("decimalComma", decimalComma());
     snapshot.insert("canUndo", canUndo());

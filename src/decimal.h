@@ -19,6 +19,9 @@ struct ComplexResult {
     QString real, imaginary;
     Error error = Error::None;
 };
+Result magnitude(const QString &real, const QString &imaginary);
+Result argument(const QString &real, const QString &imaginary, unsigned long turn);
+ComplexResult direction(const QString &real, const QString &imaginary);
 ComplexResult parseComplex(const QString &text);
 ComplexResult complexArithmetic(const QString &key, const QString &yr, const QString &yi,
                                 const QString &xr, const QString &xi);

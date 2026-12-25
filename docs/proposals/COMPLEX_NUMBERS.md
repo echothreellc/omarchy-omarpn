@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1 and 2 complete. Magnitude, direction and polar display are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–3 complete. Roots, powers and scientific functions are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -99,14 +99,14 @@ Numeric equality compares both coordinates after promotion. `same` retains
 type distinctions, so `(2,0) 2 same` returns 0. Reject ordered comparisons,
 real-only tests and statistical observations with complex inputs.
 
-### 3. Magnitude, direction and polar display
+### 3. Magnitude, direction and polar display (complete)
 
 Implement `abs`, `arg` and complex `sign`. Use a two-argument arctangent
 with the imaginary component first. Return the principal angle in
 (−π, π] converted to the active angle unit. Choose +π on the negative
 real axis. Treat `arg` at the origin as a domain error.
 
-Offer a polar view of the same stored value. In DEG, `(1,1)` displays
+Use `polar` and `rect` to change the view of the same stored value. In DEG, `(1,1)` displays
 approximately `1.414213562 ∠ 45°`. Changing angle mode or display precision
 only redraws the value. Copy always preserves the rectangular coordinates.
 Defer polar input syntax until it can share coordinate conventions with

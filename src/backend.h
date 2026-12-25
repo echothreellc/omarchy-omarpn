@@ -235,7 +235,11 @@ private:
         int wordSize = 64;
         Angle angle = Angle::Degrees;
         int base = 10;
+        bool polar = false;
     } state;
+    unsigned long turnSize() const {
+        return degrees() ? 360 : state.angle == Angle::Grads ? 400 : 0;
+    }
     struct SavedResult {
         QString expression;
         Value value;

@@ -86,6 +86,21 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
             auto component = [&](const QString &part) {
                 return full ? part : Decimal::display(part, mode, precision, false, false);
             };
+            if (state.polar && !full) {
+                const auto radius = Decimal::magnitude(value.text, value.imaginary);
+                const auto angle = Decimal::argument(value.text, value.imaginary, turnSize());
+                if (radius.value == "0") {
+                    rows << "0 ∠ —";
+                    continue;
+                }
+                // A valid pair can have an out-of-range radius or tiny angle.
+                // Fall back to its coordinates if the polar view cannot fit.
+                if (radius.error == Decimal::Error::None && angle.error == Decimal::Error::None) {
+                    const auto suffix = degrees() ? "°" : state.angle == Angle::Grads ? " grad" : " rad";
+                    rows << component(radius.value) + " ∠ " + component(angle.value) + suffix;
+                    continue;
+                }
+            }
             rows << "(" + component(value.text) + "," + component(value.imaginary) + ")";
         } else if (!value.isScalar()) rows << value.text;
         else if (full && value.isReal()) rows << value.operand();
@@ -162,6 +177,8 @@ QByteArray Backend::save() const {
 }
 
 // RPN8 and RPN9 are session wrappers. RPNA adds the second operand to RPN7.
+// RPNB prefixes a polar snapshot. Rectangular sessions retain their encoding.
+static constexpr quint32 polarHeader = 0x52504e42;
 static constexpr quint32 argumentsHeader = 0x52504e41;
 
 QByteArray Backend::encodeState(const State &state) {
@@ -172,6 +189,7 @@ QByteArray Backend::encodeState(const State &state) {
         : !state.lastX.isMissing() ? 0x52504e37
         : !state.observations.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
+    if (state.polar) out << polarHeader;
     out << header << state.stack << state.input << state.registers << state.angle
         << quint8(state.wordSize) << quint8(state.base);
     if (header >= 0x52504e35) out << state.variables;
@@ -249,6 +267,11 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
+    if (header == polarHeader) {
+        s.polar = true;
+        in >> header;
+        if (header < 0x52504e34) return false;
+    }
     if ((header >= 0x52504e31 && header <= 0x52504e37) || header == argumentsHeader) {
         if (header >= 0x52504e33) {
             quint8 bits = 0;
@@ -422,7 +445,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         } else if (state.input != before.input || state.stack != before.stack ||
                    !(state.lastX == before.lastX) || !(state.lastY == before.lastY) ||
                    state.variables != before.variables || state.registers != before.registers ||
-                   state.observations != before.observations || state.angle != before.angle ||
+                   state.observations != before.observations || state.angle != before.angle || state.polar != before.polar ||
                    state.base != before.base || state.wordSize != before.wordSize) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";
@@ -868,6 +891,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.clear();
         return {};
     }
+    if (key == "polar" || key == "rect") {
+        state.polar = key == "polar";
+        return {};
+    }
     if (key == "angle" || key == "deg" || key == "rad" || key == "grad") {
         if (key == "grad") state.angle = Angle::Grads;
         else if (key == "rad" || (key == "angle" && degrees())) state.angle = Angle::Radians;
@@ -1157,6 +1184,27 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value::string(literal));
         return {};
     }
+    if (key == "abs" || key == "arg" || (key == "sign" && s.last().isComplex())) {
+        const auto x = s.takeLast();
+        if (!x.isComplex() && !x.isUnitlessReal()) return tr("Invalid number");
+        state.lastX = x;
+        state.lastY = {};
+        if (key == "sign") {
+            const auto z = Decimal::direction(x.text, x.imaginary);
+            if (z.error != Decimal::Error::None) return mathMessage(z.error);
+            s.append(Value::complex(z.real, z.imaginary));
+        } else if (key == "abs" && x.exact()) {
+            const auto f = Decimal::fractionOperation(key, x.operand(), "0");
+            s.append(Value::real(f.decimal));
+            s.last().fraction = f.label;
+        } else {
+            const auto result = key == "abs" ? Decimal::magnitude(x.text, x.isComplex() ? x.imaginary : "0")
+                : Decimal::argument(x.text, x.isComplex() ? x.imaginary : "0", turnSize());
+            if (result.error != Decimal::Error::None) return mathMessage(result.error);
+            s.append(Value::real(result.value));
+        }
+        return {};
+    }
     const bool split = key == "c->r" || key == "c→r";
     if (key != "swap" && key != "same" &&
         (combine || split || key == "re" || key == "im" || key == "conj" ||
@@ -1244,7 +1292,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value::real(Decimal::compare(key, y.magnitude(), x.magnitude()) ? "1" : "0"));
         return {};
     }
-    unsigned long turn = degrees() ? 360 : state.angle == Angle::Grads ? 400 : 0;
+    unsigned long turn = turnSize();
     if (!x.unit.isEmpty() && (key == "sin" || key == "cos" || key == "tan")) {
         if (x.unit == "rad") turn = 0;
         else if (x.unit == "deg") turn = 360;

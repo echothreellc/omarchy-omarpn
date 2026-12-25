@@ -588,6 +588,7 @@ int main(int argc, char **argv) {
                    << (stored ? QString("--full") : engine.options().value("significant").toString()) << '\n'
                    << colors.label(QObject::tr("Stack depth")) << " = " << display.value("depth").toInt() << '\n'
                    << colors.label(QObject::tr("Observations")) << " = " << display.value("observations").toInt() << '\n';
+            if (display.value("complexMode") == "POLAR") output << "POLAR\n";
             return;
         }
         if (target == "regs") {

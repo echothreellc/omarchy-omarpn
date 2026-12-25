@@ -478,6 +478,33 @@ mpq_class coefficient(QString text) {
 }
 }
 
+Decimal::Result Decimal::magnitude(const QString &real, const QString &imaginary) {
+    Number x(real), y(imaginary), radius;
+    mpfr_hypot(radius.v, x.v, y.v, nearest);
+    return radius.format();
+}
+
+Decimal::Result Decimal::argument(const QString &real, const QString &imaginary, unsigned long turn) {
+    if (real == "0" && imaginary == "0") return {{}, Error::Undefined};
+    // Stored zeros are unsigned, so atan2 selects +π on the negative real axis.
+    Number x(real), y(imaginary), angle;
+    if (turn) mpfr_atan2u(angle.v, y.v, x.v, turn, nearest);
+    else mpfr_atan2(angle.v, y.v, x.v, nearest);
+    return angle.format();
+}
+
+Decimal::ComplexResult Decimal::direction(const QString &real, const QString &imaginary) {
+    if (real == "0" && imaginary == "0") return {"0", "0"};
+    // Normalize before rounding or range-checking the radius. It may exceed
+    // the stack's exponent limit even though the direction fits.
+    Number x(real), y(imaginary), radius, u, v;
+    mpfr_hypot(radius.v, x.v, y.v, nearest);
+    mpfr_div(u.v, x.v, radius.v, nearest);
+    mpfr_div(v.v, y.v, radius.v, nearest);
+    const auto r = u.format(), i = v.format();
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+}
+
 Decimal::ComplexResult Decimal::complexArithmetic(const QString &key, const QString &yr, const QString &yi,
                                                    const QString &xr, const QString &xi) {
     // Keep decimal products and exact fractions rational through cancellation.
@@ -581,6 +608,7 @@ Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &
     const auto a = coefficient(x);
     const auto b = coefficient(y);
     if ((key == "/" || key == "inv") && a == 0) return {{}, {}, Error::DivisionByZero};
+    if (key == "abs") return reduced(abs(a), xp);
     if (key == "neg") return reduced(-a, xp);
     if (key == "inv" && !xp) return reduced(1 / a, false);
     if (key == "square" && !xp) return reduced(a * a, false);

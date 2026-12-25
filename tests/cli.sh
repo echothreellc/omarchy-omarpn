@@ -7,6 +7,26 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G User's Guide 12-11–14. Polar input stays rectangular in OmaRPN.
+[[ $("$cli" '(3,4) abs') == 5 ]]
+[[ $("$cli" '-7 abs') == 7 ]]
+[[ $("$cli" '-3/4 abs') == 3/4 ]]
+[[ $("$cli" '(-3,4) sign') == '(-0.6,0.8)' ]]
+[[ $("$cli" '(0,0) sign') == '(0,0)' ]]
+[[ $("$cli" '(3e-10000,4e-10000) abs') == 5e-10000 ]]
+[[ $("$cli" '(3e9000,4e9000) sign') == '(0.6,0.8)' ]]
+[[ $("$cli" '(-1,0) arg') == 180 ]]
+[[ $("$cli" '(-1,-1) arg') == -135 ]]
+[[ $("$cli" 'grad (0,-2) arg') == -100 ]]
+[[ $("$cli" 'rad (-1,0) arg pi -') == 0 ]]
+[[ $("$cli" 'rad -2 arg pi -') == 0 ]]
+[[ $("$cli" 'deg polar (1,1)') == '1.414213562 ∠ 45°' ]]
+[[ $("$cli" 'polar (3,4) rect') == '(3,4)' ]]
+[[ $("$cli" --full 'polar (1,1e-80)') == '(1,1e-80)' ]]
+[[ $("$cli" 'polar (3,4) z sto z 1 + rect') == '(4,4)' ]]
+[[ $("$cli" "(0,2) z sto 'arg(z)+abs(z)' eval") == 92 ]]
+[[ $("$cli" --json 'polar (1,1)') == *'"complexMode":"POLAR"'*'"rows":["1.414213562 ∠ 45°"]'*'"imaginary":"1","real":"1"'* ]]
+[[ $("$cli" 'polar status') == *POLAR ]]
 # HP 48G User's Guide 12-13–14. Portable decimal-point pairs and ASCII aliases.
 [[ $("$cli" '3 4 r->c') == '(3,4)' ]]
 [[ $("$cli" '(3,4) c→r -') == -1 ]]
@@ -40,11 +60,11 @@ assert t["rows"]["0"] == t["variables"]["z"] == t["registers"]["A"] == dict(type
 assert t["rows"]["1"]["items"]["0"]["imaginary"] == "4"
 assert d["rows"][0] == "(1.23456789,4)"
 '
-for op in 'r->c' 'c->r' r→c c→r re im conj; do
+for op in 'r->c' 'c->r' r→c c→r re im conj abs arg polar rect; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
-for name in re im conj; do
+for name in re im conj abs arg polar rect; do
     for expr in "1 $name sto" "<< 1 >> '$name' sto" "'$name(x)=x' define" "'f($name)=1' define" \
                 "<< 1 2 for $name 1 next >>" "<< -> $name << 1 >> >>"; do
         if "$cli" "$expr" 2>/dev/null; then exit 1; fi

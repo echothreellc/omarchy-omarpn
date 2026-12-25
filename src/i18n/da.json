@@ -86,6 +86,7 @@
   "Point": "Punktum",
   "Press ← then A–F to store x. Tap the letter to recall it.": "Tryk på ← og derefter A–F for at gemme x. Tryk på bogstavet for at hente værdien.",
   "Push or duplicate": "Tilføj eller duplikér",
+  "OmaRPN selects polar display directly. Copy and --full keep rectangular coordinates.": "OmaRPN vælger direkte polær visning. Kopiering og --full bevarer de rektangulære koordinater.",
   "OmaRPN %1": "OmaRPN %1",
   "Root degree cannot be zero": "Rodgraden må ikke være nul",
   "Scientific": "Videnskabelig",

@@ -19,7 +19,7 @@ Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can br
 Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 
 - [x] Add rectangular complex values, arithmetic, storage and recall.
-- [ ] Add magnitude, argument, complex `sign` and polar display.
+- [x] Add magnitude, argument, complex `sign` and polar display.
 - [ ] Extend roots, powers and scientific functions to complex inputs.
 - [ ] Add desktop entry, inspection and a Complex menu.
 

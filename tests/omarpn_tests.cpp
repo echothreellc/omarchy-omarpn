@@ -778,6 +778,79 @@ private slots:
         QCOMPARE(restored.rows().last(), QString("1"));
     }
 
+    // HP 48G User's Guide 12-11–14. OmaRPN's polar selects the view directly.
+    void polarDisplay() {
+        Backend b;
+        b.press("paste", "(1,1)");
+        b.press("stoA");
+        b.recordResult("pair");
+        const auto rectangular = b.save();
+        b.press("polar");
+        QCOMPARE(b.rows().last(), QString("1.414213562 ∠ 45°"));
+        QCOMPARE(b.memory().first(), b.rows().last());
+        QCOMPARE(b.results().first().value, b.rows().last());
+        QCOMPARE(b.results(true).first().value, QString("(1,1)"));
+        const auto history = b.saveWithHistory();
+        Backend restored;
+        QVERIFY(restored.restore(history));
+        QCOMPARE(restored.saveWithHistory(), history);
+        restored.press("undo");
+        QCOMPARE(restored.save(), rectangular);
+        restored.press("redo");
+        restored.press("grad");
+        QCOMPARE(restored.rows().last(), QString("1.414213562 ∠ 50 grad"));
+        restored.press("rad");
+        restored.configure("significant", 3);
+        QCOMPARE(restored.rows().last(), QString("1.41 ∠ 0.785 rad"));
+        QCOMPARE(restored.press("copy").copyText, QString("(1,1)"));
+        restored.press("rect");
+        QCOMPARE(restored.rows().last(), QString("(1,1)"));
+        restored.press("undo");
+        QCOMPARE(restored.display()["complexMode"].toString(), QString("POLAR"));
+        QVERIFY(restored.restore(rectangular));
+        QCOMPARE(restored.display()["complexMode"].toString(), QString("RECT"));
+        QVERIFY(!restored.restore(b.save().left(4)));
+        QCOMPARE(restored.save(), rectangular);
+        b.press("abs");
+        b.press("rect");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("(1,1)"));
+        b.press("sign");
+        QCOMPARE(b.rows(true).last(), QString("(0.707106781186547524400844362104849039284835937688474036588339869,"
+                                               "0.707106781186547524400844362104849039284835937688474036588339869)"));
+    }
+
+    void polarErrors() {
+        Backend b;
+        b.press("polar");
+        b.press("paste", "(0,0)");
+        QCOMPARE(b.rows().last(), QString("0 ∠ —"));
+        auto fails = [&](QString key, QString error) {
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("arg", "Undefined result");
+        b.press("sign");
+        QCOMPARE(b.rows(true).last(), QString("(0,0)"));
+        b.press("paste", "(9e10000,9e10000)");
+        QCOMPARE(b.rows().last(), QString("(9e10000,9e10000)"));
+        fails("abs", "Numeric overflow");
+        b.press("sign");
+        QCOMPARE(b.rows().last(), QString("1 ∠ 45°"));
+        b.press("paste", "(1e10000,1e-10000)");
+        fails("sign", "Numeric underflow");
+        fails("arg", "Numeric underflow");
+        b.press("paste", "2_m");
+        fails("abs", "Invalid number");
+        b.press("program", "bad << rect (0,0) arg >>");
+        const auto before = b.saveWithHistory();
+        b.press("call", "bad");
+        QCOMPARE(b.error(), QString("Undefined result"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void complexRecovery() {
         Backend b;
         auto fails = [&](QString key, QString payload = {}) {
@@ -798,7 +871,7 @@ private slots:
         const auto saved = b.save();
         QVERIFY(!b.restore(corrupt));
         QCOMPARE(b.save(), saved);
-        for (auto op : {"<", "sign", "sig+", "r->c", "sqrt", "r2b"}) fails(op);
+        for (auto op : {"<", "sig+", "r->c", "sqrt", "r2b"}) fails(op);
         b.press("program", "bad << stoA (0,0) / >>");
         fails("call", "bad");
         b.press("0");
