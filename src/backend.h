@@ -120,7 +120,8 @@ private:
         // Row-major items share QList storage across stack copies and snapshots.
         int columns = 0;
         bool isMatrix() const { return kind == Kind::Matrix; }
-        bool isArray() const { return isMatrix() || kind == Kind::Vector; }
+        bool isVector() const { return kind == Kind::Vector; }
+        bool isArray() const { return isMatrix() || isVector(); }
         static Value array(bool matrix) { return Value(matrix ? Kind::Matrix : Kind::Vector, {}); }
         int arrayCells() const {
             if (isArray()) return items.size();
@@ -332,6 +333,7 @@ private:
     static bool parseCell(const QString &token, Value &cell);
     static bool parseArray(const QString &text, Value &value);
     QString parseLiteral(const QString &text, Value &value, int depth = 0) const;
+    QString vectorCommand(const QString &key, bool binary, int &remaining);
     QString listCommand(const QString &key, Scopes *scopes);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining, Scopes *scopes = nullptr);
 };

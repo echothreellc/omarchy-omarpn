@@ -882,6 +882,46 @@ Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &
     return {};
 }
 
+namespace {
+// Round only after cancellation, even when a single product is out of range.
+Decimal::Fraction productResult(const mpq_class &value, bool exact) {
+    if (exact) return reduced(value, false);
+    Number result;
+    mpfr_set_q(result.v, value.get_mpq_t(), nearest);
+    const auto r = result.format(decimalRounding(result.v, [&] { return value; }));
+    return {r.value, {}, r.error};
+}
+}
+
+Decimal::Fraction Decimal::dotProduct(const QStringList &y, const QStringList &x) {
+    Q_ASSERT(y.size() == x.size());
+    mpq_class sum;
+    bool exact = false;
+    for (int i = 0; i < y.size(); ++i) {
+        sum += coefficient(y[i]) * coefficient(x[i]);
+        exact |= y[i].contains('/') || x[i].contains('/');
+    }
+    return productResult(sum, exact);
+}
+
+Decimal::Result Decimal::vectorNorm(const QStringList &values) {
+    mpq_class sum;
+    for (const auto &value : values) {
+        const auto a = coefficient(value);
+        sum += a * a;
+    }
+    // Take the root before applying the stored exponent limits.
+    Number result;
+    mpfr_set_q(result.v, sum.get_mpq_t(), nearest);
+    mpfr_sqrt(result.v, result.v, nearest);
+    return result.format();
+}
+
+Decimal::Fraction Decimal::determinant2(const QString &a, const QString &b, const QString &c, const QString &d) {
+    return productResult(coefficient(a) * coefficient(d) - coefficient(b) * coefficient(c),
+                         a.contains('/') || b.contains('/') || c.contains('/') || d.contains('/'));
+}
+
 // The backend checks the dataset and sample size before calling. Accumulate
 // exactly so subtracting two large, nearly equal terms cannot erase the variance.
 Decimal::Result Decimal::statistic(const QString &key, const QStringList &values) {

@@ -999,6 +999,72 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     return {};
 }
 
+QString Backend::vectorCommand(const QString &key, bool binary, int &remaining) {
+    auto &stack = state.stack;
+    state.lastX = stack.takeLast();
+    state.lastY = binary ? stack.takeLast() : Value{};
+    // Put the vector on the left for scaling without changing LASTARG.
+    const bool reverse = key == "*" && state.lastX.isVector();
+    const auto &left = !binary || reverse ? state.lastX : state.lastY;
+    const auto &right = reverse ? state.lastY : state.lastX;
+    const bool scale = key == "*" || key == "/";
+    if (!left.isVector() || (binary && (scale ? !right.isUnitlessReal() : !right.isVector())))
+        return tr("Invalid number");
+    const int n = left.columns;
+    if (binary && !scale && n != right.columns) return tr("Vector lengths must match");
+    if (key == "cross" && n != 3) return tr("CROSS requires two 3D vectors");
+    if ((remaining -= n) < 0) return tr("Program limit exceeded");
+
+    if (key == "dot" || key == "abs") {
+        QStringList y;
+        for (const auto &cell : left.items) y.append(cell.operand());
+        if (key == "abs") {
+            const auto norm = Decimal::vectorNorm(y);
+            if (norm.error != Decimal::Error::None) return mathMessage(norm.error);
+            stack.append(Value::real(norm.value));
+            return {};
+        }
+        QStringList x;
+        for (const auto &cell : right.items) x.append(cell.operand());
+        const auto result = Decimal::dotProduct(y, x);
+        if (result.error != Decimal::Error::None) return mathMessage(result.error);
+        auto scalar = Value::real(result.decimal);
+        scalar.fraction = result.label;
+        stack.append(scalar);
+        return {};
+    }
+
+    auto result = Value::array(false);
+    result.columns = n;
+    result.items.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        Decimal::Fraction cell;
+        if (key == "cross") {
+            const int j = (i + 1) % 3, k = (i + 2) % 3;
+            cell = Decimal::determinant2(left.items[j].operand(), left.items[k].operand(),
+                                         right.items[j].operand(), right.items[k].operand());
+        } else {
+            const auto &component = left.items[i];
+            const auto &operand = scale ? right : right.items[i];
+            const auto x = operand.magnitude();
+            const auto y = binary ? component.operand() : QString("0");
+            if (component.exact() || (operand.exact() && !operand.fraction.contains("π"))) {
+                cell = Decimal::fractionOperation(key, x, y);
+            } else {
+                const auto r = Decimal::calculate(key, x, y, turnSize());
+                cell = {r.value, {}, r.error};
+            }
+        }
+        if (cell.error != Decimal::Error::None) return mathMessage(cell.error);
+        auto component = Value::real(cell.decimal);
+        component.fraction = cell.label;
+        if (!cell.label.isEmpty() && !cell.label.contains('/')) component.fraction += "/1";
+        result.items.append(component);
+    }
+    stack.append(result);
+    return {};
+}
+
 QString Backend::apply(const QString &action, const QString &payload, int depth, int &remaining, Scopes *scopes) {
     QString key = action;
     auto &s = state.stack;
@@ -1254,7 +1320,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     const int bitArity = Decimal::bitArity(key);
     const bool comparison = comparisons.contains(key);
     const bool combine = key == "r->c" || key == "r→c";
-    const bool binary = combine || comparison || bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
+    const bool product = key == "dot" || key == "cross";
+    const bool binary = product || combine || comparison || bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
         || (key.size() == 1 && QString("+-*/^%").contains(key));
     const bool indexed = key == "roll" || key == "pick";
     if ((binary || indexed || key == "over") && s.size() < 2)
@@ -1335,6 +1402,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value::string(literal));
         return {};
     }
+    if (product || ((key == "abs" || key == "neg") && s.last().isVector()) ||
+        ((key == "+" || key == "-" || key == "*" || key == "/") &&
+         (s.last().isVector() || s.at(s.size() - 2).isVector())))
+        return vectorCommand(key, binary, remaining);
     if (key == "abs" || key == "arg" || (key == "sign" && s.last().isComplex())) {
         const auto x = s.takeLast();
         if (!x.isComplex() && !x.isUnitlessReal()) return tr("Invalid number");

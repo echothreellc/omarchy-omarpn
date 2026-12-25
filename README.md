@@ -293,7 +293,7 @@ stack, registers, variables and last operands, counting copies. In programs,
 each cell parsed from a literal costs one additional instruction. Reduced
 integer fractions keep `/1` so they retain their exact type on copy.
 Commands, units, binary words and complex pairs are invalid inside an
-array. Array arithmetic and indexing are planned.
+array. Matrix arithmetic and array indexing are planned.
 
 Arrays work in RPN programs, named variables, registers A–F, saved results
 and sessions. Above 12 elements, the stack shows a dimension summary.
@@ -302,6 +302,39 @@ Copy preserves full precision and exact fractions. In JSON, `typed.rows`
 uses zero-based keys. Each array has a type, shape and string values in
 row order, for example
 `{"type":"matrix","shape":[1,2],"values":[["1/3","2"]]}`.
+
+#### Vector calculations
+
+Use real Cartesian vectors. Addition, subtraction and `dot` require equal
+lengths. For `cross`, enter two three-element vectors in **y × x** order.
+Reversing them reverses the sign of the result. To use a 2D vector in a
+cross product, supply zero as its third component.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| Add | `[1 2 3] [4 5 6] +` | `[5 7 9]` |
+| Subtract | `[4 2 -3] [1 5 6] -` | `[3 -3 -9]` |
+| Negate | `[1 -2] neg` | `[-1 2]` |
+| Scale | `[1 2 3] 2 *` | `[2 4 6]` |
+| Divide by a scalar | `[2 4 6] 2 /` | `[1 2 3]` |
+| Magnitude | `[3 4] abs` | `5` |
+| Unit vector | `[3 4] enter abs /` | `[0.6 0.8]` |
+| Dot product | `[1 2 3] [4 5 6] dot` | `32` |
+| Cross product | `[1 0 0] [0 1 0] cross` | `[0 0 1]` |
+
+Multiplication accepts a unitless real scalar on either side. For division
+the scalar must be x and nonzero. Use `dot` or `cross` for two vectors.
+Products accumulate before rounding. Exact fractions work in vector
+arithmetic, including `[1/3 1/2] [1 1] dot`, which returns `5/6`.
+In programs each vector operation costs one extra instruction per component.
+
+Pass vectors as arguments to functions or refer to stored vectors by name.
+The lowercase command names `dot` and `cross` are reserved.
+
+```sh
+omarpn-cli "'magnitude(v)=sqrt(dot(v,v))' define [3 4] magnitude"  # 5
+omarpn-cli "[1 2 3] u sto [4 5 6] v sto 'cross(u,v)' eval"      # [-3 6 -3]
+```
 
 ### Complex numbers
 
@@ -1444,7 +1477,8 @@ omarpn-cli "'2+3*4' eval"
 - Constants are `pi`, `tau`, `phi` and `euler`. Functions include `sqrt`,
   `sq`, `square`, `inv`, `neg`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
   hyperbolic functions and their inverses, `root(y,x)`, `logx(y,x)` and
-  `mod(y,x)`. Argument order follows the corresponding stack command.
+  `mod(y,x)`. For [vectors](#vector-calculations), use `abs(x)`, `dot(y,x)`
+  and `cross(y,x)`. Argument order follows the corresponding stack command.
 - Parameters are local. Other names refer to stored values at call time.
   For example, `2 rate sto 'price(x)=x*rate' define 7 price` returns 14.
   Names follow the [variable rules](#named-variables). The command `define`

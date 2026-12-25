@@ -40,6 +40,9 @@ struct Fraction {
     QString label;
     Error error = Error::None;
 };
+Fraction dotProduct(const QStringList &y, const QStringList &x);
+Result vectorNorm(const QStringList &values);
+Fraction determinant2(const QString &a, const QString &b, const QString &c, const QString &d);
 Fraction parseFraction(const QString &text);
 Fraction approximate(const QString &decimal, bool timesPi);
 Fraction fractionOperation(const QString &key, const QString &x, const QString &y);

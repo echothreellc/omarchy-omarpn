@@ -794,11 +794,104 @@ private slots:
         QCOMPARE(copy.rows(), QStringList{"1"});
     }
 
+    // HP 48G User's Guide 13-4–5. Cartesian vectors only, CROSS limited to 3D.
+    void vectorCalculations() {
+        Backend b;
+        b.configure("significant", 2);
+        auto check = [&](QString y, QString x, QString op, QString expected) {
+            b.press("clear");
+            if (!y.isEmpty()) b.press("paste", y);
+            b.press("paste", x);
+            QCOMPARE(b.error(), QString());
+            const auto args = b.rows(true);
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), QStringList{expected});
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("undo");
+            QCOMPARE(b.rows(true), args);
+            b.press("redo");
+            b.press("lastx");
+            QCOMPARE(b.rows(true).last(), args.last());
+            b.press("drop");
+            b.press("lastarg");
+            QCOMPARE(b.rows(true), QStringList{expected} + args);
+        };
+        check("[1 2 3]", "[4 5 6]", "+", "[5 7 9]");
+        check("[4 2 -3]", "[1 5 6]", "-", "[3 -3 -9]");
+        check("", "[1 -2 0]", "neg", "[-1 2 0]");
+        check("[1 2 3]", "2", "*", "[2 4 6]");
+        check("2", "[1 2 3]", "*", "[2 4 6]");
+        check("[2 4 6]", "2", "/", "[1 2 3]");
+        check("[1/3 -1/2]", "3", "*", "[1/1 -3/2]");
+        check("[1 2]", "1/3", "/", "[3/1 6/1]");
+        check("[1/3 1/7]", "[1/6 1/7]", "-", "[1/6 0/1]");
+        check("", "[3 4]", "abs", "5");
+        check("", "[0 0 0]", "abs", "0");
+        check("", "[3/5 4/5]", "abs", "1");
+        // Python Decimal.sqrt at 64 digits, with squares outside the storage range.
+        const QString root = "1.414213562373095048801688724209698078569671875376948073176679738";
+        check("", "[1e10000 1e10000]", "abs", root + "e10000");
+        check("", "[1e-10000 1e-10000]", "abs", root + "e-10000");
+        check("[1 2 3]", "[4 5 6]", "dot", "32");
+        check("[1/3 1/2]", "[1 1]", "dot", "5/6");
+        // Midpoints at the 65th significant digit round toward the even neighbor.
+        check("[1 5e-64]", "[1 1]", "dot", "1");
+        check("[1 15e-64]", "[1 1]", "dot", "1." + QString(62, '0') + "2");
+        check("[1e10000 1 -1e10000]", "[1e10000 2 1e10000]", "dot", "2");
+        check("[1 2 3]", "[4 5 6]", "cross", "[-3 6 -3]");
+        check("[4 5 6]", "[1 2 3]", "cross", "[3 -6 3]");
+        check("[1/3 0 0]", "[0 1 0]", "cross", "[0 0/1 1/3]");
+        check("[1e10000 1e10000 0]", "[1e10000 1e10000 0]", "cross", "[0 0 0]");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+    }
+
+    void vectorRecovery() {
+        Backend b;
+        auto fail = [&](QString y, QString x, QString op, QString error) {
+            b.press("clear");
+            if (!y.isEmpty()) b.press("paste", y);
+            b.press("paste", x);
+            QCOMPARE(b.error(), QString());
+            b.press("enter");
+            b.press("undo");
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+            b.press("redo");
+            QCOMPARE(b.rows(true).last(), x);
+        };
+        fail("", "[1]", "dot", "Need Y value");
+        fail("[1]", "[1 2]", "+", "Vector lengths must match");
+        fail("[1 2]", "[1]", "dot", "Vector lengths must match");
+        fail("[1 2]", "[2 3]", "cross", "CROSS requires two 3D vectors");
+        fail("[1 2]", "[3 4]", "*", "Invalid number");
+        fail("[1 2]", "[[1 2]]", "dot", "Invalid number");
+        fail("1", "2", "cross", "Invalid number");
+        fail("2", "[1 2]", "/", "Invalid number");
+        fail("[1]", "3_m", "*", "Invalid number");
+        fail("[1]", "(1,2)", "*", "Invalid number");
+        fail("[1]", "0", "/", "Division by zero");
+        fail("[1 9e10000]", "2", "*", "Numeric overflow");
+        fail("[1e-10000]", "[0.01]", "dot", "Numeric underflow");
+        fail("", "[9e10000 9e10000]", "abs", "Numeric overflow");
+        b.press("clear");
+        b.press("paste", "[" + QString("1 ").repeated(1024) + "]");
+        b.press("paste", "<< 1 10 start neg next >>");
+        const auto before = b.saveWithHistory();
+        b.press("eval");
+        QCOMPARE(b.error(), "Program limit exceeded");
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void arrayFailures() {
         Backend b;
         b.press("paste", "[1 2]");
         b.press("enter");
-        b.press("+");
+        b.press("*");
         QCOMPARE(b.error(), "Invalid number");
         b.press("undo");
         b.press("7");

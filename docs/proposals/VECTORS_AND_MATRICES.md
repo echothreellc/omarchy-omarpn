@@ -1,6 +1,7 @@
 # Vectors and matrices
 
-**Phase 1 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
+**Phases 1 and 2 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices)
+and [vector calculations](../../README.md#vector-calculations). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -72,8 +73,9 @@ when those operations are added.
 
 ### 2. Vector calculations
 
-Implement the real Cartesian subset of VECTR first. These examples are
-acceptance cases, with each line starting from an empty stack.
+OmaRPN supports the real Cartesian subset of VECTR from the
+[HP 48G User’s Guide, pp. 13-4–5](https://www.hp.com/ctg/Manual/c00442262.pdf#page=160).
+Each example starts with an empty stack.
 
 | CLI input | Expected x |
 | --- | --- |
@@ -85,11 +87,14 @@ acceptance cases, with each line starting from an empty stack.
 | `[1 2 3] [4 5 6] dot` | `32` |
 | `[1 0 0] [0 1 0] cross` | `[0 0 1]` |
 
-Leave two-dimensional CROSS, coordinate modes and the conversions
-→V2, →V3 and V→ for a later phase. Use DOT explicitly in
-examples. Expose validated pure functions to the algebraic parser with their
-proper arities. For example, `'magnitude(v)=sqrt(dot(v,v))' define` followed by
-`[3 4] magnitude` should return 5.
+The HP 48G pads 2D inputs to CROSS with a zero third component. OmaRPN
+currently requires three components. Coordinate modes and the conversions
+→V2, →V3 and V→ remain future work.
+
+The algebraic parser accepts `abs(x)`, `dot(y,x)` and `cross(y,x)`. For
+example, `'magnitude(v)=sqrt(dot(v,v))' define` followed by `[3 4] magnitude`
+returns 5. For extreme values prefer `abs`, which takes the square root
+before checking the stored exponent range.
 
 ### 3. Basic matrix operations and access
 

@@ -7,6 +7,21 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G User's Guide 13-4–5. Cartesian subset, CROSS requires three elements.
+[[ $("$cli" '[1 2 3] [4 5 6] dot') == 32 ]]
+[[ $("$cli" '[1 0 0] [0 1 0] cross') == '[0 0 1]' ]]
+[[ $("$cli" '[3 4] enter abs /') == '[0.6 0.8]' ]]
+[[ $("$cli" "'magnitude(v)=sqrt(dot(v,v))' define [3 4] magnitude") == 5 ]]
+[[ $("$cli" "'normal(a,b)=cross(a,b)' define [1 2 3] [4 5 6] normal") == '[-3 6 -3]' ]]
+[[ $("$cli" "[3 4] vec sto 'abs(-vec*2)' eval") == 10 ]]
+[[ $("$cli" '<< dup dot >> lengthSquared sto [1 2 3] lengthSquared') == 14 ]]
+[[ $("$cli" help dot) == *'[1 2 3] [4 5 6] dot → 32'* ]]
+[[ $("$cli" help cross) == *'3D'*'[1 0 0] [0 1 0] cross → [0 0 1]'* ]]
+for op in dot cross; do
+    for bad in "1 $op sto" "1 '$op' sto" "'$op(v)=v' define" "'$op(v)'" "'$op(a,b,c)'"; do
+        if "$cli" "$bad" 2>/dev/null; then exit 1; fi
+    done
+done
 # HP 48G User's Guide 14-2. Array rows can be adjacent or separated.
 [[ $("$cli" '[[1 2] [3 4]] [[1 2][3 4]] same') == 1 ]]
 [[ $("$cli" '[1 2] [[1 2]] same') == 0 ]]
@@ -845,6 +860,9 @@ EOF
     session=$(printf '9 square\nhelp sqr\t\nhelp bogus\nundo\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'49 sqrt → 7'*'Unknown help topic: bogus'*$'X 1  9\r\n'* ]]
+    session=$(printf '[1 2] [3 4] dot\t\n[1 0 0] [0 1 0] cro\t\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *$'X 1  11\r\n'*$'X 1  [0 0 1]\r\n'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
