@@ -143,6 +143,11 @@ of an expression. These commands leave stack values, registers and undo history 
 | `status` | Angle unit, base, word size, precision, stack depth, observation count and fit model |
 | `vars` | Named variables and their values |
 
+Interactive stack reports show matrices and vectors as numbered tables.
+Wide arrays continue in column groups with repeated row labels. Use
+`/full stack` for the original bracket notation with stored precision.
+Pipes, scripts and one-shot commands retain literal output.
+
 At the interactive prompt, use `/full` for a one-time view at stored precision.
 For example, after `1 3 /`, type `/full` to see all 64 significant digits.
 The next calculation uses your usual display precision.

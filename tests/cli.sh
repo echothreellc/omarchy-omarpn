@@ -884,6 +884,10 @@ if command -v script >/dev/null; then
         XDG_STATE_HOME="$XDG_STATE_HOME/idle" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null)
     [[ $session == *$'Y 2  1/3_m\r\nX 1  1/3_m'* && $session != *'Z 3'* ]]
     [[ $(cat "$XDG_STATE_HOME/idle/omarpn-cli/history") == $'1/3_m\nundo' ]]
+    session=$(printf '[[12345 67890 12345 67890][1/3 4 5 6]]\n/full\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec 'stty cols 20; "$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
+    [[ $session == *$'X 1  Matrix (2 × 4)\r\n       1      2\r\n1  12345  67890\r\n2    1/3      4\r\n\r\n       3      4\r\n1  12345  67890\r\n2      5      6\r\n'* ]]
+    [[ $session == *'X 1  [[12345 67890 12345 67890][1/3 4 5 6]]'* ]]
     # Wait until libedit owns Backspace so the terminal driver cannot consume it.
     coproc ERASE { XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null; }
     read -r -d '>' -t 4 -u "${ERASE[0]}" prompt
@@ -1142,7 +1146,7 @@ EOF
     [[ $(cat "$XDG_STATE_HOME/eigen/omarpn-cli/history") == $'2 idn schur size\n2 idn egv size\n2 idn egvl size' ]]
     session=$(printf '[[1 2]] stosi\t\nmedi\t\n[[1][2 3]] median\nrclsi\t\n/quit\n' |
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/stats" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
-    [[ $session == *$'\033[36mstosig\033[0m'*$'\033[36mmedian\033[0m'*'[1 2]'*$'\033[31m[[1][2 3]]\033[0m'*$'\033[36mrclsig\033[0m'*'[[1 2]]'* ]]
+    [[ $session == *$'\033[36mstosig\033[0m'*$'\033[36mmedian\033[0m'*'Vector (2)'*'  1  2'*$'\033[31m[[1][2 3]]\033[0m'*$'\033[36mrclsig\033[0m'*'Matrix (1 × 2)'*'  1  2'* ]]
     [[ $(cat "$XDG_STATE_HOME/stats/omarpn-cli/history") == $'[[1 2]] stosig\nmedian\n[[1][2 3]] median\nrclsig' ]]
     session=$(printf '[[1 2 3][2 4 7]] stosig\n3 1 colsi\t\ncor\t\n0 xc\t\ncov\n/quit\n' |
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/pairs" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
@@ -1183,13 +1187,13 @@ EOF
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
     session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\n2 4 2 utpf\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
-    [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
+    [[ $session == *'[[3 4]] svd'*'Vector (1)'*'  5'*'2 idn svl'*'Vector (2)'*'  1  1'* && $session != *$'\033[36msv'* ]]
     [[ $session == *'bestfit 4 predy'*$'\033[1;32m48\033[0m'* && $session != *$'\033[36mbestfit'* ]]
     [[ $session == *'2 4 2 utpf'*$'\033[1;32m0.25\033[0m'* && $session != *$'\033[36mutpf'* ]]
     [[ $session == *'linfit lr 3 predy'*$'\033[1;32m0\033[0m'* && $session != *$'\033[36mpredy'* ]]
     [[ $session == *'1 2 colsig cov'*$'\033[1;32m-1\033[0m'* && $session != *$'\033[36mcolsig'* ]]
-    [[ $session == *'[[7 8]] stosig rclsig median'*'[7 8]'* && $session != *$'\033[36mstosig'* && $session != *$'\033[36mmedian'* ]]
-    [[ $session == *'schur egv drop egvl'*'[1 1]'* && $session != *$'\033[36megv'* ]]
+    [[ $session == *'[[7 8]] stosig rclsig median'*'Vector (2)'*'  7  8'* && $session != *$'\033[36mstosig'* && $session != *$'\033[36mmedian'* ]]
+    [[ $session == *'schur egv drop egvl'*'Vector (2)'*'  1  1'* && $session != *$'\033[36megv'* ]]
     : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     # The editor must account for invisible prompt bytes during completion and search.
     coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }
@@ -1210,16 +1214,16 @@ EOF
     [[ $session == *'49 sqrt → 7'*'Unknown help topic: bogus'*$'X 1  9\r\n'* ]]
     session=$(printf '[1 2] [3 4] dot\t\n[1 0 0] [0 1 0] cro\t\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $session == *$'X 1  11\r\n'*$'X 1  [0 0 1]\r\n'* ]]
+    [[ $session == *$'X 1  11\r\n'*$'X 1  Vector (3)\r\n   1  2  3\r\n1  0  0  1\r\n'* ]]
     session=$(printf '2 id\ttrn\tsize\n[1 2 3] {2 2} rd\t\n{2 3} ranm\tsize\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $session == *'X 1  { 2 2 }'*'X 1  [[1 2][3 0]]'*'X 1  { 2 3 }'* ]]
+    [[ $session == *'X 1  { 2 2 }'*$'X 1  Matrix (2 × 2)\r\n   1  2\r\n1  1  2\r\n2  3  0'*'X 1  { 2 3 }'* ]]
     session=$(printf '[[1 2][3 4]] -3 1 2 rcij\t\n1 2 rsw\t\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $session == *'X 1  [[1 2][0 -2]]'*'X 1  [[0 -2][1 2]]'* ]]
+    [[ $session == *$'X 1  Matrix (2 × 2)\r\n   1   2\r\n1  1   2\r\n2  0  -2'*$'X 1  Matrix (2 × 2)\r\n   1   2\r\n1  0  -2\r\n2  1   2'* ]]
     session=$(printf '2 idn tra\t\n3 idn det\t\n[3 3] [[1 0 1][0 1 1]] lsq\t\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $session == *'X 1  2'*'X 1  1'*'X 1  [1 1 2]'* ]]
+    [[ $session == *'X 1  2'*'X 1  1'*$'X 1  Vector (3)\r\n   1  2  3\r\n1  1  1  2'* ]]
     session=$(printf '2 idn rre\tcond\n2 idn rank\t\n[[1 2][3 4]] cond\t\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  1'*'X 1  2'*'X 1  21'* ]]
@@ -1373,7 +1377,7 @@ EOF
     }
     session=$(printf '[[1/3 2][3 4]]\n/session copy first\n/session copy second --full\n/session use first\nstack\n/session use second\nundo\nredo\nstack\n/quit\n' |
         XDG_STATE_HOME="$original_state_home/arrays" run_session)
-    [[ $session == *'Switched to session first'*'X 1  [[1/3 2][3 4]]'*'Switched to session second'*'X 1  [[1/3 2][3 4]]'* ]]
+    [[ $session == *'Switched to session first'*$'X 1  Matrix (2 × 2)\r\n     1  2\r\n1  1/3  2\r\n2    3  4'*'Switched to session second'*$'X 1  Matrix (2 × 2)\r\n     1  2\r\n1  1/3  2\r\n2    3  4'* ]]
     [[ $("$cli" help /session) == *'/session copy NAME [--full]'*'/session delete NAME'* ]]
     session=$(printf "42\\n/session -\\n/ses\\tne\\tlab\\n8 stoA\\n3 length sto\\n<< 2 * >> twice sto\\n'cube(x)=x^3' define\\n9 sqrt\\n/session\\n/session co\\tarchive --f\\t\\n/session copy draft\\n/session re\\tengineering\\n/session list\\n/session -\\n!!\\n/session -\\n/session use dra\\t\\n/session\\nA\\nlength rcl\\n2 cube\\n/session use\\n/quit\\n" | run_session)
     [[ $session == *'No previous session'*'Created session lab'*'Variables = 1'*'Programs = 1'*'Functions = 1'* ]]

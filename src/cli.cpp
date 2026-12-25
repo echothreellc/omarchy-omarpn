@@ -145,6 +145,41 @@ struct ProgramScreen {
     }
 };
 
+static void printArray(QTextStream &out, const Palette &colors, const QString &label, const QVariantMap &array) {
+    const int rows = array.value("rows").toInt(), columns = array.value("columns").toInt();
+    const auto title = array.contains("matrix") ? QObject::tr("Matrix (%1)") : QObject::tr("Vector (%1)");
+    out << colors.label(label) << "  " << title.arg(array.value("dimensions").toString()) << '\n';
+    winsize size{};
+    const int width = ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col ? size.ws_col : 80;
+    const int gutter = QString::number(rows).size();
+    QList<int> widths;
+    QStringList values;
+    for (int c = 1; c <= columns; ++c) widths.append(QString::number(c).size());
+    const auto cells = array.value("cells").toList();
+    for (const auto &entry : cells) {
+        const auto text = entry.toMap().value("display").toString();
+        auto &span = widths[values.size() % columns];
+        span = qMax(span, ProgramScreen::cells(text));
+        values << text;
+    }
+    for (int start = 0; start < columns;) {
+        int end = start, used = gutter;
+        while (end < columns && (end == start || used + widths[end] + 2 <= width))
+            used += widths[end++] + 2;
+        if (start) out << '\n';
+        for (int r = 0; r <= rows; ++r) {
+            out << colors.label((r ? QString::number(r) : QString()).rightJustified(gutter));
+            for (int c = start; c < end; ++c) {
+                const auto text = r ? values.at((r - 1) * columns + c) : QString::number(c + 1);
+                out << QString(2 + widths[c] - ProgramScreen::cells(text), ' ')
+                    << (r ? text : colors.label(text));
+            }
+            out << '\n';
+        }
+        start = end;
+    }
+}
+
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
 static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt, const QByteArray &more,
@@ -412,6 +447,13 @@ int main(int argc, char **argv) {
                 const auto level = rows.size() - i;
                 const QString label = level == 1 ? "X 1" : level == 2 ? "Y 2"
                     : QString::number(level).rightJustified(3);
+                if (interactive && !stored && rows[i].startsWith('[')) {
+                    const auto fields = engine.inspectLevel(level);
+                    if (fields.contains("cells")) {
+                        printArray(output, colors, label, fields);
+                        continue;
+                    }
+                }
                 output << colors.label(label) << "  "
                        << (level == 1 ? colors.result(rows[i]) : rows[i]) << '\n';
             }
