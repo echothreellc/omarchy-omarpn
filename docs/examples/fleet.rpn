@@ -1,0 +1,135 @@
+#!/usr/bin/env -S omarpn-cli --file
+# Fleet Command. Row then column, 0 swaps charts, Q leaves the patrol.
+# 0 water, 1-3 hull IDs, 4 miss, 5-7 hits retaining the original ID.
+<< random * enter 1 mod - 1 + >> fcRoll sto
+<< 1 - 6 mod 1 + >> fcCol sto
+<< -> cell << cell cell fcCol - 6 / 1 + >> >> fcRow sto
+
+# Fit a length 3, 2 and 2 vessel. Pick the short axis first so a ship
+# never crosses an edge. Retry only when another hull occupies a cell.
+<< { 0 0 0 0 0 0  0 0 0 0 0 0  0 0 0 0 0 0
+     0 0 0 0 0 0  0 0 0 0 0 0  0 0 0 0 0 0 }
+-> sea <<
+    1 3 for ship
+        { 3 2 2 } ship get 0 0 0 -> len origin stride fits <<
+            do
+                7 len - fcRoll 6 fcRoll -> along across <<
+                    if 2 fcRoll 1 == then
+                        across 1 - 6 * along + origin sto 1 stride sto
+                    else
+                        along 1 - 6 * across + origin sto 6 stride sto
+                    end
+                >>
+                1 fits sto
+                0 len 1 - for part
+                    if sea origin part stride * + get then 0 fits sto end
+                next
+            until fits end
+            0 len 1 - for part
+                'sea' origin part stride * + ship put
+            next
+        >>
+    next
+    sea
+>> >> fcDeploy sto
+
+# Return updated chart, hit increment and a short radio report.
+<< -> sea cell <<
+    sea cell get -> hull <<
+        'sea' cell hull 4 + put
+        sea hull 0 >
+        "" cell fcRow + cell fcCol +
+        case
+            hull 0 == then " miss" end
+            sea hull pos then " hit" end
+            " sunk"
+        end +
+    >>
+>> >> fcFire sto
+
+# Search randomly until a hit. Only use untried neighbors of hits
+# whose vessel is still afloat. Keep candidates inside their own row.
+<< -> sea <<
+    { } { } -> open near <<
+        1 36 for cell
+            sea cell get -> mark <<
+                if mark 4 < then open cell + open sto end
+                if mark 4 > then
+                    if sea mark 4 - pos then
+                        1 4 for side
+                            cell { -6 6 -1 1 } side get + -> dest <<
+                                if dest 1 >= dest 36 <= and
+                                   side 2 <= cell fcRow dest fcRow == or and then
+                                    if sea dest get 4 < then near dest + near sto end
+                                end
+                            >>
+                        next
+                    end
+                end
+            >>
+        next
+        if near size then near else open end enter size fcRoll get
+    >>
+>> >> fcAim sto
+
+<< 0 wait -> code <<
+    case
+        code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
+        code 72.1 == then 4 end  code 73.1 == then 5 end  code 74.1 == then 6 end
+        code 92.1 == then 0 end
+        code 35.4 == code 35.5 == or then -1 end
+        -2
+    end
+>> >> fcKey sto
+
+<< -> sea title hint reveal you cpu shot reply <<
+    cllcd
+    "  1 2 3 4 5 6 " title + 1 disp
+    hint if title "TARGET" same then "0 View Q"
+         else if title "FLEET" same then "Q Quit" else "S = ship" end end
+    "You " you + "/7" + shot "CPU " cpu + "/7" + reply 6 ->list
+    if reveal then { "." "S" "S" "S" "o" "X" "X" "X" }
+    else { "." "." "." "." "o" "X" "X" "X" } end
+    -> notes marks <<
+        1 6 for row
+            "" row +
+            1 6 for col
+                " " + marks sea row 1 - 6 * col + get 1 + get +
+            next
+            " " + notes row get + row 1 + disp
+        next
+    >>
+>> >> fcPanel sto
+
+<< 0 0 0 0 0 "Ready" "Ready" ""
+-> home away you cpu view row action shot reply outcome <<
+    do
+        if view then home "FLEET" "0 Aim"
+        else away "TARGET" if row then "Col? " row + ":_" + else "Row 1-6" end end
+        view you cpu shot reply fcPanel
+        fcKey action sto
+        case
+            action -1 == then "Retired" outcome sto end
+            action 0 == then view not view sto 0 row sto end
+            view then end
+            action -2 == then "Use 1-6" shot sto end
+            row 0 == then action row sto end
+            row 1 - 6 * action + -> cell <<
+                0 row sto
+                if away cell get 4 >= then "Repeat!" shot sto
+                else
+                    away cell fcFire shot sto you + you sto away sto
+                    if you 7 == then "Victory" outcome sto
+                    else
+                        home home fcAim fcFire reply sto cpu + cpu sto home sto
+                        if cpu 7 == then "Defeat" outcome sto end
+                    end
+                end
+            >>
+        end
+    until outcome "" same not end
+    away outcome "Enemy" 1 you cpu shot reply fcPanel 7 freeze
+>> >> fcPlay sto
+
+<< fcDeploy fcDeploy fcPlay >> fleet sto
+fleet

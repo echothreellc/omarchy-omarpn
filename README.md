@@ -768,13 +768,15 @@ during startup, in a pipe, with redirected input or output, or in
 ### Single keys and timing
 
 Try [Lunar Descent](docs/examples/lunar.rpn),
-[Echo Hunt](docs/examples/echohunt.rpn), [Signal Lock](docs/examples/signallock.rpn),
+[Echo Hunt](docs/examples/echohunt.rpn), [Fleet Command](docs/examples/fleet.rpn),
+[Signal Lock](docs/examples/signallock.rpn),
 [Tic-tac-toe](docs/examples/tictactoe.rpn) or [Blackjack](docs/examples/blackjack.rpn).
 See the [example guide](docs/examples/README.md) for controls and replay.
 
 ```sh
 build/omarpn-cli --file docs/examples/lunar.rpn
 build/omarpn-cli --file docs/examples/echohunt.rpn
+build/omarpn-cli --file docs/examples/fleet.rpn
 build/omarpn-cli --file docs/examples/signallock.rpn
 build/omarpn-cli --file docs/examples/tictactoe.rpn
 build/omarpn-cli --file docs/examples/blackjack.rpn

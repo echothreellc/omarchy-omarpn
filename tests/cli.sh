@@ -475,6 +475,29 @@ EOF
     [[ $(play_example "$XDG_STATE_HOME/cave.rpn" 0000000) == *'Light extinguished'* ]]
     session=$(play_example "$XDG_STATE_HOME/cave.rpn" 13q)
     [[ $session == *'Room 6'*'Room 12'*'Hunt abandoned'* ]]
+    # Fleet Command. Check a random deployment, then force the first
+    # eligible computer shot on fixed boards for repeatable end games.
+    session=$(play_example "$examples/fleet.rpn" 100q)
+    [[ $session == *'TARGET'*'Col? 1:_'*'FLEET'*'TARGET'*'Retired'* ]]
+    sed '$d' "$examples/fleet.rpn" > "$XDG_STATE_HOME/fleet.rpn"
+    cat >> "$XDG_STATE_HOME/fleet.rpn" <<'EOF'
+<< drop 1 >> fcRoll sto
+{ 1 1 1 2 2 0  3 3 0 0 0 0  0 0 0 0 0 0
+  0 0 0 0 0 0  0 0 0 0 0 0  0 0 0 0 0 0 } enter fcPlay
+EOF
+    session=$(play_example "$XDG_STATE_HOME/fleet.rpn" 1111121314152122)
+    [[ $session == *'11 hit'*'Repeat!'*'CPU 1/7'*'13 sunk'*'Victory'*'You 7/7'*'22 sunk'*'CPU 6/7'* ]]
+    session=$(play_example "$XDG_STATE_HOME/fleet.rpn" 6162636465665152)
+    [[ $session == *'61 miss'*'Defeat'*'1 S S S S S .'*'CPU 7/7'*'15 sunk'* ]]
+    # At cell 6 the only untried neighbor is 12. Cell 7 wraps to the
+    # next row and must be excluded even when choosing the last candidate.
+    sed '$d' "$examples/fleet.rpn" > "$XDG_STATE_HOME/aim.rpn"
+    cat >> "$XDG_STATE_HOME/aim.rpn" <<'EOF'
+<< 0 + >> fcRoll sto
+{ 4 4 4 4 4 5  0 0 0 0 0 1  0 0 0 0 0 0
+  0 0 0 0 0 0  0 0 0 0 0 0  0 0 0 0 0 0 } fcAim
+EOF
+    [[ $("$cli" -f "$XDG_STATE_HOME/aim.rpn") == 12 ]]
     # Repeated digits are credited at most once each. The sum hint costs one turn.
     [[ $(play_example "$examples/signallock.rpn" q) == *'Link closed'*'Code '* ]]
     sed '$d' "$examples/signallock.rpn" > "$XDG_STATE_HOME/lock.rpn"

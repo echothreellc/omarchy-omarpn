@@ -5,6 +5,7 @@ From the repository root, run `bin/build` once. Choose a game in a terminal.
 ```sh
 build/omarpn-cli --file docs/examples/lunar.rpn
 build/omarpn-cli --file docs/examples/echohunt.rpn
+build/omarpn-cli --file docs/examples/fleet.rpn
 build/omarpn-cli --file docs/examples/signallock.rpn
 build/omarpn-cli --file docs/examples/tictactoe.rpn
 build/omarpn-cli --file docs/examples/blackjack.rpn
@@ -36,6 +37,25 @@ The simulation checks the first surface crossing inside each turn.
 A partial final turn consumes only the fuel burned before contact.
 The display rounds the telemetry, while the unrounded impact speed
 determines the result.
+
+## [Fleet Command](fleet.rpn)
+
+Sink the computer’s three ships before it sinks yours. Each side starts
+with a random fleet on a 6×6 chart. Ships run across or down and occupy
+three, two and two cells. They can touch. Seven hits win.
+
+- On **TARGET**, press the row and then the column, both **1–6**.
+  For example, **2** then **5** fires at row 2, column 5. No Enter needed.
+- Press **0** to cancel a partial shot and view your **FLEET**. Press
+  **0** again to return. Checking your fleet and repeating a shot cost
+  no turn. **Q** ends the patrol.
+- `.` marks untested water, `o` a miss, `X` a hit and `S` an intact ship
+  segment. Enemy ships stay hidden until the final chart.
+
+The right side shows each player’s hit count and last shot. For example,
+`25 sunk` means the shot at row 2, column 5 finished a ship. The computer
+fires once after each new shot unless you just won. It searches at random
+and follows up hits on unsunk ships by trying adjacent cells.
 
 ## [Echo Hunt](echohunt.rpn)
 
