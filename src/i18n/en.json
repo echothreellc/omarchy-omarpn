@@ -418,5 +418,10 @@
   "Insert newline": "Insert newline",
   "Complete word": "Complete word",
   "Enter  Review": "Enter  Review",
-  "Enter  Submit": "Enter  Submit"
+  "Enter  Submit": "Enter  Submit",
+  "External editor": "External editor",
+  "Set VISUAL or EDITOR to edit the draft.": "Set VISUAL or EDITOR to edit the draft.",
+  "Editor failed. Draft unchanged.": "Editor failed. Draft unchanged.",
+  "Cannot save draft.": "Cannot save draft.",
+  "Cannot read edited draft.": "Cannot read edited draft."
 }

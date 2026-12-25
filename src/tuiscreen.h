@@ -46,6 +46,7 @@ public:
     int pageSize() const;
     int draftWidth() const;
     void repaint();
+    bool runEditor(const QString &executable, const QStringList &arguments);
     bool ask(const QString &message, QString &answer);
     bool confirm(const QString &message);
 

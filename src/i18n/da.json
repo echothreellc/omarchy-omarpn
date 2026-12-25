@@ -418,5 +418,10 @@
   "Insert newline": "Indsæt linjeskift",
   "Complete word": "Fuldfør ord",
   "Enter  Review": "Enter  Gennemse",
-  "Enter  Submit": "Enter  Udfør"
+  "Enter  Submit": "Enter  Udfør",
+  "External editor": "Ekstern editor",
+  "Set VISUAL or EDITOR to edit the draft.": "Angiv VISUAL eller EDITOR for at redigere kladden.",
+  "Editor failed. Draft unchanged.": "Editorfejl. Kladden er uændret.",
+  "Cannot save draft.": "Kan ikke gemme kladde.",
+  "Cannot read edited draft.": "Kan ikke læse den redigerede kladde."
 }

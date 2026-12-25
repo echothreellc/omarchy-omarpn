@@ -164,7 +164,7 @@ Binding Workspace::browse(Event event, int height) {
 void Workspace::search(Event event) {
     // The editor remains untouched until the user explicitly accepts a match.
     const auto key = event.key;
-    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Interrupt) {
+    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Interrupt || key == Key::External) {
         view.search.reset();
         return;
     }
@@ -265,6 +265,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         case Action::RedoEdit: draft.edit({Key::RedoEdit}); return true;
         case Action::WordLeft: draft.edit({Key::WordLeft}); return true;
         case Action::WordRight: draft.edit({Key::WordRight}); return true;
+        case Action::External: externalEditor(screen); return true;
         case Action::Search: search({Key::Search}); return true;
         case Action::Complete: complete(); return true;
         case Action::Newline: draft.edit({Key::Newline}); return true;
@@ -294,6 +295,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             view.scroll += key == Key::Down ? 1 : pageSize;
         return true;
     }
+    if (key == Key::External) { externalEditor(screen); return true; }
     if (key == Key::Search) { search(event); return true; }
     if (key == Key::Tab) { complete(); return true; }
     if (key == Key::Quit) return editing;

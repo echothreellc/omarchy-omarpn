@@ -418,5 +418,10 @@
   "Insert newline": "Insertar línea",
   "Complete word": "Completar palabra",
   "Enter  Review": "Enter  Revisar",
-  "Enter  Submit": "Enter  Ejecutar"
+  "Enter  Submit": "Enter  Ejecutar",
+  "External editor": "Editor externo",
+  "Set VISUAL or EDITOR to edit the draft.": "Configura VISUAL o EDITOR para editar el borrador.",
+  "Editor failed. Draft unchanged.": "Falló el editor. Borrador sin cambios.",
+  "Cannot save draft.": "No se puede guardar el borrador.",
+  "Cannot read edited draft.": "No se puede leer el borrador editado."
 }

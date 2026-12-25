@@ -1,9 +1,10 @@
 # Full-screen terminal calculator
 
-**Phase 1 complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
+**Phases 1 and 2 complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
-stack, reports, history, continuation lines, interactive programs,
-searchable F1 help and Ctrl+O actions. The CLI remains the shell and batch
+stack, reports, interactive programs, searchable F1 help and Ctrl+O actions.
+The multiline editor supports highlighting, completion, reverse history
+search and external editing. The CLI remains the shell and batch
 calculator. Track later phases in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
 
 From phase 1, expose the statistics commands available in the shared engine
@@ -190,7 +191,7 @@ A resize must never evaluate input, switch sessions or add an undo step.
 
 ### Command editor
 
-### Phase 2 milestones
+#### Phase 2 milestones
 
 Each milestone has its own commit and acceptance check. The editor belongs to
 the TUI. The CLI keeps libedit and both clients share the terminal services.
@@ -208,7 +209,7 @@ For the end-to-end check, write a multiline program, edit it externally,
 review and submit it once, then recall and revise it through reverse search.
 Verify the stack stays unchanged while editing.
 
-### Editing behavior
+#### Editing behavior
 
 Use a multiline editor at the calculation prompt.
 Keep it below the live stack so the operands stay visible while typing.
@@ -244,6 +245,8 @@ copying](#highlight-to-copy) in the draft from phase 3.
 | Ctrl+R | Search history backward and preview matches without executing them |
 | Ctrl+A / Ctrl+E | Move to the start or end of the logical line |
 | Ctrl+← / Ctrl+→ | Move by word |
+| Shift+← / Shift+→ | Select text for replacement, deletion or cutting |
+| Ctrl+_ | Undo an edit. Ctrl+O also offers Undo edit and Redo edit |
 | Ctrl+W | Cut the preceding word |
 | Ctrl+U / Ctrl+K | Cut to the start or end of the logical line |
 | Ctrl+Y | Yank the last cut into the draft |
@@ -274,7 +277,10 @@ modes, recheck the window size and redraw.
 Import a successful edit as one undoable change for review. Never run it
 or add it to history on return. Preserve the original draft and cursor
 if launch, editing or reading fails. Remove the temporary file on every
-managed return path.
+managed return path. The implementation uses a mode 0600 file in a
+private directory. Imported CRLF and CR line endings become LF, and tabs
+become spaces. Invalid UTF-8 and unsupported control characters leave the
+original draft intact.
 
 ### Submission and navigation
 

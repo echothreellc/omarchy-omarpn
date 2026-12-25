@@ -24,7 +24,7 @@ Event Program::read(int timeout) {
 }
 
 bool Program::cancelled(Key key) const {
-    return closed != Key::Idle || key == Key::Quit || key == Key::Escape || key == Key::Interrupt;
+    return closed != Key::Idle || key == Key::Quit || key == Key::Escape || key == Key::Interrupt || key == Key::External;
 }
 
 int Program::wait(int timeout) {

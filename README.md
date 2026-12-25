@@ -54,9 +54,9 @@ to disable syntax colors alone, or use `--no-color` for monochrome output.
 Use Shift+Enter to insert a newline. If your terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
 newlines for review and undoes in one step. Enter submits the draft as
-one command, joining physical lines with spaces. Soft wraps are visual only. Type `quit` or press
-Ctrl+D at an empty prompt to exit. Ctrl+Z suspends the calculator and
-`fg` resumes it.
+one command, joining physical lines with spaces. Soft wraps are visual only.
+Type `quit` or press Ctrl+D at an empty prompt to exit. Ctrl+Z suspends
+the calculator and `fg` resumes it.
 
 Ctrl+R searches history as you type. Repeat Ctrl+R for older matches,
 or use Up and Down. Enter loads a match for review. Press Enter again
@@ -66,6 +66,17 @@ Tab completes commands, saved names, programs and units. Try `49 sq`,
 then Tab. Move through the choices with Tab or the arrows. Enter inserts
 the highlighted choice and a separate Enter runs the draft. Esc cancels
 the list. A single match is inserted immediately.
+
+Press **Ctrl+G** at the prompt to edit the whole draft in `$VISUAL`, or
+`$EDITOR` if `$VISUAL` is unset or empty. For example, try
+`VISUAL=nvim ./build/omarpn-tui --fresh --no-config`. Choose an editor
+that waits for the file to close. Arguments are supported, with double
+quotes around paths containing spaces. The command runs without a shell.
+
+Save the UTF-8 file and exit the editor. Review the result in the TUI
+and press Enter to submit. Ctrl+_ undoes the entire import. If the editor
+fails, the original draft and cursor stay in place. The TUI removes its
+private temporary directory on return.
 
 Without `--fresh`, the TUI shares the CLI's saved sessions and history.
 Close a named session in one before opening it in the other with

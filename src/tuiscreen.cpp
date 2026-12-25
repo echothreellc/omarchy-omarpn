@@ -1,6 +1,7 @@
 #include "tuiscreen.h"
 #include "terminalinput.h"
 #include <QObject>
+#include <QProcess>
 #include <csignal>
 #include <cwchar>
 #include <cwctype>
@@ -190,7 +191,7 @@ Event Screen::next(int timeout) {
         case 16: return {Key::Previous};
         case 14: return {Key::Next};
         case 27: return {Key::Escape};
-        case 7: return {Key::Interrupt};
+        case 7: return {Key::External};
         case 21: return {small() ? Key::Cancel : Key::CutStart};
         case 11: return {Key::CutEnd};
         case 23: return {Key::CutWord};
@@ -361,6 +362,41 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
     return refresh() != ERR;
 }
 
+bool Screen::runEditor(const QString &executable, const QStringList &arguments) {
+    QProcess editor;
+    editor.setProcessChannelMode(QProcess::ForwardedChannels);
+    editor.setInputChannelMode(QProcess::ForwardedInputChannel);
+    pasteMode(false);
+    curs_set(1);
+    const bool released = endwin() == OK;
+    bool success = false;
+    if (released) {
+        editor.start(executable, arguments);
+        if (editor.waitForStarted()) {
+            while (editor.state() != QProcess::NotRunning) {
+                if (stopping) {
+                    editor.terminate();
+                    if (!editor.waitForFinished(1000)) editor.kill();
+                }
+                if (suspending) {
+                    suspending = 0;
+                    raise(SIGSTOP);
+                }
+                editor.waitForFinished(100);
+            }
+            success = editor.exitStatus() == QProcess::NormalExit && editor.exitCode() == 0;
+        }
+    }
+    // Ctrl+C during the child process belongs to the editor, not the draft.
+    interrupted = 0;
+    if (reset_prog_mode() == ERR || !resize()) {
+        stopping = 1;
+        return false;
+    }
+    pasteMode(true);
+    return success && !stopping;
+}
+
 void Screen::repaint() {
     clearok(stdscr, true);
 }
@@ -376,7 +412,7 @@ bool Screen::ask(const QString &message, QString &answer) {
             stopping = 1;
             return false;
         }
-        if (event.key == Key::Escape || event.key == Key::Interrupt || event.key == Key::Quit) return false;
+        if (event.key == Key::Escape || event.key == Key::Interrupt || event.key == Key::External || event.key == Key::Quit) return false;
         if (small()) continue;
         if (event.key == Key::Enter) {
             answer = QString::fromStdWString(response.text).trimmed();

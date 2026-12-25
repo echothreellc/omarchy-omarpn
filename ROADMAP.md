@@ -7,7 +7,7 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up
 
-Follow the [phase 2 milestones](docs/proposals/TUI.md#phase-2-milestones) for the terminal command editor.
+Start [TUI phase 3](docs/proposals/TUI.md#stack-and-precision) with stack browsing and full-precision inspection.
 Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
 
 ## Calculator features
@@ -97,13 +97,13 @@ covers a CLI text report, tabular export and an interactive TUI view.
 ## Terminal experience
 
 - [x] **TUI phase 1.** Add [`omarpn-tui`](docs/proposals/TUI.md) with shared CLI sessions, a responsive stack, interactive programs, searchable help and an action menu.
-- [ ] **TUI phase 2.** [Command editor](docs/proposals/TUI.md#phase-2-milestones)
+- [x] **TUI phase 2.** [Command editor](docs/proposals/TUI.md#phase-2-milestones)
   - [x] 2A. Draft editing, selection and independent undo/redo
   - [x] 2B. Multiline editing, wrapping and bracketed paste
   - [x] 2C. Semantic syntax highlighting
   - [x] 2D. Contextual Tab completion
   - [x] 2E. Reverse history search
-  - [ ] 2F. External editor and end-to-end verification
+  - [x] 2F. External editor and end-to-end verification
 - [ ] **TUI phase 3.** Add the stack browser, precision inspection, copying and indexed operations.
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.

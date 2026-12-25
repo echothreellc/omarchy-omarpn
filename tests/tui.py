@@ -476,6 +476,78 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"quit\r")
     assert (state / "sessions/search/history").read_bytes().endswith(b"49 sqrt 2 *\n")
 
+    editor = Path(root, "test editor.py")
+    editor.write_text(r"""
+import os, pathlib, stat, sys, termios
+mode, filename = sys.argv[1:]
+path = pathlib.Path(filename)
+assert termios.tcgetattr(0)[3] & termios.ICANON
+assert termios.tcgetattr(0)[3] & termios.ECHO
+assert stat.S_IMODE(path.stat().st_mode) == 0o600
+assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+pathlib.Path(os.environ['HOME'], 'path').write_text(filename)
+if mode == 'program':
+    assert path.read_bytes() == b'<<\n2 *\n>> twice sto'
+    termios.tcsetwinsize(0, (16, 60))
+    path.write_bytes(b'<<\n3 *\n>> triple sto\n')
+elif mode == 'missing':
+    path.unlink()
+elif mode == 'invalid':
+    path.write_bytes(b'\xff')
+else:
+    path.write_text('1234')
+    if mode == 'fail':
+        sys.exit(7)
+""")
+    tool = f'python3 "{editor}"'
+    os.environ.update(VISUAL=tool + " program", EDITOR=tool + " fail")
+    with launch("--session", "external", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"<<\r2 *\r>> twice sto\x07")
+        t.expect(b"\033[?2004l")
+        t.expect(b"\033[?1049l")
+        t.expect(b"\033[?1049h")
+        t.expect(b"60x16")
+        t.expect(b"triple sto")
+        t.expect(b"Submit")
+        assert not Path(Path(root, "path").read_text()).parent.exists()
+        assert not (state / "sessions/external/history").exists()
+        t.send(b"\x1f\x0c")
+        t.expect(b"twice sto")
+        t.send(b"\x0fredo edit\r\r17 triple\r\x0c")
+        t.expect(b"51")
+        t.send(b"\x12triple sto\r\x0c")
+        t.expect(b"<< 3 * >> triple sto")
+        t.send(b"\x7f\x0c")
+        t.expect(b"triple st")
+        t.send(b"\x15quit\r")
+    assert (state / "sessions/external/history").read_bytes().splitlines() == [
+        b"<< 3 * >> triple sto", b"17 triple"]
+
+    del os.environ["VISUAL"]
+    for mode in ("ok", "fail", "missing", "invalid", "absent", "unset"):
+        os.environ["EDITOR"] = tool + " " + mode
+        if mode == "absent":
+            os.environ["EDITOR"] = str(Path(root, "no-such-editor"))
+        if mode == "unset":
+            del os.environ["EDITOR"]
+        with launch("--fresh", "--no-config", "--no-color") as t:
+            t.expect(b"OmaRPN")
+            t.send(b"13\033OD\x07")
+            if mode == "ok":
+                t.expect(b"1234")
+                t.send(b"\x1f")
+            elif mode == "unset":
+                t.expect(b"Set VISUAL")
+            elif mode in ("missing", "invalid"):
+                t.expect(b"Cannot read edited draft")
+            else:
+                t.expect(b"Editor failed")
+            t.send(b"2\r\x0c")
+            t.expect("123  →  123".encode())
+            t.send(b"quit\r")
+        assert not Path(Path(root, "path").read_text()).parent.exists()
+
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)
     language.write_text("de\n")

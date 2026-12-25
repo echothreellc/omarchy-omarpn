@@ -98,6 +98,13 @@ program pauses through [tuiprogram.cpp](src/tuiprogram.cpp) and keep
 help, actions and footer bindings together in [tuimenu.cpp](src/tuimenu.cpp).
 The TUI and desktop load the same [catalogs](src/catalogs.qrc).
 
+[tuieditor.cpp](src/tuieditor.cpp) keeps draft text, character offsets,
+selection and edit history independent of the calculator. The layout
+maps character positions to terminal cells. [tuiexternal.cpp](src/tuiexternal.cpp)
+handles the private editor file. The terminal tests use isolated editor
+scripts and check file permissions, failure recovery and import without
+submission.
+
 For a terminal frontend, link `omarpn_terminal`. This internal library depends
 on `omarpn_core` and works without a terminal editor or display server.
 

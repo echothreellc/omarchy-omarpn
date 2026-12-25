@@ -418,5 +418,10 @@
   "Insert newline": "Insérer un saut de ligne",
   "Complete word": "Compléter le mot",
   "Enter  Review": "Entrée  Relire",
-  "Enter  Submit": "Entrée  Exécuter"
+  "Enter  Submit": "Entrée  Exécuter",
+  "External editor": "Éditeur externe",
+  "Set VISUAL or EDITOR to edit the draft.": "Définissez VISUAL ou EDITOR pour modifier le brouillon.",
+  "Editor failed. Draft unchanged.": "Échec de l’éditeur. Brouillon inchangé.",
+  "Cannot save draft.": "Impossible d’enregistrer le brouillon.",
+  "Cannot read edited draft.": "Impossible de lire le brouillon modifié."
 }
