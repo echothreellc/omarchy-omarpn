@@ -171,6 +171,11 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
 
 } // namespace
 
+// Exercise the underlying decoder independently of the outer integrity check.
+static QByteArray legacyPayload(const QByteArray &record) {
+    return record.sliced(8, record.size() - 8 - 32);
+}
+
 class OmaRPNTests : public QObject {
     Q_OBJECT
 
@@ -798,7 +803,7 @@ private slots:
         check("cov", "4");
         QVERIFY(b.restore(saved));
         check("cov", "-3");
-        auto corrupt = selected;
+        auto corrupt = legacyPayload(selected);
         corrupt[5] = 0;
         QVERIFY(!b.restore(corrupt));
         check("cov", "-3");
@@ -1081,7 +1086,7 @@ private slots:
         QCOMPARE(copy.rows().last(), "48");
         copy.press("clsig");
         QCOMPARE(copy.display()["fitModel"].toString(), "pwrfit");
-        auto corrupt = saved;
+        auto corrupt = legacyPayload(saved);
         corrupt[9] = 'z';
         QVERIFY(!copy.restore(corrupt));
         QVERIFY(copy.restore(legacy));
@@ -1890,12 +1895,12 @@ private slots:
         const auto valid = b.save();
         // RPNC ends with the argument count followed by the original operands.
         const auto marker = QByteArray::fromHex("0000000400000002005b0f");
-        const auto offset = valid.lastIndexOf(marker);
+        const auto offset = legacyPayload(valid).lastIndexOf(marker);
         QVERIFY(offset > 0);
-        auto corrupt = valid;
+        auto corrupt = legacyPayload(valid);
         corrupt.replace(offset, 4, QByteArray::fromHex("00000065"));
         QVERIFY(!b.restore(corrupt));
-        QVERIFY(!b.restore(valid.chopped(1)));
+        QVERIFY(!b.restore(legacyPayload(valid).chopped(1)));
         QCOMPARE(b.save(), valid);
         b.press("paste", "3");
         b.press("square");
@@ -1967,7 +1972,7 @@ private slots:
         restored.press("paste", "[[3][4]]");
         const auto before = restored.saveWithHistory();
         small.press("paste", "[1 2]");
-        const auto valid = small.save();
+        const auto valid = legacyPayload(small.save());
         for (const auto &bad : {QByteArray::fromHex("00000000"), QByteArray::fromHex("00000001"),
                                QByteArray::fromHex("ffffffff")}) {
             auto bytes = valid;
@@ -2294,7 +2299,7 @@ private slots:
         b.press("paste", "2");
         fails("re");
         b.press("paste", "(7,9)");
-        auto corrupt = b.save();
+        auto corrupt = legacyPayload(b.save());
         const int pos = corrupt.indexOf(QByteArray::fromHex("00370d000000020039"));
         QVERIFY(pos > 0);
         corrupt[pos + 8] = 'x';
@@ -2851,7 +2856,7 @@ private slots:
             QCOMPARE(b.error(), QString(name == "outer" ? "Division by zero" : "Program limit exceeded"));
             QCOMPARE(b.saveWithHistory(), before);
         }
-        QVERIFY(!b.restore(before.chopped(1)));
+        QVERIFY(!b.restore(legacyPayload(before).chopped(1)));
         QCOMPARE(b.saveWithHistory(), before);
         b.press("redo");
         QCOMPARE(b.save(), after);
@@ -4017,7 +4022,7 @@ private slots:
         QCOMPARE(restored.rows().last(), QString("#FFh"));
         QCOMPARE(restored.results().size(), 3);
         const auto before = restored.saveWithHistory();
-        restored.restore(saved.chopped(1));
+        restored.restore(legacyPayload(saved).chopped(1));
         QCOMPARE(restored.saveWithHistory(), before);
         restored.restore(b.save());
         QVERIFY(restored.results().isEmpty());
@@ -4968,7 +4973,7 @@ private slots:
         QCOMPARE(restored.rows().last(), "#E #D");
         restored.press("-");
         QCOMPARE(restored.rows().last(), "#1h");
-        auto damaged = b.save();
+        auto damaged = legacyPayload(b.save());
         for (char base : {8, 12}) {
             damaged.back() = base;
             restored.restore(damaged);

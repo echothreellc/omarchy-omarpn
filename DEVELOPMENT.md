@@ -302,3 +302,10 @@ releases. Read older records into memory and migrate on the next changed
 save. Reject unsupported versions or invalid data before replacing live
 state or writing to disk. Keep command history as raw lines and leave
 text configuration, RPN programs and temporary locks outside this format.
+
+Binary format 1 starts with ASCII `OMARPN`, one unsigned version byte
+(1), and one ASCII kind byte (`S` for standalone state, `H` for a session
+with history). The payload uses the legacy record layout above. Its nested
+states share the outer version. The final 32 bytes are the raw SHA-256
+digest of all preceding bytes. Verify before decoding and still validate
+every field. This detects accidental damage and provides no authentication.

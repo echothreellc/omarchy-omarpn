@@ -1,5 +1,6 @@
 #include "backend.h"
 #include <QDateTime>
+#include <QCryptographicHash>
 #include <cmath>
 #include <limits>
 #include <QIODevice>
@@ -227,8 +228,24 @@ void Backend::startSession(const SessionDefaults &defaults) {
     restore(encodeState(initial));
 }
 
+// One schema and digest cover the entire file, including every history step.
+static constexpr auto recordMagic = "OMARPN";
+static constexpr char formatVersion = 1;
+static constexpr int headerSize = 8;
+static constexpr int digestSize = 32;
+
+static QByteArray wrapRecord(char kind, const QByteArray &payload) {
+    QByteArray record(recordMagic);
+    record.reserve(headerSize + payload.size() + digestSize);
+    record += formatVersion;
+    record += kind;
+    record += payload;
+    record += QCryptographicHash::hash(record, QCryptographicHash::Sha256);
+    return record;
+}
+
 QByteArray Backend::save() const {
-    return encodeState(state);
+    return wrapRecord('S', encodeState(state));
 }
 
 // RPN8 and RPN9 are session wrappers. RPNA adds the second operand to RPN7.
@@ -463,7 +480,7 @@ QByteArray Backend::saveWithHistory() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    out << (savedResults.isEmpty() ? historyHeader : resultsHeader) << save() << quint8(undo.size()) << quint8(redo.size());
+    out << (savedResults.isEmpty() ? historyHeader : resultsHeader) << encodeState(state) << quint8(undo.size()) << quint8(redo.size());
     for (const auto *steps : {&undo, &redo})
         for (const auto &step : *steps)
             out << step.group << step.typing << encodeState(step.snapshot);
@@ -471,10 +488,19 @@ QByteArray Backend::saveWithHistory() const {
         out << firstResult << quint8(savedResults.size());
         for (const auto &entry : savedResults) out << entry.expression << entry.value;
     }
-    return data;
+    return wrapRecord('H', data);
 }
 
-bool Backend::restore(const QByteArray &data) {
+bool Backend::restore(const QByteArray &recordData) {
+    QByteArray data = recordData;
+    const bool wrapped = data.startsWith(recordMagic);
+    if (wrapped) {
+        if (data.size() < headerSize + digestSize || data[6] != formatVersion) return false;
+        const auto body = QByteArrayView(data).chopped(digestSize);
+        if (QCryptographicHash::hash(body, QCryptographicHash::Sha256) != data.right(digestSize))
+            return false;
+        data = data.mid(headerSize, body.size() - headerSize);
+    }
     State current;
     QList<HistoryStep> past, future;
     quint64 group = 0;
@@ -484,7 +510,9 @@ bool Backend::restore(const QByteArray &data) {
     in >> header;
     QList<SavedResult> loadedResults;
     quint64 first = 1;
-    if (header == historyHeader || header == resultsHeader) {
+    const bool history = header == historyHeader || header == resultsHeader;
+    if (wrapped && recordData[7] != (history ? 'H' : 'S')) return false;
+    if (history) {
         QByteArray record;
         quint8 pastCount = 0, futureCount = 0;
         in >> record >> pastCount >> futureCount;
