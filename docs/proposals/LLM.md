@@ -6,6 +6,8 @@ A user asks a question in ordinary language. A model proposes a short calculatio
 
 See [security risks and mitigations](#security-risks-and-mitigations) for the threat model and release checks.
 
+**Availability requirement.** OmaRPN must remain usable when every AI component is disabled, missing, misconfigured or failing. Test startup, ordinary calculations, preference repair, session save and restore, and shutdown with an unreachable provider and a broken cache. Keep failures local to the affected request. Never wait for a model to exit the calculator.
+
 ## A first calculation
 
 ```text
@@ -65,6 +67,9 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm-max-tokens` | `4096` | Maximum generated tokens per solver response. |
 | `llm-timeout` | `120` | Seconds for the entire submission, including optional calls and retry. |
 | `llm-temperature` | `auto` | Provider default. Allow 0 for models supporting low-temperature sampling. |
+| `llm-keep-alive` | `auto` | Native Ollama solver residency after a request. |
+| `llm-decision-keep-alive` | `auto` | Native Ollama classifier residency. |
+| `llm-embedding-keep-alive` | `auto` | Native Ollama embedding model residency. |
 | `llm-thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
 | `llm-decision-thinking` | `auto` | Independent reasoning request for the optional decision model. Same choices. |
 | `llm-retries` | `0` | Allow at most one repair request when explicitly set to 1. |
@@ -110,6 +115,45 @@ Context    16384            Max output  4096
 ```
 
 Show the last sent parameter and effective mode only for the current configuration. Distinguish requested settings from provider-confirmed behavior. Mark unconfirmed behavior unknown even when the server accepted the request. Never display, persist or feed reasoning traces to the evaluator. Parse only the final answer. Keep aggregate token counts where available. Apply response limits to the whole reply and report truncation separately from invalid RPN.
+
+### Capability discovery
+
+Use `/llm capabilities` to show the last known evidence per endpoint, model revision and role. List JSON mode, schema constraints, reasoning controls, context limit, embeddings and tool support. Distinguish advertised, verified, explicitly unsupported and unknown. Separate the advertised maximum context from current allocation. Tool support is informational only. Never grant tool access.
+
+Keep the report local. Offer `/llm capabilities test` for consented probes using small public fixtures, with call count and potential cost shown first. Never probe on startup. Check actual response shapes and mark only the behavior observed. A successful request alone cannot prove schema enforcement or reasoning mode. Treat authentication errors and timeouts as inconclusive. Invalidate evidence on provider, URL or model revision changes. Test stale and contradictory metadata.
+
+### Request inspection
+
+`/llm inspect on` arms the next interactive request only. Warn that the screen and terminal scrollback may expose question text. Use `/llm inspect` to view that request's sanitized prompt, retrieved reference IDs, proposed tokens, validation errors, aggregate usage, model settings and time spent loading, retrieving, generating and validating. Mark unavailable measurements unknown.
+
+Build the view from allowlisted fields in bounded process memory. Exclude credentials, headers, raw error bodies, private reasoning traces and unrelated calculator state. Never write the view to logs, history, sessions or benchmark reports. Clear it on `/llm inspect off`, the next request, cancellation, session or configuration change, or exit. Test redaction with synthetic secrets in both clients.
+
+### Model residency
+
+Example native Ollama preferences:
+
+```text
+/config set llm-keep-alive 5m
+/config set llm-decision-keep-alive 1m
+/config set llm-embedding-keep-alive 1m
+```
+
+For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs.ollama.com/api/embed) requests, omit `keep_alive` in auto mode. Accept positive durations in seconds or minutes and `0` to request unloading after use. Explain that residency affects a shared server and is provider-controlled. Never send separate unload requests at shutdown. Show these controls as inactive for other adapters. Start with sequential calls. Benchmark cold loading, warm latency and peak RAM and VRAM against concurrent independent classifier and retrieval calls before enabling concurrency.
+
+### Failure recovery
+
+| Failure | Interactive behavior |
+| --- | --- |
+| Solver unavailable or authentication rejected | Stop and identify the affected role without revealing credentials. Never retry rejected credentials. |
+| Decision service unavailable | Skip classification and use the original question. |
+| Embedding service unavailable | Use local keyword lookup and identify the fallback. |
+| SQLite unavailable | Use memory for `auto` or `cpp`. Stop if `sqlite-vec` was explicitly required. |
+| Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
+| Context too small | Remove optional references before sending. If still too large or rejected by the server, explain how to adjust the budget. |
+| Unsupported explicit reasoning mode | Identify the role and suggest `auto`. Never silently change the setting. |
+| Cancellation or deadline | Abort pending work, discard late replies and preserve the stack and undo history. |
+
+Apply these rules within the original deadline and consent scope. Security violations always stop the request. Mark degraded benchmark runs separately so fallback cannot masquerade as a successful test.
 
 ## Optional small models
 
@@ -491,6 +535,44 @@ Save JSON and a readable summary under `build/llm-evaluation/`. Include the prof
 Explain each proposed change using paired results where possible. Highlight diminishing returns such as a larger context consuming more VRAM without improving accuracy. Identify settings whose effects could not be isolated. Prefer the existing configuration when gains are negligible. Print copyable `/config set` and `/config unset` commands for the reviewed changes only. Omit credentials and never apply changes automatically.
 
 Test the optimizer in CI with fixed synthetic reports covering each profile, noisy ties, missing metrics, unavailable models, budget exhaustion, fallback and validation regressions. Add a worked example to the shared terminal manual that explains how to review and reproduce a recommendation. Optimization remains separate from the mandatory `--all` release run.
+
+## Implementation phases
+
+These phases describe development order. Ship the first assistant release only after both terminal clients, the live benchmark and applicable security and documentation checks are ready. Add regression tests, security checks and manual updates with every phase.
+
+| Phase | Deliverable |
+| --- | --- |
+| LLM-1 | Restricted calculator API, operation registry and isolated evaluation tests |
+| LLM-2 | Shared preferences, provider adapters, consent, capability discovery and residency controls |
+| LLM-3 | Loopback fixtures, security regression suite and failure recovery tests |
+| LLM-4 | Versioned prompts, response validation and opt-in inspection |
+| LLM-5 | Interactive CLI previews, editing, acceptance and cancellation |
+| LLM-6 | Live evaluation harness, reference hardware measurements and first baseline |
+| LLM-7 | TUI integration and cross-client behavior checks |
+| LLM-8 | Reviewed mathematical library and keyword search (R1) |
+| LLM-9 | Embedding index, SQLite persistence, extension evaluation and retrieval benchmarks (R2–R4) |
+| LLM-10 | Decision model, quantity extraction and dimensional checks |
+| LLM-11 | Reasoning comparisons and validated configuration optimization |
+| LLM-12 | Full integration review, hardening, manual walkthroughs and release qualification |
+
+### Initial targets and reproducibility
+
+Treat the performance and quality numbers as starting targets to review after LLM-6. Security and disabled-mode guarantees remain mandatory.
+
+| Measure | Initial target |
+| --- | --- |
+| Correct answers on basic arithmetic story problems | At least 95% |
+| Correct answers across supported story problems | At least 85% |
+| Valid first-pass RPN on solvable problems before repair | At least 95% |
+| Security regression suite | 100% passing |
+| Median warm time from submission to preview | At most 3 seconds |
+| Local cancellation acknowledgement | Within 250 ms, independent of server shutdown |
+| Startup with assistant disabled | Negligible overhead compared with a build without the assistant |
+| Unsolicited background requests | Zero |
+
+Report case counts and failures alongside percentages. Keep ambiguity and unsupported cases separate. Measure both clients on the same hardware with repeated cold and warm runs. Record disabled startup deltas and establish a regression tolerance from baseline variability.
+
+Version the knowledge library, individual entries, prompt templates, restricted operation catalog and evaluation dataset independently. Include their revisions and embedding model identity in benchmark manifests. Invalidate affected index entries when their inputs change. Flag incompatible comparisons and preserve prior reports for investigation.
 
 ## Delivery and verification
 

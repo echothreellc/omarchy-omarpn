@@ -194,7 +194,7 @@ Physical file transfer and hardware execution remain unverified.
 
 ## Optional story problem assistant
 
-See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation.
+See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-12 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
 
 - [ ] Share a restricted in-memory RPN evaluator with the proposed MCP calculation tool.
 - [ ] Add interactive `/ask` with isolated evaluation, editable previews and one-step acceptance.
