@@ -7,6 +7,8 @@
 With the combined package or a standard source install, run `omarpn-cli`
 to open the interactive calculator. Desktop and CLI sessions stay separate.
 
+<img src="../screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
+
 For a CLI-only source install, use CMake, a C++17 compiler, pkg-config,
 Qt 6 Core, libedit, GMP, GNU MPC and MPFR 4.2 or later. The CLI runs without a graphical session.
 
@@ -137,6 +139,10 @@ One-shot commands, pipes, JSON, keypad mode and dumb terminals stay plain.
 
 To inspect the calculator, enter a command at the prompt or put it at the end
 of an expression. These commands leave stack values, registers and undo history intact.
+
+The prompt keeps arrays on one line. Run `stack` to expand them into indented grids with numbered rows and columns.
+
+<img src="../screenshots/cli-dark-stack.png" width="700" alt="Dark CLI theme with the same vector and matrix shown inline and expanded beneath Y and X in the stack report">
 
 | Command | Output |
 | --- | --- |
