@@ -126,7 +126,7 @@ of stored names, quoted assignment, local bindings and nested program
 objects. Nested calls share execution limits. An unhandled error rolls
 back the invocation.
 
-The CLI [imports and exports a subset of HP 48 User RPL](README.md#hp-48-user-rpl-files).
+The CLI [imports and exports a subset of HP 48 User RPL](docs/manual/transfer.md#hp-48-user-rpl-files).
 All seven [games](docs/examples/README.md) passed a first-turn check on an
 [emulated HP 48GX revision R](DEVELOPMENT.md#hp-48-transfer-checks).
 Physical file transfer and hardware execution remain unverified.
@@ -170,15 +170,15 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 
 - Calculate factorials with `fact` and use the named constants `pi`, `tau`, `euler` and `phi`. Keep `e` for exponent entry and `!` for history expansion.
 - Copy a stack level with `pick` or move it to the top with `roll`.
-- Store values in registers A–F and [named variables](README.md#named-variables). Support `sto`, `rcl`, `purg` and `vars` in the CLI.
+- Store values in registers A–F and [named variables](docs/manual/objects.md#named-variables). Support `sto`, `rcl`, `purg` and `vars` in the CLI.
 - Recall the previous x value with `lastx` or all operands in their original order with `lastarg`.
-- Support [exact rational arithmetic and fraction display](README.md#fractions) in the GUI and CLI, including `toq`, `toqpi` and `eval`.
-- Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
-- Support [angular units](README.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
+- Support [exact rational arithmetic and fraction display](docs/manual/numbers.md#fractions) in the GUI and CLI, including `toq`, `toqpi` and `eval`.
+- Add [unit conversions](docs/manual/numbers.md#units) and dimensional arithmetic in the GUI and CLI.
+- Support [angular units](docs/manual/numbers.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
 - Move negation to `neg` and implement real `sign`.
-- Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
+- Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](docs/manual/statistics.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
 - Bundle `omarpn-cli` with the desktop app in both native Arch packages and retain the CLI-only source install.
-- Provide [human-readable output](README.md#command-line-calculator) with optional `--json` and `--full` output.
+- Provide [human-readable output](docs/manual/cli.md#command-line-calculator) with optional `--json` and `--full` output.
 - Label X and Y and right-align stack level numbers to the maximum stack depth.
 - Support line editing, arrow-key recall and **Ctrl+R** reverse history search.
 - Persist a bounded command history. Number entries in Bash style, continuing past the limit and restarting from 1 on the next launch.
@@ -189,26 +189,26 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - Highlight numbers, commands, names, units and syntax errors while typing. Allow `highlight = off` independently of output colors.
 - Provide context-sensitive `help` with command examples and saved definitions.
 - Inspect stored precision once with `:full` for stack levels, registers, variables or results.
-- [Edit multiline commands](README.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
-- [Customize the prompt](README.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
+- [Edit multiline commands](docs/manual/cli.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
+- [Customize the prompt](docs/manual/sessions.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
 - Save the interactive CLI stack, memory, statistics and modes after changes. Keep desktop and CLI state separate.
 - Preserve undo and redo history across interactive CLI restarts.
-- Search [calculation results](README.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
-- Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
+- Search [calculation results](docs/manual/sessions.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
+- Start or resume [named sessions](docs/manual/sessions.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
 - [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
-- Execute [script files](README.md#script-files) with `--file` or `-f` and report the failing line.
-- Run a script in an [existing session](README.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
-- Load [startup configuration](README.md#startup-configuration) for display, session defaults and history limits.
-- Run an optional [startup script](README.md#automatic-startup-script) after restoring the interactive session.
+- Execute [script files](docs/manual/scripts.md#script-files) with `--file` or `-f` and report the failing line.
+- Run a script in an [existing session](docs/manual/scripts.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
+- Load [startup configuration](docs/manual/sessions.md#startup-configuration) for display, session defaults and history limits.
+- Run an optional [startup script](docs/manual/sessions.md#automatic-startup-script) after restoring the interactive session.
 - Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
-- **1. [Named RPN programs](README.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
+- **1. [Named RPN programs](docs/manual/programs.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
   - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
   - Persist definitions per session. Support CLI Tab completion, `help cube`, script files and `startup.rpn`.
   - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.
-- **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
-- **3. [Conditionals](README.md#conditionals).** Support `if … then … else … end` with an optional `else` branch.
-- **4. [Loops](README.md#loops).** Add `for … next` and `while … repeat … end` with safeguards against runaway execution.
-- **5. [Algebraic functions](README.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
+- **2. [Local variables and parameters](docs/manual/programs.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
+- **3. [Conditionals](docs/manual/programs.md#conditionals).** Support `if … then … else … end` with an optional `else` branch.
+- **4. [Loops](docs/manual/programs.md#loops).** Add `for … next` and `while … repeat … end` with safeguards against runaway execution.
+- **5. [Algebraic functions](docs/manual/programs.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
 - **Program execution.** Let `eval` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
 - **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
 - **`for … step`.** Take a custom increment from the stack and support descending loops.
@@ -218,7 +218,7 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
 - **`case … end`.** Run the first matching branch and support a default action when no test succeeds.
 - **`same`.** Compare object types and contents for identity. Keep `==` for value equality.
-- [Save desktop calculator state incrementally](README.md#desktop-autosave) so it can be recovered after a crash.
+- [Save desktop calculator state incrementally](docs/manual/desktop.md#desktop-autosave) so it can be recovered after a crash.
 - [Compare randomized calculations](docs/proposals/NUMERICAL_TESTING.md) with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
 
 </details>
@@ -239,7 +239,7 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [x] Move the optional [bar widget](https://github.com/echothreellc/omarchy-omarpn-plugin) and its tests to a separate repository.
 - [x] Add BIN to the BASE menu and dim digits 2–9 during binary entry.
 - [x] Add STWS and RCWS for 1–64-bit unsigned words. BIN, OCT, and HEX default to 64 bits and use integer division. Save the word size with the session.
-- [x] Add a dedicated BASE key and a [programmer row](README.md#programmer-keys) for logic, shifts, rotations, masks, bit operations, and population count.
+- [x] Add a dedicated BASE key and a [programmer row](docs/manual/bases.md#programmer-keys) for logic, shifts, rotations, masks, bit operations, and population count.
 - [x] Move OVER, DROP, and % to left-shift 7, 8, and 9. Remove the quick actions from Settings and keep undo and redo available through gestures and shortcuts.
 
 ### [v0.4.1](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.4.1)

@@ -128,7 +128,7 @@ Use integer exponentiation directly so `(0,1) 4 ^` gives `(1,0)`.
 
 #### 4B. General powers and roots (complete)
 
-Both commands use the [principal logarithm](../../README.md#complex-roots-powers-and-logarithms)
+Both commands use the [principal logarithm](../manual/complex.md#complex-roots-powers-and-logarithms)
 when either operand is complex. The engine forms the reciprocal of a root
 degree exactly with GMP. MPFR evaluates the phase in multiples of π to keep
 axis-aligned results exact. Integer exponents retain the Phase 4A path.
@@ -142,7 +142,7 @@ logarithm preserves that property. Powers and roots continue to use GMP and MPFR
 
 #### 4C. Trigonometric and hyperbolic functions (complete)
 
-GNU MPC evaluates [complex trigonometric and hyperbolic functions](../../README.md#complex-trigonometry-and-hyperbolic-functions)
+GNU MPC evaluates [complex trigonometric and hyperbolic functions](../manual/complex.md#complex-trigonometry-and-hyperbolic-functions)
 and their principal inverses. Complex angles use radians in all modes.
 The engine supplies positive zeros on the cuts and recognizes stored
 quarter turns before calling MPC to preserve exact zeros and poles.

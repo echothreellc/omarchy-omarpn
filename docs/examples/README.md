@@ -23,7 +23,7 @@ with `:run docs/examples/lunar.rpn`, substituting the filename you want.
 After a game ends, type its filename without `.rpn` to play again.
 Use an empty stack to leave room for Blackjack's deck.
 
-For HP 48 ASCII transfer, use the [User RPL translator](../../README.md#hp-48-user-rpl-files).
+For HP 48 ASCII transfer, use the [User RPL translator](../manual/transfer.md#hp-48-user-rpl-files).
 For example, `build/omarpn-cli --export-hp48 docs/examples/lunar.rpn > build/lunar.asc`
 produces a single program. Evaluate it in an empty calculator directory.
 Letter shortcuts use the HP alpha keyboard plane. For example, to quit
@@ -187,4 +187,4 @@ balance unchanged.
   a remaining card with `roll` and removes it. Suits don't affect scoring.
   Splitting, doubling down and insurance are unavailable.
 
-These examples use [OmaRPN's programmable display and keyboard commands](../../README.md#single-keys-and-timing).
+These examples use [OmaRPN's programmable display and keyboard commands](../manual/interactive.md#single-keys-and-timing).

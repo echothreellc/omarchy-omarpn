@@ -1,0 +1,148 @@
+# Desktop calculator
+
+[Manual](README.md) · [Command-line calculator →](cli.md)
+
+[Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
+
+## Keypad
+
+Press **?** or open **☰ → Key reference** to browse functions and worked examples. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
+
+Tap the lavender **←** or cyan **→**, then the key below the matching legend. The shift clears after one operation. Tap the same arrow again or press Escape to cancel.
+
+| Key | ← Lavender | → Cyan |
+| --- | --- | --- |
+| SIN, COS, TAN | Inverse trig | |
+| √x | Square | xth root of y |
+| yˣ | 10ˣ | Base-10 logarithm |
+| 1/x | eˣ | Natural logarithm |
+| ENTER | Switch degrees/radians | Hyperbolic mode |
+| ± | π | Euler’s number |
+| # | R→B converts x to an unsigned word | B→R converts x to an ordinary decimal |
+| . or , | EEX (enter exponent) | |
+| x↔y | Undo one keystroke | ROLL by the entered depth |
+| A–F | Store x in that register | |
+| 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
+| 7 | OVER copies y to the top | →Q converts x to a fraction |
+| 8 | DROP discards the entry or removes x | →Qπ expresses x as a multiple of π |
+| 9 | % computes x percent of y and keeps y | EVAL returns x to decimal form |
+| ⌫ | Clear stack | |
+
+Both timestamps count from midnight UTC on January 1, 1970. Redo restores the original timestamp. Copy preserves the full integer even when the display rounds it.
+
+Tap the **DEG**, **RAD** or **GRAD** indicator to choose an angle mode in the first three memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** toggles DEG and RAD. From GRAD it selects DEG.
+
+For sinh, press **→ ENTER SIN**. For inverse sinh, press **→ ENTER ← SIN**. Hyperbolic functions ignore angle units.
+
+Press **2nd** to replace the A–F keys with six additional functions.
+
+| Key | Function |
+| --- | --- |
+| CPY / PST | Copy the current number or paste a single number |
+| MOD | y modulo x |
+| x! | Factorial |
+| LOGₓ | Logarithm of y in base x |
+| RND | Random number strictly between 0 and 1 |
+
+## Keyboard
+
+| Keys | Action |
+| --- | --- |
+| Enter | Finish entry or duplicate |
+| Space | Separate numbers on the entry line |
+| F1 | Open or close settings |
+| Left, Right, F2 | Lavender shift, cyan shift, 2nd |
+| F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
+| F3 then S or R | Store or recall the word size |
+| F4 then D, R or G | Select degrees, radians or gradians |
+| F5 | Open statistics |
+| F6 | Open units |
+| F7 | Open the Complex menu |
+| R / P with the coordinate selector open | Choose RECT / POLAR |
+| F7 then E | Enter real and imaginary parts |
+| F7 then I | Push the imaginary unit `(0,1)` |
+| F8 | Open the Stack Inspector for x |
+| F9 | Open the [Matrix menu and writer](matrices.md#matrix-writer) |
+| # | Start a word in the selected base |
+| A–F | Enter hexadecimal digits in a word |
+| b, o, d, h | Specify the input base of the current word |
+| 0–9, period or comma | Enter a decimal number or continue a word with valid digits |
+| E, N | Exponent during ordinary entry, change sign |
+| + − * / ^ % | Add, subtract, multiply, divide, y to the power x, percent |
+| X, P, R | Swap, π, square root |
+| S, C, T | Sine, cosine (outside hexadecimal entry), tangent |
+| Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
+| Ctrl+Delete | Clear stack |
+| Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
+| Ctrl+C, Ctrl+V | Copy top, paste a single number |
+| ?, Esc, Q | Help, cancel a mode or dismiss help, quit |
+
+## Stack and memory
+
+- **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
+- SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.
+- ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 → x↔y` to bring 10 to the top.
+- **← A** stores x in A without removing it. Tap **A** to recall. B–F work the same way.
+- x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
+- % keeps the base. Try `80 Enter 15 % +` for 80 plus 15% (92).
+
+## Undo and redo
+
+Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← x↔y**, press **Left** then **E**, or use **Ctrl+Z**.
+
+The desktop app remembers up to 100 undo and redo steps across launches.
+Swipes still follow number boundaries after reopening.
+
+## Stack Inspector
+
+Press **F8** to inspect **x** or tap any occupied stack row to inspect that
+level. The entry line stays separate. If you're typing a new number, F8
+shows the stored value beneath it. **Esc** or **Close** returns to the
+calculator without changing entry, stack, or undo history.
+
+| Value | Inspector contents |
+|---|---|
+| Real | Full stored precision |
+| Fraction | Fraction and decimal equivalent |
+| Quantity | Numeric value and unit |
+| Complex | Real and imaginary parts, magnitude, and angle |
+| Binary integer | BIN, OCT, DEC, and HEX, including stored bits hidden by the current word size |
+| Vector or matrix | Dimensions and all elements at stored precision |
+| List | Element count and one line per top-level element |
+| String, program, or algebraic expression | Complete text or source |
+
+Scroll for long values. **Copy** copies an individual field. **Copy value**
+or **Ctrl+C** copies the complete value with decimal points, including
+exact fractions, units, and list delimiters. For example, inspecting
+`1/4_m` shows `1/4`, `0.25`, and `m`. **Ctrl+C** copies `1/4_m`.
+
+## Display and settings
+
+OmaRPN follows the language selected in Omarchy and supports English, Danish, French, German, and Spanish.
+
+Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its values. Use − and + to adjust precision.
+
+- Automatic formatting shows up to 10 significant digits by default. Choose 1–20 under **Significant digits**. This applies to the stack display. Typed entries remain unrounded.
+- Fixed, scientific and engineering notation share a separate **Decimal places** setting from 0 to 15. Fixed notation switches to scientific for values too large or small to show.
+- **Decimal separator** defaults to **Automatic**, following the Omarchy locale or the system locale if no Omarchy language is set. Choose **Comma** or **Point** to override it. Both keys work for entry. Digit grouping uses the opposite separator. Copied numbers retain their stored precision and use a decimal point.
+- Keys highlight when pressed. A–F show only their letters. Tap a letter to recall its stored value.
+- Tips, shortcuts, and version information are also available.
+
+## Desktop autosave
+
+After about two seconds without changes, OmaRPN saves the stack,
+unfinished input, memory, statistics, modes, settings and undo/redo history.
+Closing normally saves pending changes immediately. After a crash, the app
+restores the last completed save. Changes since that save can be lost.
+
+The first window owns the saved session. Additional windows open a copy of
+the last save and show **OmaRPN (temporary)** in the title. Their changes
+stay temporary even if the first window closes. CLI sessions are separate.
+
+## Correcting an error
+
+The status line identifies missing operands. For example, **+** on an empty stack shows **Need X and Y values**. With one value it shows **Need Y value**. Your stack, unfinished entry, registers, and undo history stay intact. For example, `8 Enter 0 /` shows **Division by zero**. Press `Backspace 2 /` to replace the zero and get **4**.
+
+---
+
+[Manual](README.md) · [Command-line calculator →](cli.md)

@@ -47,7 +47,7 @@ The permanent `decimalMidpointsRoundToEven` regression in the
 positive and negative ties, all four operations and values on either side
 of a midpoint. Replaying the 79 failures reproduced every discrepancy on
 the original build and matched every reference on the corrected build.
-The correction preserves the existing [storage precision](../../README.md#precision)
+The correction preserves the existing [storage precision](../manual/numbers.md#precision)
 and session format.
 
 ## Design and independence

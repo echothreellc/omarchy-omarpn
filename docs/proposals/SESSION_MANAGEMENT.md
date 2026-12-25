@@ -2,7 +2,7 @@
 
 **Design proposal · Implemented in the development branch.** See the
 [roadmap](../../ROADMAP.md#v070) and
-[CLI reference](../../README.md#managing-sessions-at-the-prompt).
+[CLI reference](../manual/sessions.md#managing-sessions-at-the-prompt).
 
 A session is an independent calculator workspace. A user can keep a work
 calculation open, try an alternative in a copy, and go back to the original

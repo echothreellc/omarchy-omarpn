@@ -1,7 +1,7 @@
 # Advanced statistics
 
 **Phases 1–7 are implemented, including upper-tail probabilities.**
-OmaRPN supports [matrix datasets, column-wise statistics, correlation, covariance and curve fitting](../../README.md#statistics).
+OmaRPN supports [matrix datasets, column-wise statistics, correlation, covariance and curve fitting](../manual/statistics.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
 [statistics roadmap](../../ROADMAP.md#statistics).
@@ -148,7 +148,7 @@ data and selected columns after edits.
 | `pwrfit` | PWRFIT | Power |
 | `bestfit` | BESTFIT | Select a model |
 
-The [fitting reference](../../README.md#nonlinear-fitting-and-model-selection)
+The [fitting reference](../manual/statistics.md#nonlinear-fitting-and-model-selection)
 documents the equations, domains, coefficients, predictions and tie order.
 See the HP 48G Advanced User’s Reference, pages 3-37 and 3-177.
 `bestfit` compares absolute correlations using all rows and keeps the
@@ -156,7 +156,7 @@ chosen model until the next selection.
 
 ### 6. Desktop statistics interface
 
-[F5 Statistics](../../README.md#statistics) shows the dataset dimensions
+[F5 Statistics](../manual/statistics.md#statistics) shows the dataset dimensions
 and opens on Data. Edit data uses the shared Matrix Writer, including
 spreadsheet copy and paste in TSV and CSV. Applying a draft is one undo
 step. Cancelling leaves the original data and settings intact.
@@ -171,7 +171,7 @@ The shared engine and CLI implement UTPN, UTPT, UTPC and UTPF
 (HP 48G Advanced User’s Reference 3-363–366). The
 [normal upper-tail command](https://www.hp.com/ctg/Manual/c00442262.pdf#page=147)
 takes mean, **variance** and threshold. See the
-[examples and parameter limits](../../README.md#upper-tail-probabilities).
+[examples and parameter limits](../manual/statistics.md#upper-tail-probabilities).
 
 ## Proposed follow-ups
 
@@ -229,7 +229,7 @@ decompositions. The desktop editor depends on the Matrix Writer. The
 [shared interchange plan](VECTORS_AND_MATRICES.md#shared-presentation-and-interchange)
 covers multiline entry, CSV/TSV, JSON and full-precision inspection once.
 
-Keep calculations in the shared engine at [OmaRPN precision](../../README.md#precision).
+Keep calculations in the shared engine at [OmaRPN precision](../manual/numbers.md#precision).
 Use exact rational accumulation where feasible, stable centered sums and
 high-precision evaluation of roots and transforms. Test components before
 display rounding against independent reference values. Exercise scalar

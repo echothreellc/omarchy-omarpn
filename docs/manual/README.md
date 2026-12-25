@@ -1,0 +1,63 @@
+# OmaRPN manual
+
+Start with [your first calculation](../../README.md#first-calculation) or [install OmaRPN](../../README.md#install-on-omarchy). The desktop and terminal share the same math engine and keep separate sessions.
+
+## Using OmaRPN
+
+**[Desktop calculator](desktop.md)**
+
+[Keypad](desktop.md#keypad) · [Keyboard](desktop.md#keyboard) · [Stack and memory](desktop.md#stack-and-memory) · [Undo and redo](desktop.md#undo-and-redo) · [Stack Inspector](desktop.md#stack-inspector) · [Display and settings](desktop.md#display-and-settings) · [Desktop autosave](desktop.md#desktop-autosave) · [Correcting an error](desktop.md#correcting-an-error)
+
+**[Command-line calculator](cli.md)**
+
+[Editing and completion](cli.md#editing-and-completion) · [Terminal colors](cli.md#terminal-colors) · [Reports and full precision](cli.md#reports-and-full-precision) · [Registers and stack operations](cli.md#registers-and-stack-operations) · [History and autosave](cli.md#history-and-autosave) · [Batch output and exit status](cli.md#batch-output-and-exit-status) · [Multiline editing](cli.md#multiline-editing)
+
+**[CLI settings and sessions](sessions.md)**
+
+[Startup configuration](sessions.md#startup-configuration) · [Configurable prompt](sessions.md#configurable-prompt) · [Automatic startup script](sessions.md#automatic-startup-script) · [Named sessions](sessions.md#named-sessions) · [Calculation results](sessions.md#calculation-results)
+
+## Calculations
+
+**[Fractions, units and precision](numbers.md)**
+
+[Fractions](numbers.md#fractions) · [Units](numbers.md#units) · [Precision](numbers.md#precision)
+
+**[Number bases and bit operations](bases.md)**
+
+[Number bases](bases.md#number-bases) · [Programmer keys](bases.md#programmer-keys) · [Word size](bases.md#word-size)
+
+**[Complex numbers](complex.md)**
+
+[Complex roots, powers and logarithms](complex.md#complex-roots-powers-and-logarithms) · [Complex trigonometry and hyperbolic functions](complex.md#complex-trigonometry-and-hyperbolic-functions) · [Desktop complex numbers](complex.md#desktop-complex-numbers)
+
+**[Real vectors and matrices](matrices.md)**
+
+[Matrix Writer](matrices.md#matrix-writer) · [Array entry and storage](matrices.md#array-entry-and-storage) · [Vector calculations](matrices.md#vector-calculations) · [Matrix calculations and indexing](matrices.md#matrix-calculations-and-indexing) · [Rows, columns and submatrices](matrices.md#rows-columns-and-submatrices) · [Determinants, inverses and linear systems](matrices.md#determinants-inverses-and-linear-systems) · [Rank, conditioning and row reduction](matrices.md#rank-conditioning-and-row-reduction) · [LU, LQ and QR decompositions](matrices.md#lu-lq-and-qr-decompositions) · [Singular values and SVD](matrices.md#singular-values-and-svd) · [Schur decomposition and real eigenpairs](matrices.md#schur-decomposition-and-real-eigenpairs)
+
+**[Statistics](statistics.md)**
+
+[Correlation and covariance](statistics.md#correlation-and-covariance) · [Linear regression and prediction](statistics.md#linear-regression-and-prediction) · [Nonlinear fitting and model selection](statistics.md#nonlinear-fitting-and-model-selection) · [Upper-tail probabilities](statistics.md#upper-tail-probabilities)
+
+## Programming
+
+**[Variables, lists and strings](objects.md)**
+
+[Named variables](objects.md#named-variables) · [Lists](objects.md#lists) · [Strings](objects.md#strings)
+
+**[Script files](scripts.md)**
+
+[Run a script at the calculator prompt](scripts.md#run-a-script-at-the-calculator-prompt)
+
+**[Named RPN programs](programs.md)**
+
+[Local variables and parameters](programs.md#local-variables-and-parameters) · [Conditionals](programs.md#conditionals) · [Multiple branches](programs.md#multiple-branches) · [Handling errors](programs.md#handling-errors) · [Loops](programs.md#loops) · [Algebraic functions](programs.md#algebraic-functions)
+
+**[Interactive programs](interactive.md)**
+
+[Program display](interactive.md#program-display) · [Single keys and timing](interactive.md#single-keys-and-timing)
+
+**[HP 48 User RPL files](transfer.md)**
+
+[Command spellings](transfer.md#command-spellings) · [Transfer limits](transfer.md#transfer-limits)
+
+See the [example programs](../examples/README.md) for runnable scripts and games.

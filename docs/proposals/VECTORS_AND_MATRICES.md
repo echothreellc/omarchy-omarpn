@@ -1,10 +1,10 @@
 # Vectors and matrices
 
-**Phases 1–7 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
-[vector calculations](../../README.md#vector-calculations),
-[matrix calculations](../../README.md#matrix-calculations-and-indexing),
-[row and column operations](../../README.md#rows-columns-and-submatrices) and
-[linear systems](../../README.md#determinants-inverses-and-linear-systems). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
+**Phases 1–7 implemented.** See [array entry and storage](../manual/matrices.md#real-vectors-and-matrices),
+[vector calculations](../manual/matrices.md#vector-calculations),
+[matrix calculations](../manual/matrices.md#matrix-calculations-and-indexing),
+[row and column operations](../manual/matrices.md#rows-columns-and-submatrices) and
+[linear systems](../manual/matrices.md#determinants-inverses-and-linear-systems). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -163,7 +163,7 @@ and p right-hand sides, the other operations charge
 
 ### 6. Desktop Matrix Writer
 
-The [Matrix Writer](../../README.md#matrix-writer) opens from the desktop
+The [Matrix Writer](../manual/matrices.md#matrix-writer) opens from the desktop
 Matrix menu (F9). F5 through F8 retain their assignments. Start a matrix
 with M, a vector with V or edit x with E. Keyboard and touch input share
 a scrollable table and a full-precision field. The writer accepts
@@ -187,7 +187,7 @@ comparisons allow equivalent signs and bases for repeated values.
 
 #### 7A. Rank, conditioning and row reduction
 
-[RANK, COND and RREF](../../README.md#rank-conditioning-and-row-reduction)
+[RANK, COND and RREF](../manual/matrices.md#rank-conditioning-and-row-reduction)
 are implemented for real matrices. See the HP 48G User’s Guide on
 [norms and rank](https://www.hp.com/ctg/Manual/c00442262.pdf#page=173)
 and [row reduction](https://www.hp.com/ctg/Manual/c00442262.pdf#page=184).
@@ -203,7 +203,7 @@ and RREF, generalized to rectangular matrices, and INV for COND.
 
 #### 7B. LU, LQ and QR decompositions
 
-Implemented [LU, LQ and QR](../../README.md#lu-lq-and-qr-decompositions)
+Implemented [LU, LQ and QR](../manual/matrices.md#lu-lq-and-qr-decompositions)
 with the stack order and permutations in the
 [HP 48G User’s Guide, 14-21](https://www.hp.com/ctg/Manual/c00442262.pdf#page=185).
 Crout elimination uses partial row pivoting and a unit diagonal in U.
@@ -214,7 +214,7 @@ orthogonal factors. The 1,024-cell limit applies to each result.
 
 #### 7C. Singular values and SVD
 
-Implemented [SVL and SVD](../../README.md#singular-values-and-svd) using
+Implemented [SVL and SVD](../manual/matrices.md#singular-values-and-svd) using
 the one-sided Jacobi rotations shared with RANK. Following the
 [HP 48G User’s Guide, 14-22](https://www.hp.com/ctg/Manual/c00442262.pdf#page=186),
 SVD returns full U (m × m), Vᵀ (n × n) and a descending vector of
@@ -225,7 +225,7 @@ Tests compare reconstruction, orthogonality and repeated-value subspaces.
 
 #### 7D. Schur decomposition and real eigenpairs
 
-Implemented [SCHUR, EGV and EGVL](../../README.md#schur-decomposition-and-real-eigenpairs)
+Implemented [SCHUR, EGV and EGVL](../manual/matrices.md#schur-decomposition-and-real-eigenpairs)
 for square real matrices. See the HP 48G User’s Guide on
 [eigenvectors](https://www.hp.com/ctg/Manual/c00442262.pdf#page=185) and
 [Schur form](https://www.hp.com/ctg/Manual/c00442262.pdf#page=186).
@@ -251,7 +251,7 @@ cover both transpose operations before considering a dedicated command.
 
 #### 8A. Entry, storage and display
 
-Reuse the [scalar complex syntax](../../README.md#complex-numbers) in vectors
+Reuse the [scalar complex syntax](../manual/complex.md#complex-numbers) in vectors
 such as `[1 (3,4)]` and matrices such as `[[(0,1) 2][3 (4,-1)]]`.
 Promote real entries to complex values with zero imaginary part when any
 entry is complex. Preserve complex type through element access, storage,
@@ -319,7 +319,7 @@ Document intentional differences and run the numerical and release checks.
 
 ## Numerical and release checks
 
-Follow the existing [precision contract](../../README.md#precision). Use at
+Follow the existing [precision contract](../manual/numbers.md#precision). Use at
 least 512-bit MPFR working precision and retain 64 significant decimal digits
 for stored real results and each complex component. Accumulate dot products before rounding. Use GMP
 rationals for supported exact operations. Keep math out of QML.

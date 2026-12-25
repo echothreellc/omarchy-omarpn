@@ -48,7 +48,7 @@ draft or inspecting a value. The first release targets phases 1–3.
 | Run unattended | Accept arguments, pipes, files, `--json` and `--keys` | Require an interactive terminal and direct batch users to the CLI |
 
 Both interfaces support syntax highlighting, Tab completion, history
-search and [multiline input](../../README.md#multiline-editing). They share
+search and [multiline input](../manual/cli.md#multiline-editing). They share
 RPN syntax, arithmetic precision, calculator undo and saved terminal
 sessions. Close a named session in one interface before opening it in
 the other. The desktop profile stays separate.
@@ -493,7 +493,7 @@ scrollback, while the TUI owns a curses window for the same display.
   HP key mapping as the CLI. Keep poll, timed delay and blocking reads
   distinct. Keep the screen responsive during delays.
 - Put prompts and acknowledgements below the LCD. Honor the [input list
-  options](../../README.md#interactive-programs) from `Backend::InputOptions`.
+  options](../manual/interactive.md#interactive-programs) from `Backend::InputOptions`.
   Show the overwrite cursor when requested and preserve the draft on a
   syntax retry. Keep responses out of shell history. On cancellation or failure, restore workspace focus and
   show the diagnostic. On success, honor the `freeze` mask until the next
