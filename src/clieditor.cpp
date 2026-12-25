@@ -56,11 +56,11 @@ unsigned char completeWord(EditLine *el, int) {
 QByteArray paint(const QString &line) {
     static const QStringList commands = Backend::operations + Backend::controlWords +
         Backend::reports + Backend::variableActions + Backend::statisticsKeys +
-        QStringList{"<<", ">>", "«", "»", "->", "→", "help", "history", "results", "quit",
+        QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→", "help", "history", "results", "quit",
                     ":full", ":run", ":session", ":back", ":show", ":cancel"};
     static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
     static const QRegularExpression word("^#[+-]?(?:[01]+b|[0-7]+o|[0-9]+d|[0-9A-Fa-f]+h?)$");
-    static const QRegularExpression tokens(R"(\x22(?:[^\x22\\]|\\.)*+\x22?|'[^']*'?|\S+|\s+)");
+    static const QRegularExpression tokens(R"(\x22(?:[^\x22\\]|\\.)*+\x22?|'[^']*'?|[{}]|[^\s{}]+|\s+)");
     auto colored = [](const QString &text, const char *style) {
         return QByteArray("\033[") + style + "m" + text.toUtf8() + "\033[0m";
     };

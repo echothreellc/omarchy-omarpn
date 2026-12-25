@@ -192,6 +192,10 @@ private:
 static bool incomplete(const QString &line) {
     static const QRegularExpression strings(R"(\x22(?:[^\x22\\]|\\.)*+\x22)");
     if (QString(line).remove(strings).count('\'') % 2) return true;
+    if (line.contains('{')) {
+        const auto raw = Backend::tokenize(line, false);
+        if (raw.count("{") > raw.count("}")) return true;
+    }
     if (!line.contains("<<") && !line.contains("«")) return false;
     const auto words = Backend::tokenize(line);
     int depth = 0;
@@ -456,12 +460,12 @@ int main(int argc, char **argv) {
             ++lineNumber;
             if (lineNumber == 1 && line.startsWith("#!")) continue;
             // A bare # starts a comment. #FFh and other word literals are operands.
-            for (const auto &word : Backend::tokenize(line)) {
+            for (const auto &word : Backend::tokenize(line, false)) {
                 if (word == "#") break;
                 if (pending.isEmpty()) firstLine = lineNumber;
                 pending.append(word);
-                if (word == "<<" || word == "«") ++depth;
-                if (word == ">>" || word == "»") --depth;
+                if (word == "<<" || word == "«" || word == "{") ++depth;
+                if (word == ">>" || word == "»" || word == "}") --depth;
             }
             if (depth > 0 || pending.isEmpty()) continue;
             if (!evaluate(target, pending.join(' '), path, firstLine)) return false;

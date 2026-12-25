@@ -592,6 +592,44 @@ reports alone, stack rearrangements, `undo`, `redo` and standalone result
 recalls add nothing. Clearing the stack leaves results available. Use
 `--fresh` to keep results local to a single run.
 
+### Lists
+
+Braces group values into one stack object. Lists can span lines and contain
+numbers, fractions, units, words, strings, quoted expressions, programs and
+other lists. For example, `{ 1 "red" { 2 3 } << 1 + >> }` has four items.
+The program stays unevaluated. Items retain their full precision and type.
+Lists can nest 16 levels deep and contain up to 10,000 items across all levels.
+
+| Operation | Example | Result |
+| --- | --- | --- |
+| Pack the preceding n objects in stack order | `7 4 9 3 ->list` | `{ 7 4 9 }` |
+| Unpack and leave the count on top | `{ 7 4 9 } list->` | `7 4 9 3` |
+| Count top-level items | `{ 1 { 2 3 } } size` | `2` |
+| Read a one-based position | `{ 7 4 9 } 2 get` | `4` |
+| Replace an item | `{ 7 4 9 } { 2 } 8 put` | `{ 7 8 9 }` |
+| Find the first exact match, or zero if absent | `{ 7 4 7 } 7 pos` | `1` |
+| Join lists | `{ 1 2 } { 3 } +` | `{ 1 2 3 }` |
+| Append or prepend a single object | `"a" { 2 } +` | `{ "a" 2 }` |
+
+Both `get` and `put` accept an integer index or a single-item list.
+Use a quoted global or local name to access a stored list directly.
+Named `put` updates the variable and leaves no result.
+
+```text
+{ 0 0 0 } board sto
+'board' 2 "X" put
+'board' 2 get
+```
+
+The last line returns `"X"`. Both commands preserve LAST X.
+Packing, unpacking, `size` and `pos` save the original x in LAST X.
+Unpacking needs room for every item and the count on the 100-level stack.
+For strings, `size` counts Unicode code points and `pos` finds a substring.
+
+The HP spellings `→LIST`, `LIST→`, `GET`, `PUT`, `SIZE` and `POS` also work.
+Each spelling shown is reserved, including inside quotes. Mixed-case names
+such as `Pos` remain available for variables.
+
 ### Strings
 
 Double quotes put text on the stack. Single quotes still delimit algebraic
@@ -604,7 +642,7 @@ up to 65,536 UTF-16 code units including quotes and escapes.
 | --- | --- | --- |
 | `→STR` or `->str` | Convert x using the current display format. An existing string stays unchanged. | `42 →STR` gives `"42"` |
 | `STR→` or `str->` | Consume a string and execute its contents as RPN. | `"7 3 -" STR→` gives `4` |
-| `+` | If either operand is a string, join y then x, converting the other operand as above. | `"Score: " 12 +` gives `"Score: 12"` |
+| `+` | If either operand is a string and neither is a list, join y then x, converting the other operand as above. | `"Score: " 12 +` gives `"Score: 12"` |
 
 The ASCII arrow spellings are OmaRPN aliases. Quote the whole expression in
 a shell to protect both the double quotes and the redirection character.

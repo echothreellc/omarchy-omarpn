@@ -39,7 +39,19 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"<", {"y x < → 0 | 1", "3 4 < → 1"}},
         {">", {"y x > → 0 | 1", "3 4 > → 0"}},
         {"+", {"y x + → y + x", "7 3 + → 10     \"X\" 2 + → \"X2\"",
-               QObject::tr("If either operand is a string, join y then x using display formatting.")}},
+               QObject::tr("Lists concatenate in y, x order. Otherwise a string joins the displayed operands.")}},
+        {"get", {"list index get → item     'name' index GET → item", "{ 7 4 9 } 2 get → 4",
+                 QObject::tr("Read one element. Positions start at 1.")}},
+        {"put", {"list index item put → list     'name' index item PUT", "{ 7 4 9 } 2 8 put → { 7 8 9 }",
+                 QObject::tr("Replace one element. A quoted list name updates the variable and returns nothing.")}},
+        {"size", {"list size → n     \"text\" SIZE → n", "{ 7 { 8 9 } } size → 2",
+                  QObject::tr("Count top-level elements or Unicode characters.")}},
+        {"pos", {"list item pos → n     \"text\" \"part\" POS → n", "{ 7 4 7 } 4 pos → 2",
+                 QObject::tr("Return the first position, starting at 1, or 0 if absent.")}},
+        {"→LIST", {"x₁ … xₙ n →LIST → { x₁ … xₙ }     ->list", "7 4 9 3 ->list → { 7 4 9 }",
+                   QObject::tr("Pack n objects in stack order. OmaRPN accepts ASCII arrows.")}},
+        {"LIST→", {"{ x₁ … xₙ } LIST→ → x₁ … xₙ n     list->", "{ 7 4 9 } list-> → 7 4 9 3",
+                   QObject::tr("Expand one level and put the count on top. OmaRPN accepts ASCII arrows.")}},
         {"key", {"key → 0 | rc 1     KEY", "key → 0",
                  QObject::tr("Poll the terminal. Return 0 if idle, or a row-column code followed by 1.")}},
         {"wait", {"seconds wait     0 wait → rc.p     -1 wait → rc.p     WAIT", "42 0.1 wait → 42",
@@ -169,6 +181,9 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
+    if (topic == "GET" || topic == "PUT" || topic == "SIZE" || topic == "POS") return topics.value(topic.toLower());
+    if (topic == "->list") return topics.value("→LIST");
+    if (topic == "list->") return topics.value("LIST→");
     if (topic == "INPUT" || topic == "MSGBOX" || topic == "KEY" || topic == "WAIT") return topics.value(topic.toLower());
     if (topic == "DISP" || topic == "CLLCD" || topic == "FREEZE") return topics.value(topic.toLower());
     if (topic == "->str") return topics.value("→STR");

@@ -44,7 +44,7 @@ public:
     QStringList rows(bool full = false) const;
     QStringList memory(bool full = false) const;
     static const QStringList statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
-    static QStringList tokenize(const QString &line);
+    static QStringList tokenize(const QString &line, bool groupLists = true);
     static QString variableName(QString token);
     QString program(const QString &name) const;
     // Read one instruction, advancing i over any additional tokens it consumes.
@@ -85,15 +85,19 @@ signals:
     void changed();
 private:
     QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
+    static constexpr int listDepth = 16;
+    static constexpr int listLimit = 10000;
     struct Value {
         QString text;
         bool real = true;
         QString fraction;
         QString unit;
+        QList<Value> items;
+        bool isList() const { return text == "{"; }
         bool isAlgebraic() const { return text.startsWith("'"); }
         bool isEquation() const { return isAlgebraic() && text.contains('='); }
         bool isString() const { return text.startsWith('"'); }
-        bool isSymbolic() const { return isString() || isProgram() || isAlgebraic(); }
+        bool isSymbolic() const { return isList() || isString() || isProgram() || isAlgebraic(); }
         bool isProgram() const { return text.startsWith("<< "); }
         QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
         QString magnitude() const { return fraction.contains("π") ? text : operand(); }
@@ -102,9 +106,14 @@ private:
         Value() = default;
         Value(const QString &text, bool real = true) : text(text), real(real) {}
         bool operator==(const Value &v) const {
-            return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit;
+            return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit && items == v.items;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
+            if (v.isList()) {
+                out << v.text << quint8(11) << quint32(v.items.size());
+                for (const auto &item : v.items) out << item;
+                return out;
+            }
             if (v.isString()) return out << v.text << quint8(10);
             if (v.isAlgebraic()) return out << v.text << quint8(9);
             if (v.isProgram()) return out << v.text << quint8(8);
@@ -116,8 +125,27 @@ private:
             return out;
         }
         friend QDataStream &operator>>(QDataStream &in, Value &v) {
+            int budget = listLimit;
+            return read(in, v, listDepth, budget);
+        }
+        static QDataStream &read(QDataStream &in, Value &v, int depth, int &budget) {
             quint8 type = 0;
             in >> v.text >> type;
+            if (type == 11 && v.isList()) {
+                quint32 count = 0;
+                in >> count;
+                if (!depth || count > quint32(budget)) {
+                    in.setStatus(QDataStream::ReadCorruptData);
+                    return in;
+                }
+                budget -= int(count);
+                for (quint32 i = 0; i < count && in.status() == QDataStream::Ok; ++i) {
+                    Value item;
+                    read(in, item, depth - 1, budget);
+                    v.items.append(item);
+                }
+                return in;
+            }
             // Tags 8 and 9 distinguish SIGN from legacy negation.
             if (type == 10 && v.isString()) return in;
             if (type == 9 && v.isAlgebraic()) return in;
@@ -201,5 +229,10 @@ private:
     QString waitCommand(bool poll, int &remaining);
     QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);
-    QString apply(const QString &key, const QString &payload, int depth, int &remaining);
+    using Scopes = QList<QMap<QString, Value>>;
+    static const QStringList listCommands;
+    static bool fitsList(const Value &v, int depth, int &budget);
+    QString parseLiteral(const QString &text, Value &value, int depth = 0) const;
+    QString listCommand(const QString &key, Scopes *scopes);
+    QString apply(const QString &key, const QString &payload, int depth, int &remaining, Scopes *scopes = nullptr);
 };

@@ -76,6 +76,44 @@ printf '%s\n' '21 21 1 1 bjResult' >> "$XDG_STATE_HOME/deal.rpn"
 [[ $("$cli" -f "$XDG_STATE_HOME/deal.rpn") == '"Push: two blackjacks"' ]]
 printf '%s\n' '21 21 0 1 bjResult' >> "$XDG_STATE_HOME/deal.rpn"
 [[ $("$cli" -f "$XDG_STATE_HOME/deal.rpn") == '"Dealer blackjack"' ]]
+# HP 48G Advanced User's Reference 3-128, 3-169, 3-234, 3-245, 3-310, 3-395.
+[[ $("$cli" '{7 4 9} 2 get') == 4 ]]
+[[ $("$cli" '{7 4 9} {2} 8 PUT') == '{ 7 8 9 }' ]]
+[[ $("$cli" '{7 {8 9}} size') == 2 ]]
+[[ $("$cli" '{7 4 7} 4 pos') == 2 ]]
+[[ $("$cli" '{7 4 7} 7 POS') == 1 ]]
+[[ $("$cli" '{7 4 7} 9 POS') == 0 ]]
+[[ $("$cli" '7 4 9 3 ->list') == '{ 7 4 9 }' ]]
+[[ $("$cli" '{7 4 9} list-> stack') == $'  4  7\n  3  4\nY 2  9\nX 1  3' ]]
+[[ $("$cli" '0 →LIST LIST→') == 0 ]]
+[[ $("$cli" '0 ->list') == '{ }' ]]
+[[ $("$cli" '{1 2} {3 4} +') == '{ 1 2 3 4 }' ]]
+[[ $("$cli" '1 {2} + "end" +') == '{ 1 2 "end" }' ]]
+[[ $("$cli" '{1 {2}} enter same') == 1 ]]
+[[ $("$cli" '{1 {2}} {2} pos') == 2 ]]
+[[ $("$cli" '"a😀b" SIZE') == 3 ]]
+[[ $("$cli" '"a😀b" "b" POS') == 3 ]]
+[[ $("$cli" '"a😀b" "x" pos') == 0 ]]
+[[ $("$cli" '7 size') == 1 ]]
+[[ $("$cli" '{ 1 "a  } {" {2} } ->str str-> 2 GET') == '"a  } {"' ]]
+[[ $("$cli" '{« → n « n 3 - » »} 1 get 8 swap eval') == 5 ]]
+[[ $("$cli" '{1/3 #1h 2_m} LIST→ →LIST') == '{ 1/3 #1d 2_m }' ]]
+[[ $("$cli" "{0 0} board sto 'board' 2 7 put 'board' 2 get") == 7 ]]
+[[ $("$cli" "<< -> board << 'board' 2 8 PUT 'board' 2 GET >> >> change sto {0 0} change") == 8 ]]
+[[ $("$cli" '<< { 0 0 } 1 9 put >> fill sto fill') == '{ 9 0 }' ]]
+[[ $("$cli" '1 Pos sto Pos rcl') == 1 ]]
+[[ $("$cli" --json '{1 2} board sto board rcl') == *'"rows":["{ 1 2 }"]'*'"variables":{"board":"{ 1 2 }"}'* ]]
+printf '%s\n' '{1 # comment' '  { "a # b" 3 }' '} 2 get 1 get' > "$XDG_STATE_HOME/list.rpn"
+[[ $("$cli" -f "$XDG_STATE_HOME/list.rpn") == '"a # b"' ]]
+for op in get GET put PUT size SIZE pos POS '->list' '→LIST' 'LIST→' 'list->'; do
+    "$cli" help "$op" >/dev/null
+    for name in "$op" "'$op'"; do
+        if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
+    done
+done
+for expr in '1 1 get' '1 2 pos' '2_m size' "'missing' 1 get" "'x+1' 1 get" '{1} 0 2 put'; do
+    if "$cli" "$expr" 2>/dev/null; then exit 1; fi
+done
 # Compare complete output, including the final line ending.
 "$cli" --list-sessions | diff -u <(printf '(unnamed)\n') -
 [[ $("$cli" --list-sessions --json) == '{"default_session":null,"sessions":[null]}' ]]
@@ -412,6 +450,9 @@ EOF
     [[ $session == *'Sum 6'*'Sum unavailable'*'1211  Hit 1  Near 2'*'Signal decoded!'*'Turn 3/8'* ]]
     session=$(play_example "$XDG_STATE_HOME/lock.rpn" 11111111111111111111111111111111)
     [[ $session == *'1111  Hit 2  Near 0'*'Out of turns'*'Code 1122   Turn 8/8'* ]]
+    session=$(printf '{ 3\n4 } 2 ge\t\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'...> '*'X 1  4'* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x

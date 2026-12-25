@@ -1037,6 +1037,142 @@ private slots:
         QCOMPARE(b.rows().size(), 100);
     }
 
+    // HP 48G Advanced User's Reference 3-128, 3-169, 3-234, 3-245,
+    // 3-310 and 3-395. ASCII arrows and Unicode strings are OmaRPN extensions.
+    void listObjects() {
+        Backend b;
+        b.configure("significant", 3);
+        const QString literal = "{ 1.23456789 { 1/3 #15d 2_m } \"a  b\" '2+3' << 2 * >> }";
+        b.press("paste", literal);
+        QCOMPARE(b.error(), QString());
+        QVERIFY(b.rows().last().startsWith("{ 1.23 "));
+        QCOMPARE(b.press("copy").copyText, literal);
+        b.press("stoA");
+        b.recordResult("list");
+        b.press("sto", "board");
+        b.press("rcl", "board");
+        b.press("size");
+        QCOMPARE(b.rows(), QStringList{"5"});
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(restored.results(true).first().value, literal);
+        QCOMPARE(restored.memory(true).first(), literal);
+        restored.press("lastx");
+        restored.press("paste", "{2}");
+        restored.press("GET");
+        restored.press("LIST→");
+        QCOMPARE(restored.rows(true), QStringList({"5", "1/3", "#15d", "2_m", "3"}));
+        restored.press("->list");
+        QCOMPARE(restored.rows(true), QStringList({"5", "{ 1/3 #15d 2_m }"}));
+        restored.press("paste", "1");
+        restored.press("get");
+        restored.press("paste", "3");
+        restored.press("*");
+        QCOMPARE(restored.rows().last(), QString("1"));
+        b.press("clear");
+        b.press("paste", "'board'");
+        b.press("paste", "1");
+        b.press("paste", "\"X\"");
+        const auto before = b.save();
+        b.press("PUT");
+        QVERIFY(b.rows().isEmpty());
+        QVERIFY(b.variables().value("board").toString().startsWith("{ \"X\" "));
+        QCOMPARE(b.memory(true).first(), literal);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("paste", "'board'");
+        b.press("paste", "1");
+        b.press("get");
+        QCOMPARE(b.rows(), QStringList{"\"X\""});
+    }
+
+    void listFailures() {
+        Backend b;
+        auto fail = [&](QString op, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(op, payload);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail("get");
+        for (QString literal : {"{", "}", "{{1}", "{ << 1 }", "{ 1 + }", "{ 1 0/0 }"})
+            fail("paste", literal);
+        fail("program", "bad << } >>");
+        b.press("paste", "{1 2}");
+        fail("put");
+        b.press("paste", "3");
+        fail("get");
+        fail("→LIST");
+        b.press("paste", "9");
+        fail("put");
+        b.press("drop");
+        b.press("drop");
+        for (QString index : {"0", "-1", "1.5", "1_m", "#1d", "{}", "{1 2}"}) {
+            b.press("paste", index);
+            fail("get");
+            b.press("drop");
+        }
+        b.press("paste", "-1");
+        fail("->list");
+        fail("list->");
+        b.press("drop");
+        const auto deep = QString(16, '{') + "1" + QString(16, '}');
+        b.press("paste", deep);
+        QVERIFY(b.error().isEmpty());
+        fail("paste", "{" + deep + "}");
+        b.press("paste", "1");
+        fail("->list");
+        b.press("drop");
+        b.press("clear");
+        b.press("paste", "{1}");
+        for (int i = 0; i < 13; ++i) {
+            b.press("enter");
+            b.press("+");
+        }
+        QVERIFY(b.error().isEmpty());
+        fail("LIST→");
+        b.press("enter");
+        fail("+");
+        b.press("drop");
+        b.press("paste", "1");
+        b.press("paste", deep);
+        fail("put");
+        b.press("clear");
+        b.press("paste", "{7 9}");
+        b.press("paste", "1");
+        b.press("get");
+        QCOMPARE(b.rows(), QStringList{"7"});
+    }
+
+    void listSessions() {
+        auto session = [](QString text, quint8 tag) {
+            QByteArray bytes;
+            QDataStream out(&bytes, QIODevice::WriteOnly);
+            out.setVersion(QDataStream::Qt_6_0);
+            out << quint32(0x52504e34) << quint32(1);
+            if (tag == 11) out << QString("{") << tag << quint32(1);
+            out << text << quint8(tag == 11 ? 1 : tag) << QString() << quint32(6);
+            for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+            out << true << quint8(64) << quint8(10);
+            return bytes;
+        };
+        Backend b;
+        QVERIFY(b.restore(session("<< 0 1 3 for pos pos + next >>", 8)));
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"6"});
+        const auto before = b.saveWithHistory();
+        QVERIFY(!b.restore(session("nan", 11)));
+        QVERIFY(!b.restore(session("<<  2 >>", 8)));
+        QVERIFY(!b.restore(session("{", 1)));
+        QByteArray bad;
+        QDataStream out(&bad, QIODevice::WriteOnly);
+        out << quint32(0x52504e34) << quint32(1) << QString("{") << quint8(11) << quint32(10001);
+        QVERIFY(!b.restore(bad));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void namedPrograms() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");

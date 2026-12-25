@@ -45,10 +45,10 @@
 # Select the highest positive rating. Ties go to the first square.
 # Input ratings are stacked in reverse order, square 1 on top.
 << 0 0 0 -> best chosen forks <<
-    1 9 for pos
+    1 9 for cellNo
         -> rating <<
             if rating 5 == then forks 1 + forks sto end
-            if rating best > then rating best sto pos chosen sto end
+            if rating best > then rating best sto cellNo chosen sto end
         >>
     next
     chosen best forks

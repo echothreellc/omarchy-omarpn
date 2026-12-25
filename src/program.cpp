@@ -5,6 +5,9 @@
 
 const QStringList Backend::controlWords{"if", "iferr", "case", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"same", "==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
+const QStringList Backend::listCommands{
+    "get", "GET", "put", "PUT", "size", "SIZE", "pos", "POS", "→LIST", "->list", "LIST→", "list->"
+};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv neg sign fact convert ubase toq toqpi cllcd disp freeze CLLCD DISP FREEZE input msgbox INPUT MSGBOX key wait KEY WAIT →STR STR→ ->str str-> eval define pi euler tau phi random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
@@ -13,7 +16,7 @@ const QStringList Backend::operations = QString(
     "stoA stoB stoC stoD stoE stoF A B C D E F "
     "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
-).split(' ') + comparisons;
+).split(' ') + comparisons + listCommands;
 
 const QStringList Backend::reports{"stack", "regs", "status", "vars"};
 const QStringList Backend::variableActions{"sto", "rcl", "purg"};
@@ -39,12 +42,27 @@ bool Backend::validString(const QString &text) {
     return text.size() <= 65536 && literal.match(text).hasMatch();
 }
 
-QStringList Backend::tokenize(const QString &line) {
+QStringList Backend::tokenize(const QString &line, bool groupLists) {
     // Keep quoted expressions together, including spaces in a program body.
-    static const QRegularExpression token(R"(\x22(?:[^\x22\\]|\\.)*+\x22(?=\s|$)|'[^']*'(?=\s|$)|\S+)");
+    static const QRegularExpression token(R"(\x22(?:[^\x22\\]|\\.)*+\x22(?=[\s{}]|$)|'[^']*'(?=[\s{}]|$)|[{}]|[^\s{}]+)");
     QStringList words;
     auto matches = token.globalMatch(line);
-    while (matches.hasNext()) words.append(matches.next().captured());
+    // Keep list contents opaque to program control flow and variable lookahead.
+    int depth = 0;
+    QStringList list;
+    while (matches.hasNext()) {
+        const auto word = matches.next().captured();
+        if (groupLists && word == "{") ++depth;
+        if (!depth) words.append(word);
+        else {
+            list.append(word);
+            if (word == "}" && --depth == 0) {
+                words.append(list.join(' '));
+                list.clear();
+            }
+        }
+    }
+    if (depth) words.append(list.join(' '));
     return words;
 }
 
@@ -81,12 +99,14 @@ Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) con
 bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>")) return false;
     const auto words = tokenize(source);
-    if (words.join(' ') != source || words.size() < 3 || words.size() > instructionLimit + 2) return false;
+    if (words.size() < 3 || words.size() > instructionLimit + 2 ||
+        words.last() != ">>" || words.join(' ') != source) return false;
     enum class Block { Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
         if (word.startsWith('"') && !validString(word)) return false;
+        if (word == "}" || (word.startsWith('{') && !word.endsWith('}'))) return false;
         if (word == "->") {
             QSet<QString> names;
             while (++i < words.size() && words[i] != "<<") {
@@ -337,7 +357,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         if (step.action == "eval" && !state.stack.isEmpty() && state.stack.last().isAlgebraic())
             return evaluateAlgebraic(state.stack.takeLast().text, depth + 1, remaining, -1, scopes);
         // Only the outer execute() takes an undo snapshot and emits changed().
-        return apply(step.action, step.payload, depth + 1, remaining);
+        return apply(step.action, step.payload, depth + 1, remaining, &scopes);
     };
     for (int i = 0; i < tokens.size(); ++i) {
         if (--remaining < 0) return tr("Program limit exceeded");

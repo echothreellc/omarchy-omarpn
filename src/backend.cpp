@@ -79,7 +79,10 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
-        if (value.isSymbolic()) rows << value.text;
+        if (value.isList()) {
+            const auto items = numbers(value.items, {}, full);
+            rows << (items.isEmpty() ? "{ }" : "{ " + items.join(' ') + " }");
+        } else if (value.isSymbolic()) rows << value.text;
         else if (full && value.real) rows << value.operand();
         else if (!value.fraction.isEmpty()) rows << value.fraction;
         else rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
@@ -147,9 +150,29 @@ QByteArray Backend::encodeState(const State &state) {
 }
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
+    if (value.isList()) {
+        for (auto &item : value.items)
+            if (!validateValue(item, header, base)) return false;
+        return true;
+    }
     if (value.isString()) return validString(value.text);
     if (value.isAlgebraic()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validAlgebraic(value.text);
-    if (value.isProgram()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validProgram(value.text);
+    if (value.isProgram()) {
+        if (validProgram(value.text)) return true;
+        // Older saved programs (including ttBest) used newly reserved loop counters.
+        auto words = tokenize(value.text);
+        if (words.join(' ') != value.text) return false;
+        for (int i = 1; i < words.size(); ++i) {
+            if (words[i - 1] != "for" || !validName(words[i]) || !listCommands.contains(words[i])) continue;
+            const auto counter = words[i];
+            auto replacement = counter + "Index";
+            while (words.contains(replacement)) replacement += "_";
+            for (auto &word : words)
+                if (word == counter) word = replacement;
+        }
+        value.text = words.join(' ');
+        return validProgram(value.text);
+    }
     value.text = Decimal::parse(value.text).value;
     if (value.text.isEmpty() || !Decimal::validUnit(value.unit)) return false;
     if (!value.fraction.isEmpty()) {
@@ -344,7 +367,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         if (editing()) copied = state.input.trimmed().section(' ', -1);
         else if (!state.stack.isEmpty()) {
             const auto &x = state.stack.last();
-            copied = x.real ? x.operand() + x.suffix() : wordText(x.text, state.base, state.wordSize);
+            copied = x.isList() ? numbers({x}, {}, true).first() : x.real ? x.operand() + x.suffix() : wordText(x.text, state.base, state.wordSize);
         }
     } else {
         // Commit an entry and its operation together, including on undo.
@@ -514,7 +537,177 @@ QString Backend::displayCommand(const QString &key, int depth) {
     return {};
 }
 
-QString Backend::apply(const QString &action, const QString &payload, int depth, int &remaining) {
+// Parse objects without executing their contents or borrowing stack capacity.
+QString Backend::parseLiteral(const QString &source, Value &value, int depth) const {
+    auto text = source;
+    if (text.startsWith('{')) {
+        if (depth >= listDepth || !text.endsWith('}')) return tr("Invalid list");
+        const auto words = tokenize(text.sliced(1, text.size() - 2));
+        if (words.size() > listLimit) return tr("Invalid list");
+        value = Value("{");
+        for (int i = 0; i < words.size(); ++i) {
+            Value item;
+            if (words[i] == "<<" || words[i] == "«") {
+                const int start = i;
+                int nesting = 1;
+                while (++i < words.size()) {
+                    if (words[i] == "<<" || words[i] == "«") ++nesting;
+                    if ((words[i] == ">>" || words[i] == "»") && --nesting == 0) break;
+                }
+                const auto program = programSource(words.mid(start, i - start + 1));
+                if (nesting || !validProgram(program)) return tr("Invalid program");
+                item = Value(program);
+            } else {
+                const auto error = parseLiteral(words[i], item, depth + 1);
+                if (!error.isEmpty()) return error;
+            }
+            value.items.append(item);
+        }
+        int budget = listLimit;
+        if (!fitsList(value, listDepth, budget)) return tr("Invalid list");
+        return {};
+    }
+    if (text == "}") return tr("Invalid list");
+    if (text.startsWith('"')) {
+        if (!validString(text)) return tr("Invalid string");
+        value = Value(text);
+        return {};
+    }
+    if (text.startsWith("'")) {
+        if (!validAlgebraic(text)) return tr("Invalid expression");
+        value = Value(text);
+        return {};
+    }
+    if (text.startsWith("DEC ")) text.remove(0, 4);
+    QString unit;
+    const auto separator = text.indexOf('_');
+    if (separator >= 0) {
+        unit = canonicalUnit(text.mid(separator + 1));
+        text.truncate(separator);
+        if (text.startsWith('#') || unit.isEmpty() || !Decimal::validUnit(unit))
+            return tr("Invalid unit");
+    }
+    if (text.contains('/') || text.contains("π")) {
+        const auto f = Decimal::parseFraction(text);
+        if (f.error != Decimal::Error::None) return mathMessage(f.error);
+        value = Value(f.decimal);
+        value.fraction = f.label;
+    } else {
+        const auto parsed = parseEntry(text, state.base);
+        if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
+        value = Value(parsed.value, !text.startsWith('#'));
+    }
+    value.unit = unit;
+    return {};
+}
+
+// Limit the whole tree, including repeated sublists from ENTER and +.
+bool Backend::fitsList(const Value &v, int depth, int &budget) {
+    if (!depth || v.items.size() > budget) return false;
+    budget -= v.items.size();
+    for (const auto &item : v.items)
+        if (item.isList() && !fitsList(item, depth - 1, budget)) return false;
+    return true;
+}
+
+QString Backend::listCommand(const QString &key, Scopes *scopes) {
+    auto &s = state.stack;
+    const auto op = key.toLower();
+    if (s.isEmpty()) return tr("Need X value");
+    if (key == "→LIST" || key == "->list") {
+        const auto count = s.takeLast();
+        bool ok;
+        const int n = count.text.toInt(&ok);
+        if (!ok || !count.real || !count.unit.isEmpty() || n < 0) return tr("Invalid count");
+        if (n > s.size()) return tr("Not enough arguments");
+        Value list("{");
+        list.items = s.mid(s.size() - n);
+        int budget = listLimit;
+        if (!fitsList(list, listDepth, budget)) return tr("Invalid list");
+        s.resize(s.size() - n);
+        s.append(list);
+        state.lastX = count;
+        state.lastY = {};
+        return {};
+    }
+    if (key == "LIST→" || key == "list->") {
+        const auto list = s.takeLast();
+        if (!list.isList()) return tr("Invalid list");
+        if (s.size() + list.items.size() >= 100) return tr("Stack full");
+        s.append(list.items);
+        s.append(Value(QString::number(list.items.size())));
+        state.lastX = list;
+        state.lastY = {};
+        return {};
+    }
+    if (op == "size") {
+        const auto x = s.takeLast();
+        if (!x.unit.isEmpty() || x.isAlgebraic()) return tr("Invalid list");
+        const auto n = x.isList() ? x.items.size() : x.isString() ? stringContents(x.text).toUcs4().size() : 1;
+        s.append(Value(QString::number(n)));
+        state.lastX = x;
+        state.lastY = {};
+        return {};
+    }
+    if (s.size() < (op == "put" ? 3 : 2)) return tr("Not enough arguments");
+    if (op == "pos") {
+        const auto x = s.takeLast();
+        const auto y = s.takeLast();
+        qsizetype index;
+        if (y.isList()) index = y.items.indexOf(x);
+        else if (y.isString() && x.isString()) {
+            const auto text = stringContents(y.text);
+            index = text.indexOf(stringContents(x.text));
+            if (index >= 0) index = text.left(index).toUcs4().size();
+        } else return tr("Invalid list");
+        s.append(Value(QString::number(index + 1)));
+        state.lastX = x;
+        state.lastY = y;
+        return {};
+    }
+
+    const bool put = op == "put";
+    const auto replacement = put ? s.takeLast() : Value{};
+    auto position = s.takeLast();
+    auto target = s.takeLast();
+    if (position.isList() && position.items.size() == 1) position = position.items.value(0);
+    bool ok;
+    const int index = position.text.toInt(&ok);
+    if (!ok || !position.real || !position.unit.isEmpty() || index < 1) return tr("Invalid list index");
+    Value *list = &target;
+    if (target.isAlgebraic()) {
+        const auto name = variableName(target.text);
+        if (!validName(name)) return tr("Invalid variable name");
+        list = nullptr;
+        if (scopes) {
+            for (auto it = scopes->rbegin(); it != scopes->rend(); ++it) {
+                auto local = it->find(name);
+                if (local != it->end()) {
+                    list = &local.value();
+                    break;
+                }
+            }
+        }
+        if (!list) {
+            auto variable = state.variables.find(name);
+            if (variable == state.variables.end()) return tr("Unknown variable");
+            list = &variable.value();
+        }
+    }
+    if (!list->isList()) return tr("Invalid list");
+    if (index > list->items.size()) return tr("Invalid list index");
+    if (put) {
+        auto updated = *list;
+        updated.items[index - 1] = replacement;
+        int budget = listLimit;
+        if (!fitsList(updated, listDepth, budget)) return tr("Invalid list");
+        if (list == &target) s.append(updated);
+        else *list = updated;
+    } else s.append(list->items.at(index - 1));
+    return {};
+}
+
+QString Backend::apply(const QString &action, const QString &payload, int depth, int &remaining, Scopes *scopes) {
     QString key = action;
     auto &s = state.stack;
     auto &input = state.input;
@@ -613,6 +806,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "key" || key == "KEY") return waitCommand(true, remaining);
     if (key == "wait" || key == "WAIT") return waitCommand(false, remaining);
+    if (listCommands.contains(key)) return listCommand(key, scopes);
     if (key == "input" || key == "INPUT") return promptCommand(true, remaining);
     if (key == "msgbox" || key == "MSGBOX") return promptCommand(false, remaining);
     if (key == "DISP" || key == "CLLCD" || key == "FREEZE") key = key.toLower();
@@ -651,7 +845,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.lastY = {};
         return {};
     }
-    if (key == "eval" && !s.isEmpty() && s.last().isString()) return {};
+    if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList())) return {};
     if (key == "call" || (key == "eval" && !s.isEmpty() && s.last().isSymbolic())) {
         const auto source = key == "call" ? program(payload) : s.takeLast().text;
         if (source.startsWith("'")) return evaluateAlgebraic(source, depth, remaining);
@@ -773,37 +967,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             const int n = QRandomGenerator::global()->bounded(1000000000);
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
-            auto text = payload.trimmed();
-            if (text.startsWith('"')) {
-                if (!validString(text)) return tr("Invalid string");
-                s.append(Value(text));
-                return {};
-            }
-            if (text.startsWith("'")) {
-                if (!validAlgebraic(text)) return tr("Invalid expression");
-                s.append(Value(text));
-                return {};
-            }
-            if (text.startsWith("DEC ")) text.remove(0, 4);
-            QString unit;
-            const auto separator = text.indexOf('_');
-            if (separator >= 0) {
-                unit = canonicalUnit(text.mid(separator + 1));
-                text.truncate(separator);
-                if (text.startsWith('#') || unit.isEmpty() || !Decimal::validUnit(unit))
-                    return tr("Invalid unit");
-            }
-            if (text.contains('/') || text.contains("π")) {
-                const auto f = Decimal::parseFraction(text);
-                if (f.error != Decimal::Error::None) return mathMessage(f.error);
-                s.append(Value(f.decimal));
-                s.last().fraction = f.label;
-            } else {
-                const auto parsed = parseEntry(text, state.base);
-                if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
-                s.append(Value(parsed.value, !text.startsWith('#')));
-            }
-            s.last().unit = unit;
+            Value value;
+            const auto error = parseLiteral(payload.trimmed(), value);
+            if (!error.isEmpty()) return error;
+            s.append(value);
         } else {
             const int depth = key == "over" ? 2 : 1;
             const auto value = s.at(s.size() - depth);
@@ -813,6 +980,19 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (s.isEmpty()) return tr("Need X value");
     // Capture the original operand before conversions. press() rolls back failed operations.
+    if (key == "+" && (s.last().isList() || s.at(s.size() - 2).isList())) {
+        state.lastX = s.takeLast();
+        state.lastY = s.takeLast();
+        Value list("{");
+        for (const auto *v : {&state.lastY, &state.lastX}) {
+            if (v->isList()) list.items.append(v->items);
+            else list.items.append(*v);
+        }
+        int budget = listLimit;
+        if (!fitsList(list, listDepth, budget)) return tr("Invalid list");
+        s.append(list);
+        return {};
+    }
     const bool concatenate = key == "+" && (s.last().isString() || s.at(s.size() - 2).isString());
     if (concatenate || key == "→STR" || key == "->str") {
         auto contents = [&](const Value &v) {
