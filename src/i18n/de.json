@@ -500,5 +500,6 @@
   "Saved": "Gespeichert",
   "Save pending": "Speichern ausstehend",
   "Run copy": "Kopie testen",
-  "Test stack": "Teststapel"
+  "Test stack": "Teststapel",
+  "S Save / D Discard / Enter Cancel": "S Speichern / D Verwerfen / Enter Abbrechen"
 }

@@ -130,9 +130,17 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 5G. Session browser, path validation and safe previews
   - [x] 5H. Session management, Set as default and missing-session recovery
   - [x] 5I. [Session safety and recovery tests](docs/proposals/TERMINAL_PREFERENCES.md#session-failure-tests), integration and documentation
+- [x] **TUI phase 6.** [Program browser and editor](docs/proposals/TUI.md#phase-6-milestones)
+  - [x] 6A. Searchable program and function browser
+  - [x] 6B. Source viewer and Run saved
+  - [x] 6C. Multiline editor, indentation and delimiter matching
+  - [x] 6D. Atomic definition management and undo
+  - [x] 6E. Validation and source diagnostics
+  - [x] 6F. Run copy and test stack
+  - [x] 6G. Recovery, integration and documentation
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
-- [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
+- [ ] **TUI phase 7.** [Program debugging](docs/proposals/TUI.md#phase-7-milestones). Step through a program, inspect the stack and trace execution.
 - [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
 - [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.
 
@@ -178,6 +186,7 @@ Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnosti
 - [ ] R1. Bundle verified mathematical references and examples with stable IDs and keyword search.
 - [ ] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
 - [ ] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
+  - [ ] [Evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
 - [ ] R4. Integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
 - [ ] Evaluate decision-model hints for topic and unit identification independently and alongside retrieval.
 

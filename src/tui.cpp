@@ -94,6 +94,7 @@ int run(Options options, Translator &translator, QString &failure) {
         }
         if (event.key == Key::Redraw) continue;
         if (screen.small()) {
+            if (app.view.source) continue;
             if (event.key == Key::Quit && app.draft.text.empty()) break;
             if (event.key != Key::Cancel) continue;
             app.view.search.reset();

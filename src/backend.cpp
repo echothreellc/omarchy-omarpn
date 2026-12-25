@@ -604,7 +604,10 @@ QString Backend::applyDefinition(const DefinitionEdit &edit) {
         auto value = vars.value(name);
         if (value.isEquation()) {
             const auto declared = value.text.section('(', 0, 0).mid(1).trimmed();
-            if (declared == name) value.text.replace(value.text.indexOf(name), name.size(), target);
+            if (declared == name) {
+                value.text.replace(value.text.indexOf(name), name.size(), target);
+                if (!validAlgebraic(value.text)) return tr("Invalid expression");
+            }
         }
         vars.insert(target, value);
         if (edit.action == Edit::Rename) vars.remove(name);
@@ -650,7 +653,10 @@ Backend::Diagnostic Backend::checkDefinition(const DefinitionEdit &edit) {
                 at = words.size();
                 for (int i = 0; i < words.size(); ++i) {
                     if (words[i] == "<<" || words[i] == "«") ++depth;
-                    if ((words[i] == ">>" || words[i] == "»") && !--depth) { at = i + 1; break; }
+                    if (words[i] == ">>" || words[i] == "»") {
+                        --depth;
+                        if (!depth) { at = i + 1; break; }
+                    }
                 }
             }
             result.range = ranges.value(at, {edit.source.size(), edit.source.size()});

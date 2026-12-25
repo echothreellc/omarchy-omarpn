@@ -12,16 +12,33 @@ void SourceView::load(const QString &key, const QString &source) {
         if (!line.isEmpty()) lines.append(QString(depth * 2, ' ') + line);
         line.clear();
     };
+    // Lists and quoted text stay opaque. CASE owns one END per
+    // successful clause in addition to the END of the whole block.
+    QStringList blocks;
+    bool counter = false;
     for (const auto &word : Backend::tokenize(source)) {
-        if (word == ">>") {
+        const bool branch = word == "then" || word == "else" || word == "repeat" || word == "until";
+        const bool ends = word == ">>" || word == "end" || word == "next" || word == "step";
+        const bool opens = word == "if" || word == "iferr" || word == "while" ||
+                           word == "do" || word == "case" || word == "start" || word == "for";
+        if (counter) {
+            line += " " + word;
             flush();
-            depth = qMax(0, depth - 1);
+            depth = blocks.size();
+            counter = false;
+            continue;
         }
+        counter = word == "for";
+        if (opens || branch || ends) flush();
+        const bool clause = word == "then" && blocks.value(blocks.size() - 1) == "case";
+        if (ends && !blocks.isEmpty()) blocks.removeLast();
+        depth = qMax(0, int(blocks.size()) - int(branch && !clause));
         if (!line.isEmpty()) line += ' ';
         line += word;
-        if (word == "<<") {
+        if (opens || word == "<<" || clause) blocks.append(word);
+        if (branch || ends || word == "<<" || (opens && word != "for")) {
             flush();
-            ++depth;
+            depth = blocks.size();
         }
     }
     flush();
@@ -106,10 +123,10 @@ void Workspace::programActions(Event event, Screen &screen) {
         p.tab = !p.tab;
         p.status = p.tab ? "N  " + QObject::tr("New") : "Tab  " + QObject::tr("Actions") + "    " + view.session;
         if (p.tab && !p.matches.isEmpty())
-            p.status += "   R  " + QObject::tr("Rename") + "   C  " + QObject::tr("Copy") + "   Del  " + QObject::tr("Delete");
+            p.status += "   R  " + QObject::tr("Rename") + "   C  " + QObject::tr("Copy");
         return;
     }
-    const auto c = QChar::fromLatin1(event.character < 128 ? char(event.character) : 0).toLower();
+    const auto c = event.key == Key::Text ? QString::fromWCharArray(&event.character, 1).toLower() : QString();
     const bool create = c == 'n', remove = event.key == Key::Delete;
     if (!create && (p.matches.isEmpty() || (!remove && c != 'c' && c != 'r'))) return;
     const auto item = create ? Choice{} : p.current();
@@ -169,13 +186,20 @@ void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QS
         }
         return;
     }
-    if (key == Key::Escape || key == Key::Quit || key == Key::Cancel) {
-        if (source.dirty() && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return;
-        if (source.original.isEmpty()) selectProgram({});
-        view.source.reset();
+    const bool sessions = key == Key::Panel && event.character == 'S';
+    if (sessions && fresh) {
+        source.status = QObject::tr("Session management unavailable with --fresh");
         return;
     }
-    if (source.editing && key == Key::Actions) {
+    const bool leaving = sessions || key == Key::Escape || key == Key::Quit || key == Key::Cancel;
+    bool save = source.editing && key == Key::Actions;
+    if (leaving && source.dirty()) {
+        QString answer;
+        if (!screen.ask(QObject::tr("S Save / D Discard / Enter Cancel"), answer)) return;
+        save = answer.toLower() == "s";
+        if (!save && answer.toLower() != "d") return;
+    }
+    if (save) {
         if (!source.validate()) return;
         const auto result = commands.editDefinition(source.session, source.change());
         if (!result.error.isEmpty()) { source.status = result.error; return; }
@@ -185,6 +209,16 @@ void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QS
                         fresh ? QObject::tr("(fresh)") : QObject::tr("Saved");
         refresh();
         selectProgram(source.name);
+        if (!result.persisted) {
+            view.panel.status = source.status;
+            return;
+        }
+        if (!leaving) return;
+    }
+    if (leaving) {
+        if (source.original.isEmpty()) selectProgram({});
+        view.source.reset();
+        if (sessions) openPanel("Alt+S");
         return;
     }
     if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown) {

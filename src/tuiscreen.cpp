@@ -675,6 +675,12 @@ static void calculatorPanel(const Panel &panel, int height) {
         put(LINES - 3 - extra + i, 2, printable(details.value(i)), width,
             i ? A_NORMAL : COLOR_PAIR(panel.invalid ? 4 : 2) | A_BOLD);
     QStringList hints{QObject::tr("Esc  Back")};
+    if (panel.id == "Alt+P" && panel.tab) {
+        QStringList actions{"Tab  " + QObject::tr("Back")};
+        if (!panel.matches.isEmpty()) actions << "Del  " + QObject::tr("Delete");
+        drawHints(actions);
+        return;
+    }
     if (!panel.matches.isEmpty() && !panel.invalid && !panel.current().action.isEmpty() &&
         panel.current().action != "info")
         hints.prepend(QObject::tr("Enter  Select"));
@@ -831,7 +837,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     erase();
     if (small()) {
         curs_set(0);
-        resizeNotice(printable(draft.text.empty() ?
+        resizeNotice(printable(view.source ? QString() : draft.text.empty() ?
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
         return finish();
     }

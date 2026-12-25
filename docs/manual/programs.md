@@ -75,6 +75,49 @@ Each definition can contain
 up to 10,000 tokens. Program bodies exclude reports,
 interactive commands, `undo` and `redo`.
 
+## Editing definitions in the TUI
+
+Press **Alt+P** or choose **Programs** in Ctrl+O. Search by name or
+function signature. The browser lists only definitions in the current
+session. An equation stored under a second name shows the stored name
+alongside the original signature.
+
+| Where | Key | Action |
+| --- | --- | --- |
+| Browser | Enter | Read the selected source. Use arrows or Page Up and Page Down to scroll. |
+| Browser | Tab, then N | Choose a new name and enter a complete program or function. |
+| Browser | Tab, then C or R | Copy or rename the selected definition. Existing references stay unchanged. |
+| Browser | Tab, then Delete | Confirm removal. |
+| Viewer | R | Run the stored name on the live stack, just as at the prompt. |
+| Viewer | E | Edit the definition in its own buffer. |
+| Viewer or editor | Ctrl+R | Run a copy. Scroll the test stack and press Esc to return. |
+| Editor | Enter or Tab | Start an indented line or insert two spaces. |
+| Editor | Ctrl+_ | Undo a text edit. |
+| Editor | Ctrl+O | Validate and save. The original survives a validation error. |
+| Editor | Esc or Alt+S | Return to browsing or open Sessions. For a modified draft choose S to save, D to discard or Enter to cancel. |
+
+For example, enter `3` at the prompt. Open Alt+P, press Tab then N and
+name the program `cube`. Enter `<< 3 ^ >>` in the editor. Ctrl+R shows 27
+on the test stack. Return with Esc. The live stack still holds 3. Save
+with Ctrl+O, then use Esc and Enter to view the saved definition. Press R
+to replace the live 3 with 27. Use `undo` at the prompt to reverse the run.
+
+Use the full quoted declaration for an algebraic function, such as
+`'diff(a,b)=a-b'` for `diff`. Omit `sto` and `define` in the editor. Use
+Rename to change the declared name. Renaming an alias changes only the
+storage name. A new name cannot overwrite a stored value.
+
+Test runs use the current stack, memory, modes and definitions. They can
+prompt for input. Closing the test stack discards the copy. Neither the
+test nor its replies enter the live histories. Each change to a stored
+definition takes one calculator undo step. Source indentation is rebuilt
+on reopening. Unsaved drafts exist only while the editor is open.
+
+With `--fresh`, saving updates the in-memory calculator for this launch.
+**Save pending** means the live definition changed but persistence failed.
+Retry with Ctrl+O or use [exit recovery](sessions.md#recovering-unsaved-work)
+to save the workspace under another name.
+
 ## Local variables and parameters
 
 Use `→` or `->` followed by parameter names and a delimited body. For example:

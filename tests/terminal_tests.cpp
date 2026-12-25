@@ -225,6 +225,20 @@ int main(int argc, char **argv) try {
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     using D = Backend::DefinitionEdit;
     {
+        Backend functions;
+        const QString equation = "'diff(a,b)=a-b'";
+        CHECK(Terminal::evaluate(functions, equation + " define diff rcl alias sto 8 taken sto").ok());
+        const auto snapshot = functions.saveWithHistory();
+        CHECK(!functions.editDefinition({D::Rename, "diff", equation, QString(65536, 'z'), {}}).isEmpty());
+        CHECK(!functions.editDefinition({D::Duplicate, "diff", equation, "taken", {}}).isEmpty());
+        CHECK(functions.saveWithHistory() == snapshot);
+        CHECK(functions.editDefinition({D::Rename, "alias", equation, "other", {}}).isEmpty());
+        CHECK(functions.program("other") == equation);
+        CHECK(functions.editDefinition({D::Replace, "other", equation, "other", "'diff(a,b)=b-a'"}).isEmpty());
+        CHECK(Terminal::evaluate(functions, "9 4 other").ok());
+        CHECK(functions.rows() == QStringList{"-5"});
+    }
+    {
         Backend live;
         CHECK(Terminal::evaluate(live, "<< 3 ^ >> cube sto << cube 2 * >> twiceCube sto 3").ok());
         const auto before = live.saveWithHistory();
@@ -289,6 +303,15 @@ int main(int argc, char **argv) try {
     history.close();
     CHECK(history.remove());
     CHECK(!workspace.sessions.persist() && !history.exists());
+    D pending{D::Create, {}, {}, "pending", "<< 1 + >>"};
+    const auto depth = engine.undoDepth();
+    CHECK(!workspace.editDefinition("stale", pending).error.isEmpty());
+    auto result = workspace.editDefinition("work", pending);
+    CHECK(result.error.isEmpty() && !result.persisted);
+    CHECK(engine.program("pending") == pending.source && engine.undoDepth() == depth + 1);
+    pending.action = D::Replace;
+    pending.expected = pending.source;
+    CHECK(!workspace.editDefinition("work", pending).persisted && engine.undoDepth() == depth + 1);
     CHECK(QFile::rename(base + "work/session", base + "backup"));
     CHECK(QFile::link(base + "original", base + "work/session"));
     workspace.submit("2718");
@@ -305,6 +328,7 @@ int main(int argc, char **argv) try {
     Terminal::Workspace recovery(rescued, config, out, out, false);
     CHECK(recovery.sessions.open("rescue"));
     CHECK(rescued.rows(true) == engine.rows(true));
+    CHECK(rescued.program("pending") == pending.source);
     CHECK(recovery.sessions.history().lines == workspace.sessions.history().lines);
     for (const QString response : {"", "-", "--fresh", "unused"}) {
         Backend initial;

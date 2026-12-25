@@ -500,5 +500,6 @@
   "Saved": "Guardado",
   "Save pending": "Guardado pendiente",
   "Run copy": "Probar copia",
-  "Test stack": "Pila de prueba"
+  "Test stack": "Pila de prueba",
+  "S Save / D Discard / Enter Cancel": "S Guardar / D Descartar / Enter Cancelar"
 }

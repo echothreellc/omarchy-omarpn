@@ -308,8 +308,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.resize(42, 12)
         t.expect(b"123")
         t.send(b"\033")
-        t.expect(b"Discard draft")
-        t.send(b"y\r\033")
+        t.expect(b"D Discard")
+        t.send(b"d\r\033")
         time.sleep(.08)
         t.send(b"4 twice\r")
         t.expect(b"X 1")
@@ -362,13 +362,68 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.resize(110, 26)
         t.expect(b"Test stack")
         t.send(b"\r\033")
-        t.expect(b"Discard draft")
-        t.send(b"y\r\033")
+        t.expect(b"D Discard")
+        t.send(b"d\r\033")
         time.sleep(.08)
         t.send(b"2 +\r")
         t.expect(b"X 1")
         t.expect(b"5")
         t.send(b"\x04")
+    # Imported text stays in the source buffer until explicitly saved.
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033p\tn")
+        t.expect(b"New name")
+        t.send(b"sample\r\033[200~<<\n  if 1 then \"a  b\" else 0 end\n>>\033[201~\x0c")
+        t.expect(b"a  b")
+        t.send(b"x\x1f\x0f")
+        t.expect(b"(fresh)")
+        t.send(b"\033")
+        t.expect(b"Programs")
+        t.send(b"\r\x0c")
+        t.expect(b"a  b")
+        t.expect(b"Run saved")
+        t.send(b"r")
+        t.expect(b"a  b")
+        t.send(b"\x04")
+
+    # Phase 6G. Save on switch, cancel an edit, and reopen from libedit.
+    with launch("--session", "author", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"9 4\r\033p\tn")
+        t.expect(b"New name")
+        t.send(b"diff\r'diff(a,b)=a-b'\033s")
+        t.expect(b"D Discard")
+        t.send(b"\r\x0c")
+        t.expect(b"diff")
+        t.send(b"\033s")
+        t.expect(b"D Discard")
+        t.send(b"s\r")
+        t.expect(b"Sessions")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"\x04")
+    author = state / "sessions/author"
+    assert (author / "history").read_bytes() == b"9 4\n"
+    before = (author / "session").read_bytes()
+    with launch("--session", "author", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033pdiff\r\x12")
+        t.expect(b"Test stack")
+        t.expect(b"X 1  5")
+        t.send(b"\r\033")
+        t.expect(b"Programs")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"\x04")
+    assert before == (author / "session").read_bytes()
+    assert (author / "history").read_bytes() == b"9 4\n"
+    result = subprocess.run(["script", "-qec", '"$OMARPN_CLI" --session author --no-config --no-color',
+                             "/dev/null"], env=dict(os.environ, OMARPN_CLI=str(Path(binary).with_name("omarpn-cli")),
+                                                    TERM="xterm"),
+                            input=b"diff\n/quit\n", capture_output=True, timeout=5, check=True)
+    assert b"X 1  5" in result.stdout
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

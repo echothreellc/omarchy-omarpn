@@ -500,5 +500,6 @@
   "Saved": "Enregistré",
   "Save pending": "Enregistrement en attente",
   "Run copy": "Exécuter la copie",
-  "Test stack": "Pile de test"
+  "Test stack": "Pile de test",
+  "S Save / D Discard / Enter Cancel": "S Enregistrer / D Abandonner / Entrée Annuler"
 }

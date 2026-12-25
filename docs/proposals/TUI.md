@@ -1,7 +1,7 @@
 # Full-screen terminal calculator
 
-**Phases 1–5 complete.** Next up is the [program browser and editor](#phase-6-milestones),
-with a [shared design for debugging](#shared-architecture-for-phases-6-and-7).
+**Phases 1–6 complete.** See the [program editor guide](../manual/programs.md#editing-definitions-in-the-tui)
+and [Phase 7 debugger milestones](#phase-7-milestones).
 [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
 The [terminal preview](../../README.md#full-screen-terminal-preview)
@@ -719,8 +719,9 @@ receives the next key. Also test a cancelled text prompt and a timed redraw.
 ### Program editor and debugger
 
 Alt+P shows named RPN programs and algebraic functions in the active session.
-Start with read-only browsing and running. Add an editor with line numbers,
-matching delimiters, indentation and localized validation errors.
+Enter opens the viewer, E edits, Ctrl+O saves and Ctrl+R tests on a copy.
+R in the viewer runs the saved name on the live stack. The sketch below
+includes the planned Phase 7 locals and stepping controls.
 
 ```text
   PROGRAMS    hypotenuse    modified                 TEST STACK
@@ -884,13 +885,13 @@ and regressions with each visible change.
 | 6F | Isolated Run copy and test stack | Run unsaved code, nested calls and interactive input. Compare live state, pending history and session files before and after success, failure and cancellation. |
 | 6G | Recovery, integration and documentation | Exercise dirty exits, failed saves, session switching, restart in both clients, translations and terminal restoration. |
 
-**First implementation slice.** In 6A add the definition query to
-`backend.h` and `program.cpp`, then test it in `tests/omarpn_tests.cpp`.
-Test the terminal inventory adapter in `tests/terminal_tests.cpp` and reuse
-`Panel::filterChoices()` for search ranking.
-Wire Alt+P through `tuimenu.cpp`, the screen input decoder and
-`tuipanel.cpp`. Add Ctrl+O and F1 discovery, empty-state and selection
-tests in `tests/tui.py`. Leave the execution loop unchanged in 6A.
+**Implementation.** [Definition discovery](../../src/algebra.cpp) uses the
+algebra parser for signatures. [Validation and edits](../../src/backend.cpp)
+use the existing transaction boundary. [Run copy](../../src/terminal.cpp)
+creates a temporary calculator. [The TUI source view](../../src/tuisource.cpp)
+owns the editor and routes interaction through the existing terminal event
+queue. Phase 7 still needs instruction ordinals, immutable source revisions
+and execution events. Phase 6 only computes source ranges for validation.
 
 #### Phase 7 milestones
 

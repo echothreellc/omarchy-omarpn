@@ -199,7 +199,8 @@ E edits a separate draft. Enter inserts an indented line and Tab adds two spaces
 Ctrl+O saves the definition in one undo step. Invalid drafts stay open
 with the error location selected. In the browser, press Tab
 then N to create, C to copy, R to rename or Delete to remove. Renaming
-leaves existing references unchanged. New definitions take the form
+leaves existing references unchanged. Esc and Alt+S offer to save, discard
+or keep editing a modified draft. New definitions take the form
 `<< 3 ^ >>` or `'cube(x)=x^3'` for the name `cube`.
 
 **Alt+S** browses saved sessions. Enter switches to the selected session.
