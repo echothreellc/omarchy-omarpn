@@ -60,8 +60,13 @@ unsigned char completeWord(EditLine *el, int) {
         while (!match.startsWith(common)) common.chop(1);
     if (matches.size() == 1) {
         if (!files) common += ' ';
-    } else editor().pendingCompletion = left.left(start) + common;
-    if (common.size() > length) {
+    } else editor().pendingCompletion = common.startsWith(left.mid(start)) ? left.left(start) + common : left;
+    if (left.trimmed().startsWith("/config ") && matches.size() == 1 && length > 0) {
+        el_deletestr(el, int(left.mid(start).toUcs4().size()));
+        el_insertstr(el, common.toUtf8().constData());
+        return CC_REFRESH;
+    }
+    if (common.size() > length && common.startsWith(left.mid(start))) {
         el_insertstr(el, common.mid(length).toUtf8().constData());
         return CC_REFRESH;
     }

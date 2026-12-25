@@ -77,7 +77,12 @@ directory path and insert the filename with its original spelling.
 Type to filter. Enter accepts a suggestion for review. If you've typed
 an exact match, Enter runs it directly.
 
-Both terminal clients accept `/help`, `/history`, `/results`, `/full`, `/run`,
+Use `/config list` to inspect terminal preferences. Try `/config set precision 16`,
+`/config get precision`, or `/config unset precision`. Tab completes keys and
+values. The TUI also opens suggestions after 500 ms. See
+[configuration commands](docs/manual/sessions.md#configuration-commands).
+
+Both terminal clients accept `/config`, `/help`, `/history`, `/results`, `/full`, `/run`,
 `/session` and `/quit`. See [slash commands](docs/manual/cli.md#slash-commands)
 for examples.
 

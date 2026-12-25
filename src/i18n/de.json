@@ -471,5 +471,6 @@
   "New sessions": "Neue Sitzungen",
   "Next launch": "Nächster Start",
   "Built-in": "Vorgabe",
-  "Lower limits can discard older entries on save.": "Kleinere Grenzen können beim Speichern ältere Einträge entfernen."
+  "Lower limits can discard older entries on save.": "Kleinere Grenzen können beim Speichern ältere Einträge entfernen.",
+  "Manage terminal preferences.": "Terminaleinstellungen verwalten."
 }

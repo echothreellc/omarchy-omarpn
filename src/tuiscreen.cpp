@@ -1,5 +1,6 @@
 #include "tuiscreen.h"
 #include "terminalinput.h"
+#include "terminal.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QObject>
@@ -739,6 +740,7 @@ static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
 
 static QString commandLabel(const QString &command) {
     if (command == "/") return QObject::tr("Division");
+    if (command == "/config") return QObject::tr("Manage terminal preferences.");
     if (command == "/full") return QObject::tr("Show stored precision");
     if (command == "/help") return QObject::tr("Browse help");
     if (command == "/history") return QObject::tr("Command history");
@@ -833,7 +835,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     const int height = view.search || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
     const int top = LINES - height - 1 - int(boxed);
-    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette ? 8 : 5));
+    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette ? 9 : 5));
     const int extra = view.search ? qMin(3, LINES - 10) : 0;
     const int last = top - 2 - (view.search ? extra + int(boxed) : choices) - int(LINES >= 24);
     curs_set(1);
@@ -874,7 +876,8 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
     drawHints(footer);
     if (boxed) {
-        const auto title = view.palette == View::Sessions ? QObject::tr("Sessions")
+        const auto title = view.palette >= View::ConfigCommands ? QObject::tr("Settings")
+                         : view.palette == View::Sessions ? QObject::tr("Sessions")
                          : view.palette == View::SessionCommands ? QObject::tr("Session commands")
                          : view.palette == View::FullTargets ? QObject::tr("Full precision")
                          : view.palette == View::HelpTopics ? QObject::tr("Help topics")
@@ -894,11 +897,12 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             const auto &candidate = view.candidates[first + i];
             const auto name = printable(candidate);
             const bool help = view.palette == View::HelpTopics;
-            const bool describe = help || view.palette == View::Commands;
+            const bool setting = view.palette == View::ConfigKeys || view.palette == View::ConfigSet;
+            const bool describe = setting || help || view.palette == View::Commands;
             const int column = qMax(15, 6 + cells(name));
             put(row, 4, name, width - 4, style);
             if (describe && column < width - 1) {
-                const auto summary = help ? topicSummary(engine, candidate) : commandLabel(candidate);
+                const auto summary = setting ? Terminal::Config::registry().value(candidate).range : help ? topicSummary(engine, candidate) : commandLabel(candidate);
                 put(row, column, printable(summary), width - column - 1, selected ? style : A_DIM);
             }
         }

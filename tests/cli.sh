@@ -851,6 +851,10 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    prefs=$(printf '/con\tset CiSi\t16\n/config get precision\n/config set precision 21\n/config reset\nn\n/quit\n' |
+        XDG_CONFIG_HOME="$XDG_STATE_HOME/prefs" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
+    [[ $prefs == *'precision = 16'*'Invalid setting'*'Reset all preferences?'* ]]
+    [[ $(cat "$XDG_STATE_HOME/prefs/omarpn-cli/config") == 'precision = 16' ]]
     [[ $("$cli" "7 'quit' sto << quit rcl >> check sto check") == 7 ]]
     [[ $("$cli" '<< 42 >> quit sto quit') == 42 ]]
     if "$cli" '<< /quit >>' 2>/dev/null; then exit 1; fi

@@ -55,6 +55,22 @@ Use `--no-config` to skip this file. Combine it with `--fresh` for an empty
 calculator with built-in defaults. Batch expressions, pipes, `--file`,
 `--json`, `--keys` and the desktop app ignore this file.
 
+## Configuration commands
+
+In the interactive CLI or TUI, `/config` summarizes overrides and
+`/config list` shows every key. Use `/config get NAME`, `/config set NAME VALUE`
+and `/config unset NAME` for individual preferences. `/config reset` asks
+before clearing overrides. `/config reload` rereads the file without running
+startup, `/config path` shows its location and `/config help` lists valid values.
+Keep prompts on one line without a # character. `--no-config` disables file
+access through these commands.
+
+Display settings apply immediately. In addition to `precision`, choose
+`notation` (auto, fixed, scientific, engineering), `places` (0–15),
+`separator` (auto, comma, point) and `group` (off, on). These settings leave
+stored precision unchanged. Angle, base and word size initialize new
+sessions. Other settings take effect on the next launch.
+
 ## Configurable prompt
 
 Add a `prompt` line to `~/.config/omarpn-cli/config` to choose what appears

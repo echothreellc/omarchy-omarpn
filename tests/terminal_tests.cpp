@@ -91,6 +91,8 @@ int main(int argc, char **argv) {
         out.seek(0);
     }
     Backend engine;
+    CHECK(Terminal::completeInteractive(engine, "/config set CiSi", false, false).candidates == QStringList{"precision"});
+    CHECK(Terminal::completeInteractive(engine, "/config set angle ra", false, false).candidates == QStringList({"rad", "grad"}));
     Terminal::Workspace workspace(engine, config, out, out, false);
     QList<QByteArray> appended;
     workspace.sessions.onAppend = [&](const QByteArray &line) { appended.append(line); };

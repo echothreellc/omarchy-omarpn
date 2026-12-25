@@ -1,12 +1,12 @@
 #include "terminalinput.h"
-#include "clisessions.h"
+#include "terminal.h"
 #include "decimal.h"
 #include <QDir>
 #include <QRegularExpression>
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/full", "/help", "/history", "/quit", "/results", "/run", "/session"};
+    static const QStringList commands{"/config", "/full", "/help", "/history", "/quit", "/results", "/run", "/session"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }
@@ -50,6 +50,24 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
     }
     const auto start = left.lastIndexOf(' ') + 1;
     const auto before = left.left(start).simplified();
+    if (!continuing && before.section(' ', 0, 0) == "/config") {
+        const auto prefix = left.mid(start);
+        QStringList words, exact, starts, parts;
+        if (before == "/config") words = {"get", "set", "unset", "list", "reset", "reload", "path", "help"};
+        else if (before == "/config get" || before == "/config set" || before == "/config unset")
+            words = Config::registry().keys();
+        else if (before.startsWith("/config set ") && before.count(' ') == 2) {
+            const auto key = before.section(' ', 2);
+            words = key == "default_session" && !freshSession ? CliSessions::names() : Config::registry().value(key).values();
+        }
+        for (const auto &word : words) {
+            if (word == prefix) exact.prepend(word);
+            else if (!word.compare(prefix, Qt::CaseInsensitive)) exact.append(word);
+            else if (word.startsWith(prefix, Qt::CaseInsensitive)) starts.append(word);
+            else if (word.contains(prefix, Qt::CaseInsensitive)) parts.append(word);
+        }
+        return {start, prefix.size(), exact + starts + parts};
+    }
     if (before.section(' ', 0, 0) == "/session") {
         const auto prefix = left.mid(start);
         QStringList matches;

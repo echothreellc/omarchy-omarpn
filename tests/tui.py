@@ -105,6 +105,14 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"\033[?1049l")
     assert not state.exists()
 
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/config set CiSi")
+        t.expect(b"precision")
+        t.send(b"\t16\r")
+        t.expect(b"--no-config")
+        t.send(b"\x04")
+
     # Phase 4B
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")

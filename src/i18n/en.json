@@ -471,5 +471,6 @@
   "New sessions": "New sessions",
   "Next launch": "Next launch",
   "Built-in": "Built-in",
-  "Lower limits can discard older entries on save.": "Lower limits can discard older entries on save."
+  "Lower limits can discard older entries on save.": "Lower limits can discard older entries on save.",
+  "Manage terminal preferences.": "Manage terminal preferences."
 }

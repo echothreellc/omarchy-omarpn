@@ -244,6 +244,14 @@ static View::Palette argumentPalette(const QString &line, bool fresh) {
     if (space < 0) return View::NoPalette;
     const auto before = line.left(space).simplified();
     const auto command = before.section(' ', 0, 0);
+    if (before == "/config") return View::ConfigCommands;
+    if (before == "/config get" || before == "/config unset") return View::ConfigKeys;
+    if (before == "/config set") return View::ConfigSet;
+    if (before.startsWith("/config set ") && before.count(' ') == 2) {
+        const auto name = before.section(' ', 2);
+        if (!Terminal::Config::registry().value(name).values().isEmpty() || (!fresh && name == "default_session"))
+            return View::ConfigValues;
+    }
     if (command == "/help") return View::HelpTopics;
     if (command == "/run") return View::Files;
     if (before == "/full" && (space + 1 == line.size() || !line.at(space + 1).isDigit()))
@@ -335,8 +343,10 @@ void Workspace::complete() {
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
     const bool takesArgument = (view.palette == View::Commands &&
-        (word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
+        (word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
          word == L"/results" || word == L"/history")) ||
+        view.palette == View::ConfigSet ||
+        (view.palette == View::ConfigCommands && (word == L"set" || word == L"get" || word == L"unset")) ||
         (view.palette == View::SessionCommands && word != L"list" && word != L"-" && word != L"help");
     if ((takesArgument || !view.palette) && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))
         word += L' ';

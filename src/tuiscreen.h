@@ -38,7 +38,7 @@ struct View {
     Menu menu;
     Panel panel;
     QStringList candidates;
-    enum Palette { NoPalette, Commands, Files, SessionCommands, Sessions, FullTargets, HelpTopics };
+    enum Palette { NoPalette, Commands, Files, SessionCommands, Sessions, FullTargets, HelpTopics, ConfigCommands, ConfigKeys, ConfigSet, ConfigValues };
     Palette palette = NoPalette;
     bool submitPalette = false;
     int candidate = 0;
