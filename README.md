@@ -448,6 +448,10 @@ interchangeable with `<<`, `>>` and `->`, including in scripts. Keep each
 definition on one line with spaces around these symbols. The calculator
 stores the ASCII form, which is what `rcl`, `vars` and `help cube` display.
 
+Control words are lowercase and case-sensitive, just like `eval` and `sto`.
+In older scripts, change uppercase control words to lowercase. Keep the
+original case of variable names and unit symbols.
+
 From a shell, quote the whole expression to protect the delimiters from redirection:
 
 ```sh
@@ -520,19 +524,19 @@ the input and binds the result to `area` for the inner block.
 
 #### Conditionals
 
-Use uppercase `IF … THEN … ELSE … END` inside a named program. For example,
+Use lowercase `if … then … else … end` inside a named program. For example,
 this program returns the larger of two inputs:
 
 ```text
-omarpn> << -> a b << IF a b > THEN a ELSE b END >> >> larger sto
+omarpn> << -> a b << if a b > then a else b end >> >> larger sto
 omarpn> 9 3 larger
 X 1  9
 ```
 
-`THEN` removes the test value from the stack. Any nonzero unitless real
-number selects the first branch. Zero selects the optional `ELSE` branch.
-Only the selected branch runs. If you omit `ELSE`, a false test skips to
-`END`. For example, `<< IF enter 0 < THEN sign END >> positive sto` makes
+`then` removes the test value from the stack. Any nonzero unitless real
+number selects the first branch. Zero selects the optional `else` branch.
+Only the selected branch runs. If you omit `else`, a false test skips to
+`end`. For example, `<< if enter 0 < then sign end >> positive sto` makes
 a negative input positive and leaves other inputs unchanged.
 
 Comparisons work both at the prompt and in programs. They compare y to x
@@ -551,76 +555,76 @@ first and use `b2r` for binary words. Comparisons use stored values, including
 exact rational fractions. In the shell, quote the whole expression to protect
 `<` and `>` from redirection.
 
-The names `IF`, `THEN`, `ELSE` and `END` are reserved. Conditional blocks
+The names `if`, `then`, `else` and `end` are reserved. Conditional blocks
 can nest inside each other and local blocks. Close each block before
 leaving the surrounding scope. The calculator rejects mismatched keywords
 when storing the definition. An error in a selected branch rolls back the call.
 
 #### Loops
 
-Use `start finish START … NEXT` to repeat a calculation without naming a
+Use `first last start … next` to repeat a calculation without naming a
 counter. This program doubles 1 three times.
 
 ```text
-omarpn> << 1 1 3 START 2 * NEXT >> tripleDouble sto
+omarpn> << 1 1 3 start 2 * next >> tripleDouble sto
 omarpn> tripleDouble
 X 1  8
 ```
 
-`START` takes the two bounds from the stack. After each pass, `NEXT` adds 1
+`start` takes the two bounds from the stack. After each pass, `next` adds 1
 to the internal counter and repeats if it is still at or below the finish
 value. The body runs once even when the start exceeds the finish.
 
-Use `start finish FOR name … NEXT` to count upward in a named program.
+Use `first last for name … next` to count upward in a named program.
 This example sums 1 through 5:
 
 ```text
-omarpn> << 0 1 5 FOR i i + NEXT >> total sto
+omarpn> << 0 1 5 for i i + next >> total sto
 omarpn> total
 X 1  15
 ```
 
-The first 0 is the running sum. `FOR` consumes the two bounds and binds
+The first 0 is the running sum. `for` consumes the two bounds and binds
 the start value to a local counter. The first `i` names the counter and
-the second pushes its value for addition. `NEXT` increases the counter
+the second pushes its value for addition. `next` increases the counter
 by 1 and repeats while the new value is at most the finish value.
 As on the HP 48, the body runs **at least once**, even if the start is
 greater than the finish. Bounds can be fractional, unitless real numbers.
 The counter goes out of scope when the loop ends.
 
-Use `start finish FOR name … increment STEP` to choose the increment.
+Use `first last for name … increment step` to choose the increment.
 For example, sum the odd numbers from 5 down to 1.
 
 ```text
-omarpn> << 0 5 1 FOR i i + -2 STEP >> odds sto
+omarpn> << 0 5 1 for i i + -2 step >> odds sto
 omarpn> odds
 X 1  9
 ```
 
-`STEP` pops a nonzero, unitless real increment after each pass. Positive
+`step` pops a nonzero, unitless real increment after each pass. Positive
 increments count up and negative increments count down. The loop includes
 the finish value if the counter lands on it. The body always runs once.
 You can use fractions or compute the increment each time. For example,
-`1 8 FOR i i i STEP` leaves 1, 2, 4 and 8 on the stack.
+`1 8 for i i i step` leaves 1, 2, 4 and 8 on the stack.
 
-Use `WHILE … REPEAT … END` when the test should run before every iteration:
+Use `while … repeat … end` when the test should run before every iteration:
 
 ```text
-omarpn> << WHILE enter 0 > REPEAT 1 - END >> down sto
+omarpn> << while enter 0 > repeat 1 - end >> down sto
 omarpn> 3 down
 X 1  0
 ```
 
 Here `enter` duplicates x so the comparison leaves the original number
-available. `REPEAT` removes the test value. Zero skips the body and exits.
-Any other unitless real value runs the body, then `END` returns to the test.
+available. `repeat` removes the test value. Zero skips the body and exits.
+Any other unitless real value runs the body, then `end` returns to the test.
 
 Loops can nest and use local variables and conditionals. Iterations and
 nested calls share the 10,000-instruction limit. If the limit is reached,
 a counter cannot advance at stored precision, or an operation fails,
-the calculator restores the state from before the call. Use `help START`, `help FOR`, `help STEP`
-or `help WHILE` at the prompt. The uppercase names `START`, `FOR`, `NEXT`, `STEP`, `WHILE`
-and `REPEAT` are reserved.
+the calculator restores the state from before the call. Use `help start`, `help for`, `help step`
+or `help while` at the prompt. The lowercase names `start`, `for`, `next`, `step`, `while`
+and `repeat` are reserved.
 
 ## Omarchy bar widget
 

@@ -193,11 +193,11 @@
   "Program limit exceeded": "Programmlimit überschritten",
   "Not enough arguments": "Zu wenige Argumente",
   "Cannot purge a local variable": "Lokale Variable kann nicht gelöscht werden",
-  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN entfernt x. Bei einem Wert ungleich null wird der erste Zweig ausgeführt, bei null der optionale ELSE-Zweig.",
+  "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then entfernt x. Bei einem Wert ungleich null wird der erste Zweig ausgeführt, bei null der optionale else-Zweig.",
   "Loop increment cannot be zero": "Die Schrittweite darf nicht null sein",
-  "STEP takes a nonzero increment from the stack each time. A negative increment counts down.": "STEP nimmt bei jedem Durchlauf eine Schrittweite ungleich null vom Stapel. Negative Werte zählen abwärts.",
+  "step takes a nonzero increment from the stack each time. A negative increment counts down.": "step nimmt bei jedem Durchlauf eine Schrittweite ungleich null vom Stapel. Negative Werte zählen abwärts.",
   "Run at least once, counting up by 1 without binding a local variable.": "Mindestens einmal ausführen und ohne lokale Variable in Einerschritten hochzählen.",
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Einmal ausführen, dann den lokalen Zähler um 1 erhöhen und wiederholen, solange er den Endwert nicht überschreitet.",
-  "REPEAT removes the test value. Run the body and test again while the value is nonzero.": "REPEAT entfernt den Testwert. Solange er ungleich null ist, den Schleifenrumpf ausführen und erneut testen.",
+  "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat entfernt den Testwert. Solange er ungleich null ist, den Schleifenrumpf ausführen und erneut testen.",
   "Execute the program on top of the stack or convert a fraction to decimal.": "Das Programm oben auf dem Stapel ausführen oder einen Bruch in eine Dezimalzahl umwandeln."
 }

@@ -13,7 +13,7 @@ done
 if "$cli" --session work 10 </dev/null 2>/dev/null; then exit 1; fi
 if "$cli" --session work </dev/null 2>/dev/null; then exit 1; fi
 [[ ! -e $XDG_STATE_HOME/omarpn-cli/sessions ]]
-[[ $("$cli" help) == *'help [command]'* ]]
+[[ $("$cli" help) == *'start … next'*'help [command]'* ]]
 [[ $("$cli" help sqrt) == *'49 sqrt → 7'* ]]
 [[ $("$cli" --help root) == *'y x root'*'27 3 root → 3'* ]]
 [[ $("$cli" -h pick) == *'3 pick → 10 20 30 10'* ]]
@@ -28,12 +28,12 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" '10 4 / lastarg -') == 6 ]]
 [[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
 [[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
-for name in FOR START NEXT STEP WHILE REPEAT IF THEN ELSE END result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in for start next step while repeat if then else end result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
-[[ $("$cli" '<< -> a b << IF a b > THEN a ELSE b END >> >> larger sto 9 3 larger') == 9 ]]
-[[ $("$cli" '<< IF 0 THEN 1 0 / ELSE 4 END >> choose sto choose') == 4 ]]
+[[ $("$cli" '<< -> a b << if a b > then a else b end >> >> larger sto 9 3 larger') == 9 ]]
+[[ $("$cli" '<< if 0 then 1 0 / else 4 end >> choose sto choose') == 4 ]]
 [[ $("$cli" '1/2 0.5 ==') == 1 ]]
 [[ $("$cli" '0.3333333333333333333333333333333333333333333333333333333333333333 1/3 <') == 1 ]]
 [[ $("$cli" '1_m 2_m !=') == 1 ]]
@@ -42,22 +42,25 @@ done
 [[ $("$cli" '3 4 ≥') == 0 ]]
 [[ $("$cli" '4 3 <=') == 0 ]]
 [[ $("$cli" '4 4 >=') == 1 ]]
-[[ $("$cli" '<< 0 1 5 FOR i i + NEXT >> total sto total') == 15 ]]
-[[ $("$cli" '<< 5 2 FOR i i NEXT >> once sto once') == 5 ]]
-[[ $("$cli" '<< WHILE enter 0 > REPEAT 1 - END >> down sto 3 down') == 0 ]]
-[[ $("$cli" '<< WHILE 0 REPEAT 0 inv END >> skip sto 9 skip') == 9 ]]
-[[ $("$cli" '<< 0 5 1 FOR i i + -2 STEP >> odds sto odds') == 9 ]]
-[[ $("$cli" '<< 1 6 FOR i i 2 STEP >> odds sto odds') == 5 ]]
-[[ $("$cli" '<< 1 6 FOR i i -1 STEP >> once sto once') == 1 ]]
-[[ $("$cli" help STEP) == *'FOR'*'STEP'* ]]
-[[ $("$cli" '<< 1 1 3 START 2 * NEXT >> tripleDouble sto tripleDouble') == 8 ]]
-[[ $("$cli" '<< 0 5 2 START 1 + NEXT >> once sto once') == 1 ]]
-[[ $("$cli" help START) == *'START'*'NEXT'* ]]
-[[ $("$cli" help NEXT) == *'FOR'*'NEXT'* ]]
-[[ $("$cli" help REPEAT) == *'WHILE'*'REPEAT'* ]]
-if error=$("$cli" --json '<< WHILE 1 REPEAT END >> spin sto 42 spin'); then exit 1; fi
+[[ $("$cli" '<< 0 1 5 for i i + next >> total sto total') == 15 ]]
+[[ $("$cli" '<< 5 2 for i i next >> once sto once') == 5 ]]
+[[ $("$cli" '<< while enter 0 > repeat 1 - end >> down sto 3 down') == 0 ]]
+[[ $("$cli" '<< while 0 repeat 0 inv end >> skip sto 9 skip') == 9 ]]
+[[ $("$cli" '<< 0 5 1 for i i + -2 step >> odds sto odds') == 9 ]]
+[[ $("$cli" '<< 1 6 for i i 2 step >> odds sto odds') == 5 ]]
+[[ $("$cli" '<< 1 6 for i i -1 step >> once sto once') == 1 ]]
+[[ $("$cli" help step) == *'for'*'step'* ]]
+[[ $("$cli" '<< 1 1 3 start 2 * next >> tripleDouble sto tripleDouble') == 8 ]]
+[[ $("$cli" '<< 0 5 2 start 1 + next >> once sto once') == 1 ]]
+if "$cli" help START 2>/dev/null; then exit 1; fi
+if "$cli" '<< 1 2 START 3 NEXT >> oldLoop sto oldLoop' 2>/dev/null; then exit 1; fi
+[[ $("$cli" '<< 1 2 start 3 next >> example sto example rcl') == '<< 1 2 start 3 next >>' ]]
+[[ $("$cli" help start) == *'start'*'next'* ]]
+[[ $("$cli" help next) == *'for'*'next'* ]]
+[[ $("$cli" help repeat) == *'while'*'repeat'* ]]
+if error=$("$cli" --json '<< while 1 repeat end >> spin sto 42 spin'); then exit 1; fi
 [[ $error == *'Program limit exceeded'* && $error == *'"rows":["42"]'* ]]
-[[ $("$cli" help THEN) == *'IF'*'ELSE'* ]]
+[[ $("$cli" help then) == *'if'*'else'* ]]
 if "$cli" '3_m 4_s <' 2>/dev/null; then exit 1; fi
 if "$cli" '#1 1 ==' 2>/dev/null; then exit 1; fi
 [[ $("$cli" "« 3 ^ » 'cube' sto 3 cube") == 27 ]]

@@ -3,7 +3,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
-const QStringList Backend::controlWords{"IF", "THEN", "ELSE", "END", "FOR", "START", "NEXT", "STEP", "WHILE", "REPEAT"};
+const QStringList Backend::controlWords{"if", "then", "else", "end", "for", "start", "next", "step", "while", "repeat"};
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
@@ -83,30 +83,30 @@ bool Backend::validProgram(const QString &source) {
                 words[i + 1] == ">>") return false;
         } else if (word == ">>") {
             if (blocks.isEmpty() || blocks.takeLast() != Block::Local) return false;
-        } else if (word == "FOR") {
+        } else if (word == "for") {
             const auto &counter = words[++i];
             if (!validName(counter) || variableName(counter).isEmpty()) return false;
             blocks.append(Block::Counter);
-        } else if (word == "START") {
+        } else if (word == "start") {
             blocks.append(Block::Start);
-        } else if (word == "NEXT" || word == "STEP") {
+        } else if (word == "next" || word == "step") {
             if (blocks.isEmpty()) return false;
             const auto block = blocks.takeLast();
-            if (block != Block::Counter && !(block == Block::Start && word == "NEXT")) return false;
-        } else if (word == "WHILE") {
+            if (block != Block::Counter && !(block == Block::Start && word == "next")) return false;
+        } else if (word == "while") {
             blocks.append(Block::WhileTest);
-        } else if (word == "REPEAT") {
+        } else if (word == "repeat") {
             if (blocks.isEmpty() || blocks.last() != Block::WhileTest) return false;
             blocks.last() = Block::WhileBody;
-        } else if (word == "IF") {
+        } else if (word == "if") {
             blocks.append(Block::Test);
-        } else if (word == "THEN") {
+        } else if (word == "then") {
             if (blocks.isEmpty() || blocks.last() != Block::Test) return false;
             blocks.last() = Block::TrueBranch;
-        } else if (word == "ELSE") {
+        } else if (word == "else") {
             if (blocks.isEmpty() || blocks.last() != Block::TrueBranch) return false;
             blocks.last() = Block::FalseBranch;
-        } else if (word == "END") {
+        } else if (word == "end") {
             if (blocks.isEmpty() || (blocks.last() != Block::TrueBranch &&
                 blocks.last() != Block::FalseBranch && blocks.last() != Block::WhileBody)) return false;
             blocks.removeLast();
@@ -131,7 +131,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         Value hidden;
     };
     QList<Counter> counters;
-    // Each active END closes an IF (-1) or jumps back to a WHILE test.
+    // Each active end closes an if (-1) or jumps back to a while test.
     QList<int> branches;
     const auto scalar = [](const Value &v) {
         return v.real && !v.isProgram() && v.unit.isEmpty();
@@ -142,39 +142,39 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         const auto &token = tokens[i];
         // Skip the inactive branch without evaluating its tests or binding locals.
         if (skipping) {
-            if (token == "IF" || token == "WHILE") ++skipping;
-            else if (token == "END") {
+            if (token == "if" || token == "while") ++skipping;
+            else if (token == "end") {
                 if (--skipping == 0) branches.removeLast();
             }
-            else if (token == "ELSE" && skipping == 1) skipping = 0;
+            else if (token == "else" && skipping == 1) skipping = 0;
             continue;
         }
-        if (token == "IF" || token == "WHILE") {
-            branches.append(token == "WHILE" ? i : -1);
+        if (token == "if" || token == "while") {
+            branches.append(token == "while" ? i : -1);
             continue;
         }
-        if (token == "END") {
+        if (token == "end") {
             const int restart = branches.takeLast();
             if (restart >= 0) i = restart - 1;
             continue;
         }
-        if (token == "THEN" || token == "REPEAT") {
+        if (token == "then" || token == "repeat") {
             if (state.stack.isEmpty()) return tr("Need X value");
             const auto test = state.stack.takeLast();
             if (!scalar(test)) return tr("Invalid number");
             if (test.text == "0") skipping = 1;
             continue;
         }
-        if (token == "ELSE") {
+        if (token == "else") {
             skipping = 1;
             continue;
         }
-        if (token == "FOR" || token == "START") {
+        if (token == "for" || token == "start") {
             if (state.stack.size() < 2) return tr("Not enough arguments");
             const auto finish = state.stack.takeLast();
             const auto start = state.stack.takeLast();
             if (!scalar(start) || !scalar(finish)) return tr("Invalid number");
-            if (token == "FOR") {
+            if (token == "for") {
                 ++i;
                 scopes.append(QMap<QString, Value>{{tokens[i], start}});
                 counters.append({i + 1, finish, true, {}});
@@ -183,9 +183,9 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             }
             continue;
         }
-        if (token == "NEXT" || token == "STEP") {
+        if (token == "next" || token == "step") {
             Value increment("1");
-            if (token == "STEP") {
+            if (token == "step") {
                 if (state.stack.isEmpty()) return tr("Need X value");
                 increment = state.stack.takeLast();
                 if (!scalar(increment)) return tr("Invalid number");

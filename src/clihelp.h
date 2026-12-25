@@ -13,16 +13,16 @@ struct CommandHelp {
 
 inline CommandHelp commandHelp(const QString &topic) {
     static const QHash<QString, CommandHelp> topics{
-        {"START", {"start finish START … NEXT", "<< 1 1 3 START 2 * NEXT >> tripleDouble sto tripleDouble → 8",
+        {"start", {"first last start … next", "<< 1 1 3 start 2 * next >> tripleDouble sto tripleDouble → 8",
                    QObject::tr("Run at least once, counting up by 1 without binding a local variable.")}},
-        {"FOR", {"start finish FOR i … NEXT", "<< 0 1 5 FOR i i + NEXT >> total sto total → 15",
+        {"for", {"first last for i … next", "<< 0 1 5 for i i + next >> total sto total → 15",
                  QObject::tr("Run once, then increment the local counter by 1 and repeat while it is at most the finish value.")}},
-        {"STEP", {"start finish FOR i … increment STEP", "<< 0 5 1 FOR i i + -2 STEP >> odds sto odds → 9",
-                  QObject::tr("STEP takes a nonzero increment from the stack each time. A negative increment counts down.")}},
-        {"WHILE", {"WHILE … REPEAT … END", "<< WHILE enter 0 > REPEAT 1 - END >> down sto 3 down → 0",
-                   QObject::tr("REPEAT removes the test value. Run the body and test again while the value is nonzero.")}},
-        {"IF", {"IF … THEN … [ELSE …] END", "<< IF 1 THEN 7 ELSE 9 END >> choose sto choose → 7",
-                QObject::tr("THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.")}},
+        {"step", {"first last for i … increment step", "<< 0 5 1 for i i + -2 step >> odds sto odds → 9",
+                  QObject::tr("step takes a nonzero increment from the stack each time. A negative increment counts down.")}},
+        {"while", {"while … repeat … end", "<< while enter 0 > repeat 1 - end >> down sto 3 down → 0",
+                   QObject::tr("repeat removes the test value. Run the body and test again while the value is nonzero.")}},
+        {"if", {"if … then … [else …] end", "<< if 1 then 7 else 9 end >> choose sto choose → 7",
+                QObject::tr("then removes x. A nonzero value runs the first branch, zero runs the optional else branch.")}},
         {"==", {"y x == → 0 | 1", "1/2 0.5 == → 1"}},
         {"≠", {"y x ≠  (y x !=)", "3 4 ≠ → 1"}},
         {"≤", {"y x ≤  (y x <=)", "3 3 ≤ → 1"}},
@@ -138,9 +138,9 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
-    if (topic == "NEXT") return topics.value("FOR");
-    if (topic == "REPEAT") return topics.value("WHILE");
-    if (topic == "THEN" || topic == "ELSE" || topic == "END") return topics.value("IF");
+    if (topic == "next") return topics.value("for");
+    if (topic == "repeat") return topics.value("while");
+    if (topic == "then" || topic == "else" || topic == "end") return topics.value("if");
     if (topic == "!=") return topics.value("≠");
     if (topic == "<=") return topics.value("≤");
     if (topic == ">=") return topics.value("≥");

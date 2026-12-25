@@ -819,13 +819,13 @@ private slots:
         Backend b;
         b.press("paste", "99");
         b.press("sto", "i");
-        b.press("program", "sumTo << -> n << 0 1 n FOR i i + NEXT >> >>");
-        b.press("program", "nested << 0 1 2 FOR i 1 3 FOR j i j * + NEXT NEXT >>");
-        b.press("program", "shadow << 1 2 FOR i 9 9 FOR i i NEXT i NEXT >>");
-        b.press("program", "fractions << 1/3 3 FOR i i NEXT >>");
-        b.press("program", "countdown << WHILE enter 0 > REPEAT 1 - END >>");
-        b.press("program", "mixed << 1 2 FOR i i WHILE enter REPEAT IF i 1 == THEN 1 ELSE 2 END - END NEXT >>");
-        b.press("program", "skip << IF 0 THEN WHILE 1 REPEAT END ELSE 7 END WHILE 0 REPEAT IF 1 THEN clear END END >>");
+        b.press("program", "sumTo << -> n << 0 1 n for i i + next >> >>");
+        b.press("program", "nested << 0 1 2 for i 1 3 for j i j * + next next >>");
+        b.press("program", "shadow << 1 2 for i 9 9 for i i next i next >>");
+        b.press("program", "fractions << 1/3 3 for i i next >>");
+        b.press("program", "countdown << while enter 0 > repeat 1 - end >>");
+        b.press("program", "mixed << 1 2 for i i while enter repeat if i 1 == then 1 else 2 end - end next >>");
+        b.press("program", "skip << if 0 then while 1 repeat end else 7 end while 0 repeat if 1 then clear end end >>");
         b.press("paste", "5");
         Backend restored;
         restored.restore(b.saveWithHistory());
@@ -853,11 +853,31 @@ private slots:
         QCOMPARE(restored.rows(), QStringList({"0", "0", "7"}));
     }
 
+    void savedControlWordCase() {
+        QByteArray legacy;
+        QDataStream out(&legacy, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << quint32(0x52504e34) << quint32(1)
+            << QString("<< 0 1 3 FOR Index Index + NEXT >>") << quint8(5)
+            << QString() << quint32(6);
+        for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+        out << true << quint8(64) << quint8(10);
+        Backend b;
+        b.restore(legacy);
+        QCOMPARE(b.rows(), QStringList{"<< 0 1 3 for Index Index + next >>"});
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"6"});
+        b.press("program", "upper << -> START << START >> >>");
+        Backend copy;
+        copy.restore(b.save());
+        QCOMPARE(copy.program("upper"), "<< -> START << START >> >>");
+    }
+
     void unnamedLoops() {
         Backend b;
-        b.press("program", "nested << 1 2 FOR i 1 2 START i + NEXT NEXT >>");
-        b.press("program", "repeatIt << 1/2 3 START 1 2 START 1 + NEXT NEXT >>");
-        b.press("program", "single << 2 2 START 7 NEXT >>");
+        b.press("program", "nested << 1 2 for i 1 2 start i + next next >>");
+        b.press("program", "repeatIt << 1/2 3 start 1 2 start 1 + next next >>");
+        b.press("program", "single << 2 2 start 7 next >>");
         b.press("paste", "10");
         Backend copy;
         copy.restore(b.save());
@@ -874,9 +894,9 @@ private slots:
 
     void customLoopSteps() {
         Backend b;
-        b.press("program", "steps << 1 8 FOR i i i STEP >>");
-        b.press("program", "halves << 1 0 FOR i i -1/2 STEP >>");
-        b.press("program", "pairs << 3 1 FOR i 1 2 FOR j i j + NEXT -2 STEP >>");
+        b.press("program", "steps << 1 8 for i i i step >>");
+        b.press("program", "halves << 1 0 for i i -1/2 step >>");
+        b.press("program", "pairs << 3 1 for i 1 2 for j i j + next -2 step >>");
         Backend copy;
         copy.restore(b.save());
         const auto before = copy.save();
@@ -895,21 +915,21 @@ private slots:
         Backend b;
         b.press("paste", "42");
         const auto initial = b.saveWithHistory();
-        for (const auto &body : {"FOR", "FOR pi NEXT", "FOR IF NEXT", "FOR i END", "NEXT", "STEP", "FOR STEP NEXT",
-                                 "START", "START STEP", "START END", "START IF NEXT END",
-                                 "WHILE 1 END", "REPEAT END", "WHILE 1 REPEAT", "FOR i IF 1 THEN NEXT END",
-                                 "WHILE 1 REPEAT ELSE END", "WHILE FOR i REPEAT NEXT END"}) {
+        for (const auto &body : {"for", "for pi next", "for if next", "for i end", "next", "step", "for step next",
+                                 "start", "start step", "start end", "start if next end",
+                                 "while 1 end", "repeat end", "while 1 repeat", "for i if 1 then next end",
+                                 "while 1 repeat else end", "while for i repeat next end"}) {
             b.press("program", QString("bad << ") + body + " >>");
             QCOMPARE(b.error(), QString("Invalid program"));
             QCOMPARE(b.saveWithHistory(), initial);
         }
-        for (const auto &body : {"START NEXT", "1 2_m START NEXT",
-                                 "1 20000 START NEXT", "1 2 START 7 stoA 1 0 / NEXT",
-                                 "clear 1 2 FOR i STEP", "1 2 FOR i 1_m STEP",
-                                 "1 2 FOR i 7 stoA 0 STEP", "1.1e-10000 0 FOR i -1e-10000 STEP", "9e10000 9.5e10000 FOR i 9e10000 STEP",
-                                 "FOR i NEXT", "1_m 2 FOR i NEXT", "1 2 FOR i 1_m i sto NEXT",
-                                 "WHILE 1 REPEAT 9 stoA drop rad END", "1 1000 FOR i i NEXT",
-                                 "1 5 FOR i 1 i 3 - / NEXT", "1e100 1e101 FOR i NEXT"}) {
+        for (const auto &body : {"start next", "1 2_m start next",
+                                 "1 20000 start next", "1 2 start 7 stoA 1 0 / next",
+                                 "clear 1 2 for i step", "1 2 for i 1_m step",
+                                 "1 2 for i 7 stoA 0 step", "1.1e-10000 0 for i -1e-10000 step", "9e10000 9.5e10000 for i 9e10000 step",
+                                 "for i next", "1_m 2 for i next", "1 2 for i 1_m i sto next",
+                                 "while 1 repeat 9 stoA drop rad end", "1 1000 for i i next",
+                                 "1 5 for i 1 i 3 - / next", "1e100 1e101 for i next"}) {
             b.press("program", QString("bad << ") + body + " >>");
             QVERIFY(b.error().isEmpty());
             const auto before = b.saveWithHistory();
@@ -917,7 +937,7 @@ private slots:
             QVERIFY(!b.error().isEmpty());
             QCOMPARE(b.saveWithHistory(), before);
         }
-        b.press("program", "large << " + QString(256, '9') + "/2 1e257 FOR i NEXT >>");
+        b.press("program", "large << " + QString(256, '9') + "/2 1e257 for i next >>");
         b.press("call", "large");
         QCOMPARE(b.error(), QString("Numeric overflow"));
         QCOMPARE(b.rows(), QStringList{"42"});
@@ -925,11 +945,11 @@ private slots:
 
     void conditionalPrograms() {
         Backend b;
-        b.press("program", "classify << -> n << IF n 0 < THEN -1 ELSE IF n THEN 1 ELSE 0 END END >> >>");
+        b.press("program", "classify << -> n << if n 0 < then -1 else if n then 1 else 0 end end >> >>");
         QVERIFY(b.error().isEmpty());
-        b.press("program", "positive << IF enter 0 < THEN sign END >>");
-        b.press("program", "safe << IF enter THEN inv ELSE drop 0 END >>");
-        b.press("program", "skip << IF 0 THEN IF 1 THEN 1 0 / ELSE clear END ELSE 3 -> n << n >> END 4 + >>");
+        b.press("program", "positive << if enter 0 < then sign end >>");
+        b.press("program", "safe << if enter then inv else drop 0 end >>");
+        b.press("program", "skip << if 0 then if 1 then 1 0 / else clear end else 3 -> n << n >> end 4 + >>");
         Backend restored;
         restored.restore(b.saveWithHistory());
         for (const auto &input : {"-3", "0", "5"}) {
@@ -956,17 +976,17 @@ private slots:
 
     void invalidConditionalPrograms() {
         Backend b;
-        b.press("program", "test << IF THEN 5 stoA 0 inv END >>");
+        b.press("program", "test << if then 5 stoA 0 inv end >>");
         const auto before = b.saveWithHistory();
-        for (const auto &body : {"IF 1 END", "IF 1 THEN 2", "THEN 2 END", "ELSE 2 END",
-                                 "IF 1 THEN ELSE ELSE END", "IF 1 THEN THEN END", "END",
-                                 "IF 1 THEN -> a << END >>", "-> a << IF a THEN >> END",
-                                 "-> IF << 1 >>"}) {
+        for (const auto &body : {"if 1 end", "if 1 then 2", "then 2 end", "else 2 end",
+                                 "if 1 then else else end", "if 1 then then end", "end",
+                                 "if 1 then -> a << end >>", "-> a << if a then >> end",
+                                 "-> if << 1 >>"}) {
             b.press("program", QString("test << ") + body + " >>");
             QCOMPARE(b.error(), QString("Invalid program"));
             QCOMPARE(b.saveWithHistory(), before);
         }
-        b.press("program", "test << " + QString("IF 1 THEN ").repeated(33) + "2" + QString(" END").repeated(33) + " >>");
+        b.press("program", "test << " + QString("if 1 then ").repeated(33) + "2" + QString(" end").repeated(33) + " >>");
         QCOMPARE(b.error(), QString("Invalid program"));
         b.press("call", "test");
         QCOMPARE(b.error(), QString("Need X value"));

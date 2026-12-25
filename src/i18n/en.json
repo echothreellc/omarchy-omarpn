@@ -193,11 +193,11 @@
   "Program limit exceeded": "Program limit exceeded",
   "Not enough arguments": "Not enough arguments",
   "Cannot purge a local variable": "Cannot purge a local variable",
-  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.",
+  "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.",
   "Loop increment cannot be zero": "Loop increment cannot be zero",
-  "STEP takes a nonzero increment from the stack each time. A negative increment counts down.": "STEP takes a nonzero increment from the stack each time. A negative increment counts down.",
+  "step takes a nonzero increment from the stack each time. A negative increment counts down.": "step takes a nonzero increment from the stack each time. A negative increment counts down.",
   "Run at least once, counting up by 1 without binding a local variable.": "Run at least once, counting up by 1 without binding a local variable.",
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.",
-  "REPEAT removes the test value. Run the body and test again while the value is nonzero.": "REPEAT removes the test value. Run the body and test again while the value is nonzero.",
+  "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat removes the test value. Run the body and test again while the value is nonzero.",
   "Execute the program on top of the stack or convert a fraction to decimal.": "Execute the program on top of the stack or convert a fraction to decimal."
 }
