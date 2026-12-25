@@ -1355,10 +1355,7 @@ ApplicationWindow {
                     }
                 }
                 Repeater {
-                    model: ["size", "trn", "idn", "det", "trace", "inv", "abs", "dot", "cross",
-                            "rank", "cond", "rref", "lu", "lq", "qr", "lsq", "svl", "svd",
-                            "schur", "egv", "egvl",
-                            "row+", "row-", "rswp", "col+", "col-", "cswp"]
+                    model: calculator.matrixKeys
                     delegate: MenuKey {
                         required property string modelData
                         objectName: "matrix-" + modelData

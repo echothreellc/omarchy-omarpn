@@ -1,5 +1,6 @@
 #pragma once
 #include "backend.h"
+#include "matrixmenu.h"
 #include <QAbstractTableModel>
 
 // A detached grid. Only CalculatorView commits a draft to the stack or ΣDAT.
@@ -27,9 +28,11 @@ class CalculatorView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel *inspection READ inspection CONSTANT)
     Q_PROPERTY(MatrixDraft *draft READ draft CONSTANT)
+    Q_PROPERTY(QStringList matrixKeys READ matrixKeys CONSTANT)
     Q_PROPERTY(QVariantMap display READ display NOTIFY displayChanged)
 public:
     explicit CalculatorView(Backend &engine);
+    QStringList matrixKeys() const { return matrixMenuKeys; }
     MatrixDraft *draft() { return &grid; }
     Q_INVOKABLE QString beginArray(const QString &mode);
     Q_INVOKABLE QString submitArray();

@@ -1,5 +1,6 @@
 #include "tuipanel.h"
 #include "decimal.h"
+#include "matrixmenu.h"
 #include "tuiworkspace.h"
 
 namespace Tui {
@@ -88,7 +89,7 @@ void Panel::open(const QString &name, const Backend &engine, const Terminal::Con
         QList<QStringList> rows;
         bool vector;
         if (engine.readArray(rows, vector)) choices.prepend({"edit", QObject::tr("Edit x"), "grid"});
-        for (const auto &key : QString("trn det inv trace rank rref cond idn size dot cross lu qr lq svd svl").split(' '))
+        for (const auto &key : matrixMenuKeys)
             choices.append({key, commandHelp(key).usage, key});
     }
     if (id == "F8") {

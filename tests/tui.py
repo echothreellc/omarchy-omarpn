@@ -688,6 +688,17 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"lastpart")
         t.send(b"\033\x04")
         t.expect(b"\033[?1049l")
+    # Phase 9D matrix menu parity
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        cli = str(Path(binary).with_name("omarpn-cli"))
+        for expression, key in ((b"[3 4]", b"abs"), (b"[[1 2][3 4]] 1 2", b"cswp")):
+            expected = subprocess.check_output([cli, "--no-config", expression, key]).strip()
+            t.send(expression + b"\r\033[18~" + key + b"\r\x0c")
+            t.expect(b"X 1")
+            t.expect(expected)
+        t.send(b"\x04")
+        t.expect(b"\033[?1049l")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

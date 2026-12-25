@@ -1,5 +1,6 @@
 #include "terminal.h"
 #include "arraygrid.h"
+#include "matrixmenu.h"
 #include "terminalinput.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -106,6 +107,23 @@ int main(int argc, char **argv) try {
         out.seek(0);
     }
     Terminal::Config config;
+    {
+        Backend calculator;
+        for (const auto &key : matrixMenuKeys)
+            CHECK(!Terminal::lookupHelp(calculator, key).usage.isEmpty());
+        for (const auto &literal : {"1/3_m", "[[1/7 2][3 4]]", "#FFh", "(3,4)"}) {
+            Backend desktop, terminal;
+            desktop.press("paste", literal);
+            CHECK(desktop.error().isEmpty() && terminal.restore(desktop.saveWithHistory()));
+            Terminal::Workspace prompt(terminal, config, out, out, false);
+            desktop.press("enter");
+            CHECK(prompt.idle(Terminal::IdleKey::Enter).evaluation.ok());
+            CHECK(terminal.saveWithHistory() == desktop.saveWithHistory());
+            desktop.press("back");
+            CHECK(prompt.idle(Terminal::IdleKey::Backspace).evaluation.ok());
+            CHECK(terminal.saveWithHistory() == desktop.saveWithHistory());
+        }
+    }
     {
         Backend calculator;
         Terminal::Workspace prompt(calculator, config, out, out, false);
