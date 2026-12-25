@@ -1244,6 +1244,17 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"[[1.2 1/3][-2 0.004]]"});
         QCOMPARE(b.press("copy").copyText, literal);
         QCOMPARE(b.inspectLevel(1)["dimensions"].toString(), "2 × 2");
+        const auto inspection = b.inspectLevel(1);
+        QCOMPARE(inspection["rows"].toInt(), 2);
+        QCOMPARE(inspection["columns"].toInt(), 2);
+        const auto cells = inspection["cells"].toList();
+        QCOMPARE(cells.size(), 4);
+        QCOMPARE(cells[0].toMap()["display"].toString(), "1.2");
+        QCOMPARE(cells[0].toMap()["literal"].toString(), "1.234567890123456789");
+        QCOMPARE(cells[1].toMap()["fraction"].toString(), "1/3");
+        QVERIFY(cells[1].toMap()["decimal"].toString().startsWith("0.333333333333333333"));
+        QCOMPARE(cells[2].toMap()["coordinate"].toString(), "[2,1]");
+        QCOMPARE(cells[2].toMap()["literal"].toString(), "-2");
         b.recordResult("matrix");
         b.press("stoA");
         b.press("sto", "data");

@@ -635,6 +635,23 @@ QVariantMap Backend::inspectLevel(int level) const {
     QVariantMap fields{{"literal", numbers({value}, {}, true, nullptr, Decimal::maxBits).first()}};
     if (value.isArray()) {
         fields.insert("dimensions", value.dimensions());
+        fields.insert("rows", value.rowCount());
+        fields.insert("columns", value.columns);
+        const auto displayed = numbers(value.items, {}, false);
+        const auto stored = numbers(value.items, {}, true);
+        QVariantList cells;
+        cells.reserve(value.items.size());
+        for (int i = 0; i < value.items.size(); ++i) {
+            const auto &item = value.items.at(i);
+            const int row = i / value.columns + 1, column = i % value.columns + 1;
+            cells.append(QVariantMap{
+                {"row", row}, {"column", column},
+                {"coordinate", value.isMatrix() ? QString("[%1,%2]").arg(row).arg(column)
+                                                : QString("[%1]").arg(column)},
+                {"display", displayed.at(i)}, {"literal", stored.at(i)},
+                {"decimal", item.text}, {"fraction", item.fraction}});
+        }
+        fields.insert("cells", cells);
         fields.insert(value.isMatrix() ? "matrix" : "vector", fields["literal"]);
     } else if (value.isComplex()) {
         const auto radius = Decimal::magnitude(value.text, value.imaginary);
