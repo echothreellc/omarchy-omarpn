@@ -33,6 +33,11 @@ public:
     using ProgramPrompt = std::function<bool(const QString &, QString *)>;
     void setProgramPrompt(ProgramPrompt handler) { promptHandler = std::move(handler); }
 
+    // Timeout in ms: 0 polls, -1 waits for a key, positive values delay.
+    // Return HP rc.p in tenths, 0 for no key or -1 for cancellation.
+    using ProgramWait = std::function<int(int)>;
+    void setProgramWait(ProgramWait handler) { waitHandler = std::move(handler); }
+
     // Host configuration, inspection and session persistence.
     QVariantMap options() const { return preferences; }
     void configure(const QString &name, const QVariant &value);
@@ -143,6 +148,7 @@ private:
     QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows = {}) const;
     ProgramDisplay lcd;
     ProgramPrompt promptHandler;
+    ProgramWait waitHandler;
     struct State {
         QList<Value> stack;
         Value lastX, lastY;
@@ -192,6 +198,7 @@ private:
     static bool validString(const QString &text);
     static bool validProgram(const QString &source);
     QString runProgram(const QString &source, int depth, int &remaining);
+    QString waitCommand(bool poll, int &remaining);
     QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining);

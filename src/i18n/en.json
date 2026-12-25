@@ -253,6 +253,8 @@
   "Press Enter to continue": "Press Enter to continue",
   "Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.": "Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.",
   "Show up to 75 characters in the terminal and wait for Enter.": "Show up to 75 characters in the terminal and wait for Enter.",
+  "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.": "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.",
+  "Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.": "Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.",
   "Invalid string": "Invalid string",
   "If either operand is a string, join y then x using display formatting.": "If either operand is a string, join y then x using display formatting.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.",

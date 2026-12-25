@@ -1,5 +1,7 @@
 #include "backend.h"
 #include <QDateTime>
+#include <cmath>
+#include <limits>
 #include <QIODevice>
 #include <QDataStream>
 #include "decimal.h"
@@ -408,6 +410,41 @@ static QString escapeString(QString text) {
     return text.replace("\\", "\\\\").replace("\"", "\\\"");
 }
 
+QString Backend::waitCommand(bool poll, int &remaining) {
+    auto &s = state.stack;
+    int timeout = 0;
+    if (poll) {
+        if (s.size() >= 100) return tr("Stack full");
+    } else {
+        if (s.isEmpty()) return tr("Need X value");
+        const auto &x = s.last();
+        if (!x.real || x.isSymbolic() || !x.unit.isEmpty()) return tr("Invalid number");
+        if (x.text == "0" || x.text == "-1") timeout = -1;
+        else {
+            if (x.text.startsWith('-')) return tr("Invalid number");
+            const double ms = std::ceil(x.text.toDouble() * 1000);
+            if (ms > std::numeric_limits<int>::max()) return tr("Numeric overflow");
+            timeout = qMax(1, int(ms));
+        }
+        if (!waitHandler) return tr("Program prompts require an interactive terminal");
+        s.removeLast();
+    }
+    const int code = waitHandler ? waitHandler(timeout) : 0;
+    if (!code && timeout < 0) return tr("Program prompts require an interactive terminal");
+    if (code < 0) {
+        remaining = -1;
+        return tr("Program cancelled");
+    }
+    if (poll) {
+        if (code && s.size() == 99) return tr("Stack full");
+        if (code) s.append(Value(QString::number(code / 10)));
+        s.append(Value(code ? "1" : "0"));
+    } else if (timeout < 0) {
+        s.append(Value(QString::number(code / 10) + "." + QString::number(code % 10)));
+    }
+    return {};
+}
+
 QString Backend::promptCommand(bool input, int &remaining) {
     auto &s = state.stack;
     if (s.isEmpty()) return input ? tr("Need X and Y values") : tr("Need X value");
@@ -571,6 +608,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.base = target;
         return {};
     }
+    if (key == "key" || key == "KEY") return waitCommand(true, remaining);
+    if (key == "wait" || key == "WAIT") return waitCommand(false, remaining);
     if (key == "input" || key == "INPUT") return promptCommand(true, remaining);
     if (key == "msgbox" || key == "MSGBOX") return promptCommand(false, remaining);
     if (key == "DISP" || key == "CLLCD" || key == "FREEZE") key = key.toLower();

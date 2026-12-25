@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QTextStream>
+#include <QThread>
 
 #include <unistd.h>
 
@@ -394,8 +395,20 @@ int main(int argc, char **argv) {
         if (!submitted) output << Qt::endl;
         return submitted;
     };
+    auto attachProgramIO = [&] {
+        if (terminal) engine.setProgramPrompt(prompt);
+        engine.setProgramWait([&](int timeout) {
+            if (terminal && timeout && engine.programDisplay().active) {
+                printLines(engine.programDisplay().lines);
+                output.flush();
+            }
+            if (timeout <= 0) return terminal ? CliEditor::readKey(timeout < 0) : 0;
+            QThread::msleep(timeout);
+            return 0;
+        });
+    };
     // Attach only to user-initiated runs, never startup scripts or machine output.
-    if (terminal && !interactive) engine.setProgramPrompt(prompt);
+    if (!json && !interactive) attachProgramIO();
     bool startingUp = false;
     auto evaluate = [&](Backend &target, const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
         const auto tokens = Backend::tokenize(line);
@@ -434,23 +447,32 @@ int main(int argc, char **argv) {
             return false;
         }
         QTextStream lines(&script);
-        qsizetype lineNumber = 0;
+        qsizetype lineNumber = 0, firstLine = 0;
+        QStringList pending;
+        int depth = 0;
         QString line;
         report.clear();
         while (lines.readLineInto(&line)) {
             ++lineNumber;
             if (lineNumber == 1 && line.startsWith("#!")) continue;
             // A bare # starts a comment. #FFh and other word literals are operands.
-            const auto words = Backend::tokenize(line);
-            const auto start = words.indexOf("#");
-            if (start >= 0) line = words.mid(0, start).join(' ');
-            if (!line.trimmed().isEmpty() && !evaluate(target, line, path, lineNumber)) return false;
+            for (const auto &word : Backend::tokenize(line)) {
+                if (word == "#") break;
+                if (pending.isEmpty()) firstLine = lineNumber;
+                pending.append(word);
+                if (word == "<<" || word == "«") ++depth;
+                if (word == ">>" || word == "»") --depth;
+            }
+            if (depth > 0 || pending.isEmpty()) continue;
+            if (!evaluate(target, pending.join(' '), path, firstLine)) return false;
+            pending.clear();
+            depth = 0;
         }
         if (script.error() != QFileDevice::NoError) {
             errors << path << ": " << script.errorString() << Qt::endl;
             return false;
         }
-        return true;
+        return pending.isEmpty() || evaluate(target, pending.join(' '), path, firstLine);
     };
     auto print = [&](const QString &target, bool stored, int selected = 0) {
         if (target == "status") {
@@ -533,7 +555,7 @@ int main(int argc, char **argv) {
             freshSession = fresh;
             if (!fresh && !sessions.open(sessionName)) return 1;
             startup(engine);
-            engine.setProgramPrompt(prompt);
+            attachProgramIO();
             sessions.persist();
             print(report, full);
             CliEditor::setup(complete, colors.enabled && config.highlight);

@@ -253,6 +253,8 @@
   "Press Enter to continue": "Appuyez sur Entrée pour continuer",
   "Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.": "Modifiez le texte initial et appuyez sur Entrée pour renvoyer une chaîne. Ctrl+G annule. Seule la forme à deux chaînes est prise en charge.",
   "Show up to 75 characters in the terminal and wait for Enter.": "Affiche jusqu’à 75 caractères dans le terminal et attend la touche Entrée.",
+  "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.": "Interroge le terminal. Renvoie 0 sans saisie, sinon un code de ligne et de colonne suivi de 1.",
+  "Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.": "Pause en secondes. Avec 0 ou -1, attend une touche et renvoie son code HP avec le plan. Le terminal n’a pas de menu.",
   "Invalid string": "Chaîne non valide",
   "If either operand is a string, join y then x using display formatting.": "Si un opérande est une chaîne, concatène y puis x au format d’affichage.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Convertit au format d’affichage. Les chaînes restent inchangées. ->str est un alias OmaRPN.",

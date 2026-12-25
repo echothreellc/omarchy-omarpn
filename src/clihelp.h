@@ -40,6 +40,10 @@ inline CommandHelp commandHelp(const QString &topic) {
         {">", {"y x > → 0 | 1", "3 4 > → 0"}},
         {"+", {"y x + → y + x", "7 3 + → 10     \"X\" 2 + → \"X2\"",
                QObject::tr("If either operand is a string, join y then x using display formatting.")}},
+        {"key", {"key → 0 | rc 1     KEY", "key → 0",
+                 QObject::tr("Poll the terminal. Return 0 if idle, or a row-column code followed by 1.")}},
+        {"wait", {"seconds wait     0 wait → rc.p     -1 wait → rc.p     WAIT", "42 0.1 wait → 42",
+                  QObject::tr("Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.")}},
         {"input", {"\"prompt\" \"initial\" input → \"reply\"     INPUT", "\"Move?\" \"5\" input",
                    QObject::tr("Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.")}},
         {"msgbox", {"\"message\" msgbox     MSGBOX", "\"X wins\" msgbox",
@@ -165,7 +169,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
-    if (topic == "INPUT" || topic == "MSGBOX") return topics.value(topic.toLower());
+    if (topic == "INPUT" || topic == "MSGBOX" || topic == "KEY" || topic == "WAIT") return topics.value(topic.toLower());
     if (topic == "DISP" || topic == "CLLCD" || topic == "FREEZE") return topics.value(topic.toLower());
     if (topic == "->str") return topics.value("→STR");
     if (topic == "str->") return topics.value("STR→");

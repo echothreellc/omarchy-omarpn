@@ -277,7 +277,10 @@ first line also lets you run `chmod +x triangle.rpn` and then `./triangle.rpn`.
 Scripts launched with `--file` start empty and share one stack across lines. Use the same
 RPN expressions as at the prompt, without shell quoting. Blank lines are
 ignored. A standalone `#` starts a comment through the end of the line.
-Word literals such as `#FFh` remain valid.
+Word literals such as `#FFh` remain valid. A program definition can span
+multiple lines between `<<` and `>>` (or `«` and `»`). Put the name and
+`sto` on the line with the closing delimiter. Errors in the definition
+refer to its first line.
 
 Only the final x is printed by default. End with `stack`, `regs`, `vars` or
 `status` for a report. Use `--full` for stored precision or `--json` for a
@@ -708,6 +711,33 @@ expressions or `--file` when both input and output are terminals.
 Startup scripts may define interactive programs. Calling either prompt
 during startup, in a pipe, with redirected input or output, or in
 `--keys` or `--json` mode returns an error without reading a response.
+
+### Single keys and timing
+
+| Command | Stack effect |
+| --- | --- |
+| `key` or `KEY` | Poll once. Push 0 when idle. With a key, push the HP row-column code followed by 1. |
+| `0 wait` or `0 WAIT` | Consume 0, wait for a key without Enter and return its HP row-column code with the keyboard plane after the decimal point. |
+| `-1 wait` | Same as `0 wait`. The CLI has no HP menu area to redraw. |
+| `seconds wait` | Consume a positive duration and pause for that many seconds. Fractional seconds work. |
+
+For example, run `"Press 1" 1 disp 0 wait stack` and press **1**.
+The report shows `82.1`. Polling the same key with `key` gives `82 1`,
+with 1 at level 1. Use `wait` to avoid exhausting the program instruction
+limit in a polling loop. A wait prints pending display lines before it pauses.
+
+| Terminal key | HP position | Plane |
+| --- | --- | --- |
+| 1–3, 4–6, 7–9 | 82–84, 72–74, 62–64 | 1 |
+| 0, decimal point, Space, + | 92, 93, 94, 95 | 1 |
+| Enter, Backspace, /, *, − | 51, 55, 65, 75, 85 | 1 |
+| A–F, G–L, M–R, S–X, Y–Z | 11–16, 21–26, 31–36, 41–46, 52–53 | 4 uppercase, 5 lowercase |
+
+**Ctrl+G** cancels a key wait. Unmapped keys are ignored. With no terminal,
+`key` returns 0 and a blocking key wait fails without consuming script input.
+Timed waits work in ordinary CLI runs, including pipes. The CLI rounds delays
+up to milliseconds, with a maximum of 2,147,483,647 ms. Startup scripts,
+`--json` and `--keys` disable all waits and report no pending key.
 
 ### Named variables
 

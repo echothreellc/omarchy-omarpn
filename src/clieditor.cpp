@@ -3,6 +3,9 @@
 #include "decimal.h"
 #include <QRegularExpression>
 #include <histedit.h>
+#include <poll.h>
+#include <termios.h>
+#include <cerrno>
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include <cwchar>
@@ -145,6 +148,67 @@ void CliEditor::resetHistory(int limit, const QList<QByteArray> &lines) {
     history(editor().history, &event, H_CLEAR);
     history(editor().history, &event, H_SETSIZE, limit);
     for (const auto &line : lines) remember(line);
+}
+
+// HP 48G/GX Pocket Guide, alpha keyboard and pp. 38–39. A plane
+// is needed for WAIT. KEY strips it to identify the physical key.
+static int keyCode(unsigned char c) {
+    if (c >= '0' && c <= '9') {
+        static constexpr int digits[]{92, 82, 83, 84, 72, 73, 74, 62, 63, 64};
+        return digits[c - '0'] * 10 + 1;
+    }
+    const bool lower = c >= 'a' && c <= 'z';
+    if (lower || (c >= 'A' && c <= 'Z')) {
+        const int i = c - (lower ? 'a' : 'A');
+        const int position = i < 24 ? (1 + i / 6) * 10 + 1 + i % 6 : 52 + i - 24;
+        return position * 10 + (lower ? 5 : 4);
+    }
+    switch (c) {
+    case '\r': case '\n': return 511;
+    case '\b': case 127: return 551;
+    case '/': return 651;
+    case '*': return 751;
+    case '-': return 851;
+    case '.': return 931;
+    case ' ': return 941;
+    case '+': return 951;
+    case 3: case 4: case 7: return -1;
+    default: return 0;
+    }
+}
+
+int CliEditor::readKey(bool blocking) {
+    termios saved{};
+    if (tcgetattr(STDIN_FILENO, &saved)) return -1;
+    auto mode = saved;
+    mode.c_lflag &= ~(ICANON | ECHO | ISIG);
+    mode.c_cc[VMIN] = 1;
+    mode.c_cc[VTIME] = 0;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &mode)) return -1;
+    int code = 0;
+    // Consume terminal escape sequences as a unit so an arrow never becomes
+    // an alpha key (for example the A at the end of ESC [ A).
+    bool escape = false, sequence = false;
+    while (!code) {
+        pollfd fd{STDIN_FILENO, POLLIN, 0};
+        const int ready = poll(&fd, 1, blocking ? -1 : 0);
+        if (ready < 0 && errno == EINTR) continue;
+        if (!ready) break;
+        unsigned char c;
+        if (ready < 0 || ::read(STDIN_FILENO, &c, 1) != 1) {
+            code = -1;
+            break;
+        }
+        if (c == 27) {
+            escape = true;
+            sequence = false;
+        } else if (escape && c >= 32) {
+            if (!sequence && (c == '[' || c == 'O')) sequence = true;
+            else if (!sequence || (c >= 64 && c <= 126)) escape = false;
+        } else code = keyCode(c);
+    }
+    tcsetattr(STDIN_FILENO, TCSANOW, &saved);
+    return code;
 }
 
 bool CliEditor::readResponse(QString &text) {

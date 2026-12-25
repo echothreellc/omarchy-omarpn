@@ -253,6 +253,8 @@
   "Press Enter to continue": "Zum Fortfahren die Eingabetaste drücken",
   "Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.": "Vorgabe bearbeiten und mit der Eingabetaste als Zeichenkette zurückgeben. Strg+G bricht ab. Nur die Form mit zwei Zeichenketten wird unterstützt.",
   "Show up to 75 characters in the terminal and wait for Enter.": "Bis zu 75 Zeichen im Terminal anzeigen und auf die Eingabetaste warten.",
+  "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.": "Terminal abfragen. Bei keiner Eingabe 0 zurückgeben, sonst einen Zeilen- und Spaltencode gefolgt von 1.",
+  "Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.": "In Sekunden pausieren. Bei 0 oder -1 auf eine Taste warten und ihren HP-Code samt Ebene zurückgeben. Die CLI hat kein Menü.",
   "Invalid string": "Ungültige Zeichenkette",
   "If either operand is a string, join y then x using display formatting.": "Ist ein Operand eine Zeichenkette, werden y und x im Anzeigeformat aneinandergehängt.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Im Anzeigeformat umwandeln. Zeichenketten bleiben unverändert. ->str ist ein OmaRPN-Alias.",

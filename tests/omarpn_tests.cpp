@@ -945,6 +945,77 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"\"\""});
     }
 
+    // HP 48G Advanced User's Reference 3-159–160, 3-373–374 and ASN 3-24.
+    void keyAndWait() {
+        Backend b;
+        int timeout = 0;
+        int reply = 821;
+        b.setProgramWait([&](int ms) { timeout = ms; return reply; });
+        b.press("KEY");
+        QCOMPARE(timeout, 0);
+        QCOMPARE(b.rows(), QStringList({"82", "1"}));
+        b.press("clear");
+        for (QString argument : {"0", "-1"}) {
+            b.press("paste", argument);
+            const auto before = b.save();
+            b.press("WAIT");
+            QCOMPARE(timeout, -1);
+            QCOMPARE(b.rows(), QStringList{"82.1"});
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            reply = 225;
+            b.press("redo");
+            QCOMPARE(b.rows(), QStringList{"82.1"});
+            b.press("clear");
+            reply = 821;
+        }
+        reply = 0;
+        b.press("key");
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("paste", "1/8");
+        b.press("wait");
+        QCOMPARE(timeout, 125);
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("paste", "0.0001");
+        b.press("wait");
+        QCOMPARE(timeout, 1);
+    }
+
+    void keyAndWaitErrors() {
+        Backend b;
+        auto fail = [&](QString op, QString error, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(op, payload);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail("wait", "Need X value");
+        for (QString bad : {"-2", "-0.5", "#1d", "1_m", "\"x\""}) {
+            b.press("paste", bad);
+            fail("wait", "Invalid number");
+            b.press("drop");
+        }
+        b.press("paste", "1e99");
+        fail("wait", "Numeric overflow");
+        b.press("clear");
+        b.press("paste", "0");
+        fail("wait", "Program prompts require an interactive terminal");
+        b.setProgramWait([](int) { return 0; });
+        fail("wait", "Program prompts require an interactive terminal");
+        b.setProgramWait([](int) { return -1; });
+        b.press("program", "reading << rad iferr 0 wait then 3 end >>");
+        fail("call", "Program cancelled", "reading");
+        b.setProgramWait([](int) { return 821; });
+        for (int i = 1; i < 99; ++i) b.press("enter");
+        fail("key", "Stack full");
+        b.press("enter");
+        fail("key", "Stack full");
+        b.press("drop");
+        b.press("drop");
+        b.press("key");
+        QCOMPARE(b.rows().size(), 100);
+    }
+
     void namedPrograms() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");

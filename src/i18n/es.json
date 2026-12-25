@@ -253,6 +253,8 @@
   "Press Enter to continue": "Pulsa Intro para continuar",
   "Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.": "Edita el texto inicial y pulsa Intro para devolver una cadena. Ctrl+G cancela. Solo se admite la forma con dos cadenas.",
   "Show up to 75 characters in the terminal and wait for Enter.": "Muestra hasta 75 caracteres en el terminal y espera a que pulses Intro.",
+  "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.": "Consulta el terminal. Devuelve 0 si no hay entrada, o un código de fila y columna seguido de 1.",
+  "Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.": "Pausa en segundos. Con 0 o -1, espera una tecla y devuelve su código HP con el plano. El terminal no tiene menú.",
   "Invalid string": "Cadena no válida",
   "If either operand is a string, join y then x using display formatting.": "Si un operando es una cadena, concatena y seguido de x en el formato de visualización.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Convierte con el formato de visualización. Las cadenas no cambian. ->str es un alias de OmaRPN.",

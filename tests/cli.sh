@@ -54,6 +54,19 @@ if snapshot=$("$cli" --json '"Move?" "1" input'); then exit 1; fi
 if snapshot=$("$cli" --keys 'paste "Hello"' msgbox); then exit 1; fi
 [[ $snapshot == *'"error":"Program prompts require an interactive terminal"'* ]]
 if printf '%s\n' '"Prompt" "" input' '99' | "$cli" 2>/dev/null; then exit 1; fi
+# HP 48G Advanced User's Reference 3-159–160 and 3-373–374.
+[[ $("$cli" KEY </dev/null) == 0 ]]
+[[ $("$cli" '42 0.01 wait') == 42 ]]
+if "$cli" '0 WAIT' </dev/null 2>/dev/null; then exit 1; fi
+for op in KEY key WAIT wait; do
+    "$cli" help "$op" >/dev/null
+    if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
+done
+printf '%s\n' '« → n «' '  n 3 - # ignored »' '» » diff sto' '10 diff' > "$XDG_STATE_HOME/program.rpn"
+[[ $("$cli" --file "$XDG_STATE_HOME/program.rpn") == 7 ]]
+printf '%s\n' '# comment' '<< 5' '4 +' > "$XDG_STATE_HOME/program.rpn"
+if error=$("$cli" --file "$XDG_STATE_HOME/program.rpn" 2>&1); then exit 1; fi
+[[ $error == *'program.rpn:2: <<: Invalid program'* ]]
 # Compare complete output, including the final line ending.
 "$cli" --list-sessions | diff -u <(printf '(unnamed)\n') -
 [[ $("$cli" --list-sessions --json) == '{"default_session":null,"sessions":[null]}' ]]
@@ -301,6 +314,11 @@ EOF
     printf '%s\n' '<< "Board" 1 disp "Move?" "" input str-> 2 * >> turn sto turn' > "$XDG_STATE_HOME/turn.rpn"
     session=$(printf '4\n' | OMARPN_CLI="$cli" RPN_FILE="$XDG_STATE_HOME/turn.rpn" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null)
     [[ $session == *$'Board\r\nMove?\r\n> 4\r\n8\r' ]]
+    session=$(printf '1hS' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" "0 WAIT KEY -1 wait stack"' /dev/null)
+    [[ $session == *$'4  82.1\r\n  3  22\r\nY 2  1\r\nX 1  41.4'* ]]
+    session=$(printf '0 wait\n\0073 4 +\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x

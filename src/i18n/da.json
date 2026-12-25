@@ -253,6 +253,8 @@
   "Press Enter to continue": "Tryk på Enter for at fortsætte",
   "Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.": "Rediger startteksten, og tryk på Enter for at returnere en tekststreng. Ctrl+G afbryder. Kun formen med to tekststrenge understøttes.",
   "Show up to 75 characters in the terminal and wait for Enter.": "Vis op til 75 tegn i terminalen, og vent på Enter.",
+  "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.": "Aflæs terminalen. Returnér 0 ved inaktivitet, ellers en række- og kolonnekode efterfulgt af 1.",
+  "Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.": "Hold pause i sekunder. Med 0 eller -1 afventes et tastetryk, og HP-koden med skifteniveau returneres. Terminalen har ingen menu.",
   "Invalid string": "Ugyldig tekststreng",
   "If either operand is a string, join y then x using display formatting.": "Hvis en operand er en tekststreng, sammenkædes y og x i visningsformatet.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Konvertér med visningsformatet. Tekststrenge ændres ikke. ->str er et OmaRPN-alias.",
