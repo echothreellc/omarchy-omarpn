@@ -98,6 +98,14 @@ ApplicationWindow {
             settings.open()
         }
     }
+    Shortcut {
+        sequence: "F7"
+        enabled: !help.visible
+        onActivated: {
+            settings.page = "complex"
+            settings.open()
+        }
+    }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
@@ -343,6 +351,7 @@ ApplicationWindow {
     component MenuKey: AbstractButton {
         id: menuKey
         property bool operation: false
+        property int labelSize: operation ? 13 : 16
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredWidth: 1
@@ -358,7 +367,7 @@ ApplicationWindow {
         contentItem: Label {
             text: menuKey.text
             color: menuKey.operation ? win.accent : win.ink
-            font.pixelSize: win.scaled(menuKey.operation ? 13 : 16)
+            font.pixelSize: win.scaled(menuKey.labelSize)
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -610,7 +619,7 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page ? 490 : 420), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page === "complex" ? 330 : page ? 490 : 420), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -627,12 +636,17 @@ ApplicationWindow {
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
             ["statistics", qsTr("Statistics"), "F5"],
             ["units", qsTr("Units"), "F6"],
+            ["complex", qsTr("Complex"), "F7"],
             ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
+        function complexAction(key: string) {
+            close()
+            win.run(key)
+        }
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
-            if (["tips","about","statistics","units"].includes(name)) { page = name; return }
+            if (["tips","about","statistics","units","complex"].includes(name)) { page = name; return }
             win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
@@ -775,6 +789,79 @@ ApplicationWindow {
                                 settings.close()
                                 win.run(modelData)
                             }
+                        }
+                    }
+                }
+            }
+            ColumnLayout {
+                visible: settings.page === "complex"
+                Shortcut {
+                    sequence: "I"
+                    enabled: settings.visible && settings.page === "complex"
+                    onActivated: settings.complexAction("imaginaryUnit")
+                }
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: win.scaled(6)
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columns: 3
+                    columnSpacing: win.scaled(5)
+                    rowSpacing: win.scaled(5)
+                    Repeater {
+                        model: [
+                            ["imaginaryUnit", "i", qsTr("Imaginary unit")],
+                            ["r→c", "R→C", qsTr("Combine")], ["c→r", "C→R", qsTr("Split")],
+                            ["re", "RE", qsTr("Real part")], ["im", "IM", qsTr("Imaginary part")],
+                            ["conj", "CONJ", qsTr("Conjugate")],
+                            ["abs", "ABS", qsTr("Magnitude")], ["arg", "ARG", qsTr("Angle")],
+                            ["sign", "SIGN", qsTr("Direction")]
+                        ]
+                        delegate: MenuKey {
+                            id: complexKey
+                            required property var modelData
+                            objectName: "complex-" + modelData[0]
+                            text: modelData[1] + " " + modelData[2]
+                            onClicked: settings.complexAction(modelData[0])
+                            contentItem: ColumnLayout {
+                                spacing: 0
+                                Label {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    font.bold: true
+                                    font.pixelSize: win.scaled(17)
+                                    color: win.accent
+                                    text: complexKey.modelData[1]
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    Layout.preferredHeight: win.scaled(30)
+                                    verticalAlignment: Text.AlignVCenter
+                                    fontSizeMode: Text.Fit
+                                    font.pixelSize: win.scaled(12)
+                                    minimumPixelSize: win.scaled(9)
+                                    wrapMode: Text.WordWrap
+                                    text: complexKey.modelData[2]
+                                }
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(44)
+                    spacing: win.scaled(5)
+                    Repeater {
+                        model: ["rect", "polar"]
+                        delegate: MenuKey {
+                            required property string modelData
+                            objectName: "complex-" + modelData
+                            labelSize: 16
+                            operation: win.screenData.complexMode === modelData.toUpperCase()
+                            text: (operation ? "✓ " : "") + modelData.toUpperCase()
+                            onClicked: settings.complexAction(modelData)
                         }
                     }
                 }

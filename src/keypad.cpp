@@ -135,6 +135,7 @@ Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
         hyperbolic = !hyperbolic;
     } else {
         resetModes();
+        if (action == "imaginaryUnit") return {true, execute("paste", "(0,1)")};
         if (key != "cancel" && key != "menu")
             return {true, execute(action, payload)};
     }

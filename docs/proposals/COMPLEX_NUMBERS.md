@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1–4C complete. Desktop integration remains open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–5A complete. Desktop display, editing and inspection remain open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -150,9 +150,16 @@ Both Arch builds require `libmpc`.
 
 ### 5. Desktop entry and discovery
 
-Start with two real stack levels and R→C. Provide a Complex menu with the
-commands above and a rectangular/polar display selector. Keep ±, shifted
-legends and existing shortcuts intact. A two-field editor can accept local
+#### 5A. Complex menu (complete)
+
+Open **☰ → Complex** or press **F7**. Combine two real levels with R→C
+or press **I** in the menu to push the imaginary unit. The menu includes
+component access, conjugation, magnitude, angle, direction and the
+rectangular/polar selector. The keypad and shifted legends stay in place.
+
+#### Remaining desktop work
+
+A two-field editor can accept local
 decimal separators without ambiguity. Commit the pair in one undo step.
 Cancel restores unfinished entry.
 

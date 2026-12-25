@@ -87,6 +87,8 @@ Popup {
             ["← / → / F2", "←   /   →   /   2nd"],
             ["F5",qsTr("Statistics")],
             ["F6",qsTr("Units")],
+            ["F7",qsTr("Complex")],
+            ["F7  I",qsTr("Imaginary unit")],
             ["0–9 . , E N",qsTr("Number, exponent, sign")],
             ["+ − * / ^ %",qsTr("Arithmetic")],
             ["X / P / R",qsTr("Swap / π / square root")],

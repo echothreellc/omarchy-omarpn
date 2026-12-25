@@ -23,7 +23,8 @@ Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 - [x] Add principal complex square roots, integer powers, `exp` and `ln`.
 - [x] Extend complex powers and roots to general exponents and degrees.
 - [x] Add complex trigonometric and hyperbolic functions and their inverses.
-- [ ] Add desktop entry, inspection and a Complex menu.
+- [x] Add the desktop Complex menu (F7), including the imaginary unit and display selector.
+- [ ] Improve complex stack display and add a two-field editor and full-precision inspector.
 
 ## Vectors and matrices
 

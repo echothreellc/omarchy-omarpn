@@ -1444,6 +1444,26 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+## Desktop complex numbers
+
+Press **F7** or choose **☰ → Complex**. Each selection closes the menu
+and returns you to the stack. To enter 3 + 4i, press **3 Enter 4 F7**
+and choose **R→C**. Use **F7** then **I**, or tap **i** in the menu,
+to push the imaginary unit `(0,1)`. The shortcut is active only in this menu.
+
+| Menu key | Action |
+| --- | --- |
+| **R→C** / **C→R** | Combine y and x into `(y,x)`, or split a pair with its imaginary part on top |
+| **RE** / **IM** | Extract the real or imaginary part |
+| **CONJ** | Negate just the imaginary part |
+| **ABS** / **ARG** | Calculate the magnitude or angle in the current angle unit |
+| **SIGN** | Return the unit direction, or `(0,0)` at the origin |
+| **RECT** / **POLAR** | Select the display format. A check mark shows the current selection. |
+
+The existing **±** key negates both components. Try **F7 I** followed
+by the lavender shift and **√x** to square i and get `(-1,0)`.
+See [Complex numbers](#complex-numbers) for arithmetic and precision.
+
 ## Units
 
 Enter a number and its unit together with an underscore. In the desktop app,
@@ -1705,6 +1725,8 @@ stay temporary even if the first window closes. CLI sessions are separate.
 | F4 then D, R or G | Select degrees, radians or gradians |
 | F5 | Open statistics |
 | F6 | Open units |
+| F7 | Open the Complex menu |
+| F7 then I | Push the imaginary unit `(0,1)` |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
 | b, o, d, h | Specify the input base of the current word |
