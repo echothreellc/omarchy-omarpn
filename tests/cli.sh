@@ -7,6 +7,26 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G User's Guide 12-13. Explicit complex domain, principal branches.
+[[ $("$cli" '(-4,0) sqrt') == '(0,2)' ]]
+[[ $("$cli" '(0,0) sqrt') == '(0,0)' ]]
+[[ $("$cli" '(3,-4) sqrt') == '(2,-1)' ]]
+[[ $("$cli" '(-4,1e-200) sqrt') == '(2.5e-201,2)' ]]
+[[ $("$cli" '(-4,-1e-200) sqrt') == '(2.5e-201,-2)' ]]
+[[ $("$cli" '(0,1) 4 ^') == '(1,0)' ]]
+[[ $("$cli" '(0,1) 1e100 ^') == '(1,0)' ]]
+[[ $("$cli" '(0,0) 0 ^') == '(1,0)' ]]
+[[ $("$cli" '(0,0) 3 ^') == '(0,0)' ]]
+[[ $("$cli" '(3,4) -1 ^') == '(0.12,-0.16)' ]]
+[[ $("$cli" '(3,4) -2 ^') == '(-0.0112,-0.0384)' ]]
+[[ $("$cli" '(3,4) 2 ^') == '(-7,24)' ]]
+[[ $("$cli" '(0,0) exp') == '(1,0)' ]]
+[[ $("$cli" '(1,1e-100) ln') == '(5e-201,1e-100)' ]]
+[[ $("$cli" '(0.6,0.8) ln re') == 0 ]]
+[[ $("$cli" '(-1,-1e-100) ln im pi +') == 0 ]]
+[[ $("$cli" '(-1,1e-100) ln im pi -') == 0 ]]
+[[ $("$cli" "(-4,0) z sto 'sqrt(z)^2' eval") == '(-4,0)' ]]
+[[ $("$cli" '<< ln exp >> testLog sto (3,4) testLog') == '(3,4)' ]]
 # HP 48G User's Guide 12-11–14. Polar input stays rectangular in OmaRPN.
 [[ $("$cli" '(3,4) abs') == 5 ]]
 [[ $("$cli" '-7 abs') == 7 ]]

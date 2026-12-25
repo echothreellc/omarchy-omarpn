@@ -162,7 +162,7 @@
   "Example": "Eksempel",
   "Unknown help topic: %1": "Ukendt hjælpeemne: %1",
   "Take the xth root of y.": "Beregn den x-te rod af y.",
-  "Take the square root of x (x ≥ 0).": "Beregn kvadratroden af x (x ≥ 0).",
+  "Take the principal square root. For negative real x, enter (x,0).": "Beregn kvadratrodens hovedværdi. Indtast (x,0) for negative reelle x.",
   "Recall register %1.": "Hent register %1.",
   "Store x in a named variable and remove x from the stack.": "Gem x i en navngiven variabel og fjern x fra stakken.",
   "Exit the interactive calculator.": "Afslut den interaktive lommeregner.",

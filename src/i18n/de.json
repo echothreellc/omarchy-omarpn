@@ -162,7 +162,7 @@
   "Example": "Beispiel",
   "Unknown help topic: %1": "Unbekanntes Hilfethema: %1",
   "Take the xth root of y.": "Die x-te Wurzel aus y ziehen.",
-  "Take the square root of x (x ≥ 0).": "Die Quadratwurzel von x ziehen (x ≥ 0).",
+  "Take the principal square root. For negative real x, enter (x,0).": "Den Hauptwert der Quadratwurzel berechnen. Für negative reelle x bitte (x,0) eingeben.",
   "Recall register %1.": "Register %1 abrufen.",
   "Store x in a named variable and remove x from the stack.": "x in einer benannten Variablen speichern und vom Stapel entfernen.",
   "Exit the interactive calculator.": "Den interaktiven Rechner beenden.",

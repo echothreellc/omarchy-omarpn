@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1–3 complete. Roots, powers and scientific functions are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–4A complete. General powers and roots are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -114,6 +114,8 @@ Defer polar input syntax until it can share coordinate conventions with
 
 ### 4. Roots, powers and scientific functions
 
+#### 4A. Principal square roots, integer powers, exp and ln (complete)
+
 Keep real calculations in the real domain by default. `-1 sqrt` retains
 its current domain error. `(-1,0) sqrt` returns `(0,1)`. This makes the
 choice explicit in a script without adding a global mode.
@@ -124,10 +126,16 @@ part when the real part is zero. The imaginary part of `ln` uses the
 principal angle in radians regardless of display mode. Reject `ln` at zero.
 Use integer exponentiation directly so `(0,1) 4 ^` gives `(1,0)`.
 
-Evaluate GNU MPC for the remaining powers, roots, trigonometric and
-hyperbolic functions and their inverses. Before adding a dependency,
+#### 4B. General powers and roots
+
+Evaluate GNU MPC for the remaining powers and roots. Before adding a dependency,
 compare branch behavior, precision and packaging on both Arch targets.
-Document angle handling and branch cuts for each family as it ships.
+Document principal values and branch cuts.
+
+#### 4C. Trigonometric and hyperbolic functions
+
+Extend trigonometric and hyperbolic functions and their inverses to complex
+inputs. Document angle handling and branch cuts for each family as it ships.
 
 ### 5. Desktop entry and discovery
 

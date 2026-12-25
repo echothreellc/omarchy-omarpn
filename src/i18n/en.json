@@ -162,7 +162,7 @@
   "Example": "Example",
   "Unknown help topic: %1": "Unknown help topic: %1",
   "Take the xth root of y.": "Take the xth root of y.",
-  "Take the square root of x (x ≥ 0).": "Take the square root of x (x ≥ 0).",
+  "Take the principal square root. For negative real x, enter (x,0).": "Take the principal square root. For negative real x, enter (x,0).",
   "Recall register %1.": "Recall register %1.",
   "Store x in a named variable and remove x from the stack.": "Store x in a named variable and remove x from the stack.",
   "Exit the interactive calculator.": "Exit the interactive calculator.",

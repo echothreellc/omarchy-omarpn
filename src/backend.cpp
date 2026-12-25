@@ -1224,6 +1224,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         } else {
             if ((!x.isComplex() && !x.isUnitlessReal()) || (!y.isComplex() && !y.isUnitlessReal()) ||
                 (key == "conj" && !x.isComplex())) return tr("Invalid number");
+            if (key == "^" && (x.isComplex() || x.operand().contains("π"))) return tr("Integers required");
             const QString xi = x.isComplex() ? x.imaginary : "0";
             const QString yi = y.isComplex() ? y.imaginary : "0";
             if (key == "==" || key == "!=" || key == "≠") {

@@ -493,6 +493,142 @@ Decimal::Result Decimal::argument(const QString &real, const QString &imaginary,
     return angle.format();
 }
 
+namespace {
+Decimal::ComplexResult complexResult(const Number &real, const Number &imaginary) {
+    const auto r = real.format(), i = imaginary.format();
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+}
+
+Decimal::ComplexResult exactComplexResult(const mpq_class &real, const mpq_class &imag) {
+    auto store = [](const mpq_class &coordinate) {
+        Number n;
+        mpfr_set_q(n.v, coordinate.get_mpq_t(), nearest);
+        return n.format(decimalRounding(n.v, [&] { return coordinate; }));
+    };
+    const auto r = store(real), i = store(imag);
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+}
+
+Decimal::ComplexResult complexPower(const QString &real, const QString &imaginary, const QString &power) {
+    const auto exponent = coefficient(power);
+    if (exponent.get_den() != 1) return {{}, {}, Error::IntegerRequired};
+    if (exponent == 0) return {"1", "0"};
+    if (real == "0" && imaginary == "0") {
+        if (exponent < 0) return {{}, {}, Error::DivisionByZero};
+        return {"0", "0"};
+    }
+    // The four axial unit values repeat exactly, even for 10,000-digit powers.
+    if ((real == "0" && (imaginary == "1" || imaginary == "-1")) ||
+        (imaginary == "0" && (real == "1" || real == "-1"))) {
+        const int quarter = real == "1" ? 0 : imaginary == "1" ? 1 : real == "-1" ? 2 : 3;
+        const auto index = quarter * mpz_fdiv_ui(exponent.get_num_mpz_t(), 4) % 4;
+        static const std::array<Decimal::ComplexResult, 4> cycle{{
+            {"1", "0"}, {"0", "1"}, {"-1", "0"}, {"0", "-1"}
+        }};
+        return cycle[index];
+    }
+    const mpz_class n = abs(exponent.get_num());
+    const auto bits = mpz_sizeinbase(n.get_mpz_t(), 2);
+    // Use exact products for small powers, including exact decimal midpoints.
+    // Bound the growth of rational numerators and denominators for huge inputs.
+    const auto a = coefficient(real), b = coefficient(imaginary);
+    const auto width = [](const mpq_class &q) {
+        return mpz_sizeinbase(q.get_num_mpz_t(), 2) + mpz_sizeinbase(q.get_den_mpz_t(), 2);
+    };
+    if (n * (width(a) + width(b)) <= 262144) {
+        mpq_class r = a, i = b;
+        auto multiply = [&](const mpq_class &u, const mpq_class &v) {
+            const mpq_class next = r*u - i*v;
+            i = r*v + i*u;
+            r = next;
+        };
+        for (auto bit = bits - 1; bit > 0; --bit) {
+            multiply(r, i);
+            if (mpz_tstbit(n.get_mpz_t(), bit - 1)) multiply(a, b);
+        }
+        if (exponent < 0) {
+            const mpq_class norm = r*r + i*i;
+            r /= norm;
+            i /= -norm;
+        }
+        return exactComplexResult(r, i);
+    }
+    Number x, y, r, i, temp;
+    // Each squaring can cost a bit of precision. Keep the guard bits even
+    // for large decimal exponents and never round a partial power to storage.
+    for (auto *part : {&x, &y, &r, &i, &temp}) mpfr_set_prec(part->v, 512 + bits);
+    mpfr_set_q(x.v, a.get_mpq_t(), nearest);
+    mpfr_set_q(y.v, b.get_mpq_t(), nearest);
+    if (exponent < 0) {
+        mpfr_fmma(temp.v, x.v, x.v, y.v, y.v, nearest);
+        mpfr_div(x.v, x.v, temp.v, nearest);
+        mpfr_div(y.v, y.v, temp.v, nearest);
+        mpfr_neg(y.v, y.v, nearest);
+    }
+    mpfr_set(r.v, x.v, nearest);
+    mpfr_set(i.v, y.v, nearest);
+    auto multiply = [&](const Number &a, const Number &b) {
+        mpfr_fmms(temp.v, r.v, a.v, i.v, b.v, nearest);
+        mpfr_fmma(i.v, r.v, b.v, i.v, a.v, nearest);
+        mpfr_swap(r.v, temp.v);
+    };
+    for (auto bit = bits - 1; bit > 0; --bit) {
+        multiply(r, i);
+        if (mpz_tstbit(n.get_mpz_t(), bit - 1)) multiply(x, y);
+        // The modulus is monotone in the positive partial exponent. Stop
+        // well outside the decimal range before MPFR itself can overflow.
+        const auto scale = mpfr_get_exp(mpfr_cmpabs(r.v, i.v) >= 0 ? r.v : i.v);
+        if (scale > 34000) return {{}, {}, Error::Overflow};
+        if (scale < -34000) return {{}, {}, Error::Underflow};
+    }
+    return complexResult(r, i);
+}
+
+Decimal::ComplexResult complexFunction(const QString &key, const QString &real, const QString &imaginary) {
+    Number x(real), y(imaginary), r, i, temp;
+    if (key == "sqrt") {
+        if (real == "0" && imaginary == "0") return {"0", "0"};
+        // Compute the larger component without cancellation, then use 2uv = y.
+        mpfr_hypot(temp.v, x.v, y.v, nearest);
+        mpfr_abs(r.v, x.v, nearest);
+        mpfr_add(r.v, r.v, temp.v, nearest);
+        mpfr_div_2ui(r.v, r.v, 1, nearest);
+        mpfr_sqrt(r.v, r.v, nearest);
+        mpfr_div(i.v, y.v, r.v, nearest);
+        mpfr_div_2ui(i.v, i.v, 1, nearest);
+        if (mpfr_sgn(x.v) < 0) {
+            mpfr_swap(r.v, i.v);
+            mpfr_abs(r.v, r.v, nearest);
+            mpfr_copysign(i.v, i.v, y.v, nearest);
+        }
+    } else if (key == "ln") {
+        if (real == "0" && imaginary == "0") return {{}, {}, Error::Undefined};
+        // Near the unit circle, even hypot(1, 1e-100) can round to one.
+        // Form |z|² − 1 exactly before taking log1p.
+        const auto a = coefficient(real), b = coefficient(imaginary);
+        const mpq_class norm = a*a + b*b;
+        if (norm > mpq_class(1, 2) && norm < 2) {
+            const mpq_class delta = norm - 1;
+            mpfr_set_q(temp.v, delta.get_mpq_t(), nearest);
+            mpfr_log1p(r.v, temp.v, nearest);
+        } else {
+            mpfr_set_q(temp.v, norm.get_mpq_t(), nearest);
+            mpfr_log(r.v, temp.v, nearest);
+        }
+        mpfr_div_2ui(r.v, r.v, 1, nearest);
+        mpfr_atan2(i.v, y.v, x.v, nearest);
+    } else {
+        mpfr_exp(temp.v, x.v, nearest);
+        if (mpfr_inf_p(temp.v)) return {{}, {}, Error::Overflow};
+        if (mpfr_zero_p(temp.v)) return {{}, {}, Error::Underflow};
+        mpfr_sin_cos(i.v, r.v, y.v, nearest);
+        mpfr_mul(r.v, r.v, temp.v, nearest);
+        mpfr_mul(i.v, i.v, temp.v, nearest);
+    }
+    return complexResult(r, i);
+}
+}
+
 Decimal::ComplexResult Decimal::direction(const QString &real, const QString &imaginary) {
     if (real == "0" && imaginary == "0") return {"0", "0"};
     // Normalize before rounding or range-checking the radius. It may exceed
@@ -501,12 +637,13 @@ Decimal::ComplexResult Decimal::direction(const QString &real, const QString &im
     mpfr_hypot(radius.v, x.v, y.v, nearest);
     mpfr_div(u.v, x.v, radius.v, nearest);
     mpfr_div(v.v, y.v, radius.v, nearest);
-    const auto r = u.format(), i = v.format();
-    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+    return complexResult(u, v);
 }
 
 Decimal::ComplexResult Decimal::complexArithmetic(const QString &key, const QString &yr, const QString &yi,
                                                    const QString &xr, const QString &xi) {
+    if (key == "^") return complexPower(yr, yi, xr);
+    if (key == "sqrt" || key == "ln" || key == "exp") return complexFunction(key, xr, xi);
     // Keep decimal products and exact fractions rational through cancellation.
     // Only the final coordinates pass through MPFR and the storage range checks.
     const auto c = coefficient(xr), d = coefficient(xi);
@@ -534,13 +671,7 @@ Decimal::ComplexResult Decimal::complexArithmetic(const QString &key, const QStr
         imag = -d;
     } else return {{}, {}, Error::InvalidNumber};
 
-    auto store = [](const mpq_class &coordinate) {
-        Number n;
-        mpfr_set_q(n.v, coordinate.get_mpq_t(), nearest);
-        return n.format(decimalRounding(n.v, [&] { return coordinate; }));
-    };
-    const auto r = store(real), i = store(imag);
-    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+    return exactComplexResult(real, imag);
 }
 
 Decimal::Fraction Decimal::parseFraction(const QString &text) {

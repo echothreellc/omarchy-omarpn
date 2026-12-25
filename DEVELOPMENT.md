@@ -42,13 +42,16 @@ Every run starts with fixed boundary checks. Subsequent cases cycle through
 arithmetic, extreme exponents, cancellation, chained operations, exact
 fractions, statistics, roots, powers, logs, exponentials, trigonometry,
 hyperbolic functions, factorials, domain errors, rectangular complex arithmetic,
-magnitudes, principal angles and complex directions. Each case gets its own
+magnitudes, principal angles, complex directions, square roots, integer
+powers, exponentials and logarithms. Each case gets its own
 random generator derived from the seed and one-based case number. The
 driver starts a clean calculator for each expression.
 
 The reference uses Python decimals, exact fractions and integers, and the
 pure-Python backend of mpmath. It uses 250 decimal digits for inexact work
 and rounds intermediate stack results to 64 digits with ties to even.
+Complex integer powers use repeated decimal multiplication at 3,000 digits
+to preserve halfway cases independently of the engine.
 It checks exact fraction labels and expected error messages separately.
 Any discrepancy fails the run, including a single last-place difference.
 The runner recalculates mismatches at 500 digits to detect an unstable

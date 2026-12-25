@@ -851,6 +851,89 @@ private slots:
         QCOMPARE(b.saveWithHistory(), before);
     }
 
+    // HP 48G User's Guide 12-13. OmaRPN requires explicit complex inputs.
+    // Full-precision references computed independently with mpmath at 200 digits.
+    void complexScientific() {
+        Backend b;
+        b.configure("significant", 2);
+        b.press("paste", "(-2,-3)");
+        b.press("sqrt");
+        QCOMPARE(b.press("copy").copyText,
+                 QString("(0.895977476129838124715733755290043441043324199554931493244900699,"
+                         "-1.674149228035540040448039300849051821674708677883920366727287836)"));
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), QString("(-2,-3)"));
+        b.press("paste", "3");
+        b.press("^");
+        QCOMPARE(b.rows(true).last(), QString("(46,-9)"));
+        const auto after = b.save();
+        b.press("undo");
+        QCOMPARE(b.rows(true).last(), QString("3"));
+        b.press("redo");
+        QCOMPARE(b.save(), after);
+        b.press("lastarg");
+        QCOMPARE(b.rows(true).mid(2), QStringList({"(-2,-3)", "3"}));
+        b.press("paste", "(1,1e-100)");
+        b.press("paste", "1e100");
+        b.press("^");
+        QCOMPARE(b.rows(true).last(),
+                 QString("(0.5403023058681397174009366074429766037323104206179222276700972554,"
+                         "0.84147098480789650665250232163029899962256306079837106567275171)"));
+        // Exact imaginary part ends in ...0625, halfway at digit 64.
+        b.press("paste", "(10.6718401623375108,-0.0000386175960848890175)");
+        b.press("paste", "3");
+        b.press("^");
+        b.press("im");
+        QCOMPARE(b.rows(true).last(), QString("-0.01319426232755886342834845596020455431356157797465735615572589062"));
+        for (auto mode : {"deg", "grad", "rad"}) {
+            b.press(mode);
+            b.press("paste", "(1,2)");
+            b.press("exp");
+            QCOMPARE(b.rows(true).last(),
+                     QString("(-1.13120438375681363843125525551079471062886799582652575021772191,"
+                             "2.471726672004818927616930893551664532736190369241008184200758835)"));
+            b.press("paste", "(-1,0)");
+            b.press("ln");
+            QCOMPARE(b.rows(true).last(),
+                     QString("(0,3.141592653589793238462643383279502884197169399375105820974944592)"));
+        }
+    }
+
+    void complexScientificErrors() {
+        Backend b;
+        b.press("paste", "(3,4)");
+        b.press("stoA");
+        auto fails = [&](QString key, QString expected) {
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), expected);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        for (auto exponent : {"0.5", "1/3", "π", "(2,0)"}) {
+            b.press("paste", exponent);
+            fails("^", "Integers required");
+            b.press("drop");
+        }
+        b.press("paste", "(0,0)");
+        fails("ln", "Undefined result");
+        b.press("paste", "-1");
+        fails("^", "Division by zero");
+        b.press("paste", "(1e9000,0)");
+        fails("exp", "Numeric overflow");
+        b.press("9");
+        fails("^", "Numeric overflow");
+        b.press("drop");
+        b.press("neg");
+        fails("exp", "Numeric underflow");
+        b.press("paste", "-9");
+        fails("^", "Numeric underflow");
+        b.press("program", "bad << (1,2) exp stoA (0,0) ln >>");
+        const auto before = b.saveWithHistory();
+        b.press("call", "bad");
+        QCOMPARE(b.error(), QString("Undefined result"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void complexRecovery() {
         Backend b;
         auto fails = [&](QString key, QString payload = {}) {
@@ -871,7 +954,7 @@ private slots:
         const auto saved = b.save();
         QVERIFY(!b.restore(corrupt));
         QCOMPARE(b.save(), saved);
-        for (auto op : {"<", "sig+", "r->c", "sqrt", "r2b"}) fails(op);
+        for (auto op : {"<", "sig+", "r->c", "root", "r2b"}) fails(op);
         b.press("program", "bad << stoA (0,0) / >>");
         fails("call", "bad");
         b.press("0");

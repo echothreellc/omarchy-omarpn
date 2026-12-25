@@ -162,7 +162,7 @@
   "Example": "Ejemplo",
   "Unknown help topic: %1": "Tema de ayuda desconocido: %1",
   "Take the xth root of y.": "Calcula la raíz de índice x de y.",
-  "Take the square root of x (x ≥ 0).": "Calcula la raíz cuadrada de x (x ≥ 0).",
+  "Take the principal square root. For negative real x, enter (x,0).": "Calcula la raíz cuadrada principal. Para un real negativo x, introduce (x,0).",
   "Recall register %1.": "Recupera el registro %1.",
   "Store x in a named variable and remove x from the stack.": "Guarda x en una variable con nombre y quita x de la pila.",
   "Exit the interactive calculator.": "Sale de la calculadora interactiva.",

@@ -24,7 +24,7 @@ STORAGE = Context(prec=64, rounding=ROUND_HALF_EVEN)
 BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
-          "factorial", "domain", "complex", "polar")
+          "factorial", "domain", "complex", "polar", "complex_scientific")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -71,6 +71,25 @@ def calculate(group, rng):
     def decimal(scale=20):
         return D(sign() * integer(1, 10**18 - 1)).scaleb(integer(-scale, scale) - 17)
 
+    if group == "complex_scientific":
+        op = pick(("sqrt", "ln", "exp", "^"))
+        a, b = decimal(2 if op == "exp" else 15), decimal(15)
+        z = mp.mpc(str(a), str(b))
+        if op == "^":
+            n = integer(-35, 35)
+            # Binary approximations can put an exact decimal tie on the
+            # wrong side. Compute the small integer powers independently.
+            with localcontext() as ctx:
+                ctx.prec = 3000
+                u, v = D(1), D(0)
+                for _ in range(abs(n)):
+                    u, v = u*a - v*b, u*b + v*a
+                if n < 0:
+                    norm = u*u + v*v
+                    u, v = u/norm, -v/norm
+                return f"({a},{b}) {n} ^", (u, v)
+        result = {"sqrt": mp.sqrt, "ln": mp.log, "exp": mp.exp}[op](z)
+        return f"({a},{b}) {op}", (result.real, result.imag)
     if group == "polar":
         a, b = decimal(60), decimal(60)
         z = mp.mpc(str(a), str(b))

@@ -337,6 +337,37 @@ Named values and reported registers use `typed.variables` and `typed.registers`.
 Lists containing pairs include a zero-based `items` map. Only entries that
 contain complex numbers appear in these maps.
 
+#### Complex roots, powers and logarithms
+
+Use a pair to select complex arithmetic explicitly. For example, `-1 sqrt`
+still gives a real-domain error, while `(-1,0) sqrt` gives `(0,1)`.
+
+| Input | Result |
+| --- | --- |
+| `(-4,0) sqrt` | `(0,2)` |
+| `(3,-4) sqrt` | `(2,-1)` |
+| `(0,1) 4 ^` | `(1,0)` |
+| `(3,4) -2 ^` | `(-0.0112,-0.0384)` |
+| `(0,0) exp` | `(1,0)` |
+| `(-1,0) ln` | `(0,π)` to stored precision |
+
+- `sqrt` returns the principal square root. Its real part is positive
+  unless the result lies on the imaginary axis, where the imaginary part
+  is nonnegative.
+- For `z n ^`, put the complex base on level 2 and a real integer exponent
+  on level 1. Negative exponents take the reciprocal. A zero exponent
+  gives `(1,0)`, including for a zero base. Zero to a negative power fails.
+  Fractional and complex exponents are outside this command's current scope.
+- `exp` takes the imaginary component in radians. `ln` returns the natural
+  logarithm of the magnitude and the principal angle in radians, even in
+  DEG or GRAD. Its angle lies in (−π, π]. The logarithm of zero is undefined.
+- Both `sqrt` and `ln` have a branch cut along the negative real axis.
+  On the cut they select the positive imaginary side. Just below the cut
+  the imaginary part is negative.
+
+Use the same operations on complex variables in quoted expressions.
+For example, `(-4,0) z sto 'sqrt(z)^2' eval` returns `(-4,0)`.
+
 ### Script files
 
 Save the following as `triangle.rpn`:
