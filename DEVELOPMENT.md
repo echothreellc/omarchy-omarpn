@@ -178,6 +178,8 @@ Try an 8-bit rotate followed by a population count in the headless frontend. The
 
 ## Packaging and releases
 
+Follow the [release checklist](docs/RELEASING.md) from preparation through post-release verification.
+
 The standard install and the `omarpn` Arch package include both executables.
 Keep libedit in the package runtime dependencies. The
 [headless build](#building-another-frontend) installs only `omarpn-cli`.

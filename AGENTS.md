@@ -124,5 +124,7 @@ Offscreen tests cannot confirm placement on a live compositor.
 
 ## Releases
 
+Follow the [release checklist](docs/RELEASING.md).
+
 Update [ROADMAP.md](ROADMAP.md) with every release before tagging. Move completed
 items under the new version, link its GitHub release, and keep unfinished work open.
