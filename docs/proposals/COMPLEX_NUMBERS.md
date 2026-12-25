@@ -172,7 +172,7 @@ one undo step. Cancel preserves unfinished entry and the display mode.
 
 #### 5D. Full-precision inspector (complete)
 
-Tap a complex stack row or use **F7 → V** for the nearest complex level.
+Tap any complex stack row or use **F8** to inspect x.
 The inspector shows the stored coordinates, magnitude, and argument in
 the current angle unit. Copy a single value or the rectangular pair
 without modifying entry, stack, or history.

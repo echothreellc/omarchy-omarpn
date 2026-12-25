@@ -75,13 +75,13 @@ static Decimal::Result parseEntry(const QString &part, int base) {
     return Decimal::parse(part.mid(1, part.size() - 1 - bool(suffix)), suffix ? suffix : base, true);
 }
 
-QStringList Backend::numbers(const QList<Value> &values, const QString &entry, bool full, QVariantMap *complexRows) const {
+QStringList Backend::numbers(const QList<Value> &values, const QString &entry, bool full, QVariantMap *complexRows, int wordBits) const {
     QStringList rows;
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
         if (value.isList()) {
-            const auto items = numbers(value.items, {}, full);
+            const auto items = numbers(value.items, {}, full, nullptr, wordBits);
             rows << (items.isEmpty() ? "{ }" : "{ " + items.join(' ') + " }");
         } else if (value.isComplex()) {
             QString first = value.text, second = value.imaginary, suffix;
@@ -130,7 +130,7 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
         else if (full && value.isReal()) rows << value.operand();
         else if (!value.fraction.isEmpty()) rows << value.fraction;
         else rows << (value.isReal() ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
-                            : wordText(value.text, state.base, state.wordSize));
+                            : wordText(value.text, state.base, wordBits ? wordBits : state.wordSize));
         rows.last() += value.suffix();
     }
     if (!entry.isEmpty()) rows << (decimalComma() ? QString(entry).replace('.', ',') : entry);
@@ -512,17 +512,37 @@ static QString mathMessage(Decimal::Error error) {
     }
 }
 
-QVariantMap Backend::inspectComplex(int level) const {
+QVariantMap Backend::inspectLevel(int level) const {
     if (level < 1 || level > state.stack.size()) return {};
     const auto &value = state.stack.at(state.stack.size() - level);
-    if (!value.isComplex()) return {};
-
-    const auto radius = Decimal::magnitude(value.text, value.imaginary);
-    const auto angle = Decimal::argument(value.text, value.imaginary, turnSize());
-    return {{"real", value.text}, {"imaginary", value.imaginary},
-            {"pair", numbers({value}, {}, true).first()},
-            {"magnitude", radius.value}, {"magnitudeError", mathMessage(radius.error)},
-            {"argument", angle.value}, {"argumentError", mathMessage(angle.error)}};
+    // Inspection includes bits hidden by STWS, even in nested lists.
+    QVariantMap fields{{"literal", numbers({value}, {}, true, nullptr, Decimal::maxBits).first()}};
+    if (value.isComplex()) {
+        const auto radius = Decimal::magnitude(value.text, value.imaginary);
+        const auto angle = Decimal::argument(value.text, value.imaginary, turnSize());
+        fields.insert("real", value.text);
+        fields.insert("imaginary", value.imaginary);
+        fields.insert("magnitude", radius.value);
+        fields.insert("magnitudeError", mathMessage(radius.error));
+        fields.insert("argument", angle.value);
+        fields.insert("argumentError", mathMessage(angle.error));
+    } else if (value.isReal()) {
+        if (!value.fraction.isEmpty()) fields.insert("fraction", value.fraction);
+        fields.insert("decimal", value.text);
+        if (!value.unit.isEmpty()) fields.insert("unit", value.unit);
+    } else if (value.isWord()) {
+        for (int base : {2, 8, 10, 16})
+            fields.insert(QString::number(base), wordText(value.text, base, Decimal::maxBits));
+    } else if (value.isList()) {
+        const auto items = numbers(value.items, {}, true, nullptr, Decimal::maxBits);
+        fields.insert("count", items.size());
+        fields.insert("list", items.isEmpty() ? QString("{ }") : items.join('\n'));
+    } else {
+        const auto key = value.isString() ? "string" : value.isProgram() ? "program"
+                       : value.isAlgebraic() ? "expression" : "value";
+        fields.insert(key, value.text);
+    }
+    return fields;
 }
 
 static QString stringContents(const QString &literal) {

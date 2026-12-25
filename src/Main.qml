@@ -49,11 +49,7 @@ ApplicationWindow {
     readonly property bool angleMenu: screenData.angleMenu
     readonly property bool complexMenu: screenData.complexMenu
     readonly property string complexMode: screenData.complexMode
-    readonly property int nearestComplex: {
-        const indices = Object.keys(screenData.complexRows)
-        return indices.length ? screenData.depth - Math.max(...indices) : 0
-    }
-    readonly property bool showComplexMode: complexMode === "POLAR" || nearestComplex > 0
+    readonly property bool showComplexMode: complexMode === "POLAR" || Object.keys(screenData.complexRows).length > 0
     readonly property bool choosingMode: baseMenu || angleMenu || complexMenu
     readonly property string angleUnit: screenData.angleUnit
     readonly property bool second: screenData.second
@@ -112,6 +108,11 @@ ApplicationWindow {
             settings.page = "complex"
             settings.open()
         }
+    }
+    Shortcut {
+        sequence: "F8"
+        enabled: !help.visible && !settings.visible
+        onActivated: inspector.inspect(1)
     }
     Shortcut { sequence: "F1"; enabled: !settings.editingPair && !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
@@ -603,7 +604,7 @@ ApplicationWindow {
                     required property int index
                     readonly property bool entering: win.screenData.editing && index === 0
                     TapHandler {
-                        enabled: !!stackValue.variants
+                        enabled: !level.entering && stackValue.rowIndex >= 0
                         onTapped: inspector.inspect(win.screenData.depth - stackValue.rowIndex)
                     }
                     width: stack.width
@@ -677,7 +678,9 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page === "complex" ? 420 : editingPair ? 410 : page ? 490 : 420), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
+                         win.height - win.scaled(16),
+                         inspecting ? inspectionFields.implicitHeight + win.scaled(inspector.values.literal ? 156 : 110) : win.height)
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -719,7 +722,7 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.inspecting ? qsTr("Level %1").arg(inspector.depth) + " · " + win.complexMode
+                    text: settings.inspecting ? qsTr("Stack Inspector")
                         : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
                         : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
                     font.bold: true
@@ -867,9 +870,7 @@ ApplicationWindow {
                 property int depth: 0
                 property string copied: ""
                 function inspect(number: int) {
-                    const data = calculator.inspectComplex(number)
-                    if (!data.pair) return
-                    values = data
+                    values = calculator.inspectLevel(number)
                     depth = number
                     copied = ""
                     settings.page = "inspect"
@@ -883,8 +884,17 @@ ApplicationWindow {
                 }
                 Shortcut {
                     sequence: "Ctrl+C"
-                    enabled: settings.visible && settings.inspecting
-                    onActivated: inspector.copy("pair")
+                    enabled: settings.visible && settings.inspecting && !!inspector.values.literal
+                    onActivated: inspector.copy("literal")
+                }
+                Label {
+                    objectName: "inspectedLevel"
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: !inspector.values.literal ? qsTr("Empty stack")
+                        : qsTr("Level %1").arg(inspector.depth)
+                          + (inspector.values.real !== undefined ? " · " + win.complexMode : "")
+                    color: win.accent
                 }
                 ScrollView {
                     id: inspectionScroll
@@ -893,15 +903,26 @@ ApplicationWindow {
                     contentWidth: availableWidth
                     clip: true
                     ColumnLayout {
+                        id: inspectionFields
                         width: inspectionScroll.availableWidth - win.scaled(8)
                         spacing: win.scaled(6)
                         Repeater {
+                            id: fieldRows
                             model: [
-                                ["real", qsTr("Real part")],
-                                ["imaginary", qsTr("Imaginary part")],
-                                ["magnitude", qsTr("Magnitude")],
-                                ["argument", qsTr("Angle") + " · " + win.angleUnit]
-                            ]
+                                ["real", qsTr("Real part"), true],
+                                ["imaginary", qsTr("Imaginary part"), true],
+                                ["magnitude", qsTr("Magnitude"), true],
+                                ["argument", qsTr("Angle") + " · " + win.angleUnit, true],
+                                ["fraction", qsTr("Fraction")],
+                                ["decimal", qsTr("Decimal value"), true],
+                                ["unit", qsTr("Unit")],
+                                ["2", "BIN"], ["8", "OCT"], ["10", "DEC"], ["16", "HEX"],
+                                ["list", qsTr("List (%1)").arg(inspector.values.count ?? 0)],
+                                ["string", qsTr("String")],
+                                ["program", qsTr("Program")],
+                                ["expression", qsTr("Expression")],
+                                ["value", qsTr("Value")]
+                            ].filter(field => inspector.values[field[0]] !== undefined)
                             delegate: ColumnLayout {
                                 id: part
                                 required property var modelData
@@ -921,7 +942,7 @@ ApplicationWindow {
                                     }
                                     MenuKey {
                                         objectName: "copy-" + part.key
-                                        visible: part.value.length > 0
+                                        visible: part.value.length > 0 && fieldRows.count > 1
                                         Layout.fillWidth: false
                                         Layout.preferredWidth: win.scaled(82)
                                         Layout.preferredHeight: win.scaled(32)
@@ -941,19 +962,20 @@ ApplicationWindow {
                                     wrapMode: Text.WrapAnywhere
                                     textFormat: Text.PlainText
                                     text: !part.value ? (inspector.values[part.key + "Error"] ?? "")
-                                          : win.screenData.decimalComma ? part.value.replace(".", ",") : part.value
+                                          : part.modelData[2] && win.screenData.decimalComma ? part.value.replace(".", ",") : part.value
                                 }
                             }
                         }
                     }
                 }
                 MenuKey {
-                    objectName: "copy-pair"
-                    text: (inspector.copied === "pair" ? "✓ " : "") + qsTr("Copy pair") + "  (Ctrl+C)"
+                    objectName: "copy-literal"
+                    visible: !!inspector.values.literal
+                    text: (inspector.copied === "literal" ? "✓ " : "") + qsTr("Copy value") + "  (Ctrl+C)"
                     Layout.fillHeight: false
                     Layout.preferredHeight: win.scaled(40)
                     operation: true
-                    onClicked: inspector.copy("pair")
+                    onClicked: inspector.copy("literal")
                 }
             }
             ColumnLayout {
@@ -1072,21 +1094,6 @@ ApplicationWindow {
                     text: qsTr("Enter complex number") + "  (E)"
                     labelSize: 14
                     onClicked: editor.begin()
-                }
-                Shortcut {
-                    sequence: "V"
-                    enabled: settings.visible && settings.page === "complex" && win.nearestComplex > 0
-                    onActivated: inspector.inspect(win.nearestComplex)
-                }
-                MenuKey {
-                    objectName: "complex-inspect"
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: win.scaled(36)
-                    text: qsTr("Inspect complex number") + "  (V)"
-                    labelSize: 14
-                    enabled: win.nearestComplex > 0
-                    opacity: enabled ? 1 : 0.5
-                    onClicked: inspector.inspect(win.nearestComplex)
                 }
                 GridLayout {
                     Layout.fillWidth: true

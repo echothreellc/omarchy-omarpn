@@ -1444,6 +1444,28 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+## Stack Inspector
+
+Press **F8** to inspect **x** or tap any occupied stack row to inspect that
+level. The entry line stays separate. If you're typing a new number, F8
+shows the stored value beneath it. **Esc** or **Close** returns to the
+calculator without changing entry, stack, or undo history.
+
+| Value | Inspector contents |
+|---|---|
+| Real | Full stored precision |
+| Fraction | Fraction and decimal equivalent |
+| Quantity | Numeric value and unit |
+| Complex | Real and imaginary parts, magnitude, and angle |
+| Binary integer | BIN, OCT, DEC, and HEX, including stored bits hidden by the current word size |
+| List | Element count and one line per top-level element |
+| String, program, or algebraic expression | Complete text or source |
+
+Scroll for long values. **Copy** copies an individual field. **Copy value**
+or **Ctrl+C** copies the complete value with decimal points, including
+exact fractions, units, and list delimiters. For example, inspecting
+`1/4_m` shows `1/4`, `0.25`, and `m`. **Ctrl+C** copies `1/4_m`.
+
 ## Desktop complex numbers
 
 Press **F7** or choose **☰ → Complex**. To enter 3 + 4i, press **3 Enter 4 F7**
@@ -1480,19 +1502,11 @@ decimal comma, the stack shows pairs like `(1,25;-2,75)`. Copy still uses
 full-precision rectangular coordinates like `(1.25,-2.75)`. Errors and
 gesture or shift hints temporarily occupy the top stack row.
 
-Tap a complex stack row to inspect that level, or press **F7** then **V**
-to inspect the complex number nearest the top. The heading identifies
-the stack level and display mode. The inspector shows both stored
-components at full precision, the magnitude, and the angle in the current
-angle unit. Scroll to see longer values. At the origin the angle is
-undefined. If a calculation exceeds the numeric range, you can still
-copy the original components.
-
-Use **Copy** beside a value, or **Copy pair** (**Ctrl+C**) for the complete
-rectangular pair. For example, inspecting `(3,4)` in POLAR mode shows a
-magnitude of `5` and copies the pair as `(3,4)`. Clipboard numbers use
-decimal points. **Esc** or **Close** returns to the stack. Inspection and
-copying preserve unfinished input and undo history.
+The [Stack Inspector](#stack-inspector) shows both components, magnitude,
+and angle in the current angle unit. The angle at the origin is undefined.
+If a calculation exceeds the numeric range, you can still copy the
+original components. For example, inspecting `(3,4)` in POLAR mode shows
+a magnitude of `5` and copies the pair as `(3,4)`.
 
 The existing **±** key negates both components. Try **F7 I** followed
 by the lavender shift and **√x** to square i and get `(-1,0)`.
@@ -1762,8 +1776,8 @@ stay temporary even if the first window closes. CLI sessions are separate.
 | F7 | Open the Complex menu |
 | R / P with the coordinate selector open | Choose RECT / POLAR |
 | F7 then E | Enter real and imaginary parts |
-| F7 then V | Inspect the nearest complex stack value |
 | F7 then I | Push the imaginary unit `(0,1)` |
+| F8 | Open the Stack Inspector for x |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
 | b, o, d, h | Specify the input base of the current word |

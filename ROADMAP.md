@@ -11,6 +11,7 @@ Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can br
 
 ## Calculator features
 
+- [x] Inspect any occupied desktop stack level by tapping it, or press F8 for x.
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
 

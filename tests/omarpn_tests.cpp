@@ -4296,14 +4296,52 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
+    void inspectStoredLevels() {
+        Backend b;
+        auto push = [&](QString literal) {
+            b.press("paste", literal);
+            QCOMPARE(b.error(), QString());
+        };
+        push("1/4_m");
+        const auto quantity = b.inspectLevel(1);
+        QCOMPARE(quantity["fraction"].toString(), QString("1/4"));
+        QCOMPARE(quantity["decimal"].toString(), QString("0.25"));
+        QCOMPARE(quantity["unit"].toString(), QString("m"));
+        QCOMPARE(quantity["literal"].toString(), QString("1/4_m"));
+        push(R"("a.b")");
+        QCOMPARE(b.inspectLevel(1)["string"].toString(), QString(R"("a.b")"));
+        push("'2+3'");
+        QCOMPARE(b.inspectLevel(1)["expression"].toString(), QString("'2+3'"));
+        push("« 2 sq »");
+        QCOMPARE(b.inspectLevel(1)["program"].toString(), b.rows(true).last());
+        push("{ }");
+        QCOMPARE(b.inspectLevel(1)["list"].toString(), QString("{ }"));
+        push("{ 1/2 { #FFh (3,4) } }");
+        push("#FFh");
+        push("4");
+        b.press("stws");
+        const auto before = b.saveWithHistory();
+        const auto word = b.inspectLevel(1);
+        QCOMPARE(word["2"].toString(), QString("#11111111b"));
+        QCOMPARE(word["8"].toString(), QString("#377o"));
+        QCOMPARE(word["10"].toString(), QString("#255d"));
+        QCOMPARE(word["16"].toString(), QString("#FFh"));
+        QCOMPARE(word["literal"].toString(), QString("#255d"));
+        const auto list = b.inspectLevel(2);
+        QCOMPARE(list["count"].toInt(), 2);
+        QCOMPARE(list["list"].toString(), QString("1/2\n{ #255d (3,4) }"));
+        QCOMPARE(list["literal"].toString(), QString("{ 1/2 { #255d (3,4) } }"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void inspectComplexLevels() {
         Backend b;
-        QVERIFY(b.inspectComplex(1).isEmpty());
+        QVERIFY(b.inspectLevel(1).isEmpty());
         b.press("paste", "(-1,0)");
-        QVERIFY(b.inspectComplex(0).isEmpty());
-        QCOMPARE(b.inspectComplex(1)["argument"].toString(), QString("180"));
+        QVERIFY(b.inspectLevel(0).isEmpty());
+        QCOMPARE(b.inspectLevel(1)["argument"].toString(), QString("180"));
         b.press("rad");
-        QCOMPARE(b.inspectComplex(1)["argument"].toString(),
+        QCOMPARE(b.inspectLevel(1)["argument"].toString(),
                  QString("3.141592653589793238462643383279502884197169399375105820974944592"));
         b.press("grad");
         b.press("paste", "(0,-2)");
@@ -4311,20 +4349,20 @@ private slots:
         b.press("polar");
         b.press("3");
         const auto before = b.saveWithHistory();
-        QVERIFY(b.inspectComplex(1).isEmpty());
-        QCOMPARE(b.inspectComplex(2)["argument"].toString(), QString("-100"));
-        QCOMPARE(b.inspectComplex(2)["magnitude"].toString(), QString("2"));
-        QCOMPARE(b.inspectComplex(3)["pair"].toString(), QString("(-1,0)"));
+        QCOMPARE(b.inspectLevel(1)["decimal"].toString(), QString("7"));
+        QCOMPARE(b.inspectLevel(2)["argument"].toString(), QString("-100"));
+        QCOMPARE(b.inspectLevel(2)["magnitude"].toString(), QString("2"));
+        QCOMPARE(b.inspectLevel(3)["literal"].toString(), QString("(-1,0)"));
         QCOMPARE(b.saveWithHistory(), before);
         b.press("clear");
         b.press("paste", "(0,0)");
-        QCOMPARE(b.inspectComplex(1)["magnitude"].toString(), QString("0"));
-        QCOMPARE(b.inspectComplex(1)["argumentError"].toString(), QString("Undefined result"));
+        QCOMPARE(b.inspectLevel(1)["magnitude"].toString(), QString("0"));
+        QCOMPARE(b.inspectLevel(1)["argumentError"].toString(), QString("Undefined result"));
         b.press("paste", "(9e10000,9e10000)");
-        const auto large = b.inspectComplex(1);
+        const auto large = b.inspectLevel(1);
         QCOMPARE(large["magnitudeError"].toString(), QString("Numeric overflow"));
         QCOMPARE(large["argument"].toString(), QString("50"));
-        QCOMPARE(large["pair"].toString(), QString("(9e10000,9e10000)"));
+        QCOMPARE(large["literal"].toString(), QString("(9e10000,9e10000)"));
         QVERIFY(b.error().isEmpty());
     }
 
@@ -4876,14 +4914,27 @@ private slots:
         backend.press("paste", "9");
         backend.press("6");
         const auto beforeInspect = backend.saveWithHistory();
-        QTest::keyClick(window, Qt::Key_F7);
-        QTRY_VERIFY(menu->property("opened").toBool());
-        QTest::keyClick(window, Qt::Key_V);
-        QTRY_COMPARE(menu->property("page").toString(), QString("inspect"));
+        auto *stack = item(window->contentItem(), "stack");
+        QVERIFY(stack);
         auto inspected = [&](const QString &key) {
             auto *label = item(content, "inspect-" + key);
             return label ? label->property("text").toString() : QString();
         };
+        auto closeInspector = [&] {
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        };
+        QTest::keyClick(window, Qt::Key_F8);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(menu->property("page").toString(), QString("inspect"));
+        QTRY_COMPARE(inspected("decimal"), QString("9"));
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("9"));
+        closeInspector();
+        auto *complexRow = item(stack, "stack-value-2");
+        QVERIFY(complexRow);
+        QTest::mouseClick(window, Qt::LeftButton, {}, complexRow->mapToScene(complexRow->boundingRect().center()).toPoint());
+        QTRY_VERIFY(menu->property("opened").toBool());
         QTRY_COMPARE(inspected("real"), QString(exact).replace('.', ','));
         QCOMPARE(inspected("imaginary"), QString("-2,75"));
         option("copy-real");
@@ -4895,6 +4946,16 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.saveWithHistory(), beforeInspect);
+        backend.press("clear");
+        backend.press("paste", "1/4_m");
+        QTest::keyClick(window, Qt::Key_F8);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(inspected("decimal"), QString("0,25"));
+        QCOMPARE(inspected("fraction"), QString("1/4"));
+        QCOMPARE(inspected("unit"), QString("m"));
+        option("copy-literal");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("1/4_m"));
+        closeInspector();
         backend.configure("separator", 0);
         backend.press("clear");
         backend.press("7");
@@ -5025,8 +5086,6 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         backend.configure("notation", 0);
-        auto *stack = item(window->contentItem(), "stack");
-        QVERIFY(stack);
         auto swipe = [&](int dx, int steps = 5) {
             const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
             QTest::mousePress(window, Qt::LeftButton, {}, origin);
@@ -5307,7 +5366,7 @@ private slots:
             QCOMPARE(inspected("real"), QString("0"));
             QCOMPARE(inspected("imaginary"), QString("1"));
             QCOMPARE(inspected("argument"), QString("90"));
-            option("copy-pair");
+            option("copy-literal");
             QCOMPARE(QGuiApplication::clipboard()->text(), QString("(0,1)"));
             QTest::keyClick(window, Qt::Key_Escape);
             QTRY_VERIFY(!menu->property("visible").toBool());
