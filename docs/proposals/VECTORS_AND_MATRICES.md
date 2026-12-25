@@ -300,6 +300,8 @@ Document intentional differences and run the numerical and release checks.
 
 ## Shared presentation and interchange
 
+See [Phase 3F of the TUI proposal](TUI.md#phase-3f-structured-array-inspection) for the planned read-only grid, interactive CLI tables and clipboard formats.
+
 - Align small arrays by column. Show a shape summary for large objects and
   expand with `:full` or the desktop inspector. Copy full-precision bracket
   syntax so pasted values round-trip.

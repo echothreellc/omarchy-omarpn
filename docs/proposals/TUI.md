@@ -1,6 +1,8 @@
 # Full-screen terminal calculator
 
-**Phases 1–3 complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
+**Phases 1–2 and 3A–3E complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is planned before Phase 4.
+
+The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
 stack, reports, interactive programs, searchable F1 help and Ctrl+O actions.
 The multiline editor supports highlighting, completion, reverse history
@@ -409,6 +411,7 @@ and provide a tappable way to turn the mode off.
 | 3C | Atomic pick, roll and confirmed delete | Preserve typed operands and LAST X, undo once, handle a full stack |
 | 3D | Y copies stored text | Verify clipboard success, failure and selectable fallback without changing the stack |
 | 3E | Mouse selection and native mode | Check visible text, numbers, lines, cancellation, SSH and terminal restoration |
+| 3F | [Structured array inspection](#phase-3f-structured-array-inspection) | Inspect a cell across all three frontends and copy its stored value without changing the stack |
 
 F9 selects X initially. **↑** moves to the next deeper level. Home and
 End select the deepest level and X respectively. Space expands the
@@ -428,6 +431,76 @@ mutation as one engine transaction. Pushing the index as an ordinary
 user entry would cost an extra undo step and fail on a full stack. A full
 stack must reject duplication but still allow a valid move. Arbitrary
 level deletion needs shared backend support and regression tests.
+
+#### Phase 3F. Structured array inspection
+
+**Planned.** Give matrices and vectors a read-only grid in the desktop and
+terminal stack inspectors, with aligned tables in interactive CLI reports.
+Keep bracket notation available for copying, serialization and interchange.
+
+**Shared model.** Extend the backend inspection API with shape, type and
+row-major cells. Supply both formatted and stored values directly from
+the engine. Use one-based coordinates. Show vectors as one numbered row
+with a single element index and preserve their vector type on copy.
+Inspection, navigation and copying leave the draft, stack, LAST X and
+undo/redo history untouched.
+
+**TUI.** F9 shows a compact grid preview for the selected array. Space
+opens the grid at the first cell. Use the existing rounded frames and
+reverse video for the selection. Brackets below mark the selected cell.
+
+```text
+╭─ Matrix · Level 3 ──────────────────────── 3 × 4 ─╮
+│           1           2           3           4   │
+│  1     1.25        3.14           0          -2   │
+│  2        8       [1/3]          12        0.25   │
+│  3       -4           0           1           6   │
+╰───────────────────────────────────────────────────╯
+╭─ Cell [2,2] ─────────────────────────── Fraction ─╮
+│ Exact      1/3                                    │
+│ Decimal    0.333333333333333333333333333333333333 │
+│            3333333333333333333333333333           │
+╰───────────────────────────────────────────────────╯
+ ↑↓←→ Navigate   Y Copy cell   Esc Back
+```
+
+Arrow keys move the selection. Keep headers visible, accent the selected
+row and column labels, and show visible ranges when scrolling in either
+direction. Right-align numbers in automatically sized columns. Abbreviate
+long values only in the grid. Wrap the stored value in the cell pane and
+allow scrolling for full precision. For fractions show the exact form and
+decimal equivalent. Keep the selected cell visible through resizes.
+
+Inside the grid, Y copies the stored cell and Esc returns to the same
+stack level. In the stack browser, Y still copies the entire array.
+Keep pick, roll and delete in the browser so grid navigation cannot
+mutate the stack.
+
+**Desktop.** Use the same grid and cell detail in the existing Stack
+Inspector dialog. Support tap to select, swipe to scroll and keyboard
+navigation. Keep the selection and copy controls accessible at 292 × 440.
+Offer **Copy cell**, **Copy matrix** (or **Copy vector**) and **Copy as table**
+in both graphical and terminal inspectors. Whole-array copy uses the
+full-precision RPN literal. Table copy uses tab-separated stored cells
+and one line per row, without headers or layout padding.
+
+**Interactive CLI.** Label stack level, type and dimensions above a
+numbered table. Split wide tables into column groups with repeated row
+labels. Preserve full-precision literal output and all existing formats
+for scripts, one-shot commands, pipes, `--json` and `--keys`.
+
+| Milestone | Deliverable | Acceptance check |
+| --- | --- | --- |
+| 3F.1 | Shared backend inspection model | Verify shape, coordinates, exact fractions and hidden digits against stored operands |
+| 3F.2 | TUI preview and expanded grid | Navigate both axes, resize to 40 × 10 and return to the draft |
+| 3F.3 | Desktop grid and cell detail | Select by touch and keyboard at minimum, default and tall window sizes |
+| 3F.4 | Interactive CLI reports | Check alignment and compare batch and machine output byte for byte |
+| 3F.5 | Cell, array and TSV copy | Round-trip the literal, verify TSV order and exercise clipboard fallback |
+| 3F.6 | Cross-frontend regression tests | Cover vectors, rectangular and large arrays, long values, navigation, resizing and unchanged undo history |
+
+Reuse the grid model, viewport and selection behavior in the Phase 8
+[Matrix Writer](#matrix-writer) and statistics dataset editor. Editing
+and committing changes belong to that later phase.
 
 #### Highlight-to-copy
 
@@ -742,7 +815,7 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | --- | --- | --- |
 | 1 | Separate `omarpn-tui` executable, shared terminal library, screen lifecycle, live stack, input, [program display](#running-interactive-programs), [searchable shortcuts and action menu](#keyboard-shortcuts-and-action-menu), help and resize | Compute `3 4 +`, run Echo Hunt, resize and quit with shell state restored |
 | 2 | [Command editor](#command-editor), external editing, completion, highlighting and reverse search | Edit a multiline draft externally, review it, submit once and recall one history entry |
-| 3 | Stack browser, full precision, [highlight-to-copy](#highlight-to-copy) and indexed operations | Copy rounded text and full precision separately. Pick, roll and undo without changing hidden digits |
+| 3 | Stack browser, [structured array inspection](#phase-3f-structured-array-inspection), full precision, [highlight-to-copy](#highlight-to-copy) and indexed operations | Copy rounded text and full precision separately. Pick, roll and undo without changing hidden digits |
 | 4 | Base, angle, units, complex numbers, statistics, memory and settings | Preview conversions and a fit without changing live state, then commit both `lr` results once |
 | 5 | Result history and session browser | Switch and reopen a named CLI session with the correct histories and locks |
 | 6 | Program browser and editor | Save a valid definition, reject a broken edit and preserve the original |

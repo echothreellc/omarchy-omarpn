@@ -7,6 +7,7 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up
 
+Add [structured array inspection](docs/proposals/TUI.md#phase-3f-structured-array-inspection) across the desktop, TUI and interactive CLI.
 Prepare the [first TUI release](docs/proposals/TUI.md#verification) with keyboard and resize checks on both architectures.
 Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
 
@@ -104,12 +105,13 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 2D. Contextual Tab completion
   - [x] 2E. Reverse history search
   - [x] 2F. External editor and end-to-end verification
-- [x] **TUI phase 3.** [Stack and precision](docs/proposals/TUI.md#phase-3-milestones)
+- [ ] **TUI phase 3.** [Stack and precision](docs/proposals/TUI.md#phase-3-milestones)
   - [x] 3A. F9 stack browser
   - [x] 3B. Precision inspector
   - [x] 3C. Indexed stack operations
   - [x] 3D. Full-value clipboard and fallback
   - [x] 3E. Highlight-to-copy and native selection
+  - [ ] 3F. [Structured array inspection](docs/proposals/TUI.md#phase-3f-structured-array-inspection) (3F.1–3F.6)
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
