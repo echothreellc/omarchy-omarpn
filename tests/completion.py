@@ -37,3 +37,31 @@ query(0, b"\0\0", False, "--complete-v2")
 complete("")
 complete("é", suffix="Ω", after=[""])
 assert not state.exists()
+
+assert complete("--s", suffix="ion") == ["--session"]
+assert "--session" not in complete("--fresh", "--")
+assert "--fresh" not in complete("--", after=["--session", "work"])
+assert "--no-startup" not in complete("--no-config", "")
+assert not complete("--session", "")
+assert not state.exists()
+sessions = state / "omarpn-cli/sessions"
+for name in ("engineering", "science", ".hidden", "a b"):
+    (sessions / name).mkdir(parents=True)
+(sessions / "unsafe").symlink_to(sessions / "science")
+assert complete("--session", "") == ["engineering", "science"]
+assert complete("--session", "ENG") == ["engineering"]
+assert "--full" in complete("--session", "science", "--")
+assert not list((sessions / "science").iterdir())
+if tui:
+    assert not set(complete("")) & {"--json", "--file", "--keys", "--list-sessions"}
+    assert not complete("3", "")
+else:
+    assert query(1, b"-f\0a b\0\0") == "script-path\t\t\n"
+    assert query(1, b"--import-hp48\0\0\0") == "path\t\t\n"
+    assert not complete("--keys", "")
+    assert not complete("--export-hp48", "x", "")
+    assert not complete("-f", "a b", "3", "")
+    assert complete("--file", "x", "--") == ["--full", "--json"]
+    assert set(complete("--list-sessions", "")) == {"--json", "--no-config"}
+    assert "--json" not in complete("--full", "--")
+    assert "--full" not in complete("--json", "--")
