@@ -1,6 +1,8 @@
 # Full-screen terminal calculator
 
-**Phases 1–5 complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
+**Phases 1–5 complete.** Next up is the [program browser and editor](#phase-6-milestones),
+with a [shared design for debugging](#shared-architecture-for-phases-6-and-7).
+[Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
 The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
@@ -741,13 +743,172 @@ previous definition on failure. Reconstruct indentation for display from
 the canonical program text. Preserve quoted content and command case.
 Make clear that the current serializer normalizes whitespace.
 
-The later debugger needs a resumable execution interface in the engine.
-Show the current instruction, call frames, locals and test stack. Step,
-continue and stop must share normal recursion and instruction limits.
-Use an isolated copy for debugging. Never replay a program from the start
-to simulate stepping, since that would repeat side effects and redraw
-random inputs. Running on the live stack remains a separate explicit
-action with normal rollback and undo semantics.
+#### Shared architecture for Phases 6 and 7
+
+Phase 6 delivers a complete editor and **Run copy** using the existing
+evaluator. Phase 7 adds controlled pauses to that same evaluator. The
+interfaces below are proposed internal C++ contracts. They introduce no
+new RPN words, session format, shell options or desktop shortcuts.
+
+| Owner | Responsibility | Boundary |
+| --- | --- | --- |
+| `omarpn_core` | Enumerate typed definitions, parse and validate source, apply one atomic edit, execute instructions and expose optional debug events | Owns values, name resolution, execution limits, rollback and undo. No files, terminal input or screen coordinates. |
+| `omarpn_terminal` | Filter definitions, associate diagnostics with source, manage isolated runs and drive the debugger | Reusable in headless tests. Only explicit live actions reach the active workspace. |
+| `omarpn-tui` | Alt+P, Ctrl+O, editor, focus, confirmation, test output and debug views | Reuse the panel renderer, a separate `Draft`, token styles, inspector and program I/O. Keep the calculator prompt intact. |
+
+**Definition identity.** Start 6A with [Backend::program](../../src/program.cpp)
+and the variable registry. Expose a read-only `Definition` with the exact
+storage name, kind (RPN or algebraic), canonical source and, for functions,
+declared name and ordered parameters. Read the stored type directly.
+Exclude plain expressions and other variables. A recalled equation may have
+been stored under an alias. Select and invoke by storage name. Display both
+names when they differ. Preserve the alias on an ordinary edit.
+
+**Source and diagnostics.** Keep three distinct representations.
+
+1. The editor owns the exact multiline draft, selection, caret, edit undo
+   and last saved baseline. Derive dirty state by comparing with that baseline.
+2. The engine returns a parsed definition with canonical text, ordered token
+   spans and diagnostics. Extend [the tokenizer](../../src/program.cpp) to
+   retain offsets and keep `tokenize()` as its text-only projection. Track
+   [algebraic terms](../../src/algebra.cpp) inside the quoted source too.
+   Use half-open UTF-16 offsets into the input QString. Convert offsets to
+   draft indices and terminal cells only in the TUI. Never locate a repeated
+   token by searching for its text.
+3. Execution refers to an immutable source revision and instruction ordinal.
+   Retain the range of tokens consumed by each instruction, including grouped
+   literals, bindings and multi-token operations. Map saved code to the
+   formatted viewer and a test run to the frozen draft. Editing invalidates
+   that draft's diagnostics, test output and breakpoint bindings.
+
+Reuse the engine's delimiter normalization, name checks, program structure
+and algebraic grammar. Accept exactly one program literal or quoted function
+definition. Reject trailing commands, including slash commands. Validation
+must never execute the body. Names resolved at call time can remain unresolved
+until execution. Return a localized diagnostic with its range, including
+an insertion point for a missing closer. If only a containing expression is
+known, highlight that expression. Save canonical text in the current format.
+Keep the user's layout while the editor stays open. Reopening reconstructs
+indentation because the session stores no original line breaks.
+
+**Editing and saving.** Give the editor its own buffer and undo history.
+Enter inserts a newline. Backspace on an empty buffer has no stack effect.
+Use the established boxed editor, line numbers, matching delimiters and
+contextual actions. Show source and test stack side by side when they fit.
+At narrow widths switch panes without losing selection or scroll position.
+Esc returns to the previous view. On a dirty close, quit or session switch,
+offer Save, Discard and Cancel. Cancel preserves both drafts and their cursors.
+
+Use a typed `DefinitionEdit` operation for create, replace, duplicate, rename
+and delete. Carry the expected original definition and active workspace
+identity. Recheck both at commit time. Reject stale edits, reserved or invalid
+names, and collisions with **any** stored object. Confirm deletion. For an
+ordinary function rename or duplicate, change the parsed declaration name.
+For an alias, change only the storage name. Never rewrite call sites, strings
+or recursive references automatically. Warn that references may need edits.
+
+Validate before mutation, then use the transaction and change detection in
+[Backend::execute](../../src/backend.cpp). A rename inserts and removes
+within one transaction. A successful change takes one calculator undo step.
+A no-op or rejection takes none. No temporary stack slots, even at depth 100.
+Preserve LAST X, operands, command history and results. Submit the change
+through the workspace and use Phase 5 persistence and recovery. Distinguish
+an invalid draft from a valid live change whose disk save is pending. Retrying
+a disk save must never apply the edit twice. In `--fresh`, edits stay in memory.
+
+#### Live runs and isolated runs
+
+| Action | Source and initial state | Effect |
+| --- | --- | --- |
+| Run saved | Selected stored name and active calculator | Explicitly invoke the name once via the ordinary submission path. Preserve normal results, command history, rollback, undo and autosave. |
+| Run copy | Valid frozen draft or saved definition and a new copy of the active calculator | Install the candidate in the copy before calling it so nested calls see the candidate. Show the resulting test stack or diagnostic. |
+| Debug | Same setup as Run copy | Pause before the first executable instruction. Keep the copy alive until completion, error or Stop. |
+
+Offer Run saved from the browser. A dirty editor offers Run copy, keeping
+the distinction visible. Start each test from a fresh snapshot, including
+full-precision values, modes, variables and registers. Use a separate
+`Backend` restored from `save()` with display preferences applied explicitly.
+Fail closed if restoration fails. A test owns no `CliSessions`, startup
+script, history writer or file command dispatcher. Never merge test changes
+into the live calculator. Release the copy and its callbacks on every exit.
+
+Use [Tui::Program](../../src/tuiprogram.h) for test prompts, waits and LCD
+output on the copy. Label test interaction and preserve queued input and
+terminal-close handling. Replies stay out of command history. Time, random
+draws and human input can differ between independent runs. Isolation protects
+calculator state and saved files. It cannot undo a prompt already shown.
+
+#### Debugger execution contract
+
+The current [RPN loop](../../src/program.cpp) keeps scopes, counters, traps
+and branch state on the C++ call stack. Algebraic calls recurse through
+`evaluateAlgebraic()`. Keep those frames alive during a pause. Start with
+an optional synchronous observer scoped to one isolated invocation. A
+headless driver can return scripted decisions. The TUI driver services
+resize, inspection and debugger input until it returns a decision. Never
+re-enter evaluation, edit source or switch sessions inside the callback.
+Ordinary execution has no observer and builds no debug snapshots.
+
+- Emit call entry, before-instruction, return and error events with stable
+  frame IDs, source revision, instruction range and depth. Capture read-only
+  stack and scoped locals on demand, retaining exact values for inspection.
+  Distinguish shadowed locals and show inline bindings in their owning frame.
+  Skip inactive branches and treat a nested program literal as data until
+  invoked. Give anonymous `eval` code its own read-only source view.
+- Step into stops at the next executed instruction. Step over waits until
+  the current frame advances or returns. Step out waits for its caller.
+  Continue stops at the next breakpoint or termination. Consume a pause
+  once, allowing a loop to hit the same location on its next iteration.
+  Bind a line breakpoint to its first executable instruction and mark
+  non-executable lines clearly. Breakpoints are local to the editor session.
+- Keep the shared 10,000-instruction budget and depth guard of 32. Pausing,
+  inspecting and resizing consume no instructions. Stop and terminal closure
+  unwind through a non-catchable cancellation path. Preserve normal
+  `iferr` rollback and handler dispatch for recoverable errors. Surface the
+  failing frame before unwind and identify whether a handler takes over.
+  Never replay earlier instructions to reconstruct a pause.
+
+#### Phase 6 milestones
+
+Implement in order and commit each milestone separately. Keep unfinished
+actions out of menus, help and footers. Add localized labels, documentation
+and regressions with each visible change.
+
+| Milestone | Deliverable | Acceptance check |
+| --- | --- | --- |
+| 6A | Typed definition inventory and searchable Alt+P browser | Show programs, functions and aliases only. Rank case-insensitive prefixes before substrings. Preserve exact name selection and the prompt draft across filtering and resize. |
+| 6B | Formatted read-only viewer and Run saved | Preserve quoted spaces and case. Verify a live call against typing the name, including failure and undo. |
+| 6C | Separate multiline editor and source spans | Match delimiters, indent and undo edits without touching the prompt or stack. Test repeated tokens, Unicode, paste and narrow layouts. |
+| 6D | Atomic create, edit, duplicate, rename and delete | Use existing validation from the first writable build. Test collisions, stale source, aliases, a full stack, canceled deletion and one-step undo. |
+| 6E | Precise validation and error navigation | Locate broken nesting and malformed functions. Reject trailing input. Retain the draft and the original saved definition on failure. |
+| 6F | Isolated Run copy and test stack | Run unsaved code, nested calls and interactive input. Compare live state, pending history and session files before and after success, failure and cancellation. |
+| 6G | Recovery, integration and documentation | Exercise dirty exits, failed saves, session switching, restart in both clients, translations and terminal restoration. |
+
+**First implementation slice.** In 6A add the definition query to
+`backend.h` and `program.cpp`, then test it in `tests/omarpn_tests.cpp`.
+Test the terminal inventory adapter in `tests/terminal_tests.cpp` and reuse
+`Panel::filterChoices()` for search ranking.
+Wire Alt+P through `tuimenu.cpp`, the screen input decoder and
+`tuipanel.cpp`. Add Ctrl+O and F1 discovery, empty-state and selection
+tests in `tests/tui.py`. Leave the execution loop unchanged in 6A.
+
+#### Phase 7 milestones
+
+| Milestone | Deliverable | Acceptance check |
+| --- | --- | --- |
+| 7A | Optional execution observer and headless driver | Compare observed and unobserved execution, including nested functions, loops, errors and limits. |
+| 7B | Pause, step into, over, out, continue and stop | Trace nested calls without replay. Count prompt callbacks and verify cancellation escapes `iferr`. |
+| 7C | Source gutter, current instruction and breakpoints | Stop on repeated loop visits, skip inactive branches and invalidate stale bindings after edits. |
+| 7D | Frame, locals, test stack and LCD inspection | Inspect shadowed bindings, exact fractions and arrays while paused. Preserve focus on resize. |
+| 7E | Integration, recovery and documentation | Verify normal and debug runs agree for the same inputs. Exercise terminal closure, recursion limits, caught errors and unchanged live state. |
+
+Use `<< 3 ^ >> cube sto << cube 2 * >> twiceCube sto 3 twiceCube` as a
+shared fixture. Expect 54. With 3 on the live stack, edit `twiceCube` to
+`<< cube 4 * >>` and choose Run copy. Expect 108 on the test stack and 3
+on the live stack. Discard the edit and run the saved name to get 54.
+In Phase 7, stepping into `cube` should show 3 on entry and 27 on return.
+Use `'diff(a,b)=a-b' define 9 4 diff` to verify parameter order and a
+result of 5.
 
 ### Matrix Writer
 
@@ -892,8 +1053,8 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 3 | Stack browser, [structured array inspection](#phase-3f-structured-array-inspection), full precision, [highlight-to-copy](#highlight-to-copy) and indexed operations | Copy rounded text and full precision separately. Pick, roll and undo without changing hidden digits |
 | 4 | Base, angle, units, complex numbers, statistics, memory and settings | Preview conversions and a fit without changing live state, then commit both `lr` results once |
 | 5 | [Shared configuration, history, results and sessions](#phase-5-milestones) | Switch and reopen a named CLI session with the correct histories and locks |
-| 6 | Program browser and editor | Save a valid definition, reject a broken edit and preserve the original |
-| 7 | Debugger | Step through nested calls on an isolated stack with execution limits |
+| 6 | [Program browser and editor](#phase-6-milestones) | Save a valid definition, reject a broken edit and preserve the original |
+| 7 | [Debugger](#phase-7-milestones) | Step through nested calls on an isolated stack with execution limits |
 | 8 | Matrix Writer and dataset grid | Edit a rectangular array, cancel a ΣDAT paste and undo a completed dataset edit |
 
 For the first release, verify **phases 1–4**, with the remaining
