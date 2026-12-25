@@ -2,12 +2,12 @@
 
 ## Building and testing
 
-The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
+The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw (Arch package `ncurses`), GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
 
 | Command | Purpose |
 | --- | --- |
-| `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
-| `bin/test` | Rebuild and run the CLI, headless and offscreen Qt tests |
+| `bin/build` | Build `build/omarpn`, `build/omarpn-cli` and `build/omarpn-tui` |
+| `bin/test` | Rebuild and run the terminal, CLI, TUI, headless and offscreen Qt tests |
 | `bin/numeric-test` | Compare 10,000 calculations against independent references |
 | `bin/coverage` | Check line coverage and report branch coverage with GCC and gcov |
 | `bin/sanitize` | Run the same suites under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer |
@@ -71,7 +71,7 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
 
-The desktop app and the command-line calculator share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
+All three calculators share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick, the system clipboard and window management stay in the desktop client. The desktop and TUI use the same Omarchy language catalogs.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 
@@ -83,6 +83,13 @@ ctest --test-dir build/headless --output-on-failure
 ```
 
 This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With `--keys` alone, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
+
+On a fresh configure, `OMARPN_BUILD_TUI` defaults to the value of
+`OMARPN_BUILD_GUI`. Set both explicitly when reusing a build directory.
+Use `-DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON` for both terminal clients
+or `-DOMARPN_BUILD_TUI=OFF` to skip ncurses discovery. The TUI test uses
+Python 3.11 or later and a pseudo-terminal. Run `bin/test -R '^tui$'` or
+`python3 tests/tui.py /usr/bin/omarpn-tui` to check an installed binary.
 
 For a terminal frontend, link `omarpn_terminal`. This internal library depends
 on `omarpn_core` and works without a terminal editor or display server.
@@ -234,8 +241,8 @@ Try an 8-bit rotate followed by a population count in the headless frontend. The
 
 Follow the [release checklist](docs/RELEASING.md) from preparation through post-release verification.
 
-The standard install and the `omarpn` Arch package include both executables.
-Keep libedit in the package runtime dependencies. The
+The standard install and the `omarpn` Arch package include all three executables.
+Keep libedit and ncurses in the package runtime dependencies. The
 [headless build](#building-another-frontend) installs only `omarpn-cli`.
 
 Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.

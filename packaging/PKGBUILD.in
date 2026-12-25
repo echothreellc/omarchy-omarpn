@@ -8,11 +8,11 @@ url='https://github.com/echothreellc/omarchy-omarpn'
 arch=('x86_64' 'aarch64')
 license=('MIT')
 options=('!debug')
-depends=('glibc' 'gcc-libs' 'gmp' 'hicolor-icon-theme' 'libedit' 'libmpc' 'mpfr>=4.2' 'qt6-base'
+depends=('glibc' 'gcc-libs' 'gmp' 'hicolor-icon-theme' 'libedit' 'libmpc' 'ncurses' 'mpfr>=4.2' 'qt6-base'
          'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal')
 optdepends=('ttf-ia-writer: preferred stack display font')
 makedepends=('cmake' 'gcc' 'make' 'pkgconf')
-checkdepends=('desktop-file-utils' 'ttf-liberation')
+checkdepends=('python' 'desktop-file-utils' 'ttf-liberation')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('@SHA256@')
 

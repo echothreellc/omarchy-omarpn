@@ -374,5 +374,13 @@
   "Wrong number of arguments": "Forkert antal argumenter",
   "Unknown function": "Ukendt funktion",
   "Store a quoted equation as a function. Push its arguments from left to right.": "Gem en ligning i anførselstegn som en funktion. Læg argumenterne på stakken fra venstre mod højre.",
-  "Evaluate an expression, run a program or convert a fraction to decimal.": "Beregn et udtryk, kør et program eller konvertér en brøk til decimaltal."
+  "Evaluate an expression, run a program or convert a fraction to decimal.": "Beregn et udtryk, kør et program eller konvertér en brøk til decimaltal.",
+  "Resize to 40 x 10": "Skift størrelse til 40 x 10",
+  "Enter  Run": "Enter  Kør",
+  "Ctrl+L  Redraw": "Ctrl+L  Gentegn",
+  "Ctrl+D  Quit": "Ctrl+D  Afslut",
+  "Ctrl+U  Clear": "Ctrl+U  Ryd",
+  "An interactive terminal is required. Use omarpn-cli for batch input.": "En interaktiv terminal er nødvendig. Brug omarpn-cli til batchkørsel.",
+  "Use omarpn-cli for this view.": "Brug omarpn-cli til denne visning.",
+  "Terminal I/O failed.": "Terminalfejl ved ind- eller udlæsning."
 }

@@ -4,7 +4,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#ifdef QT_GUI_LIB
 #include <QGuiApplication>
+#endif
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
@@ -160,6 +162,8 @@ void Translator::reload() {
     // too, and right-to-left languages mirror the window.
     const QLocale locale = hasLanguageFile ? formatLocale(language) : QLocale::system();
     QLocale::setDefault(locale);
+#ifdef QT_GUI_LIB
     QGuiApplication::setLayoutDirection(hasLanguageFile ? locale.textDirection() : Qt::LeftToRight);
+#endif
     emit changed();
 }

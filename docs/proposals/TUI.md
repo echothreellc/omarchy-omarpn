@@ -1,6 +1,8 @@
 # Full-screen terminal calculator
 
-**Phase 1A complete.** The CLI uses the shared terminal library. The full-screen executable is next. Track progress in the
+**Phase 1B complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
+uses the shared library and ncursesw. It supports single-line calculations,
+resize, suspend and resume. The responsive stack workspace is next. Track progress in the
 [terminal roadmap](../../ROADMAP.md#terminal-experience). Build **`omarpn-tui` as a separate executable from phase 1**.
 Keep `omarpn-cli` as the interactive shell and batch calculator. Both
 terminal programs use the same calculator engine, commands and sessions.
@@ -674,8 +676,8 @@ dependency when the TUI ships. Link libedit directly to the CLI and
 ncursesw directly to the TUI. Neither terminal executable requires Qt
 Quick or a running graphical session.
 
-Propose `OMARPN_BUILD_TUI` as a separate CMake option. On a fresh configure,
-default it to the value of `OMARPN_BUILD_GUI` to preserve the documented
+`OMARPN_BUILD_TUI` is a separate CMake option. On a fresh configure,
+it defaults to the value of `OMARPN_BUILD_GUI` to preserve the documented
 CLI-only build. Discover ncursesw only when the TUI is enabled.
 
 | Build | CMake options | Installed calculators |

@@ -374,5 +374,13 @@
   "Wrong number of arguments": "Falsche Anzahl von Argumenten",
   "Unknown function": "Unbekannte Funktion",
   "Store a quoted equation as a function. Push its arguments from left to right.": "Eine Gleichung in Hochkommas als Funktion speichern. Argumente von links nach rechts auf den Stapel legen.",
-  "Evaluate an expression, run a program or convert a fraction to decimal.": "Einen Ausdruck auswerten, ein Programm ausführen oder einen Bruch in eine Dezimalzahl umwandeln."
+  "Evaluate an expression, run a program or convert a fraction to decimal.": "Einen Ausdruck auswerten, ein Programm ausführen oder einen Bruch in eine Dezimalzahl umwandeln.",
+  "Resize to 40 x 10": "Auf 40 x 10 vergrößern",
+  "Enter  Run": "Enter  Ausführen",
+  "Ctrl+L  Redraw": "Strg+L  Neu zeichnen",
+  "Ctrl+D  Quit": "Strg+D  Beenden",
+  "Ctrl+U  Clear": "Strg+U  Löschen",
+  "An interactive terminal is required. Use omarpn-cli for batch input.": "Ein interaktives Terminal ist erforderlich. Für die Stapelverarbeitung omarpn-cli verwenden.",
+  "Use omarpn-cli for this view.": "Für diese Ansicht omarpn-cli verwenden.",
+  "Terminal I/O failed.": "Terminal-Ein-/Ausgabe fehlgeschlagen."
 }

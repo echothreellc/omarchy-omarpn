@@ -32,6 +32,29 @@ and a string, then converts 100 km to miles.
 
 For a single calculation, run `omarpn-cli '3 4 + 5 *'`. To run a [script](docs/manual/scripts.md), use `omarpn-cli -f path/to/file.rpn`.
 
+## Full-screen terminal preview
+
+Current source builds include `omarpn-tui`. Try it in a terminal at least
+40 columns wide and 10 rows high.
+
+```sh
+./build/omarpn-tui --fresh --no-config
+```
+
+Type `3 4 +` and press Enter to see 7 in X. Left and Right move the cursor,
+Ctrl+U clears the draft and Ctrl+L repaints the screen. Bracketed paste
+inserts text for review, joining lines with spaces. Type `quit` or press
+Ctrl+D at an empty prompt to exit. Ctrl+Z suspends the calculator and
+`fg` resumes it.
+
+Without `--fresh`, the TUI shares the CLI's saved sessions and history.
+Close a named session in one before opening it in the other with
+`--session NAME`. The CLI options `--no-config`, `--no-startup`, `--full`
+and `--no-color` also work here.
+
+This early preview has a single-line prompt and an X readout. Use
+`omarpn-cli` for full reports, interactive programs and automation.
+
 ## Install on Omarchy
 
 Both **v0.7.0** Arch packages include the desktop app (`omarpn`) and the
@@ -86,14 +109,14 @@ To uninstall the Arch package, run `sudo pacman -R omarpn`.
 Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake libedit gmp mpfr libmpc qt6-base qt6-declarative qt6-svg
+sudo pacman -S --needed git base-devel cmake libedit ncurses gmp mpfr libmpc qt6-base qt6-declarative qt6-svg
 git clone https://github.com/echothreellc/omarchy-omarpn.git
 cd omarchy-omarpn
 bin/build
 ```
 
 Try `./build/omarpn` for the desktop or `./build/omarpn-cli '3 4 +'` for
-the terminal. Install both for your account from the project directory.
+the terminal. Install all three executables for your account from the project directory.
 
 ```sh
 cmake --install build --prefix "$HOME/.local"

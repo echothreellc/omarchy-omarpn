@@ -57,7 +57,7 @@ jobs:
           bin/package "$GITHUB_REF_NAME" --check-tag
 
       - name: Install the package's dependencies
-        run: pacman -S --noconfirm --needed base-devel cmake libedit gmp mpfr libmpc python-mpmath dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
+        run: pacman -S --noconfirm --needed base-devel cmake libedit ncurses gmp mpfr libmpc python-mpmath dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
 
       - name: Lint QML and validate launcher
         run: |
@@ -114,7 +114,8 @@ jobs:
         run: |
           pacman -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
           pacman -Qk omarpn
-          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli
+          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli /usr/bin/omarpn-tui
+          su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY python3 tests/tui.py /usr/bin/omarpn-tui'
           result=$(su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY /usr/bin/omarpn-cli 3 4 +')
           test "$result" = 7
           desktop-file-validate /usr/share/applications/omarpn.desktop

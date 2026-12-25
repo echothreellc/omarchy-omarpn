@@ -374,5 +374,13 @@
   "Wrong number of arguments": "Nombre incorrect d’arguments",
   "Unknown function": "Fonction inconnue",
   "Store a quoted equation as a function. Push its arguments from left to right.": "Enregistre une équation entre apostrophes comme fonction. Empilez les arguments de gauche à droite.",
-  "Evaluate an expression, run a program or convert a fraction to decimal.": "Évalue une expression, exécute un programme ou convertit une fraction en nombre décimal."
+  "Evaluate an expression, run a program or convert a fraction to decimal.": "Évalue une expression, exécute un programme ou convertit une fraction en nombre décimal.",
+  "Resize to 40 x 10": "Agrandir à 40 x 10",
+  "Enter  Run": "Entrée  Exécuter",
+  "Ctrl+L  Redraw": "Ctrl+L  Redessiner",
+  "Ctrl+D  Quit": "Ctrl+D  Quitter",
+  "Ctrl+U  Clear": "Ctrl+U  Effacer",
+  "An interactive terminal is required. Use omarpn-cli for batch input.": "Un terminal interactif est nécessaire. Utilisez omarpn-cli pour le traitement par lots.",
+  "Use omarpn-cli for this view.": "Utilisez omarpn-cli pour cette vue.",
+  "Terminal I/O failed.": "Échec de l’entrée ou de la sortie du terminal."
 }

@@ -10,6 +10,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 option(OMARPN_BUILD_GUI "Build the Omarchy desktop application" ON)
+option(OMARPN_BUILD_TUI "Build the full-screen terminal calculator" ${OMARPN_BUILD_GUI})
 find_package(Qt6 REQUIRED COMPONENTS Core)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr>=4.2)
@@ -40,6 +41,15 @@ set_tests_properties(headless PROPERTIES PASS_REGULAR_EXPRESSION [=["rows":\["49
 
 include(GNUInstallDirs)
 install(TARGETS omarpn-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(OMARPN_BUILD_TUI)
+  pkg_check_modules(NCURSESW REQUIRED IMPORTED_TARGET ncursesw)
+  add_executable(omarpn-tui src/tui.cpp src/tuiscreen.cpp src/translator.cpp src/catalogs.qrc)
+  target_link_libraries(omarpn-tui PRIVATE omarpn_terminal PkgConfig::NCURSESW)
+  install(TARGETS omarpn-tui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  add_test(NAME tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)
+  set_tests_properties(tui PROPERTIES TIMEOUT 30)
+endif()
+
 if(NOT OMARPN_BUILD_GUI)
   install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omarpn-cli)
   return()
@@ -50,12 +60,12 @@ add_library(omarpn_desktop STATIC src/desktopsession.cpp src/calculatorview.cpp 
 target_link_libraries(omarpn_desktop PUBLIC omarpn_core
   Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
 
-add_executable(omarpn src/main.cpp src/resources.qrc)
+add_executable(omarpn src/main.cpp src/resources.qrc src/catalogs.qrc)
 target_link_libraries(omarpn PRIVATE omarpn_desktop)
 target_compile_definitions(omarpn PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
 
 # The tests load the real Main.qml, so they carry the resources too.
-add_executable(omarpn_tests tests/omarpn_tests.cpp src/resources.qrc)
+add_executable(omarpn_tests tests/omarpn_tests.cpp src/resources.qrc src/catalogs.qrc)
 add_dependencies(omarpn_tests omarpn)
 target_link_libraries(omarpn_tests PRIVATE omarpn_desktop Qt6::Test)
 add_test(NAME omarpn_tests COMMAND omarpn_tests)
