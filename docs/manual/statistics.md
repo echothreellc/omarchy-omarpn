@@ -2,7 +2,34 @@
 
 [← Real vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)
 
-[Correlation and covariance](#correlation-and-covariance) · [Linear regression and prediction](#linear-regression-and-prediction) · [Nonlinear fitting and model selection](#nonlinear-fitting-and-model-selection) · [Upper-tail probabilities](#upper-tail-probabilities)
+[Editing data in the TUI](#editing-data-in-the-tui) · [Desktop statistics menu](#desktop-statistics-menu) · [Correlation and covariance](#correlation-and-covariance) · [Linear regression and prediction](#linear-regression-and-prediction) · [Nonlinear fitting and model selection](#nonlinear-fitting-and-model-selection) · [Upper-tail probabilities](#upper-tail-probabilities)
+
+## Editing data in the TUI
+
+Open **F8**, type `edit` and press Enter. The [TUI Matrix Writer](matrices.md#tui-matrix-writer)
+opens a copy of ΣDAT. An empty dataset starts with a single zero cell.
+Each row represents one observation. Use Tab in the F8 menu to browse
+observations without editing.
+
+For example, start with an empty dataset and paste the following rows
+into the grid.
+
+```text
+1,3
+2,5
+```
+
+Ctrl+O saves the dataset and returns to the prompt. Open F8, type `lr`
+and press Enter. With X column 1, Y column 2 and a linear model, the
+intercept is 1 in Y and the slope is 2 in X.
+
+Saving changes the dataset in one undo step. The stack, pending command,
+fit model and column choices stay intact. If you remove a selected
+column, choose a valid one with `xcol` or `ycol` before fitting. Esc
+cancels the current cell edit. Esc in the grid discards the draft.
+Use `clsig` to remove every observation.
+
+## Desktop statistics menu
 
 Press **F8** or choose **☰ → Statistics** to open the statistics menu.
 The active dataset (ΣDAT) is a real matrix with one observation per row
@@ -31,7 +58,9 @@ Choose an operation under **Calculate** to run it.
 For **PREDY** or **PREDX**, enter the prediction input before opening F8.
 Calculations close the menu and put the result on the stack.
 
-| CLI | GUI | Effect |
+## Statistics commands
+
+| CLI and TUI | GUI | Effect |
 | --- | --- | --- |
 | `sig+` | Σ+ | Append a scalar, one vector row or all rows of a matrix |
 | `sig-` | Σ− | Remove the newest observation and push it onto the stack |

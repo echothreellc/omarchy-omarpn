@@ -2,9 +2,13 @@
 
 [← Complex numbers](complex.md) · [Manual](README.md) · [Statistics →](statistics.md)
 
-[Matrix Writer](#matrix-writer) · [Array entry and storage](#array-entry-and-storage) · [Vector calculations](#vector-calculations) · [Matrix calculations and indexing](#matrix-calculations-and-indexing) · [Rows, columns and submatrices](#rows-columns-and-submatrices) · [Determinants, inverses and linear systems](#determinants-inverses-and-linear-systems) · [Rank, conditioning and row reduction](#rank-conditioning-and-row-reduction) · [LU, LQ and QR decompositions](#lu-lq-and-qr-decompositions) · [Singular values and SVD](#singular-values-and-svd) · [Schur decomposition and real eigenpairs](#schur-decomposition-and-real-eigenpairs)
+[Matrix Writer](#matrix-writer) · [TUI Matrix Writer](#tui-matrix-writer) · [Array entry and storage](#array-entry-and-storage) · [Vector calculations](#vector-calculations) · [Matrix calculations and indexing](#matrix-calculations-and-indexing) · [Rows, columns and submatrices](#rows-columns-and-submatrices) · [Determinants, inverses and linear systems](#determinants-inverses-and-linear-systems) · [Rank, conditioning and row reduction](#rank-conditioning-and-row-reduction) · [LU, LQ and QR decompositions](#lu-lq-and-qr-decompositions) · [Singular values and SVD](#singular-values-and-svd) · [Schur decomposition and real eigenpairs](#schur-decomposition-and-real-eigenpairs)
 
 ## Matrix Writer
+
+See [TUI Matrix Writer](#tui-matrix-writer) for terminal controls.
+
+### Desktop Matrix Writer
 
 Press **F7** or choose **Settings → Matrix**. The menu also runs common
 array commands on the stack, including [vector magnitude (ABS)](#vector-calculations),
@@ -52,6 +56,49 @@ exceed 1,024 cells leave the draft unchanged.
 **OK** pushes a new array or replaces x in one undoable step. If you start
 a new array during number entry, OK also finishes that entry. **Cancel**
 leaves the calculator and its undo history untouched.
+
+### TUI Matrix Writer
+
+Press **F7**, type `matrix`, `vector` or `edit` to filter the menu, then
+press Enter. **Edit x** appears when X is an array. A new draft starts
+with one zero. Editing an existing value loads the stored cells, including
+exact fractions and digits hidden by the display precision.
+
+| Key | In the grid |
+| --- | --- |
+| Arrows, Page Up or Page Down | Select a cell or scroll by a page |
+| Enter | Edit the selected value, then press Enter again to apply it to the draft |
+| Type a number | Start replacing the cell |
+| Tab or Shift+Tab | Apply a pending cell and move forward or backward in row order |
+| r or c | Insert a zero row below or a zero column to the right |
+| R or C | Remove the selected row or column |
+| z | Set dimensions, such as `3x4` for a matrix or `4` for a vector |
+| Ctrl+O | Apply any pending cell and save the entire draft in one undo step |
+| Esc | Cancel a cell edit, or discard the draft from the grid |
+
+Coordinates start at 1. Resize keeps the upper-left portion, trims excess
+cells and fills new cells with zeros. Each dimension must be positive and
+the total cannot exceed 1,024 cells. Vectors have one row and only column
+controls. The grid keeps the active cell visible as the window changes size.
+
+Use your terminal’s bracketed paste shortcut while navigating the grid.
+A tab anywhere in the block selects TSV. Otherwise commas separate fields.
+Each row must have the same number of real values. Paste starts at the
+selected cell and expands the draft as needed. A malformed block leaves
+the draft unchanged. An invalid value reports its destination row and
+column. To use a decimal comma in a single value, press Enter to edit it.
+
+Try **F7**, type `matrix`, press Enter and paste these two lines.
+
+```text
+1,2
+3,4
+```
+
+Press Ctrl+O to push the matrix. Open F7, type `det` and press Enter to
+get −2. Use `undo` to restore the matrix. Saving **Edit x** replaces X.
+Both paths return to your unfinished command. The same grid edits
+[statistical observations](statistics.md#editing-data-in-the-tui).
 
 ## Array entry and storage
 

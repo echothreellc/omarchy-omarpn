@@ -548,6 +548,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"[1,2]")
         t.expect(b"2")
         t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
     # Phase 8C resize and structural edits
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -561,6 +562,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"RC\x0c")
         t.expect("3 × 4".encode())
         t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
     # Phase 8D bracketed paste
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -572,6 +574,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"X 1")
         t.expect(b"-2")
         t.send(b"\x04")
+        t.expect(b"\033[?1049l")
     # Phase 8E statistical observations
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -597,6 +600,38 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"[1,1]")
         t.expect(b"1")
         t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
+    # Phase 8F: save a vector while preserving the pending command. An
+    # interrupted edit must not change the saved value or its undo history.
+    with launch("--session", "gridtest", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"42\r77777\033[18~vector\r\033[200~1/3,2,3\033[201~\x0f\x0c")
+        t.expect(b"New vector")
+        t.expect(b"77777")
+        t.send(b"\x15\033[18~edit\r\x0c")
+        t.expect(b"[1,1]")
+        t.expect(b"1/3")
+        t.send(b"1/0\x0f")
+        t.expect(b"Invalid cell (1, 1)")
+        t.process.send_signal(signal.SIGHUP)
+    with launch("--session", "gridtest", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033[18~edit\r\x0c")
+        t.expect(b"[1,1]")
+        t.expect(b"1/3")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"undo\r\x0c")
+        t.expect(b"X 1")
+        t.expect(b"42")
+        t.send(b"\x04")
+        t.expect(b"\033[?1049l")
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033[19~edit\r\033[200~1\t3\n2\t5\033[201~\x0f\033[19~lr\x0c")
+        t.expect(b"Y  1   X  2")
+        t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

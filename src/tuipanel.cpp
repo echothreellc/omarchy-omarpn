@@ -689,12 +689,6 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         return;
     }
     p = {};
-    engine.resetProgramDisplay();
-    refresh();
-    output.seek(0);
-    messages.clear();
-    commands.sessions.persist();
-    output.flush();
-    view.message = messages.simplified();
+    finishEdit(output, messages);
 }
 }

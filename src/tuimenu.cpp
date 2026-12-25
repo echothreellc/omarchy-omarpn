@@ -88,6 +88,14 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "Esc", QObject::tr("Stop"), debug});
     common.append({Action::None, "B", QObject::tr("Breakpoint"), debug});
     common.append({Action::None, "Tab", QObject::tr("Inspect"), debug});
+    const auto writer = QObject::tr("Matrix Writer");
+    common.append({Action::None, "Enter", QObject::tr("Edit"), writer});
+    common.append({Action::None, "Tab", QObject::tr("Next cell"), writer});
+    common.append({Action::None, "r / R", QObject::tr("+ Row") + " / " + QObject::tr("− Row"), writer});
+    common.append({Action::None, "c / C", QObject::tr("+ Col") + " / " + QObject::tr("− Col"), writer});
+    common.append({Action::None, "z", QObject::tr("Resize"), writer});
+    common.append({Action::None, "Ctrl+O", QObject::tr("Save"), writer});
+    common.append({Action::None, "Esc", QObject::tr("Cancel"), writer});
     const auto inspector = QObject::tr("Stack Inspector");
     const auto grid = QObject::tr("Array grid");
     common.append({Action::None, "Y", QObject::tr("Copy cell"), grid});

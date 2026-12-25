@@ -146,7 +146,13 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 7C. Highlight instructions and toggle line breakpoints
   - [x] 7D. Inspect frames, locals, test stack and LCD
   - [x] 7E. Verify error recovery and session isolation and document controls
-- [ ] **TUI phase 8.** [Matrix Writer and dataset grid](docs/proposals/TUI.md#matrix-writer)
+- [x] **TUI phase 8.** [Matrix Writer and dataset grid](docs/proposals/TUI.md#phase-8-milestones)
+  - [x] 8A. Editable grid and shared inspector viewport
+  - [x] 8B. F7 Matrix Writer and operation previews
+  - [x] 8C. Row and column changes and resizing
+  - [x] 8D. Atomic CSV and TSV paste
+  - [x] 8E. F8 statistical dataset editing
+  - [x] 8F. Integration, recovery, shortcuts and documentation
 - [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
 - [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.
 

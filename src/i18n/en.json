@@ -517,5 +517,6 @@
   "Resize": "Resize",
   "Columns": "Columns",
   "Rows × columns": "Rows × columns",
-  "Finish editing the cell before pasting rows": "Finish editing the cell before pasting rows"
+  "Finish editing the cell before pasting rows": "Finish editing the cell before pasting rows",
+  "Next cell": "Next cell"
 }

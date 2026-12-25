@@ -443,7 +443,7 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
 }
 }
 
-static void drawHints(const QStringList &footer) {
+static void drawHints(const QStringList &footer, int row = LINES - 1) {
     int col = 1;
     const auto separator = wcwidth(L'•') == 1 ? L"•" : L"·";
     for (const auto &hint : footer) {
@@ -454,10 +454,10 @@ static void drawHints(const QStringList &footer) {
         const int gap = col == 1 ? 0 : 3;
         const int size = cells(key) + (action.empty() ? 0 : 1 + cells(action));
         if (col + gap + size > COLS - 1) break;
-        if (gap) put(LINES - 1, col + 1, separator, 1);
+        if (gap) put(row, col + 1, separator, 1);
         col += gap;
-        put(LINES - 1, col, key, cells(key), split < 0 ? A_NORMAL : A_BOLD | COLOR_PAIR(1));
-        if (!action.empty()) put(LINES - 1, col + cells(key) + 1, action, cells(action), A_DIM);
+        put(row, col, key, cells(key), split < 0 ? A_NORMAL : A_BOLD | COLOR_PAIR(1));
+        if (!action.empty()) put(row, col + cells(key) + 1, action, cells(action), A_DIM);
         col += size;
     }
 }
@@ -872,9 +872,10 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
                  g.title + QString("  ·  %1 × %2").arg(g.height()).arg(g.width()));
         if (!g.error.isEmpty()) put(LINES - 5, 2, printable(g.error), COLS - 4, COLOR_PAIR(4));
         else if (!g.editor) {
-            const auto rows = g.vector ? QString() : "r " + QObject::tr("+ Row") + "   R " + QObject::tr("− Row") + "   ";
-            put(LINES - 5, 2, printable(rows + "c " + QObject::tr("+ Col") + "   C " +
-                QObject::tr("− Col") + "   z " + QObject::tr("Resize")), COLS - 4);
+            QStringList hints;
+            if (!g.vector) hints << "r  " + QObject::tr("+ Row") << "R  " + QObject::tr("− Row");
+            hints << "c  " + QObject::tr("+ Col") << "C  " + QObject::tr("− Col");
+            drawHints(hints, LINES - 5);
         }
         frame(LINES - 4, 0, LINES - 2, COLS, QString());
         const auto marker = QString("[%1,%2]").arg(g.row + 1).arg(g.column + 1).toStdWString();
@@ -887,7 +888,8 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             put(LINES - 3, 2, marker, 12, COLOR_PAIR(3));
             put(LINES - 3, 3 + cells(marker), printable(g.cell()), COLS - 5 - cells(marker));
             drawHints({"Enter  " + QObject::tr("Edit"), "Ctrl+O  " + QObject::tr("Save"),
-                       "Esc  " + QObject::tr("Cancel")});
+                       "Esc  " + QObject::tr("Cancel"), "z  " + QObject::tr("Resize"),
+                       "Tab  " + QObject::tr("Next cell")});
         }
         return finish();
     }

@@ -1,7 +1,7 @@
 # Full-screen terminal calculator
 
-**Phases 1–7 complete.** See the [program editor guide](../manual/programs.md#editing-definitions-in-the-tui)
-and [debugger guide](../manual/programs.md#debugging-in-the-tui).
+**Phases 1–8 complete.** See the [program editor guide](../manual/programs.md#editing-definitions-in-the-tui), [debugger guide](../manual/programs.md#debugging-in-the-tui) and
+[Matrix Writer guide](../manual/matrices.md#tui-matrix-writer).
 [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
 The [terminal preview](../../README.md#full-screen-terminal-preview)
@@ -11,11 +11,11 @@ The multiline editor supports highlighting, completion, reverse history
 search and external editing. F11 opens the stack inspector for full-precision
 copying and indexed operations. F12 includes saved preferences. Alt+H,
 Alt+R and Alt+S open history, results and sessions. The CLI remains the shell and batch
-calculator. Track later phases in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
+calculator. Track terminal work in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
 
 Statistics are available through typed commands and the
 [F8 analysis view](#statistics-f8). The observation table is read-only.
-The editable [dataset grid](#matrix-writer) is planned for phase 8. Complex arrays are
+Choose **Edit data** to open the [dataset grid](#matrix-writer). Complex arrays are
 independent of this work because ΣDAT contains real observations.
 
 Keep the stack in view while entering calculations, looking up a value or
@@ -109,7 +109,7 @@ outer frame, a splash screen, a permanent keypad or decorative graphics.
 | Selected item | Reverse video on the terminal's own colors | Leading `›` and reverse video |
 | Commands, numbers, names and units | Cyan, green, yellow and magenta using CLI token roles | Original text, delimiters and unit suffixes |
 | Errors and warnings | Red or yellow on the default background | Explicit error text and offending token |
-| Shortcut hints | Cyan key names, plain descriptions | Key followed by action |
+| Shortcut hints | Bold blue key names, muted descriptions with bullet separators | Key followed by action |
 
 - Start with the terminal's default color pair and ANSI color indices.
   Do not read RGB values from a live theme file, set the terminal palette
@@ -542,9 +542,8 @@ for scripts, one-shot commands, pipes, `--json` and `--keys`.
 | 3F.5 | Cell, array and TSV copy | Round-trip the literal, verify TSV order and exercise clipboard fallback |
 | 3F.6 | Cross-frontend regression tests | Cover vectors, rectangular and large arrays, long values, navigation, resizing and unchanged undo history |
 
-Reuse the grid model, viewport and selection behavior in the Phase 8
-[Matrix Writer](#matrix-writer) and statistics dataset editor. Editing
-and committing changes belong to that later phase.
+The [Matrix Writer](#matrix-writer) shares the inspector’s viewport and
+cursor. The inspector stays read-only while the editor owns a draft.
 
 #### Highlight-to-copy
 
@@ -917,18 +916,29 @@ result of 5.
 
 ### Matrix Writer
 
-F7 opens the Matrix menu. Share one grid between [matrix editing](VECTORS_AND_MATRICES.md) and
-F8’s **Edit data** action. Reuse the engine’s array parser, one-based
-coordinates and precision rules. Arrows select a cell, Enter edits, Tab
-advances and Esc cancels. Keep row and column headers visible while
-scrolling. Use the shared CSV/TSV reader for pasted rows.
+**Complete.** F7 opens the Matrix menu. F8’s **Edit data** action opens
+the same [editable grid](../../src/arraygrid.cpp). Both reuse the
+[inspector viewport](../../src/tuiscreen.cpp), exact values from
+`Backend::readArray` and the [desktop spreadsheet reader](../../src/arraytable.h).
+Arrow keys select a cell. Enter edits, Tab advances and Shift+Tab moves
+back. Ctrl+O saves. Esc cancels a pending cell or discards the grid.
 
-Edit a draft of ΣDAT. Validate every row, the rectangular shape and the
-real-cell restriction before committing one undoable edit. Identify the
-row and column of an invalid cell. Apply the engine’s column-selection
-rules when the width changes. Canceling preserves the original observations,
-column selections and model. Until TUI phase 8, use typed commands or the F8
-data actions to update ΣDAT.
+The [workspace](../../src/tuiworkspace.cpp) keeps edits away from the live
+stack and ΣDAT until validation succeeds. A single backend action creates
+an array, replaces X or updates the observations. Session persistence and
+undo use the same path as other calculator edits. A resize keeps the
+selection visible. Closing the terminal discards a pending draft.
+
+#### Phase 8 milestones
+
+| Milestone | Delivered | Acceptance check |
+| --- | --- | --- |
+| 8A | Shared editable grid and fixed headers | Navigate across row boundaries, inspect exact cells and scroll without moving headers |
+| 8B | F7 Matrix Writer and operation previews | Create a vector or matrix, edit X and undo the change |
+| 8C | Insert, delete and resize | Preserve the overlap, enforce vector shape and reject more than 1,024 cells |
+| 8D | Atomic CSV and TSV paste | Reject ragged rows and invalid cells without changing the draft |
+| 8E | F8 dataset editing | Cancel a paste or save in one step while retaining model and column selections |
+| 8F | Recovery, shortcuts and documentation | Recover saved values and undo history after terminal closure, preserve prompt text and fit pasted observations |
 
 ## Architecture and packaging
 

@@ -32,7 +32,7 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Real vectors and matrices](matrices.md)**
 
-[Matrix Writer](matrices.md#matrix-writer) · [Array entry and storage](matrices.md#array-entry-and-storage) · [Vector calculations](matrices.md#vector-calculations) · [Matrix calculations and indexing](matrices.md#matrix-calculations-and-indexing) · [Rows, columns and submatrices](matrices.md#rows-columns-and-submatrices) · [Determinants, inverses and linear systems](matrices.md#determinants-inverses-and-linear-systems) · [Rank, conditioning and row reduction](matrices.md#rank-conditioning-and-row-reduction) · [LU, LQ and QR decompositions](matrices.md#lu-lq-and-qr-decompositions) · [Singular values and SVD](matrices.md#singular-values-and-svd) · [Schur decomposition and real eigenpairs](matrices.md#schur-decomposition-and-real-eigenpairs)
+[Matrix Writer](matrices.md#matrix-writer) · [TUI Matrix Writer](matrices.md#tui-matrix-writer) · [Array entry and storage](matrices.md#array-entry-and-storage) · [Vector calculations](matrices.md#vector-calculations) · [Matrix calculations and indexing](matrices.md#matrix-calculations-and-indexing) · [Rows, columns and submatrices](matrices.md#rows-columns-and-submatrices) · [Determinants, inverses and linear systems](matrices.md#determinants-inverses-and-linear-systems) · [Rank, conditioning and row reduction](matrices.md#rank-conditioning-and-row-reduction) · [LU, LQ and QR decompositions](matrices.md#lu-lq-and-qr-decompositions) · [Singular values and SVD](matrices.md#singular-values-and-svd) · [Schur decomposition and real eigenpairs](matrices.md#schur-decomposition-and-real-eigenpairs)
 
 **[Statistics](statistics.md)**
 

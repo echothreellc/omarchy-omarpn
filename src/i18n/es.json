@@ -517,5 +517,6 @@
   "Resize": "Redimensionar",
   "Columns": "Columnas",
   "Rows × columns": "Filas × columnas",
-  "Finish editing the cell before pasting rows": "Termina de editar la celda antes de pegar filas"
+  "Finish editing the cell before pasting rows": "Termina de editar la celda antes de pegar filas",
+  "Next cell": "Celda siguiente"
 }

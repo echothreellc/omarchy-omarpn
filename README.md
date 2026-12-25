@@ -105,9 +105,10 @@ leave typed command history alone.
 
 Try `65_mph`, Enter, **F5**, then type `m/s`. The preview shows
 `29.0576_m/s`. Press Enter to convert or Esc to keep the original.
-In the F7 grid, **r** and **c** insert a row or column after the selection.
+
+In the [TUI Matrix Writer](docs/manual/matrices.md#tui-matrix-writer), **r** and **c** insert a row or column after the selection.
 **R** and **C** delete the selected row or column. Press **z** to resize
-(\`3x4\` for a matrix, \`4\` for a vector). New cells start at zero.
+(`3x4` for a matrix, `4` for a vector). New cells start at zero.
 Paste numeric CSV or TSV at the selected cell with your terminal’s paste shortcut.
 A tab selects TSV. Otherwise commas separate columns. The whole block must be
 rectangular and valid. To enter a single decimal comma, edit the cell first.
@@ -115,7 +116,8 @@ rectangular and valid. To enter a single decimal comma, edit the cell first.
 For a fit, enter `[[1 3][2 5]] stosig`, open **F8** and type `lr`.
 Enter pushes the intercept into Y and the slope into X together.
 In F8, `sig+` appends X, `sig-` removes the latest row and `rclsig`
-recalls a copy. Replacing or clearing the dataset requires confirmation.
+recalls a copy. The `stosig` and `clsig` actions ask for confirmation. In **Edit data**,
+Ctrl+O applies the draft as one undoable edit.
 
 Press **F11** or choose **Stack Inspector** from Ctrl+O. Up moves deeper,
 Down moves toward X, and Page Up and Page Down move a screen at a time.

@@ -1,4 +1,5 @@
 #include "tuiworkspace.h"
+#include <QRegularExpression>
 #include <cwctype>
 
 namespace Tui {
@@ -363,6 +364,16 @@ void Workspace::acceptCompletion() {
     view.candidates.clear();
 }
 
+void Workspace::finishEdit(QTextStream &output, QString &messages) {
+    engine.resetProgramDisplay();
+    refresh();
+    output.seek(0);
+    messages.clear();
+    commands.sessions.persist();
+    output.flush();
+    view.message = messages.simplified();
+}
+
 void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
     auto &g = *view.grid;
     const auto key = event.key;
@@ -399,10 +410,10 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
         } else if (ch == 'z') {
             QString size;
             if (!screen.ask(g.vector ? QObject::tr("Columns") : QObject::tr("Rows × columns"), size)) return;
-            size.replace(QChar(0xd7), 'x').replace('X', 'x').replace(' ', 'x');
-            const auto parts = size.split('x', Qt::SkipEmptyParts);
-            ok = parts.size() == (g.vector ? 1 : 2) &&
-                 g.resize(g.vector ? 1 : parts.first().toInt(), parts.last().toInt());
+            static const QRegularExpression shape(R"(^([0-9]+)(?:\s*[xX×]\s*|\s+)([0-9]+)$)");
+            const auto match = shape.match(size);
+            ok = g.vector ? g.resize(1, size.toInt()) :
+                 match.hasMatch() && g.resize(match.captured(1).toInt(), match.captured(2).toInt());
         } else g.editor.emplace().edit(event);
         if (!ok) g.error = QObject::tr("Invalid array dimensions");
         break;
@@ -422,13 +433,7 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
             return;
         }
         view.grid.reset();
-        engine.resetProgramDisplay();
-        refresh();
-        output.seek(0);
-        messages.clear();
-        commands.sessions.persist();
-        output.flush();
-        view.message = messages.simplified();
+        finishEdit(output, messages);
         break;
     default: break;
     }
@@ -542,14 +547,8 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
                 selection.error = engine.error();
                 return true;
             }
-            engine.resetProgramDisplay();
             view.inspector.reset();
-            refresh();
-            output.seek(0);
-            messages.clear();
-            commands.sessions.persist();
-            output.flush();
-            view.message = messages.simplified();
+            finishEdit(output, messages);
             return true;
         }
         if (selection.expanded) return true;
