@@ -193,6 +193,7 @@
   "Program limit exceeded": "Limite du programme dépassée",
   "Not enough arguments": "Arguments insuffisants",
   "Cannot purge a local variable": "Impossible de supprimer une variable locale",
+  "Run the first branch with a nonzero test. If none matches, run the optional default.": "Exécute la première branche dont le test est non nul. Sinon, exécute la branche par défaut si elle existe.",
   "Run then on error or the optional else on success. The failed command leaves its arguments on the stack.": "Exécute then en cas d’erreur ou le bloc facultatif else en cas de succès. Les arguments de la commande en échec restent sur la pile.",
   "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then retire x. Une valeur non nulle exécute la première branche et zéro exécute la branche else facultative.",
   "Loop increment cannot be zero": "Le pas de la boucle ne peut pas être nul",

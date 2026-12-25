@@ -929,6 +929,48 @@ private slots:
         QCOMPARE(copy.rows(), QStringList({"4", "5", "2", "3"}));
     }
 
+    void casePrograms() {
+        Backend b;
+        b.press("program", "classify << case enter 0 < then drop -1 end enter 0 > then drop 1 end drop 0 end >>");
+        b.press("program", "first << case -1/2 then 7 end 0 inv then 9 end 0 inv end 1 + >>");
+        b.press("program", "none << case 0 then clear end end >>");
+        b.press("program", "skip << if 0 then case 1 then 0 inv end end else 2 end >>");
+        b.press("program", "nested << case 0 then if 1 then 9 else 8 end end 1 then case 0 then 4 end 5 end end end >>");
+        b.press("program", "caught << iferr case 1 then 0 inv end end then drop 6 end >>");
+        b.press("program", "looped << 1 2 for i case i 1 == then 1 end 2 end next >>");
+        Backend copy;
+        copy.restore(b.save());
+        for (auto input : {"-3", "0", "4"}) {
+            copy.press("paste", input);
+            copy.press("call", "classify");
+        }
+        QCOMPARE(copy.rows(), QStringList({"-1", "0", "1"}));
+        const auto before = copy.save();
+        copy.press("call", "first");
+        QCOMPARE(copy.rows().last(), "8");
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        for (auto name : {"none", "skip", "nested", "caught", "looped"}) {
+            copy.press("call", name);
+            QVERIFY2(copy.error().isEmpty(), name);
+        }
+        QCOMPARE(copy.rows(), QStringList({"-1", "0", "1", "2", "5", "6", "1", "2"}));
+        for (auto body : {"case end", "case 1 then 2 end", "case 1 then 2 else 3 end end",
+                          "case 1 then then end end", "case 1 then 2 end else 3 end"}) {
+            copy.press("program", QString("invalid << ") + body + " >>");
+            QCOMPARE(copy.error(), "Invalid program");
+        }
+        for (auto body : {"clear case then 1 end end", "case 1_m then 2 end end",
+                          "case 1 then 7 stoA 0 inv end end"}) {
+            copy.press("program", QString("bad << ") + body + " >>");
+            QVERIFY(copy.error().isEmpty());
+            const auto saved = copy.saveWithHistory();
+            copy.press("call", "bad");
+            QVERIFY(!copy.error().isEmpty());
+            QCOMPARE(copy.saveWithHistory(), saved);
+        }
+    }
+
     void programErrorHandlers() {
         Backend b;
         b.press("program", "recover << iferr 7 stoA 4 0 / 99 then drop + else 100 end >>");

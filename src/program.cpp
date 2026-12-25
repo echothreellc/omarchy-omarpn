@@ -3,7 +3,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
-const QStringList Backend::controlWords{"if", "iferr", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
+const QStringList Backend::controlWords{"if", "iferr", "case", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
@@ -67,7 +67,7 @@ bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
     const auto words = source.split(' ');
     if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
-    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, WhileTest, WhileBody, DoBody, DoTest };
+    enum class Block { Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
@@ -103,16 +103,23 @@ bool Backend::validProgram(const QString &source) {
             blocks.last() = Block::WhileBody;
         } else if (word == "if" || word == "iferr") {
             blocks.append(Block::Test);
+        } else if (word == "case") {
+            blocks.append(Block::FirstCaseTest);
         } else if (word == "then") {
-            if (blocks.isEmpty() || blocks.last() != Block::Test) return false;
-            blocks.last() = Block::TrueBranch;
+            if (blocks.isEmpty()) return false;
+            if (blocks.last() == Block::Test) blocks.last() = Block::TrueBranch;
+            else if (blocks.last() == Block::FirstCaseTest || blocks.last() == Block::CaseTest) {
+                blocks.last() = Block::CaseTest;
+                blocks.append(Block::CaseBody);
+            } else return false;
         } else if (word == "else") {
             if (blocks.isEmpty() || blocks.last() != Block::TrueBranch) return false;
             blocks.last() = Block::FalseBranch;
         } else if (word == "end") {
             if (blocks.isEmpty() || (blocks.last() != Block::TrueBranch &&
                 blocks.last() != Block::FalseBranch && blocks.last() != Block::WhileBody &&
-                blocks.last() != Block::DoTest)) return false;
+                blocks.last() != Block::DoTest && blocks.last() != Block::CaseBody &&
+                blocks.last() != Block::CaseTest)) return false;
             blocks.removeLast();
         } else if (word == "<<" || word == "undo" || word == "redo" ||
             word.startsWith(':') || reports.contains(word) || word == "quit" ||
@@ -140,15 +147,26 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         Value hidden;
     };
     QList<Counter> counters;
-    // Find handler destinations once, even when a loop repeatedly traps errors.
+    const auto opensBlock = [](const QString &word) {
+        return word == "if" || word == "iferr" || word == "case" || word == "while" || word == "do";
+    };
+    // Only a case clause gives then its own matching end. Identify these
+    // even in skipped code, where the active branch stack is unavailable.
+    QSet<int> caseClauses;
     QMap<int, int> handlers;
-    if (tokens.contains("iferr")) {
-        QList<int> tests;
+    if (tokens.contains("iferr") || tokens.contains("case")) {
+        QList<int> blocks;
         for (int i = 0; i < tokens.size(); ++i) {
-            if (tokens[i] == "if" || tokens[i] == "iferr") tests.append(i);
-            if (tokens[i] == "then") {
-                const int open = tests.takeLast();
+            const auto &word = tokens[i];
+            if (opensBlock(word)) blocks.append(i);
+            else if (word == "end") blocks.removeLast();
+            else if (word == "then") {
+                const int open = blocks.last();
                 if (tokens[open] == "iferr") handlers.insert(open, i);
+                if (tokens[open] == "case") {
+                    caseClauses.insert(i);
+                    blocks.append(i);
+                }
             }
         }
     }
@@ -157,7 +175,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         qsizetype branches, scopes, counters;
     };
     QList<Trap> traps;
-    // Each active end matches the index of its opening if, iferr, while or do.
+    // Each active end matches the index of its opening keyword.
     QList<int> branches;
     const auto scalar = [](const Value &v) {
         return v.real && !v.isProgram() && v.unit.isEmpty();
@@ -165,17 +183,16 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     int skipping = 0;
     auto executeToken = [&](int &i) -> QString {
         const auto &token = tokens[i];
-        const bool opensBlock = token == "if" || token == "iferr" || token == "while" || token == "do";
         // Skip the inactive branch without evaluating its tests or binding locals.
         if (skipping) {
-            if (opensBlock) ++skipping;
+            if (opensBlock(token) || caseClauses.contains(i)) ++skipping;
             else if (token == "end") {
                 if (--skipping == 0) branches.removeLast();
             }
             else if (token == "else" && skipping == 1) skipping = 0;
             return {};
         }
-        if (opensBlock) {
+        if (opensBlock(token)) {
             branches.append(i);
             if (token == "iferr")
                 traps.append({handlers.value(i), branches.size(), scopes.size(), counters.size()});
@@ -191,6 +208,8 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         if (token == "end" && tokens[branches.last()] != "do") {
             const int open = branches.takeLast();
             if (tokens[open] == "while") i = open - 1;
+            // A completed case clause skips all later tests and the default.
+            else if (tokens[open] == "then") skipping = 1;
             return {};
         }
         if (token == "then" || token == "repeat" || token == "end") {
@@ -200,7 +219,10 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             if (token == "end") {
                 const int open = branches.takeLast();
                 if (test.text == "0") i = open - 1;
-            } else if (test.text == "0") skipping = 1;
+            } else {
+                if (caseClauses.contains(i)) branches.append(i);
+                if (test.text == "0") skipping = 1;
+            }
             return {};
         }
         if (token == "else") {

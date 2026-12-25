@@ -560,6 +560,26 @@ can nest inside each other and local blocks. Close each block before
 leaving the surrounding scope. The calculator rejects mismatched keywords
 when storing the definition. An unhandled error rolls back the call.
 
+#### Multiple branches
+
+Use `case … end` to test alternatives in order. Each branch has its own
+`then … end`. The final `end` closes the whole structure.
+
+```text
+omarpn> << case enter 0 < then drop -1 end enter 0 > then drop 1 end drop 0 end >> classify sto
+omarpn> -3 classify
+X 1  -1
+omarpn> 0 classify
+Y 2  -1
+X 1  0
+```
+
+Each `then` pops a unitless real test value. Zero skips that branch. The first
+nonzero result runs its branch and skips all remaining tests and actions.
+If no test succeeds, the optional commands after the last branch run.
+Here `drop 0` is the default. Use at least one branch and omit `else`.
+The lowercase name `case` is reserved. Type `help case` for a shorter example.
+
 #### Handling errors
 
 Use `iferr … then … [else …] end` to recover from a failed command.
