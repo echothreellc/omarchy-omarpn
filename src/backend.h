@@ -60,7 +60,7 @@ public:
     struct Instruction { QString action, payload; };
     Instruction instruction(const QStringList &tokens, int &i) const;
     QVariantMap inspectLevel(int level) const;
-    QVariantMap complexValues(bool includeRegisters = false) const;
+    QVariantMap typedValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;
     struct ResultRow {
         quint64 number;
@@ -97,10 +97,12 @@ signals:
 private:
     QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     static constexpr int listDepth = 16;
+    static constexpr int arrayLimit = 1024;
+    static constexpr int snapshotCellLimit = 10000;
     static constexpr int listLimit = 10000;
     class Value {
         // Session tags have their own numbering, including retired encodings.
-        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, Complex, InputFlag };
+        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, Vector, Matrix, Complex, InputFlag };
         Kind kind = Kind::Missing;
         Value(Kind kind, const QString &text) : kind(kind), text(text) {}
 
@@ -115,6 +117,21 @@ private:
         bool isInputFlag() const { return kind == Kind::InputFlag; }
         static Value list() { return Value(Kind::List, {}); }
 
+        // Row-major items share QList storage across stack copies and snapshots.
+        int columns = 0;
+        bool isMatrix() const { return kind == Kind::Matrix; }
+        bool isArray() const { return isMatrix() || kind == Kind::Vector; }
+        static Value array(bool matrix) { return Value(matrix ? Kind::Matrix : Kind::Vector, {}); }
+        int arrayCells() const {
+            if (isArray()) return items.size();
+            int count = 0;
+            for (const auto &item : items) count += item.arrayCells();
+            return count;
+        }
+        QString dimensions() const {
+            return isMatrix() ? QString("%1 × %2").arg(items.size() / columns).arg(columns)
+                              : QString::number(columns);
+        }
         QString text;
         QString imaginary;
         static Value complex(const QString &real, const QString &imaginary) {
@@ -141,10 +158,16 @@ private:
         bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
         QString operand() const { return exact() ? fraction : text; }
         bool operator==(const Value &v) const {
-            return kind == v.kind && text == v.text && imaginary == v.imaginary && fraction == v.fraction && unit == v.unit && items == v.items;
+            return kind == v.kind && columns == v.columns && text == v.text && imaginary == v.imaginary && fraction == v.fraction && unit == v.unit && items == v.items;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
             Q_ASSERT(!v.isMissing());
+            if (v.isArray()) {
+                out << QString("[") << quint8(v.isMatrix() ? 15 : 14)
+                    << quint32(v.columns) << quint32(v.items.size());
+                for (const auto &cell : v.items) out << cell.text << cell.fraction;
+                return out;
+            }
             if (v.isList()) {
                 out << QString("{") << quint8(11) << quint32(v.items.size());
                 for (const auto &item : v.items) out << item;
@@ -170,6 +193,24 @@ private:
             quint8 type = 0;
             QString text;
             in >> text >> type;
+            if ((type == 14 || type == 15) && text == "[") {
+                quint32 columns = 0, count = 0;
+                in >> columns >> count;
+                if (!columns || !count || count > arrayLimit || count > quint32(budget) ||
+                    count % columns || (type == 14 && count != columns)) {
+                    in.setStatus(QDataStream::ReadCorruptData);
+                    return in;
+                }
+                budget -= int(count);
+                v = array(type == 15);
+                v.columns = int(columns);
+                for (quint32 i = 0; i < count && in.status() == QDataStream::Ok; ++i) {
+                    auto cell = real({});
+                    in >> cell.text >> cell.fraction;
+                    v.items.append(cell);
+                }
+                return in;
+            }
             if (type == 11 && text == "{") {
                 v = list();
                 quint32 count = 0;
@@ -237,6 +278,7 @@ private:
         Angle angle = Angle::Degrees;
         int base = 10;
         bool polar = false;
+        bool fitsArrays() const;
     } state;
     unsigned long turnSize() const {
         return degrees() ? 360 : state.angle == Angle::Grads ? 400 : 0;
@@ -287,6 +329,8 @@ private:
     using Scopes = QList<QMap<QString, Value>>;
     static const QStringList listCommands;
     static bool fitsList(const Value &v, int depth, int &budget);
+    static bool parseCell(const QString &token, Value &cell);
+    static bool parseArray(const QString &text, Value &value);
     QString parseLiteral(const QString &text, Value &value, int depth = 0) const;
     QString listCommand(const QString &key, Scopes *scopes);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining, Scopes *scopes = nullptr);

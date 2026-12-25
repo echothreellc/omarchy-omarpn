@@ -80,7 +80,17 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
-        if (value.isList()) {
+        if (value.isArray()) {
+            if (!full && value.items.size() > 12) {
+                rows << (value.isMatrix() ? "[[" + value.dimensions() + "]]" : "[" + value.dimensions() + " …]");
+                continue;
+            }
+            const auto cells = numbers(value.items, {}, full, nullptr, wordBits);
+            QStringList lines;
+            for (int i = 0; i < cells.size(); i += value.columns)
+                lines << "[" + cells.mid(i, value.columns).join(' ') + "]";
+            rows << (value.isMatrix() ? "[" + lines.join("") + "]" : lines.first());
+        } else if (value.isList()) {
             const auto items = numbers(value.items, {}, full, nullptr, wordBits);
             rows << (items.isEmpty() ? "{ }" : "{ " + items.join(' ') + " }");
         } else if (value.isComplex()) {
@@ -146,10 +156,24 @@ QStringList Backend::memory(bool full) const {
 }
 
 // Sparse companions to the existing JSON display fields, indexed like rows.
-QVariantMap Backend::complexValues(bool includeRegisters) const {
+QVariantMap Backend::typedValues(bool includeRegisters) const {
     QVariantMap result;
     auto collect = [](auto &self, const Value &value, QVariantMap &map, const QString &name) -> void {
-        if (value.isComplex()) {
+        if (value.isArray()) {
+            QVariantList shape, values;
+            if (value.isMatrix()) shape.append(value.items.size() / value.columns);
+            shape.append(value.columns);
+            QVariantList row;
+            for (const auto &cell : value.items) {
+                row.append(cell.operand());
+                if (value.isMatrix() && row.size() == value.columns) {
+                    values.append(QVariant(row));
+                    row.clear();
+                }
+            }
+            map.insert(name, QVariantMap{{"type", value.isMatrix() ? "matrix" : "vector"},
+                                         {"shape", shape}, {"values", value.isMatrix() ? values : row}});
+        } else if (value.isComplex()) {
             map.insert(name, QVariantMap{{"type", "complex"}, {"real", value.text}, {"imaginary", value.imaginary}});
         } else if (value.isList()) {
             QVariantMap items;
@@ -226,6 +250,13 @@ QByteArray Backend::encodeState(const State &state) {
 const QStringList Backend::inputFlags{"alg", "α", "alpha", "v"};
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
+    if (value.isArray()) {
+        for (auto &cell : value.items) {
+            Value parsed;
+            if (!parseCell(cell.operand(), parsed) || !(cell == parsed)) return false;
+        }
+        return true;
+    }
     if (value.isList()) {
         for (auto &item : value.items)
             if (!validateValue(item, header, base)) return false;
@@ -284,6 +315,18 @@ QList<Backend::ResultRow> Backend::results(bool full) const {
     for (const auto &entry : savedResults)
         rows.append({firstResult + rows.size(), entry.expression, numbers({entry.value}, {}, full).first()});
     return rows;
+}
+
+// Snapshots share arrays in memory but encode every occurrence on disk.
+bool Backend::State::fitsArrays() const {
+    int remaining = snapshotCellLimit - lastX.arrayCells() - lastY.arrayCells();
+    for (const auto &value : stack) remaining -= value.arrayCells();
+    for (const auto &value : registers) remaining -= value.arrayCells();
+    for (const auto &value : variables) {
+        remaining -= value.arrayCells();
+        if (remaining < 0) return false;
+    }
+    return remaining >= 0;
 }
 
 bool Backend::decodeState(const QByteArray &data, State &s) {
@@ -357,7 +400,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
         if (!value.isUnitlessReal() || !validate(value)) return false;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
         if (!validName(it.key()) || variableName(it.key()).isEmpty() || !validate(it.value())) return false;
-    return true;
+    return s.fitsArrays();
 }
 
 // RPN8 wraps independent state records so snapshots cannot nest more history.
@@ -463,6 +506,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         const auto displayBefore = lcd;
         int remaining = instructionLimit;
         message = apply(key, payload, 0, remaining);
+        if (message.isEmpty() && !state.fitsArrays()) message = tr("Array storage limit exceeded");
         if (!message.isEmpty()) {
             state = before;
             lcd = displayBefore;
@@ -517,7 +561,10 @@ QVariantMap Backend::inspectLevel(int level) const {
     const auto &value = state.stack.at(state.stack.size() - level);
     // Inspection includes bits hidden by STWS, even in nested lists.
     QVariantMap fields{{"literal", numbers({value}, {}, true, nullptr, Decimal::maxBits).first()}};
-    if (value.isComplex()) {
+    if (value.isArray()) {
+        fields.insert("dimensions", value.dimensions());
+        fields.insert(value.isMatrix() ? "matrix" : "vector", fields["literal"]);
+    } else if (value.isComplex()) {
         const auto radius = Decimal::magnitude(value.text, value.imaginary);
         const auto angle = Decimal::argument(value.text, value.imaginary, turnSize());
         fields.insert("real", value.text);
@@ -721,9 +768,53 @@ QString Backend::displayCommand(const QString &key, int depth) {
     return {};
 }
 
+bool Backend::parseCell(const QString &token, Value &cell) {
+    cell = Value::real({});
+    if (token.contains('/') && !token.contains("π")) {
+        const auto f = Decimal::parseFraction(token);
+        if (f.error != Decimal::Error::None) return false;
+        cell.text = f.decimal;
+        // Keep /1 for reduced integers so copy preserves exactness,
+        // including numerators longer than the decimal input limit.
+        cell.fraction = f.label.contains('/') ? f.label : f.label + "/1";
+    } else {
+        cell.text = Decimal::parse(token).value;
+        if (cell.text.isEmpty()) return false;
+    }
+    return true;
+}
+
+// Brackets describe shape only. Never evaluate a cell as a program or name.
+bool Backend::parseArray(const QString &text, Value &value) {
+    if (!text.endsWith(']')) return false;
+    auto body = text.sliced(1, text.size() - 2).trimmed();
+    const bool matrix = body.startsWith('[');
+    if (matrix) {
+        if (!body.endsWith(']')) return false;
+        body = body.sliced(1, body.size() - 2);
+    }
+    static const QRegularExpression boundary(R"(\]\s*\[)");
+    static const QRegularExpression spaces(R"(\s+)");
+    const auto rows = matrix ? body.split(boundary) : QStringList{body};
+    value = Value::array(matrix);
+    for (const auto &row : rows) {
+        const auto cells = row.split(spaces, Qt::SkipEmptyParts);
+        if (cells.isEmpty() || (value.columns && cells.size() != value.columns) ||
+            cells.size() > arrayLimit - value.items.size()) return false;
+        value.columns = cells.size();
+        for (const auto &token : cells) {
+            Value cell;
+            if (!parseCell(token, cell)) return false;
+            value.items.append(cell);
+        }
+    }
+    return true;
+}
+
 // Parse objects without executing their contents or borrowing stack capacity.
 QString Backend::parseLiteral(const QString &source, Value &value, int depth) const {
     auto text = source;
+    if (text.startsWith('[')) return parseArray(text, value) ? QString() : tr("Invalid array");
     if (text.startsWith("<< ") || text.startsWith("« ")) {
         const auto program = programSource(tokenize(text));
         if (!validProgram(program)) return tr("Invalid program");
@@ -805,8 +896,10 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
 bool Backend::fitsList(const Value &v, int depth, int &budget) {
     if (!depth || v.items.size() > budget) return false;
     budget -= v.items.size();
-    for (const auto &item : v.items)
+    for (const auto &item : v.items) {
+        if (item.isArray() && (budget -= item.items.size()) < 0) return false;
         if (item.isList() && !fitsList(item, depth - 1, budget)) return false;
+    }
     return true;
 }
 
@@ -841,7 +934,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     }
     if (key == "size") {
         const auto x = s.takeLast();
-        if (!x.unit.isEmpty() || x.isAlgebraic()) return tr("Invalid list");
+        if (!x.unit.isEmpty() || x.isAlgebraic() || x.isArray()) return tr("Invalid list");
         const auto n = x.isList() ? x.items.size() : x.isString() ? stringContents(x.text).toUcs4().size() : 1;
         s.append(Value::real(QString::number(n)));
         state.lastX = x;
@@ -1053,7 +1146,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.lastY = {};
         return {};
     }
-    if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList())) return {};
+    if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList() || s.last().isArray())) return {};
     if (key == "call" || (key == "eval" && !s.isEmpty() && (s.last().isProgram() || s.last().isAlgebraic()))) {
         Value object = key == "call" ? state.variables.value(payload) : s.takeLast();
         // Evaluating a quoted name resolves the same object as a bare name.
@@ -1203,6 +1296,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             Value value;
             const auto error = parseLiteral(payload.trimmed(), value);
             if (!error.isEmpty()) return error;
+            if (depth && (remaining -= value.arrayCells()) < 0) return tr("Program limit exceeded");
             s.append(value);
         } else {
             const int depth = key == "over" ? 2 : 1;

@@ -1,6 +1,6 @@
 # Vectors and matrices
 
-**Design proposal · Not implemented.** Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
+**Phase 1 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -53,28 +53,22 @@ Three distinctions matter from the outset.
 
 ### 1. Array objects, entry and storage
 
-Start with real, rectangular arrays. Use a distinct vector or matrix tag,
-dimensions and a row-major sequence of numeric elements. Share immutable
-data between snapshots and detach before editing. Keep shape information
-even when a dimension equals one.
+Vectors and rectangular matrices occupy one level each. Their row-major
+storage is shared across copies and undo snapshots. Session tags 14 and 15
+preserve the distinction between a vector and a one-row matrix. Restore
+checks the element count and column count before reading cells, then
+reparses each cell to validate its stored decimal and exact fraction.
 
-Parse balanced brackets as one operand in the shared tokenizer, including
-inside RPN programs and lists. Preserve existing strings, quoted expressions,
-list delimiters and complex pair syntax. Accept adjacent rows and spaces between rows. Reject
-ragged rows, mixed scalar and row syntax, unexpected nesting and unfinished
-literals as a single error. Never evaluate arbitrary commands inside an array.
-Start with decimal and scientific notation. Preserve exact rational elements
-when supported, and reject unsupported element types explicitly. Add complex elements in
-Phase 8. Unit-bearing arrays remain outside this proposal.
+The shared tokenizer groups bracketed literals in CLI input, RPN programs
+and lists. Cells accept decimal and scientific notation and exact rational
+numbers. Malformed literals fail as one operand. Commands inside brackets
+never execute. Unit-bearing arrays remain outside this proposal.
 
-Support `enter`, `pick`, `roll`, `swap`, A–F, named variables, `same`,
-RPN parameters, results, LAST X, LASTARG, undo/redo and both session copy
-modes. New serialized tags must preserve existing sessions. Validate shape,
-element count and element types before allocating or restoring. Define
-tested size and work limits for arrays, history and expensive operations
-before release. Check dimension products for overflow. Measure serialized
-history size and restore time with repeated edits, including arrays nested in
-lists. Verify that every permitted session can be reopened.
+Each array holds 1–1,024 cells. Each snapshot allows 10,000 cells across the
+stack, registers, variables and previous arguments, including copies and
+arrays inside lists. Each cell parsed during program execution costs one
+additional instruction. Revisit work limits for multiplication and solves
+when those operations are added.
 
 ### 2. Vector calculations
 
@@ -211,8 +205,8 @@ rectangular pairs for editing, copy and serialization.
   and decimal strings, for example
   `{"type":"matrix","shape":[2,2],"values":[["1","2"],["3","4"]]}`.
   Use the existing `typed` maps and zero-based stack row keys. Reuse scalar
-  complex records for complex entries. Specify an exact fraction representation
-  before enabling rational arrays.
+  complex records for complex entries. Exact rational cells use reduced
+  fraction strings such as `"1/3"`.
 - Coordinate multiline bracket input with the [terminal editing work](../../ROADMAP.md#terminal-experience).
   Continuation prompts should recognize incomplete input and allow cancellation.
   Single-line arrays must already work in scripts and at the prompt.

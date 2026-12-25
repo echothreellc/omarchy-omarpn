@@ -742,6 +742,124 @@ private slots:
     }
 
     // HP 48G User's Guide 12-13–14, MTH CMPL. ASCII arrows are OmaRPN aliases.
+    // HP 48G User's Guide 14-2. Exact rational cells are an OmaRPN extension.
+    void realArrays() {
+        Backend b;
+        b.configure("significant", 2);
+        const QString literal = "[[1.234567890123456789 1/3][-2 0.004]]";
+        b.press("paste", "[ [1.234567890123456789 2/6] [-2 4E-3] ]");
+        QCOMPARE(b.rows(), QStringList{"[[1.2 1/3][-2 0.004]]"});
+        QCOMPARE(b.press("copy").copyText, literal);
+        QCOMPARE(b.inspectLevel(1)["dimensions"].toString(), "2 × 2");
+        b.recordResult("matrix");
+        b.press("stoA");
+        b.press("sto", "data");
+        b.press("A");
+        b.press("rcl", "data");
+        b.press("same");
+        QCOMPARE(b.rows(), QStringList{"1"});
+        b.press("lastarg");
+        QCOMPARE(b.rows(true), QStringList({"1", literal, literal}));
+        b.press("undo");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(restored.results(true).first().value, literal);
+        restored.press("redo");
+        QCOMPARE(restored.rows(true), QStringList({"1", literal, literal}));
+        restored.press("clear");
+        restored.press("lastx");
+        QCOMPARE(restored.press("copy").copyText, literal);
+        for (auto other : {"[[1 2]]", "[[1][2]]", "{ 1 2 }"}) {
+            b.press("paste", "[1 2]");
+            b.press("paste", other);
+            b.press("same");
+            QCOMPARE(b.rows().last(), "0");
+        }
+        b.press("paste", "{ [1 2] [[1][2]] }");
+        Backend copy;
+        QVERIFY(copy.restore(b.save()));
+        QCOMPARE(copy.rows(true), b.rows(true));
+        QCOMPARE(copy.inspectLevel(1)["literal"].toString(), "{ [1 2] [[1][2]] }");
+    }
+
+    void exactArrayCells() {
+        Backend b;
+        b.press("paste", "[6/3]");
+        QCOMPARE(b.press("copy").copyText, "[2/1]");
+        Backend copy;
+        QVERIFY(copy.restore(b.save()));
+        copy.press("paste", b.press("copy").copyText);
+        copy.press("same");
+        QCOMPARE(copy.rows(), QStringList{"1"});
+    }
+
+    void arrayFailures() {
+        Backend b;
+        b.press("paste", "[1 2]");
+        b.press("enter");
+        b.press("+");
+        QCOMPARE(b.error(), "Invalid number");
+        b.press("undo");
+        b.press("7");
+        const auto before = b.saveWithHistory();
+        for (auto bad : {"[", "[]", "[[]]", "[[1 2]", "[[1] 2]", "[1 [2]]", "[[1][2 3]]",
+                         "[[[1]]]", "[clear]", "[#Fh]", "[1_m]", "[(1,2)]", "[1/0]", "[π/2]"}) {
+            b.press("paste", bad);
+            QCOMPARE(b.error(), "Invalid array");
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("paste", "<< [1 clear] >>");
+        QCOMPARE(b.error(), "Invalid program");
+        QCOMPARE(b.saveWithHistory(), before);
+        const QString cells = QString("1 ").repeated(1024);
+        b.press("paste", "[" + cells + "2]");
+        QCOMPARE(b.error(), "Invalid array");
+        b.press("paste", "[" + cells + "]");
+        QCOMPARE(b.rows().last(), "[1024 …]");
+        QCOMPARE(b.press("copy").copyText, "[" + cells.trimmed() + "]");
+        b.press("paste", "{ " + QString("[" + cells + "] ").repeated(10) + "}");
+        QCOMPARE(b.error(), "Invalid list");
+        Backend restored;
+        QVERIFY(restored.restore(b.save()));
+        QCOMPARE(restored.save(), b.save());
+        const auto vector = "[" + cells + "]";
+        b.press("paste", "<< 1 10 start " + vector + " drop next >>");
+        const auto program = b.saveWithHistory();
+        b.press("eval");
+        QCOMPARE(b.error(), "Program limit exceeded");
+        QCOMPARE(b.saveWithHistory(), program);
+        b.press("drop");
+        b.press("sto", "large");
+        for (int i = 0; i < 8; ++i) b.press("rcl", "large");
+        QCOMPARE(b.error(), QString());
+        const auto nearLimit = b.saveWithHistory();
+        b.press("enter");
+        QCOMPARE(b.error(), "Array storage limit exceeded");
+        QCOMPARE(b.saveWithHistory(), nearLimit);
+        Backend reopened;
+        QVERIFY(reopened.restore(nearLimit));
+        QCOMPARE(reopened.saveWithHistory(), nearLimit);
+    }
+
+    void corruptArraySessions() {
+        Backend small, restored;
+        restored.press("paste", "[[3][4]]");
+        const auto before = restored.saveWithHistory();
+        small.press("paste", "[1 2]");
+        const auto valid = small.save();
+        for (const auto &bad : {QByteArray::fromHex("00000000"), QByteArray::fromHex("00000001"),
+                               QByteArray::fromHex("ffffffff")}) {
+            auto bytes = valid;
+            bytes.replace(15, 4, bad); // Vector column count after header, stack count, marker and tag.
+            QVERIFY(!restored.restore(bytes));
+        }
+        auto invalid = valid;
+        invalid.replace(27, 2, QByteArray::fromHex("0078")); // First cell contains x.
+        QVERIFY(!restored.restore(invalid));
+        QCOMPARE(restored.saveWithHistory(), before);
+    }
+
     void rectangularComplex() {
         Backend b;
         b.configure("significant", 2);
@@ -4946,6 +5064,18 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.saveWithHistory(), beforeInspect);
+        backend.press("clear");
+        const QString matrix = "[[" + exact + " 1/3][2 3]]";
+        QGuiApplication::clipboard()->setText(matrix);
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(backend.rows(true), QStringList{matrix});
+        QTest::keyClick(window, Qt::Key_F8);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_COMPARE(inspected("matrix"), matrix);
+        QGuiApplication::clipboard()->clear();
+        option("copy-literal");
+        QCOMPARE(QGuiApplication::clipboard()->text(), matrix);
+        closeInspector();
         backend.press("clear");
         backend.press("paste", "1/4_m");
         QTest::keyClick(window, Qt::Key_F8);

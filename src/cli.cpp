@@ -147,7 +147,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
         const auto payload = key.section(' ', 1);
         const auto event = engine.press(action == "sign" ? "neg" : action, Backend::variableActions.contains(action) ? Backend::variableName(payload) : payload);
         auto display = engine.display();
-        const auto typed = engine.complexValues();
+        const auto typed = engine.typedValues();
         if (!typed.isEmpty()) display.insert("typed", typed);
         if (!event.copyText.isEmpty()) display.insert("copyText", event.copyText);
         return display;
@@ -464,7 +464,7 @@ int main(int argc, char **argv) {
     auto snapshot = [&] {
         auto display = engine.display();
         display.insert("variables", engine.variables());
-        const auto typed = engine.complexValues(report == "regs");
+        const auto typed = engine.typedValues(report == "regs");
         if (!typed.isEmpty()) display.insert("typed", typed);
         if (report == "regs") {
             QVariantMap registers;

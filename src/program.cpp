@@ -51,7 +51,19 @@ QStringList Backend::tokenize(const QString &line, bool groupLists) {
     int depth = 0;
     QStringList list;
     while (matches.hasNext()) {
-        const auto word = matches.next().captured();
+        auto match = matches.next();
+        auto word = match.captured();
+        // Consume the entire literal before interpreting any names or commands.
+        if (word.startsWith('[')) {
+            const auto start = match.capturedStart();
+            auto balance = word.count('[') - word.count(']');
+            while (balance > 0 && matches.hasNext()) {
+                match = matches.next();
+                const auto part = match.capturedView();
+                balance += part.count('[') - part.count(']');
+            }
+            word = line.mid(start, match.capturedEnd() - start);
+        }
         if (groupLists && word == "{") ++depth;
         if (!depth) words.append(word);
         else {
@@ -110,6 +122,10 @@ bool Backend::validProgram(const QString &source) {
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
         if (word.startsWith('"') && !validString(word)) return false;
+        if (word.startsWith('[')) {
+            Value array;
+            if (!parseArray(word, array)) return false;
+        }
         if (word == "}" || (word.startsWith('{') && !word.endsWith('}'))) return false;
         if (word == "->") {
             QSet<QString> names;

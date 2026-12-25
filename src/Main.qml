@@ -917,6 +917,8 @@ ApplicationWindow {
                                 ["decimal", qsTr("Decimal value"), true],
                                 ["unit", qsTr("Unit")],
                                 ["2", "BIN"], ["8", "OCT"], ["10", "DEC"], ["16", "HEX"],
+                                ["vector", qsTr("Vector (%1)").arg(inspector.values.dimensions ?? "")],
+                                ["matrix", qsTr("Matrix (%1)").arg(inspector.values.dimensions ?? "")],
                                 ["list", qsTr("List (%1)").arg(inspector.values.count ?? 0)],
                                 ["string", qsTr("String")],
                                 ["program", qsTr("Program")],

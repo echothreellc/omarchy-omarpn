@@ -271,6 +271,38 @@ with exit status 1. In the prompt, the operands remain available for correction.
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
 protocol. See [the command-line examples](DEVELOPMENT.md) for details.
 
+### Real vectors and matrices
+
+Enter an array on one line in the CLI or paste it with **Ctrl+V** on the
+desktop. Each array occupies one stack level. A vector `[1 2]`, a row
+matrix `[[1 2]]`, a column matrix `[[1][2]]` and a list `{ 1 2 }` are
+four different values. Use `same` to compare both shape and contents.
+
+```sh
+omarpn-cli '[1 2] [[1 2]] same'                    # 0
+omarpn-cli '[[1 2] [3 4]] data sto data rcl'       # [[1 2][3 4]]
+omarpn-cli --full '[1/3 -2 4e-3] stoA clear A'     # [1/3 -2 0.004]
+```
+
+Use spaces between elements. Matrix rows can touch or have whitespace
+between them. Each row must contain the same positive number of elements.
+Arrays accept up to 1,024 real numbers in decimal or scientific notation
+and exact fractions such as `1/3`. Cells count toward the 10,000-item limit
+in a containing list. Each snapshot can hold 10,000 array cells across the
+stack, registers, variables and last operands, counting copies. In programs,
+each cell parsed from a literal costs one additional instruction. Reduced
+integer fractions keep `/1` so they retain their exact type on copy.
+Commands, units, binary words and complex pairs are invalid inside an
+array. Array arithmetic and indexing are planned.
+
+Arrays work in RPN programs, named variables, registers A–F, saved results
+and sessions. Above 12 elements, the stack shows a dimension summary.
+Use `:full`, `--full` or the desktop Stack Inspector to see every element.
+Copy preserves full precision and exact fractions. In JSON, `typed.rows`
+uses zero-based keys. Each array has a type, shape and string values in
+row order, for example
+`{"type":"matrix","shape":[1,2],"values":[["1/3","2"]]}`.
+
 ### Complex numbers
 
 Enter `(real,imaginary)` as one RPN token with no spaces. Use decimal points
@@ -1458,6 +1490,7 @@ calculator without changing entry, stack, or undo history.
 | Quantity | Numeric value and unit |
 | Complex | Real and imaginary parts, magnitude, and angle |
 | Binary integer | BIN, OCT, DEC, and HEX, including stored bits hidden by the current word size |
+| Vector or matrix | Dimensions and all elements at stored precision |
 | List | Element count and one line per top-level element |
 | String, program, or algebraic expression | Complete text or source |
 

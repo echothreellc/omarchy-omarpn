@@ -7,6 +7,25 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G User's Guide 14-2. Array rows can be adjacent or separated.
+[[ $("$cli" '[[1 2] [3 4]] [[1 2][3 4]] same') == 1 ]]
+[[ $("$cli" '[1 2] [[1 2]] same') == 0 ]]
+[[ $("$cli" '[1 2] [[1][2]] 2 pick 3 roll same') == 1 ]]
+[[ $("$cli" '<< -> obj << obj [1 2] same >> >> checkIt sto [1 2] checkIt') == 1 ]]
+[[ $("$cli" --full '[[1.234567890123456789 1/3]] data sto data') == '[[1.234567890123456789 1/3]]' ]]
+"$cli" --json '[[1/3 2] [3 4]] stoA data sto data rcl [1 2] { [3] } regs' | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["typed"]
+m = d["rows"]["0"]
+assert m == d["variables"]["data"] == d["registers"]["A"]
+assert m == {"type":"matrix", "shape":[2,2], "values":[["1/3","2"],["3","4"]]}
+assert d["rows"]["1"] == {"type":"vector", "shape":[2], "values":["1","2"]}
+assert d["rows"]["2"]["items"]["0"]["values"] == ["3"]
+'
+for bad in '[1 clear 2]' '[[1 2][3]]' '[1 2'; do
+    if "$cli" --json "42 $bad" >"$XDG_STATE_HOME/bad-array"; then exit 1; fi
+    grep -Fq '"rows":["42"]' "$XDG_STATE_HOME/bad-array"
+done
 # HP 48G Advanced User's Reference 3-21–23 and 3-26–27. OmaRPN requires
 # explicit complex inputs and selects the positive-zero side on a cut.
 # References from mpmath at 250 digits.
@@ -971,6 +990,9 @@ EOF
     run_session() {
         OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null
     }
+    session=$(printf '[[1/3 2][3 4]]\n:session copy first\n:session copy second --full\n:session use first\nstack\n:session use second\nundo\nredo\nstack\nquit\n' |
+        XDG_STATE_HOME="$original_state_home/arrays" run_session)
+    [[ $session == *'Switched to session first'*'X 1  [[1/3 2][3 4]]'*'Switched to session second'*'X 1  [[1/3 2][3 4]]'* ]]
     [[ $("$cli" help :session) == *':session copy NAME [--full]'*':session delete NAME'* ]]
     session=$(printf "42\\n:session -\\n:ses\\tne\\tlab\\n8 stoA\\n3 length sto\\n<< 2 * >> twice sto\\n'cube(x)=x^3' define\\n9 sqrt\\n:session\\n:session co\\tarchive --f\\t\\n:session copy draft\\n:session re\\tengineering\\n:session list\\n:session -\\n!!\\n:session -\\n:session use dra\\t\\n:session\\nA\\nlength rcl\\n2 cube\\n:session use\\nquit\\n" | run_session)
     [[ $session == *'No previous session'*'Created session lab'*'Variables = 1'*'Programs = 1'*'Functions = 1'* ]]

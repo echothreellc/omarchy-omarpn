@@ -34,7 +34,7 @@ Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 Follow the [eight-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
 and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
 
-- [ ] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
+- [x] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
 - [ ] Add vector arithmetic, magnitude, dot and cross products.
 - [ ] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
 - [ ] Support row, column and submatrix operations.
