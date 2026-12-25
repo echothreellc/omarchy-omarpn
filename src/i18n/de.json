@@ -415,5 +415,6 @@
   "Cut to start": "Bis Anfang ausschneiden",
   "Cut to end": "Bis Ende ausschneiden",
   "Yank": "Ausschnitt einfügen",
-  "Insert newline": "Zeilenumbruch einfügen"
+  "Insert newline": "Zeilenumbruch einfügen",
+  "Complete word": "Wort vervollständigen"
 }

@@ -1,6 +1,6 @@
 #include "tuiworkspace.h"
 #include "terminalinput.h"
-#include <cwchar>
+#include <cwctype>
 
 namespace Tui {
 Workspace::Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh)
@@ -161,11 +161,54 @@ Binding Workspace::browse(Event event, int height) {
     return {};
 }
 
+void Workspace::complete() {
+    const auto left = QString::fromWCharArray(draft.text.data(), draft.cursor);
+    const auto current = left.section('\n', -1);
+    const bool continuing = current.size() != left.size();
+    // Keep enclosing input-list flags visible across lines. A continuation
+    // command, however, starts at the beginning of its physical line.
+    auto context = current.trimmed().startsWith(':') ? current : left;
+    context.replace('\n', ' ');
+    const auto result = Terminal::complete(engine, context, continuing, fresh);
+    if (result.candidates.isEmpty()) {
+        view.message = QObject::tr("No matches");
+        return;
+    }
+    view.message.clear();
+    prefixStart = draft.cursor - context.mid(result.start, result.length).toStdWString().size();
+    prefixEnd = draft.cursor;
+    while (prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
+           draft.text[prefixEnd] != L'{' && draft.text[prefixEnd] != L'}') ++prefixEnd;
+    view.candidates = result.candidates;
+    view.candidate = 0;
+    if (view.candidates.size() == 1) acceptCompletion();
+}
+
+void Workspace::acceptCompletion() {
+    auto word = view.candidates[view.candidate].toStdWString();
+    if (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])) word += L' ';
+    draft.replace(prefixStart, prefixEnd, word);
+    view.candidates.clear();
+}
+
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
     const int pageSize = screen.pageSize();
     auto key = event.key;
     QString line;
     const bool editing = !draft.text.empty();
+    if (!view.candidates.isEmpty()) {
+        if (key == Key::Enter) { acceptCompletion(); return true; }
+        if (key == Key::Up || key == Key::Down || key == Key::Tab ||
+            key == Key::PageUp || key == Key::PageDown) {
+            const int count = view.candidates.size();
+            const int step = key == Key::PageUp || key == Key::PageDown ? 5 : 1;
+            const int delta = key == Key::Up || key == Key::PageUp ? -step : step;
+            view.candidate = (view.candidate + delta % count + count) % count;
+            return true;
+        }
+        view.candidates.clear();
+        if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) return true;
+    }
     if (view.menu.page != Page::None) {
         const auto item = browse(event, pageSize);
         switch (item.action) {
@@ -176,6 +219,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         case Action::RedoEdit: draft.edit({Key::RedoEdit}); return true;
         case Action::WordLeft: draft.edit({Key::WordLeft}); return true;
         case Action::WordRight: draft.edit({Key::WordRight}); return true;
+        case Action::Complete: complete(); return true;
         case Action::Newline: draft.edit({Key::Newline}); return true;
         case Action::Previous: key = Key::Previous; break;
         case Action::Next: key = Key::Next; break;
@@ -203,6 +247,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             view.scroll += key == Key::Down ? 1 : pageSize;
         return true;
     }
+    if (key == Key::Tab) { complete(); return true; }
     if (key == Key::Quit) return editing;
     if (key == Key::Escape) {
         if (draft.first() != draft.last()) { draft.moveTo(draft.cursor); return true; }

@@ -25,6 +25,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     QList<Binding> input{
         {Action::Run, "Enter", QObject::tr("Run"), prompt},
         {Action::Newline, "Shift+Enter", QObject::tr("Insert newline"), prompt},
+        {Action::Complete, "Tab", QObject::tr("Complete word"), prompt},
         {Action::Previous, "Ctrl+P / ↑", QObject::tr("Previous command"), prompt},
         {Action::Next, "Ctrl+N / ↓", QObject::tr("Next command"), prompt},
         {Action::None, "← → Home End", QObject::tr("Move cursor"), prompt},

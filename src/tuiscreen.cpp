@@ -486,32 +486,46 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     const int height = !view.report.isEmpty() || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
     const int top = LINES - height - 1;
+    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, 5));
+    const int extra = qMax(0, choices - 1);
     if (!view.report.isEmpty()) {
         curs_set(0);
         report(view.report, view.scroll, pageSize());
     } else {
         curs_set(1);
-        if (view.frozen.isEmpty()) workspace(view, height - 1);
+        if (view.frozen.isEmpty()) workspace(view, height - 1 + extra);
         else if (view.mask & 2) {
             // A frozen stack area replaces normal output until the next submission.
             if (LINES < 13) erase();
             panel(view.frozen, qMax(0, (LINES - 10) / 2), LINES >= 14);
         } else {
-            workspace(view, height - 1);
+            workspace(view, height - 1 + extra);
             panel(view.frozen, 2, false, 2);
         }
     }
     int col = 1;
-    for (const auto &hint : hints(!draft.text.empty(), !view.report.isEmpty())) {
+    const auto footer = choices ? QStringList{QObject::tr("Enter  Select"), QObject::tr("Esc  Back")}
+                                : hints(!draft.text.empty(), !view.report.isEmpty());
+    for (const auto &hint : footer) {
         const auto label = printable(hint);
         if (col + cells(label) > COLS - 1) break;
         put(LINES - 1, col, label, cells(label), A_BOLD);
         col += cells(label) + 3;
     }
-    if (view.frozen.isEmpty() || LINES >= 13) mvhline(top - 2, 1, '-', width);
-    put(top - 1, 1, printable(view.message), width, COLOR_PAIR(4));
+    if (view.frozen.isEmpty() || LINES >= 13) mvhline(top - 2 - extra, 1, '-', width);
+    if (choices) {
+        const int first = qMin(view.candidate, int(view.candidates.size()) - choices);
+        for (int i = 0; i < choices; ++i) {
+            const int row = top - choices + i;
+            const bool selected = view.candidate == first + i;
+            mvhline(row, 1, ' ', width);
+            put(row, 1, printable((selected ? "> " : "  ") + view.candidates[first + i]), width - 10,
+                selected ? A_REVERSE : A_NORMAL);
+        }
+        right(top - 1, width - 8, 9, QString("%1/%2").arg(view.candidate + 1).arg(view.candidates.size()));
+    } else put(top - 1, 1, printable(view.message), width, COLOR_PAIR(4));
     if (view.report.isEmpty()) {
-        if (layout.rows.back().line > 1 && view.message.isEmpty())
+        if (!choices && layout.rows.back().line > 1 && view.message.isEmpty())
             right(top - 1, 1, width, QObject::tr("Line %1").arg(layout.rows[layout.current].line));
         const auto styles = highlightInput ? draftStyles(draft, engine) : std::vector<int>{};
         const int first = qMax(0, layout.current - height + 1);

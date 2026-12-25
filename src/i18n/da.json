@@ -415,5 +415,6 @@
   "Cut to start": "Klip til start",
   "Cut to end": "Klip til slut",
   "Yank": "Indsæt udklip",
-  "Insert newline": "Indsæt linjeskift"
+  "Insert newline": "Indsæt linjeskift",
+  "Complete word": "Fuldfør ord"
 }

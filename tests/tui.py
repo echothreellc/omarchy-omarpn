@@ -437,6 +437,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
             t.send(b"quit\r")
         assert (state / f"sessions/{name}/history").read_bytes() == sample + b"\n"
 
+    with launch("--session", "completion", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sq\t")
+        t.expect(b"Select")
+        t.send(b"\033")
+        t.expect(b"Clear")
+        t.send(b"r\t\r2 radi_us sto\r'radi_\trcl\r60_mp\t1_m/s conv\t\r")
+        t.send(b"<< 3 * >> tripler sto\r2 tripl\t\r49 sq\t\033OB\r\x0c")
+        t.expect(b"49 sqrt")
+        assert b"49 sq\n" not in (state / "sessions/completion/history").read_bytes()
+        t.send(b"\rquit\r")
+    assert (state / "sessions/completion/history").read_bytes().splitlines() == [
+        b"49 sqrt", b"2 radi_us sto", b"'radi_us' rcl", b"60_mph 1_m/s convert",
+        b"<< 3 * >> tripler sto", b"2 tripler", b"49 sqrt"]
+
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)
     language.write_text("de\n")

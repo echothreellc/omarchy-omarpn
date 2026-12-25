@@ -415,5 +415,6 @@
   "Cut to start": "Cortar hasta el inicio",
   "Cut to end": "Cortar hasta el final",
   "Yank": "Pegar corte",
-  "Insert newline": "Insertar línea"
+  "Insert newline": "Insertar línea",
+  "Complete word": "Completar palabra"
 }

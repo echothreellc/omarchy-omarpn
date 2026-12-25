@@ -58,6 +58,11 @@ one command, joining physical lines with spaces. Soft wraps are visual only. Typ
 Ctrl+D at an empty prompt to exit. Ctrl+Z suspends the calculator and
 `fg` resumes it.
 
+Tab completes commands, saved names, programs and units. Try `49 sq`,
+then Tab. Move through the choices with Tab or the arrows. Enter inserts
+the highlighted choice and a separate Enter runs the draft. Esc cancels
+the list. A single match is inserted immediately.
+
 Without `--fresh`, the TUI shares the CLI's saved sessions and history.
 Close a named session in one before opening it in the other with
 `--session NAME`. The CLI options `--no-config`, `--no-startup`, `--full`

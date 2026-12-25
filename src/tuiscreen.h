@@ -9,6 +9,8 @@ struct screen;
 namespace Tui {
 struct View {
     Menu menu;
+    QStringList candidates;
+    int candidate = 0;
     QString session, modes, wordSize, message;
     QStringList stack, memory, results;
     QStringList report, frozen;
