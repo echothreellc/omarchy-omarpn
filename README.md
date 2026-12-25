@@ -51,6 +51,11 @@ selected value's type, displayed text and stored literal. Use Up, Down
 or the page keys to scroll long values. Stored words include bits hidden
 by the current word size.
 
+In either F9 view, **Enter** duplicates the selected level (pick), **R**
+moves it to X (roll), and **D** deletes it after confirmation. A successful
+change returns to the draft and takes one calculator undo step. At 100
+levels, roll and delete remain available.
+
 The boxed editor grows to five rows as you type. At 80 × 24, recent
 results appear below the stack. At 96 × 20 or larger, registers A–F
 appear alongside it. When space gets tight, the stack takes priority.

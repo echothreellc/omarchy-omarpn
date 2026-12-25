@@ -428,5 +428,7 @@
   "Displayed": "Mostrado",
   "Stored": "Almacenado",
   "Space  Inspect": "Espacio  Inspeccionar",
-  "Space  Stack": "Espacio  Pila"
+  "Space  Stack": "Espacio  Pila",
+  "Delete": "Eliminar",
+  "Delete level %1? [y/N]": "¿Eliminar nivel %1? [y/N]"
 }

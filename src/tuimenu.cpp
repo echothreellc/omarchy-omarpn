@@ -56,6 +56,10 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     };
     if (activeOnly) return common + (report ? navigation : input);
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
+    const auto inspector = QObject::tr("Stack Inspector");
+    common.append({Action::None, "Enter", "pick", inspector});
+    common.append({Action::None, "R", "roll", inspector});
+    common.append({Action::None, "D", QObject::tr("Delete"), inspector});
     const Binding cancel{Action::None, "Ctrl+G", QObject::tr("Cancel"), QObject::tr("Program")};
     return common + (report ? navigation + input : input + navigation) + QList<Binding>{cancel};
 }

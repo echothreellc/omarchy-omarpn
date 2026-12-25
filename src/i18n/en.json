@@ -428,5 +428,7 @@
   "Displayed": "Displayed",
   "Stored": "Stored",
   "Space  Inspect": "Space  Inspect",
-  "Space  Stack": "Space  Stack"
+  "Space  Stack": "Space  Stack",
+  "Delete": "Delete",
+  "Delete level %1? [y/N]": "Delete level %1? [y/N]"
 }

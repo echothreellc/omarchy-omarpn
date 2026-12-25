@@ -531,7 +531,25 @@ bool Backend::restore(const QByteArray &data) {
     return true;
 }
 
-QString Backend::execute(const QString &key, const QString &payload) {
+bool Backend::changeLevel(StackAction action, int level) {
+    execute({}, {}, action, level);
+    return message.isEmpty();
+}
+
+QString Backend::applyLevel(StackAction action, int level) {
+    auto &stack = state.stack;
+    if (editing() || level < 1 || level > stack.size()) return tr("Invalid stack level");
+    const auto index = stack.size() - level;
+    if (action == StackAction::Pick) {
+        if (stack.size() >= 100) return tr("Stack full");
+        stack.append(stack.at(index));
+    } else if (action == StackAction::Roll) stack.move(index, stack.size() - 1);
+    else stack.removeAt(index);
+    return {};
+}
+
+QString Backend::execute(const QString &key, const QString &payload,
+                         std::optional<StackAction> indexed, int level) {
     QString copied;
     message.clear();
     const bool grouped = key == "undoEntry" || key == "redoEntry";
@@ -557,7 +575,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         State before = state;
         const auto displayBefore = lcd;
         int remaining = instructionLimit;
-        message = apply(key, payload, 0, remaining);
+        message = indexed ? applyLevel(*indexed, level) : apply(key, payload, 0, remaining);
         if (message.isEmpty() && !state.fitsArrays()) message = tr("Array storage limit exceeded");
         if (!message.isEmpty()) {
             state = before;
@@ -1948,11 +1966,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         bool ok = false;
         const auto level = s.takeLast();
         const int depth = level.isScalar() ? level.text.toInt(&ok) : 0;
-        if (!ok || depth < 1 || depth > s.size()) return tr("Invalid stack level");
-        const auto index = s.size() - depth;
-        if (key == "pick") s.append(s.at(index));
-        else s.move(index, s.size() - 1);
-        return {};
+        return applyLevel(key == "pick" ? StackAction::Pick : StackAction::Roll, ok ? depth : 0);
     }
     const auto name = key.startsWith("sto") ? key.mid(3) : key;
     int reg = name.size() == 1 ? QString("ABCDEF").indexOf(name) : -1;

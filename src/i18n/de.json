@@ -428,5 +428,7 @@
   "Displayed": "Angezeigt",
   "Stored": "Gespeichert",
   "Space  Inspect": "Leertaste  Prüfen",
-  "Space  Stack": "Leertaste  Stapel"
+  "Space  Stack": "Leertaste  Stapel",
+  "Delete": "Löschen",
+  "Delete level %1? [y/N]": "Ebene %1 löschen? [y/N]"
 }

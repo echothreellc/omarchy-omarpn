@@ -4218,6 +4218,46 @@ private slots:
         QCOMPARE(b.press("copy").copyText, pi);
     }
 
+    void indexedStackTransactions() {
+        using Action = Backend::StackAction;
+        Backend b;
+        b.press("paste", "7");
+        b.press("square");
+        b.press("paste", "1/3_m");
+        b.press("paste", "#FFh");
+        const auto before = b.save();
+        const auto count = b.undoDepth();
+        QVERIFY(!b.changeLevel(Action::Delete, 0));
+        QVERIFY(!b.changeLevel(Action::Roll, 4));
+        QCOMPARE(b.save(), before);
+        QCOMPARE(b.undoDepth(), count);
+        QVERIFY(b.changeLevel(Action::Pick, 2));
+        QCOMPARE(b.rows(true).last(), QString("1/3_m"));
+        QCOMPARE(b.undoDepth(), count + 1);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        QVERIFY(b.changeLevel(Action::Delete, 2));
+        QCOMPARE(b.rows(true), QStringList({"49", "#255d"}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("7"));
+        for (int i = b.rows().size(); i < 100; ++i) b.press("paste", "9");
+        const auto full = b.saveWithHistory();
+        QVERIFY(!b.changeLevel(Action::Pick, 100));
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+        QVERIFY(b.changeLevel(Action::Roll, 99));
+        QCOMPARE(b.rows(true).last(), QString("#255d"));
+        b.press("undo");
+        QCOMPARE(b.rows().first(), QString("49"));
+        QCOMPARE(b.rows().at(1), QString("#255d"));
+        QVERIFY(b.changeLevel(Action::Delete, 100));
+        QCOMPARE(b.rows().size(), 99);
+        QCOMPARE(b.rows().first(), QString("#255d"));
+    }
+
     void pickCopiesStoredValue() {
         Backend b;
         b.press("paste", "1/3_m");

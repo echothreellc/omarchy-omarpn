@@ -17,6 +17,7 @@ struct Search {
 struct Inspector {
     int level = 1;
     int bottom = 1;
+    QString error;
     bool expanded = false;
     int scroll = 0;
 };

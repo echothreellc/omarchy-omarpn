@@ -622,8 +622,11 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
                 lines << "" << QObject::tr("Decimal value") << fields.value("decimal").toString();
             report(lines, selection.scroll, pageSize(Page::None), QObject::tr("Level %1").arg(selection.level));
         } else stackPanel(view, pageSize(Page::None));
-        drawHints({QObject::tr("Esc  Back"), selection.expanded ? QObject::tr("Space  Stack") : QObject::tr("Space  Inspect"),
-                   QObject::tr("Scroll") + "  ↑ ↓"});
+        if (!selection.error.isEmpty())
+            put(LINES - 1, 1, printable(selection.error), width, COLOR_PAIR(4));
+        else if (view.stack.isEmpty()) drawHints({QObject::tr("Esc  Back")});
+        else drawHints({QObject::tr("Esc  Back"), selection.expanded ? QObject::tr("Space  Stack") : QObject::tr("Space  Inspect"),
+                        "Enter  pick", "R  roll", "D  " + QObject::tr("Delete")});
         return refresh() != ERR;
     }
     if (!view.report.isEmpty()) {

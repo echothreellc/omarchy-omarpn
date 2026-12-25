@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <optional>
 #include <functional>
 #include <QRegularExpression>
 #include <QDataStream>
@@ -64,6 +65,8 @@ public:
     bool validLiteral(const QString &text, int wordBase = 0) const;
     static bool validCell(const QString &token);
     bool readArray(QList<QStringList> &rows, bool &vector, bool statistics = false) const;
+    enum class StackAction { Pick, Roll, Delete };
+    bool changeLevel(StackAction action, int level);
     QVariantMap inspectLevel(int level) const;
     QVariantMap typedValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;
@@ -336,7 +339,9 @@ private:
     bool disabledDigit(const QString &key) const;
     QString actionFor(const QString &key) const;
     void resetModes();
-    QString execute(const QString &key, const QString &payload);
+    QString execute(const QString &key, const QString &payload,
+                    std::optional<StackAction> indexed = {}, int level = 0);
+    QString applyLevel(StackAction action, int level);
     static constexpr int instructionLimit = 10000;
     static bool validName(const QString &name);
     class Algebra;

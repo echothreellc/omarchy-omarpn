@@ -264,6 +264,27 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             selection.scroll = 0;
             return true;
         }
+        selection.error.clear();
+        const auto ch = key == Key::Text ? std::towlower(event.character) : 0;
+        if (key == Key::Enter || ch == L'r' || ch == L'd') {
+            if (ch == L'd' && !screen.confirm(QObject::tr("Delete level %1? [y/N]").arg(selection.level)))
+                return true;
+            using Action = Backend::StackAction;
+            const auto action = ch == L'd' ? Action::Delete : ch == L'r' ? Action::Roll : Action::Pick;
+            if (!engine.changeLevel(action, selection.level)) {
+                selection.error = engine.error();
+                return true;
+            }
+            engine.resetProgramDisplay();
+            view.inspector.reset();
+            refresh();
+            output.seek(0);
+            messages.clear();
+            commands.sessions.persist();
+            output.flush();
+            view.message = messages.simplified();
+            return true;
+        }
         if (selection.expanded) {
             if (key == Key::Up || key == Key::PageUp)
                 selection.scroll = qMax(0, selection.scroll - (key == Key::Up ? 1 : pageSize));

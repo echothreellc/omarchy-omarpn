@@ -428,5 +428,7 @@
   "Displayed": "Vist",
   "Stored": "Gemt",
   "Space  Inspect": "Mellemrum  Undersøg",
-  "Space  Stack": "Mellemrum  Stak"
+  "Space  Stack": "Mellemrum  Stak",
+  "Delete": "Slet",
+  "Delete level %1? [y/N]": "Slet niveau %1? [y/N]"
 }
