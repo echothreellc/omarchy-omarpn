@@ -374,11 +374,45 @@ Add a shared story problems chapter under `docs/manual/`. Link it from the [manu
 
 Before each release, follow the documented steps with temporary preferences in both clients. Verify the commands, controls, results and recovery paths against the shipped build. Label illustrative model replies and keep unimplemented options in this proposal.
 
+## Testing without installed models
+
+GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The following tests and commands are implementation requirements.
+
+### Required GitHub Actions checks
+
+- Run a Python standard-library HTTP fixture server on an ephemeral loopback port from `bin/test`. Emulate OpenAI-compatible `/v1/chat/completions`, `/v1/embeddings`, `/v1/models` and native Ollama `/api/chat`, `/api/embed`, `/api/tags` as each endpoint ships. Fail on unexpected destinations, requests or retries. Use synthetic credentials and temporary configuration, state and cache directories. Never inherit a developer's configured provider.
+- Drive both real terminal clients through pseudo-terminals. Assert request fields and replay fixed solver, classifier and embedding responses. Verify clarification, edits, acceptance, cancellation, undo, stored precision and unit errors through the real evaluator. Run the [security checks](#security-verification-before-release) including malformed payloads, redirects, timeouts and delayed replies.
+- Use synthetic vectors with independently known cosine rankings. Include ties, invalid dimensions and zero norms. Exercise C++ ranking in memory and with SQLite persistence. Verify cache invalidation, automatic fallback and strict failure without the extension. If supported, add a separate job with a pinned `sqlite-vec` build to check ranking parity. Keep the ordinary suite independent of that extension.
+- Include deterministic cases in `bin/coverage` and `bin/sanitize`. A missing fixture server must fail the affected checks. Never substitute a live endpoint or silently skip required cases.
+
+### Required live release evaluation
+
+Deliver `bin/llm-test` with the first usable solver. Require a maintainer to run it on the release candidate for the first assistant release and every release changing prompts, model adapters, retrieval, classification, validation or calculation behavior used by the assistant. Repeat after relevant fixes. Record the candidate commit and a sanitized report summary in the release pull request. Keep it outside the default test commands and GitHub Actions. Run only curated, held-out problems with the same endpoint consent and privacy controls as interactive requests. Report missing models or unsupported capabilities explicitly. Never pull models automatically.
+
+| Proposed invocation | Comparison |
+| --- | --- |
+| `bin/llm-test --solver-only` | Solver with compact instructions |
+| `bin/llm-test --with-decision` | Solver with classifier hints |
+| `bin/llm-test --with-retrieval` | Solver with embedding retrieval |
+| `bin/llm-test --all` | Run each configuration separately, plus keyword retrieval and both auxiliary models together |
+
+Use `--model NAME` to override the solver for one run without changing preferences. Use `--compare PATH` to compare against a saved JSON report. For example, after the first baseline:
+
+```bash
+bin/llm-test --all --model granite4.2:3b --compare build/llm-evaluation/baseline.json
+```
+
+Run the solver baseline and every shipped configuration with `--all`. The first run establishes a reviewed baseline. Preserve it separately from candidate output. For subsequent releases, compare the same case IDs, reference answers, model revisions and sampling settings. Flag mismatches and report cross-model experiments separately. If the suite or reference model changes, rerun the previous release under the new conditions where possible and document any baseline reset.
+
+Block sign-off for missing required runs, provider failures, safety violations or unresolved regressions. Return a nonzero exit status for incomplete runs, failed safety checks or incompatible comparisons. Review newly failing cases and accuracy, latency and resource deltas. Repeat surprising results under the same conditions to check variability. Record fixes or explicitly reviewed trade-offs before sign-off. Never waive a safety failure. Ordinary contributors and calculator users need no local models.
+
+Write a summary and machine-readable JSON under `build/llm-evaluation/`. Record the problem set, prompt and catalog revisions, model versions, actual backend, context and sampling settings. Report accuracy by category, clarification quality, invalid RPN, retrieval relevance, token use, cold and warm latency and available memory or VRAM measurements. Mark unavailable metrics and separate failed requests from incorrect answers. Exclude credentials and raw conversations. Compare like configurations across releases. Fixture success establishes client behavior only. Use live results to judge mathematical reasoning and semantic retrieval.
+
 ## Delivery and verification
 
 1. Build the shared evaluator and catalog. Test invalid tokens in every position, hidden commands, malformed numbers, domain errors, operand order, cancellation and limits. Verify stored precision, LAST X, undo, redo and stale-session rejection. Run engine coverage.
 2. Deliver the two-setting OpenAI-compatible path in both terminals. Add native Ollama context control and explicit authentication tests. Use a local mock server in CI. Check exact payloads, secret redaction, redirects, timeout, late responses, oversized replies, injection attempts and zero requests while disabled. Exercise both terminals through pseudo-terminals with highlighting on and off. Inspect raw history and saved sessions. Update help, completion, translations, README and manuals at implementation time.
-3. Complete [retrieval milestones R1–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Evaluate roughly 50 fixed story problems with independently checked answers, expected units, ambiguous questions and unsupported tasks. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Keep live model tests opt-in.
+3. Complete [retrieval milestones R1–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Evaluate roughly 50 fixed story problems with independently checked answers, expected units, ambiguous questions and unsupported tasks. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
 4. Test the [unit-aware profile](#unit-identification-and-dimensional-analysis) with mixed measurements, compound units, temperature offsets, dimensionless ratios, ambiguous gallons and deliberately incompatible results. Compare deterministic parsing alone with classifier hints and structured extraction. Score quantity recognition, target selection, unnecessary clarification and incorrect acceptance separately. Verify typed values survive acceptance and undo/redo.
 5. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
 

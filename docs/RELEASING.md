@@ -50,6 +50,13 @@ awk -v tag="$tag" '
 
 ## 2. Run local checks
 
+- [ ] For the first release shipping the story problem assistant and any release
+  affecting its behavior, complete the [required live evaluation](proposals/LLM.md#required-live-release-evaluation)
+  on the candidate commit. Run `bin/llm-test --all` with the reference models.
+  Establish the first baseline or add `--compare PATH` for the previous report.
+  Record the sanitized results and regression review in the release pull request.
+  Stop if required runs are missing, safety checks fail or regressions remain unresolved.
+
 - [ ] Run as an ordinary user. Review coverage and any numerical discrepancies.
   Both executables ship in one package per architecture.
 

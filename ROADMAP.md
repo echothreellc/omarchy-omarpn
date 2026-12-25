@@ -185,6 +185,8 @@ See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy
 
 - [ ] Share a restricted in-memory RPN evaluator with the proposed MCP calculation tool.
 - [ ] Add interactive `/ask` with isolated evaluation, editable previews and one-step acceptance.
+- [ ] Require [model-free GitHub Actions checks](docs/proposals/LLM.md#testing-without-installed-models) for both clients and security controls.
+- [ ] Ship `bin/llm-test` with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.
 - [ ] Publish and verify the [shared user manual chapter](docs/proposals/LLM.md#user-manual-and-terminal-parity) in both the CLI and TUI with each milestone. Include setup, worked examples, privacy, optional retrieval and troubleshooting.
 - [ ] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
 
