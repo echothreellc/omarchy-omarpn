@@ -81,10 +81,9 @@ public:
     QStringList parameters;
     QList<Term> terms;
 
-    QList<SourceRange> sites() const {
-        QList<SourceRange> result;
-        for (const auto &term : terms) result.append(offsets.at(term.index));
-        return result;
+    void appendSites(QList<SourceRange> &sites) const {
+        sites.reserve(terms.size());
+        for (const auto &term : terms) sites.append(offsets.at(term.index));
     }
 
     SourceRange failure() const {
@@ -146,7 +145,10 @@ QList<Backend::Definition> Backend::definitions() const {
 QList<Backend::SourceRange> Backend::debugSites(const QString &canonical) const {
     if (canonical.startsWith('\'')) {
         Algebra parsed;
-        return parsed.parse(canonical, true) ? parsed.sites() : QList<SourceRange>{};
+        if (!parsed.parse(canonical, true)) return {};
+        QList<SourceRange> sites;
+        parsed.appendSites(sites);
+        return sites;
     }
     QList<SourceRange> sites;
     if (validProgram(canonical)) programTokens(canonical, &sites);
@@ -169,7 +171,11 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
     Algebra algebra;
     if (!algebra.parse(source, bool(observer))) return tr("Invalid expression");
     Scopes bindings;
-    if (observer) enterFrame(name, source, algebra.sites(), bindings);
+    if (observer) {
+        QList<SourceRange> sites;
+        algebra.appendSites(sites);
+        enterFrame(name, source, std::move(sites), bindings);
+    }
     const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });
     const int count = algebra.parameters.size();
     if (arity >= 0 && arity != count) return instructionError(tr("Wrong number of arguments"), remaining);
@@ -185,11 +191,11 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
     if (observer) bindings.append(locals);
     int index = 0;
     for (const auto &term : algebra.terms) {
+        if (--remaining < 0) return instructionError(tr("Program limit exceeded"), remaining);
         if (observer && !beforeInstruction(index++)) {
             remaining = -1;
             return tr("Program cancelled");
         }
-        if (--remaining < 0) return instructionError(tr("Program limit exceeded"), remaining);
         QString error;
         switch (term.kind) {
         case Term::Number:

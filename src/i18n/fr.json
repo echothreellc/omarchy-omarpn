@@ -512,5 +512,6 @@
   "No instruction on this line": "Aucune instruction sur cette ligne",
   "Inspect": "Inspecter",
   "Locals": "Variables locales",
-  "Call frames": "Pile des appels"
+  "Call frames": "Pile des appels",
+  "Caller": "Appelant"
 }

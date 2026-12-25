@@ -79,6 +79,14 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "E", QObject::tr("Edit"), programs});
     common.append({Action::None, "Ctrl+O", QObject::tr("Save"), programs});
     common.append({Action::None, "Ctrl+R", QObject::tr("Run copy"), programs});
+    const auto debug = QObject::tr("Debug");
+    common.append({Action::None, "S", QObject::tr("Step"), debug});
+    common.append({Action::None, "N", QObject::tr("Over"), debug});
+    common.append({Action::None, "O", QObject::tr("Out"), debug});
+    common.append({Action::None, "C", QObject::tr("Continue"), debug});
+    common.append({Action::None, "Esc", QObject::tr("Stop"), debug});
+    common.append({Action::None, "B", QObject::tr("Breakpoint"), debug});
+    common.append({Action::None, "Tab", QObject::tr("Inspect"), debug});
     const auto inspector = QObject::tr("Stack Inspector");
     const auto grid = QObject::tr("Array grid");
     common.append({Action::None, "Y", QObject::tr("Copy cell"), grid});

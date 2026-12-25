@@ -1,5 +1,6 @@
 #include "tuiworkspace.h"
 #include "tuiprogram.h"
+#include <algorithm>
 #include <cwctype>
 
 namespace Tui {
@@ -99,7 +100,8 @@ Terminal::TestRun Workspace::debug(SourceView &source, Screen &screen) {
     QMap<Revision, QMap<int, int>> breaks;
     breaks.insert(root, source.breaks);
     const auto hit = [&](const Backend::DebugFrame &frame) {
-        return breaks.value({frame.name, frame.source}).values().contains(frame.instruction);
+        const auto it = breaks.constFind({frame.name, frame.source});
+        return it != breaks.cend() && std::find(it->cbegin(), it->cend(), frame.instruction) != it->cend();
     };
     const auto pause = [&](const Backend &copy, const QList<Backend::DebugFrame> &frames,
                            const QString &error, bool caught) {
@@ -122,8 +124,10 @@ Terminal::TestRun Workspace::debug(SourceView &source, Screen &screen) {
             code.pc = text.left(range.start).toStdWString().size();
             code.pcEnd = text.left(range.end).toStdWString().size();
             code.buffer.moveTo(code.pc);
-            code.status = error.isEmpty() || inspection.frame != frames.size() - 1 ? QObject::tr("Line %1").arg(1 + text.left(range.start).count('\n')) :
+            const bool current = inspection.frame == frames.size() - 1;
+            code.status = error.isEmpty() || !current ? QObject::tr("Line %1").arg(1 + text.left(range.start).count('\n')) :
                           (caught ? "iferr  ·  " : "") + error;
+            if (!current) code.status.prepend(QObject::tr("Caller") + "   ");
             code.status += "   #" + QString::number(frame.id) + "    Tab  " + QObject::tr("Inspect");
             bool draw = true;
             while (true) {
@@ -158,6 +162,10 @@ Terminal::TestRun Workspace::debug(SourceView &source, Screen &screen) {
                 }
                 if (key == Key::Escape) return R::Stop;
                 const auto ch = key == Key::Text ? std::towlower(event.character) : 0;
+                if (!current && key == Key::Enter) {
+                    inspection.frame = frames.size() - 1;
+                    break;
+                }
                 if (key == Key::Enter || ch == 's') return R::Into;
                 if (ch == 'n') return R::Over;
                 if (ch == 'o') return R::Out;

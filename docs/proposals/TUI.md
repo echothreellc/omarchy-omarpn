@@ -1,7 +1,7 @@
 # Full-screen terminal calculator
 
-**Phases 1–6 complete.** See the [program editor guide](../manual/programs.md#editing-definitions-in-the-tui)
-and [Phase 7 debugger milestones](#phase-7-milestones).
+**Phases 1–7 complete.** See the [program editor guide](../manual/programs.md#editing-definitions-in-the-tui)
+and [debugger guide](../manual/programs.md#debugging-in-the-tui).
 [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
 The [terminal preview](../../README.md#full-screen-terminal-preview)
@@ -720,8 +720,9 @@ receives the next key. Also test a cancelled text prompt and a timed redraw.
 
 Alt+P shows named RPN programs and algebraic functions in the active session.
 Enter opens the viewer, E edits, Ctrl+O saves and Ctrl+R tests on a copy.
-R in the viewer runs the saved name on the live stack. The sketch below
-includes the planned Phase 7 locals and stepping controls.
+R in the viewer runs the saved name on the live stack. Ctrl+T starts the debugger.
+While paused, Tab cycles through the test stack, locals, frames, LCD and
+source. The sketch below combines these views.
 
 ```text
   PROGRAMS    hypotenuse    modified                 TEST STACK
@@ -890,8 +891,11 @@ algebra parser for signatures. [Validation and edits](../../src/backend.cpp)
 use the existing transaction boundary. [Run copy](../../src/terminal.cpp)
 creates a temporary calculator. [The TUI source view](../../src/tuisource.cpp)
 owns the editor and routes interaction through the existing terminal event
-queue. Phase 7 still needs instruction ordinals, immutable source revisions
-and execution events. Phase 6 only computes source ranges for validation.
+queue. The [execution observer](../../src/program.cpp) reports a separate
+frame ID for each call, the immutable source and instruction positions.
+The [terminal debugger](../../src/terminal.cpp) decides when to pause.
+The [paused view](../../src/tuidebug.cpp) maps those positions to the
+draft, manages breakpoints and inspects the suspended calculator.
 
 #### Phase 7 milestones
 
@@ -907,7 +911,7 @@ Use `<< 3 ^ >> cube sto << cube 2 * >> twiceCube sto 3 twiceCube` as a
 shared fixture. Expect 54. With 3 on the live stack, edit `twiceCube` to
 `<< cube 4 * >>` and choose Run copy. Expect 108 on the test stack and 3
 on the live stack. Discard the edit and run the saved name to get 54.
-In Phase 7, stepping into `cube` should show 3 on entry and 27 on return.
+Stepping into `cube` should show 3 on entry and 27 on return.
 Use `'diff(a,b)=a-b' define 9 4 diff` to verify parameter order and a
 result of 5.
 

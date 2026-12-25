@@ -118,6 +118,42 @@ With `--fresh`, saving updates the in-memory calculator for this launch.
 Retry with Ctrl+O or use [exit recovery](sessions.md#recovering-unsaved-work)
 to save the workspace under another name.
 
+## Debugging in the TUI
+
+Enter `<< 3 ^ >> cube sto << cube 2 * >> twice sto 3` at the prompt.
+Open Alt+P, select `twice` and press Enter. Ctrl+T starts a copy of the
+calculator and pauses before `cube`. Press S to enter the call and O to
+return. Press Tab to see 27 on the test stack. Esc returns to the source.
+Press C to finish with 54. Close the result with Esc. The live stack still
+holds 3. You can also start Ctrl+T from an unsaved draft.
+
+| Key in paused source | Action |
+| --- | --- |
+| S or Enter | Execute one instruction, entering a nested call |
+| N | Step over the current instruction and its calls |
+| O | Run until the current call returns |
+| C | Continue to a breakpoint, error or completion |
+| ↑ or ↓, then B | Toggle a breakpoint on the selected line |
+| Esc | Stop and discard the run |
+
+Ctrl+B also toggles a breakpoint in the viewer or editor. A breakpoint
+stops before the first executable instruction on that line, including
+repeat visits in a loop. Lines without instructions cannot hold one.
+Editing clears breakpoints. They last only while the source is open.
+Breakpoints in nested definitions last for the current run.
+
+Tab cycles through the test stack, locals, call frames, LCD and source.
+Select a value with ↑ or ↓ and press Enter for exact details or array
+cells. Inner scopes appear first. In the frame list, Enter shows the
+caller's source. Enter again returns to the active instruction. Stepping
+always advances the active call. Esc backs out of an inspection.
+
+When an instruction fails, inspect the error before the call unwinds.
+If the status shows `iferr`, press C to let the program handle the error.
+Stopping the debugger bypasses error handlers. Normal execution and
+recursion limits still apply. Closing the terminal discards the debug
+copy and any unsaved draft.
+
 ## Local variables and parameters
 
 Use `→` or `->` followed by parameter names and a delimited body. For example:

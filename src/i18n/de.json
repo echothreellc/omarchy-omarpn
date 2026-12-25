@@ -512,5 +512,6 @@
   "No instruction on this line": "Keine Anweisung in dieser Zeile",
   "Inspect": "Prüfen",
   "Locals": "Lokale Variablen",
-  "Call frames": "Aufrufstapel"
+  "Call frames": "Aufrufstapel",
+  "Caller": "Aufrufer"
 }

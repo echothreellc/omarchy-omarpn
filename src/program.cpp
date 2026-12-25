@@ -1,5 +1,6 @@
 #include "backend.h"
 #include <QScopeGuard>
+#include <algorithm>
 #include "decimal.h"
 #include <QRegularExpression>
 #include <QSet>
@@ -212,9 +213,9 @@ void Backend::debugCall(const QString &name, Observer callback) {
 // Each binding list lives on the evaluator stack until the matching
 // Leave event. Materialize exact values only when a paused view asks.
 QVariantList Backend::debugLocals(int index) const {
-    QVariantList result;
     const auto scopes = debugScopes.value(index);
-    if (!scopes) return result;
+    if (!scopes) return {};
+    QVariantList result;
     for (int i = scopes->size() - 1; i >= 0; --i) {
         const auto &scope = scopes->at(i);
         for (auto it = scope.cbegin(); it != scope.cend(); ++it) {
@@ -240,7 +241,6 @@ void Backend::leaveFrame() {
 }
 
 bool Backend::beforeInstruction(int index, bool trapping) {
-    unwinding = false;
     frames.last().instruction = index;
     frames.last().trapping = trapping;
     unwinding = !observer(*this, DebugEvent::Before, frames, {}, false);

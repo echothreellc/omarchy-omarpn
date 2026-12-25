@@ -140,7 +140,13 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 6G. Recovery, integration and documentation
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
-- [ ] **TUI phase 7.** [Program debugging](docs/proposals/TUI.md#phase-7-milestones). Step through a program, inspect the stack and trace execution.
+- [x] **TUI phase 7.** [Program debugging](docs/proposals/TUI.md#phase-7-milestones)
+  - [x] 7A. Observe RPN and algebraic execution on a copy
+  - [x] 7B. Step into, over and out of calls, continue and stop
+  - [x] 7C. Highlight instructions and toggle line breakpoints
+  - [x] 7D. Inspect frames, locals, test stack and LCD
+  - [x] 7E. Verify error recovery and session isolation and document controls
+- [ ] **TUI phase 8.** [Matrix Writer and dataset grid](docs/proposals/TUI.md#matrix-writer)
 - [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
 - [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.
 

@@ -303,6 +303,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     # Phase 6C
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
+        t.resize(110, 24)
         t.send(b"<< 2 * >> twice sto\r\033ptwice\re\x05\r123\x0c")
         t.expect(b"Indent")
         t.resize(42, 12)
@@ -492,6 +493,42 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\033")
         time.sleep(.08)
         t.send(b"\x04")
+    # Phase 7E errors
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"<< 0 inv >> failer sto << iferr failer then 42 end >> recover sto\r\033precover\r\x14")
+        t.expect(b"S Step")
+        t.send(b"c\x0c")
+        t.expect(b"iferr")
+        t.expect(b"Division by zero")
+        t.send(b"\t\t\t")
+        t.expect(b"Call frames")
+        t.send(b"\033OB\r\x0c")
+        t.expect(b"Caller")
+        t.send(b"\r\x0c")
+        t.expect(b"Division by zero")
+        t.send(b"c")
+        t.expect(b"Test stack")
+        t.expect(b"42")
+        t.send(b"\r\033")
+        t.expect(b"Programs")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"\x04")
+    # Pausing and closing the terminal must not persist test state.
+    with launch("--session", "debugging", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b'<< "demo" 1 disp 7 stoA 3 >> demo sto 13\r\033pdemo\r\x14')
+        t.expect(b"S Step")
+        files = [state / "sessions/debugging" / file for file in ("session", "history")]
+        checkpoint = [file.read_bytes() for file in files]
+        t.send(b"sss\t\t\t\t")
+        t.expect(b"LCD")
+        t.expect(b"demo")
+        t.send(b"\tss\x0c")
+        t.expect(b"S Step")
+        t.process.send_signal(signal.SIGHUP)
+    assert [file.read_bytes() for file in files] == checkpoint
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

@@ -225,6 +225,39 @@ int main(int argc, char **argv) try {
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     using D = Backend::DefinitionEdit;
     {
+        Backend sample;
+        CHECK(Terminal::evaluate(sample, "<< 0 inv >> failer sto").ok());
+        const auto saved = sample.saveWithHistory();
+        int caught = 0;
+        QStringList executed;
+        auto watch = Terminal::debugger([&](const Backend &, const auto &frames, const QString &error, bool handled) {
+            const auto &f = frames.last();
+            if (!error.isEmpty()) {
+                CHECK(handled && f.name == "failer");
+                ++caught;
+            } else {
+                const auto site = f.sites.at(f.instruction);
+                executed.append(f.source.mid(site.start, site.end - site.start));
+            }
+            return Terminal::Resume::Into;
+        });
+        const D op{D::Create, {}, {}, "trial", "<< if 0 then 666 else iferr failer then 9 end end >>"};
+        CHECK(Terminal::runCopy(sample, op, {}, watch).stack == QStringList{"9"});
+        CHECK(!executed.contains("666") && caught == 1 && sample.saveWithHistory() == saved);
+        const QString draft = "  'calc(x)=x +\n x'";
+        const auto canonical = Backend::checkDefinition({D::Create,{},{}, "calc", draft}).canonical;
+        const Terminal::SourceMap map(canonical, draft, sample.debugSites(canonical));
+        CHECK(map.firstOnLine.size() == 2 && map.ranges.at(1).start == draft.lastIndexOf('x'));
+        const D limit{D::Create, {}, {}, "trial", "<< iferr trial then 99 end >>"};
+        int errors = 0;
+        auto bounded = Terminal::debugger([&](const Backend &, const auto &, const QString &error, bool handled) {
+            if (!error.isEmpty()) { CHECK(!handled); ++errors; }
+            return Terminal::Resume::Continue;
+        });
+        CHECK(Terminal::runCopy(sample, limit, {}, bounded).error == "Program limit exceeded");
+        CHECK(errors == 1 && sample.saveWithHistory() == saved);
+    }
+    {
         Backend live;
         CHECK(live.debugLocals(0).isEmpty());
         CHECK(Terminal::evaluate(live, "'twice(x)=2*x' define 1/3").ok());

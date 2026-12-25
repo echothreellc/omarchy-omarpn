@@ -1,4 +1,5 @@
 #include "terminal.h"
+#include <algorithm>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
