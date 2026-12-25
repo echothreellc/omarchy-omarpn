@@ -258,6 +258,48 @@ int main(int argc, char **argv) try {
         }
     }
     {
+        using R = Terminal::Resume;
+        Backend sample;
+        CHECK(Terminal::evaluate(sample, "<< 3 ^ >> cube sto << cube 2 * >> twice sto 3").ok());
+        const auto before = sample.saveWithHistory();
+        const D op{D::Create, {}, {}, "trial", "<< twice 1 + >>"};
+        QList<R> steps{R::Into, R::Into, R::Out, R::Out, R::Continue};
+        QStringList visited;
+        auto driver = Terminal::debugger([&](const Backend &, const auto &frames, const QString &error, bool) {
+            CHECK(error.isEmpty() && !steps.isEmpty());
+            visited << frames.last().name;
+            return steps.takeFirst();
+        });
+        CHECK(Terminal::runCopy(sample, op, {}, driver).stack == QStringList{"55"});
+        CHECK(visited == QStringList({"trial","twice","cube","twice","trial"}));
+        int calls = 0, prompts = 0;
+        auto over = Terminal::debugger([&](const Backend &, const auto &frames, const QString &, bool) {
+            CHECK(frames.size() == 1);
+            ++calls;
+            return R::Over;
+        });
+        CHECK(Terminal::runCopy(sample, op, {}, over).error.isEmpty() && calls == 3);
+        const D msg{D::Create, {}, {}, "talk", "<< iferr \"Hello\" msgbox twice then 99 end >>"};
+        auto attach = [&](Backend &copy) {
+            copy.setProgramPrompt([&](const QString &, QString *, const Backend::InputOptions &) {
+                ++prompts;
+                return true;
+            });
+        };
+        auto stop = Terminal::debugger([](const Backend &, const auto &frames, const QString &, bool) {
+            return frames.size() == 2 ? R::Stop : R::Into;
+        });
+        CHECK(Terminal::runCopy(sample, msg, attach, stop).error == "Program cancelled");
+        CHECK(prompts == 1 && sample.saveWithHistory() == before);
+        for (const QString code : {"<< iferr 0 inv then 1 end >>", "<< '1+2' eval >>"}) {
+            auto halt = Terminal::debugger([](const Backend &, const auto &frames, const QString &error, bool caught) {
+                if (!error.isEmpty()) { CHECK(caught); return R::Stop; }
+                return frames.size() == 2 ? R::Stop : R::Into;
+            });
+            CHECK(Terminal::runCopy(sample, {D::Create,{},{},"trial",code}, {}, halt).error == "Program cancelled");
+        }
+    }
+    {
         Backend functions;
         const QString equation = "'diff(a,b)=a-b'";
         CHECK(Terminal::evaluate(functions, equation + " define diff rcl alias sto 8 taken sto").ok());

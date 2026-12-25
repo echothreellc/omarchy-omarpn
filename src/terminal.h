@@ -48,6 +48,11 @@ struct TestRun {
 };
 TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
                 const std::function<void(Backend &)> &attach = {}, Backend::Observer observer = {});
+enum class Resume { Into, Over, Out, Continue, Stop };
+using Pause = std::function<Resume(const Backend &, const QList<Backend::DebugFrame> &,
+                                   const QString &error, bool caught)>;
+using Breakpoint = std::function<bool(const Backend::DebugFrame &)>;
+Backend::Observer debugger(Pause pause, Breakpoint breakpoint = {});
 Evaluation runScript(Backend &engine, const QString &path, bool record = false);
 CommandHelp lookupHelp(const Backend &engine, const QString &topic);
 

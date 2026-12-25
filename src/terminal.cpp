@@ -74,6 +74,23 @@ TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
     return {copy.error(), copy.rows(true), copy.programDisplay().visibleLines()};
 }
 
+Backend::Observer debugger(Pause pause, Breakpoint breakpoint) {
+    // Every Before event represents a new visit, even on a loop back edge.
+    return [pause = std::move(pause), breakpoint = std::move(breakpoint),
+            mode = Resume::Into, depth = qsizetype(0)](const Backend &engine, Backend::DebugEvent event,
+                const QList<Backend::DebugFrame> &frames, const QString &error, bool caught) mutable {
+        if (event == Backend::DebugEvent::Before) {
+            const bool step = mode == Resume::Into ||
+                (mode == Resume::Over && frames.size() <= depth) ||
+                (mode == Resume::Out && frames.size() < depth);
+            if (!step && !(breakpoint && breakpoint(frames.last()))) return true;
+        } else if (event != Backend::DebugEvent::Error) return true;
+        depth = frames.size();
+        mode = pause(engine, frames, error, caught);
+        return mode != Resume::Stop;
+    };
+}
+
 Evaluation runScript(Backend &target, const QString &path, bool record) {
     Evaluation result;
     QFile script(path);

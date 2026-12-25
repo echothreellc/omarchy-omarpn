@@ -223,7 +223,8 @@ bool Backend::beforeInstruction(int index, bool trapping) {
     unwinding = false;
     frames.last().instruction = index;
     frames.last().trapping = trapping;
-    return observer(*this, DebugEvent::Before, frames, {}, false);
+    unwinding = !observer(*this, DebugEvent::Before, frames, {}, false);
+    return !unwinding;
 }
 
 QString Backend::instructionError(const QString &error, int &remaining) {
