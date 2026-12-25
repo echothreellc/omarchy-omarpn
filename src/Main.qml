@@ -753,9 +753,21 @@ ApplicationWindow {
         readonly property bool inspecting: page === "inspect"
         readonly property bool editingPair: page === "pair"
         readonly property bool editingDraft: editingPair || page === "writer"
+        readonly property bool editingStatistics: page === "writer" && writer.statistics
+        function returnToStatistics() {
+            page = "statistics"
+            statistics.forceActiveFocus()
+        }
+        Shortcut {
+            sequence: "Esc"
+            enabled: settings.visible && settings.editingStatistics
+            onActivated: settings.returnToStatistics()
+        }
         function beginArray(mode: string, touch: bool) {
             const kind = calculator.beginArray(mode)
             if (!kind) return
+            writer.csv = false
+            writer.statistics = mode === "statistics"
             writer.showKeypad = touch
             writer.vector = kind === "vector"
             page = "writer"
@@ -763,6 +775,7 @@ ApplicationWindow {
         }
         onClosed: {
             editor.current.focus = false
+            statistics.regression = false
             page = ""
         }
         readonly property var separators: [qsTr("Automatic"), qsTr("Comma"), qsTr("Point")]
@@ -780,7 +793,7 @@ ApplicationWindow {
             ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
-        function complexAction(key: string) {
+        function runAndClose(key: string) {
             close()
             win.run(key)
         }
@@ -797,7 +810,7 @@ ApplicationWindow {
             RowLayout {
                 Label {
                     text: settings.inspecting ? qsTr("Stack Inspector")
-                        : settings.page === "writer" ? qsTr("Matrix Writer") + " · " + writer.dimensions
+                        : settings.page === "writer" ? (writer.statistics ? "ΣDAT" : qsTr("Matrix Writer")) + " · " + writer.dimensions
                         : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
                         : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
                     font.bold: true
@@ -806,7 +819,12 @@ ApplicationWindow {
                 }
                 ToolButton {
                     text: settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting ? qsTr("All settings") : qsTr("Close")
-                    onClicked: settings.page && !settings.editingDraft && !settings.inspecting ? settings.page = "" : settings.close()
+                    objectName: "settings-back"
+                    onClicked: {
+                        if (settings.editingStatistics) settings.returnToStatistics()
+                        else if (settings.page && !settings.editingDraft && !settings.inspecting) settings.page = ""
+                        else settings.close()
+                    }
                 }
             }
             Repeater {
@@ -1154,7 +1172,7 @@ ApplicationWindow {
                 Shortcut {
                     sequence: "I"
                     enabled: settings.visible && settings.page === "complex"
-                    onActivated: settings.complexAction("imaginaryUnit")
+                    onActivated: settings.runAndClose("imaginaryUnit")
                 }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -1192,7 +1210,7 @@ ApplicationWindow {
                             required property var modelData
                             objectName: "complex-" + modelData[0]
                             text: modelData[1] + " " + modelData[2]
-                            onClicked: settings.complexAction(modelData[0])
+                            onClicked: settings.runAndClose(modelData[0])
                             contentItem: ColumnLayout {
                                 spacing: 0
                                 Label {
@@ -1230,7 +1248,7 @@ ApplicationWindow {
                             labelSize: 16
                             operation: win.screenData.complexMode === modelData.toUpperCase()
                             text: (operation ? "✓ " : "") + modelData.toUpperCase()
-                            onClicked: settings.complexAction(modelData)
+                            onClicked: settings.runAndClose(modelData)
                         }
                     }
                 }
@@ -1328,50 +1346,283 @@ ApplicationWindow {
                 onSubmitted: {
                     error = calculator.submitArray()
                     if (error) return
+                    if (writer.statistics) {
+                        settings.returnToStatistics()
+                        return
+                    }
                     settings.close()
                     stack.positionViewAtBeginning()
                 }
             }
-            GridLayout {
+            ColumnLayout {
                 id: statistics
                 visible: settings.page === "statistics"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                columns: 2
-                columnSpacing: win.scaled(5)
-                rowSpacing: win.scaled(5)
-                Repeater {
-                    model: [
-                        ["sig+", "Σ+", qsTr("Add x")], ["sig-", "Σ−", qsTr("Return last")],
-                        ["nsig", "NΣ", qsTr("Count")], ["clsig", "CLΣ", qsTr("Clear data")],
-                        ["mean", "MEAN", qsTr("Mean")], ["tot", "TOT", qsTr("Total")],
-                        ["minsig", "MINΣ", qsTr("Minimum")], ["maxsig", "MAXΣ", qsTr("Maximum")],
-                        ["sdev", "SDEV", qsTr("Sample std. dev.")], ["psdev", "PSDEV", qsTr("Population std. dev.")],
-                        ["var", "VAR", qsTr("Sample variance")], ["pvar", "PVAR", qsTr("Population variance")]
-                    ]
-                    delegate: MenuKey {
-                        id: stat
-                        required property var modelData
-                        objectName: "stat-" + modelData[0]
-                        text: modelData[1] + " " + modelData[2]
-                        onClicked: {
-                            settings.close()
-                            win.run(modelData[0])
-                        }
-                        contentItem: ColumnLayout {
-                            spacing: 0
-                            Label {
-                                Layout.alignment: Qt.AlignHCenter
-                                font.bold: true
-                                color: win.accent
-                                text: stat.modelData[1] + (stat.modelData[0] === "nsig" ? " = " + win.screenData.observations : "")
+                spacing: win.scaled(5)
+                property bool regression: false
+                readonly property var equations: ({
+                    linfit: "y = b + mx", logfit: "y = b + m ln(x)",
+                    expfit: "y = b exp(mx)", pwrfit: "y = b xᵐ"
+                })
+                readonly property int columns: win.screenData.statColumns
+                readonly property bool editable: win.screenData.canEditStatistics
+                Shortcut {
+                    sequence: "E"
+                    enabled: statistics.visible && statistics.editable
+                    onActivated: settings.beginArray("statistics", false)
+                }
+                Shortcut { sequence: "R"; enabled: statistics.visible; onActivated: statistics.regression = true }
+                Shortcut { sequence: "D"; enabled: statistics.visible; onActivated: statistics.regression = false }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(36)
+                    Label {
+                        objectName: "stat-dimensions"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        color: win.accent
+                        font.bold: true
+                        fontSizeMode: Text.HorizontalFit
+                        text: "ΣDAT   " + win.screenData.observations + " × " + statistics.columns
+                    }
+                    MenuKey {
+                        objectName: "stat-edit"
+                        Layout.preferredWidth: 1.35
+                        operation: true
+                        enabled: statistics.editable
+                        opacity: enabled ? 1 : 0.4
+                        text: qsTr("Edit data") + "  ·  E"
+                        onClicked: settings.beginArray("statistics", true)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(35)
+                    MenuKey {
+                        objectName: "stat-data"
+                        text: qsTr("Data")
+                        operation: !statistics.regression
+                        labelSize: 14
+                        onClicked: statistics.regression = false
+                    }
+                    MenuKey {
+                        objectName: "stat-regression"
+                        text: qsTr("Regression")
+                        operation: statistics.regression
+                        labelSize: 14
+                        onClicked: statistics.regression = true
+                    }
+                }
+                GridLayout {
+                    visible: !statistics.regression
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: win.scaled(300)
+                    columns: 3
+                    columnSpacing: win.scaled(4)
+                    rowSpacing: win.scaled(4)
+                    Repeater {
+                        model: [
+                            ["sig+", "Σ+", qsTr("Add x")], ["sig-", "Σ−", qsTr("Return last")],
+                            ["nsig", "NΣ", qsTr("Count")], ["stosig", "STOΣ", qsTr("Store data")],
+                            ["rclsig", "RCLΣ", qsTr("Recall data")], ["clsig", "CLΣ", qsTr("Clear data")],
+                            ["mean", "MEAN", qsTr("Mean")], ["median", "MEDIAN", qsTr("Median")],
+                            ["tot", "TOT", qsTr("Total")], ["minsig", "MINΣ", qsTr("Minimum")],
+                            ["sdev", "SDEV", qsTr("Sample std. dev.")], ["var", "VAR", qsTr("Sample variance")],
+                            ["maxsig", "MAXΣ", qsTr("Maximum")], ["psdev", "PSDEV", qsTr("Population std. dev.")],
+                            ["pvar", "PVAR", qsTr("Population variance")]
+                        ]
+                        delegate: MenuKey {
+                            id: stat
+                            required property var modelData
+                            objectName: "stat-" + modelData[0]
+                            text: modelData[1] + " " + modelData[2]
+                            onClicked: settings.runAndClose(modelData[0])
+                            contentItem: ColumnLayout {
+                                spacing: 0
+                                Label {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    font.bold: true
+                                    color: win.accent
+                                    text: stat.modelData[1]
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: 0
+                                    verticalAlignment: Text.AlignVCenter
+                                    fontSizeMode: Text.Fit
+                                    font.pixelSize: win.scaled(12)
+                                    minimumPixelSize: win.scaled(8)
+                                    wrapMode: Text.Wrap
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 2
+                                    text: stat.modelData[2]
+                                }
                             }
-                            Label {
+                        }
+                    }
+                }
+                ColumnLayout {
+                    id: regressionPanel
+                    visible: statistics.regression
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: win.scaled(300)
+                    spacing: win.scaled(4)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: win.scaled(56)
+                        spacing: win.scaled(8)
+                        Repeater {
+                            model: [qsTr("Independent column"), qsTr("Dependent column")]
+                            delegate: ColumnLayout {
+                                id: selector
+                                required property string modelData
+                                required property int index
+                                readonly property int value: index === 0 ? win.screenData.xColumn : win.screenData.yColumn
+                                readonly property string name: index === 0 ? "xcol" : "ycol"
                                 Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                fontSizeMode: Text.HorizontalFit
-                                font.pixelSize: win.scaled(12)
-                                text: stat.modelData[2]
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: 1
+                                spacing: win.scaled(2)
+                                Label {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: (selector.index === 0 ? "X  ·  " : "Y  ·  ") + selector.modelData
+                                    fontSizeMode: Text.HorizontalFit
+                                    font.pixelSize: win.scaled(12)
+                                    minimumPixelSize: win.scaled(9)
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    spacing: 0
+                                    MenuKey {
+                                        objectName: "stat-" + selector.name + "-minus"
+                                        text: "−"
+                                        autoRepeat: true
+                                        enabled: selector.value > 1
+                                        opacity: enabled ? 1 : 0.35
+                                        onClicked: calculator.selectColumn(selector.index === 0,
+                                            Math.min(selector.value - 1, Math.max(1, statistics.columns)))
+                                    }
+                                    Label {
+                                        objectName: "stat-" + selector.name
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        horizontalAlignment: Text.AlignHCenter
+                                        fontSizeMode: Text.HorizontalFit
+                                        minimumPixelSize: win.scaled(10)
+                                        font.bold: true
+                                        color: selector.value > statistics.columns ? win.ink : win.accent
+                                        text: selector.value
+                                    }
+                                    MenuKey {
+                                        objectName: "stat-" + selector.name + "-plus"
+                                        text: "+"
+                                        autoRepeat: true
+                                        enabled: selector.value < statistics.columns
+                                        opacity: enabled ? 1 : 0.35
+                                        onClicked: calculator.selectColumn(selector.index === 0, selector.value + 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: win.scaled(33)
+                        Layout.topMargin: win.scaled(3)
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: win.screenData.error || qsTr("Fit model")
+                            font.bold: true
+                            font.pixelSize: win.scaled(13)
+                            minimumPixelSize: win.scaled(9)
+                            fontSizeMode: Text.HorizontalFit
+                            elide: Text.ElideRight
+                        }
+                        MenuKey {
+                            objectName: "stat-bestfit"
+                            Layout.fillWidth: false
+                            Layout.preferredWidth: win.scaled(88)
+                            text: "BESTFIT"
+                            labelSize: 12
+                            onClicked: win.run("bestfit")
+                        }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: win.scaled(96)
+                        columns: 2
+                        rowSpacing: win.scaled(4)
+                        columnSpacing: win.scaled(8)
+                        Repeater {
+                            model: ["linfit", "logfit", "expfit", "pwrfit"]
+                            delegate: MenuKey {
+                                id: fit
+                                required property string modelData
+                                objectName: "stat-" + modelData
+                                operation: modelData === win.screenData.fitModel
+                                text: modelData.toUpperCase()
+                                onClicked: win.run(modelData)
+                                contentItem: ColumnLayout {
+                                    spacing: 0
+                                    Label {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        color: fit.operation ? win.accent : win.ink
+                                        font.bold: true
+                                        font.pixelSize: win.scaled(13)
+                                        text: (fit.operation ? "✓ " : "") + fit.text
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        Layout.minimumHeight: 0
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        font.pixelSize: win.scaled(12)
+                                        minimumPixelSize: win.scaled(9)
+                                        fontSizeMode: Text.Fit
+                                        text: statistics.equations[fit.modelData]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.topMargin: win.scaled(3)
+                        text: qsTr("Calculate")
+                        font.bold: true
+                        font.pixelSize: win.scaled(13)
+                    }
+                    Repeater {
+                        model: [["corr", "cov", "lr"], ["predx", "predy"]]
+                        delegate: RowLayout {
+                            id: fitRow
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.preferredHeight: win.scaled(39)
+                            spacing: win.scaled(8)
+                            Repeater {
+                                model: fitRow.modelData
+                                delegate: MenuKey {
+                                    required property string modelData
+                                    objectName: "stat-" + modelData
+                                    text: modelData.toUpperCase()
+                                    labelSize: 14
+                                    onClicked: settings.runAndClose(modelData)
+                                }
                             }
                         }
                     }

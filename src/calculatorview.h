@@ -2,7 +2,7 @@
 #include "backend.h"
 #include <QAbstractTableModel>
 
-// A detached grid. Only CalculatorView commits a completed draft to the stack.
+// A detached grid. Only CalculatorView commits a draft to the stack or ΣDAT.
 class MatrixDraft : public QAbstractTableModel {
     Q_OBJECT
 public:
@@ -16,7 +16,8 @@ public:
     Q_INVOKABLE QString cell(int row, int column) const;
     Q_INVOKABLE bool store(int row, int column, const QString &text);
     Q_INVOKABLE bool change(int row, int column, bool byRow, bool add);
-    Q_INVOKABLE QString paste(int row, int column, bool vector);
+    Q_INVOKABLE QString paste(int row, int column, bool vector, bool csv = false);
+    Q_INVOKABLE void copyGrid(bool csv) const;
 private:
     QList<QStringList> cells;
 };
@@ -31,6 +32,7 @@ public:
     MatrixDraft *draft() { return &grid; }
     Q_INVOKABLE QString beginArray(const QString &mode);
     Q_INVOKABLE QString submitArray();
+    Q_INVOKABLE void selectColumn(bool independent, int column);
     QVariantMap display() const { return snapshot; }
     Q_INVOKABLE QVariantMap inspectLevel(int level) const { return engine.inspectLevel(level); }
     Q_INVOKABLE void copyText(const QString &text);
@@ -41,7 +43,7 @@ signals:
 private:
     MatrixDraft grid;
     bool vector = false;
-    bool replacing = false;
+    QString destination;
     Backend &engine;
     QVariantMap snapshot;
 };

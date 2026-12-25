@@ -1790,6 +1790,7 @@ OmaRPN remembers this setting across desktop sessions.
 | Arrow keys | Move between cells |
 | Enter or Tab / Shift+Tab | Confirm the cell and move forward / backward in row order |
 | Ctrl+V | Paste a spreadsheet block starting at the selected cell |
+| Ctrl+Shift+C | Copy the entire draft as TSV or CSV |
 | Ctrl+Enter / Esc | Save the draft / cancel |
 
 Tap a cell to see its full stored value in the field below the grid.
@@ -1799,9 +1800,13 @@ and fractions such as `1/3`. **Keypad** shows or hides the touch keys.
 selection. **− Row** and **− Col** remove the selected row or column.
 Vectors use only the column controls.
 
-Copy a rectangle from a spreadsheet and choose **Paste**. Use tabs between
-cells and newlines between rows. Both decimal points and decimal commas
-work. The grid expands as needed and fills any gaps with zeros. Vectors
+Copy a rectangle from a spreadsheet and choose **Paste**. The writer starts
+in **TSV** mode with tabs between cells and newlines between rows. Both
+decimal points and decimal commas work. Tap **TSV** to switch to **CSV**
+for comma-separated numeric cells with decimal points. Omit column headings.
+**Copy** puts the whole draft on the clipboard in the selected format,
+including fractions and full precision, without committing the edit.
+The grid expands as needed and fills any gaps with zeros. Vectors
 accept one row. Blank or invalid cells, uneven rows and blocks that would
 exceed 1,024 cells leave the draft unchanged.
 
@@ -1947,18 +1952,39 @@ Press **F5** or choose **☰ → Statistics** to open the statistics menu.
 The active dataset (ΣDAT) is a real matrix with one observation per row
 and one variable per column. It is independent of the stack, named variables
 and A–F registers.
-The menu shows the current observation count beside **NΣ**.
+The header shows the number of observations × columns. The menu opens
+on **Data** with entry commands and descriptive statistics.
+
+| In F5 | Action |
+| --- | --- |
+| E or **Edit data** | Open ΣDAT in the [Matrix Writer](#matrix-writer) |
+| R or **Regression** | Choose columns and a model, fit a curve or predict a value |
+| D or **Data** | Return to data entry and descriptive statistics |
+
+**Edit data** starts a one-cell draft when ΣDAT is empty. Edit cells or
+paste a spreadsheet block in TSV or CSV format. **Apply** or Ctrl+Enter
+replaces ΣDAT in one undo step, leaving the stack, unfinished entry,
+selected columns and model intact. **Cancel** or Esc discards the draft.
+Both paths return to the same F5 tab so you can run a calculation immediately.
+Use **CLΣ** to remove all observations.
+
+On **Regression**, use − and + to select the independent and dependent
+columns. Each model shows its equation. Choose one or use **BESTFIT**.
+A check mark identifies the active model. These settings take effect immediately.
+Choose an operation under **Calculate** to run it.
+For **PREDY** or **PREDX**, enter the prediction input before opening F5.
+Calculations close the menu and put the result on the stack.
 
 | CLI | GUI | Effect |
 | --- | --- | --- |
 | `sig+` | Σ+ | Append a scalar, one vector row or all rows of a matrix |
 | `sig-` | Σ− | Remove the newest observation and push it onto the stack |
 | `nsig` | NΣ | Push the row count |
-| `stosig` | — | Consume a matrix and replace the entire dataset |
-| `rclsig` | — | Push an independent matrix copy, even for a single column |
+| `stosig` | STOΣ | Consume a matrix and replace the entire dataset |
+| `rclsig` | RCLΣ | Push an independent matrix copy, even for a single column |
 | `clsig` | CLΣ | Clear the dataset and leave the stack intact |
 | `mean` | MEAN | Arithmetic mean |
-| `median` | — | Middle value or mean of the two central values |
+| `median` | MEDIAN | Middle value or mean of the two central values |
 | `tot` | TOT | Sum of the observations |
 | `minsig` | MINΣ | Smallest observation |
 | `maxsig` | MAXΣ | Largest observation |
@@ -1966,19 +1992,19 @@ The menu shows the current observation count beside **NΣ**.
 | `psdev` | PSDEV | Population standard deviation |
 | `var` | VAR | Sample variance |
 | `pvar` | PVAR | Population variance |
-| `i j colsig` | — | Select independent column i and dependent column j |
-| `i xcol` | — | Change only the independent column |
-| `j ycol` | — | Change only the dependent column |
-| `corr` | — | Pearson correlation of the selected columns |
-| `cov` | — | Sample covariance of the selected columns |
-| `linfit` | — | Select the linear model (default) |
-| `logfit` | — | Select the logarithmic model |
-| `expfit` | — | Select the exponential model |
-| `pwrfit` | — | Select the power model |
-| `bestfit` | — | Choose a model by absolute correlation |
-| `lr` | — | Push the fitted coefficients b then m |
-| `x predy` | — | Replace x with the fitted y value |
-| `y predx` | — | Solve the fitted equation for x given y |
+| `i j colsig` | Both column selectors | Select independent column i and dependent column j |
+| `i xcol` | Independent column | Change only the independent column |
+| `j ycol` | Dependent column | Change only the dependent column |
+| `corr` | CORR | Pearson correlation of the selected columns |
+| `cov` | COV | Sample covariance of the selected columns |
+| `linfit` | LINFIT | Select the linear model (default) |
+| `logfit` | LOGFIT | Select the logarithmic model |
+| `expfit` | EXPFIT | Select the exponential model |
+| `pwrfit` | PWRFIT | Select the power model |
+| `bestfit` | BESTFIT | Choose a model by absolute correlation |
+| `lr` | LR | Push the fitted coefficients b then m |
+| `x predy` | PREDY | Replace x with the fitted y value |
+| `y predx` | PREDX | Solve the fitted equation for x given y |
 
 For example, store two observations, append a third and recall the matrix.
 

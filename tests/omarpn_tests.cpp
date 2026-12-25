@@ -5628,6 +5628,67 @@ private slots:
         QVERIFY(b.editing());
     }
 
+    void statisticsDraft() {
+        Backend b;
+        CalculatorView view(b);
+        auto &draft = *view.draft();
+        b.press("paste", "π/2");
+        b.press("sig+");
+        b.press("paste", "1/3");
+        b.press("sig+");
+        b.press("7");
+        const auto before = b.save();
+        QCOMPARE(view.beginArray("statistics"), "matrix");
+        QCOMPARE(draft.cell(1, 0), "1/3");
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.save(), before);
+        QVERIFY(draft.store(1, 0, "4/2"));
+        const auto depth = b.undoDepth();
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.undoDepth(), depth + 1);
+        QVERIFY(b.editing());
+        Backend restored;
+        QVERIFY(restored.restore(b.save()));
+        restored.press("clear");
+        restored.press("sig-");
+        QCOMPARE(restored.press("copy").copyText, "2");
+        restored.press("sig-");
+        QCOMPARE(restored.press("copy").copyText, "π/2");
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("replaceStatistics", "[1 2]");
+        QCOMPARE(b.error(), "Invalid array");
+        QCOMPARE(b.save(), before);
+        view.selectColumn(true, 0);
+        QCOMPARE(b.error(), "Invalid array index");
+        QCOMPARE(b.save(), before);
+        QGuiApplication::clipboard()->setText("1,2\n3,");
+        QCOMPARE(draft.paste(0, 0, false, true), "Invalid cell (2, 2)");
+        QCOMPARE(draft.columnCount(), 1);
+        QGuiApplication::clipboard()->setText("\"1/3\",2\r\n4,5\r\n");
+        QCOMPARE(draft.paste(0, 0, false, true), QString());
+        draft.copyGrid(false);
+        QCOMPARE(QGuiApplication::clipboard()->text(), "1/3\t2\n4\t5");
+        QCOMPARE(view.submitArray(), QString());
+        view.selectColumn(false, 1);
+        view.selectColumn(true, 2);
+        view.press("pwrfit");
+        view.press("bestfit");
+        QVERIFY(b.editing());
+        QCOMPARE(view.display()["xColumn"].toInt(), 2);
+        QCOMPARE(view.display()["yColumn"].toInt(), 1);
+        b.press("clear");
+        b.press("paste", "5");
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        QCOMPARE(view.beginArray("statistics"), "matrix");
+        QVERIFY(draft.store(1, 0, "7/9"));
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.rows().size(), 100);
+        b.press("clear");
+        b.press("rclsig");
+        QCOMPARE(b.press("copy").copyText, "[[1/3 2][7/9 5]]");
+    }
+
     void matrixWindow_data() {
         QTest::addColumn<QSize>("size");
         QTest::addColumn<bool>("light");
@@ -5843,6 +5904,97 @@ private slots:
         QVERIFY(qAbs(svd->width() - svl->width()) <= 1);
         click("matrix-abs");
         QTRY_COMPARE(b.rows(true).last(), "5");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        // F5 uses the same detached writer. A cancelled edit never touches
+        // the stack, observations, selected columns, model or undo timeline.
+        const auto original = b.saveWithHistory();
+        const auto originalStack = b.rows(true);
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        click("stat-edit");
+        QTRY_VERIFY(field->hasActiveFocus());
+        click("matrix-key-8");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        QCOMPARE(b.saveWithHistory(), original);
+        QTest::keyClick(window, Qt::Key_E);
+        QTRY_VERIFY(field->hasActiveFocus());
+        click("matrix-format");
+        QGuiApplication::clipboard()->setText("1,9,3\n2,8,12\n3,7,27");
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QTRY_COMPARE(calculator.draft()->rowCount(), 3);
+        click("matrix-copy");
+        QCOMPARE(QGuiApplication::clipboard()->text(), "1,9,3\n2,8,12\n3,7,27");
+        click("matrix-format");
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(QGuiApplication::clipboard()->text(), "1\t9\t3\n2\t8\t12\n3\t7\t27");
+        QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        QCOMPARE(b.rows(true), originalStack);
+        QCOMPARE(calculator.display()["statColumns"].toInt(), 3);
+        click("stat-mean");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "[2 8 14]");
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(calculator.display()["observations"].toInt(), 0);
+        b.press("redo");
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(item(content, "stat-dimensions")->property("text").toString(), "ΣDAT   3 × 3");
+        click("stat-regression");
+        click("stat-edit");
+        click("settings-back");
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        click("stat-edit");
+        click("matrix-ok");
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        // The column controls, model grid and prediction keys share two columns.
+        auto *leftModel = item(content, "stat-linfit");
+        auto *rightModel = item(content, "stat-logfit");
+        QVERIFY(leftModel && rightModel);
+        QTRY_VERIFY(leftModel->isVisible() && leftModel->width() > 0);
+        // Wait for the reopened popup to finish positioning and laying out its grid.
+        QSignalSpy regressionFrame(window, &QQuickWindow::frameSwapped);
+        window->update();
+        QVERIFY(regressionFrame.wait());
+        const auto modelRect = leftModel->mapRectToScene(leftModel->boundingRect());
+        const auto secondRect = rightModel->mapRectToScene(rightModel->boundingRect());
+        QVERIFY(modelRect.right() < secondRect.left());
+        QVERIFY(qAbs(modelRect.width() - secondRect.width()) <= 1);
+        for (const auto &name : {"stat-expfit", "stat-predx", "stat-pwrfit", "stat-predy"}) {
+            auto *button = item(content, name);
+            QVERIFY(button && button->isVisible());
+            const auto rect = button->mapRectToScene(button->boundingRect());
+            const auto target = rect.center().x() < size.width() / 2 ? modelRect : secondRect;
+            QVERIFY(qAbs(rect.left() - target.left()) <= 1);
+            QVERIFY(qAbs(rect.right() - target.right()) <= 1);
+            QVERIFY(rect.top() > modelRect.bottom() && rect.bottom() < size.height());
+        }
+        click("stat-xcol-plus");
+        click("stat-xcol-minus");
+        click("stat-ycol-plus");
+        click("stat-logfit");
+        QCOMPARE(calculator.display()["fitModel"].toString(), "logfit");
+        click("stat-bestfit");
+        QCOMPARE(calculator.display()["fitModel"].toString(), "pwrfit");
+        click("stat-lr");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true), originalStack + QStringList({"3", "2"}));
+        QTest::keyClick(window, Qt::Key_4);
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_R);
+        click("stat-predy");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "48");
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_R);
+        QTest::keyClick(window, Qt::Key_D);
+        click("stat-median");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "[2 8 12]");
         QCOMPARE(warnings.size(), 0);
     }
 

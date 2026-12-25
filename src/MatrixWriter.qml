@@ -11,6 +11,8 @@ ColumnLayout {
     required property color panel
     required property bool comma
     signal submitted()
+    property bool statistics: false
+    property bool csv: false
     property bool vector: false
     property bool showKeypad: false
     property int currentRow: 0
@@ -63,8 +65,11 @@ ColumnLayout {
                    Math.min(currentColumn + (!byRow && add ? 1 : 0), table.columns - 1))
     }
     function paste() {
-        error = draft.paste(currentRow, currentColumn, vector)
+        error = draft.paste(currentRow, currentColumn, vector, csv)
         if (!error) selectCell(currentRow, currentColumn)
+    }
+    function copyGrid() {
+        if (store()) draft.copyGrid(csv)
     }
     function submit() {
         if (store()) submitted()
@@ -91,6 +96,7 @@ ColumnLayout {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.weight: Font.DemiBold
+            minimumPixelSize: 8 * writer.unit
             font.pixelSize: 15 * writer.unit
             fontSizeMode: Text.Fit
         }
@@ -205,6 +211,8 @@ ColumnLayout {
             Keys.onPressed: event => {
                 const r = writer.currentRow, c = writer.currentColumn
                 if (event.matches(StandardKey.Paste)) writer.paste()
+                else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier)
+                         && (event.modifiers & Qt.ShiftModifier)) writer.copyGrid()
                 else if (event.key === Qt.Key_Left) writer.move(r, c - 1)
                 else if (event.key === Qt.Key_Right) writer.move(r, c + 1)
                 else if (event.key === Qt.Key_Up) writer.move(r - 1, c)
@@ -266,12 +274,24 @@ ColumnLayout {
         spacing: 4 * writer.unit
         Action {
             objectName: "matrix-keypad"
+            Layout.preferredWidth: 1.35
             text: qsTr("Keypad") + (writer.showKeypad ? "  ▾" : "  ▴")
             onClicked: writer.showKeypad = !writer.showKeypad
         }
         Action {
+            objectName: "matrix-format"
+            text: writer.csv ? "CSV" : "TSV"
+            onClicked: writer.csv = !writer.csv
+        }
+        Action {
+            objectName: "matrix-copy"
+            text: qsTr("Copy")
+            onClicked: writer.copyGrid()
+        }
+        Action {
             objectName: "matrix-ok"
-            text: qsTr("OK")
+            Layout.preferredWidth: writer.statistics ? 1.3 : 1
+            text: writer.statistics ? qsTr("Apply") : qsTr("OK")
             primary: true
             onClicked: writer.submit()
         }

@@ -63,7 +63,7 @@ public:
     static int commandBase(const QString &key);
     bool validLiteral(const QString &text, int wordBase = 0) const;
     static bool validCell(const QString &token);
-    bool readArray(QList<QStringList> &rows, bool &vector) const;
+    bool readArray(QList<QStringList> &rows, bool &vector, bool statistics = false) const;
     QVariantMap inspectLevel(int level) const;
     QVariantMap typedValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;
@@ -134,6 +134,7 @@ private:
         void appendLines(QList<Value> &parts, bool byColumn) const;
         static Value assemble(const QList<Value> &parts, bool byColumn);
         bool prepareCell();
+        Value statisticsMatrix() const;
         int arrayCells() const {
             if (isArray()) return items.size();
             int count = 0;

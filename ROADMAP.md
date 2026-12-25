@@ -66,7 +66,7 @@ Array storage and row and column access are ready for multivariable statistics.
 - [x] Add column selection, correlation and covariance.
 - [x] Add linear regression and prediction.
 - [x] Add nonlinear fitting and model selection.
-- [ ] Expand F5 Statistics with a dataset editor and analysis controls.
+- [x] Expand F5 Statistics with a dataset editor and analysis controls.
 - [ ] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
 
 ## Terminal experience

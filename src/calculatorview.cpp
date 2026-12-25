@@ -31,19 +31,24 @@ QString CalculatorView::enterComplex(const QString &real, const QString &imagina
 }
 
 QString CalculatorView::beginArray(const QString &mode) {
-    replacing = mode == "edit";
+    destination = mode == "statistics" ? "replaceStatistics" : mode == "edit" ? "replaceArray" : "paste";
     vector = mode == "vector";
     QList<QStringList> rows;
-    if (replacing) {
-        if (!engine.readArray(rows, vector)) return {};
-    } else rows.append(QStringList{"0"});
+    if (mode == "edit" || mode == "statistics") {
+        if (!engine.readArray(rows, vector, mode == "statistics")) return {};
+    }
+    if (rows.isEmpty()) rows.append(QStringList{"0"});
     grid.resetGrid(std::move(rows));
     return vector ? "vector" : "matrix";
 }
 
 QString CalculatorView::submitArray() {
-    engine.press(replacing ? "replaceArray" : "paste", grid.literal(vector));
+    engine.press(destination, grid.literal(vector));
     return engine.error();
+}
+
+void CalculatorView::selectColumn(bool independent, int column) {
+    engine.press(independent ? "xcol" : "ycol", QString::number(column));
 }
 
 QVariant MatrixDraft::data(const QModelIndex &index, int role) const {
@@ -97,24 +102,34 @@ bool MatrixDraft::change(int row, int column, bool byRow, bool add) {
     return true;
 }
 
-QString MatrixDraft::paste(int row, int column, bool vector) {
+void MatrixDraft::copyGrid(bool csv) const {
+    QStringList lines;
+    for (const auto &row : cells) lines.append(row.join(csv ? ',' : '\t'));
+    QGuiApplication::clipboard()->setText(lines.join('\n'));
+}
+
+QString MatrixDraft::paste(int row, int column, bool vector, bool csv) {
+    const QChar delimiter = csv ? ',' : '\t';
     auto text = QGuiApplication::clipboard()->text().replace("\r\n", "\n").replace('\r', '\n');
     if (text.endsWith('\n')) text.chop(1);
     const auto lines = text.split('\n');
     const int height = qMax(rowCount(), row + int(lines.size()));
-    const int fieldsPerRow = lines.first().count('\t') + 1;
+    const int fieldsPerRow = lines.first().count(delimiter) + 1;
     const int width = qMax(columnCount(), column + fieldsPerRow);
     if ((vector && height > 1) || height > Backend::arrayLimit / width) return tr("Invalid array dimensions");
-    // Validate the entire TSV block before publishing any changes.
+    // Validate the entire spreadsheet block before publishing any changes.
     auto next = cells;
     while (next.size() < height) next.append(QStringList{});
     for (auto &line : next)
         while (line.size() < width) line.append("0");
     for (int i = 0; i < lines.size(); ++i) {
-        const auto fields = lines[i].split('\t');
+        const auto fields = lines[i].split(delimiter);
         if (fields.size() != fieldsPerRow) return tr("Invalid array dimensions");
         for (int j = 0; j < fields.size(); ++j) {
-            const auto value = normalizedCell(fields[j]);
+            auto field = fields[j].trimmed();
+            if (csv && field.size() >= 2 && field.startsWith('"') && field.endsWith('"'))
+                field = field.sliced(1, field.size() - 2);
+            const auto value = normalizedCell(field);
             if (!Backend::validCell(value)) return tr("Invalid cell (%1, %2)").arg(row + i + 1).arg(column + j + 1);
             next[row + i][column + j] = value;
         }

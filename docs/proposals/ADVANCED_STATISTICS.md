@@ -1,6 +1,6 @@
 # Advanced statistics
 
-**Phases 1–5 are implemented. The desktop editor and distributions are proposed.**
+**Phases 1–6 are implemented. Probability distributions are proposed.**
 OmaRPN supports [matrix datasets, column-wise statistics, correlation, covariance and curve fitting](../../README.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
@@ -156,25 +156,14 @@ chosen model until the next selection.
 
 ### 6. Desktop statistics interface
 
-Extend the existing F5 Statistics menu with the shared Matrix Writer.
-Show observation count and column count. Let users edit a draft, select
-independent and dependent columns, choose a fit and run calculations.
-Keep the current shortcuts for adding and removing observations.
+[F5 Statistics](../../README.md#statistics) shows the dataset dimensions
+and opens on Data. Edit data uses the shared Matrix Writer, including
+spreadsheet copy and paste in TSV and CSV. Applying a draft is one undo
+step. Cancelling leaves the original data and settings intact.
 
-```text
-Statistics                  ΣDAT   5 × 2
-Independent column                   1
-Dependent column                     2
-Model                           Linear
-
-Edit data     Mean     SDEV     CORR
-COV           LR       PREDX    PREDY
-```
-
-Commit a complete edit as one undo step. Cancel leaves the dataset and
-selected columns untouched. Use the shared CSV/TSV handling for spreadsheet
-data. Consider histograms and scatter plots with a fitted curve if they fit
-the compact window.
+Regression provides column selectors, model selection, correlation,
+covariance, regression coefficients and prediction. Histograms and scatter
+plots remain possible follow-ups for a dedicated plot view.
 
 ### 7. Distributions and inference
 

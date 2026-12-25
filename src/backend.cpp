@@ -826,10 +826,20 @@ bool Backend::validCell(const QString &token) {
     return parseCell(token, cell);
 }
 
-bool Backend::readArray(QList<QStringList> &rows, bool &vector) const {
-    if (editing() || state.stack.isEmpty() || !state.stack.constLast().isArray()) return false;
+Backend::Value Backend::Value::statisticsMatrix() const {
+    if (columns != 1) return *this;
+    // Scalar sessions can contain symbolic π or approximate labels.
+    auto copy = *this;
+    for (auto &cell : copy.items)
+        if (!cell.prepareCell()) cell.fraction.clear();
+    return copy;
+}
+
+bool Backend::readArray(QList<QStringList> &rows, bool &vector, bool statistics) const {
+    if (!statistics && (editing() || state.stack.isEmpty() || !state.stack.constLast().isArray())) return false;
+    if (statistics && state.observations.items.size() > arrayLimit) return false;
     rows.clear();
-    const auto &x = state.stack.constLast();
+    const auto x = statistics ? state.observations.statisticsMatrix() : state.stack.constLast();
     vector = x.isVector();
     for (const auto &cell : x.items) {
         if (rows.isEmpty() || rows.constLast().size() == x.columns) rows.append(QStringList{});
@@ -1576,6 +1586,32 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         input += key;
         return {};
     }
+    // Desktop draft commits and selectors never consume pending entry or stack space.
+    if (key == "replaceStatistics") {
+        Value replacement;
+        if (!payload.startsWith("[[") || !parseArray(payload, replacement)) return tr("Invalid array");
+        if (replacement.columns == 1) {
+            const auto previous = state.observations.statisticsMatrix();
+            for (int i = 0; i < replacement.items.size(); ++i) {
+                auto &cell = replacement.items[i];
+                if (previous.columns == 1 && i < previous.items.size() && cell == previous.items[i])
+                    cell = state.observations.items.at(i);
+                else if (cell.fraction.endsWith("/1")) cell.fraction.chop(2);
+            }
+        }
+        state.observations = replacement;
+        return {};
+    }
+    if ((key == "xcol" || key == "ycol") && !payload.isEmpty()) {
+        const auto column = payload.toInt();
+        if (column < 1 || column > arrayLimit) return tr("Invalid array index");
+        (key == "xcol" ? state.xColumn : state.yColumn) = column;
+        return {};
+    }
+    if (fitModels.contains(key)) {
+        state.fitModel = key;
+        return {};
+    }
     if (key == "replaceArray") {
         Value replacement;
         if (editing() || s.isEmpty() || !s.constLast().isArray() || !payload.startsWith('[') ||
@@ -1644,7 +1680,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         else input.insert(pos, '-');
         return {};
     }
-    if (editing()) {
+    if (editing() && key != "bestfit") {
         for (const auto &part : input.split(' ', Qt::SkipEmptyParts)) {
             const auto parsed = parseEntry(part, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
@@ -1736,10 +1772,6 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (statisticsKeys.contains(key)) {
-        if (fitModels.contains(key)) {
-            state.fitModel = key;
-            return {};
-        }
         auto &data = state.observations;
         if (key == "colsig" || key == "xcol" || key == "ycol") {
             const int count = key == "colsig" ? 2 : 1;
@@ -1805,12 +1837,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
                 for (const auto &result : results) s.append(Value::real(result.value));
             } else if (key == "rclsig") {
                 if (data.items.size() > arrayLimit) return tr("Array storage limit exceeded");
-                auto copy = data;
-                // Scalar sessions can contain symbolic π or approximate labels.
-                if (copy.columns == 1)
-                    for (auto &cell : copy.items)
-                        if (!cell.prepareCell()) cell.fraction.clear();
-                s.append(copy);
+                s.append(data.statisticsMatrix());
             } else if (key == "sig-") {
                 const int start = data.items.size() - data.columns;
                 if (data.columns == 1) s.append(data.items.at(start));
