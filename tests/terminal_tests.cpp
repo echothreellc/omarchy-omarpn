@@ -18,6 +18,31 @@ int main(int argc, char **argv) {
     qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
     QString messages;
     QTextStream out(&messages);
+    {
+        Terminal::Config prefs;
+        CHECK(prefs.read(out) && !QFile::exists(prefs.path()));
+        CHECK(QDir().mkpath(Terminal::configDirectory()));
+        QFile file(prefs.path());
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write("# keep\r\nprecision=3\r\n precision = 4  # old\r\n");
+        file.close();
+        CHECK(prefs.write("precision", "16", out));
+        CHECK(file.open(QIODevice::ReadOnly));
+        CHECK(file.readAll() == "# keep\r\nprecision=3\r\n precision = 16  # old\r\n");
+        file.close();
+        Terminal::Config other;
+        CHECK(other.write("angle", "rad", out));
+        CHECK(prefs.write("precision", {}, out) && prefs.precision == 10 && prefs.value("angle") == "rad");
+        CHECK(!prefs.write("places", "16", out) && !prefs.write("prompt", "a#b", out));
+        CHECK(prefs.write("places", "0", out) && prefs.write("notation", "fixed", out));
+        Backend preview;
+        prefs.displayOptions(preview);
+        CHECK(preview.options()["notation"].toInt() == 1 && preview.options()["places"].toInt() == 0);
+        CHECK(prefs.write({}, {}, out) && prefs.saved.isEmpty());
+        CHECK(file.remove());
+        messages.clear();
+        out.seek(0);
+    }
     Terminal::Config config;
     {
         Backend calculator;

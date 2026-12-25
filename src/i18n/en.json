@@ -464,5 +464,7 @@
   "Replace %1? [y/N]": "Replace %1? [y/N]",
   "Delete %1? [y/N]": "Delete %1? [y/N]",
   "This launch": "This launch",
-  "Startup defaults": "Startup defaults"
+  "Startup defaults": "Startup defaults",
+  "Cannot read configuration": "Cannot read configuration",
+  "Cannot save configuration": "Cannot save configuration"
 }

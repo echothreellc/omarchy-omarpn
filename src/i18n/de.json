@@ -464,5 +464,7 @@
   "Replace %1? [y/N]": "%1 ersetzen? [y/N]",
   "Delete %1? [y/N]": "%1 löschen? [y/N]",
   "This launch": "Dieser Start",
-  "Startup defaults": "Startvorgaben"
+  "Startup defaults": "Startvorgaben",
+  "Cannot read configuration": "Konfiguration nicht lesbar",
+  "Cannot save configuration": "Konfiguration nicht speicherbar"
 }

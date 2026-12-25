@@ -4,66 +4,16 @@
 #include <QRegularExpression>
 
 namespace Terminal {
-static QString configDirectory() {
+QString configDirectory() {
     QString root = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.config";
     return root + "/omarpn-cli";
 }
 
-bool Config::assign(const QString &key, const QString &value) {
-    bool ok;
-    const int n = value.toInt(&ok);
-    const auto within = [&](int max) { return ok && n >= 1 && n <= max; };
-    if (key == "stack_depth" && within(100)) stackDepth = n;
-    else if (key == "precision" && within(20)) precision = n;
-    else if (key == "history_size" && within(10000)) historySize = n;
-    else if (key == "undo_size" && within(255)) defaults.undoLimit = n;
-    else if (key == "results_size" && within(255)) defaults.resultLimit = n;
-    else if (key == "word_size" && within(64)) defaults.wordSize = n;
-    else if (key == "angle" && (value == "deg" || value == "rad" || value == "grad"))
-        defaults.angle = value == "deg" ? Backend::Angle::Degrees
-                       : value == "rad" ? Backend::Angle::Radians : Backend::Angle::Grads;
-    else if (key == "base") {
-        static const QMap<QString, int> bases{{"bin", 2}, {"oct", 8}, {"dec", 10}, {"hex", 16}};
-        if (!bases.contains(value)) return false;
-        defaults.base = bases.value(value);
-    } else if (key == "color" && (value == "auto" || value == "never" || value == "always")) color = value;
-    else if (key == "highlight" && (value == "on" || value == "off")) highlight = value == "on";
-    else if (key == "prompt") {
-        static const QRegularExpression format(
-            R"(\A(?:[^{}\p{Cc}\p{Zl}\p{Zp}]|\{(?:session|angle|base|depth|word_size)\})+\z)");
-        if (!format.match(value).hasMatch()) return false;
-        prompt = value;
-    } else if (key == "default_session" && CliSessions::validName(value)) session = value;
-    else return false;
-    return true;
-}
-
-void Config::load(QTextStream &errors) {
-    QFile file(configDirectory() + "/config");
-    if (!file.exists()) return;
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        errors << file.fileName() << ": " << file.errorString() << Qt::endl;
-        return;
-    }
-    QTextStream input(&file);
-    QString line;
-    int number = 0;
-    while (input.readLineInto(&line)) {
-        ++number;
-        line = line.section('#', 0, 0).trimmed();
-        if (line.isEmpty()) continue;
-        const auto split = line.indexOf('=');
-        if (split <= 0 || !assign(line.left(split).trimmed(), line.mid(split + 1).trimmed()))
-            errors << file.fileName() << ':' << number << ": "
-                   << QObject::tr("Invalid setting") << ": " << line.remove(QRegularExpression(R"(\p{Cc})")) << Qt::endl;
-    }
-}
-
 void Config::apply(Backend &engine, QString &name, bool fresh) const {
     if (!fresh && name.isEmpty()) name = session;
     engine.startSession(defaults);
-    engine.configure("significant", precision);
+    displayOptions(engine);
 }
 
 bool Config::colorsEnabled(bool noColor) const {

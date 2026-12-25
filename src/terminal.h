@@ -4,7 +4,19 @@
 #include "clihelp.h"
 
 namespace Terminal {
+QString configDirectory();
+struct Setting {
+    QString initial, range, option = {};
+    QStringList values() const { return range.contains('|') ? range.split('|') : QStringList{}; }
+};
 struct Config {
+    static const QMap<QString, Setting> &registry();
+    static QString path();
+    QMap<QString, QString> saved;
+    QString value(const QString &key) const;
+    bool read(QTextStream &errors);
+    bool write(const QString &key, const QString &value, QTextStream &errors);
+    void displayOptions(Backend &engine) const;
     Backend::SessionDefaults defaults;
     QString session;
     QString color = "auto";
