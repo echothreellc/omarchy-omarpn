@@ -11,7 +11,7 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR
 | `bin/coverage` | Check line coverage with GCC and gcov |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
@@ -71,6 +71,12 @@ backend actions. For a direct client, use `press("program", "cube << 3 ^ >>")`
 to define a program and `press("call", "cube")` to execute it. Inspect the
 source with `program("cube")`. Nested operations use `apply()` so the outer
 call owns rollback, undo and the change notification.
+
+[Algebraic expressions](src/algebra.cpp) use the same backend. Send
+`press("paste", "'cube(x)=x^3'")` followed by `press("define")` to store a
+function. Use `press("call", "cube")` to invoke it or paste a quoted
+expression and send `press("eval")`. Use `Backend::tokenize()` for CLI lines
+so quoted expressions containing spaces remain one operand.
 
 ### Programmer and stack keys
 

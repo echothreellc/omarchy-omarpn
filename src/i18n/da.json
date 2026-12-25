@@ -203,5 +203,9 @@
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Kør én gang, øg derefter den lokale tæller med 1 og gentag, så længe den ikke overstiger slutværdien.",
   "Run the body at least once. end removes the test value and repeats the loop if it is zero.": "Kør løkken mindst én gang. end fjerner testværdien og gentager løkken, hvis værdien er nul.",
   "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat fjerner testværdien. Udfør løkken og test igen, så længe værdien er forskellig fra nul.",
-  "Execute the program on top of the stack or convert a fraction to decimal.": "Kør programmet øverst på stakken eller konvertér en brøk til decimaltal."
+  "Invalid expression": "Ugyldigt udtryk",
+  "Wrong number of arguments": "Forkert antal argumenter",
+  "Unknown function": "Ukendt funktion",
+  "Store a quoted equation as a function. Push its arguments from left to right.": "Gem en ligning i anførselstegn som en funktion. Læg argumenterne på stakken fra venstre mod højre.",
+  "Evaluate an expression, run a program or convert a fraction to decimal.": "Beregn et udtryk, kør et program eller konvertér en brøk til decimaltal."
 }

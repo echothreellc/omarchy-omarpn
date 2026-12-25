@@ -203,5 +203,9 @@
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Exécuter une fois, puis augmenter le compteur local de 1 et répéter tant qu’il ne dépasse pas la valeur finale.",
   "Run the body at least once. end removes the test value and repeats the loop if it is zero.": "Exécute le corps au moins une fois. end retire la valeur du test et répète la boucle si elle est nulle.",
   "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat retire la valeur du test. Exécuter le corps et refaire le test tant que la valeur est non nulle.",
-  "Execute the program on top of the stack or convert a fraction to decimal.": "Exécuter le programme au sommet de la pile ou convertir une fraction en nombre décimal."
+  "Invalid expression": "Expression non valide",
+  "Wrong number of arguments": "Nombre incorrect d’arguments",
+  "Unknown function": "Fonction inconnue",
+  "Store a quoted equation as a function. Push its arguments from left to right.": "Enregistre une équation entre apostrophes comme fonction. Empilez les arguments de gauche à droite.",
+  "Evaluate an expression, run a program or convert a fraction to decimal.": "Évalue une expression, exécute un programme ou convertit une fraction en nombre décimal."
 }

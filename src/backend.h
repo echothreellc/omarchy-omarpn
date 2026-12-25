@@ -22,6 +22,7 @@ public:
     QStringList rows(bool full = false) const;
     QStringList memory(bool full = false) const;
     static const QStringList statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
+    static QStringList tokenize(const QString &line);
     static QString variableName(QString token);
     QString program(const QString &name) const;
     // Read one instruction, advancing i over any additional tokens it consumes.
@@ -65,6 +66,9 @@ private:
         bool real = true;
         QString fraction;
         QString unit;
+        bool isAlgebraic() const { return text.startsWith("'"); }
+        bool isEquation() const { return isAlgebraic() && text.contains('='); }
+        bool isSymbolic() const { return isProgram() || isAlgebraic(); }
         bool isProgram() const { return text.startsWith("<< "); }
         QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
         QString magnitude() const { return fraction.contains("π") ? text : operand(); }
@@ -76,6 +80,7 @@ private:
             return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
+            if (v.isAlgebraic()) return out << v.text << quint8(7);
             if (v.isProgram()) return out << v.text << quint8(6);
             // Tags 0 and 1 match the word/real boolean in older sessions.
             const quint8 type = v.fraction.isEmpty() ? v.real : 2;
@@ -87,6 +92,7 @@ private:
         friend QDataStream &operator>>(QDataStream &in, Value &v) {
             quint8 type = 0;
             in >> v.text >> type;
+            if (type == 7 && v.isAlgebraic()) return in;
             if (type == 6 && v.isProgram()) return in;
             if (type == 5 && v.isProgram()) {
                 // Older programs used uppercase control words. Only translate
@@ -98,7 +104,7 @@ private:
                 v.text = words.join(' ');
                 return in;
             }
-            if (v.isProgram()) in.setStatus(QDataStream::ReadCorruptData);
+            if (v.isSymbolic()) in.setStatus(QDataStream::ReadCorruptData);
             v.real = type != 0;
             if (type == 2 || type == 4) in >> v.fraction;
             if (type == 3 || type == 4) in >> v.unit;
@@ -149,6 +155,10 @@ private:
     QString execute(const QString &key, const QString &payload);
     static constexpr int instructionLimit = 10000;
     static bool validName(const QString &name);
+    class Algebra;
+    static bool validAlgebraic(const QString &source);
+    QString evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity = -1,
+                              const QList<QMap<QString, Value>> &scopes = {});
     static bool validProgram(const QString &source);
     QString runProgram(const QString &source, int depth, int &remaining);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining);

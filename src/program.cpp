@@ -6,7 +6,7 @@
 const QStringList Backend::controlWords{"if", "iferr", "case", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"same", "==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
-    "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
+    "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval define pi euler tau phi random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop pick roll lastx lastarg result clear undo redo "
@@ -30,7 +30,16 @@ QString Backend::variableName(QString token) {
 
 QString Backend::program(const QString &name) const {
     const auto it = state.variables.constFind(name);
-    return it != state.variables.cend() && it->isProgram() ? it->text : QString();
+    return it != state.variables.cend() && (it->isProgram() || it->isEquation()) ? it->text : QString();
+}
+
+QStringList Backend::tokenize(const QString &line) {
+    // Keep quoted expressions together, including spaces in a program body.
+    static const QRegularExpression token(R"('[^']*'(?=\s|$)|\S+)");
+    QStringList words;
+    auto matches = token.globalMatch(line);
+    while (matches.hasNext()) words.append(matches.next().captured());
+    return words;
 }
 
 Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) const {
@@ -65,7 +74,7 @@ Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) con
 
 bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
-    const auto words = source.split(' ');
+    const auto words = tokenize(source);
     if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
     enum class Block { Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
     QList<Block> blocks;
@@ -139,7 +148,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     if (depth >= 32) return limitExceeded();
     // Each invocation owns its local scopes. Called programs get their own list.
     QList<QMap<QString, Value>> scopes;
-    const auto tokens = source.mid(3, source.size() - 6).split(' ');
+    const auto tokens = tokenize(source.mid(3, source.size() - 6));
     struct Counter {
         int bodyStart;
         Value finish;
@@ -178,7 +187,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     // Each active end matches the index of its opening keyword.
     QList<int> branches;
     const auto scalar = [](const Value &v) {
-        return v.real && !v.isProgram() && v.unit.isEmpty();
+        return v.real && !v.isSymbolic() && v.unit.isEmpty();
     };
     int skipping = 0;
     auto executeToken = [&](int &i) -> QString {
@@ -318,6 +327,8 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             }
             return {};
         }
+        if (step.action == "eval" && !state.stack.isEmpty() && state.stack.last().isAlgebraic())
+            return evaluateAlgebraic(state.stack.takeLast().text, depth + 1, remaining, -1, scopes);
         // Only the outer execute() takes an undo snapshot and emits changed().
         return apply(step.action, step.payload, depth + 1, remaining);
     };

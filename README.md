@@ -713,6 +713,59 @@ the calculator restores the state from before the call. Use `help start`, `help 
 `help step`, `help while` or `help do` at the prompt. The lowercase names
 `start`, `for`, `next`, `step`, `while`, `repeat`, `do` and `until` are reserved.
 
+### Algebraic functions
+
+Write an equation in single quotes and use `define` to store it. To call
+the function, push the arguments from left to right and type its name.
+
+```text
+omarpn> 'cube(x)=x^3' define
+omarpn> 3 cube
+X 1  27
+omarpn> 'diff(a,b) = a - b' define
+omarpn> 10 3 diff
+Y 2  27
+X 1  7
+```
+
+Use `eval` to calculate a quoted expression. The quotes keep the expression
+on the stack until you evaluate it. You can include spaces inside the quotes
+and nest calls to functions created with `define`.
+
+```text
+omarpn> clear 'diff(cube(3), 2)' eval
+X 1  25
+```
+
+From a shell, preserve the single quotes by wrapping the line in double quotes.
+
+```sh
+omarpn-cli "'hyp(a,b)=sqrt(a^2+b^2)' define 3 4 hyp"
+omarpn-cli "'2+3*4' eval"
+```
+
+- Use decimal or scientific numbers, parentheses, unary signs, and
+  `+`, `-`, `*`, `/`, `^`. Write multiplication explicitly as `2*x`.
+  Powers associate right to left, so `2^3^2` gives 512 and `-2^2` gives -4.
+- Constants are `pi`, `tau`, `phi` and `euler`. Functions include `sqrt`,
+  `square`, `inv`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
+  hyperbolic functions and their inverses, `root(y,x)`, `logx(y,x)` and
+  `mod(y,x)`. Argument order follows the corresponding stack command.
+- Parameters are local. Other names refer to stored values at call time.
+  For example, `2 rate sto 'price(x)=x*rate' define 7 price` returns 14.
+  Names follow the [variable rules](#named-variables). The command `define`
+  is reserved. Defining an existing name replaces its value or program.
+- Use `vars`, `help cube`, `cube rcl` and `cube purg` to inspect, recall and
+  delete functions. A recalled equation can run with `eval` using arguments
+  already below it on the stack. Expressions and definitions persist per session.
+- RPN programs can call algebraic functions and use local variables in
+  quoted expressions, as in `<< -> x << 'x + 1' eval >> >> inc sto`.
+  Inside an algebraic expression use mathematical functions and stored
+  algebraic definitions. General stack programs run from RPN.
+- Evaluation is numeric. Unknown names, wrong argument counts and math errors
+  leave the stack as it was before the failing call or `eval`. Calls share
+  the program recursion and instruction limits. One undo reverses a call.
+
 ## Omarchy bar widget
 
 The optional [OmaRPN launcher](https://github.com/echothreellc/omarchy-omarpn-plugin#installation) adds a button to the Omarchy bar. Install the desktop calculator first. The launcher has its own repository and updates independently of the calculator.

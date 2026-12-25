@@ -929,6 +929,98 @@ private slots:
         QCOMPARE(copy.rows(), QStringList({"4", "5", "2", "3"}));
     }
 
+    void algebraicFunctions() {
+        Backend b;
+        b.press("paste", "'dist(a,b) = sqrt(a^2 + b^2)'");
+        b.press("define");
+        QVERIFY(b.rows().isEmpty());
+        b.press("paste", "'scale(x)=dist(x,4)*factor'");
+        b.press("define");
+        b.press("paste", "2");
+        b.press("sto", "factor");
+        b.press("paste", "3");
+        const auto before = b.save();
+        b.press("call", "scale");
+        QCOMPARE(b.rows(), QStringList{"10"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("paste", "'scale(3) + 1'");
+        Backend copy;
+        copy.restore(b.saveWithHistory());
+        QCOMPARE(copy.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(copy.program("dist"), "'dist(a,b) = sqrt(a^2 + b^2)'");
+        copy.press("eval");
+        QCOMPARE(copy.rows(), QStringList({"10", "11"}));
+        copy.press("rcl", "dist");
+        copy.press("eval");
+        QCOMPARE(copy.rows(), QStringList{"14.86606875"});
+        copy.press("purg", "scale");
+        QVERIFY(copy.program("scale").isEmpty());
+        copy.press("undo");
+        QCOMPARE(copy.program("scale"), "'scale(x)=dist(x,4)*factor'");
+        copy.press("clear");
+        copy.press("paste", "'twice(x)=x+x'");
+        copy.press("define");
+        copy.press("paste", "1/3");
+        copy.press("call", "twice");
+        QCOMPARE(copy.rows(), QStringList{"2/3"});
+        copy.press("paste", "3_m");
+        copy.press("call", "twice");
+        QCOMPARE(copy.rows().last(), "6_m");
+        copy.press("paste", "'(1+1e-50)-1'");
+        copy.press("eval");
+        QCOMPARE(copy.press("copy").copyText, "1e-50");
+    }
+
+    void algebraicErrors() {
+        Backend b;
+        b.press("define");
+        QCOMPARE(b.error(), "Need X value");
+        b.press("paste", "5");
+        b.press("define");
+        QCOMPARE(b.error(), "Invalid expression");
+        const auto initial = b.saveWithHistory();
+        for (const auto text : {"''", "'1+2", "'  '", "'x$'", "'1 2'", "'x='",
+                                "'sin(x)=x'", "'A(x)=x'", "'f(x,x)=0'", "'f(pi)=pi'", "'f(x=1'",
+                                "'f(x)='", "'f(x))=1'", "'(2+3'", "'-'", "'2^'",
+                                "'sqrt(1,2)'", "'clear()'", "'sin'", "'f(1,)'", "'f(1'", "'1+*3'"}) {
+            b.press("paste", text);
+            QCOMPARE(b.error(), "Invalid expression");
+            QCOMPARE(b.saveWithHistory(), initial);
+        }
+        b.press("paste", "'f(x,y)=x-y'");
+        b.press("define");
+        b.press("call", "f");
+        QCOMPARE(b.error(), "Not enough arguments");
+        b.press("paste", "'loop(x)=loop(x)'");
+        b.press("define");
+        b.press("paste", "'fail(x)=1/(x-x)'");
+        b.press("define");
+        b.press("paste", "'x+1'");
+        b.press("sto", "symbol");
+        for (const auto text : {"'f(1)'", "'loop(1)'", "'fail(3)'", "'missing(2)'", "'missing'",
+                                "'symbol'", "'sqrt(-1)'", "'tan(90)'", "'1/0'", "'1e99999'"}) {
+            b.press("paste", text);
+            QVERIFY2(b.error().isEmpty(), text);
+            const auto before = b.saveWithHistory();
+            b.press("eval");
+            QVERIFY2(!b.error().isEmpty(), text);
+            QCOMPARE(b.saveWithHistory(), before);
+            b.press("drop");
+        }
+        b.press("paste", "'" + QString("1+").repeated(5000) + "1'");
+        QCOMPARE(b.error(), "Invalid expression");
+        b.press("paste", "'" + QString(70, '-') + "1'");
+        QCOMPARE(b.error(), "Invalid expression");
+        b.press("paste", "1");
+        b.press("sto", "x");
+        for (int i = 0; i < 98; ++i) b.press("enter");
+        b.press("paste", "'x+x'");
+        b.press("eval");
+        QCOMPARE(b.error(), "Stack full");
+    }
+
     void casePrograms() {
         Backend b;
         b.press("program", "classify << case enter 0 < then drop -1 end enter 0 > then drop 1 end drop 0 end >>");

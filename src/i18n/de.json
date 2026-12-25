@@ -203,5 +203,9 @@
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Einmal ausführen, dann den lokalen Zähler um 1 erhöhen und wiederholen, solange er den Endwert nicht überschreitet.",
   "Run the body at least once. end removes the test value and repeats the loop if it is zero.": "Den Schleifenrumpf mindestens einmal ausführen. end entfernt den Testwert und wiederholt die Schleife, wenn er null ist.",
   "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat entfernt den Testwert. Solange er ungleich null ist, den Schleifenrumpf ausführen und erneut testen.",
-  "Execute the program on top of the stack or convert a fraction to decimal.": "Das Programm oben auf dem Stapel ausführen oder einen Bruch in eine Dezimalzahl umwandeln."
+  "Invalid expression": "Ungültiger Ausdruck",
+  "Wrong number of arguments": "Falsche Anzahl von Argumenten",
+  "Unknown function": "Unbekannte Funktion",
+  "Store a quoted equation as a function. Push its arguments from left to right.": "Eine Gleichung in Hochkommas als Funktion speichern. Argumente von links nach rechts auf den Stapel legen.",
+  "Evaluate an expression, run a program or convert a fraction to decimal.": "Einen Ausdruck auswerten, ein Programm ausführen oder einen Bruch in eine Dezimalzahl umwandeln."
 }

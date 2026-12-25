@@ -281,7 +281,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then sign end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then sign end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -373,7 +373,7 @@ int main(int argc, char **argv) {
     };
     bool startingUp = false;
     auto evaluate = [&](const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
-        const auto tokens = line.simplified().split(' ', Qt::SkipEmptyParts);
+        const auto tokens = Backend::tokenize(line.simplified());
         for (int i = 0; i < tokens.size(); ++i) {
             const auto &token = tokens[i];
             report.clear();
@@ -394,7 +394,7 @@ int main(int argc, char **argv) {
             // Reports may follow a calculation. Only record the expression itself.
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
-                "undo redo clear drop enter swap over pick roll result lastx lastarg sto purg "
+                "undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
                 "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))

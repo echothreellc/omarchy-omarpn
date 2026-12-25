@@ -16,7 +16,10 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   decimal digits in stored results. Display precision (1–20 significant digits in Automatic mode) affects presentation only.
 - `src/backend.cpp` owns number entry, stack operations, memory, statistics,
   undo/redo and session serialization. Put shared calculator behavior here.
-- `src/cli.cpp` owns expression parsing, reports, libedit, command history and
+- `src/program.cpp` tokenizes RPN input and executes programs. `src/algebra.cpp`
+  parses quoted expressions and function definitions. Both use the shared
+  backend for arithmetic, rollback, and execution limits.
+- `src/cli.cpp` owns shell commands, reports, libedit, command history and
   terminal output. Keep libedit and terminal handling out of the shared engine.
 - `src/keypad.cpp` owns shift modes, key interpretation, and display snapshots.
   Keep the engine independent of Qt GUI and desktop services.
@@ -88,7 +91,7 @@ Run commands from the repository root. Keep generated files under `build/`.
 | --- | --- |
 | `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
 | `bin/test` | Rebuild and run CLI, headless and offscreen Qt tests |
-| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, and `keypad.cpp` |
+| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |
 

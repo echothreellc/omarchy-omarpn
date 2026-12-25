@@ -28,7 +28,7 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" '10 4 / lastarg -') == 6 ]]
 [[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
 [[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
-for name in for start next step while repeat do until if iferr case same then else end result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in for start next step while repeat do until if iferr case same define then else end result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -38,6 +38,23 @@ done
 [[ $("$cli" '1/2 0.5 same') == 0 ]]
 [[ $("$cli" '<< 0 inv >> bad sto « 0 inv » other sto bad rcl other rcl same') == 1 ]]
 [[ $("$cli" '<< if same then 7 else 8 end >> compareIt sto 3 3 compareIt') == 7 ]]
+[[ $("$cli" "'cube(x)=x^3' define 3 cube") == 27 ]]
+[[ $("$cli" "'diff(a,b) = a - b' define 10 3 diff") == 7 ]]
+[[ $("$cli" "'cube(x)=x^3' define 'cube(2)+1' eval") == 9 ]]
+[[ $("$cli" "2 x sto 'x^2 + 3*x - 1' eval") == 9 ]]
+[[ $("$cli" "'2^3^2' eval") == 512 ]]
+[[ $("$cli" "'-2^2+2^-2' eval") == -3.75 ]]
+[[ $("$cli" "'root(81,4)+mod(7,3)' eval") == 4 ]]
+[[ $("$cli" "rad 'sin(pi/2)' eval") == 1 ]]
+[[ $("$cli" "'constant()=+2.5e1' define 'constant()' eval") == 25 ]]
+[[ $("$cli" "3 x sto 'cube(x)=x^3' define 2 cube x rcl +") == 11 ]]
+[[ $("$cli" "'cube(x)=x^3' define << cube 1 + >> incCube sto 2 incCube") == 9 ]]
+[[ $("$cli" "<< -> x << 'x + 1' eval >> >> inc sto 4 inc") == 5 ]]
+[[ $("$cli" "'cube(x)=x^3' define cube rcl") == "'cube(x)=x^3'" ]]
+[[ $("$cli" "'recip(x)=1/x' define << iferr recip then drop 42 end >> safe sto 0 safe") == 42 ]]
+[[ $("$cli" --json "'cube(x)=x^3' define 3 cube") == *'"rows":["27"]'*"\"variables\":{\"cube\":\"'cube(x)=x^3'\"}"* ]]
+[[ $("$cli" help define) == *"'cube(x)=x^3' define"* ]]
+[[ $("$cli" help eval) == *"'2+3*4' eval"* ]]
 [[ $("$cli" help same) == *'1/2 0.5 same → 0'* ]]
 [[ $("$cli" '0.3333333333333333333333333333333333333333333333333333333333333333 1/3 <') == 1 ]]
 [[ $("$cli" '1_m 2_m !=') == 1 ]]
@@ -383,6 +400,14 @@ EOF
     session=$(printf '4 cube\ncube purg\nvars\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session programs' /dev/null)
     [[ $session == *'X 1  64'* && $session != *'cube = '* ]]
+    session=$(printf "'cube(x)=x^3' defi\t\nhelp cub\t\n3 cub\t\nquit\n" |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session algebra' /dev/null)
+    [[ $session == *"cube = 'cube(x)=x^3'"*'X 1  27'* ]]
+    session=$(printf "'cube(4)' eval\nquit\n" |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session algebra' /dev/null)
+    [[ $session == *'Y 2  27'*'X 1  64'* ]]
+    printf "'cube(x)=x^3' define\n'2+cube(3)' eval\n" > "$script_file"
+    [[ $("$cli" -f "$script_file") == 29 ]]
     # Startup runs after session restore, including when no config file exists.
     export XDG_CONFIG_HOME="$XDG_STATE_HOME/startup-config"
     mkdir -p "$XDG_CONFIG_HOME/omarpn-cli"

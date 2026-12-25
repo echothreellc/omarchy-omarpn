@@ -64,7 +64,7 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
-        if (value.isProgram()) rows << value.text;
+        if (value.isSymbolic()) rows << value.text;
         else if (full && value.real) rows << value.operand();
         else if (!value.fraction.isEmpty()) rows << value.fraction;
         else rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
@@ -132,6 +132,7 @@ QByteArray Backend::encodeState(const State &state) {
 }
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
+    if (value.isAlgebraic()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validAlgebraic(value.text);
     if (value.isProgram()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validProgram(value.text);
     value.text = Decimal::parse(value.text).value;
     if (value.text.isEmpty() || !Decimal::validUnit(value.unit)) return false;
@@ -225,7 +226,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     if (header >= 0x52504e37 && !validate(s.lastX)) return false;
     if (header == argumentsHeader && !validate(s.lastY)) return false;
     for (auto &value : s.observations)
-        if (!value.real || value.isProgram() || !value.unit.isEmpty() || !validate(value)) return false;
+        if (!value.real || value.isSymbolic() || !value.unit.isEmpty() || !validate(value)) return false;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
         if (!validName(it.key()) || !validate(it.value())) return false;
     return true;
@@ -496,14 +497,24 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.variables.insert(name, Value(source));
         return {};
     }
-    if (key == "call") return runProgram(program(payload), depth, remaining);
-    if (key == "eval" && !s.isEmpty() && s.last().isProgram())
-        return runProgram(s.takeLast().text, depth, remaining);
+    if (key == "define") {
+        if (s.isEmpty()) return tr("Need X value");
+        if (!s.last().isEquation()) return tr("Invalid expression");
+        const auto equation = s.takeLast();
+        const auto name = equation.text.section('(', 0, 0).mid(1).trimmed();
+        state.variables.insert(name, equation);
+        return {};
+    }
+    if (key == "call" || (key == "eval" && !s.isEmpty() && s.last().isSymbolic())) {
+        const auto source = key == "call" ? program(payload) : s.takeLast().text;
+        if (source.startsWith("'")) return evaluateAlgebraic(source, depth, remaining);
+        return runProgram(source, depth, remaining);
+    }
     if (statisticsKeys.contains(key)) {
         auto &data = state.observations;
         if (key == "sig+") {
             if (s.isEmpty()) return tr("Need X value");
-            if (s.last().isProgram() || !s.last().real || !s.last().unit.isEmpty()) return tr("Invalid number");
+            if (s.last().isSymbolic() || !s.last().real || !s.last().unit.isEmpty()) return tr("Invalid number");
             data.append(s.takeLast());
         } else if (key == "clsig") {
             data.clear();
@@ -543,7 +554,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "stws") {
         if (s.isEmpty()) return tr("Need X value");
-        if (s.last().isProgram()) return tr("Invalid number");
+        if (s.last().isSymbolic()) return tr("Invalid number");
         if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         const int bits = Decimal::wordSize(s.last().text);
         if (!bits) return tr("Word size must be 1–64");
@@ -616,6 +627,11 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
             auto text = payload.trimmed();
+            if (text.startsWith("'")) {
+                if (!validAlgebraic(text)) return tr("Invalid expression");
+                s.append(Value(text));
+                return {};
+            }
             if (text.startsWith("DEC ")) text.remove(0, 4);
             QString unit;
             const auto separator = text.indexOf('_');
@@ -646,7 +662,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (s.isEmpty()) return tr("Need X value");
     // Capture the original operand before conversions. press() rolls back failed operations.
     if (key != "swap") {
-        if (key != "same" && (s.last().isProgram() || (binary && s.at(s.size() - 2).isProgram())))
+        if (key != "same" && (s.last().isSymbolic() || (binary && s.at(s.size() - 2).isSymbolic())))
             return tr("Invalid number");
         state.lastX = s.last();
         state.lastY = binary ? s.at(s.size() - 2) : Value{};

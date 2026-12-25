@@ -36,7 +36,7 @@ definitions. Start with stack operations and add mathematical functions later.
 - [x] **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
 - [x] **3. [Conditionals](README.md#conditionals).** Support `if … then … else … end` with an optional `else` branch.
 - [x] **4. [Loops](README.md#loops).** Add `for … next` and `while … repeat … end` with safeguards against runaway execution.
-- [ ] **5. Algebraic functions.** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
+- [x] **5. [Algebraic functions](README.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
 - [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
 
 ### HP User RPL compatibility

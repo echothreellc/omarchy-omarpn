@@ -203,5 +203,9 @@
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.",
   "Run the body at least once. end removes the test value and repeats the loop if it is zero.": "Run the body at least once. end removes the test value and repeats the loop if it is zero.",
   "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat removes the test value. Run the body and test again while the value is nonzero.",
-  "Execute the program on top of the stack or convert a fraction to decimal.": "Execute the program on top of the stack or convert a fraction to decimal."
+  "Invalid expression": "Invalid expression",
+  "Wrong number of arguments": "Wrong number of arguments",
+  "Unknown function": "Unknown function",
+  "Store a quoted equation as a function. Push its arguments from left to right.": "Store a quoted equation as a function. Push its arguments from left to right.",
+  "Evaluate an expression, run a program or convert a fraction to decimal.": "Evaluate an expression, run a program or convert a fraction to decimal."
 }
