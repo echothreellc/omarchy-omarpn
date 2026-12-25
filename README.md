@@ -99,7 +99,7 @@ leave typed command history alone.
 | F5 | Units | Filter by symbol, alias or category. Attach a unit to a number or convert a quantity. |
 | F6 | Complex | E prompts for two components. I pushes the imaginary unit. R and P select rectangular and polar display. |
 | F7 | Matrix | Create a matrix or vector, edit X or preview matrix operations. Enter edits a cell, Tab and Shift+Tab advance or retreat, Ctrl+O saves and Esc cancels. |
-| F8 | Statistics | Filter by command or description. Tab toggles the observation table. Use ← and → to scroll columns or choose a column on `xcol` and `ycol`. |
+| F8 | Statistics | Choose **Edit data** to edit ΣDAT in the grid. Filter by command or description. Tab toggles the observation table. Use ← and → to scroll columns or choose a column on `xcol` and `ycol`. |
 | Alt+M | Memory | Tab cycles through recall, store and purge. Filter by name. Store can create a variable. Replacement and deletion require confirmation. |
 | F12 | Settings | Open a view or use ← and → to preview a display setting. Changes last for this launch. Tab opens persistent Preferences. Enter edits a saved value and Delete restores its default after confirmation. |
 

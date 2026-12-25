@@ -55,6 +55,25 @@ int main(int argc, char **argv) try {
         CHECK(grid.paste("−2,5\t3/7").isEmpty());
         CHECK(grid.literal() == "[[1/3 -2.5 3/7][0 4 5]]");
     }
+    {
+        Backend data;
+        Terminal::ArrayGrid grid;
+        CHECK(Terminal::evaluate(data, "77 [[1 3][2 5]] stosig 2 1 colsig expfit").ok());
+        const auto original = data.saveWithHistory();
+        CHECK(data.readArray(grid.values, grid.vector, true));
+        CHECK(grid.resize(2, 1) && !grid.store("1_m"));
+        CHECK(grid.paste("1/3\n4").isEmpty());
+        CHECK(data.saveWithHistory() == original);
+        data.press("replaceStatistics", grid.literal());
+        CHECK(data.error().isEmpty() && data.rows() == QStringList{"77"});
+        const auto display = data.display(true);
+        CHECK(display.value("statColumns").toInt() == 1 && display.value("xColumn").toInt() == 2);
+        CHECK(display.value("yColumn").toInt() == 1 && display.value("fitModel").toString() == "expfit");
+        data.press("undo");
+        CHECK(data.readArray(grid.values, grid.vector, true) && grid.literal() == "[[1 3][2 5]]");
+        data.press("redo");
+        CHECK(data.readArray(grid.values, grid.vector, true) && grid.literal() == "[[1/3][4]]");
+    }
     QString messages;
     QTextStream out(&messages);
     {

@@ -186,6 +186,8 @@ void Panel::statistics(const Backend &engine) {
             choices.append({key, label, key, {}, confirm});
         }
     }
+    // Preserve the mean preview when opening Statistics.
+    choices.insert(1, Choice{"edit", QObject::tr("Edit data"), "grid"});
 }
 
 void Panel::memory(const Backend &engine) {
@@ -638,12 +640,15 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         grid.title = item.label;
         grid.vector = item.key == "vector";
         if (item.key == "edit") {
-            if (!engine.readArray(grid.values, grid.vector)) {
+            const bool data = p.id == "F8";
+            if (!engine.readArray(grid.values, grid.vector, data)) {
                 view.grid.reset();
-                p.preview = QObject::tr("Invalid array");
+                p.preview = QObject::tr("Invalid array dimensions");
                 return;
             }
-            grid.destination = "replaceArray";
+            if (grid.values.isEmpty()) grid.values.append(QStringList{"0"});
+            if (data) grid.title += "  ·  ΣDAT";
+            grid.destination = data ? "replaceStatistics" : "replaceArray";
         }
         p = {};
         return;
