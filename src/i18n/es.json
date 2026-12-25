@@ -462,5 +462,7 @@
   "Saved program": "Programa guardado",
   "Saved function": "Función guardada",
   "Replace %1? [y/N]": "¿Reemplazar %1? [y/N]",
-  "Delete %1? [y/N]": "¿Eliminar %1? [y/N]"
+  "Delete %1? [y/N]": "¿Eliminar %1? [y/N]",
+  "This launch": "Este inicio",
+  "Startup defaults": "Valores iniciales"
 }

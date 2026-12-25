@@ -6,7 +6,7 @@
 namespace Tui {
 class Workspace {
 public:
-    Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh);
+    Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config);
     void refresh();
     bool paletteReady();
     bool input(Event event, Screen &screen, QTextStream &output, QString &messages);
@@ -32,6 +32,7 @@ private:
     Backend &engine;
     Terminal::Workspace &commands;
     bool full, fresh;
+    const Terminal::Config &config;
     int historyIndex = -1;
     Draft saved;
 };

@@ -45,6 +45,7 @@ if(OMARPN_BUILD_TUI)
   pkg_check_modules(NCURSESW REQUIRED IMPORTED_TARGET ncursesw)
   add_executable(omarpn-tui src/tui.cpp src/tuieditor.cpp src/tuiworkspace.cpp src/tuimenu.cpp src/tuipanel.cpp
     src/tuiexternal.cpp src/tuiprogram.cpp src/tuimouse.cpp src/tuiscreen.cpp src/translator.cpp src/catalogs.qrc)
+  target_compile_definitions(omarpn-tui PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
   target_link_libraries(omarpn-tui PRIVATE omarpn_terminal PkgConfig::NCURSESW)
   install(TARGETS omarpn-tui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   add_test(NAME tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)

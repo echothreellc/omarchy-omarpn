@@ -2,6 +2,8 @@
 #include "tuieditor.h"
 #include "backend.h"
 
+namespace Terminal { struct Config; }
+
 namespace Tui {
 struct Choice {
     QString key, label, action;
@@ -18,7 +20,7 @@ struct Panel {
     int column = 0;
     void statistics(const Backend &engine);
     void memory(const Backend &engine);
-    void open(const QString &name, const Backend &engine);
+    void open(const QString &name, const Backend &engine, const Terminal::Config &config);
     void filterChoices();
     void navigate(const Event &event, int height, const Backend &engine);
     void updatePreview(const Backend &engine);

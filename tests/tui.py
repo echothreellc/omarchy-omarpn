@@ -185,6 +185,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Stack")
         t.send(b"\x04")
 
+    # Phase 4G
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"1 3 /\r\033[24~significant\033OD\x0c")
+        t.expect(b"This launch")
+        t.expect(b"0.333333333")
+        t.send(b"\r\x0c")
+        t.expect(b"Stack")
+        t.expect(b"0.333333333")
+        t.send(b"3 *\r\033[24~config\x0c")
+        t.expect(b"precision=10")
+        t.send(b"\033")
+        t.expect(b"Stack")
+        t.send(b"\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")
@@ -635,7 +650,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Select   Esc")
         t.send(b"\033")
         t.expect(b"49 sqrt")
-        t.send(b"\033OQ\033[24~\r\x0c")
+        t.send(b"\033OQ\033[21~\r\x0c")
         t.expect("49 sqrt  →  7".encode())
         t.send(b"2 +\x0f")
         t.expect(b"Select   Esc")

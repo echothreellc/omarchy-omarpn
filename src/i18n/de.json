@@ -462,5 +462,7 @@
   "Saved program": "Gespeichertes Programm",
   "Saved function": "Gespeicherte Funktion",
   "Replace %1? [y/N]": "%1 ersetzen? [y/N]",
-  "Delete %1? [y/N]": "%1 löschen? [y/N]"
+  "Delete %1? [y/N]": "%1 löschen? [y/N]",
+  "This launch": "Dieser Start",
+  "Startup defaults": "Startvorgaben"
 }

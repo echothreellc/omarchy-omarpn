@@ -462,5 +462,7 @@
   "Saved program": "Gemt program",
   "Saved function": "Gemt funktion",
   "Replace %1? [y/N]": "Erstat %1? [y/N]",
-  "Delete %1? [y/N]": "Slet %1? [y/N]"
+  "Delete %1? [y/N]": "Slet %1? [y/N]",
+  "This launch": "Denne kørsel",
+  "Startup defaults": "Standarder ved start"
 }

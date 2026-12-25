@@ -29,7 +29,17 @@ static QMap<QString, QString> unitLabels() {
     return labels;
 }
 
-void Panel::open(const QString &name, const Backend &engine) {
+static QString optionText(const QString &name, int value) {
+    if (name == "notation")
+        return QStringList{QObject::tr("Automatic"), QObject::tr("Fixed"), QObject::tr("Scientific"),
+                           QObject::tr("Engineering")}.at(value);
+    if (name == "separator")
+        return QStringList{QObject::tr("Automatic"), QObject::tr("Comma"), QObject::tr("Point")}.at(value);
+    if (name == "group") return value ? "✓" : "–";
+    return QString::number(value);
+}
+
+void Panel::open(const QString &name, const Backend &engine, const Terminal::Config &config) {
     *this = {};
     id = name;
     if (id == "F3") {
@@ -75,6 +85,36 @@ void Panel::open(const QString &name, const Backend &engine) {
         bool vector = false;
         engine.readArray(observations, vector, true);
         statistics(engine);
+    }
+    if (id == "F12") {
+        title = QObject::tr("Settings");
+        searchable = true;
+        const auto d = engine.display();
+        status = engine.angleUnit() + "   " + d.value("base").toString() + "   " +
+                 d.value("wordSize").toString() + " bit   " + d.value("complexMode").toString();
+        choices = {{"F1", QObject::tr("OmaRPN introduction"), "open"}, {"F3", QObject::tr("Base"), "open"},
+                   {"F4", QObject::tr("Angle"), "open"}, {"F5", QObject::tr("Units"), "open"},
+                   {"F6", QObject::tr("Complex"), "open"}, {"F8", QObject::tr("Statistics"), "open"},
+                   {"F11", QObject::tr("Stack Inspector"), "open"}, {"Alt+M", QObject::tr("Memory"), "open"}};
+        Backend startup;
+        startup.startSession(config.defaults);
+        const auto defaults = QObject::tr("Startup defaults");
+        choices.append({"config", defaults, "info", "precision=" + QString::number(config.precision) +
+                        " word_size=" + QString::number(config.defaults.wordSize)});
+        choices.append({"config", defaults + "  ·  " + QObject::tr("Base") + " / " + QObject::tr("Angle"),
+                        "info", "base=" + startup.display().value("base").toString() +
+                        " angle=" + startup.angleUnit()});
+        const auto options = engine.options();
+        auto option = [&](const QString &key, const QString &label) {
+            const int value = options.value(key).toInt();
+            choices.append({key, label + "  ·  " + optionText(key, value), "option", QString::number(value)});
+        };
+        option("group", QObject::tr("Group thousands"));
+        option("separator", QObject::tr("Decimal separator"));
+        option("notation", QObject::tr("Number format"));
+        option("significant", QObject::tr("Significant digits"));
+        option("places", QObject::tr("Decimal places"));
+        choices.append({"OmaRPN", QObject::tr("App information"), "info", "OmaRPN " OMARPN_VERSION "  ·  MIT"});
     }
     filterChoices();
     updatePreview(engine);
@@ -152,7 +192,7 @@ void Panel::filterChoices() {
     matches.clear();
     QList<Choice> prefixes, parts;
     for (const auto &item : choices) {
-        if (!filter.isEmpty() && item.key == filter) matches.prepend(item);
+        if (!filter.isEmpty() && item.key == filter && id != "F12") matches.prepend(item);
         else if (filter.isEmpty() || !item.key.compare(filter, Qt::CaseInsensitive))
             matches.append(item);
         else if (item.key.startsWith(filter, Qt::CaseInsensitive))
@@ -170,7 +210,14 @@ void Panel::filterChoices() {
 void Panel::navigate(const Event &event, int height, const Backend &engine) {
     const auto key = event.key;
     const int last = qMax(0, int(matches.size()) - 1);
-    if (key == Key::Tab && id == "F8") {
+    if (id == "F12" && (key == Key::Left || key == Key::Right) && !matches.isEmpty() &&
+        current().action == "option") {
+        const auto name = current().key;
+        const int limit = name == "significant" ? 20 : name == "places" ? 15 :
+                          name == "notation" ? 3 : name == "separator" ? 2 : 1;
+        const int value = current().payload.toInt() + (key == Key::Right ? 1 : -1);
+        matches[selected].payload = QString::number(qBound(name == "significant" ? 1 : 0, value, limit));
+    } else if (key == Key::Tab && id == "F8") {
         tab = !tab;
         filter.clear();
         statistics(engine);
@@ -210,7 +257,8 @@ void Panel::navigate(const Event &event, int height, const Backend &engine) {
 }
 
 void Panel::apply(Backend &target, const Choice &item) {
-    target.press(item.action, item.payload);
+    if (item.action == "option") target.configure(item.key, item.payload.toInt());
+    else target.press(item.action, item.payload);
 }
 
 void Panel::updatePreview(const Backend &engine) {
@@ -218,6 +266,10 @@ void Panel::updatePreview(const Backend &engine) {
     preview.clear();
     if (matches.isEmpty()) return;
     const auto &item = current();
+    if (item.action == "open" || item.action == "info") {
+        preview = item.action == "info" ? item.payload : item.label;
+        return;
+    }
     if (id == "F8" && tab) {
         preview = QString("[%1,%2]  ").arg(selected + 1).arg(column + 1) + observations[selected][column];
         return;
@@ -238,7 +290,10 @@ void Panel::updatePreview(const Backend &engine) {
     apply(copy, item);
     invalid = !copy.error().isEmpty();
     if (invalid) preview = copy.error();
-    else if (id == "Alt+M") {
+    else if (item.action == "option") {
+        preview = QObject::tr("This launch") + "  ← " + optionText(item.key, item.payload.toInt()) + " →";
+        if (copy.hasX()) preview += "   X  " + copy.rows().last();
+    } else if (id == "Alt+M") {
         if (tab == 0) {
             View mode;
             mode.base = copy.display().value("base").toString();
@@ -275,6 +330,14 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     }
     if (p.matches.isEmpty() || p.invalid) return;
     auto item = p.current();
+    if (item.action == "info") return;
+    if (item.action == "open") {
+        p = {};
+        if (item.key == "F1") view.menu.open(Page::Shortcuts, false);
+        else if (item.key == "F11") view.inspector.emplace();
+        else p.open(item.key, engine, config);
+        return;
+    }
     if (item.action == "components") {
         QString real, imaginary;
         if (!screen.ask(QObject::tr("Real part"), real) ||
@@ -285,7 +348,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     if (item.action.isEmpty()) return;
     if (!item.confirmation.isEmpty() && !screen.confirm(item.confirmation)) return;
     Panel::apply(engine, item);
-    if (!engine.error().isEmpty()) {
+    if (item.action != "option" && !engine.error().isEmpty()) {
         p.preview = engine.error();
         p.invalid = p.current().action != "components";
         return;
