@@ -1,0 +1,23 @@
+function __omarpn_complete_@client@
+    set -l before (commandline -opc)
+    set -l raw (commandline -ct)
+    set -l all (commandline -op)
+    set -l next (math (count $before) + 1)
+    if test -n "$(commandline -t)"
+        set next (math $next + 1)
+    end
+    set -e before[1]
+    set -l prefix (string unescape -- "$raw")
+    printf '%s\0' $before "$prefix" '' $all[$next..] | command @client@ --complete-v1 (count $before) 2>/dev/null |
+    while read -l -d \t kind word description
+        switch $kind
+            case script-path
+                __fish_complete_path "$raw" | string match -r '^.*(\.rpn|/)\t.*$'
+            case path
+                __fish_complete_path "$raw"
+            case option session command topic unit
+                printf '%s\t%s\n' "$word" "$description"
+        end
+    end
+end
+complete -c @client@ -f -k -a '(__omarpn_complete_@client@)'

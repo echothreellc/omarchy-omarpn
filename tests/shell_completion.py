@@ -4,6 +4,7 @@ from pathlib import Path
 import pty
 import select
 import shutil
+import subprocess
 import sys
 import tempfile
 import termios
@@ -34,13 +35,22 @@ env = dict(os.environ, HOME=str(home), PATH=str(home) + ":" + os.environ["PATH"]
            TERM="xterm", PS1="READY> ", INPUTRC="/dev/null", HISTFILE="/dev/null")
 setup = ""
 args = [shell, "--noprofile", "--norc", "-i"]
+if shell == "fish":
+    result = subprocess.run([shell, "-N", "-c",
+        'source ./omarpn-cli.completion; complete -C "omarpn-cli 49 sq"'],
+        cwd=home, env=env, check=True, capture_output=True, text=True)
+    assert "sqrt\t" in result.stdout and "square\t" in result.stdout, result
+    args = [shell, "-N", "-i", "-C", "function fish_prompt; printf 'READY> '; end; set -g fish_greeting ''"]
 if shell == "zsh":
     args = [shell, "-f", "-i"]
     setup = "fpath=(\"$PWD\" $fpath); autoload -Uz compinit; compinit -D -u; setopt completeinword; bindkey -e\n"
 for binary in clients:
     client = Path(binary).name
-    if shell == "bash":
+    if shell in ("bash", "fish"):
         setup += f"source ./{client}.completion\n"
+    if shell == "fish":
+        setup += f"function {client}; printf '{{%s}}' $argv; echo; end\n"
+        continue
     setup += f"{client}() {{ printf '{{%s}}' \"$@\"; echo; }}\n"
 
 pid, fd = pty.fork()
@@ -56,7 +66,10 @@ def until(token):
     while token not in output:
         if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
             raise AssertionError((token, output[-800:]))
-        output += os.read(fd, 65536)
+        chunk = os.read(fd, 65536)
+        output += chunk
+        if b"\033[0c" in chunk:
+            os.write(fd, b"\033[?1;2c")
     return output
 
 
@@ -76,7 +89,8 @@ try:
         check(client + " --no-col\t", "{--no-color}")
         check(client + " --session eng\t", "{--session}{engineering}")
     check("omarpn-cli 49 sqr\t", "{49}{sqrt}")
-    check("omarpn-cli --no-cor\033[D\t\005", "{--no-color}")
+    if shell != "fish":  # Fish completes at the end of the token.
+        check("omarpn-cli --no-cor\033[D\t\005", "{--no-color}")
     check("omarpn-cli '49 sqr\t", "{49 sqrt}")
     check("omarpn-cli -f ~/two\t", "{-f}{" + str(home / "two words.rpn") + "}")
     check("omarpn-cli -f two\t", "{-f}{two words.rpn}")
