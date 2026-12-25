@@ -1,5 +1,7 @@
 # Playable RPN examples
 
+See [Game ideas](../proposals/GAMES.md) for proposed games.
+
 From the repository root, run `bin/build` once. Choose a game in a terminal.
 
 ```sh
