@@ -91,12 +91,14 @@ QByteArray Backend::save() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    const quint32 header = !state.observations.isEmpty() ? 0x52504e36
+    const quint32 header = !state.lastX.text.isEmpty() ? 0x52504e37
+        : !state.observations.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
     out << header << state.stack << state.input << state.registers << state.degrees
         << quint8(state.wordSize) << quint8(state.base);
     if (header >= 0x52504e35) out << state.variables;
     if (header >= 0x52504e36) out << state.observations;
+    if (header >= 0x52504e37) out << state.lastX;
     return data;
 }
 
@@ -106,7 +108,7 @@ void Backend::restore(const QByteArray &data) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
-    if (header >= 0x52504e31 && header <= 0x52504e36) {
+    if (header >= 0x52504e31 && header <= 0x52504e37) {
         if (header >= 0x52504e33) {
             quint8 bits = 0;
             in >> s.stack >> s.input >> s.registers >> s.degrees >> bits;
@@ -126,6 +128,7 @@ void Backend::restore(const QByteArray &data) {
             s.base = base;
             if (header >= 0x52504e35) in >> s.variables;
             if (header >= 0x52504e36) in >> s.observations;
+            if (header >= 0x52504e37) in >> s.lastX;
         }
     } else if (header <= 100) {
         // The first release stored QList<double> and no format marker.
@@ -170,6 +173,7 @@ void Backend::restore(const QByteArray &data) {
     for (auto *list : {&s.stack, &s.registers})
         for (auto &value : *list)
             if (!validate(value)) return;
+    if (header >= 0x52504e37 && !validate(s.lastX)) return;
     for (auto &value : s.observations)
         if (!value.real || !value.unit.isEmpty() || !validate(value)) return;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
@@ -210,7 +214,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         message = apply(key, payload);
         if (!message.isEmpty()) {
             state = before;
-        } else if (state.input != before.input || state.stack != before.stack ||
+        } else if (state.input != before.input || state.stack != before.stack || !(state.lastX == before.lastX) ||
                    state.variables != before.variables || state.registers != before.registers ||
                    state.observations != before.observations || state.degrees != before.degrees ||
                    state.base != before.base || state.wordSize != before.wordSize) {
@@ -401,6 +405,12 @@ QString Backend::apply(const QString &action, const QString &payload) {
         state.wordSize = bits;
         return {};
     }
+    if (key == "lastx") {
+        if (state.lastX.text.isEmpty()) return tr("No previous X value");
+        if (s.size() >= 100) return full;
+        s.append(state.lastX);
+        return {};
+    }
     if (key == "rcws") {
         if (s.size() >= 100) return full;
         s.append(Value(QString::number(state.wordSize), true));
@@ -474,6 +484,8 @@ QString Backend::apply(const QString &action, const QString &payload) {
         return {};
     }
     if (s.isEmpty()) return tr("Need X value");
+    // Capture the original operand before conversions. press() rolls back failed operations.
+    if (key != "swap") state.lastX = s.last();
     if (key == "toq" || key == "toqpi" || key == "eval") {
         auto &x = s.last();
         if (!x.real) return tr("Invalid number");

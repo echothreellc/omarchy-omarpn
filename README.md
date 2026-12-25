@@ -156,7 +156,14 @@ Both consume the depth before counting from x (level 1). For example,
 `10 20 30 3 pick` leaves `10 20 30 10` on the stack. `1 pick` duplicates x
 like `enter`, and `2 pick` copies y like `over`.
 
-The interactive CLI saves the stack, six registers, named variables, angle unit, number base,
+Use `lastx` to push a copy of x from just before the last successful
+calculation or conversion. For example, `10 4 / lastx` leaves `2.5 4`,
+so `*` returns 10. Repeated recalls, stack operations (including `clear`),
+memory commands, mode changes and failed calculations leave LAST X intact.
+Undo and redo restore it along with the stack. Before the first calculation,
+`lastx` reports that no previous X value is available.
+
+The interactive CLI saves the stack, LAST X, six registers, named variables, angle unit, number base,
 and word size after each change. It keeps the last 100 command lines, skipping
 consecutive duplicates. Type `history` for a numbered list or `history 10` for
 the last ten commands. Numbers keep increasing during a session. After command

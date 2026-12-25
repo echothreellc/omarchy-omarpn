@@ -176,5 +176,7 @@
   "Show modes, precision, stack depth and observation count.": "Afficher les modes, la précision, la profondeur de la pile et le nombre d’observations.",
   "Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.": "Afficher les N dernières commandes. Utiliser !! pour répéter la dernière ou !42 pour exécuter l’entrée 42.",
   "Delete a named variable.": "Supprimer une variable nommée.",
-  "Show named variables.": "Afficher les variables nommées."
+  "Show named variables.": "Afficher les variables nommées.",
+  "No previous X value": "Aucune valeur précédente de X",
+  "Recall x from before the last calculation.": "Rappeler la valeur de x avant le dernier calcul."
 }

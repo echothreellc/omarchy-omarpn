@@ -15,7 +15,9 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" "5 'radius' sto 'radius' rcl square pi *") == 78.53981634 ]]
 [[ $("$cli" 5 radius sto vars) == 'radius = 5' ]]
 [[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
-for name in stack regs status pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+[[ $("$cli" '10 4 / lastx *') == 10 ]]
+[[ $("$cli" help lastx) == *'10 4 / lastx → 2.5 4'* ]]
+for name in stack regs status lastx pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done

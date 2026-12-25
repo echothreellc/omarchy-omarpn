@@ -5,7 +5,7 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 ## Next up
 
-- [ ] Add LAST X to recall the value of x before the last successful calculation.
+- [x] Add LAST X (`lastx` in the CLI) to recall the value of x before the last successful calculation.
 - [ ] Let users tap a stack level to duplicate its value and long-press to copy, move, or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
 - [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
 - [ ] Compare randomized calculations with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.

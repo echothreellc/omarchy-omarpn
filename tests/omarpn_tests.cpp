@@ -975,6 +975,70 @@ private slots:
         QCOMPARE(b.memory(true).last(), QString("1/3"));
     }
 
+    void lastXRecallsOriginalOperand() {
+        Backend b;
+        b.press("1");
+        const auto initial = b.save();
+        b.press("lastx");
+        QCOMPARE(b.error(), QString("No previous X value"));
+        QCOMPARE(b.save(), initial);
+        b.press("0");
+        b.press("space");
+        b.press("4");
+        b.press("/");
+        const auto quotient = b.save();
+        b.press("square");
+        const auto squared = b.save();
+        b.press("undo");
+        QCOMPARE(b.save(), quotient);
+        b.press("redo");
+        QCOMPARE(b.save(), squared);
+        b.press("lastx");
+        QCOMPARE(b.rows(), QStringList({"6.25", "2.5"}));
+
+        Backend restored;
+        restored.restore(quotient);
+        restored.press("0");
+        const auto before = restored.save();
+        restored.press("/");
+        QVERIFY(!restored.error().isEmpty());
+        QCOMPARE(restored.save(), before);
+        restored.press("undo");
+        restored.press("lastx");
+        QCOMPARE(restored.rows(), QStringList({"2.5", "4"}));
+        for (auto key : {"swap", "stoA", "rad", "clear", "lastx", "lastx"}) restored.press(key);
+        QCOMPARE(restored.rows(), QStringList({"4", "4"}));
+        restored.restore(initial);
+        restored.press("lastx");
+        QVERIFY(!restored.error().isEmpty());
+    }
+
+    void lastXPreservesValueTypes() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("eval");
+        Backend restored;
+        restored.restore(b.save());
+        restored.press("lastx");
+        QCOMPARE(restored.press("copy").copyText, QString("1/3_m"));
+        b.press("paste", "#FFh");
+        b.press("b2r");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("#255d"));
+        b.press("clear");
+        b.press("pi");
+        const auto pi = b.press("copy").copyText;
+        b.press("square");
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        const auto full = b.save();
+        b.press("lastx");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.save(), full);
+        b.press("drop");
+        b.press("lastx");
+        QCOMPARE(b.press("copy").copyText, pi);
+    }
+
     void pickCopiesStoredValue() {
         Backend b;
         b.press("paste", "1/3_m");

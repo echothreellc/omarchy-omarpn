@@ -176,5 +176,7 @@
   "Show modes, precision, stack depth and observation count.": "Show modes, precision, stack depth and observation count.",
   "Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.": "Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.",
   "Delete a named variable.": "Delete a named variable.",
-  "Show named variables.": "Show named variables."
+  "Show named variables.": "Show named variables.",
+  "No previous X value": "No previous X value",
+  "Recall x from before the last calculation.": "Recall x from before the last calculation."
 }

@@ -70,6 +70,7 @@ private:
     QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows = {}) const;
     struct State {
         QList<Value> stack;
+        Value lastX;
         QString input;
         QList<Value> registers = QList<Value>(6, Value("0"));
         QMap<QString, Value> variables;
