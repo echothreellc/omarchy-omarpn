@@ -163,6 +163,32 @@ Use a versioned schema and little-endian float32 encoding. Treat the database as
 
 The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/omarpn/` (default `~/.cache/omarpn/`) with a private directory and owner-only files. Neither models nor the evaluator choose paths or issue SQL. Use bound parameters. Build outside write transactions, then atomically update changed rows and prune removed rows within the namespace. Keep lock waits short for concurrent terminals. On unavailable SQLite support, contention, corruption or unwritable storage, report the fallback and continue in memory. Keep the SQLite dependency optional and confined to terminal builds. Do not touch this file in memory mode.
 
+### Evaluate sqlite-vec during R3
+
+Prior successful use in another project makes [sqlite-vec](https://alexgarcia.xyz/sqlite-vec/c.html) a candidate for SQL-based nearest-neighbor queries. Prototype a `vec0` table with cosine distance. Compare it with the memory-only scan and SQLite-backed C++ scan using identical vectors, profile filters and questions. Verify top-four agreement including ties. Measure cold startup, warm query latency, rebuild time, memory and database size at realistic and larger catalog sizes. Time embedding generation separately.
+
+Check native CLI and TUI packaging on Arch with the [community AUR package](https://aur.archlinux.org/packages/sqlite-vec) and upstream C integration. The [official Python bindings](https://archlinux.org/packages/extra/x86_64/python-sqlite-vec/) should stay outside the calculator's dependencies. Use only trusted packaged code. Verify fallback to C++ when the extension is missing or incompatible. Record benchmark results and maintenance costs before deciding whether to offer this optional backend.
+
+#### Arch packaging options
+
+If the benchmark justifies SQL vector search, prefer an optional runtime extension for the first release. Keep the existing package layout. In [the Arch package template](../../packaging/PKGBUILD.in), preserve existing optional dependencies and consider appending:
+
+```bash
+optdepends+=('sqlite-vec: optional vector search for terminal story problems (AUR)')
+```
+
+The AUR entry is community maintained. Listing it in `optdepends` lets users discover the feature. Standard repository installation will not fetch it. Document manual AUR installation or use of an AUR helper. OmaRPN must never download, build or install extensions itself.
+
+| Alternative | Packaging impact |
+| --- | --- |
+| Optional runtime extension | Avoids shipping extra code. Verify the installed library path and compatible versions on Arch. |
+| Bundle pinned upstream C source | Removes the separate AUR installation step. Maintainers take on source verification, licensing, updates and rebuilds. |
+| Require an external extension for vector-enabled builds | Simplifies backend selection but adds an AUR prerequisite to those builds. Avoid this for standard packages. |
+
+Treat SQLite itself separately. Declare `sqlite` optional only if the binaries can start without its library. Direct linking requires a runtime dependency. Verify the packaged binaries in a clean Arch environment. Keep Python bindings and external database services out of the runtime requirements.
+
+Only probe the trusted system extension path when the user enables persistent vector retrieval. Limit loading to the cache connection and disable further extension loading immediately. Never accept a path from model output, a cache row or the working directory. Test a missing or incompatible extension with SQLite-backed C++ ranking, then test memory-only operation without the SQLite backend. Confirm normal calculator startup performs no extension discovery.
+
 ### Query and prompt assembly
 
 1. Embed the question with the same model and matching query format. Discard its vector after ranking. For “How much water fits in a round tank 6 feet across and 8 feet tall?”, look for cylinder capacity, diameter to radius, volume conversion and gallon ambiguity. Ask about the shape and gallon convention if unclear.
