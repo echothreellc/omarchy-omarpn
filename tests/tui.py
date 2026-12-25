@@ -64,6 +64,7 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     os.environ.update(HOME=root, XDG_STATE_HOME=root, XDG_CONFIG_HOME=root, LC_ALL="C.UTF-8")
     os.environ.pop("NO_COLOR", None)
+    os.environ.pop("WAYLAND_DISPLAY", None)
     state = Path(root, "omarpn-cli")
     pipe = subprocess.run([binary], capture_output=True, input=b"1 2 +\n")
     assert pipe.returncode and not pipe.stdout and b"omarpn-cli" in pipe.stderr
@@ -631,6 +632,30 @@ else:
         t.expect(b"Stack full")
         t.send(b"\033\x04")
     assert (state / "sessions/indexed/history").read_bytes().splitlines()[:3] == [b"1/3_m 9", b"undo", b"clear"]
+
+    # Always isolate the user's clipboard, including on a live Wayland desktop.
+    clipboard = Path(root, "copied")
+    writer = Path(root, "wl-copy")
+    writer.write_text('#!/bin/sh\ncat > "$HOME/copied"\n')
+    writer.chmod(0o700)
+    for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
+        os.environ.pop(name, None)
+    os.environ.update(WAYLAND_DISPLAY="test", PATH=root + os.pathsep + os.environ["PATH"])
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"1 3 / 2\r" + f9 + b"\033OAy")
+        t.expect(b"Copied")
+        assert clipboard.read_bytes() == b"0." + b"3" * 64
+        t.send(b"\033\x04")
+    writer.write_text("#!/bin/sh\nexit 1\n")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"1/3_m\r" + f9 + b"y\x0c")
+        t.expect(b"OmaRPN")
+        t.expect(b"1/3_m")
+        assert b"Copied" not in t.expect(b"Clipboard unavailable")
+        t.send(b"\033\033\x04")
+    os.environ.pop("WAYLAND_DISPLAY")
 
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)

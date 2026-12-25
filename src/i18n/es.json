@@ -430,5 +430,7 @@
   "Space  Inspect": "Espacio  Inspeccionar",
   "Space  Stack": "Espacio  Pila",
   "Delete": "Eliminar",
-  "Delete level %1? [y/N]": "¿Eliminar nivel %1? [y/N]"
+  "Delete level %1? [y/N]": "¿Eliminar nivel %1? [y/N]",
+  "Copied": "Copiado",
+  "Clipboard unavailable": "Portapapeles no disponible"
 }

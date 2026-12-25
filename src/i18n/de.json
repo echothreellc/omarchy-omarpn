@@ -430,5 +430,7 @@
   "Space  Inspect": "Leertaste  Prüfen",
   "Space  Stack": "Leertaste  Stapel",
   "Delete": "Löschen",
-  "Delete level %1? [y/N]": "Ebene %1 löschen? [y/N]"
+  "Delete level %1? [y/N]": "Ebene %1 löschen? [y/N]",
+  "Copied": "Kopiert",
+  "Clipboard unavailable": "Zwischenablage nicht verfügbar"
 }

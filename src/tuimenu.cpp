@@ -59,6 +59,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     const auto inspector = QObject::tr("Stack Inspector");
     common.append({Action::None, "Enter", "pick", inspector});
     common.append({Action::None, "R", "roll", inspector});
+    common.append({Action::None, "Y", QObject::tr("Copy value"), inspector});
     common.append({Action::None, "D", QObject::tr("Delete"), inspector});
     const Binding cancel{Action::None, "Ctrl+G", QObject::tr("Cancel"), QObject::tr("Program")};
     return common + (report ? navigation + input : input + navigation) + QList<Binding>{cancel};

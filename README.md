@@ -56,6 +56,10 @@ moves it to X (roll), and **D** deletes it after confirmation. A successful
 change returns to the draft and takes one calculator undo step. At 100
 levels, roll and delete remain available.
 
+Press **Y** in the inspector to copy the stored literal with `wl-copy`
+on local Wayland. Over SSH or if the clipboard is unavailable, Y opens
+a plain, scrollable value for native terminal selection. Esc goes back.
+
 The boxed editor grows to five rows as you type. At 80 × 24, recent
 results appear below the stack. At 96 × 20 or larger, registers A–F
 appear alongside it. When space gets tight, the stack takes priority.

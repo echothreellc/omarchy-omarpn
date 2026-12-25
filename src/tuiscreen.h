@@ -3,6 +3,7 @@
 #include "backend.h"
 #include "tuimenu.h"
 #include "tuieditor.h"
+#include <QElapsedTimer>
 #include <optional>
 
 struct screen;
@@ -18,6 +19,7 @@ struct Inspector {
     int level = 1;
     int bottom = 1;
     QString error;
+    QString plain;
     bool expanded = false;
     int scroll = 0;
 };
@@ -51,6 +53,7 @@ public:
     Event next(int timeout = 75);
     bool program(const Backend::ProgramDisplay &lcd, const QString &prompt,
                  const Draft *answer, bool overwrite);
+    bool copyText(const QString &text);
     bool small() const;
     bool draw(View &view, const Draft &draft, const Backend &engine);
     int pageSize(Page page) const;
@@ -61,6 +64,8 @@ public:
     bool confirm(const QString &message);
 
 private:
+    QString clipboard;
+    QElapsedTimer copied;
     screen *terminal = nullptr;
     bool highlightInput = false;
     bool pasteSupported = false;

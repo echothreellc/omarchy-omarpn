@@ -1,6 +1,7 @@
 #include "tuiscreen.h"
 #include "terminalinput.h"
 #include <QObject>
+#include <QStandardPaths>
 #include <QProcess>
 #include <csignal>
 #include <cwchar>
@@ -90,8 +91,34 @@ bool Screen::open(bool color, bool highlight) {
     define_key("\033[13;2u", KEY_MAX + 6);
     define_key("\033[27;2;13~", KEY_MAX + 6);
     pasteSupported = define_key("\033[200~", pasteBegin) == OK && define_key("\033[201~", pasteEnd) == OK;
+    if (!qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") &&
+        qEnvironmentVariableIsEmpty("SSH_CONNECTION") && qEnvironmentVariableIsEmpty("SSH_CLIENT") &&
+        qEnvironmentVariableIsEmpty("SSH_TTY"))
+        clipboard = QStandardPaths::findExecutable("wl-copy");
     pasteMode(true);
     return resize();
+}
+
+bool Screen::copyText(const QString &text) {
+    copied.invalidate();
+    if (clipboard.isEmpty() || text.isEmpty()) return false;
+    QProcess writer;
+    writer.setStandardOutputFile(QProcess::nullDevice());
+    writer.setStandardErrorFile(QProcess::nullDevice());
+    writer.start(clipboard, {"--type", "text/plain;charset=utf-8"});
+    if (!writer.waitForStarted(1000)) return false;
+    const auto bytes = text.toUtf8();
+    const auto sent = writer.write(bytes);
+    writer.closeWriteChannel();
+    if (!writer.waitForFinished(1500)) {
+        writer.kill();
+        writer.waitForFinished();
+        return false;
+    }
+    if (sent != bytes.size() || writer.bytesToWrite() || writer.exitStatus() != QProcess::NormalExit ||
+        writer.exitCode() != 0) return false;
+    copied.start();
+    return true;
 }
 
 Screen::~Screen() {
@@ -113,6 +140,10 @@ bool Screen::resize() {
 
 Event Screen::next(int timeout) {
     if (stopping) return {Key::Close};
+    if (copied.isValid() && copied.elapsed() >= 1200) {
+        copied.invalidate();
+        return {Key::Redraw};
+    }
     if (suspending) {
         suspending = 0;
         pasteMode(false);
@@ -343,8 +374,9 @@ void workspace(const View &view, int last) {
 void report(const QStringList &lines, int &scroll, int height, const QString &title) {
     // Wrap the original strings afresh on resize. Never feed display text back to the engine.
     const int top = LINES - 3 - height;
-    frame(top, 0, LINES - 2, COLS, title);
-    const int width = COLS - 4;
+    const int margin = title.isEmpty() ? 0 : 2;
+    if (margin) frame(top, 0, LINES - 2, COLS, title);
+    const int width = COLS - 2 * margin;
     std::vector<std::wstring> rows;
     for (const auto &line : lines) {
         const auto text = printable(line);
@@ -360,7 +392,7 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
     }
     scroll = qBound(0, scroll, qMax(0, int(rows.size()) - height));
     for (int row = 0; row < height && row + scroll < int(rows.size()); ++row) {
-        put(top + 1 + row, 2, rows[row + scroll], width);
+        put(top + 1 + row, margin, rows[row + scroll], width);
     }
 }
 }
@@ -612,6 +644,11 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (view.inspector) {
         curs_set(0);
         auto &selection = *view.inspector;
+        if (!selection.plain.isEmpty()) {
+            report({selection.plain}, selection.scroll, pageSize(Page::None), {});
+            drawHints({QObject::tr("Esc  Back"), QObject::tr("Clipboard unavailable")});
+            return refresh() != ERR;
+        }
         if (selection.expanded) {
             const auto fields = engine.inspectLevel(selection.level);
             QStringList lines{valueType(fields, view)};
@@ -624,9 +661,10 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         } else stackPanel(view, pageSize(Page::None));
         if (!selection.error.isEmpty())
             put(LINES - 1, 1, printable(selection.error), width, COLOR_PAIR(4));
+        else if (copied.isValid()) drawHints({QObject::tr("Copied")});
         else if (view.stack.isEmpty()) drawHints({QObject::tr("Esc  Back")});
         else drawHints({QObject::tr("Esc  Back"), selection.expanded ? QObject::tr("Space  Stack") : QObject::tr("Space  Inspect"),
-                        "Enter  pick", "R  roll", "D  " + QObject::tr("Delete")});
+                        "Y  " + QObject::tr("Copy"), "Enter  pick", "R  roll", "D  " + QObject::tr("Delete")});
         return refresh() != ERR;
     }
     if (!view.report.isEmpty()) {

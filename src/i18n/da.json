@@ -430,5 +430,7 @@
   "Space  Inspect": "Mellemrum  Undersøg",
   "Space  Stack": "Mellemrum  Stak",
   "Delete": "Slet",
-  "Delete level %1? [y/N]": "Slet niveau %1? [y/N]"
+  "Delete level %1? [y/N]": "Slet niveau %1? [y/N]",
+  "Copied": "Kopieret",
+  "Clipboard unavailable": "Udklipsholder ikke tilgængelig"
 }

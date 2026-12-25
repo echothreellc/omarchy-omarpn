@@ -251,21 +251,46 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     auto key = event.key;
     QString line;
     const bool editing = !draft.text.empty();
+    auto scroll = [&](int &offset) {
+        if (key == Key::Up || key == Key::PageUp)
+            offset = qMax(0, offset - (key == Key::Up ? 1 : pageSize));
+        else if (key == Key::Down || key == Key::PageDown)
+            offset += key == Key::Down ? 1 : pageSize;
+    };
     if (view.inspector) {
         auto &selection = *view.inspector;
         const int depth = view.stack.size();
         if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Inspect) {
+            if (!selection.plain.isEmpty()) {
+                selection.plain.clear();
+                selection.scroll = 0;
+                return true;
+            }
             view.inspector.reset();
             return true;
         }
         if (!depth) return true;
+        if ((!selection.plain.isEmpty() || selection.expanded) &&
+            (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown)) {
+            scroll(selection.scroll);
+            return true;
+        }
+        if (!selection.plain.isEmpty()) return true;
+        selection.error.clear();
         if (key == Key::Text && event.character == L' ') {
             selection.expanded = !selection.expanded;
             selection.scroll = 0;
             return true;
         }
-        selection.error.clear();
         const auto ch = key == Key::Text ? std::towlower(event.character) : 0;
+        if (ch == L'y') {
+            const auto text = engine.inspectLevel(selection.level).value("literal").toString();
+            if (!screen.copyText(text)) {
+                selection.plain = text;
+                selection.scroll = 0;
+            }
+            return true;
+        }
         if (key == Key::Enter || ch == L'r' || ch == L'd') {
             if (ch == L'd' && !screen.confirm(QObject::tr("Delete level %1? [y/N]").arg(selection.level)))
                 return true;
@@ -285,13 +310,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             view.message = messages.simplified();
             return true;
         }
-        if (selection.expanded) {
-            if (key == Key::Up || key == Key::PageUp)
-                selection.scroll = qMax(0, selection.scroll - (key == Key::Up ? 1 : pageSize));
-            if (key == Key::Down || key == Key::PageDown)
-                selection.scroll += key == Key::Down ? 1 : pageSize;
-            return true;
-        }
+        if (selection.expanded) return true;
         if (key == Key::Home) selection.level = depth;
         if (key == Key::End) selection.level = 1;
         if (key == Key::Up || key == Key::PageUp)
@@ -349,10 +368,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         if (key == Key::Escape || key == Key::Cancel || key == Key::Enter) {
             view.report.clear();
             view.scroll = 0;
-        } else if (key == Key::Up || key == Key::PageUp)
-            view.scroll = qMax(0, view.scroll - (key == Key::Up ? 1 : pageSize));
-        else if (key == Key::Down || key == Key::PageDown)
-            view.scroll += key == Key::Down ? 1 : pageSize;
+        } else scroll(view.scroll);
         return true;
     }
     if (key == Key::Inspect) { view.inspector.emplace(); return true; }

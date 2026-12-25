@@ -108,7 +108,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 3A. F9 stack browser
   - [x] 3B. Precision inspector
   - [x] 3C. Indexed stack operations
-  - [ ] 3D. Full-value clipboard and fallback
+  - [x] 3D. Full-value clipboard and fallback
   - [ ] 3E. Highlight-to-copy and native selection
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
