@@ -558,7 +558,32 @@ exact rational fractions. In the shell, quote the whole expression to protect
 The names `if`, `then`, `else` and `end` are reserved. Conditional blocks
 can nest inside each other and local blocks. Close each block before
 leaving the surrounding scope. The calculator rejects mismatched keywords
-when storing the definition. An error in a selected branch rolls back the call.
+when storing the definition. An unhandled error rolls back the call.
+
+#### Handling errors
+
+Use `iferr … then … [else …] end` to recover from a failed command.
+The commands after `iferr` run first. On error, execution jumps to `then`.
+On success, it jumps to the optional `else` branch or continues after `end`.
+Unlike `if`, `iferr` does not consume a test value.
+
+```text
+omarpn> << iferr inv then drop 0 end >> safeInv sto
+omarpn> 0 safeInv
+X 1  0
+omarpn> 4 safeInv
+Y 2  0
+X 1  0.25
+```
+
+When `inv` fails, its argument is still on the stack. The handler drops
+that argument and pushes 0. Earlier successful commands keep their effects.
+A call to another program counts as one command, so an unhandled error in
+that program restores the state from just before the call.
+
+An outer `iferr` can catch errors in either branch. Instruction and recursion
+limits always stop the whole call. The lowercase name `iferr` is reserved.
+Use `help iferr` for a quick example.
 
 #### Loops
 

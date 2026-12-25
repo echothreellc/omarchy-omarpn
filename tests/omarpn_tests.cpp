@@ -929,6 +929,43 @@ private slots:
         QCOMPARE(copy.rows(), QStringList({"4", "5", "2", "3"}));
     }
 
+    void programErrorHandlers() {
+        Backend b;
+        b.press("program", "recover << iferr 7 stoA 4 0 / 99 then drop + else 100 end >>");
+        b.press("program", "nested << iferr iferr 0 inv then inv end then drop 8 end >>");
+        b.press("program", "unwind << 1 2 for i iferr 3 4 for j if 1 then 0 inv end next then drop i end next >>");
+        b.press("program", "pass << iferr if 1 then 5 end then 0 inv end >>");
+        b.press("program", "skip << if 0 then iferr 0 inv then 1 else 2 end else 3 end >>");
+        b.press("program", "bad << 99 0 / >>");
+        b.press("program", "caller << iferr bad then 9 end >>");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "recover");
+        QCOMPARE(copy.rows(), QStringList{"11"});
+        QCOMPARE(copy.memory().first(), "7");
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        for (auto name : {"nested", "unwind", "pass", "skip", "caller"}) {
+            copy.press("call", name);
+            QVERIFY2(copy.error().isEmpty(), name);
+        }
+        QCOMPARE(copy.rows(), QStringList({"8", "1", "2", "5", "3", "9"}));
+        for (auto body : {"iferr end", "iferr else end", "iferr then then end", "iferr then"}) {
+            copy.press("program", QString("invalid << ") + body + " >>");
+            QCOMPARE(copy.error(), "Invalid program");
+        }
+        for (auto body : {"iferr 0 inv then inv end", "iferr 1 then 0 else 0 inv end",
+                          "iferr while 1 repeat end then 1 end", "iferr runaway then 1 end"}) {
+            copy.press("program", QString("runaway << ") + body + " >>");
+            QVERIFY(copy.error().isEmpty());
+            const auto saved = copy.saveWithHistory();
+            copy.press("call", "runaway");
+            QVERIFY(!copy.error().isEmpty());
+            QCOMPARE(copy.saveWithHistory(), saved);
+        }
+    }
+
     void postTestLoops() {
         Backend b;
         b.press("program", "nested << do do 1 + until enter 2 mod end 1 + until enter 6 >= end >>");

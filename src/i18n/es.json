@@ -193,6 +193,7 @@
   "Program limit exceeded": "Se superó el límite del programa",
   "Not enough arguments": "Faltan argumentos",
   "Cannot purge a local variable": "No se puede eliminar una variable local",
+  "Run then on error or the optional else on success. The failed command leaves its arguments on the stack.": "Ejecuta then en caso de error o el bloque opcional else si todo sale bien. El comando fallido deja sus argumentos en la pila.",
   "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then retira x. Un valor distinto de cero ejecuta la primera rama y cero ejecuta la rama else opcional.",
   "Loop increment cannot be zero": "El incremento del bucle no puede ser cero",
   "step takes a nonzero increment from the stack each time. A negative increment counts down.": "step toma de la pila un incremento distinto de cero en cada iteración. Un incremento negativo cuenta hacia atrás.",

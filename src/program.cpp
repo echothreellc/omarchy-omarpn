@@ -3,7 +3,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
-const QStringList Backend::controlWords{"if", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
+const QStringList Backend::controlWords{"if", "iferr", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
@@ -101,7 +101,7 @@ bool Backend::validProgram(const QString &source) {
         } else if (word == "repeat") {
             if (blocks.isEmpty() || blocks.last() != Block::WhileTest) return false;
             blocks.last() = Block::WhileBody;
-        } else if (word == "if") {
+        } else if (word == "if" || word == "iferr") {
             blocks.append(Block::Test);
         } else if (word == "then") {
             if (blocks.isEmpty() || blocks.last() != Block::Test) return false;
@@ -124,7 +124,12 @@ bool Backend::validProgram(const QString &source) {
 
 QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     if (source.isEmpty()) return tr("Unknown variable");
-    if (depth >= 32) return tr("Program limit exceeded");
+    // Resource limits must propagate through every enclosing iferr.
+    auto limitExceeded = [&] {
+        remaining = -1;
+        return tr("Program limit exceeded");
+    };
+    if (depth >= 32) return limitExceeded();
     // Each invocation owns its local scopes. Called programs get their own list.
     QList<QMap<QString, Value>> scopes;
     const auto tokens = source.mid(3, source.size() - 6).split(' ');
@@ -135,16 +140,32 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         Value hidden;
     };
     QList<Counter> counters;
-    // Each active end matches the index of its opening if, while or do.
+    // Find handler destinations once, even when a loop repeatedly traps errors.
+    QMap<int, int> handlers;
+    if (tokens.contains("iferr")) {
+        QList<int> tests;
+        for (int i = 0; i < tokens.size(); ++i) {
+            if (tokens[i] == "if" || tokens[i] == "iferr") tests.append(i);
+            if (tokens[i] == "then") {
+                const int open = tests.takeLast();
+                if (tokens[open] == "iferr") handlers.insert(open, i);
+            }
+        }
+    }
+    struct Trap {
+        int handler;
+        qsizetype branches, scopes, counters;
+    };
+    QList<Trap> traps;
+    // Each active end matches the index of its opening if, iferr, while or do.
     QList<int> branches;
     const auto scalar = [](const Value &v) {
         return v.real && !v.isProgram() && v.unit.isEmpty();
     };
     int skipping = 0;
-    for (int i = 0; i < tokens.size(); ++i) {
-        if (--remaining < 0) return tr("Program limit exceeded");
+    auto executeToken = [&](int &i) -> QString {
         const auto &token = tokens[i];
-        const bool opensBlock = token == "if" || token == "while" || token == "do";
+        const bool opensBlock = token == "if" || token == "iferr" || token == "while" || token == "do";
         // Skip the inactive branch without evaluating its tests or binding locals.
         if (skipping) {
             if (opensBlock) ++skipping;
@@ -152,17 +173,25 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                 if (--skipping == 0) branches.removeLast();
             }
             else if (token == "else" && skipping == 1) skipping = 0;
-            continue;
+            return {};
         }
         if (opensBlock) {
             branches.append(i);
-            continue;
+            if (token == "iferr")
+                traps.append({handlers.value(i), branches.size(), scopes.size(), counters.size()});
+            return {};
         }
-        if (token == "until") continue; // The test follows and end consumes it.
+        if (token == "then" && tokens[branches.last()] == "iferr") {
+            // Reaching then normally means the protected commands succeeded.
+            traps.removeLast();
+            skipping = 1;
+            return {};
+        }
+        if (token == "until") return {}; // The test follows and end consumes it.
         if (token == "end" && tokens[branches.last()] != "do") {
             const int open = branches.takeLast();
             if (tokens[open] == "while") i = open - 1;
-            continue;
+            return {};
         }
         if (token == "then" || token == "repeat" || token == "end") {
             if (state.stack.isEmpty()) return tr("Need X value");
@@ -172,11 +201,11 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                 const int open = branches.takeLast();
                 if (test.text == "0") i = open - 1;
             } else if (test.text == "0") skipping = 1;
-            continue;
+            return {};
         }
         if (token == "else") {
             skipping = 1;
-            continue;
+            return {};
         }
         if (token == "for" || token == "start") {
             if (state.stack.size() < 2) return tr("Not enough arguments");
@@ -190,7 +219,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             } else {
                 counters.append({i + 1, finish, false, start});
             }
-            continue;
+            return {};
         }
         if (token == "next" || token == "step") {
             Value increment("1");
@@ -219,16 +248,16 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                     if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
                     next.text = sum.value;
                 }
-                if (next.text == counter.text && !next.exact()) return tr("Program limit exceeded");
+                if (next.text == counter.text && !next.exact()) return limitExceeded();
                 if (Decimal::compare(descending ? ">=" : "<=", next.magnitude(), loop.finish.magnitude())) {
                     counter = std::move(next);
                     i = loop.bodyStart - 1;
-                    continue;
+                    return {};
                 }
             }
             if (loop.named) scopes.removeLast();
             counters.removeLast();
-            continue;
+            return {};
         }
         if (token == "->") {
             // validProgram checked the delimiters and names at definition or restore.
@@ -239,11 +268,11 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                 locals.insert(tokens[j], state.stack.takeLast());
             scopes.append(std::move(locals));
             i = open;
-            continue;
+            return {};
         }
         if (tokens[i] == ">>") {
             scopes.removeLast();
-            continue;
+            return {};
         }
         const auto step = instruction(tokens, i);
         const bool named = variableActions.contains(step.action);
@@ -265,11 +294,29 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                 if (state.stack.size() >= 100) return tr("Stack full");
                 state.stack.append(*local);
             }
-            continue;
+            return {};
         }
         // Only the outer execute() takes an undo snapshot and emits changed().
-        const auto error = apply(step.action, step.payload, depth + 1, remaining);
-        if (!error.isEmpty()) return error;
+        return apply(step.action, step.payload, depth + 1, remaining);
+    };
+    for (int i = 0; i < tokens.size(); ++i) {
+        if (--remaining < 0) return tr("Program limit exceeded");
+        if (traps.isEmpty()) {
+            const auto error = executeToken(i);
+            if (!error.isEmpty()) return error;
+            continue;
+        }
+        // Restore only the failing instruction, keeping earlier successful work.
+        const State before = state;
+        const auto error = executeToken(i);
+        if (error.isEmpty()) continue;
+        if (remaining < 0) return error;
+        state = before;
+        const auto trap = traps.takeLast();
+        branches.resize(trap.branches);
+        scopes.resize(trap.scopes);
+        counters.resize(trap.counters);
+        i = trap.handler;
     }
     return {};
 }

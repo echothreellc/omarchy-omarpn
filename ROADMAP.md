@@ -51,7 +51,7 @@ across nested calls and roll back the call on unhandled errors.
 - [x] **`start … next`.** Repeat over a range without creating a named counter.
 - [x] **`start … step`.** Support a custom increment without a named counter.
 - [x] **`do … until … end`.** Run the body at least once and stop when the test returns a nonzero value.
-- [ ] **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
+- [x] **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
 - [ ] **`case … end`.** Run the first matching branch and support a default action when no test succeeds.
 - [ ] **`same`.** Compare object types and contents for identity. Keep `==` for value equality.
 

@@ -193,6 +193,7 @@
   "Program limit exceeded": "Program limit exceeded",
   "Not enough arguments": "Not enough arguments",
   "Cannot purge a local variable": "Cannot purge a local variable",
+  "Run then on error or the optional else on success. The failed command leaves its arguments on the stack.": "Run then on error or the optional else on success. The failed command leaves its arguments on the stack.",
   "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.",
   "Loop increment cannot be zero": "Loop increment cannot be zero",
   "step takes a nonzero increment from the stack each time. A negative increment counts down.": "step takes a nonzero increment from the stack each time. A negative increment counts down.",

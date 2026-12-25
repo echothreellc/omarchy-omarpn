@@ -23,6 +23,8 @@ inline CommandHelp commandHelp(const QString &topic) {
                 QObject::tr("Run the body at least once. end removes the test value and repeats the loop if it is zero.")}},
         {"while", {"while … repeat … end", "<< while enter 0 > repeat 1 - end >> down sto 3 down → 0",
                    QObject::tr("repeat removes the test value. Run the body and test again while the value is nonzero.")}},
+        {"iferr", {"iferr … then … [else …] end", "<< iferr inv then drop 0 end >> safeInv sto 0 safeInv → 0",
+                   QObject::tr("Run then on error or the optional else on success. The failed command leaves its arguments on the stack.")}},
         {"if", {"if … then … [else …] end", "<< if 1 then 7 else 9 end >> choose sto choose → 7",
                 QObject::tr("then removes x. A nonzero value runs the first branch, zero runs the optional else branch.")}},
         {"==", {"y x == → 0 | 1", "1/2 0.5 == → 1"}},

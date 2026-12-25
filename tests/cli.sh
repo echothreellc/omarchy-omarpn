@@ -28,7 +28,7 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" '10 4 / lastarg -') == 6 ]]
 [[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
 [[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
-for name in for start next step while repeat do until if then else end result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in for start next step while repeat do until if iferr then else end result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -61,6 +61,9 @@ if "$cli" '<< 1 2 START 3 NEXT >> oldLoop sto oldLoop' 2>/dev/null; then exit 1;
 [[ $("$cli" help next) == *'for'*'next'* ]]
 [[ $("$cli" '<< do 1 + until enter 3 >= end >> up sto 0 up') == 3 ]]
 [[ $("$cli" '<< do 1 + until enter 3 >= end >> up sto 5 up') == 6 ]]
+[[ $("$cli" '<< iferr inv then drop 0 end >> safeInv sto 0 safeInv') == 0 ]]
+[[ $("$cli" '<< iferr inv then drop 0 else 2 * end >> twiceInv sto 4 twiceInv') == 0.5 ]]
+[[ $("$cli" help iferr) == *'iferr … then … [else …] end'* ]]
 [[ $("$cli" help until) == *'do … until … end'* ]]
 [[ $("$cli" help repeat) == *'while'*'repeat'* ]]
 if error=$("$cli" --json '<< while 1 repeat end >> spin sto 42 spin'); then exit 1; fi
