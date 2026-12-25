@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+trap 'printf "CLI test failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 cli=$1
 export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
@@ -224,6 +225,8 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    # Plain-text assertions need predictable output. Color tests override this locally.
+    export NO_COLOR=1
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x
@@ -294,7 +297,6 @@ EOF
     session=$(printf '3 4 +\nquit\n' |
         NO_COLOR= OMARPN_CLI="$cli" TERM=dumb timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session != *$'\033['* && $session == *'X 1  7'* ]]
-    export NO_COLOR=1
     session=$(printf '9 square\nhelp sqr\t\nhelp bogus\nundo\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'49 sqrt → 7'*'Unknown help topic: bogus'*$'X 1  9\r\n'* ]]
