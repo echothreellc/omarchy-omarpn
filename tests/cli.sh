@@ -62,11 +62,20 @@ for op in KEY key WAIT wait; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
+examples=$(cd "$(dirname "$0")/../docs/examples" && pwd)
 printf '%s\n' '« → n «' '  n 3 - # ignored »' '» » diff sto' '10 diff' > "$XDG_STATE_HOME/program.rpn"
 [[ $("$cli" --file "$XDG_STATE_HOME/program.rpn") == 7 ]]
 printf '%s\n' '# comment' '<< 5' '4 +' > "$XDG_STATE_HOME/program.rpn"
 if error=$("$cli" --file "$XDG_STATE_HOME/program.rpn" 2>&1); then exit 1; fi
 [[ $error == *'program.rpn:2: <<: Invalid program'* ]]
+# Exercise scoring independent of the randomly dealt hands.
+sed '$d' "$examples/blackjack.rpn" > "$XDG_STATE_HOME/deal.rpn"
+printf '%s\n' '11 1 bjTotal 12 1 bjTotal -' >> "$XDG_STATE_HOME/deal.rpn"
+[[ $("$cli" -f "$XDG_STATE_HOME/deal.rpn") == 9 ]]
+printf '%s\n' '21 21 1 1 bjResult' >> "$XDG_STATE_HOME/deal.rpn"
+[[ $("$cli" -f "$XDG_STATE_HOME/deal.rpn") == '"Push: two blackjacks"' ]]
+printf '%s\n' '21 21 0 1 bjResult' >> "$XDG_STATE_HOME/deal.rpn"
+[[ $("$cli" -f "$XDG_STATE_HOME/deal.rpn") == '"Dealer blackjack"' ]]
 # Compare complete output, including the final line ending.
 "$cli" --list-sessions | diff -u <(printf '(unnamed)\n') -
 [[ $("$cli" --list-sessions --json) == '{"default_session":null,"sessions":[null]}' ]]
@@ -319,6 +328,58 @@ EOF
     session=$(printf '0 wait\n\0073 4 +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
+    play_example() {
+        printf '%s' "$2" | OMARPN_CLI="$cli" RPN_FILE="$1" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null
+    }
+    session=$(play_example "$examples/tictactoe.rpn" 1114253)
+    [[ $session == *'O  Retry '*'X | X | X'*'X wins!'* ]]
+    [[ $(play_example "$examples/tictactoe.rpn" 1142586) == *'O wins!'* ]]
+    [[ $(play_example "$examples/tictactoe.rpn" 112539) == *'X wins!'* ]]
+    [[ $(play_example "$examples/tictactoe.rpn" 1123546879) == *'Draw!'* ]]
+    # Easy must never choose an occupied square, even with only one free.
+    sed '$d' "$examples/tictactoe.rpn" > "$XDG_STATE_HOME/board.rpn"
+    printf '%s\n' '1 -1 1 1 -1 -1 -1 0 1 ttEasy' >> "$XDG_STATE_HOME/board.rpn"
+    [[ $("$cli" -f "$XDG_STATE_HOME/board.rpn") == 8 ]]
+    session=$(play_example "$examples/tictactoe.rpn" 9210)
+    [[ $session == *'Computer: Easy'*'Computer: Expert'*'X | '*'Game ended'* ]]
+    [[ $session != *'Retry'* ]]
+    # Expert takes the center, blocks X, then completes its own diagonal.
+    session=$(play_example "$examples/tictactoe.rpn" 3124)
+    [[ $session == *'4 | O | 6'*'X | X | O'*'O wins!'* ]]
+    # Opposite corners create two potential X forks. Force a reply on an edge.
+    session=$(play_example "$examples/tictactoe.rpn" 3190)
+    [[ $session == *'4 | O | O'*'7 | 8 | X'*'Game ended'* ]]
+    [[ $(play_example "$examples/tictactoe.rpn" 312768) == *'Draw!'* ]]
+    # Deal T, A, 6, 6, 4. H then S gives 20 against the dealer's soft 17.
+    sed '$d' "$examples/blackjack.rpn" > "$XDG_STATE_HOME/deal.rpn"
+    cat >> "$XDG_STATE_HOME/deal.rpn" <<'EOF'
+<< -> n << drop case
+    n 52 == then 10 end n 51 == then 1 end
+    n 50 == then 6 end n 49 == then 6 end 4
+end >> >> bjDraw sto
+blackjack
+EOF
+    session=$(play_example "$XDG_STATE_HOME/deal.rpn" $'10\nhS20\nsq')
+    [[ $session == *'A ?'*'Dealer   17'*'You      20'*'You win!'* ]]
+    [[ $session != *'Dealer hits...'* ]]
+    [[ $session == *'Bank 110  +10'*'Bank 90  -20'*'Balance: 90'*'Hands: 2'* ]]
+    session=$(play_example "$XDG_STATE_HOME/deal.rpn" $'0\n101\n-5\n12\177\nsq')
+    [[ $session == *'Retry bet'*'Over balance'*'Invalid.'*'Bank 100  Bet 1'*'Balance: 99'* ]]
+    session=$(play_example "$XDG_STATE_HOME/deal.rpn" As)
+    [[ $session == *'Bank 0  -100'*'Bankrupt | Hands: 1'* ]]
+    # A long session crosses the unattended program limit many times.
+    session=$(play_example "$XDG_STATE_HOME/deal.rpn" "$(printf '1\ns%.0s' {1..20})q")
+    [[ $session == *'Balance: 80'*'Hands: 20'* ]]
+    # A natural pays 3:2, including half chips on odd bets.
+    sed 's/n 50 == then 6 end/n 50 == then 1 end/' "$XDG_STATE_HOME/deal.rpn" > "$XDG_STATE_HOME/natural.rpn"
+    session=$(play_example "$XDG_STATE_HOME/natural.rpn" $'5\nq')
+    [[ $session == *'Bank 107.5  +7.5'*'Blackjack! You win'*'Balance: 107.5'* ]]
+    sed 's/n 50 == then 6 end/n 50 == then 7 end/' "$XDG_STATE_HOME/deal.rpn" > "$XDG_STATE_HOME/push.rpn"
+    session=$(play_example "$XDG_STATE_HOME/push.rpn" $'10\nsq')
+    [[ $session == *'Push'*'Balance: 100'*'Hands: 1'* ]]
+    # A real shuffle can end immediately on either natural.
+    session=$(play_example "$examples/blackjack.rpn" $'10\nsq')
+    [[ $session == *'BLACKJACK'*'Dealer   '*'You      '*'Cashed out'*'Hands: 1'* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x

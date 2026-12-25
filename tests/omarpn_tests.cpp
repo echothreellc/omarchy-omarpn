@@ -981,6 +981,27 @@ private slots:
         QCOMPARE(timeout, 1);
     }
 
+    void interactiveTurnBudget() {
+        Backend b;
+        int turns = 0;
+        b.setProgramWait([&](int timeout) {
+            if (timeout >= 0) return 0;
+            ++turns;
+            return 821;
+        });
+        b.press("program", "game << 1 4 start 1 1000 start 1 drop next 0 wait drop next >>");
+        b.press("call", "game");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(turns, 4);
+        for (QString step : {"key drop", "0.01 wait"}) {
+            b.press("program", "idle << 1 5000 start " + step + " next >>");
+            const auto before = b.saveWithHistory();
+            b.press("call", "idle");
+            QCOMPARE(b.error(), QString("Program limit exceeded"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+    }
+
     void keyAndWaitErrors() {
         Backend b;
         auto fail = [&](QString op, QString error, QString payload = {}) {

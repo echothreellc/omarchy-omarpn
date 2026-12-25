@@ -1,0 +1,79 @@
+# Playable RPN examples
+
+From the repository root, run `bin/build` once. Choose a game in a terminal.
+
+```sh
+build/omarpn-cli --file docs/examples/tictactoe.rpn
+build/omarpn-cli --file docs/examples/blackjack.rpn
+```
+
+Each file leaves saved sessions untouched. Game controls take a single
+keypress. Press **Enter** to confirm a typed bet. **Ctrl+G** cancels the
+running program during a key wait.
+
+To replay without reloading the file, open `build/omarpn-cli --fresh --no-config`
+and enter `:run docs/examples/tictactoe.rpn` or `:run docs/examples/blackjack.rpn`.
+When the game ends, enter `tictactoe` or `blackjack` for a new game. The
+files define helper programs with the prefixes `tt` and `bj`. Use an empty
+stack to leave room for Blackjack's deck.
+
+## [Tic-tac-toe](tictactoe.rpn)
+
+Choose a mode at the opening menu. X moves first. Against the computer,
+you play X and the computer plays O.
+
+| Key | Mode | How it plays |
+| --- | --- | --- |
+| **1** | Two players | Take turns at the same keyboard. |
+| **2** | Computer · Easy | O picks a random empty square. |
+| **3** | Computer · Expert | O takes wins, blocks threats, and creates or defends forks. |
+
+Choose an empty square with **1–9** or press **0** to quit from the menu
+or during a game. The computer moves automatically.
+
+```text
+  1 | 2 | 3
+ ---+---+---
+  4 | 5 | 6
+ ---+---+---
+  7 | 8 | 9
+```
+
+In two-player mode, try **1, 4, 2, 5, 3** for a win across the top row. An occupied square
+leaves the turn with the same player. The program stores X as 1, O as −1
+and empty squares as 0. A row, column or diagonal wins if its sum is ±3.
+
+A fork creates two winning threats in one move. Try opposite corners
+**1** and **9** against Expert. O takes the center, then plays an edge
+to force you to defend. When there are no tactics to play, O prefers the
+center, then the opposite corner, another corner, and finally a side.
+
+## [Blackjack](blackjack.rpn)
+
+Start with **100 play chips**. Your balance carries into each new hand
+until you cash out or lose your last chip. To start with a different
+positive balance after loading the file with `:run`, enter `250 bjSession`
+for 250 chips.
+
+1. Type a whole-chip bet and press **Enter**. Use **Backspace** to edit.
+   Zero and bets above your balance are rejected. **A** immediately bets
+   everything, including any fractional chips.
+2. Press **H** to hit or **S** to stand. Try to get closer to 21 than
+   the dealer without going over. A natural or a total of 21 ends your turn.
+3. Check the new balance and the change from the hand. Place another bet
+   or press **Q** at the bet prompt to cash out. The final balance is
+   returned to the stack. Running `blackjack` again starts a fresh game.
+
+A win earns the amount you bet. A natural blackjack pays 3:2, so a
+5-chip bet earns 7.5 chips. A loss costs the bet and a push leaves the
+balance unchanged.
+
+- The dealer's hidden card appears as `?`. A ten appears as `T`.
+- Aces count as 11 when possible and 1 otherwise. Face cards count as 10.
+- A two-card 21 is a natural blackjack. Two naturals tie. A tie is a push.
+- The dealer draws below 17 and stands on all 17s, including soft 17.
+- Each round uses one fresh 52-card deck. The program randomly selects
+  a remaining card with `roll` and removes it. Suits don't affect scoring.
+  Splitting, doubling down and insurance are unavailable.
+
+Both examples use [OmaRPN's programmable display and keyboard commands](../../README.md#single-keys-and-timing).

@@ -440,6 +440,9 @@ QString Backend::waitCommand(bool poll, int &remaining) {
         if (code) s.append(Value(QString::number(code / 10)));
         s.append(Value(code ? "1" : "0"));
     } else if (timeout < 0) {
+        // A successful blocking key wait starts a new interactive turn.
+        // Polls and timers cannot extend the unattended instruction budget.
+        remaining = instructionLimit;
         s.append(Value(QString::number(code / 10) + "." + QString::number(code % 10)));
     }
     return {};

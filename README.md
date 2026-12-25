@@ -714,6 +714,16 @@ during startup, in a pipe, with redirected input or output, or in
 
 ### Single keys and timing
 
+Play [Tic-tac-toe](docs/examples/tictactoe.rpn) against a friend or the
+computer (Easy or Expert), or play [Blackjack](docs/examples/blackjack.rpn)
+against the dealer in a terminal. See the
+[example guide](docs/examples/README.md) for controls and replay.
+
+```sh
+build/omarpn-cli --file docs/examples/tictactoe.rpn
+build/omarpn-cli --file docs/examples/blackjack.rpn
+```
+
 | Command | Stack effect |
 | --- | --- |
 | `key` or `KEY` | Poll once. Push 0 when idle. With a key, push the HP row-column code followed by 1. |
@@ -823,7 +833,10 @@ Script files can define and call programs too.
 A successful call is one undo step. A failure restores the state immediately
 before the call, including operands, registers, variables and modes. Earlier
 operations on the same line remain in effect. A call can nest up to 32 levels
-and execute up to 10,000 instructions in total. Each definition can contain
+and execute up to 10,000 instructions before returning or accepting a key
+through a blocking `0 wait` or `-1 wait`. Each such key starts a fresh
+10,000-instruction allowance. Polling and timed delays do not reset it.
+Each definition can contain
 up to 10,000 tokens. Program bodies exclude nested definitions, reports,
 interactive commands, `undo` and `redo`.
 
