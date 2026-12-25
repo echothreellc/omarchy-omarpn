@@ -40,6 +40,10 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   Flag potential conflicts to the user before implementing them. Keep `e` for
   exponent entry, `euler` for the constant, `fact` for factorial and `regs` for
   register inspection. Leave `mem` unassigned. The CLI uses `!` for history expansion.
+- For commands modeled on an existing calculator, follow the
+  [command verification guide](DEVELOPMENT.md#command-verification).
+  Cite the reference page in regression tests and document intentional
+  extensions in help. Check operand order, result levels and error recovery.
 - Keep CLI requests scoped to the CLI and shared engine. Flag any proposed GUI
   changes before adding buttons, shortcuts or menus.
 - Register commands in the appropriate list in `src/program.cpp` or in

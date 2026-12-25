@@ -3,6 +3,8 @@
 Omarchy is the primary platform. Prioritize its desktop experience when planning
 features and ports. Keep the compact keypad layout and visible stack depth as features are added.
 
+Draw on HP 48G series conventions for command names, operand order and stack behavior where applicable.
+
 ## Next up
 
 1. Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
@@ -23,13 +25,33 @@ Checked items below describe the current development branch. The [release histor
 - [ ] Add complex numbers.
 - [ ] Add financial functions.
 
+## Vectors and matrices
+
+Follow the [seven-phase array proposal](proposals/VECTORS_AND_MATRICES.md)
+and the [suggested delivery order](proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
+
+- [ ] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
+- [ ] Add vector arithmetic, magnitude, dot and cross products.
+- [ ] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
+- [ ] Support row, column and submatrix operations.
+- [ ] Add determinants, inverses and linear system solvers.
+- [ ] Build a desktop Matrix Writer shared with Statistics.
+- [ ] Add advanced linear algebra, decompositions and eigenvalue operations.
+
 ## Statistics
 
+Follow the [advanced statistics proposal](proposals/ADVANCED_STATISTICS.md).
+Start multivariable statistics once array storage and row and column access are ready.
+
 - [x] Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
-- [ ] Add matrix values to the shared calculator engine.
-- [ ] Extend the dataset to HP-style `ΣDAT` with multiple observations and variables. Compute statistics by column.
+- [ ] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables. Compute statistics by column.
 - [ ] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
-- [ ] Add `median` as an extension based on the HP 48G example program. Cover odd and even sample sizes.
+- [ ] Add `median` as an extension. Cover odd and even sample sizes.
+- [ ] Add column selection, correlation and covariance.
+- [ ] Add linear regression and prediction.
+- [ ] Add nonlinear fitting and model selection.
+- [ ] Expand F5 Statistics with a dataset editor and analysis controls.
+- [ ] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
 
 ## Terminal experience
 
@@ -60,8 +82,8 @@ Checked items below describe the current development branch. The [release histor
 
 ### Terminal proposals
 
-- [ ] **Multiline editing.** Write and edit a program across several prompt lines before submitting the definition.
-- [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines.
+- [ ] **Multiline editing.** Write programs and enter arrays across several prompt lines before submitting them.
+- [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Syntax highlighting.** Distinguish numbers, commands, names, units and errors while typing.
 - [ ] **Configurable prompt.** Optionally show the angle mode, number base and stack depth alongside the session name.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
@@ -94,7 +116,7 @@ those definitions to the desktop interface.
 - [x] **5. [Algebraic functions](README.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
 - [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
 
-### HP User RPL compatibility
+### User RPL compatibility
 
 All nine planned compatibility items are implemented. Control words are
 lowercase and case-sensitive. Nested calls share execution limits, and an

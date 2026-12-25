@@ -64,6 +64,34 @@ To select a one-word base, send `# base D` for HEX or use the lowercase suffix a
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
+### Command verification
+
+For commands based on the HP 48G/GX, use the
+[Pocket Guide menus](https://literature.hpcalc.org/community/hp48g-pg-en.pdf#page=20)
+for names and the [User’s Guide](https://www.hp.com/ctg/Manual/c00442262.pdf)
+stack diagrams for behavior. Flag naming and key conflicts before implementation.
+If a diagram is ambiguous, try the example on a calculator or emulator and
+record the model. Leave unresolved overloads open. Identify later-model
+behavior and OmaRPN extensions explicitly in help and tests.
+
+Cite the manual page in regression tests. Exercise accepted object types,
+operand order, result count and order, and error recovery with the original
+stack and session intact. Use distinct inputs so a reversal is visible.
+
+For arrays and statistics, pay particular attention to these cases.
+
+- Check two-dimensional CROSS, coordinate modes and the argument order of
+  →V2, →V3 and V→. Check dimension forms for SIZE, CON, RDM and RANM,
+  including resize order, padding and random range.
+- Trace index updates for GETI and PUTI, operand order for SUB and REPL,
+  and output levels for row and column conversions. Check rectangular
+  matrix division separately from LSQ and record decomposition output order.
+- Check when Σ+ consumes multiple scalar levels. Trace ΣDAT and ΣPAR through
+  clearing and replacement, including invalid selections and XCOL/YCOL.
+- Check model transforms, coefficient order, prediction domains, CORR and
+  COV behavior, and BESTFIT ties. For distributions check parameter order,
+  degrees of freedom and tail direction.
+
 ### Named programs
 
 The [shared instruction parser](src/program.cpp) maps expression tokens to
