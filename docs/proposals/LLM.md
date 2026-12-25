@@ -94,6 +94,45 @@ For the native Ollama setup above, the following model names illustrate the opti
 
 On an auxiliary error, unknown label or poor match, continue with the compact reference if time remains. Report the fallback. Compare keyword lookup before adding vector search. A small catalog may fit in the prompt without either model.
 
+## Unit identification and dimensional analysis
+
+After the scalar milestone, let the decision model help identify quantities, mixed units, the requested output and ambiguities. Reuse `llm-decision-model`. Unit checks run whenever the evaluator accepts typed quantities, even with both auxiliary models disabled.
+
+Suppose the user asks “A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?” A model capable of structured extraction could suggest the following interpretation.
+
+```json
+{
+  "topic": "rates",
+  "quantities": [
+    {"source": "180 miles", "value": "180", "unit": "mi"},
+    {"source": "2 hours", "value": "2", "unit": "hr"},
+    {"source": "30 minutes", "value": "30", "unit": "min"}
+  ],
+  "output_unit": "km/hr",
+  "ambiguities": []
+}
+```
+
+### From words to quantities
+
+1. Recognize explicit literals and unambiguous words with a reviewed mapping to [OmaRPN units](../manual/numbers.md#units). Preserve case and compound units. Keep “6 feet 3 inches” as two quantities belonging to one measurement.
+2. Use the small model for contextual hints where supported. Verify each source phrase against the question, check its number and parse the proposed symbol with the engine. Derive dimensions and conversion needs from validated units. For a label-only classifier, keep the 64-token limit and let the solver handle extraction. Test a separate bounded response of up to 512 tokens and 16 quantities before enabling structured extraction for `tev1:0.8b`.
+3. Ask for clarification when interpretations change the answer, such as US or Imperial gallons (`gal` or `galUK`), or whether “32 degrees” means an angle or a temperature. Never silently substitute a supported unit for an unsupported one.
+4. Send the original wording and checked hints to the solver. Optional embeddings can retrieve reviewed examples of mixed durations and speed conversions. Show the interpreted quantities and target in the preview so the user can correct a mistaken reading.
+
+### Engine verification
+
+Extend the restricted profile to allow validated quantity literals and `convert`. Preserve typed operands through each step. Follow the engine's rules for offset temperatures, compatible addition and cancellation of like dimensions. For an explicit or user-confirmed target, keep it independent of the solver's answer and have the evaluator append the target and conversion. Show the complete calculation in the preview.
+
+```text
+180_mi 2_hr 30_min + / 1_km/hr convert
+115.872768_km/hr
+```
+
+Replacing `/` with `*` yields length times time. Conversion to speed fails with `convert: Incompatible units`. Reject the preview and leave the live stack untouched. If repair is enabled, allow the same single retry with the expected and actual dimensions. Repeat validation after any edit. Never attach a unit label to a bare result to make it pass.
+
+For typed results, replace the scalar response's suggested unit with the engine's stored unit. Accept the complete value. Where the question gives no definite target, show any inferred dimension as an assumption. Dimensional consistency alone cannot detect a wrong distance, a missing time interval or a mistaken interpretation.
+
 ## Response contract
 
 The solver receives a fixed task description, a versioned list of permitted operations with operand order and examples, and the user's question as data. Request one JSON object. For the first example:
@@ -138,6 +177,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 1. Build the shared evaluator and catalog. Test invalid tokens in every position, hidden commands, malformed numbers, domain errors, operand order, cancellation and limits. Verify stored precision, LAST X, undo, redo and stale-session rejection. Run engine coverage.
 2. Deliver the two-setting OpenAI-compatible path in both terminals. Add native Ollama context control and explicit authentication tests. Use a local mock server in CI. Check exact payloads, secret redaction, redirects, timeout, late responses, oversized replies, injection attempts and zero requests while disabled. Exercise both terminals through pseudo-terminals with highlighting on and off. Inspect raw history and saved sessions. Update help, completion, translations, README and manuals at implementation time.
 3. Evaluate roughly 50 fixed story problems with independently checked answers, expected units, ambiguous questions and unsupported tasks. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Keep live model tests opt-in.
-4. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
+4. Test the [unit-aware profile](#unit-identification-and-dimensional-analysis) with mixed measurements, compound units, temperature offsets, dimensionless ratios, ambiguous gallons and deliberately incompatible results. Compare deterministic parsing alone with classifier hints and structured extraction. Score quantity recognition, target selection, unnecessary clarification and incorrect acceptance separately. Verify typed values survive acceptance and undo/redo.
+5. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
 
 Open questions include which classifier interface the first small model supports, whether retrieval saves enough context to offset model loading, and which operations warrant a larger initial catalog.
