@@ -124,12 +124,18 @@ QStringList complete(const QString &before, const QString &prefix) {
     } else {
         static const QStringList commands = Backend::operations + Backend::statisticsKeys + Backend::variableActions + Backend::reports + Backend::controlWords;
         for (const auto &command : commands) offer(command);
+        if (before.contains('{')) {
+            const auto words = Backend::tokenize(before, false);
+            if (words.count("{") > words.count("}"))
+                for (const auto &flag : Backend::inputFlags) offer(flag);
+        }
         const bool topic = before == "help";
         for (const auto &name : topic ? programNames : variableNames) offer(name);
         if ((before.isEmpty() && !continuing) || topic) {
             for (const auto &command : {"help", "history", "results", "quit", ":run", ":full", ":session"}) offer(command);
         }
     }
+    matches.removeDuplicates();
     matches.sort();
     return matches;
 }
@@ -468,18 +474,19 @@ int main(int argc, char **argv) {
     const bool ansi = terminal && !term.isEmpty() && term != "dumb" && term != "unknown";
     ProgramScreen screen{output, {ansi && !noColor && qgetenv("NO_COLOR").isEmpty()
                                   && config.color != "never"}, ansi};
-    auto prompt = [&](const QString &message, QString *answer) {
+    auto prompt = [&](const QString &message, QString *answer, const Backend::InputOptions &options) {
         if (engine.programDisplay().active) screen.draw(engine.programDisplay().lines);
         auto promptLine = [&](const QString &text) {
             screen.promptLine(text);
             output << text << '\n';
         };
+        if (options.retry) promptLine(QObject::tr("Invalid syntax"));
         if (!message.isEmpty()) promptLine(message);
         if (!answer) promptLine(QObject::tr("Press Enter to continue"));
         output.flush();
         QString acknowledgement;
         auto &reply = answer ? *answer : acknowledgement;
-        const bool submitted = CliEditor::readResponse(reply);
+        const bool submitted = CliEditor::readResponse(reply, options.cursor, options.overwrite);
         if (submitted) screen.promptLine(reply, 2); // libedit's "> " prompt
         else {
             screen.reset();

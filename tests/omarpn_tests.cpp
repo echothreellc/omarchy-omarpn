@@ -881,7 +881,7 @@ private slots:
     void interactivePrograms() {
         Backend b;
         QStringList prompts, defaults;
-        b.setProgramPrompt([&](const QString &message, QString *answer) {
+        b.setProgramPrompt([&](const QString &message, QString *answer, const Backend::InputOptions &) {
             prompts << message;
             if (answer) {
                 defaults << *answer;
@@ -911,6 +911,79 @@ private slots:
         QCOMPARE(b.rows().last(), QString("5"));
     }
 
+    // HP 48G Advanced User's Reference 3-154–156. OmaRPN uses a
+    // single-line editor and projects row coordinates onto 22 columns.
+    void inputLists() {
+        Backend b;
+        QList<Backend::InputOptions> seen;
+        QStringList initial, replies;
+        b.setProgramPrompt([&](const QString &, QString *answer, const Backend::InputOptions &options) {
+            seen.append(options);
+            initial.append(*answer);
+            if (replies.isEmpty()) return false;
+            *answer = replies.takeFirst();
+            return true;
+        });
+        b.press("paste", "\"Edit\"");
+        b.press("paste", "{ v { -1 2 } α \"😀bc\" alg }");
+        const auto before = b.saveWithHistory();
+        Backend copy;
+        QVERIFY(copy.restore(before));
+        QCOMPARE(copy.rows(), b.rows());
+        replies = {"1)", "if 1", "1 0 / 4 'temp' sto"};
+        b.press("input");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(initial, QStringList({"😀bc", "1)", "if 1"}));
+        QCOMPARE(seen.first().cursor, 1);
+        QVERIFY(seen.first().overwrite && seen.first().algebraic && seen.first().alpha);
+        QVERIFY(seen.first().verify && !seen.first().retry);
+        QVERIFY(seen.last().retry);
+        QCOMPARE(seen.last().cursor, -1);
+        QCOMPARE(b.rows(), QStringList{"\"1 0 / 4 'temp' sto\""});
+        QVERIFY(b.variables().isEmpty());
+        b.press("undo");
+        QCOMPARE(b.rows(), copy.rows());
+        b.press("redo");
+        QCOMPARE(seen.size(), 3);
+        auto run = [&](QString list, int cursor, bool overwrite) {
+            b.press("clear");
+            b.press("paste", "\"Edit\"");
+            b.press("paste", list);
+            replies = {"« 2 sq »"};
+            b.press("input");
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(seen.last().cursor, cursor);
+            QCOMPARE(seen.last().overwrite, overwrite);
+        };
+        run("{ -2 \"abcd\" }", 1, true);
+        run("{ 0 }", -1, false);
+        run("{ alpha 7 \"a😀\" }", 2, false);
+        run("{ { 2 2 } \"abcdefghijklmnopqrstuvwx\" }", 23, false);
+        run("{ { 1 0 } \"abc\" }", 3, false);
+        run("{ v }", -1, false);
+        b.press("clear");
+        b.press("paste", "\"Question\"");
+        for (const auto &list : {"{ }", "{ 2 3 }", "{ \"a\" \"b\" }", "{ { 0 1 } }",
+                                 "{ { 2 } }", "{ { 1 -2 } }", "{ 1.25 }", "{ 1_m }"}) {
+            b.press("paste", list);
+            const auto saved = b.saveWithHistory();
+            b.press("input");
+            QCOMPARE(b.error(), "Invalid list");
+            QCOMPARE(b.saveWithHistory(), saved);
+            b.press("drop");
+        }
+        b.press("paste", "{ v }");
+        const auto saved = b.saveWithHistory();
+        replies = {"("};
+        b.press("input");
+        QCOMPARE(b.error(), "Program cancelled");
+        QCOMPARE(b.saveWithHistory(), saved);
+        replies = {"\n"};
+        b.press("input");
+        QCOMPARE(b.error(), "Invalid string");
+        QCOMPARE(b.saveWithHistory(), saved);
+    }
+
     void promptErrors() {
         Backend b;
         auto fail = [&](QString key, QString error, QString payload = {}) {
@@ -932,15 +1005,15 @@ private slots:
         b.press("drop");
         b.press("paste", "\"\"");
         fail("input", "Program prompts require an interactive terminal");
-        b.setProgramPrompt([](const QString &, QString *reply) {
+        b.setProgramPrompt([](const QString &, QString *reply, const Backend::InputOptions &) {
             *reply = "\n";
             return true;
         });
         fail("input", "Invalid string");
-        b.setProgramPrompt([](const QString &, QString *) { return false; });
+        b.setProgramPrompt([](const QString &, QString *, const Backend::InputOptions &) { return false; });
         b.press("program", "ask << rad 3 temp sto iferr input then 2 end >>");
         fail("call", "Program cancelled", "ask");
-        b.setProgramPrompt([](const QString &, QString *) { return true; });
+        b.setProgramPrompt([](const QString &, QString *, const Backend::InputOptions &) { return true; });
         b.press("input");
         QVERIFY(b.error().isEmpty());
         QCOMPARE(b.rows(), QStringList{"\"\""});

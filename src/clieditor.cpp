@@ -70,7 +70,7 @@ QByteArray paint(const QString &line) {
         const auto token = parts.next().captured();
         if (token.front().isSpace()) result += token.toUtf8();
         else if (commands.contains(token)) result += colored(token, "36");
-        else if (token.startsWith('"') || token.startsWith("'") || name.match(token).hasMatch()) result += colored(token, "33");
+        else if (token == "α" || token.startsWith('"') || token.startsWith("'") || name.match(token).hasMatch()) result += colored(token, "33");
         else if (word.match(token).hasMatch() || token.startsWith('!')) result += colored(token, "32");
         else {
             const auto split = token.indexOf('_');
@@ -211,7 +211,8 @@ int CliEditor::readKey(bool blocking) {
     return code;
 }
 
-bool CliEditor::readResponse(QString &text) {
+bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
+    struct Initial { std::wstring text; int cursor; };
     // Separate editor so responses never use command history or completion.
     static std::unique_ptr<EditLine, decltype(&el_end)> response([] {
         EditLine *line = el_init("omarpn-input", stdin, stdout, stderr);
@@ -222,13 +223,35 @@ bool CliEditor::readResponse(QString &text) {
         el_set(line, EL_ADDFN, "cancel-input", "Cancel input",
                +[](EditLine *, int) -> unsigned char { return CC_EOF; });
         el_set(line, EL_BIND, "^G", "cancel-input", nullptr);
+        // Insert data as text, never as editor keystrokes. libedit resets the
+        // line at the start of el_wgets, so initialize it from a bound action.
+        el_set(line, EL_ADDFN, "initial-text", "Initial text",
+               +[](EditLine *editor, int) -> unsigned char {
+                   void *data = nullptr;
+                   el_get(editor, EL_CLIENTDATA, &data);
+                   el_set(editor, EL_CLIENTDATA, nullptr);
+                   const auto *initial = static_cast<Initial *>(data);
+                   if (!initial || (!initial->text.empty() && el_winsertstr(editor, initial->text.c_str()) < 0)) return CC_ERROR;
+                   if (initial->cursor >= 0)
+                       el_cursor(editor, initial->cursor - int(initial->text.size()));
+                   return CC_REFRESH;
+               });
+        el_set(line, EL_BIND, "^X", "initial-text", nullptr);
+        el_set(line, EL_BIND, "^]", "em-toggle-overwrite", nullptr);
         return line;
     }(), el_end);
     auto *line = response.get();
     if (!line) return false;
-    if (!text.isEmpty()) el_wpush(line, text.toStdWString().c_str());
+    Initial initial{text.toStdWString(), cursor};
+    if (cursor < 0 && !overwrite) {
+        if (!text.isEmpty()) el_wpush(line, initial.text.c_str());
+    } else {
+        el_set(line, EL_CLIENTDATA, &initial);
+        el_wpush(line, overwrite ? L"\030\035" : L"\030");
+    }
     int count = 0;
     const auto *reply = el_wgets(line, &count);
+    el_set(line, EL_CLIENTDATA, nullptr);
     const bool submitted = reply && count > 0 && reply[count - 1] == '\n';
     if (submitted) text = QString::fromWCharArray(reply, count - 1);
     return submitted;

@@ -272,8 +272,10 @@ scrollback, while the TUI owns a curses window for the same display.
 - Give the program keyboard focus. Route `key` and `wait` through the same
   HP key mapping as the CLI. Keep poll, timed delay and blocking reads
   distinct. Keep the screen responsive during delays.
-- Put prompts and acknowledgements below the LCD. Keep responses out of
-  shell history. On cancellation or failure, restore workspace focus and
+- Put prompts and acknowledgements below the LCD. Honor the [input list
+  options](../../README.md#interactive-programs) from `Backend::InputOptions`.
+  Show the overwrite cursor when requested and preserve the draft on a
+  syntax retry. Keep responses out of shell history. On cancellation or failure, restore workspace focus and
   show the diagnostic. On success, honor the `freeze` mask until the next
   submission. One game invocation produces at most one history entry.
 

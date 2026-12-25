@@ -151,6 +151,14 @@ function. Use `press("call", "cube")` to invoke it or paste a quoted
 expression and send `press("eval")`. Use `Backend::tokenize()` for CLI lines
 so quoted expressions containing spaces remain one operand.
 
+For interactive programs, register a `setProgramPrompt` callback. It receives
+a prompt, an editable string pointer (null for `msgbox`) and
+`Backend::InputOptions`. The engine resolves [input options](README.md#interactive-programs)
+before calling the frontend. The cursor is a zero-based Unicode character
+offset, with −1 for end of line. Return false to cancel. When syntax
+verification fails, the engine calls again with `retry` set and the previous
+reply ready for editing. Keep responses out of command history.
+
 ### HP 48 transfer checks
 
 [The translator](src/hp48.cpp) targets the ASCII transfer format in

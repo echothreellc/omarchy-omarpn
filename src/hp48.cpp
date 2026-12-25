@@ -9,7 +9,7 @@ namespace {
 // Use T(3) decimal escapes so even the source delimiters survive ASCII links.
 const QString header = "%%HP: T(3)A(D)F(.);";
 const QMap<QChar, int> special{
-    {u'√', 131}, {u'≤', 137}, {u'≥', 138}, {u'≠', 139}, {u'→', 141}, {u'π', 135}
+    {u'√', 131}, {u'≤', 137}, {u'≥', 138}, {u'≠', 139}, {u'α', 140}, {u'→', 141}, {u'π', 135}
 };
 
 QString encode(const QString &source) {
@@ -26,7 +26,7 @@ QString encode(const QString &source) {
 QString decode(const QString &source) {
     static const QMap<QString, QString> escapes{
         {"<<", "«"}, {">>", "»"}, {"->", "→"}, {"<=", "≤"}, {">=", "≥"},
-        {"=/", "≠"}, {"v/", "√"}, {"pi", "π"}
+        {"=/", "≠"}, {"v/", "√"}, {"pi", "π"}, {"Ga", "α"}
     };
     QString text;
     for (int i = 0; i < source.size(); ++i) {
@@ -71,7 +71,12 @@ const QMap<QString, QString> aliases{
 };
 const QMap<QString, QString> symbols{{"sqrt", "√"}, {"pi", "π"}, {"purg", "PURGE"}};
 
-QString translate(QString word, bool importing) {
+QString translate(QString word, bool importing, bool inList = false) {
+    if (inList) {
+        if (word == "α" || (!importing && word == "alpha")) return "α";
+        if (importing && (word == "ALG" || word == "V")) return word.toLower();
+        if (!importing && (word == "alg" || word == "v")) return word.toUpper();
+    }
     static const QStringList punctuation = QString("« » → { } + - * / ^ == ≠ ≤ ≥ < >").split(' ');
     static const QRegularExpression number(R"(^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$)");
     static const QRegularExpression name(R"(^[A-Za-z][A-Za-z0-9]*$)");
@@ -112,11 +117,19 @@ int translateHp48(const QString &path, bool importing, QTextStream &output, QTex
         source = decode(source.sliced(header.size()));
     }
     QStringList words;
+    // Flags are unquoted names only in lists. Preserve the case of local
+    // names in programs, even in program objects embedded in lists.
+    QStringList containers;
+    auto convert = [&](const QString &word, bool toNative) {
+        if (word == "{" || word == "«" || word == "<<") containers.append(word);
+        if ((word == "}" || word == "»" || word == ">>") && !containers.isEmpty()) containers.removeLast();
+        return translate(word, toNative, !containers.isEmpty() && containers.last() == "{");
+    };
     for (const auto &line : source.split('\n')) {
         if (!importing && line.startsWith("#!")) continue;
         for (const auto &word : Backend::tokenize(line, false)) {
             if (!importing && word == "#") break;
-            const auto translated = translate(word, importing);
+            const auto translated = convert(word, importing);
             if (translated.isEmpty()) return fail(word + ": " + QObject::tr("Invalid program"));
             if (!importing && Backend::variableActions.contains(word) && !words.isEmpty()
                 && !words.last().startsWith('\'')) {
@@ -142,7 +155,8 @@ int translateHp48(const QString &path, bool importing, QTextStream &output, QTex
         words.append("»");
     }
     QStringList native;
-    for (const auto &word : words) native.append(importing ? word : translate(word, true));
+    containers.clear();
+    for (const auto &word : words) native.append(importing ? word : convert(word, true));
     Backend check;
     check.press("paste", native.join(' '));
     if (native.first() != "«" || !check.error().isEmpty()) return fail(QObject::tr("Invalid program"));

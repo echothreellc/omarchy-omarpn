@@ -30,7 +30,15 @@ public:
 
     // INPUT edits the supplied text. MSGBOX passes nullptr for acknowledgement.
     // Returning false cancels execution, including enclosing programs.
-    using ProgramPrompt = std::function<bool(const QString &, QString *)>;
+    struct InputOptions {
+        int cursor = -1; // Unicode character offset, -1 for end of line
+        bool overwrite = false;
+        bool algebraic = false;
+        bool alpha = false;
+        bool verify = false;
+        bool retry = false;
+    };
+    using ProgramPrompt = std::function<bool(const QString &, QString *, const InputOptions &)>;
     void setProgramPrompt(ProgramPrompt handler) { promptHandler = std::move(handler); }
 
     // Timeout in ms: 0 polls, -1 waits for a key, positive values delay.
@@ -44,6 +52,7 @@ public:
     QStringList rows(bool full = false) const;
     QStringList memory(bool full = false) const;
     static const QStringList statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
+    static const QStringList inputFlags;
     static QStringList tokenize(const QString &line, bool groupLists = true);
     static QString variableName(QString token);
     QString program(const QString &name) const;
@@ -89,7 +98,7 @@ private:
     static constexpr int listLimit = 10000;
     class Value {
         // Session tags have their own numbering, including retired encodings.
-        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List };
+        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, InputFlag };
         Kind kind = Kind::Missing;
         Value(Kind kind, const QString &text) : kind(kind), text(text) {}
 
@@ -100,6 +109,8 @@ private:
         static Value string(const QString &text) { return Value(Kind::String, text); }
         static Value algebraic(const QString &text) { return Value(Kind::Algebraic, text); }
         static Value program(const QString &text) { return Value(Kind::Program, text); }
+        static Value inputFlag(const QString &text) { return Value(Kind::InputFlag, text); }
+        bool isInputFlag() const { return kind == Kind::InputFlag; }
         static Value list() { return Value(Kind::List, {}); }
 
         QString text;
@@ -130,6 +141,7 @@ private:
                 for (const auto &item : v.items) out << item;
                 return out;
             }
+            if (v.isInputFlag()) return out << v.text << quint8(12);
             if (v.isString()) return out << v.text << quint8(10);
             if (v.isAlgebraic()) return out << v.text << quint8(9);
             if (v.isProgram()) return out << v.text << quint8(8);
@@ -165,7 +177,8 @@ private:
                 return in;
             }
             // Tags 8 and 9 distinguish SIGN from legacy negation.
-            if (type == 10) v = string(text);
+            if (type == 12) v = inputFlag(text);
+            else if (type == 10) v = string(text);
             else if (type == 9 || type == 7) {
                 if (type == 7) {
                     static const QRegularExpression legacySign(R"(\bsign\s*\()");
@@ -250,6 +263,8 @@ private:
     static bool validProgram(const QString &source);
     QString runProgram(const QString &source, int depth, int &remaining);
     QString waitCommand(bool poll, int &remaining);
+    bool validInput(const QString &reply) const;
+    static bool inputOptions(const Value &list, QString &answer, InputOptions &options);
     QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);
     using Scopes = QList<QMap<QString, Value>>;

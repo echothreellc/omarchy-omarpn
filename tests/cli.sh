@@ -100,6 +100,14 @@ printf '%s\n' '« pi 4 sqrt + »' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'\171 \135 4 \131 + \187' ]]
 [[ $("$cli" --import-hp48 "$transfer") == '« pi 4 sqrt + »' ]]
+# HP 48G Advanced User's Reference 3-154–156. INPUT names are list-local.
+[[ $("$cli" '2 v sto 3 alg sto 4 alpha sto v alg + alpha +') == 9 ]]
+printf '%s\n' '« → v « "Move?" { alg α v "12" { -1 2 } } input v » »' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == *'\141 v '*'{ ALG \140 V "12" { -1 2 } } INPUT v '* ]]
+[[ $("$cli" --import-hp48 "$transfer") == "$(cat "$native")" ]]
+if snapshot=$("$cli" --json '"Move?" { v } input'); then exit 1; fi
+[[ $snapshot == *'"error":"Program prompts require an interactive terminal"'*'"rows":["\"Move?\"","{ v }"]'* ]]
 # Generate nested portable objects with a repeatable mix of escaped characters.
 seed=4829107
 symbols=('π' '√' '≤' '≥' '≠' '→' 'é' 'ÿ')
@@ -436,6 +444,15 @@ EOF
     )
     [[ $session == *$'Move?\r\n> 5\r\nX 1  "5"'*$'X wins\r\nPress Enter to continue\r\n> '* ]]
     [[ $session == *'X 1  "Ada"'*'X 1  "!1"'*'4  "Literal?" "" input'* ]]
+    session=$(printf '"Name" { alp\t} input\nAda\nhistory\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'X 1  "Ada"'*'"Name" { alpha } input'* ]]
+    session=$(printf 'X\nY\nZ\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec \
+        '"$OMARPN_CLI" "\"A\" { -2 \"abc\" } input \"B\" { \"abc\" 2 } input \"C\" { { -1 1 } \"abc\" alg alpha } input stack"' /dev/null)
+    [[ $session == *'3  "aXc"'*'Y 2  "aYbc"'*'X 1  "Zbc"'* ]]
+    session=$(printf '1)\n\001\0131 0 /\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec \
+        '"$OMARPN_CLI" "\"Value\" { v } input"' /dev/null)
+    [[ $session == *'Invalid syntax'*'Value'*'> 1)'*'"1 0 /"'* ]]
     session=$(printf '8 << rad "Move?" "" input >> ask sto ask\n\0072 +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'ask: Program cancelled'*'X 1  8'*'X 1  10'* ]]

@@ -149,12 +149,15 @@ QByteArray Backend::encodeState(const State &state) {
     return data;
 }
 
+const QStringList Backend::inputFlags{"alg", "α", "alpha", "v"};
+
 bool Backend::validateValue(Value &value, quint32 header, int base) {
     if (value.isList()) {
         for (auto &item : value.items)
             if (!validateValue(item, header, base)) return false;
         return true;
     }
+    if (value.isInputFlag()) return inputFlags.contains(value.text);
     if (value.isString()) return validString(value.text);
     if (value.isAlgebraic()) return validAlgebraic(value.text);
     if (value.isProgram()) {
@@ -472,29 +475,92 @@ QString Backend::waitCommand(bool poll, int &remaining) {
     return {};
 }
 
+// The HP 48 accepts the parameters in any order. Keep the flags local to
+// the list so an ordinary variable called v still works in a program.
+bool Backend::inputOptions(const Value &list, QString &answer, InputOptions &options) {
+    bool hasText = false, hasCursor = false;
+    if (list.items.isEmpty()) return false;
+    for (const auto &item : list.items) {
+        if (item.isString()) {
+            if (hasText) return false;
+            hasText = true;
+            answer = stringContents(item.text);
+        } else if (item.isInputFlag()) {
+            if (item.text == "alg") options.algebraic = true;
+            else if (item.text == "v") options.verify = true;
+            else options.alpha = true;
+        } else {
+            if (hasCursor) return false;
+            hasCursor = true;
+            auto integer = [](const Value &v, int &n) {
+                bool ok;
+                n = v.text.toInt(&ok);
+                return v.isUnitlessReal() && ok && n >= -65536 && n <= 65536;
+            };
+            int row = 1, column;
+            if (item.isList()) {
+                if (item.items.size() != 2 || !integer(item.items[0], row) || !row ||
+                    !integer(item.items[1], column) || column < 0) return false;
+                options.overwrite = row < 0;
+            } else {
+                if (!integer(item, column)) return false;
+                options.overwrite = column < 0;
+                column = std::abs(column);
+            }
+            // Project the single-line response onto 22-character LCD rows.
+            if (item.isList() || column)
+                options.cursor = (std::abs(row) - 1) * 22 + (column ? column - 1 : 22);
+        }
+    }
+    options.cursor = qMin(options.cursor, int(answer.toUcs4().size()));
+    return true;
+}
+
+// Check object syntax without running the reply, even on a scratch stack.
+bool Backend::validInput(const QString &reply) const {
+    const auto words = tokenize(programSource(tokenize(reply)));
+    if (!validProgram("<< " + words.join(' ') + " >>")) return false;
+    for (const auto &word : words) {
+        if (word == "<<" || word == ">>" || word == "->" || validName(word) ||
+            operations.contains(word) || statisticsKeys.contains(word)) continue;
+        Value item;
+        if (!parseLiteral(word, item).isEmpty()) return false;
+    }
+    return true;
+}
+
 QString Backend::promptCommand(bool input, int &remaining) {
     auto &s = state.stack;
     if (s.isEmpty()) return input ? tr("Need X and Y values") : tr("Need X value");
     if (input && s.size() < 2) return tr("Need Y value");
     const auto &prompt = s.at(s.size() - (input ? 2 : 1));
-    if (!prompt.isString() || !s.last().isString()) return tr("Invalid string");
-    if (!promptHandler) return tr("Program prompts require an interactive terminal");
-
+    if (!prompt.isString()) return tr("Invalid string");
     auto text = stringContents(prompt.text);
+    InputOptions options;
     QString answer;
-    if (input) answer = stringContents(s.last().text);
-    else {
+    if (!input) {
         const auto chars = text.toStdU32String();
         if (chars.size() > 75) text = QString::fromUcs4(chars.data(), 75);
-    }
-    if (!promptHandler(text, input ? &answer : nullptr)) {
-        remaining = -1; // An explicit cancellation must also escape IFERR loops.
-        return tr("Program cancelled");
+    } else if (s.last().isList()) {
+        if (!inputOptions(s.last(), answer, options)) return tr("Invalid list");
+    } else if (s.last().isString()) answer = stringContents(s.last().text);
+    else return tr("Invalid string");
+    if (!promptHandler) return tr("Program prompts require an interactive terminal");
+    QString literal;
+    for (;;) {
+        if (!promptHandler(text, input ? &answer : nullptr, options)) {
+            remaining = -1; // An explicit cancellation must also escape IFERR loops.
+            return tr("Program cancelled");
+        }
+        if (!input) break;
+        literal = '"' + escapeString(answer) + '"';
+        if (!validString(literal)) return tr("Invalid string");
+        if (!options.verify || validInput(answer)) break;
+        options.retry = true;
+        options.cursor = -1;
     }
     s.removeLast();
     if (input) {
-        const auto literal = '"' + escapeString(answer) + '"';
-        if (!validString(literal)) return tr("Invalid string");
         s.last() = Value::string(literal);
         resetProgramDisplay();
     }
@@ -575,6 +641,10 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
         return {};
     }
     if (text == "}") return tr("Invalid list");
+    if (depth && inputFlags.contains(text)) {
+        value = Value::inputFlag(text);
+        return {};
+    }
     if (text.startsWith('"')) {
         if (!validString(text)) return tr("Invalid string");
         value = Value::string(text);

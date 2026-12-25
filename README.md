@@ -742,11 +742,31 @@ Try these at the prompt.
 - `"prompt" "initial" input` consumes both strings. Edit the initial
   text or press Enter to accept it. The cursor starts at the end.
   The result is one string, including any leading and trailing spaces.
-  Use `""` for a blank starting value. OmaRPN implements the HP
-  two-string form. List options for cursor position, entry mode and
-  syntax checking are unavailable.
+  Use `""` for a blank starting value.
+- `"prompt" { options } input` takes a nonempty list in place of the
+  initial string. Options can appear in any order. The default is a blank
+  line with the cursor at the end in insert mode.
 - `"message" msgbox` consumes one string, displays up to 75 characters
   in the terminal and waits for Enter. It returns no value.
+
+| List option | Effect |
+| --- | --- |
+| `"text"` | Start with this editable text. Supply at most one string. |
+| `n` | Start at character n, counting from 1. Negative positions overwrite instead of inserting. Zero moves to the end. |
+| `{ row column }` | Start at a one-based row and column. A negative row selects overwrite. Column zero moves to the end of that row. |
+| `alg` | Request algebraic/program entry. The CLI already accepts program text. |
+| `α` or `alpha` | Request alpha lock. Letters are always available on a terminal keyboard. |
+| `v` | Check the reply as one or more RPL objects without executing them. On invalid syntax, edit the same text and try again. |
+
+Give at most one cursor position. OmaRPN edits one logical line, counting
+Unicode characters in rows of 22 for the two-number form. Positions past
+the text move to its end. The flags are unquoted inside lists. You can
+still use `v`, `alg` and `alpha` as variable names outside lists.
+
+Try `"Move?" { "5" -1 v } input`. Press **9** and **Enter** to replace
+the default and return `"9"`. The `v` flag checks syntax only. For example,
+`1 0 /` is valid input and returns a string without performing division.
+HP 48 export maps `alg`, `alpha` (or `α`) and `v` to `ALG`, `α` and `V`.
 
 For example, this program draws a board, asks for a move and echoes it.
 Press Enter after each line. Pressing Enter at the move prompt accepts 5.
