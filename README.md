@@ -4,7 +4,7 @@
 [![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](DEVELOPMENT.md#building-and-testing)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
+OmaRPN is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
 
 **[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Desktop](#desktop-calculator) · [CLI](#command-line-calculator) · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · **[User manual](docs/manual/README.md)** · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
@@ -12,17 +12,10 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/desktop.md#keypad) or [keyboard shortcuts](docs/manual/desktop.md#keyboard) to work with fractions, units, complex numbers and matrices on the same stack.
 
-<img src="docs/screenshots/desktop.png" width="360" alt="Desktop stack with 1/3, 42 km, the complex number 3 + 4i and a two-by-two matrix">
-
-<details>
-<summary>Light and dark Omarchy themes</summary>
-
 <p align="center">
-  <img src="docs/screenshots/preview-dark.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
-  <img src="docs/screenshots/preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
+  <img src="docs/screenshots/preview-dark.png" width="360" alt="Catppuccin dark theme showing ⅓, 42 km, 3 + 4i and a two-by-two matrix">
+  <img src="docs/screenshots/preview-light.png" width="360" alt="Catppuccin Latte light theme showing the same fraction, distance, complex number and matrix">
 </p>
-
-</details>
 
 - **Keyboard and touch** — use shortcuts, tap the colored shift keys, or swipe to undo a whole number.
 - **Scientific functions** — work with powers, roots, logarithms, trigonometry, and six memory registers.
