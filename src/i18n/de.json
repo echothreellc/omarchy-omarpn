@@ -387,5 +387,6 @@
   "Memory": "Speicher",
   "Esc  Back": "Esc  Zurück",
   "Completed: %1": "Ausgeführt: %1",
-  "Line %1": "Zeile %1"
+  "Line %1": "Zeile %1",
+  "Ctrl+G  Cancel": "Strg+G  Abbrechen"
 }

@@ -68,7 +68,6 @@ bool Screen::open(bool color) {
         return false;
     curs_set(1);
     set_escdelay(40);
-    wtimeout(stdscr, 75);
     if (color && has_colors() && start_color() == OK && use_default_colors() == OK) {
         init_pair(1, COLOR_BLUE, -1);
         init_pair(2, COLOR_GREEN, -1);
@@ -97,7 +96,7 @@ bool Screen::resize() {
     return true;
 }
 
-Event Screen::next() {
+Event Screen::next(int timeout) {
     if (stopping) return {Key::Close};
     if (suspending) {
         suspending = 0;
@@ -116,8 +115,9 @@ Event Screen::next() {
     if (interrupted) {
         interrupted = 0;
         pasting = false;
-        return {Key::Cancel};
+        return {Key::Interrupt};
     }
+    wtimeout(stdscr, timeout);
     wint_t c = 0;
     const int status = get_wch(&c);
     if (status == ERR) {
@@ -160,6 +160,7 @@ Event Screen::next() {
         case 16: return {Key::Up};
         case 14: return {Key::Down};
         case 27: return {Key::Escape};
+        case 7: return {Key::Interrupt};
         case 21: return {Key::Cancel};
         case 26: suspending = 1; return {Key::Idle};
         }
@@ -210,6 +211,21 @@ void inputLine(int row, const Draft &draft, const std::wstring &marker) {
     move(row, col + left);
 }
 
+// Seven lines of 22 cells. On short terminals omit the horizontal border
+// before taking space from the LCD or the response field.
+void panel(const QStringList &lines, int top, bool border, int count = 7) {
+    const int col = (COLS - 24) / 2;
+    const int style = COLOR_PAIR(3);
+    if (border) {
+        put(top - 1, col, L"+----------------------+", 24, style);
+        put(top + count, col, L"+----------------------+", 24, style);
+    }
+    for (int i = 0; i < count; ++i) {
+        put(top + i, col, L"|                      |", 24, style);
+        put(top + i, col + 1, printable(lines.value(i)), 22);
+    }
+}
+
 void workspace(const View &view) {
     const int width = COLS - 2;
     const int divider = !view.hideMemory && COLS >= 96 && LINES >= 20 ? COLS * 3 / 5 : 0;
@@ -217,12 +233,13 @@ void workspace(const View &view) {
     const int recent = COLS >= 80 && LINES >= 24 ? qMin(8, 3 + (LINES - 24) / 5) : 0;
     const int bottom = LINES - 5 - (recent ? recent + 2 : 0);
     const int heading = A_BOLD | COLOR_PAIR(1);
-    put(2, 1, printable(QObject::tr("Stack").toUpper()), stackWidth, heading);
+    const int first = view.frozen.isEmpty() ? 3 : 4;
+    if (first == 3) put(2, 1, printable(QObject::tr("Stack").toUpper()), stackWidth, heading);
     const int depth = view.stack.size();
-    int visible = bottom - 2;
-    if (depth > visible) {
+    int visible = bottom - first + 1;
+    if (depth > visible && visible > 2) {
         --visible;
-        put(3, 1, printable(QObject::tr("%1 more").arg(depth - visible)), stackWidth);
+        put(first, 1, printable(QObject::tr("%1 more").arg(depth - visible)), stackWidth);
     }
     if (!depth) right(bottom, 1, stackWidth, QObject::tr("Empty stack"));
     for (int level = 1; level <= qMin(depth, visible); ++level) {
@@ -272,6 +289,34 @@ void report(View &view, int height) {
 }
 }
 
+bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
+                     const Draft *answer, bool overwrite) {
+    if (pasting) return true;
+    erase();
+    curs_set(answer && !small() ? (overwrite ? 2 : 1) : 0);
+    if (small()) {
+        put(0, 0, printable(QObject::tr("Resize to 40 x 10")), COLS, A_BOLD);
+    } else {
+        const int top = lcd.active ? qMax(0, (LINES - 10) / 2) : 0;
+        if (lcd.active) panel(lcd.lines, top, LINES >= 12);
+        const int row = lcd.active ? top + (LINES >= 12 ? 8 : 7) : 1;
+        const int width = COLS - 2;
+        auto text = printable(prompt);
+        int y = row;
+        while (!text.empty() && y <= LINES - (answer ? 3 : 2)) {
+            size_t end = 0;
+            int used = 0;
+            while (end < text.size() && used + wcwidth(text[end]) <= width)
+                used += wcwidth(text[end++]);
+            put(y++, 1, text.substr(0, end), width, A_BOLD);
+            text.erase(0, end);
+        }
+        put(LINES - 1, 1, printable(QObject::tr("Ctrl+G  Cancel")), width, COLOR_PAIR(3));
+        if (answer) inputLine(LINES - 2, *answer, overwrite ? L"_" : L">");
+    }
+    return refresh() != ERR;
+}
+
 bool Screen::draw(View &view, const Draft &draft) {
     if (pasting) return true;
     erase();
@@ -298,13 +343,21 @@ bool Screen::draw(View &view, const Draft &draft) {
         put(LINES - 1, 1, printable(QObject::tr("Esc  Back")), width, A_BOLD);
     } else {
         curs_set(1);
-        workspace(view);
+        if (view.frozen.isEmpty()) workspace(view);
+        else if (view.mask & 2) {
+            // A frozen stack area replaces normal output until the next submission.
+            if (LINES < 13) erase();
+            panel(view.frozen, qMax(0, (LINES - 10) / 2), LINES >= 14);
+        } else {
+            workspace(view);
+            panel(view.frozen, 2, false, 2);
+        }
         auto hints = printable(QObject::tr("Enter  Run")) + L"   " + edit;
         auto more = hints + L"   " + printable(QObject::tr("Ctrl+L  Redraw"));
         if (cells(more) <= width) hints = more;
         put(LINES - 1, 1, hints, width, A_BOLD);
     }
-    mvhline(LINES - 4, 1, '-', width);
+    if (view.frozen.isEmpty() || LINES >= 13) mvhline(LINES - 4, 1, '-', width);
     put(LINES - 3, 1, printable(view.message), width, COLOR_PAIR(4));
     if (view.report.isEmpty()) {
         const auto marker = view.continuation ? printable(QObject::tr("Line %1").arg(view.continuation) + " >")

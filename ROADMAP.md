@@ -8,7 +8,7 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 ## Next up
 
 Continue [phase 1 of the full-screen terminal calculator](docs/proposals/TUI.md).
-The responsive stack workspace is in place. Next, add interactive program display and input (phase 1D).
+Interactive programs now run in the TUI. Next, add searchable help and actions (phase 1E).
 Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
 
 ## Calculator features

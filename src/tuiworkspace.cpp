@@ -37,6 +37,8 @@ void Workspace::refresh() {
     view.session = fresh ? QObject::tr("(fresh)") : name.isEmpty() ? QObject::tr("(unnamed)") : name;
     const auto display = engine.display();
     view.stack = engine.rows(full);
+    view.frozen = engine.programDisplay().visibleLines();
+    view.mask = engine.programDisplay().mask;
     view.modes = QString("%1  %2  [%3]").arg(engine.angleUnit(), display.value("base").toString())
                                          .arg(view.stack.size());
     view.wordSize = display.value("wordSize").toString() + " bit";
@@ -165,6 +167,7 @@ bool Workspace::input(Event event, int pageSize, QTextStream &output, QString &m
         const auto reply = commands.submit(line);
         if (reply.action == Terminal::Action::Quit) return false;
         refresh();
+        if (!reply.evaluation.ok()) view.frozen.clear();
         present(reply, output);
         output.flush();
         view.message = messages.simplified();

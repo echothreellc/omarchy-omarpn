@@ -387,5 +387,6 @@
   "Memory": "Memory",
   "Esc  Back": "Esc  Back",
   "Completed: %1": "Completed: %1",
-  "Line %1": "Line %1"
+  "Line %1": "Line %1",
+  "Ctrl+G  Cancel": "Ctrl+G  Cancel"
 }

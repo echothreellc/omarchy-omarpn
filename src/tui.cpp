@@ -1,6 +1,7 @@
 #include "terminal.h"
 #include "translator.h"
 #include "tuiworkspace.h"
+#include "tuiprogram.h"
 #include <QCoreApplication>
 #include <clocale>
 #include <unistd.h>
@@ -66,6 +67,7 @@ int run(Options options, Translator &translator, QString &failure) {
     if (!result.ok()) output << diagnostic(result);
     sessions.persist();
 
+    Tui::Program program(engine, screen);
     Tui::Workspace app(engine, workspace, options.full, options.fresh);
     output.flush();
     app.view.message = messages.simplified();
@@ -77,7 +79,8 @@ int run(Options options, Translator &translator, QString &failure) {
     while (true) {
         QCoreApplication::processEvents();
         if (redraw && !screen.draw(app.view, app.draft)) return 1;
-        const auto event = screen.next();
+        auto event = program.next();
+        if (event.key == Tui::Key::Interrupt) event.key = Tui::Key::Cancel;
         using Tui::Key;
         if (event.key == Key::Error) return 1;
         if (event.key == Key::Close) break;

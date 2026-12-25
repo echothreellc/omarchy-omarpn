@@ -387,5 +387,6 @@
   "Memory": "Hukommelse",
   "Esc  Back": "Esc  Tilbage",
   "Completed: %1": "Udført: %1",
-  "Line %1": "Linje %1"
+  "Line %1": "Linje %1",
+  "Ctrl+G  Cancel": "Ctrl+G  Annuller"
 }

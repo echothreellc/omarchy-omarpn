@@ -387,5 +387,6 @@
   "Memory": "Mémoire",
   "Esc  Back": "Échap  Retour",
   "Completed: %1": "Terminé : %1",
-  "Line %1": "Ligne %1"
+  "Line %1": "Ligne %1",
+  "Ctrl+G  Cancel": "Ctrl+G  Annuler"
 }

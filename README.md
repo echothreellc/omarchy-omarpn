@@ -60,7 +60,10 @@ Use `:full 1` to inspect a clipped value at stored precision.
 
 Incomplete programs continue onto another line. Use `:show` to review
 the draft, `:back` to revise the last line or `:cancel` to discard it.
-Use `omarpn-cli` for interactive programs and automation.
+Try `:run docs/examples/echohunt.rpn` from the repository root. Press 0 to
+scan and Q to quit the game. Programs read keys directly while waiting.
+Ctrl+G cancels a wait or a prompt. A frozen LCD stays visible until the
+next submission. Use `omarpn-cli` for automation.
 
 ## Install on Omarchy
 

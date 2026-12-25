@@ -1,8 +1,8 @@
 # Full-screen terminal calculator
 
-**Phase 1C complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
+**Phase 1D complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
 uses the shared library and ncursesw. It supports a responsive stack, reports,
-command history and continuation input. Interactive programs are next. Track progress in the
+command history and continuation input. The program LCD and prompts are available. Searchable help and actions are next. Track progress in the
 [terminal roadmap](../../ROADMAP.md#terminal-experience). Build **`omarpn-tui` as a separate executable from phase 1**.
 Keep `omarpn-cli` as the interactive shell and batch calculator. Both
 terminal programs use the same calculator engine, commands and sessions.

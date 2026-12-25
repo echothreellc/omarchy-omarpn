@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QStringList>
+#include "backend.h"
 #include <string>
 
 struct screen;
@@ -8,7 +8,7 @@ struct screen;
 namespace Tui {
 enum class Key {
     Idle, Redraw, Close, Quit, Error, Enter, Cancel, Left, Right, Home, End, Backspace, Delete, Text,
-    Up, Down, PageUp, PageDown, Escape
+    Up, Down, PageUp, PageDown, Escape, Interrupt
 };
 
 struct Event {
@@ -26,7 +26,8 @@ struct Draft {
 struct View {
     QString session, modes, wordSize, message;
     QStringList stack, memory, results;
-    QStringList report;
+    QStringList report, frozen;
+    int mask = 0;
     int scroll = 0;
     int continuation = 0;
     bool hideMemory = false;
@@ -42,7 +43,9 @@ public:
     ~Screen();
 
     bool open(bool color);
-    Event next();
+    Event next(int timeout = 75);
+    bool program(const Backend::ProgramDisplay &lcd, const QString &prompt,
+                 const Draft *answer, bool overwrite);
     bool small() const;
     bool draw(View &view, const Draft &draft);
     int pageSize() const;
