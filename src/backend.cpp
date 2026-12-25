@@ -1319,6 +1319,37 @@ QString Backend::blockCommand(bool replace, int &remaining) {
     return {};
 }
 
+QString Backend::factorMatrix(const QString &key, int depth, int &remaining) {
+    auto &s = state.stack;
+    const auto &a = s.constLast();
+    if (!a.isMatrix()) return tr("Invalid array");
+    const int m = a.rowCount(), n = a.columns;
+    if ((key == "lu" && m != n) || m * m > arrayLimit || n * n > arrayLimit)
+        return tr("Invalid array dimensions");
+    if (s.size() > 98) return tr("Stack full");
+    if (depth && (remaining -= qMin(m, n) * (m * n + m * m + n * n)) < 0)
+        return tr("Program limit exceeded");
+    QStringList cells;
+    for (const auto &cell : a.items) cells.append(cell.operand());
+    const auto factors = Decimal::factor(key, cells, n);
+    if (factors.isEmpty()) return tr("Singular matrix");
+    const int widths[] = {key == "qr" ? m : n, n, key == "qr" ? n : m};
+    state.takeArgs(1);
+    for (int i = 0; i < 3; ++i) {
+        auto matrix = Value::array(true);
+        matrix.columns = widths[i];
+        for (const auto &value : factors[i]) {
+            if (value.error != Decimal::Error::None) return mathMessage(value.error);
+            auto cell = Value::real(value.decimal);
+            cell.fraction = value.label;
+            cell.prepareCell();
+            matrix.items.append(cell);
+        }
+        s.append(matrix);
+    }
+    return {};
+}
+
 QString Backend::linearSystem(const QString &key, int depth, int &remaining) {
     const bool solve = key == "/" || key == "lsq";
     const auto &a = state.stack.constLast();
@@ -1812,6 +1843,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value::string(literal));
         return {};
     }
+    if (key == "lu" || key == "lq" || key == "qr") return factorMatrix(key, depth, remaining);
     if (key == "rank" || key == "cond" || key == "rref" ||
         key == "det" || key == "trace" || key == "lsq" ||
         ((key == "inv" || key == "/") && s.last().isMatrix()))

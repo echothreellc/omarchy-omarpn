@@ -13,7 +13,7 @@ const QStringList Backend::lineCommands{
     "→row", "->row", "row→", "row->", "→col", "->col", "col→", "col->"
 };
 const QStringList Backend::operations = QString(
-    "+ - * / ^ % mod root sqrt sq square r->c r→c c->r c→r re im conj inv neg sign abs dot cross det trace rank cond rref lsq trn idn con rdm ranm sub repl arg polar rect fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi rand random "
+    "+ - * / ^ % mod root sqrt sq square r->c r→c c->r c→r re im conj inv neg sign abs dot cross det trace rank cond rref lu lq qr lsq trn idn con rdm ranm sub repl arg polar rect fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi rand random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "dup enter swap over drop pick roll lastx lastarg result clear undo redo "

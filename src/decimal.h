@@ -40,6 +40,7 @@ struct Fraction {
     QString label;
     Error error = Error::None;
 };
+QList<QList<Fraction>> factor(const QString &key, const QStringList &cells, int columns);
 QList<Fraction> linearSystem(const QString &key, const QStringList &cells, int columns, const QStringList &rhs);
 Fraction dotProduct(const QStringList &y, const QStringList &x);
 Result vectorNorm(const QStringList &values);

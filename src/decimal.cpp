@@ -1148,6 +1148,132 @@ QList<Decimal::Fraction> Decimal::linearSystem(const QString &key, const QString
     return result;
 }
 
+namespace {
+using Factor = QList<Decimal::Fraction>;
+
+// Pack Crout factors into A. The diagonal belongs to L, so U has unit
+// diagonal. Swap the entire row, including previously computed L entries.
+bool crout(Matrix &a, std::vector<int> &order) {
+    const auto n = a.size();
+    for (size_t k = 0; k < n; ++k) {
+        size_t pivot = k;
+        for (size_t i = k + 1; i < n; ++i)
+            if (abs(a[i][k]) > abs(a[pivot][k])) pivot = i;
+        if (a[pivot][k] == 0) {
+            // A zero residual row is representable even with a zero pivot.
+            // A nonzero row cannot be divided by zero to form unit U.
+            while (pivot < n && std::any_of(a[pivot].begin() + k, a[pivot].end(),
+                                           [](const mpq_class &x) { return x != 0; })) ++pivot;
+            if (pivot == n) return false;
+        }
+        a[k].swap(a[pivot]);
+        std::swap(order[k], order[pivot]);
+        if (a[k][k] == 0) continue;
+        for (size_t j = k + 1; j < n; ++j) a[k][j] /= a[k][k];
+        for (size_t i = k + 1; i < n; ++i)
+            for (size_t j = k + 1; j < n; ++j) a[i][j] -= a[i][k] * a[k][j];
+    }
+    return true;
+}
+
+// Store columns contiguously. Factor Aᵀ for LQ and transpose the outputs.
+// Apply the same reflectors to I to obtain the full Qᵀ, including the
+// orthogonal complement for tall or rank-deficient inputs.
+void orthogonalFactors(const Matrix &a, bool lq, std::vector<int> &order, Factor &q, Factor &r) {
+    const int m = lq ? a.front().size() : a.size();
+    const int n = order.size();
+    std::vector<Number> cols((n + m) * m), v(m), norms(n);
+    auto at = [&](int i, int j) { return cols[j * m + i].v; };
+    for (int j = 0; j < n + m; ++j)
+        for (int i = 0; i < m; ++i) {
+            if (j >= n) mpfr_set_ui(at(i, j), i == j - n, nearest);
+            else mpfr_set_q(at(i, j), (lq ? a[j][i] : a[i][j]).get_mpq_t(), nearest);
+        }
+
+    Number alpha, projection, scale, tmp;
+    for (int k = 0; k < std::min(m, n); ++k) {
+        int pivot = k;
+        for (int j = k; j < n; ++j) {
+            mpfr_set_zero(norms[j].v, 1);
+            for (int i = k; i < m; ++i)
+                mpfr_fma(norms[j].v, at(i, j), at(i, j), norms[j].v, nearest);
+            if (mpfr_greater_p(norms[j].v, norms[pivot].v)) pivot = j;
+        }
+        if (mpfr_zero_p(norms[pivot].v)) break;
+        for (int i = 0; i < m; ++i) mpfr_swap(at(i, k), at(i, pivot));
+        std::swap(order[k], order[pivot]);
+
+        // H = I − 2vvᵀ/(vᵀv). Choose the sign opposite the leading
+        // component so the subtraction forming v cannot cancel.
+        mpfr_sqrt(alpha.v, norms[pivot].v, nearest);
+        if (mpfr_sgn(at(k, k)) >= 0) mpfr_neg(alpha.v, alpha.v, nearest);
+        mpfr_sub(v[k].v, at(k, k), alpha.v, nearest);
+        mpfr_set(at(k, k), alpha.v, nearest);
+        for (int i = k + 1; i < m; ++i) {
+            mpfr_set(v[i].v, at(i, k), nearest);
+            mpfr_set_zero(at(i, k), 1);
+        }
+        mpfr_mul(scale.v, alpha.v, v[k].v, nearest);
+        mpfr_ui_div(scale.v, 1, scale.v, nearest);
+        for (int j = k + 1; j < n + m; ++j) {
+            mpfr_set_zero(projection.v, 1);
+            for (int i = k; i < m; ++i)
+                mpfr_fma(projection.v, v[i].v, at(i, j), projection.v, nearest);
+            mpfr_mul(projection.v, projection.v, scale.v, nearest);
+            for (int i = k; i < m; ++i) {
+                mpfr_mul(tmp.v, v[i].v, projection.v, nearest);
+                mpfr_fma(at(i, j), v[i].v, projection.v, at(i, j), nearest);
+                // Suppress cancellation noise relative to the update, never
+                // relative to an unrelated large column.
+                mpfr_div_2ui(tmp.v, tmp.v, 448, nearest);
+                if (mpfr_cmpabs(at(i, j), tmp.v) < 0) mpfr_set_zero(at(i, j), 1);
+            }
+        }
+    }
+    auto append = [&](Factor &out, int i, int j) {
+        const auto value = cols[j * m + i].format();
+        out.append({value.value, {}, value.error});
+    };
+    for (int i = 0; i < m; ++i)
+        for (int j = 0; j < m; ++j) append(q, lq ? i : j, n + (lq ? j : i));
+    for (int i = 0; i < (lq ? n : m); ++i)
+        for (int j = 0; j < (lq ? m : n); ++j) append(r, lq ? j : i, lq ? i : j);
+}
+}
+
+QList<QList<Decimal::Fraction>> Decimal::factor(const QString &key, const QStringList &cells, int n) {
+    const int m = cells.size() / n;
+    const int size = key == "qr" ? n : m;
+    std::vector<int> order(size);
+    std::iota(order.begin(), order.end(), 0);
+    Matrix a(m, Row(n));
+    bool exact = false;
+    for (int i = 0; i < cells.size(); ++i) {
+        exact |= cells[i].contains('/');
+        a[i / n][i % n] = coefficient(cells[i]);
+    }
+    Factor first, second, permutation;
+    if (key == "lu") {
+        if (!crout(a, order)) return {};
+        for (int i = 0; i < m; ++i)
+            for (int j = 0; j < n; ++j) {
+                first.append(productResult(i >= j ? a[i][j] : 0, exact));
+                second.append(productResult(i < j ? a[i][j] : int(i == j), exact));
+            }
+    } else if (key == "qr") {
+        orthogonalFactors(a, false, order, first, second);
+    } else {
+        orthogonalFactors(a, true, order, second, first);
+    }
+    // LU and LQ permute rows (PA). QR permutes columns (AP).
+    for (int i = 0; i < size; ++i)
+        for (int j = 0; j < size; ++j) {
+            const bool one = key == "qr" ? order[j] == i : order[i] == j;
+            permutation.append(Fraction{one ? "1" : "0", {}});
+        }
+    return {first, second, permutation};
+}
+
 Decimal::Result Decimal::vectorNorm(const QStringList &values) {
     mpq_class sum;
     for (const auto &value : values) {

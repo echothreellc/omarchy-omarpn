@@ -1,6 +1,6 @@
 # Vectors and matrices
 
-**Phases 1–6 and stage 7A implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+**Phases 1–6 and stages 7A–7B implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
 [vector calculations](../../README.md#vector-calculations),
 [matrix calculations](../../README.md#matrix-calculations-and-indexing),
 [row and column operations](../../README.md#rows-columns-and-submatrices) and
@@ -205,12 +205,14 @@ and RREF, generalized to rectangular matrices, and INV for COND.
 
 #### 7B. LU, LQ and QR decompositions
 
-Commands include `LU`, `LQ` and `QR`.
-
-Record factor dimensions and permutation conventions. Reconstruct the
-input from the returned factors and permutations. Check triangular
-structure and orthogonality where applicable. Include a matrix that
-requires a row swap, tall and wide inputs, and rank-deficient cases.
+Implemented [LU, LQ and QR](../../README.md#lu-lq-and-qr-decompositions)
+with the stack order and permutations in the
+[HP 48G User’s Guide, 14-21](https://www.hp.com/ctg/Manual/c00442262.pdf#page=185).
+Crout elimination uses partial row pivoting and a unit diagonal in U.
+OmaRPN rejects a zero pivot that would require division by zero.
+Householder QR chooses the remaining column with the largest trailing
+norm. LQ applies the same operation to the transpose. Both return full
+orthogonal factors. The 1,024-cell limit applies to each result.
 
 #### 7C. Singular values and SVD
 

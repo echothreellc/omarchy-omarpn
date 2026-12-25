@@ -1048,6 +1048,53 @@ private slots:
         QCOMPARE(b.rows(true).last(), "{ 3 }");
     }
 
+    // HP 48G User's Guide 14-21. GX ROM on x48ng confirms Crout
+    // normalization, pivoting, reflector signs and P in level 1.
+    void matrixFactors() {
+        auto check = [](QString input, QString op, QStringList factors) {
+            Backend b;
+            b.press("paste", input);
+            QCOMPARE(b.error(), QString());
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), factors);
+            Backend restored;
+            QVERIFY(restored.restore(b.saveWithHistory()));
+            restored.press("undo");
+            QCOMPARE(restored.save(), before);
+            restored.press("redo");
+            QCOMPARE(restored.rows(true), factors);
+            restored.press("lastx");
+            restored.press("lastarg");
+            QCOMPARE(restored.rows(true), factors + QStringList({input, input}));
+        };
+        const QString swap = "[[0 1][1 0]]", identity = "[[1 0][0 1]]";
+        check("[[1 2][2 2]]", "lu", {"[[2 0][1 1]]", "[[1 1][0 1]]", swap});
+        check("[[1 2][2 4]]", "lu", {"[[2 0][1 0]]", "[[1 2][0 1]]", swap});
+        check("[[0 1][0 0]]", "lu", {"[[0 0][0 1]]", identity, swap});
+        check("[[1/2 1][1 3]]", "lu", {"[[1/1 0/1][1/2 -1/2]]", "[[1/1 3/1][0/1 1/1]]", swap});
+        const QString reflection = "[[-0.6 -0.8][-0.8 0.6]]";
+        check("[[3][4]]", "qr", {reflection, "[[-5][0]]", "[[1]]"});
+        check("[[3 4]]", "lq", {"[[-5 0]]", reflection, "[[1]]"});
+        check("[[1 0][0 2]]", "qr", {"[[0 1][-1 0]]", "[[-2 0][0 1]]", swap});
+        check("[[1 2][3 4]]", "lq", {"[[-5 0][-2.2 -0.4]]", "[[-0.6 -0.8][0.8 -0.6]]", swap});
+        check("[[0 0][0 0]]", "qr", {identity, "[[0 0][0 0]]", identity});
+        check("[[3 6][4 8]]", "qr", {reflection, "[[-10 -5][0 0]]", swap});
+        check("[[0 2 0][0 0 1][3 0 0]]", "lu",
+              {"[[3 0 0][0 2 0][0 0 1]]", "[[1 0 0][0 1 0][0 0 1]]", "[[0 0 1][1 0 0][0 1 0]]"});
+        // One input becomes three outputs. A failure preserves all 99 levels.
+        Backend full;
+        for (int i = 0; i < 99; ++i) full.press("paste", "[[1]]");
+        const auto before = full.saveWithHistory();
+        full.press("qr");
+        QCOMPARE(full.error(), "Stack full");
+        QCOMPARE(full.saveWithHistory(), before);
+        full.press("drop");
+        full.press("qr");
+        QCOMPARE(full.rows().size(), 100);
+    }
+
     void matrixRecovery() {
         auto fail = [](QStringList args, QString op, QString error) {
             Backend b;
@@ -1064,7 +1111,12 @@ private slots:
             b.press("redo");
             QCOMPARE(b.rows().last(), "8");
         };
-        for (auto op : {"rank", "cond", "rref"}) {
+        fail({"[[1 2]]"}, "lu", "Invalid array dimensions");
+        fail({"[[0 1][0 2]]"}, "lu", "Singular matrix");
+        fail({"[[9e10000][9e10000]]"}, "qr", "Numeric overflow");
+        fail({"<< {1 33} 1 con qr >>"}, "eval", "Invalid array dimensions");
+        fail({"<< {33 1} 1 con lq >>"}, "eval", "Invalid array dimensions");
+        for (auto op : {"rank", "cond", "rref", "lu", "lq", "qr"}) {
             fail({"[1 2]"}, op, "Invalid array");
             fail({"3"}, op, "Invalid array");
             fail({QString("<< 32 idn %1 >>").arg(op)}, "eval", "Program limit exceeded");
@@ -5252,6 +5304,15 @@ private slots:
             QTRY_VERIFY(!menu->property("visible").toBool());
             const QString expected = QString(op) == "rank" ? "2" : QString(op) == "cond" ? "21" : "[[1 0][0 1]]";
             QCOMPARE(b.rows(true), QStringList{expected});
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F9);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
+        for (auto op : {"lu", "lq", "qr"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.rows().size(), 3);
+            QCOMPARE(b.rows().last(), "[[0 1][1 0]]");
             QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
             QTest::keyClick(window, Qt::Key_F9);
             QTRY_VERIFY(menu->property("opened").toBool());

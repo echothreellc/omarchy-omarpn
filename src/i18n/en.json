@@ -307,6 +307,7 @@
   "Count singular values above 10⁻¹⁴ times the largest. HP flag −54 is fixed at its default.": "Count singular values above 10⁻¹⁴ times the largest. HP flag −54 is fixed at its default.",
   "Use a nonsingular square matrix. The norm is the largest absolute column sum.": "Use a nonsingular square matrix. The norm is the largest absolute column sum.",
   "Reduced row echelon form. Clear tiny entries relative to each column using the default HP flag −54 setting.": "Reduced row echelon form. Clear tiny entries relative to each column using the default HP flag −54 setting.",
+  "OmaRPN reports a singular matrix if a zero pivot would require division by zero.": "OmaRPN reports a singular matrix if a zero pivot would require division by zero.",
   "Singular matrix": "Singular matrix",
   "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.": "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.",
   "Invalid array dimensions": "Invalid array dimensions",

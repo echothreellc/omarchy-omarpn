@@ -490,6 +490,34 @@ column sum of the matrix by that of its inverse. A large result warns
 that small input changes may significantly affect the solution. A singular
 matrix reports `Infinite result` and leaves the stack unchanged.
 
+#### LU, LQ and QR decompositions
+
+Each command replaces an m × n matrix A with three matrices. The
+permutation matrix P lands in X. Use `stack` to see all three results.
+Both dimensions must be at most 32 so each square factor fits in 1,024 cells.
+
+| Command | Levels 3, 2, 1 | Reconstruction | Factor sizes |
+| --- | --- | --- | --- |
+| `lu` | L U P | PA = LU | All n × n, requires square A |
+| `lq` | L Q P | PA = LQ | L m × n, Q n × n, P m × m |
+| `qr` | Q R P | AP = QR | Q m × m, R m × n, P n × n |
+
+`lu` pivots rows and puts the ones on the diagonal of U. For example,
+`[[1 2][2 2]] lu` leaves `[[2 0][1 1]] [[1 1][0 1]] [[0 1][1 0]]`.
+Some singular matrices still have valid factors. If a zero pivot would
+require division by zero, as in `[[0 1][0 2]] lu`, OmaRPN reports
+`Singular matrix` and preserves the stack.
+
+`lq` pivots rows and leaves zeros above the diagonal of L. `qr` pivots
+columns and leaves zeros below the diagonal of R. Both return a full
+orthogonal Q, even for rank-deficient inputs. Signs and the order of
+tied pivots can vary between implementations.
+
+```text
+[[3 4]] lq  →  [[-5 0]] [[-0.6 -0.8][-0.8 0.6]] [[1]]
+[[3][4]] qr  →  [[-0.6 -0.8][-0.8 0.6]] [[-5][0]] [[1]]
+```
+
 ### Complex numbers
 
 Enter `(real,imaginary)` as one RPN token with no spaces. Use decimal points
@@ -1669,7 +1697,8 @@ Operators finish the current entry automatically. An empty stack shows blank val
 ## Matrix Writer
 
 Press **F9** or choose **Settings → Matrix**. The menu also runs common
-array commands on the stack, including transpose, determinant and least squares.
+array commands on the stack, including transpose, determinant, least squares and
+[LU, LQ and QR decompositions](#lu-lq-and-qr-decompositions).
 
 A matrix in **X** can use up to four display lines while occupying one
 stack level. Other matrices show one line. Starting a number temporarily
