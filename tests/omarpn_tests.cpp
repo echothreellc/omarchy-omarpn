@@ -5205,6 +5205,19 @@ private slots:
         QCOMPARE(legacy.value("session").toByteArray(), original.save());
     }
 
+    void legacySessionFixture() {
+        QFile file(QFINDTESTDATA("fixtures/legacy-session.bin"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        Backend b;
+        QVERIFY(b.restore(file.readAll()));
+        QCOMPARE(b.rows(), QStringList{"42"});
+        QCOMPARE(b.results().size(), 1);
+        QCOMPARE(b.results().first().expression, "6 7 *");
+        QVERIFY(b.canUndo());
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList({"42", "9"}));
+    }
+
     void sessionCompatibility() {
         Backend b;
         QByteArray bytes;

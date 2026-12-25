@@ -281,3 +281,24 @@ GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners.
 Keep GitHub release immutability enabled. Before tagging, update the README package links, filenames, verification command and `SHA256SUMS` link together. The workflow publishes the hashes in the release notes and checksum file.
 
 After publication, verify both packages with `gh release verify-asset` and compare them with the CI artifacts. Test that a missing or mismatched checksum prevents installation. Never replace a published package or reuse a tag.
+
+## Persistence formats
+
+The desktop profile stores a binary session under the QSettings key
+`session`. The CLI and TUI share a binary file named `session` per workspace.
+All three use Backend serialization with big-endian QDataStream (Qt 6.0).
+The stream version fixes Qt's encoding independently of our schema.
+
+Legacy state records start with a double-list count or RPN1–RPN7, RPNA
+or RPNC. Optional RPNE, RPND and RPNB prefixes carry fit model, columns
+and polar mode. RPN8 wraps state and undo/redo records. RPN9 adds results.
+The frozen `tests/fixtures/legacy-session.bin` comes from 08b5f92 using
+paste 6, paste 7, multiply, record result, paste 9, undo. Keep fixtures
+independent of the current writer. Earlier formats also have inline
+fixtures in the Qt session compatibility tests.
+
+Version the binary schema and desktop preferences independently from app
+releases. Read older records into memory and migrate on the next changed
+save. Reject unsupported versions or invalid data before replacing live
+state or writing to disk. Keep command history as raw lines and leave
+text configuration, RPN programs and temporary locks outside this format.
