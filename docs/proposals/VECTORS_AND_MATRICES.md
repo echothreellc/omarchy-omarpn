@@ -43,12 +43,13 @@ Three distinctions matter from the outset.
   one-column matrix. Preserve those distinctions through `same`, storage,
   copy and recall.
 - Array positions are one-based. Use a **list** such as `{2 1}` for a
-  matrix coordinate. A bracketed vector is a different object. See the
+  matrix coordinate. A single integer counts across rows starting at 1.
+  For a matrix with three columns, position 4 and `{2 1}` select the same cell. See the
   [guide to extracting and replacing elements](https://www.hp.com/ctg/Manual/c00442262.pdf#page=171).
 - Use `egv` for EGV and `egvl` for EGVL. Do not introduce `eig` as a
   second spelling. Preserve `fact` for factorial when presenting the FACTR menu.
 
-## Seven implementation phases
+## Eight implementation phases
 
 ### 1. Array objects, entry and storage
 
@@ -58,19 +59,22 @@ data between snapshots and detach before editing. Keep shape information
 even when a dimension equals one.
 
 Parse balanced brackets as one operand in the shared tokenizer, including
-inside RPN programs. Accept adjacent rows and spaces between rows. Reject
+inside RPN programs and lists. Preserve existing strings, quoted expressions,
+list delimiters and complex pair syntax. Accept adjacent rows and spaces between rows. Reject
 ragged rows, mixed scalar and row syntax, unexpected nesting and unfinished
 literals as a single error. Never evaluate arbitrary commands inside an array.
 Start with decimal and scientific notation. Preserve exact rational elements
-when supported, and reject unsupported element types explicitly. Defer
-complex and unit-bearing arrays until their arithmetic is specified.
+when supported, and reject unsupported element types explicitly. Add complex elements in
+Phase 8. Unit-bearing arrays remain outside this proposal.
 
 Support `enter`, `pick`, `roll`, `swap`, A–F, named variables, `same`,
 RPN parameters, results, LAST X, LASTARG, undo/redo and both session copy
 modes. New serialized tags must preserve existing sessions. Validate shape,
 element count and element types before allocating or restoring. Define
 tested size and work limits for arrays, history and expensive operations
-before release. Check dimension products for overflow.
+before release. Check dimension products for overflow. Measure serialized
+history size and restore time with repeated edits, including arrays nested in
+lists. Verify that every permitted session can be reopened.
 
 ### 2. Vector calculations
 
@@ -109,18 +113,23 @@ For multiplication, check inner dimensions before consuming either operand.
 | `[[10 20][30 40]] {2 1} get` | `30` |
 | `[[10 20][30 40]] {2 1} 99 put` | `[[10 20][99 40]]` |
 
-Implement integer lists for dimensions and positions, including
-storage, recall and inspection. Keep their type distinct from vectors.
-Cover SIZE, GET, PUT, IDN, CON, RDM and RANM. Specify dimension forms,
+Reuse [existing lists](../../README.md#lists) for dimensions and coordinates.
+Validate their length, integer entries and bounds when used for indexing.
+Extend `size`, `get` and `put` without changing list or string behavior.
+Test both indexing forms on rectangular matrices. Verify named array access
+separately from stack access before enabling it. Preserve the existing
+named list `put` behavior, which updates the variable and returns no value.
+
+Cover IDN, CON, RDM and RANM. Specify dimension forms,
 resize order, padding and random-element range before enabling each command.
-General heterogeneous lists are a separate feature.
 
 ### 4. Rows, columns and submatrices
 
 Group operations under ROW, COL and MAKE. Cover extraction, insertion, deletion,
 swaps, row scaling and addition, conversion between rows or columns and
 matrices, and submatrix extraction and replacement. Start with the internal
-row and column access needed by statistics. Check GETI, PUTI, SUB, REPL,
+row and column access needed by [advanced statistics](ADVANCED_STATISTICS.md).
+Once these are ready, work on real ΣDAT can begin. Check GETI, PUTI, SUB, REPL,
 →ROW, ROW→, →COL and COL→ individually for stack order and index updates.
 Keep conversion commands distinct from row and column insertion. Test
 rectangular arrays and insufficient stack space for multiple outputs.
@@ -134,14 +143,18 @@ Use a pivoted solve for a system and check its residual. For the
 the coefficient matrix is y and the right-hand vector is x.
 `[[1 0][1 1][1 2]] [1 2 3] lsq` should return `[1 1]`.
 For underdetermined systems, LSQ must return a minimum-norm solution.
-Matrix division remains open, including operand order and support for
-rectangular matrices. Keep it distinct from elementwise division.
+For [square matrix division](https://www.hp.com/ctg/Manual/c00442262.pdf#page=176),
+the right-hand side is y and the coefficient matrix is x, reversing the
+LSQ input order. Verify the solve direction with a nonsymmetric matrix
+and check the residual before enabling division. Leave rectangular division
+open pending verification.
 
 ### 6. Desktop Matrix Writer
 
 Keep the main keypad compact. Offer a Matrix menu and a dedicated editor
-accessible by keyboard and touch. F7 and F8 are candidates pending a
-shortcut and keypad legend review. Keep F5 Statistics and F6 Units intact.
+accessible by keyboard and touch. Keep F5 Statistics, F6 Units,
+F7 Complex and F8 Stack Inspector. Review any new shortcut and keypad
+legends before assigning a key.
 
 ```text
 Matrix Writer                              2 × 3
@@ -165,7 +178,29 @@ theme variants, scrolling and translated labels.
 Review RANK, COND, RREF, LU, LQ, QR, SCHUR, SVD, SVL, EGV and EGVL. For each decomposition specify output order,
 permutations, normalization and singular cases. Test reconstruction and
 residuals. Equivalent signs or eigenvector scales can describe the same
-answer. Defer operations requiring complex output until complex values exist.
+answer. Start with real results. Defer complex eigenpairs, including those
+of real matrices, to Phase 8. Reject unsupported results without losing inputs.
+
+### 8. Complex vectors and matrices
+
+Reuse the [scalar complex syntax](../../README.md#complex-numbers) in vectors
+such as `[1 (3,4)]` and matrices such as `[[(0,1) 2][3 (4,-1)]]`.
+Promote real entries to complex values with zero imaginary part when any
+entry is complex. Preserve complex type through zero imaginary results,
+element access, storage, undo and session restore. Keep ΣDAT real.
+
+Extend arithmetic, matrix products, determinants, inverses and solves to
+mixed real and complex operands. Use the Euclidean norm, so `[3 (0,4)] abs`
+returns the real value 5. Verify HP behavior for DOT and TRN before assigning
+semantics. Test plain and conjugate transpose separately. For `[(0,1)]`
+paired with itself, a bilinear product gives −1 and a Hermitian product
+gives 1. Use distinct operands to check which argument is conjugated.
+Document any extensions using the [command verification guide](../../DEVELOPMENT.md#command-verification).
+
+Test complex eigenpairs of `[[0 -1][1 0]]` against eigenvalues ±i and
+check each residual A v − λ v. Extend Matrix Writer and Stack Inspector
+to show both components. Honor RECT/POLAR for display and preserve full
+rectangular pairs for editing, copy and serialization.
 
 ## Shared presentation and interchange
 
@@ -175,7 +210,9 @@ answer. Defer operations requiring complex output until complex values exist.
 - Preserve existing formatted JSON fields. Add typed array data with shape
   and decimal strings, for example
   `{"type":"matrix","shape":[2,2],"values":[["1","2"],["3","4"]]}`.
-  Specify an exact fraction representation before enabling rational arrays.
+  Use the existing `typed` maps and zero-based stack row keys. Reuse scalar
+  complex records for complex entries. Specify an exact fraction representation
+  before enabling rational arrays.
 - Coordinate multiline bracket input with the [terminal editing work](../../ROADMAP.md#terminal-experience).
   Continuation prompts should recognize incomplete input and allow cancellation.
   Single-line arrays must already work in scripts and at the prompt.
@@ -188,7 +225,7 @@ answer. Defer operations requiring complex output until complex values exist.
 
 Follow the existing [precision contract](../../README.md#precision). Use at
 least 512-bit MPFR working precision and retain 64 significant decimal digits
-for stored real results. Accumulate dot products before rounding. Use GMP
+for stored real results and each complex component. Accumulate dot products before rounding. Use GMP
 rationals for supported exact operations. Keep math out of QML.
 
 Test cancellation, nearly dependent rows, singular matrices, invalid

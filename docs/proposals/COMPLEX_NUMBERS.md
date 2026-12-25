@@ -197,6 +197,6 @@ a full stack during C→R and an invalid operation inside a program. Check
 that errors preserve the stack, unfinished input, memory and undo history.
 Run the engine suite and coverage checks for each implementation phase.
 
-Complex vectors and matrices are a follow-up once both scalar and array
-storage are stable. Specify conjugate transpose and inner-product behavior
+See [Phase 8 of the array proposal](VECTORS_AND_MATRICES.md#8-complex-vectors-and-matrices)
+for complex vectors and matrices. Specify conjugate transpose and inner-product behavior
 before extending array commands. Keep the initial statistics dataset real.

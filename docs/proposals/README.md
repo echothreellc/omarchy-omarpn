@@ -11,7 +11,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | [Value type review](VALUE_TYPES.md) | Shared value kinds, session compatibility and future numeric types. |
 | [Complex numbers](COMPLEX_NUMBERS.md) | Rectangular arithmetic, polar display, scientific functions and desktop entry. |
 | [Game ideas](GAMES.md) | Proposed RPN games, mathematical concepts, calculator requirements and HP 48 checks. |
-| [Vectors and matrices](VECTORS_AND_MATRICES.md) | Array objects, linear algebra and the shared Matrix Writer. |
+| [Vectors and matrices](VECTORS_AND_MATRICES.md) | Real and complex arrays, linear algebra and the shared Matrix Writer. |
 | [Advanced statistics](ADVANCED_STATISTICS.md) | Multivariable ΣDAT, regression, curve fitting, distributions and inference. |
 | [Numerical differential testing](NUMERICAL_TESTING.md) | Independent high-precision checks, seeded replay and decimal midpoint rounding. |
 
@@ -24,6 +24,7 @@ These documents describe proposed changes and the decisions behind implemented f
 5. Implement linear systems and factorization as needed.
 6. Build the Matrix Writer and connect it to the desktop calculator.
 7. Extend the desktop statistics interface and add advanced analysis.
+8. Extend array operations and the Matrix Writer to complex values. Keep ΣDAT real.
 
 The phase numbers in each proposal track its own work. Multiline array input and
 CSV/TSV support are shared [terminal proposals](../../ROADMAP.md#terminal-experience).

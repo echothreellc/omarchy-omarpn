@@ -31,7 +31,7 @@ Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 
 ## Vectors and matrices
 
-Follow the [seven-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
+Follow the [eight-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
 and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
 
 - [ ] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
@@ -41,6 +41,7 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 - [ ] Add determinants, inverses and linear system solvers.
 - [ ] Build a desktop Matrix Writer shared with Statistics.
 - [ ] Add advanced linear algebra, decompositions and eigenvalue operations.
+- [ ] Extend vectors and matrices to complex values, including complex inner products, conjugate transpose and complex eigenpairs.
 
 ## Statistics
 
