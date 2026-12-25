@@ -136,7 +136,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
     auto press = [&](const QString &key) {
         const auto action = key.section(' ', 0, 0);
         const auto payload = key.section(' ', 1);
-        const auto event = engine.press(action, Backend::variableActions.contains(action) ? Backend::variableName(payload) : payload);
+        const auto event = engine.press(action == "sign" ? "neg" : action, Backend::variableActions.contains(action) ? Backend::variableName(payload) : payload);
         auto display = engine.display();
         if (!event.copyText.isEmpty()) display.insert("copyText", event.copyText);
         return display;
@@ -205,7 +205,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then sign end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }

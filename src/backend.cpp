@@ -459,7 +459,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         input.insert(input.size() - suffixed, hexLetter ? key.right(1) : key);
         return {};
     }
-    if (key == "sign" && !current.isEmpty()) {
+    if (key == "neg" && !current.isEmpty()) {
         if (current == "#") return tr("Invalid number");
         int pos = start + current.indexOf('e') + 1 + enteringWord();
         if (input.mid(pos, 1) == "-") input.remove(pos, 1);

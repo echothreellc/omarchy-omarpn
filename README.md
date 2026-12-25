@@ -108,6 +108,11 @@ the circumference of a circle with radius 3. In `--keys` mode, `e` still
 starts an exponent.
 
 Each number pushes one operand. Use `enter` to duplicate the top value.
+Use `neg` to negate x and `sign` to get −1, 0 or 1 according to its sign.
+For example, `-7 neg` gives `7` and `-7 sign` gives `-1`. The keypad’s
+**±** key still changes the sign, including during exponent entry.
+In `--keys` mode, the legacy key ID `sign` still presses **±**.
+
 Use `fact` to calculate the factorial of the top
 value. It must be an integer from 0 through 4000.
 Quote expressions containing `*` so the shell leaves it intact. Run
@@ -620,7 +625,7 @@ X 1  9
 `then` removes the test value from the stack. Any nonzero unitless real
 number selects the first branch. Zero selects the optional `else` branch.
 Only the selected branch runs. If you omit `else`, a false test skips to
-`end`. For example, `<< if enter 0 < then sign end >> positive sto` makes
+`end`. For example, `<< if enter 0 < then neg end >> positive sto` makes
 a negative input positive and leaves other inputs unchanged.
 
 Comparisons work both at the prompt and in programs. They compare y to x
@@ -832,7 +837,7 @@ omarpn-cli "'2+3*4' eval"
   `+`, `-`, `*`, `/`, `^`. Write multiplication explicitly as `2*x`.
   Powers associate right to left, so `2^3^2` gives 512 and `-2^2` gives -4.
 - Constants are `pi`, `tau`, `phi` and `euler`. Functions include `sqrt`,
-  `square`, `inv`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
+  `square`, `inv`, `neg`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
   hyperbolic functions and their inverses, `root(y,x)`, `logx(y,x)` and
   `mod(y,x)`. Argument order follows the corresponding stack command.
 - Parameters are local. Other names refer to stored values at call time.

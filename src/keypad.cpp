@@ -4,12 +4,12 @@ namespace {
 const QVariantMap leftKeys{{".","e"}, {"#","r2b"}, {"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
                            {"shl","rol"}, {"shr","ror"}, {"7","over"}, {"8","drop"}, {"9","%"}, {"0","tsec"},
                            {"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
-                           {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"sign","pi"},
+                           {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"neg","pi"},
                            {"e","undo"}, {"swap","undo"}, {"back","clear"}};
 const QVariantMap rightKeys{{"swap","roll"}, {"#","b2r"}, {"base","maskr"}, {"and","bset"}, {"or","bclr"}, {"xor","btst"},
                             {"shl","popcount"}, {"shr","asr"}, {"0","tmsc"}, {"7","toq"}, {"8","toqpi"}, {"9","eval"},
                             {"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
-                            {"sign","euler"}};
+                            {"neg","euler"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
                           {"4","hexD"}, {"5","hexE"}, {"6","hexF"}};
 const QVariantMap angleKeys{{"A","deg"}, {"B","rad"}, {"C","grad"}, {"D",""}, {"E",""}, {"F",""}};

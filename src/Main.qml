@@ -64,7 +64,7 @@ ApplicationWindow {
     readonly property var labels: ({
         "r2b":"R→B", "b2r":"B→R", "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
-        "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
+        "swap":"x↔y", "over":"OVER", "drop":"DROP", "neg":"±", "enter":"ENTER",
         "toq":"→Q", "toqpi":"→Qπ", "eval":"EVAL",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "tsec":"TSEC", "tmsc":"TMSC", "^":"yˣ", "fact":"x!",
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
@@ -104,7 +104,7 @@ ApplicationWindow {
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
         "Ctrl+Z":"undo","Ctrl+Shift+Z":"redo","Ctrl+C":"copy","Ctrl+V":"paste",
-        "X":"swap","N":"sign","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
+        "X":"swap","N":"neg","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
     Shortcut { sequence: "B"; enabled: win.baseMenu; onActivated: win.run("bin") }
@@ -598,7 +598,7 @@ ApplicationWindow {
         }
         PadRow { keys: "base and or xor shl shr"; legends: true }
         PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true }
-        PadRow { keys: "enter sign # swap back"; legends: true }
+        PadRow { keys: "enter neg # swap back"; legends: true }
         PadRow { keys: "second 7 8 9 /"; large: true }
         PadRow { keys: "left 4 5 6 *"; large: true }
         PadRow { keys: "right 1 2 3 -"; large: true }

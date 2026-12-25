@@ -347,7 +347,7 @@ private slots:
         QCOMPARE(c.rows(), QStringList({"1","3","4","2"}));
         c.press("undo");
         QCOMPARE(c.rows(), b.rows());
-        for (auto k : {"back","back","back","4","space",".","5","e","3","sign","enter"}) c.press(k);
+        for (auto k : {"back","back","back","4","space",".","5","e","3","neg","enter"}) c.press(k);
         QCOMPARE(c.rows(), QStringList({"1","2","3","4","0.0005"}));
         c.press("1");
         c.press("roll");
@@ -454,7 +454,7 @@ private slots:
         check("212_degF 1_degC convert", "100_degC");
         check("-40_degF 1_degC convert", "-40_degC");
         check("0_degC ubase", "273.15_K");
-        check("2_m sign", "-2_m");
+        check("2_m neg", "-2_m");
         check("3_m square", "9_m^2");
         check("2_s inv", "0.5_1/s");
         check("2_km 5_m /", "400");
@@ -644,7 +644,7 @@ private slots:
         check("-", "5/4");
         check("inv", "4/5");
         check("square", "16/25");
-        check("sign", "-16/25");
+        check("neg", "-16/25");
         paste("-2/3");
         check("/", "24/25");
         paste("0.25");
@@ -678,7 +678,7 @@ private slots:
         paste("2");
         b.press("/");
         check("toqpi", "π/2");
-        check("sign", "-π/2");
+        check("neg", "-π/2");
         paste("2");
         check("*", "-π");
         paste("π");
@@ -851,6 +851,26 @@ private slots:
         restored.press("call", "mixed");
         restored.press("call", "skip");
         QCOMPARE(restored.rows(), QStringList({"0", "0", "7"}));
+    }
+
+    void savedSignCommands() {
+        QByteArray legacy;
+        QDataStream out(&legacy, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << quint32(0x52504e34) << quint32(2)
+            << QString("<< 3 sign >>") << quint8(6)
+            << QString("'sign(4)'") << quint8(7)
+            << QString() << quint32(6);
+        for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+        out << true << quint8(64) << quint8(10);
+        Backend b;
+        QVERIFY(b.restore(legacy));
+        QCOMPARE(b.rows(), QStringList({"<< 3 neg >>", "'neg(4)'"}));
+        b.press("program", "direction << 3 sign >>");
+        Backend copy;
+        QVERIFY(copy.restore(b.save()));
+        copy.press("call", "direction");
+        QCOMPARE(copy.rows().last(), "1");
     }
 
     void savedControlWordCase() {
@@ -1200,7 +1220,7 @@ private slots:
         Backend b;
         b.press("program", "classify << -> n << if n 0 < then -1 else if n then 1 else 0 end end >> >>");
         QVERIFY(b.error().isEmpty());
-        b.press("program", "positive << if enter 0 < then sign end >>");
+        b.press("program", "positive << if enter 0 < then neg end >>");
         b.press("program", "safe << if enter then inv else drop 0 end >>");
         b.press("program", "skip << if 0 then if 1 then 1 0 / else clear end else 3 -> n << n >> end 4 + >>");
         Backend restored;
@@ -1442,27 +1462,30 @@ private slots:
         row("1e50 1 + 1e50 -", "1");
         row("123456789 987654321 *", "121932631112635269");
         row("1 7 /", "0.14285714285714285714");
-        row("2 sign 3 ^", "-8");
-        row("2 3 sign ^", "0.125");
+        row("2 neg 3 ^", "-8");
+        row("2 3 neg ^", "0.125");
         row("2 0.5 ^", "1.4142135623730950488");
         row("2 sqrt", "1.4142135623730950488");
-        row("3 sign square", "9");
+        row("3 neg square", "9");
         row("8 inv", "0.125");
         row("2 ln", "0.69314718055994530942");
         row("2 log", "0.30102999566398119521");
         row("1 exp", "2.7182818284590452354");
-        row("3 sign ten", "0.001");
+        row("3 neg ten", "0.001");
         row("0 fact", "1");
         row("20 fact", "2432902008176640000");
         row("50 fact 49 fact /", "50");
-        row("3 sign", "-3");
+        row("3 neg", "-3");
+        row("3 sign", "1");
+        row("0 sign", "0");
+        row("3 neg sign", "-1");
         row("pi", "3.1415926535897932385");
         row("180 sin", "0");
         row("1e1000 cos", "0.17364817766693034885");
         row("90 cos", "0");
         row("45 tan", "1");
         row("89.999999999999999999 tan", "57295779513082320877");
-        row("30 sign sin", "-0.5");
+        row("30 neg sin", "-0.5");
         row("0.5 asin", "30");
         row("0.5 acos", "60");
         row("1 atan", "45");
@@ -1478,7 +1501,7 @@ private slots:
         row("angle 1e10 sin", "-0.48750602508751069153");
         row("angle 1e50 1e50 / tan", "1.5574077246549022305");
         row("angle pi 2 / cos", "0");
-        row("angle pi sign sin", "0");
+        row("angle pi neg sin", "0");
         row("125 12.5 %", "15.625");
         row("1e10000 1e10000 /", "1");
         row("1e1000 2 /", "5e999");
@@ -1486,8 +1509,8 @@ private slots:
         row("1.25 2 +", "3.25");
         row("1e3 2 *", "2000");
         row("27 3 root", "3");
-        row("8 sign 3 root", "-2");
-        row("4 2 sign root", "0.5");
+        row("8 neg 3 root", "-2");
+        row("4 2 neg root", "0.5");
         row("9 0.5 root", "81");
         row("1 sinh", "1.1752011936438014569");
         row("1 cosh", "1.5430806348152437785");
@@ -1500,7 +1523,7 @@ private slots:
         row("100 10 logx", "2");
         row("1 2 logx", "0");
         row("17 5 mod", "2");
-        row("17 sign 5 mod", "3");
+        row("17 neg 5 mod", "3");
         row("0.3 0.1 mod", "0");
         row("0.31 0.1 mod", "0.01");
     }
@@ -1530,31 +1553,31 @@ private slots:
         check("1 enter 0 /", "Division by zero");
         check("0 inv", "Division by zero");
         check("1 enter 0 mod", "Division by zero");
-        check("0 enter 1 sign ^", "Division by zero");
+        check("0 enter 1 neg ^", "Division by zero");
         check("0 ln", "Log requires a positive value");
-        check("1 sign log", "Log requires a positive value");
+        check("1 neg log", "Log requires a positive value");
         check("0 enter 2 logx", "Log requires a positive value");
         check("8 enter 1 logx", "Log base must be > 0 and ≠ 1");
-        check("8 enter 2 sign logx", "Log base must be > 0 and ≠ 1");
-        check("4 sign sqrt", "Square root of negative number");
+        check("8 enter 2 neg logx", "Log base must be > 0 and ≠ 1");
+        check("4 neg sqrt", "Square root of negative number");
         check("4 enter 0 root", "Root degree cannot be zero");
-        check("4 sign enter 2 root", "No real root");
-        check("2 sign fact", "Factorial needs an integer ≥ 0");
+        check("4 neg enter 2 root", "No real root");
+        check("2 neg fact", "Factorial needs an integer ≥ 0");
         check("1 . 5 fact", "Factorial needs an integer ≥ 0");
         check("4 0 0 1 fact", "Numeric overflow");
         check("9 0 tan", "Tangent undefined at this angle");
         check("angle pi 2 / tan", "Tangent undefined at this angle");
         check("2 asin", "ASIN and ACOS require |x| ≤ 1");
-        check("2 sign acos", "ASIN and ACOS require |x| ≤ 1");
+        check("2 neg acos", "ASIN and ACOS require |x| ≤ 1");
         check("0 acosh", "ACOSH requires x ≥ 1");
-        check("1 sign atanh", "ATANH requires |x| < 1");
-        check("1 sign enter . 5 ^", "Undefined result");
+        check("1 neg atanh", "ATANH requires |x| < 1");
+        check("1 neg enter . 5 ^", "Undefined result");
         check("1 e 9 exp", "Numeric overflow");
-        check("1 e 9 enter sign exp", "Numeric underflow");
+        check("1 e 9 enter neg exp", "Numeric underflow");
         check("1 e 1 0 0 0 0 square", "Numeric overflow");
-        check("1 e sign 1 0 0 0 0 square", "Numeric underflow");
+        check("1 e neg 1 0 0 0 0 square", "Numeric underflow");
         check("1 e 1 0 0 0 1 enter", "Numeric overflow");
-        check("1 e sign 1 0 0 0 1 space", "Numeric underflow");
+        check("1 e neg 1 0 0 0 1 space", "Numeric underflow");
         check("1 e enter", "Invalid number");
     }
 
@@ -1946,7 +1969,7 @@ private slots:
 
     void rejectedOperationsLeaveStateIntact() {
         for (QString sequence : {"1 e space", "1 enter 2 roll", "1 enter 2 pick", "roll", "1 roll", "sqrt",
-                                 "over", "stoA", "1 +", "1 swap", "1 over", "1 e sign enter"}) {
+                                 "over", "stoA", "1 +", "1 swap", "1 over", "1 e neg enter"}) {
             Backend b;
             auto keys = sequence.split(' ');
             const auto op = keys.takeLast();
@@ -2054,7 +2077,7 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"#ABCDEF"});
         b.press("hex");
         QVERIFY(b.editing());
-        b.press("sign");
+        b.press("neg");
         b.press("space");
         b.press("#");
         b.press("hexF");
@@ -2178,7 +2201,7 @@ private slots:
         QCOMPARE(b.rows().last(), "#FFh");
         b.press("#");
         const auto saved = b.save();
-        for (auto key : {"#", "sign", "enter", "space", "dec"}) {
+        for (auto key : {"#", "neg", "enter", "space", "dec"}) {
             b.press(key);
             QCOMPARE(b.error(), "Invalid number");
             QCOMPARE(b.save(), saved);
@@ -2186,7 +2209,7 @@ private slots:
         restored.restore(saved);
         QVERIFY(restored.display()["hexEntry"].toBool());
         restored.press("hexA");
-        restored.press("sign");
+        restored.press("neg");
         restored.press("back");
         QCOMPARE(restored.rows().last(), "#");
         restored.press("back");
@@ -2246,7 +2269,7 @@ private slots:
         b.press("#");
         b.press("1");
         for (int i = 0; i < 63; ++i) b.press("0");
-        b.press("sign");
+        b.press("neg");
         const auto saved = b.save();
         b.press("0");
         QCOMPARE(b.error(), "Numeric overflow");
@@ -2416,7 +2439,7 @@ private slots:
         b.press("9");
         b.press("maskr");
         QCOMPARE(b.error(), "Invalid bit count");
-        b.press("sign");
+        b.press("neg");
         b.press("rol");
         QCOMPARE(b.error(), "Invalid bit count");
         b.press("drop");
@@ -2695,7 +2718,7 @@ private slots:
 
     void entryAndHistoryLimits() {
         Backend b;
-        for (auto key : {"undo","redo","back",".",".","5","e","e",".","sign","sign","2"})
+        for (auto key : {"undo","redo","back",".",".","5","e","e",".","neg","neg","2"})
             b.press(key);
         QCOMPARE(b.press("copy").copyText, QString("0.5e2"));
         b.press("enter");
@@ -2733,7 +2756,7 @@ private slots:
         b.press("+");
         b.press("undoEntry");
         QCOMPARE(b.rows(), QStringList({"9", "56"}));
-        for (auto key : {"1", "2", "space", "3", ".", "4", "e", "sign", "2"}) b.press(key);
+        for (auto key : {"1", "2", "space", "3", ".", "4", "e", "neg", "2"}) b.press(key);
         b.press("undoEntry");
         QCOMPARE(b.rows().last(), QString("12 "));
         b.press("redoEntry");
@@ -2780,7 +2803,7 @@ private slots:
 
     void scienceAndMemory() {
         Backend b;
-        for (auto k : {"3","0","sin","stoA","angle","2","e","sign","3"}) b.press(k);
+        for (auto k : {"3","0","sin","stoA","angle","2","e","neg","3"}) b.press(k);
         Backend copy;
         copy.restore(b.save());
         QVERIFY(!copy.degrees());
@@ -2800,7 +2823,7 @@ private slots:
 
     void correctNegativeEntry() {
         Backend b;
-        for (auto k : {"5","sign","back"}) b.press(k);
+        for (auto k : {"5","neg","back"}) b.press(k);
         QVERIFY(b.rows().isEmpty());
     }
 
@@ -3445,14 +3468,14 @@ private slots:
         QTest::keyClick(window, Qt::Key_Right);
         QTest::keyClick(window, Qt::Key_9);
         QCOMPARE(backend.rows().last(), QString("0.33333333333333333333"));
-        sequence("left sign right 8", "π");
-        sequence("left sign", "3.1415926535897932385");
+        sequence("left neg right 8", "π");
+        sequence("left neg", "3.1415926535897932385");
         sequence("1 space 2 space 3 space 3 right swap", "1");
         sequence("1 left back", "");
         sequence("8 space 3 right sqrt", "2");
         sequence("1 0 right ^", "1");
         sequence("1 right inv", "0");
-        sequence("right sign", "2.7182818284590452354");
+        sequence("right neg", "2.7182818284590452354");
         sequence("1 2 left swap", "1");
         sequence("1 right enter cos", "1.5430806348152437785");
         sequence("0 right enter left tan", "0");
@@ -3461,7 +3484,7 @@ private slots:
         clickKey("left");
         clickKey("enter");
         QVERIFY(backend.degrees());
-        sequence("left right sign", "2.7182818284590452354");
+        sequence("left right neg", "2.7182818284590452354");
         sequence("left left 4 sqrt", "2");
         QTest::keyClick(window, Qt::Key_Left);
         QTest::keyClick(window, Qt::Key_R);
@@ -3665,7 +3688,7 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("7"));
         backend.press("clear");
         auto checkLegends = [&] {
-            for (const QString name : {"swap", "#", "base", "0", "7", "8", "9", "sqrt", "sign"}) {
+            for (const QString name : {"swap", "#", "base", "0", "7", "8", "9", "sqrt", "neg"}) {
                 auto *key = item(window->contentItem(), name);
                 auto *left = item(window->contentItem(), "legend-" + name + "-left");
                 auto *right = item(window->contentItem(), "legend-" + name + "-right");
@@ -3676,7 +3699,7 @@ private slots:
                 QVERIFY2(a.right() + 1 <= b.left(), qPrintable(name));
                 QVERIFY2(qAbs(a.center().y() - b.center().y()) <= 1, qPrintable(name));
                 QVERIFY2(qAbs((a.left() + b.right()) / 2 - key->width() / 2) <= 1, qPrintable(name));
-                if (name == "sign") QVERIFY(b.right() - a.left() < key->width() * 0.6);
+                if (name == "neg") QVERIFY(b.right() - a.left() < key->width() * 0.6);
                 QCOMPARE(a.height(), left->height());
                 QCOMPARE(b.height(), right->height());
             }

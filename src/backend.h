@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QRegularExpression>
 #include <QDataStream>
 #include <QStringList>
 #include <QVariantMap>
@@ -82,8 +83,8 @@ private:
             return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
-            if (v.isAlgebraic()) return out << v.text << quint8(7);
-            if (v.isProgram()) return out << v.text << quint8(6);
+            if (v.isAlgebraic()) return out << v.text << quint8(9);
+            if (v.isProgram()) return out << v.text << quint8(8);
             // Tags 0 and 1 match the word/real boolean in older sessions.
             const quint8 type = v.fraction.isEmpty() ? v.real : 2;
             out << v.text << quint8(v.unit.isEmpty() ? type : type + 2);
@@ -94,15 +95,21 @@ private:
         friend QDataStream &operator>>(QDataStream &in, Value &v) {
             quint8 type = 0;
             in >> v.text >> type;
-            if (type == 7 && v.isAlgebraic()) return in;
-            if (type == 6 && v.isProgram()) return in;
-            if (type == 5 && v.isProgram()) {
-                // Older programs used uppercase control words. Only translate
-                // those tokens when reading the old format, never live input.
+            // Tags 8 and 9 distinguish SIGN from legacy negation.
+            if (type == 9 && v.isAlgebraic()) return in;
+            if (type == 8 && v.isProgram()) return in;
+            if (type == 7 && v.isAlgebraic()) {
+                static const QRegularExpression legacySign(R"(\bsign\s*\()");
+                v.text.replace(legacySign, "neg(");
+                return in;
+            }
+            if ((type == 5 || type == 6) && v.isProgram()) {
                 auto words = v.text.split(' ');
-                for (auto &word : words)
-                    if (word.isUpper() && Backend::controlWords.contains(word.toLower()))
+                for (auto &word : words) {
+                    if (word == "sign") word = "neg";
+                    if (type == 5 && word.isUpper() && Backend::controlWords.contains(word.toLower()))
                         word = word.toLower();
+                }
                 v.text = words.join(' ');
                 return in;
             }

@@ -296,7 +296,8 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
     if (key == "acosh" && mpfr_cmp_ui(x.v, 1) < 0) return {{}, Error::Acosh};
     if (key == "atanh" && mpfr_cmpabs_ui(x.v, 1) >= 0) return {{}, Error::Atanh};
 
-    if (key == "sign") mpfr_neg(r, x.v, nearest);
+    if (key == "neg") mpfr_neg(r, x.v, nearest);
+    else if (key == "sign") mpfr_set_si(r, mpfr_sgn(x.v), nearest);
     else if (key == "sqrt") mpfr_sqrt(r, x.v, nearest);
     else if (key == "square") mpfr_sqr(r, x.v, nearest);
     else if (key == "inv") mpfr_ui_div(r, 1, x.v, nearest);
@@ -501,7 +502,7 @@ Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &
     const auto a = coefficient(x);
     const auto b = coefficient(y);
     if ((key == "/" || key == "inv") && a == 0) return {{}, {}, Error::DivisionByZero};
-    if (key == "sign") return reduced(-a, xp);
+    if (key == "neg") return reduced(-a, xp);
     if (key == "inv" && !xp) return reduced(1 / a, false);
     if (key == "square" && !xp) return reduced(a * a, false);
     if (key == "+" && xp == yp) return reduced(b + a, xp);
@@ -747,7 +748,7 @@ Decimal::Quantity Decimal::quantity(const QString &key, const QString &x, const 
         if (xu.isEmpty()) return incompatible;
         result = (xv + a.offset) * a.scale;
         unit = siName(a.dimensions);
-    } else if (key == "sign") {
+    } else if (key == "neg") {
         result = -xv;
         unit = xu;
     } else if (key == "*" || key == "/" || key == "square" || key == "inv") {

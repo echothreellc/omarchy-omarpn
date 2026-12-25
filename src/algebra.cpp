@@ -32,7 +32,7 @@ class Backend::Algebra {
             if (!expression(0, depth + 1) || !take(")")) return false;
         } else if (token == "+" || token == "-") {
             if (!expression(3, depth + 1)) return false;
-            if (token == "-") terms.append({Term::Operation, "sign"});
+            if (token == "-") terms.append({Term::Operation, "neg"});
         } else if (token.front().isDigit() || token.front() == '.') {
             terms.append({Term::Number, token});
         } else if (token.front().isLetter() && take("(")) {
@@ -44,7 +44,7 @@ class Backend::Algebra {
                 if (!take(")")) return false;
             }
             static const QStringList unary = QString(
-                "sqrt square inv sign fact ln log exp ten sin cos tan asin acos atan "
+                "sqrt square inv neg sign fact ln log exp ten sin cos tan asin acos atan "
                 "sinh cosh tanh asinh acosh atanh").split(' ');
             static const QStringList binary{"root", "logx", "mod"};
             if (unary.contains(token) || binary.contains(token)) {
