@@ -9,17 +9,8 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
 
-Checked items below describe the current development branch. The [release history](#completed) lists features by published version.
-
 ## Calculator features
 
-- [x] Calculate factorials with `fact` and use the named constants `pi`, `tau`, `euler` and `phi`. Keep `e` for exponent entry and `!` for history expansion.
-- [x] Copy a stack level with `pick` or move it to the top with `roll`.
-- [x] Store values in registers A–F and [named variables](README.md#named-variables). Support `sto`, `rcl`, `purg` and `vars` in the CLI.
-- [x] Recall the previous x value with `lastx` or all operands in their original order with `lastarg`.
-- [x] Support [exact rational arithmetic and fraction display](README.md#fractions) in the GUI and CLI, including `toq`, `toqpi` and `eval`.
-- [x] Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
-- [x] Support [angular units](README.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
 
@@ -27,7 +18,6 @@ Checked items below describe the current development branch. The [release histor
 
 Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 
-- [x] Move negation to `neg` and implement real `sign`.
 - [ ] Add rectangular complex values, arithmetic, storage and recall.
 - [ ] Add magnitude, argument, complex `sign` and polar display.
 - [ ] Extend roots, powers and scientific functions to complex inputs.
@@ -51,7 +41,6 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 Follow the [advanced statistics proposal](docs/proposals/ADVANCED_STATISTICS.md).
 Start multivariable statistics once array storage and row and column access are ready.
 
-- [x] Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
 - [ ] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables. Compute statistics by column.
 - [ ] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
 - [ ] Add `median` as an extension. Cover odd and even sample sizes.
@@ -62,37 +51,6 @@ Start multivariable statistics once array storage and row and column access are 
 - [ ] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
 
 ## Terminal experience
-
-### Interactive CLI
-
-- [x] Bundle `omarpn-cli` with the desktop app in both native Arch packages and retain the CLI-only source install.
-- [x] Provide [human-readable output](README.md#command-line-calculator) with optional `--json` and `--full` output.
-- [x] Label X and Y and right-align stack level numbers to the maximum stack depth.
-- [x] Support line editing, arrow-key recall and **Ctrl+R** reverse history search.
-- [x] Persist a bounded command history. Number entries in Bash style, continuing past the limit and restarting from 1 on the next launch.
-- [x] Support `history`, `history N` and history expansion by number, offset, prefix or substring, including `!!` and `!42`.
-- [x] Inspect the stack, registers and calculator modes with `stack`, `regs` and `status`.
-- [x] Complete commands, constants, variables, programs, functions and units with **Tab**.
-- [x] Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
-- [x] Highlight numbers, commands, names, units and syntax errors while typing. Allow `highlight = off` independently of output colors.
-- [x] Provide context-sensitive `help` with command examples and saved definitions.
-- [x] Inspect stored precision once with `:full` for stack levels, registers, variables or results.
-- [x] [Edit multiline commands](README.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
-- [x] [Customize the prompt](README.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
-
-### Sessions, results and automation
-
-- [x] Save the interactive CLI stack, memory, statistics and modes after changes. Keep desktop and CLI state separate.
-- [x] Preserve undo and redo history across interactive CLI restarts.
-- [x] Search [calculation results](README.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
-- [x] Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
-- [x] [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
-- [x] Execute [script files](README.md#script-files) with `--file` or `-f` and report the failing line.
-- [x] Run a script in an [existing session](README.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
-- [x] Load [startup configuration](README.md#startup-configuration) for display, session defaults and history limits.
-- [x] Run an optional [startup script](README.md#automatic-startup-script) after restoring the interactive session.
-
-### Terminal proposals
 
 - [ ] Add an [Omarchy-style full-screen terminal calculator](docs/proposals/TUI.md) as `omarpn-tui`. Share the calculator engine and terminal command handling with `omarpn-cli`.
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
@@ -106,7 +64,6 @@ Start multivariable statistics once array storage and row and column access are 
 - [ ] Let users tap a stack level to duplicate its value and long-press to copy, move or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
 - [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
 - [ ] Add searchable calculation history and full-precision result recall to the desktop app.
-- [x] Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
 - [ ] Remember the previous window size.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.
@@ -117,14 +74,6 @@ The shared engine and CLI support Phases 1–5. Named programs and algebraic
 functions cover the original **user-defined aliases** proposal. Phase 6 brings
 those definitions to the desktop interface.
 
-- [x] **1. [Named RPN programs](README.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
-  - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
-  - Persist definitions per session. Support CLI Tab completion, `help cube`, script files and `startup.rpn`.
-  - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.
-- [x] **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
-- [x] **3. [Conditionals](README.md#conditionals).** Support `if … then … else … end` with an optional `else` branch.
-- [x] **4. [Loops](README.md#loops).** Add `for … next` and `while … repeat … end` with safeguards against runaway execution.
-- [x] **5. [Algebraic functions](README.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
 - [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
 
 ### User RPL compatibility
@@ -132,16 +81,6 @@ those definitions to the desktop interface.
 All nine planned compatibility items are implemented. Control words are
 lowercase and case-sensitive. Nested calls share execution limits, and an
 unhandled error rolls back the entire invocation.
-
-- [x] **Program execution.** Let `eval` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
-- [x] **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
-- [x] **`for … step`.** Take a custom increment from the stack and support descending loops.
-- [x] **`start … next`.** Repeat over a range without creating a named counter.
-- [x] **`start … step`.** Support a custom increment without a named counter.
-- [x] **`do … until … end`.** Run the body at least once and stop when the test returns a nonzero value.
-- [x] **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
-- [x] **`case … end`.** Run the first matching branch and support a default action when no test succeeds.
-- [x] **`same`.** Compare object types and contents for identity. Keep `==` for value equality.
 
 ## Optional MCP server
 
@@ -156,11 +95,6 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 - [ ] Offer an isolated mode with its own stack, registers, modes, and history so an assistant can calculate without touching the user's session.
 - [ ] Limit tools to calculator operations. Exclude arbitrary code execution and unrestricted clipboard access.
 
-## Accuracy and reliability
-
-- [x] [Save desktop calculator state incrementally](README.md#desktop-autosave) so it can be recovered after a crash.
-- [x] [Compare randomized calculations](docs/proposals/NUMERICAL_TESTING.md) with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
-
 ## Cross-platform support
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
@@ -169,6 +103,76 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.
 
 ## Completed
+
+### [v0.7.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.7.0)
+
+- [x] Bundle the desktop calculator and `omarpn-cli` in one Arch package for x86_64 and aarch64. A CLI-only source build remains available.
+- [x] Run calculations interactively, from scripts or as one-line commands with optional JSON and full-precision output.
+- [x] Edit multiline commands with syntax highlighting, Tab completion, history search, contextual help and a configurable prompt.
+- [x] Keep separate named CLI sessions, search past results and run startup scripts.
+- [x] Calculate with exact fractions, convert units including angles and analyze single-variable datasets.
+- [x] Add factorials, named constants, named variables, stack selection and recall of previous operands.
+- [x] Define RPN programs and algebraic functions with local variables, conditionals, loops and error handling.
+- [x] Restore undo and redo history across launches and autosave desktop sessions after two idle seconds.
+- [x] Improve midpoint rounding and check randomized calculations against independent high-precision results.
+
+<details>
+<summary>Detailed changes in v0.7.0</summary>
+
+- Calculate factorials with `fact` and use the named constants `pi`, `tau`, `euler` and `phi`. Keep `e` for exponent entry and `!` for history expansion.
+- Copy a stack level with `pick` or move it to the top with `roll`.
+- Store values in registers A–F and [named variables](README.md#named-variables). Support `sto`, `rcl`, `purg` and `vars` in the CLI.
+- Recall the previous x value with `lastx` or all operands in their original order with `lastarg`.
+- Support [exact rational arithmetic and fraction display](README.md#fractions) in the GUI and CLI, including `toq`, `toqpi` and `eval`.
+- Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
+- Support [angular units](README.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
+- Move negation to `neg` and implement real `sign`.
+- Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
+- Bundle `omarpn-cli` with the desktop app in both native Arch packages and retain the CLI-only source install.
+- Provide [human-readable output](README.md#command-line-calculator) with optional `--json` and `--full` output.
+- Label X and Y and right-align stack level numbers to the maximum stack depth.
+- Support line editing, arrow-key recall and **Ctrl+R** reverse history search.
+- Persist a bounded command history. Number entries in Bash style, continuing past the limit and restarting from 1 on the next launch.
+- Support `history`, `history N` and history expansion by number, offset, prefix or substring, including `!!` and `!42`.
+- Inspect the stack, registers and calculator modes with `stack`, `regs` and `status`.
+- Complete commands, constants, variables, programs, functions and units with **Tab**.
+- Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
+- Highlight numbers, commands, names, units and syntax errors while typing. Allow `highlight = off` independently of output colors.
+- Provide context-sensitive `help` with command examples and saved definitions.
+- Inspect stored precision once with `:full` for stack levels, registers, variables or results.
+- [Edit multiline commands](README.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
+- [Customize the prompt](README.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
+- Save the interactive CLI stack, memory, statistics and modes after changes. Keep desktop and CLI state separate.
+- Preserve undo and redo history across interactive CLI restarts.
+- Search [calculation results](README.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
+- Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
+- [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
+- Execute [script files](README.md#script-files) with `--file` or `-f` and report the failing line.
+- Run a script in an [existing session](README.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
+- Load [startup configuration](README.md#startup-configuration) for display, session defaults and history limits.
+- Run an optional [startup script](README.md#automatic-startup-script) after restoring the interactive session.
+- Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
+- **1. [Named RPN programs](README.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
+  - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
+  - Persist definitions per session. Support CLI Tab completion, `help cube`, script files and `startup.rpn`.
+  - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.
+- **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
+- **3. [Conditionals](README.md#conditionals).** Support `if … then … else … end` with an optional `else` branch.
+- **4. [Loops](README.md#loops).** Add `for … next` and `while … repeat … end` with safeguards against runaway execution.
+- **5. [Algebraic functions](README.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
+- **Program execution.** Let `eval` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
+- **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
+- **`for … step`.** Take a custom increment from the stack and support descending loops.
+- **`start … next`.** Repeat over a range without creating a named counter.
+- **`start … step`.** Support a custom increment without a named counter.
+- **`do … until … end`.** Run the body at least once and stop when the test returns a nonzero value.
+- **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
+- **`case … end`.** Run the first matching branch and support a default action when no test succeeds.
+- **`same`.** Compare object types and contents for identity. Keep `==` for value equality.
+- [Save desktop calculator state incrementally](README.md#desktop-autosave) so it can be recovered after a crash.
+- [Compare randomized calculations](docs/proposals/NUMERICAL_TESTING.md) with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
+
+</details>
 
 ### [v0.6.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.6.0)
 

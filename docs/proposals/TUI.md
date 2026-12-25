@@ -1,7 +1,7 @@
 # Full-screen terminal calculator
 
 **Design proposal · Not implemented.** Track progress in the
-[terminal roadmap](../../ROADMAP.md#terminal-proposals). Build **`omarpn-tui` as a separate executable from phase 1**.
+[terminal roadmap](../../ROADMAP.md#terminal-experience). Build **`omarpn-tui` as a separate executable from phase 1**.
 Keep `omarpn-cli` as the interactive shell and batch calculator. Both
 terminal programs use the same calculator engine, commands and sessions.
 

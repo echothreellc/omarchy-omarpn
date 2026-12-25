@@ -176,7 +176,7 @@ answer. Defer operations requiring complex output until complex values exist.
   and decimal strings, for example
   `{"type":"matrix","shape":[2,2],"values":[["1","2"],["3","4"]]}`.
   Specify an exact fraction representation before enabling rational arrays.
-- Coordinate multiline bracket input with the [terminal editing work](../../ROADMAP.md#terminal-proposals).
+- Coordinate multiline bracket input with the [terminal editing work](../../ROADMAP.md#terminal-experience).
   Continuation prompts should recognize incomplete input and allow cancellation.
   Single-line arrays must already work in scripts and at the prompt.
 - Share one CSV/TSV reader and writer between matrices and statistics.

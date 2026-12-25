@@ -22,16 +22,15 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 **Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
 
-The development branch bundles `omarpn` and `omarpn-cli` in one Arch package
-on both architectures. The published **v0.6.0** packages below include only
-the desktop app. Choose the package matching the output of `uname -m`.
+Both **v0.7.0** Arch packages include the desktop app (`omarpn`) and the
+command-line calculator (`omarpn-cli`). Choose the package matching `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/omarpn-0.7.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/omarpn-0.7.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/SHA256SUMS)
+Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/SHA256SUMS)
 in `~/Downloads`. Keep the original filenames and leave the package compressed.
 
 For additional verification before installing, use the
@@ -40,7 +39,7 @@ For additional verification before installing, use the
 optional check fails, stop.
 
 ```sh
-gh release verify-asset v0.6.0 "omarpn-0.6.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
+gh release verify-asset v0.7.0 "omarpn-0.7.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
 ```
 
 Run the entire block. It checks only the package for your architecture and
@@ -54,7 +53,7 @@ requests administrator privileges only if verification succeeds.
     x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.6.0-1-$arch.pkg.tar.zst"
+  package="omarpn-0.7.0-1-$arch.pkg.tar.zst"
   digest=$(awk -v file="$package" '$2 == file { print $1 }' SHA256SUMS) || exit 1
   printf '%s  %s\n' "$digest" "$package" | sha256sum --check --strict - &&
     sudo pacman -U "./$package"

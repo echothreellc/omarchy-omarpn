@@ -1,7 +1,7 @@
 # Randomized numerical differential testing
 
 **Design proposal · Implemented in the development branch.** See the
-[roadmap](../../ROADMAP.md#accuracy-and-reliability) and
+[roadmap](../../ROADMAP.md#v070) and
 [developer instructions](../../DEVELOPMENT.md#numerical-differential-testing).
 
 OmaRPN stores up to 64 significant decimal digits. A calculation can look
