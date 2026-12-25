@@ -259,7 +259,7 @@
   "Session already exists": "Sessionen findes allerede",
   "Created session": "Oprettede session",
   "Switched to session": "Skiftede til session",
-  "Configured default session. Update default_session in config to avoid recreating it.": "Valgt standardsession. Opdater default_session i config for at undgå at oprette den igen.",
+  "Configured default session. Update default_session before the next launch.": "Standardsession. Opdater default_session før næste start.",
   "Delete session '%1' and all its history? [y/N]": "Slet sessionen '%1' og hele dens historik? [y/N]",
   "Cannot delete session": "Kan ikke slette sessionen",
   "Deleted session": "Slettede session",
@@ -479,5 +479,8 @@
   "Default": "Standard",
   "Locked": "Låst",
   "Incomplete session": "Ufuldstændig session",
-  "Invalid or unsupported session": "Ugyldig eller ikke understøttet session"
+  "Invalid or unsupported session": "Ugyldig eller ikke understøttet session",
+  "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Opret / - Uden navn / NAVN / --fresh / Enter afslut",
+  "Set as default": "Angiv som standard",
+  "Session name": "Sessionsnavn"
 }

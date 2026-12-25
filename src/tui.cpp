@@ -54,18 +54,13 @@ int run(Options options, Translator &translator, QString &failure) {
     if (!options.noConfig) config.apply(engine, options.name, options.fresh);
     Terminal::Workspace workspace(engine, config, output, output, !options.noConfig && !options.noStartup, options.full);
     auto &sessions = workspace.sessions;
-    while (!options.fresh && !sessions.open(options.name)) {
-        output.flush();
-        failure = messages.trimmed();
-        QString choice;
-        if (!sessions.busy() || !screen.ask(failure + "  " +
-            QObject::tr("Enter a session name, --fresh or Esc to exit"), choice)) return 1;
-        if (choice == "--fresh") options.fresh = true;
-        else if (CliSessions::validName(choice)) options.name = choice;
-        else if (choice.isEmpty()) return 1;
-        output.seek(0);
-        messages.clear();
-    }
+    if (!sessions.start(options.name, options.fresh, [&](const QString &message, QString &answer) {
+            output.flush();
+            failure = messages.trimmed();
+            const bool accepted = screen.ask(failure + "  " + message, answer);
+            screen.repaint();
+            return accepted;
+        })) return 1;
     failure = QObject::tr("Terminal I/O failed.");
     workspace.confirm = [&](const QString &message) { return screen.confirm(message); };
     sessions.confirmDelete = [&](const QString &name) {

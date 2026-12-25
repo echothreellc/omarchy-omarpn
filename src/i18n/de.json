@@ -259,7 +259,7 @@
   "Session already exists": "Sitzung existiert bereits",
   "Created session": "Sitzung erstellt",
   "Switched to session": "Zu Sitzung gewechselt",
-  "Configured default session. Update default_session in config to avoid recreating it.": "Konfigurierte Standardsitzung. Ändern Sie default_session in config, damit sie nicht erneut erstellt wird.",
+  "Configured default session. Update default_session before the next launch.": "Standardsitzung. Vor dem nächsten Start default_session aktualisieren.",
   "Delete session '%1' and all its history? [y/N]": "Sitzung '%1' und ihren gesamten Verlauf löschen? [y/N]",
   "Cannot delete session": "Sitzung kann nicht gelöscht werden",
   "Deleted session": "Sitzung gelöscht",
@@ -479,5 +479,8 @@
   "Default": "Standard",
   "Locked": "Gesperrt",
   "Incomplete session": "Unvollständige Sitzung",
-  "Invalid or unsupported session": "Ungültige oder nicht unterstützte Sitzung"
+  "Invalid or unsupported session": "Ungültige oder nicht unterstützte Sitzung",
+  "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Erstellen / - Unbenannt / NAME / --fresh / Enter Ende",
+  "Set as default": "Als Standard festlegen",
+  "Session name": "Sitzungsname"
 }

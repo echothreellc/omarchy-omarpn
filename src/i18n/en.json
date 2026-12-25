@@ -259,7 +259,7 @@
   "Session already exists": "Session already exists",
   "Created session": "Created session",
   "Switched to session": "Switched to session",
-  "Configured default session. Update default_session in config to avoid recreating it.": "Configured default session. Update default_session in config to avoid recreating it.",
+  "Configured default session. Update default_session before the next launch.": "Configured default session. Update default_session before the next launch.",
   "Delete session '%1' and all its history? [y/N]": "Delete session '%1' and all its history? [y/N]",
   "Cannot delete session": "Cannot delete session",
   "Deleted session": "Deleted session",
@@ -479,5 +479,8 @@
   "Default": "Default",
   "Locked": "Locked",
   "Incomplete session": "Incomplete session",
-  "Invalid or unsupported session": "Invalid or unsupported session"
+  "Invalid or unsupported session": "Invalid or unsupported session",
+  "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Create / - Unnamed / NAME / --fresh / Enter quit",
+  "Set as default": "Set as default",
+  "Session name": "Session name"
 }

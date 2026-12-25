@@ -50,7 +50,13 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
     proc = subprocess.Popen([binary, *args], stdin=slave, stdout=slave, stderr=slave,
                             env=dict(os.environ, TERM=term), start_new_session=True)
     try:
-        yield Terminal(master, proc)
+        term_session = Terminal(master, proc)
+        if "--session" in args and status == 0:
+            name = args[args.index("--session") + 1]
+            if not (Path(os.environ["XDG_STATE_HOME"]) / "omarpn-cli/sessions" / name).exists():
+                term_session.expect(b"+ Create")
+                term_session.send(b"+\r")
+        yield term_session
         assert proc.wait(timeout=4) == status
         assert termios.tcgetattr(slave) == before, "shell modes changed"
     finally:
@@ -503,6 +509,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     (state / "config").write_text("default_session = chosen\nprecision = 4\ncolor = never\n")
     (state / "startup.rpn").write_text("1 3 /\n")
     with launch() as t:
+        t.expect(b"+ Create")
+        t.send(b"+\r")
         t.expect(b"chosen")
         t.expect(b"0.3333")
         t.send(b"\x04")
@@ -764,6 +772,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Variables")
         t.send(b"\033\x04")
 
+    with launch("--session", "work", "--no-startup") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/session copy scratch\r\033sscratch\tdefault\r\x0c")
+        t.expect(b"default_session = scratch")
+        t.expect(b"Default")
+        t.send(b"\033\x0c")
+        t.expect(b"work")
+        t.send(b"\033sscratch\r\x0c")
+        t.expect(b"scratch")
+        t.send(b"\x04")
+    assert b"default_session = scratch" in (state / "config").read_bytes()
+    with launch("--no-startup") as t:
+        t.expect(b"scratch")
+        t.send(b"/config unset default_session\r\x04")
+
     # Cross the actual CLI/TUI boundary in both directions. A hidden digit,
     # saved observations and undo state must survive process changes.
     def cli_session(data):
@@ -773,7 +796,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
                               input=data + b"/quit\n", capture_output=True, timeout=5, check=True).stdout
 
     precision = b"1." + b"0" * 62 + b"1"
-    cli_session(b"[[1 65][2 70][3 75][4 85][5 90]] stosig 1 2 colsig linfit\n" + precision + b"\n")
+    cli_session(b"+\n[[1 65][2 70][3 75][4 85][5 90]] stosig 1 2 colsig linfit\n" + precision + b"\n")
     shared = state / "sessions/shared/session"
     before = shared.read_bytes()
     with launch("--session", "shared", "--no-config") as t:

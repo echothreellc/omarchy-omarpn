@@ -259,7 +259,7 @@
   "Session already exists": "La sesión ya existe",
   "Created session": "Sesión creada",
   "Switched to session": "Sesión activada",
-  "Configured default session. Update default_session in config to avoid recreating it.": "Sesión predeterminada. Actualiza default_session en config para evitar que se vuelva a crear.",
+  "Configured default session. Update default_session before the next launch.": "Sesión predeterminada. Actualice default_session antes del próximo inicio.",
   "Delete session '%1' and all its history? [y/N]": "¿Eliminar la sesión '%1' y todo su historial? [y/N]",
   "Cannot delete session": "No se puede eliminar la sesión",
   "Deleted session": "Sesión eliminada",
@@ -479,5 +479,8 @@
   "Default": "Predeterminada",
   "Locked": "Bloqueada",
   "Incomplete session": "Sesión incompleta",
-  "Invalid or unsupported session": "Sesión no válida o incompatible"
+  "Invalid or unsupported session": "Sesión no válida o incompatible",
+  "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Crear / - Sin nombre / NOMBRE / --fresh / Intro salir",
+  "Set as default": "Establecer como predeterminada",
+  "Session name": "Nombre de sesión"
 }

@@ -136,7 +136,12 @@ desktop calculator never run the startup script.
 
 ## Named sessions
 
-Start or resume a named session from the shell:
+Start or resume a named session from the shell. If a requested name or
+configured default is missing, type `+` and Enter to create it, `-` for
+the unnamed session, another name to open it, or `--fresh` to work in
+memory. An empty response quits. A missing snapshot in an existing named
+directory also requires explicit creation. Surviving history is retained.
+Recovery leaves the configured default unchanged.
 
 ```sh
 omarpn-cli --session work
@@ -237,8 +242,8 @@ undo/redo. With `--fresh`, only session details and help are available.
 A failed switch leaves the current session active. Creation, copying and
 renaming refuse existing names. Delete requires `y` or `yes`. Press Enter
 to cancel. **Deletion cannot be undone.** If you rename or delete your
-configured default, update `default_session` to avoid recreating the old
-name on the next launch.
+configured default, update `default_session` to avoid a recovery prompt
+on the next launch.
 
 See the [session management proposal](../proposals/SESSION_MANAGEMENT.md)
 for locking, storage, failure handling and the three implementation phases.

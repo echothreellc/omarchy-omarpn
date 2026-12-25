@@ -123,7 +123,7 @@ int main(int argc, char **argv) try {
         QProcess shell;
         shell.start("script", {"-qec", "\"$OMARPN_CLI\" --no-config --no-color --session parity", "/dev/null"});
         CHECK(shell.waitForStarted());
-        shell.write(lines.join('\n').toUtf8() + "\n/quit\n");
+        shell.write("+\n" + lines.join('\n').toUtf8() + "\n/quit\n");
         shell.closeWriteChannel();
         CHECK(shell.waitForFinished(10000) && shell.exitCode() == 0);
         CHECK(shell.readAllStandardOutput().contains(diagnostic.toUtf8()));
@@ -162,7 +162,7 @@ int main(int argc, char **argv) try {
     for (const auto &command : Terminal::slashCommands(false))
         CHECK(Terminal::classify(engine, command).first().role == Terminal::Role::Command);
     CHECK(!workspace.submit("/full 99").evaluation.ok());
-    CHECK(workspace.sessions.open("work"));
+    CHECK(workspace.sessions.open("work", [](const QString &, QString &) { return true; }));
     CHECK(!workspace.sessions.preview("../outside").error.isEmpty());
     CHECK(!workspace.sessions.preview("missing").error.isEmpty());
     CHECK(!CliSessions::names().contains("missing"));

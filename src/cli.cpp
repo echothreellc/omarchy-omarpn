@@ -333,7 +333,7 @@ int main(int argc, char **argv) {
         }
         args.remove(sessionOption, 2);
     }
-    const bool fresh = args.removeAll("--fresh") > 0;
+    bool fresh = args.removeAll("--fresh") > 0;
     const bool noColor = args.removeAll("--no-color") > 0;
     const auto first = args.value(0).simplified().section(' ', 0, 0);
     if (first == "--help" || first == "-h" || first == "help" || first == "/help")
@@ -512,7 +512,10 @@ int main(int argc, char **argv) {
         Terminal::Workspace workspace(engine, config, output, errors, !noConfig && !noStartup, full);
         auto &sessions = workspace.sessions;
         const auto &commands = sessions.history();
-        if (!fresh && !sessions.open(sessionName)) return 1;
+        if (!sessions.start(sessionName, fresh, [&](const QString &message, QString &answer) {
+                output << message << Qt::endl;
+                return CliEditor::readResponse(answer, -1, false);
+            })) return 1;
         handle(workspace.startup(engine));
         attachProgramIO();
         sessions.persist();

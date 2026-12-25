@@ -276,7 +276,7 @@ void Panel::updatePreview(const Backend &engine) {
     preview.clear();
     if (matches.isEmpty()) return;
     const auto &item = current();
-    if (item.action == "session") return;
+    if (item.action == "session" || item.action == "manage") return;
     if (item.action == "result") {
         preview = engine.inspectResult(item.key.toULongLong()).value("literal").toString();
         return;
@@ -383,7 +383,7 @@ void Workspace::openPanel(const QString &name) {
         p = {};
         p.id = name;
         p.title = QObject::tr("Sessions");
-        p.status = view.session;
+        p.status = view.session + "   Tab  " + QObject::tr("Actions");
         p.searchable = true;
         sessionPreview(true);
         return;
@@ -420,6 +420,87 @@ void Workspace::openPanel(const QString &name) {
     p.updatePreview(engine);
 }
 
+void Workspace::sessionInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    auto &p = view.panel;
+    const bool actions = p.id == "sessionActions";
+    const auto &active = commands.sessions.name();
+    if (event.key == Key::Tab) {
+        if (actions) { openPanel("Alt+S"); return; }
+        const auto target = p.matches.isEmpty() ? active : p.current().payload;
+        const auto identity = p.matches.isEmpty() ? commands.sessions.preview(active, false).identity : p.identity;
+        p = {};
+        p.id = "sessionActions";
+        p.identity = identity;
+        p.title = QObject::tr("Actions") + "  ·  " + (target.isEmpty() ? QObject::tr("(unnamed)") : target);
+        p.status = QObject::tr("Active") + "  " + view.session;
+        auto add = [&](const QString &key, const QString &label) {
+            p.choices.append({key, label, "manage", target});
+        };
+        if (target != active) add("use", "/session use " + target);
+        if (config.enabled) add("default", QObject::tr("Set as default"));
+        add("new", "/session new NAME");
+        add("-", "/session -");
+        add("copy", "/session copy NAME  ·  " + view.session);
+        add("--full", "/session copy NAME --full  ·  " + view.session);
+        if (!active.isEmpty()) add("rename", "/session rename NAME  ·  " + view.session);
+        if (!target.isEmpty() && target != active) add("delete", "/session delete " + target);
+        p.searchable = true;
+        p.filterChoices();
+        return;
+    }
+    if (event.key != Key::Enter) {
+        p.navigate(event, screen.panelHeight(), engine);
+        if (!actions) sessionPreview(false);
+        return;
+    }
+    if (p.matches.isEmpty()) return;
+    const QString target = p.current().payload;
+    const QString op = actions ? p.current().key : "use";
+    if (op == "use" && target == active) { p = {}; return; }
+    if (op == "use" || op == "delete" || op == "default") {
+        const auto now = commands.sessions.preview(target);
+        if (now.identity.isEmpty() || now.identity != p.identity || !now.error.isEmpty()) {
+            p.preview = now.error.isEmpty() ? QObject::tr("Session unavailable") : now.error;
+            p.invalid = true;
+            return;
+        }
+    }
+    const bool switching = op == "use" || op == "new" || op == "-";
+    if (switching && !draft.text.empty() && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return;
+    QString command = "/session " + op;
+    if (op == "default") command = target.isEmpty() ? "/config unset default_session" :
+                                                     "/config set default_session " + target;
+    else if (op == "use" || op == "delete") command += " " + target;
+    else if (op != "-") {
+        QString name;
+        if (!screen.ask(QObject::tr("Session name"), name)) return;
+        if (!CliSessions::validName(name)) {
+            p.preview = QObject::tr("Invalid session name");
+            p.invalid = true;
+            return;
+        }
+        command = op == "--full" ? "/session copy " + name + " --full" : command + " " + name;
+    }
+    messages.clear();
+    output.seek(0);
+    const auto reply = commands.submit(command);
+    if (!reply.evaluation.ok()) present(reply, output);
+    output.flush();
+    if (switching && reply.action == Terminal::Action::Display) {
+        draft.set({});
+        saved = {};
+        historyIndex = -1;
+        view.review = false;
+    }
+    p = {};
+    refresh();
+    view.message = messages.simplified();
+    if (op == "default") {
+        openPanel("Alt+S");
+        view.panel.status = view.message;
+    }
+}
+
 void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
     auto &p = view.panel;
     const auto key = event.key;
@@ -427,13 +508,8 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         p = {};
         return;
     }
-    if (p.id == "Alt+S") {
-        if (p.invalid && p.matches.isEmpty()) {
-            p.invalid = false;
-            sessionPreview(true);
-        }
-        p.navigate(event, screen.panelHeight(), engine);
-        sessionPreview(false);
+    if (p.id == "Alt+S" || p.id == "sessionActions") {
+        sessionInput(event, screen, output, messages);
         return;
     }
     if ((p.id == "Alt+H" || p.id == "Alt+R") && key == Key::Tab) {

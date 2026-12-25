@@ -248,6 +248,8 @@ bool CliSessions::load(const QString &name, Backend &candidate, History &history
     if (!safe(name) || !QFileInfo(dir).isDir()) return fail(QObject::tr("Session unavailable") + ": " + label(name));
     candidate.startSession(defaults);
     QFile file(dir + "/session");
+    if (!file.exists() && (!name.isEmpty() || QFileInfo::exists(dir + "/history")))
+        return fail(QObject::tr("Incomplete session") + ": " + label(name));
     if (file.exists() && (!file.open(QIODevice::ReadOnly) || !candidate.restore(file.readAll()) ||
                           file.error() != QFileDevice::NoError))
         return fail(QObject::tr("Cannot read session") + ": " + file.fileName());
@@ -256,12 +258,61 @@ bool CliSessions::load(const QString &name, Backend &candidate, History &history
     return true;
 }
 
-bool CliSessions::open(const QString &name) {
+bool CliSessions::start(QString &name, bool &fresh, const Ask &ask) {
+    while (!fresh) {
+        QString response;
+        bool asked = false;
+        const auto choose = [&](const QString &message, QString &) {
+            asked = true;
+            return ask(message, response) && response.trimmed() == "+";
+        };
+        if (open(name, choose)) return true;
+        lock.reset();
+        if (asked && (response.isEmpty() || response == "+")) return false;
+        if (!asked) {
+            if (!ask(label(name) + "  " + QObject::tr("Enter a session name, --fresh or Esc to exit") +
+                     "   - " + label({}), response)) return false;
+        }
+        response = response.trimmed();
+        if (response == "--fresh") fresh = true;
+        else if (response == "-" && !name.isEmpty()) name.clear();
+        else if (validName(response)) name = response;
+        else return false;
+    }
+    return true;
+}
+
+bool CliSessions::open(const QString &name, const Ask &createPrompt) {
     if (!safe(name) || !QDir().mkpath(stateDirectory())) return fail(QObject::tr("Session unavailable") + ": " + stateDirectory());
     lock = acquire(name);
     if (!lock) return false;
-    if (!safe(name) || !QDir().mkpath(directory(name)))
-        return fail(QObject::tr("Session unavailable") + ": " + label(name));
+    if (!safe(name)) return fail(QObject::tr("Session unavailable") + ": " + label(name));
+    const auto dir = directory(name);
+    const bool missing = !QFileInfo::exists(dir);
+    const auto before = SessionDir(name).identity();
+    const bool incomplete = !missing && !QFileInfo::exists(dir + "/session") &&
+                            (!name.isEmpty() || QFileInfo::exists(dir + "/history"));
+    if (missing || incomplete) {
+        if (!createPrompt) return fail(QObject::tr("Session unavailable") + ": " + label(name));
+        {
+            QString answer;
+            const auto reason = incomplete ? QObject::tr("Incomplete session") : QObject::tr("Session unavailable");
+            if (!createPrompt(reason + "  " + label(name) + "   " +
+                    QObject::tr("+ Create / - Unnamed / NAME / --fresh / Enter quit"), answer)) return false;
+        }
+        if (!safe(name) || !lock->isLocked()) return fail(QObject::tr("Session unavailable"));
+        Backend initial;
+        initial.startSession(defaults);
+        if (missing) {
+            if (!create(name, initial.saveWithHistory(), {})) return false;
+        } else {
+            if (before.isEmpty() || before != SessionDir(name).identity()) return fail(QObject::tr("Session unavailable"));
+            QFile file(dir + "/session");
+            const auto bytes = initial.saveWithHistory();
+            if (!file.open(QIODevice::NewOnly | QIODevice::WriteOnly, QFile::ReadOwner | QFile::WriteOwner) ||
+                file.write(bytes) != bytes.size() || !file.flush()) return fail(QObject::tr("Cannot save session"));
+        }
+    }
     if (!load(name, engine, commands)) return false;
     active = name;
     lastState = engine.saveWithHistory();
@@ -274,7 +325,7 @@ bool CliSessions::persist() {
     const auto dir = directory(active);
     if (!safe(active)) return fail(QObject::tr("Session unavailable") + ": " + label(active));
     const auto data = engine.saveWithHistory();
-    if (data != lastState) {
+    if (data != lastState || (!pending.isEmpty() && !QFileInfo::exists(dir + "/session"))) {
         if (!savePrivate(dir + "/session", data)) return fail(QObject::tr("Cannot save session") + ": " + dir);
         lastState = data;
     }
@@ -343,7 +394,7 @@ bool CliSessions::change(const QString &name, bool createNew, const Startup &sta
 
 void CliSessions::warnDefault(const QString &name) {
     if (name == defaultName)
-        out << QObject::tr("Configured default session. Update default_session in config to avoid recreating it.") << Qt::endl;
+        out << QObject::tr("Configured default session. Update default_session before the next launch.") << Qt::endl;
 }
 
 void CliSessions::remove(const QString &name) {

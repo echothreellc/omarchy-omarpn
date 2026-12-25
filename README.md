@@ -183,6 +183,20 @@ and press Enter to submit. Ctrl+_ undoes the entire import. If the editor
 fails, the original draft and cursor stay in place. The TUI removes its
 private temporary directory on return.
 
+**Alt+H** opens numbered command history. Search and press Enter to edit.
+**Alt+R** browses stored results. Tab switches between the two lists.
+In Results, Enter recalls the original value and Space inspects it.
+Ctrl+Y copies the value and Ctrl+G copies its expression. Press → to
+load the expression into the editor for review before running it again.
+
+**Alt+S** browses saved sessions. Enter switches to the selected session.
+Tab opens actions, including **Set as default** for the next launch.
+Copy and rename act on the active calculator. Delete acts on the selected
+inactive session. The same browsers are available from Ctrl+O.
+
+If a requested session is missing at launch, choose `+` to create,
+`-` for unnamed, another session name, or `--fresh`. Enter alone exits.
+
 Without `--fresh`, the TUI shares the CLI's saved sessions and history.
 Close a named session in one before opening it in the other with
 `--session NAME`. The CLI options `--no-config`, `--no-startup`, `--full`

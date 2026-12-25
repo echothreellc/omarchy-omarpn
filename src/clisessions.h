@@ -38,7 +38,9 @@ public:
         defaults.wordSize = next.wordSize;
         defaultName = name;
     }
-    bool open(const QString &name);
+    using Ask = std::function<bool(const QString &, QString &)>;
+    bool start(QString &name, bool &fresh, const Ask &ask);
+    bool open(const QString &name, const Ask &createPrompt = {});
     bool busy() const { return lockBusy; }
     bool persist();
     void remember(const QByteArray &command);
