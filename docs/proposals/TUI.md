@@ -399,6 +399,16 @@ and provide a tappable way to turn the mode off.
 
 ### Stack and precision
 
+#### Phase 3 milestones
+
+| Milestone | Deliverable | Acceptance check |
+| --- | --- | --- |
+| 3A | F9 stack browser and action menu entry | Navigate a full stack, resize and return to the original draft and cursor |
+| 3B | Expandable precision inspector | Distinguish rounded and stored text, including fractions, units and words |
+| 3C | Atomic pick, roll and confirmed delete | Preserve typed operands and LAST X, undo once, handle a full stack |
+| 3D | Y copies stored text | Verify clipboard success, failure and selectable fallback without changing the stack |
+| 3E | Mouse selection and native mode | Check visible text, numbers, lines, cancellation, SSH and terminal restoration |
+
 F9 selects X initially. **↑** moves to the next deeper level. Home and
 End select the deepest level and X respectively. Space expands the
 inspector. Show type, displayed value and wrapped stored text. Include

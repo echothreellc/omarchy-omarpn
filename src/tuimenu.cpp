@@ -23,6 +23,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "↑ ↓ PgUp PgDn", QObject::tr("Scroll"), list}
     };
     QList<Binding> input{
+        {Action::Inspect, "F9", QObject::tr("Stack Inspector"), prompt},
         {Action::Run, "Enter", QObject::tr("Run"), prompt},
         {Action::Newline, "Shift+Enter", QObject::tr("Insert newline"), prompt},
         {Action::External, "Ctrl+G", QObject::tr("External editor"), prompt},

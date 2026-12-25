@@ -569,6 +569,27 @@ else:
             t.send(b"quit\r")
         assert not Path(Path(root, "path").read_text()).parent.exists()
 
+    f9 = b"\033[20~"
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(f9 + b"\x0c")
+        t.expect(b"Stack Inspector")
+        t.expect(b"Empty stack")
+        t.send(b"\033" + b"1 " * 29 + b"30\r42\033OD" + f9 + b"\x0c")
+        t.expect(b"1/30")
+        t.send(b"\033OA\x0c")
+        t.expect(b"2/30")
+        t.resize(40, 10)
+        t.expect(b"2/30")
+        for key, level in [(b"\033[5~", 8), (b"\033OH", 30), (b"\033[6~", 24), (b"\033OF", 1)]:
+            t.send(key + b"\x0c")
+            t.expect(f" {level}/30".encode())
+        t.send(b"\0339\x0c")
+        t.expect(b"492")
+        t.send(b"\x0finspector\r\x0c")
+        t.expect(b"Stack Inspector")
+        t.send(b"\033\x05\x15\x04")
+
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)
     language.write_text("de\n")

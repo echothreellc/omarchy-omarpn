@@ -156,6 +156,7 @@ Event Screen::next(int timeout) {
         case KEY_ENTER: return {Key::Enter};
         case KEY_BACKSPACE: return {Key::Backspace};
         case KEY_DC: return {Key::Delete};
+        case KEY_F(9): return {Key::Inspect};
         case KEY_F(1): return {Key::Help};
         case KEY_UP: return {Key::Up};
         case KEY_DOWN: return {Key::Down};
@@ -470,6 +471,31 @@ bool Screen::confirm(const QString &message) {
     return ask(message, answer) && (answer.toLower() == "y" || answer.toLower() == "yes");
 }
 
+static void stackPanel(View &view, int height) {
+    auto &selection = *view.inspector;
+    const int depth = view.stack.size();
+    const int bottom = LINES - 2;
+    frame(bottom - height - 1, 0, bottom, COLS, QObject::tr("Stack Inspector"));
+    if (!depth) {
+        right(bottom - 1, 2, COLS - 4, QObject::tr("Empty stack"), A_DIM);
+        return;
+    }
+    right(bottom - height - 1, COLS - 12, 10,
+          QString(" %1/%2 ").arg(selection.level).arg(depth), COLOR_PAIR(3));
+    selection.bottom = qBound(qMax(1, selection.level - height + 1), selection.bottom,
+                              qMin(selection.level, qMax(1, depth - height + 1)));
+    for (int i = 0; i < height && i + selection.bottom <= depth; ++i) {
+        const int level = selection.bottom + i;
+        const int row = bottom - 1 - i;
+        const bool active = selection.level == level;
+        const int style = active ? A_REVERSE : A_NORMAL;
+        if (active) mvhline(row, 2, ' ' | style, COLS - 4);
+        const auto label = level == 1 ? "X 1" : level == 2 ? "Y 2" : QString::number(level);
+        right(row, 2, 3, label, style);
+        right(row, 7, COLS - 9, view.stack[depth - level], style);
+    }
+}
+
 static void menuPanel(Menu &menu, int height) {
     const int width = COLS - 4;
     const bool actions = menu.page == Page::Actions;
@@ -568,6 +594,12 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     const int width = COLS - 2;
     put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
     put(0, 9, printable(view.session), width - 8, A_BOLD);
+    if (view.inspector) {
+        curs_set(0);
+        stackPanel(view, pageSize(Page::None));
+        drawHints({QObject::tr("Esc  Back"), QObject::tr("Scroll") + "  ↑ ↓"});
+        return refresh() != ERR;
+    }
     if (!view.report.isEmpty()) {
         curs_set(0);
         report(view.report, view.scroll, pageSize(Page::None), view.reportTitle);

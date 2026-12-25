@@ -14,7 +14,13 @@ struct Search {
     QString match;
 };
 
+struct Inspector {
+    int level = 1;
+    int bottom = 1;
+};
+
 struct View {
+    std::optional<Inspector> inspector;
     std::optional<Search> search;
     bool review = false;
     Menu menu;

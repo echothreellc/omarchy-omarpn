@@ -251,6 +251,22 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     auto key = event.key;
     QString line;
     const bool editing = !draft.text.empty();
+    if (view.inspector) {
+        auto &selection = *view.inspector;
+        const int depth = view.stack.size();
+        if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Inspect) {
+            view.inspector.reset();
+            return true;
+        }
+        if (!depth) return true;
+        if (key == Key::Home) selection.level = depth;
+        if (key == Key::End) selection.level = 1;
+        if (key == Key::Up || key == Key::PageUp)
+            selection.level = qMin(depth, selection.level + (key == Key::Up ? 1 : pageSize));
+        if (key == Key::Down || key == Key::PageDown)
+            selection.level = qMax(1, selection.level - (key == Key::Down ? 1 : pageSize));
+        return true;
+    }
     if (view.search) { search(event); return true; }
     if (!view.candidates.isEmpty()) {
         if (key == Key::Enter) { acceptCompletion(); return true; }
@@ -268,6 +284,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (view.menu.page != Page::None) {
         const auto item = browse(event, pageSize);
         switch (item.action) {
+        case Action::Inspect: view.inspector.emplace(); return true;
         case Action::Shortcuts: view.menu.open(Page::Shortcuts, !view.report.isEmpty()); return true;
         case Action::Redraw: screen.repaint(); return true;
         case Action::ToggleMemory: view.hideMemory = !view.hideMemory; return true;
@@ -305,6 +322,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             view.scroll += key == Key::Down ? 1 : pageSize;
         return true;
     }
+    if (key == Key::Inspect) { view.inspector.emplace(); return true; }
     if (key == Key::External) { externalEditor(screen); return true; }
     if (key == Key::Search) { search(event); return true; }
     if (key == Key::Tab) { complete(); return true; }

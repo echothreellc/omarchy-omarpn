@@ -41,6 +41,11 @@ Current source builds include `omarpn-tui`. Try it in a terminal at least
 ./build/omarpn-tui --fresh --no-config
 ```
 
+Press **F9** or choose **Stack Inspector** from Ctrl+O. Up moves deeper,
+Down moves toward X, and Page Up and Page Down move a screen at a time.
+Home selects the deepest level and End selects X. Esc returns to the
+original draft and cursor.
+
 The boxed editor grows to five rows as you type. At 80 × 24, recent
 results appear below the stack. At 96 × 20 or larger, registers A–F
 appear alongside it. When space gets tight, the stack takes priority.
