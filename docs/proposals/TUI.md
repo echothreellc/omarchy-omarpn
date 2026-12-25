@@ -443,6 +443,10 @@ Predict Y at 6   96.5
   covariance, fitting and prediction. Offer the engine’s linear, exponential,
   logarithmic, power and best-fit choices. Show the selected model and
   explain invalid domains. Refresh results after data or settings change.
+- **Plot (follow-up).** Once the [terminal plotting view](GRAPHICS.md#tui)
+  is available, open it with the current columns and fit. Trace individual
+  observations and compare models without leaving F5. Keep the numerical
+  analysis view usable independently of plotting.
 - **Distributions.** Expose supported upper-tail commands with labeled
   stack arguments. These work even with an empty dataset. For `utpn`,
   show mean, variance and threshold in operand order.

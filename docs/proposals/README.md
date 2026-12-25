@@ -13,6 +13,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | [Game ideas](GAMES.md) | RPN game ideas, including vector and matrix puzzles, simulations, shared controls and HP 48 checks. |
 | [Vectors and matrices](VECTORS_AND_MATRICES.md) | Real and complex arrays, linear algebra and the shared Matrix Writer. |
 | [Advanced statistics](ADVANCED_STATISTICS.md) | Multivariable ΣDAT, regression, curve fitting, distributions and inference. |
+| [Graphical display](GRAPHICS.md) | Shared plotting modes, navigation, regression, functions and probability distributions. |
 | [Numerical differential testing](NUMERICAL_TESTING.md) | Independent high-precision checks, seeded replay and decimal midpoint rounding. |
 
 ## Suggested delivery order for arrays and statistics

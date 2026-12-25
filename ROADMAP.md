@@ -69,6 +69,30 @@ Array storage and row and column access are ready for multivariable statistics.
 - [x] Expand F5 Statistics with a dataset editor and analysis controls.
 - [x] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
 
+[Proposed statistics follow-ups](docs/proposals/ADVANCED_STATISTICS.md#proposed-follow-ups)
+are on hold. Phase 11 is the recommended starting point when work resumes.
+
+- [ ] Phase 8. Add hypothesis tests and p-values.
+- [ ] Phase 9. Add inverse distributions and confidence intervals.
+- [ ] Phase 10. Add multiple regression.
+- [ ] Phase 11. Plot observations and fitted regression curves.
+- [ ] Phase 12. Add desktop controls for probability distributions and inference.
+
+## Graphics
+
+The [graphical display proposal](docs/proposals/GRAPHICS.md) shares one
+plotting view across statistics, algebra and probability. Graphics phase 3
+delivers statistics phase 11. The [terminal plotting plan](docs/proposals/GRAPHICS.md#terminal-plotting)
+covers a CLI text report, tabular export and an interactive TUI view.
+
+- [ ] Phase 1. Add Stack, Graphics and Split display modes.
+- [ ] Phase 2. Add axes, scaling, navigation and tracing.
+- [ ] Phase 3. Plot observations and fitted regression curves.
+- [ ] Phase 4. Plot algebraic expressions and stored functions.
+- [ ] Phase 5. Draw probability densities and shade tail areas.
+- [ ] Phase 6. Compare functions and find intersections, roots and extrema.
+- [ ] Phase 7. Add parametric and polar plots.
+
 ## Terminal experience
 
 - [ ] Add an [Omarchy-style full-screen terminal calculator](docs/proposals/TUI.md) as `omarpn-tui`. Share the calculator engine and terminal command handling with `omarpn-cli`. Include the [interactive program display](docs/proposals/TUI.md#running-interactive-programs) in phase 1.

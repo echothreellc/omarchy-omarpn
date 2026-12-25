@@ -1,6 +1,6 @@
 # Advanced statistics
 
-**Phases 1–6 are implemented. Probability distributions are proposed.**
+**Phases 1–7 are implemented, including upper-tail probabilities.**
 OmaRPN supports [matrix datasets, column-wise statistics, correlation, covariance and curve fitting](../../README.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
@@ -173,22 +173,53 @@ The shared engine and CLI implement UTPN, UTPT, UTPC and UTPF
 takes mean, **variance** and threshold. See the
 [examples and parameter limits](../../README.md#upper-tail-probabilities).
 
-Recommended follow-ups in order of priority
+## Proposed follow-ups
 
-1. Start with a one-sample t test on independent observations from a normal
-   population with unknown variance. Require at least two observations and
-   positive sample variance. Report t, n − 1 degrees of freedom and p.
-   For greater, less and two-sided alternatives use the upper tail at t,
-   the upper tail at −t and twice the upper tail at |t| respectively.
-2. Add mean confidence intervals after implementing and testing inverse
-   t probabilities. For confidence 1 − α, use α/2 in each tail for two
-   endpoints or α for a single lower or upper bound. Report the estimate
-   and requested bounds. Require 0 < α < 1.
-3. Reuse the existing `lsq` solver for multiple regression.
-   Require a full-rank design with an explicit intercept convention.
-   Report coefficients in input order, residual sum of squares and residual
-   degrees of freedom. Coefficient tests additionally require independent
-   normal errors with common variance and positive residual degrees of freedom.
+Phases 1–7 are complete. Further work is on hold. Start with phase 11
+when work resumes so users can inspect the model chosen by BESTFIT.
+Plotting can use the existing regression engine independently of phases 8–10.
+
+### 8. Hypothesis testing and p-values
+
+Start with a one-sample t test on independent observations from a normal
+population with unknown variance. Require at least two observations and
+positive sample variance. Report t, n − 1 degrees of freedom and p.
+For greater, less and two-sided alternatives use the upper tail at t,
+the upper tail at −t and twice the upper tail at |t| respectively.
+
+### 9. Inverse distributions and confidence intervals
+
+Add inverse upper tails for normal, Student’s t, chi-square and F distributions.
+Check each quantile against its forward probability, including small tails.
+Use Student’s t quantiles for mean confidence intervals under the assumptions
+of phase 8. For confidence 1 − α, use α/2 in each tail for two endpoints
+or α for a single lower or upper bound. Report the estimate and requested
+bounds. Require 0 < α < 1.
+
+### 10. Multiple regression
+
+Reuse the existing `lsq` solver for multiple regression.
+Require a full-rank design with an explicit intercept convention.
+Report coefficients in input order, residual sum of squares and residual
+degrees of freedom. Coefficient tests additionally require independent
+normal errors with common variance and positive residual degrees of freedom.
+
+### 11. Scatter plots and fitted regression curves
+
+Implement this phase through phase 3 of the [graphical display project](GRAPHICS.md#delivery-phases).
+Plot the selected X and Y columns of ΣDAT on their original scales.
+Overlay the active model and identify it by name and equation so users
+can compare BESTFIT with a manual selection. Keep the observations visible
+if a fit fails and explain why the curve is unavailable. Give the plot its
+own view and return to Regression with the column and model choices intact.
+
+### 12. Desktop controls for distributions and inference
+
+Expose the four upper-tail commands in F5 Statistics. Label variance and
+the two F degrees of freedom explicitly. Add quantiles, tests and intervals
+as the shared engine gains support. Show the chosen alternative or confidence
+level alongside the result and support keyboard and touch at the minimum
+window size.
 
 ## Dependencies and acceptance
 
