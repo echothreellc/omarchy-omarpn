@@ -61,7 +61,7 @@ bool isCommand(const QString &word) {
         "dup drop over swap roll pick clear lastarg rand sq inv neg sign abs arg rect re im conj r→c c→r mod ln log exp "
         "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh and or xor not "
         "sto rcl eval same get put size pos →list list→ →str str→ disp cllcd freeze "
-        "dot cross trn idn con rdm ranm row+ row- col+ col- rswp cswp rci rcij "
+        "dot cross det trace lsq trn idn con rdm ranm row+ row- col+ col- rswp cswp rci rcij "
         "→row row→ →col col→ geti puti sub repl "
         "input msgbox key wait").split(' ');
     return commands.contains(word);

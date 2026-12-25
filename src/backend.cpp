@@ -1302,6 +1302,47 @@ QString Backend::blockCommand(bool replace, int &remaining) {
     return {};
 }
 
+QString Backend::linearSystem(const QString &key, int depth, int &remaining) {
+    const bool solve = key == "/" || key == "lsq";
+    const auto &a = state.stack.constLast();
+    if (!a.isMatrix()) return tr("Invalid array");
+    const int m = a.rowCount(), n = a.columns;
+    if (key != "lsq" && m != n) return tr("Invalid array dimensions");
+    const bool scalar = key == "det" || key == "trace";
+    int columns = scalar ? 0 : n;
+    bool vector = false;
+    QStringList cells, rhs;
+    if (solve) {
+        const auto &b = state.stack.at(state.stack.size() - 2);
+        if (!b.isArray()) return tr("Invalid array");
+        vector = b.isVector();
+        columns = vector ? 1 : b.columns;
+        if (b.items.size() != m * columns || n * columns > arrayLimit) return tr("Invalid array dimensions");
+        for (const auto &cell : b.items) rhs.append(cell.operand());
+    }
+    const int work = key == "trace" ? m * n : qMin(m, n) * (m * n + (m + n) * columns);
+    if (depth && (remaining -= work) < 0) return tr("Program limit exceeded");
+    for (const auto &cell : a.items) cells.append(cell.operand());
+    const auto values = Decimal::linearSystem(key, cells, n, rhs);
+    if (values.isEmpty()) return tr("Singular matrix");
+    auto result = Value::array(!vector);
+    result.columns = vector ? n : columns;
+    for (const auto &value : values) {
+        if (value.error != Decimal::Error::None) return mathMessage(value.error);
+        auto cell = Value::real(value.decimal);
+        cell.fraction = value.label;
+        if (scalar) {
+            result = cell;
+            break;
+        }
+        cell.prepareCell();
+        result.items.append(cell);
+    }
+    state.takeArgs(solve ? 2 : 1);
+    state.stack.append(result);
+    return {};
+}
+
 QString Backend::matrixProduct(int depth, int &remaining) {
     auto &s = state.stack;
     const auto &left = s.at(s.size() - 2);
@@ -1666,7 +1707,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     const bool comparison = comparisons.contains(key);
     const bool combine = key == "r->c" || key == "r→c";
     const bool product = key == "dot" || key == "cross";
-    const bool binary = product || combine || comparison || bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
+    const bool binary = key == "lsq" || product || combine || comparison || bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
         || (key.size() == 1 && QString("+-*/^%").contains(key));
     const bool indexed = key == "roll" || key == "pick";
     if ((binary || indexed || key == "over") && s.size() < 2)
@@ -1745,6 +1786,9 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value::string(literal));
         return {};
     }
+    if (key == "det" || key == "trace" || key == "lsq" ||
+        ((key == "inv" || key == "/") && s.last().isMatrix()))
+        return linearSystem(key, depth, remaining);
     if (key == "*" && s.at(s.size() - 2).isMatrix() && s.last().isArray())
         return matrixProduct(depth, remaining);
     if (product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||

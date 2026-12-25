@@ -289,6 +289,8 @@
   "Vector lengths must match": "Vektorer skal have samme længde",
   "CROSS requires two 3D vectors": "CROSS kræver to 3D-vektorer",
   "Use real vectors of equal length.": "Brug reelle vektorer af samme længde.",
+  "Singular matrix": "Singulær matrix",
+  "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.": "Returnerer den mindste kvadraters løsning med mindst norm. Placér koefficientmatricen i x.",
   "Invalid array dimensions": "Ugyldige arraydimensioner",
   "Invalid array index": "Ugyldigt arrayindeks",
   "Use a square matrix or a size rounded to the nearest integer (1–32).": "Brug en kvadratisk matrix eller en størrelse afrundet til nærmeste heltal (1–32).",

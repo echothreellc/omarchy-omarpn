@@ -1,9 +1,10 @@
 # Vectors and matrices
 
-**Phases 1–4 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+**Phases 1–5 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
 [vector calculations](../../README.md#vector-calculations),
-[matrix calculations](../../README.md#matrix-calculations-and-indexing) and
-[row and column operations](../../README.md#rows-columns-and-submatrices). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
+[matrix calculations](../../README.md#matrix-calculations-and-indexing),
+[row and column operations](../../README.md#rows-columns-and-submatrices) and
+[linear systems](../../README.md#determinants-inverses-and-linear-systems). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -70,8 +71,8 @@ never execute. Unit-bearing arrays remain outside this proposal.
 Each array holds 1–1,024 cells. Each snapshot allows 10,000 cells across the
 stack, registers, variables and previous arguments, including copies and
 arrays inside lists. Each cell parsed during program execution costs one
-additional instruction. Revisit work limits for multiplication and solves
-when those operations are added.
+additional instruction. Matrix products and solves also charge for work
+based on the input and output dimensions.
 
 ### 2. Vector calculations
 
@@ -139,18 +140,26 @@ rectangular arrays, stack limits and recall of all operands after restore.
 
 ### 5. Determinants, inverses and systems
 
-Add DET, TRACE, INV and linear solves. For `[[1 2][3 4]]`, expect a
-determinant of −2, trace of 5 and inverse `[[-2 1][1.5 -0.5]]`.
-Use a pivoted solve for a system and check its residual. For the
-[LSQ command](https://www.hp.com/ctg/Manual/c00442262.pdf#page=505),
-the coefficient matrix is y and the right-hand vector is x.
-`[[1 0][1 1][1 2]] [1 2 3] lsq` should return `[1 1]`.
-For underdetermined systems, LSQ must return a minimum-norm solution.
-For [square matrix division](https://www.hp.com/ctg/Manual/c00442262.pdf#page=176),
-the right-hand side is y and the coefficient matrix is x, reversing the
-LSQ input order. Verify the solve direction with a nonsymmetric matrix
-and check the residual before enabling division. Leave rectangular division
-open pending verification.
+DET, TRACE and INV accept square matrices. Square division uses partial
+pivoting to solve directly. INV solves against the identity. Singular
+inputs return zero for DET and an error for INV or division.
+
+Both [square division](https://www.hp.com/ctg/Manual/c00442262.pdf#page=176)
+and [least squares](https://www.hp.com/ctg/Manual/c00442262.pdf#page=179)
+use `b A` for Ax = b. The HP 48GX ROM agrees with the instructions on
+page 14-15. The [command index](https://www.hp.com/ctg/Manual/c00442262.pdf#page=505)
+reverses the operands. Rectangular systems require LSQ. A matrix right-hand
+side supplies one system per column.
+
+LSQ projects onto the column space and solves in the row space to select
+the minimum-norm solution. Rank decisions use exact stored values.
+For example, `[1 2 3] [[1 0][1 1][1 2]] lsq` returns `[1 1]`.
+Tests check the residual for a nonsymmetric square system and its
+orthogonality to the columns of A for an inconsistent system.
+
+In programs, TRACE charges one instruction per cell. For an m × n matrix
+and p right-hand sides, the other operations charge
+`min(m,n) × (mn + (m+n)p)` instructions. DET uses p = 0 and INV uses p = n.
 
 ### 6. Desktop Matrix Writer
 

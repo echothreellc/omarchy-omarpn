@@ -323,7 +323,7 @@ cross product, supply zero as its third component.
 | Dot product | `[1 2 3] [4 5 6] dot` | `32` |
 | Cross product | `[1 0 0] [0 1 0] cross` | `[0 0 1]` |
 
-Multiplication accepts a unitless real scalar on either side. For division
+Multiplication accepts a unitless real scalar on either side. For scalar division
 the scalar must be x and nonzero. Use `dot` or `cross` for two vectors.
 Products accumulate before rounding. Exact fractions work in vector
 arithmetic, including `[1/3 1/2] [1 1] dot`, which returns `5/6`.
@@ -343,7 +343,8 @@ For `y x *`, the columns of **y** must match the rows of **x**. The product
 has the rows of y and the columns of x. A matrix times a vector returns
 a vector. A matrix times a one-column matrix returns a one-column matrix.
 Addition and subtraction require matching dimensions. A unitless real
-scalar can multiply on either side. For division, put the scalar in x.
+scalar can multiply on either side. For scalar division, put the scalar in x. For a
+[linear system](#determinants-inverses-and-linear-systems), put the coefficient matrix in x.
 
 | Operation | Input | Result |
 | --- | --- | --- |
@@ -424,6 +425,40 @@ positions for vectors. Matrices also accept `{row column}` coordinates.
 updated object and next index. Both accept lists, arrays and quoted names,
 preserve the index format and wrap to the first element. Matrices advance
 across each row. HP flag −64 for column traversal is unavailable.
+
+#### Determinants, inverses and linear systems
+
+To solve **Ax = b**, enter the right-hand side **b** first, then the
+coefficient matrix **A**. Use `/` for a square system with a unique solution.
+Use `lsq` for a least-squares fit, including rectangular or singular systems.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| Determinant | `[[1 2][3 4]] det` | `-2` |
+| Sum of diagonal entries | `[[1 2][3 4]] trace` | `5` |
+| Inverse | `[[1 2][3 4]] inv` | `[[-2 1][1.5 -0.5]]` |
+| Solve a square system | `[5 11] [[1 2][3 4]] /` | `[1 2]` |
+| Solve two systems by column | `[[5 8][11 18]] [[1 2][3 4]] /` | `[[1 2][2 3]]` |
+| Fit a line to three observations | `[1 1 4] [[1 0][1 1][1 2]] lsq` | `[0.5 1.5]` |
+| Minimum-norm solution | `[3 3] [[1 0 1][0 1 1]] lsq` | `[1 1 2]` |
+
+For an m × n coefficient matrix, supply an m-element vector or a matrix
+with m rows. Each column represents one right-hand side. The result is
+an n-element vector or a matrix with n rows, respectively. In the line
+fit above, the result gives the intercept and slope. `lsq` minimizes the
+residual length and chooses the shortest solution when several fit equally well.
+
+`det`, `trace` and `inv` require a square matrix. A singular matrix has
+determinant zero. Inverting it or dividing by it reports `Singular matrix`
+and preserves the stack. Square solves use partial pivoting. All five
+operations work with the stored numbers as exact rationals internally,
+so a tiny nonzero pivot counts as nonzero. Decimal results round only
+on output to the stack. Exact fraction inputs retain fraction results.
+
+To check a solution, multiply by A and subtract b. For example,
+`[[1 2][3 4]] dup [5 11] swap / * [5 11] - abs` returns `0`.
+In algebraic expressions use `det(a)`, `trace(a)`, `inv(a)`, `b/a`
+or `lsq(b,a)` with arrays stored as `a` and `b`.
 
 ### Complex numbers
 

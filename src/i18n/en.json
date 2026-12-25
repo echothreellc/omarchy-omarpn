@@ -289,6 +289,8 @@
   "Vector lengths must match": "Vector lengths must match",
   "CROSS requires two 3D vectors": "CROSS requires two 3D vectors",
   "Use real vectors of equal length.": "Use real vectors of equal length.",
+  "Singular matrix": "Singular matrix",
+  "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.": "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.",
   "Invalid array dimensions": "Invalid array dimensions",
   "Invalid array index": "Invalid array index",
   "Use a square matrix or a size rounded to the nearest integer (1–32).": "Use a square matrix or a size rounded to the nearest integer (1–32).",

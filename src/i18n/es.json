@@ -289,6 +289,8 @@
   "Vector lengths must match": "Los vectores deben tener la misma longitud",
   "CROSS requires two 3D vectors": "CROSS requiere dos vectores 3D",
   "Use real vectors of equal length.": "Utiliza vectores reales de la misma longitud.",
+  "Singular matrix": "Matriz singular",
+  "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.": "Devuelve la solución de mínimos cuadrados de norma mínima. Coloque la matriz de coeficientes en x.",
   "Invalid array dimensions": "Dimensiones de arreglo no válidas",
   "Invalid array index": "Índice de arreglo no válido",
   "Use a square matrix or a size rounded to the nearest integer (1–32).": "Usa una matriz cuadrada o un tamaño redondeado al entero más cercano (1–32).",

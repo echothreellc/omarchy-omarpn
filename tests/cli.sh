@@ -41,7 +41,14 @@ done
 [[ $("$cli" "<< -> mat << 'mat' 5 con 'mat' {1 2} 9 put mat >> >> fill sto [[1 2]] fill") == '[[5 9]]' ]]
 [[ $("$cli" "'gram(m)=trn(m)*m' define [[1 2][3 4]] gram") == '[[10 14][14 20]]' ]]
 [[ $("$cli" "'idn(2)' eval") == '[[1 0][0 1]]' ]]
-for op in trn idn con rdm ranm; do
+# HP 48G User's Guide 14-10–12 and 14-15 (LSQ). Verify residuals.
+[[ $("$cli" '[[1 2][3 4]] dup [5 11] swap / * [5 11] - abs') == 0 ]]
+[[ $("$cli" '[[1 2][3 4]] dup inv *') == '[[1 0][0 1]]' ]]
+[[ $("$cli" '[[1 0][1 1][1 2]] dup trn swap dup [1 1 4] swap lsq * [1 1 4] - * abs') == 0 ]]
+[[ $("$cli" "[5 11] b sto [[1 2][3 4]] a sto 'lsq(b,a)' eval") == '[1 2]' ]]
+[[ $("$cli" "[[1 2][3 4]] a sto 'trace(a)+det(a)' eval") == 3 ]]
+[[ $("$cli" '[[1 2][2 4]] inv' 2>&1 || true) == *'Singular matrix'* ]]
+for op in det trace lsq trn idn con rdm ranm; do
     "$cli" help "$op" >/dev/null
     for name in "$op" "'$op'"; do
         if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
@@ -298,6 +305,10 @@ echo '<< [[1 2][3 4]] ->row row-> ->col col-> -3 1 2 rcij >>' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'\141ROW ROW\141 \141COL COL\141 -3 1 2 RCIJ'* ]]
 [[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[[1 2][0 -2]]' ]]
+echo '<< [5 11] [[1 2][3 4]] dup det drop dup trace drop lsq >>' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == *'DUP DET DROP DUP TRACE DROP LSQ'* ]]
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[1 2]' ]]
 for literal in '[1/3]' '[[1][2 3]]'; do
     echo "<< $literal >>" > "$native"
     if "$cli" --export-hp48 "$native" 2>/dev/null; then exit 1; fi
@@ -912,12 +923,15 @@ EOF
     session=$(printf '[1 2] [3 4] dot\t\n[1 0 0] [0 1 0] cro\t\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *$'X 1  11\r\n'*$'X 1  [0 0 1]\r\n'* ]]
-    session=$(printf '2 id\ttr\tsize\n[1 2 3] {2 2} rd\t\n{2 3} ranm\tsize\nquit\n' |
+    session=$(printf '2 id\ttrn\tsize\n[1 2 3] {2 2} rd\t\n{2 3} ranm\tsize\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  { 2 2 }'*'X 1  [[1 2][3 0]]'*'X 1  { 2 3 }'* ]]
     session=$(printf '[[1 2][3 4]] -3 1 2 rcij\t\n1 2 rsw\t\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  [[1 2][0 -2]]'*'X 1  [[0 -2][1 2]]'* ]]
+    session=$(printf '2 idn tra\t\n3 idn det\t\n[3 3] [[1 0 1][0 1 1]] lsq\t\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'X 1  2'*'X 1  1'*'X 1  [1 1 2]'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

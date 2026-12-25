@@ -912,6 +912,32 @@ private slots:
             copy.press("lastarg");
             QCOMPARE(copy.rows(true), QStringList{expected} + args);
         };
+        // HP 48G User's Guide 14-10–12 and 14-15 (LSQ).
+        // GX ROM on x48ng confirms b A / and b A LSQ, including wide A.
+        check("", "[[1 2][3 4]]", "det", "-2");
+        check("", "[[0 1][2 0]]", "det", "-2");
+        check("", "[[1 2][2 4]]", "det", "0");
+        check("", "[[1/3 0][0 2]]", "det", "2/3");
+        check("", "[[1e10000 0][0 1e-10000]]", "det", "1");
+        check("", "[[1 2][3 4]]", "trace", "5");
+        check("", "[[1e10000 0 0][0 1 0][0 0 -1e10000]]", "trace", "1");
+        check("", "[[1 2][3 4]]", "inv", "[[-2 1][1.5 -0.5]]");
+        check("", "[[1/3 0][0 2]]", "inv", "[[3/1 0/1][0/1 1/2]]");
+        check("[5 11]", "[[1 2][3 4]]", "/", "[1 2]");
+        check("[[5 8][11 18]]", "[[1 2][3 4]]", "/", "[[1 2][2 3]]");
+        check("[[4][3]]", "[[0 2][1 0]]", "/", "[[3][2]]");
+        // The second pivot is 10^-50 even at two display digits.
+        const QString tiny = "." + QString(49, '0') + "1";
+        for (auto op : {"/", "lsq"})
+            check("[2 2" + tiny + "]", "[[1 1][1 1" + tiny + "]]", op, "[1 1]");
+        check("[1 2 3]", "[[1 0][1 1][1 2]]", "lsq", "[1 1]");
+        check("[1 1 4]", "[[1 0][1 1][1 2]]", "lsq", "[0.5 1.5]");
+        check("[3 3]", "[[1 0 1][0 1 1]]", "lsq", "[1 1 2]");
+        check("[2 4]", "[[1 1][2 2]]", "lsq", "[1 1]");
+        check("[1 3]", "[[0 1][0 1]]", "lsq", "[0 2]");
+        check("[1]", "[[0 0]]", "lsq", "[0 0]");
+        check("[[1 2]]", "[[1 1]]", "lsq", "[[0.5 1][0.5 1]]");
+        check("[1/3]", "[[1 1]]", "lsq", "[1/6 1/6]");
         check("[[1 2][3 4]]", "[[5 6][7 8]]", "*", "[[19 22][43 50]]");
         check("[[1 2 3][4 5 6]]", "[[1 2][3 4][5 6]]", "*", "[[22 28][49 64]]");
         check("[[1 2 3][4 5 6]]", "[1 0 -1]", "*", "[-2 -2]");
@@ -1014,6 +1040,18 @@ private slots:
             b.press("redo");
             QCOMPARE(b.rows().last(), "8");
         };
+        fail({"[1]"}, "det", "Invalid array");
+        fail({"[[1 2]]"}, "trace", "Invalid array dimensions");
+        fail({"[[1 2]]"}, "inv", "Invalid array dimensions");
+        fail({"[[1 2][2 4]]"}, "inv", "Singular matrix");
+        fail({"[1 2]", "[[1 2][2 4]]"}, "/", "Singular matrix");
+        fail({"[1]", "[[1 2]]"}, "/", "Invalid array dimensions");
+        fail({"[[1 2]]", "[1]"}, "lsq", "Invalid array");
+        fail({"[1]", "[[1][2]]"}, "lsq", "Invalid array dimensions");
+        fail({"1", "[[1]]"}, "lsq", "Invalid array");
+        fail({"[[1e10000 0][0 1e10000]]"}, "det", "Numeric overflow");
+        fail({"<< {1 33} 1 con dup lsq >>"}, "eval", "Invalid array dimensions");
+        fail({"<< 32 idn inv >>"}, "eval", "Program limit exceeded");
         fail({}, "idn", "Need X value");
         fail({"[1]"}, "rdm", "Need Y value");
         fail({"'missing'"}, "trn", "Unknown variable");

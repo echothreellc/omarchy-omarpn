@@ -2,6 +2,8 @@
 #include <QRegularExpression>
 #include <QMap>
 #include <array>
+#include <numeric>
+#include <vector>
 #include <mpfr.h>
 #include <mpc.h>
 #include <gmpxx.h>
@@ -902,6 +904,120 @@ Decimal::Fraction Decimal::dotProduct(const QStringList &y, const QStringList &x
         exact |= y[i].contains('/') || x[i].contains('/');
     }
     return productResult(sum, exact);
+}
+
+namespace {
+using Row = std::vector<mpq_class>;
+using Matrix = std::vector<Row>;
+
+mpq_class inner(const Row &a, const Row &b) {
+    return std::inner_product(a.begin(), a.end(), b.begin(), mpq_class{});
+}
+
+void addMultiple(Row &target, const Row &source, const mpq_class &scale) {
+    for (size_t i = 0; i < target.size(); ++i) target[i] += scale * source[i];
+}
+
+// Project onto the column space, then solve the independent equations
+// in the row space. This selects the minimum-norm least-squares solution
+// even when A has deficient rank. Exact projections need no rank tolerance.
+Matrix leastSquares(const Matrix &a, const Matrix &b) {
+    const auto m = a.size(), n = a.front().size(), p = b.front().size();
+    Matrix basis, equations, targets;
+    Matrix x(n, Row(p));
+    for (size_t j = 0; j < n && basis.size() < m; ++j) {
+        Row q(m);
+        for (size_t i = 0; i < m; ++i) q[i] = a[i][j];
+        for (const auto &v : basis) addMultiple(q, v, -inner(q, v) / inner(v, v));
+        if (inner(q, q) == 0) continue;
+
+        // qᵀ A x = qᵀ b. Apply each row operation to both sides.
+        Row row(n), rhs(p);
+        for (size_t i = 0; i < m; ++i) {
+            addMultiple(row, a[i], q[i]);
+            addMultiple(rhs, b[i], q[i]);
+        }
+        for (size_t i = 0; i < equations.size(); ++i) {
+            const auto &v = equations[i];
+            const mpq_class scale = -inner(row, v) / inner(v, v);
+            addMultiple(row, v, scale);
+            addMultiple(rhs, targets[i], scale);
+        }
+        const auto norm2 = inner(row, row);
+        for (size_t k = 0; k < n; ++k) addMultiple(x[k], rhs, row[k] / norm2);
+        basis.push_back(std::move(q));
+        equations.push_back(std::move(row));
+        targets.push_back(std::move(rhs));
+    }
+    return x;
+}
+
+// Partial pivoting. Apply elimination to all right-hand sides together.
+// With no right-hand sides only the determinant is needed.
+mpq_class eliminate(Matrix &a, Matrix &b) {
+    mpq_class det = 1;
+    const auto n = a.size();
+    for (size_t j = 0; j < n; ++j) {
+        size_t pivot = j;
+        for (size_t i = j + 1; i < n; ++i)
+            if (abs(a[i][j]) > abs(a[pivot][j])) pivot = i;
+        if (a[pivot][j] == 0) return 0;
+        if (pivot != j) {
+            a[j].swap(a[pivot]);
+            b[j].swap(b[pivot]);
+            det = -det;
+        }
+        det *= a[j][j];
+        for (size_t i = j + 1; i < n; ++i) {
+            if (a[i][j] == 0) continue;
+            const mpq_class scale = -a[i][j] / a[j][j];
+            for (size_t k = j + 1; k < n; ++k) a[i][k] += scale * a[j][k];
+            addMultiple(b[i], b[j], scale);
+        }
+    }
+    if (b.front().empty()) return det;
+    for (size_t i = n; i-- > 0;) {
+        for (size_t j = i + 1; j < n; ++j) addMultiple(b[i], b[j], -a[i][j]);
+        for (auto &value : b[i]) value /= a[i][i];
+    }
+    return det;
+}
+}
+
+// The backend checks dimensions and work limits. An empty result denotes
+// a singular square solve. Round only when publishing each stack value.
+QList<Decimal::Fraction> Decimal::linearSystem(const QString &key, const QStringList &cells,
+                                              int n, const QStringList &rhs) {
+    const int m = cells.size() / n;
+    const int p = key == "inv" ? n : rhs.size() / m;
+    bool exact = false;
+    Matrix a(m, Row(n)), b(m, Row(p));
+    for (int i = 0; i < cells.size(); ++i) {
+        exact |= cells[i].contains('/');
+        a[i / n][i % n] = coefficient(cells[i]);
+    }
+    for (int i = 0; i < rhs.size(); ++i) {
+        exact |= rhs[i].contains('/');
+        b[i / p][i % p] = coefficient(rhs[i]);
+    }
+    if (key == "trace") {
+        mpq_class sum;
+        for (int i = 0; i < n; ++i) sum += a[i][i];
+        return {productResult(sum, exact)};
+    }
+    if (key == "lsq") {
+        b = leastSquares(a, b);
+    } else {
+        if (key == "inv")
+            for (int i = 0; i < n; ++i) b[i][i] = 1;
+        const auto det = eliminate(a, b);
+        if (key == "det") return {productResult(det, exact)};
+        if (det == 0) return {};
+    }
+    QList<Fraction> result;
+    for (const auto &row : b)
+        for (const auto &value : row) result.append(productResult(value, exact));
+    return result;
 }
 
 Decimal::Result Decimal::vectorNorm(const QStringList &values) {

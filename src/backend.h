@@ -348,6 +348,7 @@ private:
     QString parseLiteral(const QString &text, Value &value, int depth = 0) const;
     QString resolveTarget(Value &target, Scopes *scopes, Value *&object);
     QString constructArray(const QString &key, Scopes *scopes, int &remaining);
+    QString linearSystem(const QString &key, int depth, int &remaining);
     QString matrixProduct(int depth, int &remaining);
     QString arrayCommand(const QString &key, bool binary, int &remaining);
     QString listCommand(const QString &key, Scopes *scopes);
