@@ -10,7 +10,7 @@ OmaRPN is a compact scientific calculator for [Omarchy](https://omarchy.org/) wi
 
 ## Desktop calculator
 
-Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/desktop.md#keypad) or [keyboard shortcuts](docs/manual/desktop.md#keyboard) to work with fractions, units, complex numbers and matrices on the same stack.
+Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/desktop.md#keypad) or [keyboard shortcuts](docs/manual/desktop.md#keyboard) to work with fractions, units, complex numbers and matrices on the same stack. Press **F1** or **?** for help and **F12** for settings.
 
 <p align="center">
   <img src="docs/screenshots/preview-dark.png" width="360" alt="Catppuccin dark theme showing ⅓, 42 km, 3 + 4i and a two-by-two matrix">

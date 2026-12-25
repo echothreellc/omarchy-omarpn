@@ -88,44 +88,45 @@ ApplicationWindow {
         if (key === "menu") settings.open()
     }
     Shortcut {
-        sequence: "F5"
-        enabled: !settings.editingDraft && !help.visible
+        sequence: "F8"
+        enabled: !settings.visible && !help.visible
         onActivated: {
             settings.page = "statistics"
             settings.open()
         }
     }
     Shortcut {
-        sequence: "F6"
-        enabled: !settings.editingDraft && !help.visible
+        sequence: "F5"
+        enabled: !settings.visible && !help.visible
         onActivated: {
             settings.page = "units"
             settings.open()
         }
     }
     Shortcut {
-        sequence: "F7"
-        enabled: !settings.editingDraft && !help.visible
+        sequence: "F6"
+        enabled: !settings.visible && !help.visible
         onActivated: {
             settings.page = "complex"
             settings.open()
         }
     }
     Shortcut {
-        sequence: "F8"
+        sequence: "F9"
         enabled: !help.visible && !settings.visible
         onActivated: inspector.inspect(1)
     }
     Shortcut {
-        sequence: "F9"
-        enabled: !settings.editingDraft && !help.visible
+        sequence: "F7"
+        enabled: !settings.visible && !help.visible
         onActivated: {
             settings.page = "matrix"
             win.run("menu")
         }
     }
-    Shortcut { sequence: "F1"; enabled: !settings.editingDraft && !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
-    Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
+    Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
+    Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
+    Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
     Shortcut { sequence: "Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
@@ -781,16 +782,17 @@ ApplicationWindow {
         readonly property var separators: [qsTr("Automatic"), qsTr("Comma"), qsTr("Point")]
         readonly property var formats: [qsTr("Automatic"), qsTr("Fixed"), qsTr("Scientific"), qsTr("Engineering")]
         readonly property var actions: [
+            ["help", qsTr("OmaRPN introduction"), "F1"],
+            ["units", qsTr("Units"), "F5"],
+            ["complex", qsTr("Complex"), "F6"],
+            ["matrix", qsTr("Matrix"), "F7"],
+            ["statistics", qsTr("Statistics"), "F8"],
+            ["inspect", qsTr("Stack Inspector"), "F9"],
             ["group", qsTr("Group thousands")], ["separator", qsTr("Decimal separator"), separators[win.prefs.separator]],
             ["notation", qsTr("Number format"), formats[win.prefs.notation]],
             win.prefs.notation === 0
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
-            ["statistics", qsTr("Statistics"), "F5"],
-            ["units", qsTr("Units"), "F6"],
-            ["complex", qsTr("Complex"), "F7"],
-            ["matrix", qsTr("Matrix"), "F9"],
-            ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
         function runAndClose(key: string) {
@@ -798,12 +800,14 @@ ApplicationWindow {
             win.run(key)
         }
         function choose(name: string) {
+            if (name === "inspect") { inspector.inspect(1); return }
             if (name === "help") { close(); help.open(); return }
-            if (["tips","about","statistics","units","complex","matrix"].includes(name)) { page = name; return }
+            if (["about","statistics","units","complex","matrix"].includes(name)) { page = name; return }
             win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
         contentItem: ColumnLayout {
+            Shortcut { sequence: "F12"; enabled: settings.visible && !settings.editingDraft; onActivated: settings.close() }
             spacing: win.scaled(3)
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
@@ -834,6 +838,11 @@ ApplicationWindow {
                     required property int index
                     readonly property var modelData: settings.actions[index]
                     objectName: "option-" + modelData[0]
+                    Shortcut {
+                        sequence: /^F[1-9]$/.test(option.modelData[2]) ? option.modelData[2] : ""
+                        enabled: option.visible && settings.opened
+                        onActivated: settings.choose(option.modelData[0])
+                    }
                     readonly property bool numeric: modelData.length === 5
                     visible: !settings.page
                     Layout.fillWidth: true
@@ -1629,7 +1638,7 @@ ApplicationWindow {
                 }
             }
             ScrollView {
-                visible: settings.page === "tips" || settings.page === "about"
+                visible: settings.page === "about"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -1639,12 +1648,7 @@ ApplicationWindow {
                     width: details.availableWidth
                     wrapMode: Text.Wrap
                     lineHeight: 1.25
-                    text: settings.page === "tips" ? qsTr("Swipe right on the stack to undo and left to redo.") + "\n\n"
-                        + qsTr("Press ← then A–F to store x. Tap the letter to recall it.") + "\n\n"
-                        + qsTr("Separate numbers with SPC. ENTER finishes the line or duplicates x when idle.") + "\n\n"
-                        + qsTr("Type a depth, then → and x↔y to roll that level to the top.") + "\n\n"
-                        + qsTr("Use ± after EEX for a negative exponent. LOGₓ takes y then base x.")
-                        : qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
+                    text: qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
                 }
             }
         }

@@ -7,11 +7,12 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up
 
-Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
+Start [phase 1 of the full-screen terminal calculator](docs/proposals/TUI.md).
+Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
 
 ## Calculator features
 
-- [x] Inspect any occupied desktop stack level by tapping it, or press F8 for x.
+- [x] Inspect any occupied desktop stack level by tapping it, or press F9 for x.
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
 
@@ -24,7 +25,7 @@ Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 - [x] Add principal complex square roots, integer powers, `exp` and `ln`.
 - [x] Extend complex powers and roots to general exponents and degrees.
 - [x] Add complex trigonometric and hyperbolic functions and their inverses.
-- [x] Add the desktop Complex menu (F7), including the imaginary unit and display selector.
+- [x] Add the desktop Complex menu (F6), including the imaginary unit and display selector.
 - [x] Fit complex stack rows to the window and show a conditional RECT/POLAR selector.
 - [x] Enter real and imaginary parts in a two-field desktop editor.
 - [x] Inspect and copy full-precision complex values on the desktop.
@@ -66,7 +67,7 @@ Array storage and row and column access are ready for multivariable statistics.
 - [x] Add column selection, correlation and covariance.
 - [x] Add linear regression and prediction.
 - [x] Add nonlinear fitting and model selection.
-- [x] Expand F5 Statistics with a dataset editor and analysis controls.
+- [x] Expand F8 Statistics with a dataset editor and analysis controls.
 - [x] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
 
 [Proposed statistics follow-ups](docs/proposals/ADVANCED_STATISTICS.md#proposed-follow-ups)

@@ -156,7 +156,7 @@ chosen model until the next selection.
 
 ### 6. Desktop statistics interface
 
-[F5 Statistics](../manual/statistics.md#statistics) shows the dataset dimensions
+[F8 Statistics](../manual/statistics.md#statistics) shows the dataset dimensions
 and opens on Data. Edit data uses the shared Matrix Writer, including
 spreadsheet copy and paste in TSV and CSV. Applying a draft is one undo
 step. Cancelling leaves the original data and settings intact.
@@ -215,7 +215,7 @@ own view and return to Regression with the column and model choices intact.
 
 ### 12. Desktop controls for distributions and inference
 
-Expose the four upper-tail commands in F5 Statistics. Label variance and
+Expose the four upper-tail commands in F8 Statistics. Label variance and
 the two F degrees of freedom explicitly. Add quantiles, tests and intervals
 as the shared engine gains support. Show the chosen alternative or confidence
 level alongside the result and support keyboard and touch at the minimum

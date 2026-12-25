@@ -22,8 +22,15 @@ Popup {
 
     // Each section contains [key legends, description, optional example].
     readonly property var sections: [
+        [qsTr("RPN introduction"), [
+            ["3 + 4", qsTr("In RPN, enter the numbers first. ENTER puts 3 on the stack. Type 4 and press + to add them."), "3 ENTER 4 +  ⇒  7"],
+            ["9 − 2", qsTr("Order matters. The second number (x) is subtracted from the first (y)."), "9 ENTER 2 −  ⇒  7"],
+            ["12 ÷ 4", qsTr("Division also uses y then x. Divide 12 by 4 to get 3."), "12 ENTER 4 ÷  ⇒  3"],
+            ["(3 + 4) × 5", qsTr("The sum stays on the stack. Multiply that 7 by 5 without typing 7 again."), "3 ENTER 4 + 5 ×  ⇒  35"],
+            ["(3 + 4) × (2 + 1)", qsTr("The stack holds 7 while you add 2 and 1. Press × to multiply the two sums, 7 and 3."), "3 ENTER 4 + 2 ENTER 1 + ×  ⇒  21"]
+        ]],
         [qsTr("Stack and entry"), [
-            ["ENTER · SPC", qsTr("Finish the line or duplicate x. SPC separates numbers."), "3 SPC 4 +  ⇒  7"],
+            ["ENTER · SPC", qsTr("Finish the line or duplicate x. SPC separates numbers."), "6 ENTER ENTER  ⇒  6  6"],
             ["x↔y", qsTr("Swap the top two numbers. x is on top, y is below it."), "3 ENTER 4 x↔y  ⇒  4  3"],
             ["OVER · ← 7", qsTr("Copy y to the top."), "3 ENTER 4 ← 7  ⇒  3  4  3"],
             ["DROP · ← 8", qsTr("Discard the entry or remove x."), "3 ENTER 4 ← 8  ⇒  3"],
@@ -79,19 +86,20 @@ Popup {
             ["3 Enter 4 +",qsTr("Example → 7")],
             ["Enter",qsTr("Push or duplicate")],
             ["Space", "SPC"],
-            ["F1", qsTr("Settings")],
+            ["F1", qsTr("OmaRPN introduction")],
             ["F3  B O D H", "BIN / OCT / DEC / HEX"],
             ["F4  D / R / G", "DEG / RAD / GRAD"],
             ["← .", "EEX"],
             ["HEX  #  ← 1–6", "A–F"],
             ["← / → / F2", "←   /   →   /   2nd"],
-            ["F5",qsTr("Statistics")],
-            ["F6",qsTr("Units")],
-            ["F7",qsTr("Complex")],
-            ["F7  E",qsTr("Enter complex number")],
-            ["F7  I",qsTr("Imaginary unit")],
-            ["F8",qsTr("Stack Inspector")],
-            ["F9",qsTr("Matrix")],
+            ["F5",qsTr("Units")],
+            ["F6",qsTr("Complex")],
+            ["F6  E",qsTr("Enter complex number")],
+            ["F6  I",qsTr("Imaginary unit")],
+            ["F7",qsTr("Matrix")],
+            ["F8",qsTr("Statistics")],
+            ["F9",qsTr("Stack Inspector")],
+            ["F12", qsTr("Settings")],
             ["RECT / POLAR", "R / P"],
             ["0–9 . , E N",qsTr("Number, exponent, sign")],
             ["+ − * / ^ %",qsTr("Arithmetic")],
@@ -121,6 +129,7 @@ Popup {
     }
 
     contentItem: ColumnLayout {
+        Shortcut { sequences: ["F1", "?"]; enabled: guide.visible; onActivated: guide.close() }
         spacing: 4 * guide.scaleFactor
         LayoutMirroring.enabled: guide.rtl
         LayoutMirroring.childrenInherit: true
@@ -128,7 +137,7 @@ Popup {
             Label {
                 Layout.fillWidth: true
                 font.weight: Font.Medium
-                text: guide.section < 0 ? qsTr("Key reference") : guide.sections[guide.section][0]
+                text: guide.section < 0 ? qsTr("OmaRPN introduction") : guide.sections[guide.section][0]
                 wrapMode: Text.Wrap
             }
             ToolButton {
@@ -173,8 +182,9 @@ Popup {
                 required property int index
                 objectName: "referenceRow-" + index
                 width: ListView.view.width
+                height: guide.atIndex ? Math.max(contentItem.implicitHeight + 8, Math.min(implicitHeight, results.height / guide.sections.length)) : implicitHeight
                 font.weight: Font.Normal
-                padding: 8 * guide.scaleFactor
+                padding: (guide.atIndex ? 4 : 8) * guide.scaleFactor
                 rightPadding: 12 * guide.scaleFactor
                 highlighted: ListView.isCurrentItem && results.activeFocus
                 onClicked: if (guide.atIndex) {

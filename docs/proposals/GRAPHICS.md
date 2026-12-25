@@ -22,7 +22,7 @@ calculator undo history.
 
 ## First use case
 
-From F5 → Regression, choose the X and Y columns and open the plot.
+From F8 → Regression, choose the X and Y columns and open the plot.
 Show observations as cyan points and the fit as a lavender line using
 the active Omarchy theme. Distinguish points from lines by shape as well
 as colour. Label the axes with the selected columns.
@@ -82,7 +82,7 @@ syntax until command and option compatibility checks are complete.
 
 ### TUI
 
-Open **Plot** from [F5 Statistics](TUI.md#statistics-f5). Use the available
+Open **Plot** from [F8 Statistics](TUI.md#statistics-f8). Use the available
 ncursesw pane for the graph with a compact model header and trace row.
 In a wide tile, show the observation table beside the graph. In a narrow
 tile, switch between them while keeping the same selected observation.
@@ -99,7 +99,7 @@ Use the existing minimum-size screen when the terminal is too small.
   trace selection and focus. Never resubmit input or rerun BESTFIT on resize.
 
 Start with the CLI report and shared cell renderer when graphics phase 3
-is ready. Add the interactive pane after TUI phase 4 provides F5 Statistics.
+is ready. Add the interactive pane after TUI phase 4 provides F8 Statistics.
 Later plotting phases can use the same report and pane for other series.
 
 ## Desktop implementation

@@ -5821,7 +5821,7 @@ private slots:
             QVERIFY(QRect(QPoint(), size).contains(point));
             QTest::mouseClick(window, Qt::LeftButton, {}, point);
         };
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F7);
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(menu->property("page").toString(), "matrix");
         click("matrix-multiline");
@@ -5850,7 +5850,7 @@ private slots:
         QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
         QTRY_COMPARE(item(stack, "stack-value-0")->property("text").toString(), "[[1 2] \n [3 4]]");
         const auto before = b.saveWithHistory();
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F7);
         QTRY_VERIFY(menu->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_E);
         QTRY_VERIFY(field->hasActiveFocus());
@@ -5865,7 +5865,11 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.saveWithHistory(), before);
-        QTest::keyClick(window, Qt::Key_F1);
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F12);
         QTRY_VERIFY(menu->property("opened").toBool());
         click("option-matrix");
         click("matrix-edit");
@@ -5894,7 +5898,7 @@ private slots:
         QTRY_COMPARE(stack->property("topLines").toInt(), 4);
         QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F7);
         QTRY_VERIFY(menu->property("opened").toBool());
         for (auto op : {"rank", "cond", "rref"}) {
             click(QString("matrix-") + op);
@@ -5902,7 +5906,7 @@ private slots:
             const QString expected = QString(op) == "rank" ? "2" : QString(op) == "cond" ? "21" : "[[1 0][0 1]]";
             QCOMPARE(b.rows(true), QStringList{expected});
             QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
-            QTest::keyClick(window, Qt::Key_F9);
+            QTest::keyClick(window, Qt::Key_F7);
             QTRY_VERIFY(menu->property("opened").toBool());
         }
         for (auto op : {"schur", "egv", "egvl"}) {
@@ -5911,7 +5915,7 @@ private slots:
             QCOMPARE(b.rows().size(), QString(op) == "egvl" ? 1 : 2);
             QCOMPARE(b.rows(true).last().startsWith("[["), QString(op) == "schur");
             QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
-            QTest::keyClick(window, Qt::Key_F9);
+            QTest::keyClick(window, Qt::Key_F7);
             QTRY_VERIFY(menu->property("opened").toBool());
         }
         for (auto op : {"svl", "svd"}) {
@@ -5920,7 +5924,7 @@ private slots:
             QCOMPARE(b.rows().size(), QString(op) == "svd" ? 3 : 1);
             QCOMPARE(b.rows().last(), light ? "[5,464985704 0,3659661906]" : "[5.464985704 0.3659661906]");
             QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
-            QTest::keyClick(window, Qt::Key_F9);
+            QTest::keyClick(window, Qt::Key_F7);
             QTRY_VERIFY(menu->property("opened").toBool());
         }
         for (auto op : {"lu", "lq", "qr"}) {
@@ -5929,13 +5933,13 @@ private slots:
             QCOMPARE(b.rows().size(), 3);
             QCOMPARE(b.rows().last(), "[[0 1][1 0]]");
             QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
-            QTest::keyClick(window, Qt::Key_F9);
+            QTest::keyClick(window, Qt::Key_F7);
             QTRY_VERIFY(menu->property("opened").toBool());
         }
         click("matrix-det");
         QTRY_COMPARE(b.rows(true), QStringList{"-2"});
         QTRY_VERIFY(!menu->property("visible").toBool());
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F7);
         QTRY_VERIFY(menu->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_V);
         QTRY_VERIFY(field->hasActiveFocus());
@@ -5949,7 +5953,7 @@ private slots:
         QTRY_COMPARE(b.rows(true).last(), "[1/2 3]");
         QTRY_VERIFY(!menu->property("visible").toBool());
         b.press("paste", "[3 4]");
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F7);
         QTRY_VERIFY(menu->property("opened").toBool());
         auto *lsq = item(content, "matrix-lsq");
         auto *svl = item(content, "matrix-svl");
@@ -5962,11 +5966,11 @@ private slots:
         click("matrix-abs");
         QTRY_COMPARE(b.rows(true).last(), "5");
         QTRY_VERIFY(!menu->property("visible").toBool());
-        // F5 uses the same detached writer. A cancelled edit never touches
+        // F8 uses the same detached writer. A cancelled edit never touches
         // the stack, observations, selected columns, model or undo timeline.
         const auto original = b.saveWithHistory();
         const auto originalStack = b.rows(true);
-        QTest::keyClick(window, Qt::Key_F5);
+        QTest::keyClick(window, Qt::Key_F8);
         QTRY_VERIFY(menu->property("opened").toBool());
         click("stat-edit");
         QTRY_VERIFY(field->hasActiveFocus());
@@ -5996,7 +6000,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         QCOMPARE(calculator.display()["observations"].toInt(), 0);
         b.press("redo");
-        QTest::keyClick(window, Qt::Key_F5);
+        QTest::keyClick(window, Qt::Key_F8);
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(item(content, "stat-dimensions")->property("text").toString(), "ΣDAT   3 × 3");
         click("stat-regression");
@@ -6039,13 +6043,13 @@ private slots:
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.rows(true), originalStack + QStringList({"3", "2"}));
         QTest::keyClick(window, Qt::Key_4);
-        QTest::keyClick(window, Qt::Key_F5);
+        QTest::keyClick(window, Qt::Key_F8);
         QTRY_VERIFY(menu->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_R);
         click("stat-predy");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.rows(true).last(), "48");
-        QTest::keyClick(window, Qt::Key_F5);
+        QTest::keyClick(window, Qt::Key_F8);
         QTRY_VERIFY(menu->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_R);
         QTest::keyClick(window, Qt::Key_D);
@@ -6494,7 +6498,7 @@ private slots:
         option("unit-ft");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.rows(), QStringList{"2_ft"});
-        QTest::keyClick(window, Qt::Key_F6);
+        QTest::keyClick(window, Qt::Key_F5);
         QTRY_VERIFY(menu->property("opened").toBool());
         option("unit-in");
         QTRY_VERIFY(!menu->property("visible").toBool());
@@ -6508,14 +6512,14 @@ private slots:
         option("stat-sig+");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.display()["observations"].toInt(), 1);
-        QTest::keyClick(window, Qt::Key_F5);
+        QTest::keyClick(window, Qt::Key_F8);
         QTRY_VERIFY(menu->property("opened").toBool());
         option("stat-mean");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.rows(), QStringList{"8"});
         backend.press("clsig");
         auto complexOption = [&](const QString &command) {
-            QTest::keyClick(window, Qt::Key_F7);
+            QTest::keyClick(window, Qt::Key_F6);
             QTRY_VERIFY(menu->property("opened").toBool());
             QCOMPARE(menu->property("page").toString(), QString("complex"));
             option("complex-" + command);
@@ -6539,12 +6543,26 @@ private slots:
             QTest::keyClick(window, Qt::Key_Escape);
             QTRY_VERIFY(!menu->property("visible").toBool());
         };
-        QTest::keyClick(window, Qt::Key_F8);
+        QTest::keyClick(window, Qt::Key_F9);
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(menu->property("page").toString(), QString("inspect"));
         QTRY_COMPARE(inspected("decimal"), QString("9"));
         QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
         QCOMPARE(QGuiApplication::clipboard()->text(), QString("9"));
+        closeInspector();
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        qreal previousY = -1;
+        for (const auto *name : {"help", "units", "complex", "matrix", "statistics", "inspect",
+                                 "group", "separator", "notation", "significant", "about"}) {
+            auto *row = item(content, QString("option-") + name);
+            QVERIFY(row && row->isVisible());
+            QVERIFY(row->y() > previousY);
+            previousY = row->y();
+        }
+        option("inspect");
+        QTRY_COMPARE(menu->property("page").toString(), QString("inspect"));
+        QTRY_COMPARE(inspected("decimal"), QString("9"));
         closeInspector();
         auto *complexRow = item(stack, "stack-value-2");
         QVERIFY(complexRow);
@@ -6566,7 +6584,7 @@ private slots:
         QGuiApplication::clipboard()->setText(matrix);
         QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
         QCOMPARE(backend.rows(true), QStringList{matrix});
-        QTest::keyClick(window, Qt::Key_F8);
+        QTest::keyClick(window, Qt::Key_F9);
         QTRY_VERIFY(menu->property("opened").toBool());
         QTRY_COMPARE(inspected("matrix"), matrix);
         QGuiApplication::clipboard()->clear();
@@ -6575,7 +6593,7 @@ private slots:
         closeInspector();
         backend.press("clear");
         backend.press("paste", "1/4_m");
-        QTest::keyClick(window, Qt::Key_F8);
+        QTest::keyClick(window, Qt::Key_F9);
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(inspected("decimal"), QString("0,25"));
         QCOMPARE(inspected("fraction"), QString("1/4"));
@@ -6588,7 +6606,7 @@ private slots:
         backend.press("7");
         const auto pending = backend.saveWithHistory();
         auto openEditor = [&] {
-            QTest::keyClick(window, Qt::Key_F7);
+            QTest::keyClick(window, Qt::Key_F6);
             QTRY_VERIFY(menu->property("opened").toBool());
             QTest::keyClick(window, Qt::Key_E);
             QTRY_COMPARE(menu->property("page").toString(), QString("pair"));
@@ -6651,7 +6669,7 @@ private slots:
         backend.press("clear");
         QTest::keyClick(window, Qt::Key_I);
         QVERIFY(backend.rows().isEmpty());
-        QTest::keyClick(window, Qt::Key_F7);
+        QTest::keyClick(window, Qt::Key_F6);
         QTRY_VERIFY(menu->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_I);
         QTRY_VERIFY(!menu->property("visible").toBool());
@@ -6708,8 +6726,7 @@ private slots:
         QVERIFY(about.contains("OmaRPN"));
         QVERIFY(about.contains("Echo Three, LLC"));
         menu->setProperty("page", "");
-        option("tips");
-        QCOMPARE(menu->property("page").toString(), QString("tips"));
+        QVERIFY(!item(content, "option-tips"));
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         backend.configure("notation", 0);
@@ -6905,7 +6922,7 @@ private slots:
         backend.press("clear");
         QTRY_COMPARE(stack->property("levels").toInt(), 5);
         backend.press("paste", "9");
-        QTest::keyClick(window, Qt::Key_F6);
+        QTest::keyClick(window, Qt::Key_F5);
         QTRY_VERIFY(menu->property("opened").toBool());
         auto *category = item(content, "unitCategory");
         QVERIFY(category);
@@ -6933,7 +6950,7 @@ private slots:
             QVERIFY(write(dir.filePath("theme/colors.toml"), ("background = " + background + "\n").toUtf8()));
             QTRY_COMPARE(theme.background(), QColor(background));
             QVERIFY(exponent->isVisible() && undoLegend->isVisible());
-            QTest::keyClick(window, Qt::Key_F7);
+            QTest::keyClick(window, Qt::Key_F6);
             QTRY_VERIFY(menu->property("opened").toBool());
             auto *unit = item(content, "complex-imaginaryUnit");
             auto *rect = item(content, "complex-rect");
@@ -6958,7 +6975,7 @@ private slots:
             QTRY_VERIFY(item(window->contentItem(), "polar"));
             clickKey("polar");
             QCOMPARE(coordinates->property("text").toString(), QString("POLAR"));
-            QTest::keyClick(window, Qt::Key_F7);
+            QTest::keyClick(window, Qt::Key_F6);
             QTRY_VERIFY(menu->property("opened").toBool());
             option("complex-editor");
             QSignalSpy editorFrame(window, &QQuickWindow::frameSwapped);
@@ -7034,6 +7051,11 @@ private slots:
         QVERIFY(help);
         backend.press("4");
         const auto beforeHelp = backend.save();
+        QTest::keyClick(window, Qt::Key_F1);
+        QTRY_VERIFY(help->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_F1);
+        QTRY_VERIFY(!help->property("visible").toBool());
+        QCOMPARE(backend.save(), beforeHelp);
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());
         auto *guide = help->property("contentItem").value<QQuickItem *>();
@@ -7047,9 +7069,14 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               target->mapToScene(target->boundingRect().center()).toPoint());
         };
-        QTRY_COMPARE(list->property("count").toInt(), 6);
-        clickGuide("referenceRow-3");
-        QTRY_COMPARE(help->property("section").toInt(), 3);
+        QTRY_COMPARE(list->property("count").toInt(), 7);
+        clickGuide("referenceRow-0");
+        QTRY_COMPARE(help->property("section").toInt(), 0);
+        QTRY_COMPARE(list->property("count").toInt(), 5);
+        clickGuide("referenceBack");
+        QTRY_COMPARE(list->property("count").toInt(), 7);
+        clickGuide("referenceRow-4");
+        QTRY_COMPARE(help->property("section").toInt(), 4);
         QTRY_VERIFY(list->property("count").toInt() > 6);
         clickGuide("referenceBack");
         QTRY_VERIFY(search->isVisible());
@@ -7074,10 +7101,10 @@ private slots:
         option("help");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QTRY_VERIFY(help->property("opened").toBool());
-        QTRY_COMPARE(list->property("count").toInt(), 6);
+        QTRY_COMPARE(list->property("count").toInt(), 7);
         QCOMPARE(search->property("text").toString(), QString());
-        clickGuide("referenceRow-5");
-        QTRY_COMPARE(help->property("section").toInt(), 5);
+        clickGuide("referenceRow-6");
+        QTRY_COMPARE(help->property("section").toInt(), 6);
         QVERIFY(list->property("count").toInt() >= 18);
         QCOMPARE(backend.save(), beforeHelp);
         // A Material popup animates out: `opened` drops at once, `visible` after.

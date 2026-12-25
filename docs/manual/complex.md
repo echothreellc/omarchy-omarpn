@@ -152,8 +152,8 @@ Adding a small imaginary part moves off the pole, so
 
 ## Desktop complex numbers
 
-Press **F7** or choose **☰ → Complex**. To enter 3 + 4i, press **3 Enter 4 F7**
-and choose **R→C**. Use **F7** then **I**, or tap **i** in the menu,
+Press **F6** or choose **☰ → Complex**. To enter 3 + 4i, press **3 Enter 4 F6**
+and choose **R→C**. Use **F6** then **I**, or tap **i** in the menu,
 to push the imaginary unit `(0,1)`. The shortcut is active only in this menu.
 
 | Menu key | Action |
@@ -165,7 +165,7 @@ to push the imaginary unit `(0,1)`. The shortcut is active only in this menu.
 | **SIGN** | Return the unit direction, or `(0,0)` at the origin |
 | **RECT** / **POLAR** | Select the display format. A check mark shows the current selection. |
 
-For direct entry, press **F7** then **E** or tap **Enter complex number**.
+For direct entry, press **F6** then **E** or tap **Enter complex number**.
 Type the real part, press **Tab** or tap **⇥**, then type the imaginary
 part. Both fields accept signed decimals, a point or comma as the decimal
 separator, and scientific notation. For example, enter `-3,5` and `4e-2`
@@ -192,7 +192,7 @@ If a calculation exceeds the numeric range, you can still copy the
 original components. For example, inspecting `(3,4)` in POLAR mode shows
 a magnitude of `5` and copies the pair as `(3,4)`.
 
-The existing **±** key negates both components. Try **F7 I** followed
+The existing **±** key negates both components. Try **F6 I** followed
 by the lavender shift and **√x** to square i and get `(-1,0)`.
 See [Complex numbers](#complex-numbers) for arithmetic and precision.
 

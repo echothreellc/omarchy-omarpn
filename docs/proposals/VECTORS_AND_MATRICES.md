@@ -164,7 +164,7 @@ and p right-hand sides, the other operations charge
 ### 6. Desktop Matrix Writer
 
 The [Matrix Writer](../manual/matrices.md#matrix-writer) opens from the desktop
-Matrix menu (F9). F5 through F8 retain their assignments. Start a matrix
+Matrix menu (F7). Start a matrix
 with M, a vector with V or edit x with E. Keyboard and touch input share
 a scrollable table and a full-precision field. The writer accepts
 rectangular spreadsheet paste and supports row and column changes.
@@ -245,7 +245,7 @@ verify both on the HP 48GX and record the results using the
 [command verification guide](../../DEVELOPMENT.md#command-verification).
 
 Prefer existing keys and shortcuts throughout Phase 8. Keep the balanced
-three-column F9 layout and adapt Matrix Writer for complex cell entry.
+three-column F7 layout and adapt Matrix Writer for complex cell entry.
 After verifying HP 48GX behavior, check whether TRN and CONJ together
 cover both transpose operations before considering a dedicated command.
 

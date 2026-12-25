@@ -6,7 +6,9 @@
 
 ## Keypad
 
-Press **?** or open **☰ → Key reference** to browse functions and worked examples. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
+Press **F1** or **?** to open **OmaRPN introduction**, the first item in Settings. Choose **RPN introduction** for five worked calculations. Try `3 Enter 4 + 2 Enter 1 + *` to calculate **(3 + 4) × (2 + 1)**. The stack keeps 7 while you make 3, then multiplication gives **21**.
+
+Open **Stack and entry** to learn how to swap, copy, drop and roll values or correct an entry. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
 
 Tap the lavender **←** or cyan **→**, then the key below the matching legend. The shift clears after one operation. Tap the same arrow again or press Escape to cancel.
 
@@ -50,19 +52,20 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | --- | --- |
 | Enter | Finish entry or duplicate |
 | Space | Separate numbers on the entry line |
-| F1 | Open or close settings |
+| F1 | Open or close OmaRPN introduction |
 | Left, Right, F2 | Lavender shift, cyan shift, 2nd |
 | F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
 | F3 then S or R | Store or recall the word size |
 | F4 then D, R or G | Select degrees, radians or gradians |
-| F5 | Open statistics |
-| F6 | Open units |
-| F7 | Open the Complex menu |
+| F5 | Open units |
+| F6 | Open the Complex menu |
 | R / P with the coordinate selector open | Choose RECT / POLAR |
-| F7 then E | Enter real and imaginary parts |
-| F7 then I | Push the imaginary unit `(0,1)` |
-| F8 | Open the Stack Inspector for x |
-| F9 | Open the [Matrix menu and writer](matrices.md#matrix-writer) |
+| F6 then E | Enter real and imaginary parts |
+| F6 then I | Push the imaginary unit `(0,1)` |
+| F7 | Open the [Matrix menu and writer](matrices.md#matrix-writer) |
+| F8 | Open statistics |
+| F9 | Open the Stack Inspector for x |
+| F12 | Open or close settings |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
 | b, o, d, h | Specify the input base of the current word |
@@ -95,8 +98,8 @@ Swipes still follow number boundaries after reopening.
 
 ## Stack Inspector
 
-Press **F8** to inspect **x** or tap any occupied stack row to inspect that
-level. The entry line stays separate. If you're typing a new number, F8
+Press **F9** or choose **☰ → Stack Inspector** to inspect **x**. Tap any
+occupied stack row to inspect that level. The entry line stays separate. If you're typing a new number, F9
 shows the stored value beneath it. **Esc** or **Close** returns to the
 calculator without changing entry, stack, or undo history.
 
@@ -120,7 +123,7 @@ exact fractions, units, and list delimiters. For example, inspecting
 
 OmaRPN follows the language selected in Omarchy and supports English, Danish, French, German, and Spanish.
 
-Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its values. Use − and + to adjust precision.
+Open **☰** or press **F12**. The four display settings sit between **Stack Inspector** and **App information**. Tap a setting to toggle it or cycle through its values. Use − and + to adjust precision.
 
 - Automatic formatting shows up to 10 significant digits by default. Choose 1–20 under **Significant digits**. This applies to the stack display. Typed entries remain unrounded.
 - Fixed, scientific and engineering notation share a separate **Decimal places** setting from 0 to 15. Fixed notation switches to scientific for values too large or small to show.

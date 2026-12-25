@@ -48,6 +48,10 @@ Quote expressions containing `*` so the shell leaves it intact. Run
 
 ## Editing and completion
 
+The CLI leaves function keys to your terminal and libedit configuration.
+Type `help` for commands, `status` for calculator modes or `stack` to inspect
+levels. The [desktop shortcuts](desktop.md#keyboard) apply to `omarpn`.
+
 Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
 Press **Ctrl+R** and type part of a command to search backward through

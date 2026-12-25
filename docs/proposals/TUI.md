@@ -5,9 +5,8 @@
 Keep `omarpn-cli` as the interactive shell and batch calculator. Both
 terminal programs use the same calculator engine, commands and sessions.
 
-Plan the TUI after [advanced statistics](ADVANCED_STATISTICS.md). From
-phase 1, expose the statistics commands available in the shared engine
-through typed input. Add the [F5 analysis view](#statistics-f5) in phase 4
+From phase 1, expose the statistics commands available in the shared engine
+through typed input. Add the [F8 analysis view](#statistics-f8) in phase 4
 and the [dataset grid](#matrix-writer) in phase 8. Complex arrays are
 independent of this work because ΣDAT contains real observations.
 
@@ -38,7 +37,7 @@ draft or inspecting a value. The first release targets phases 1–3.
 
 | Task | Current CLI | Proposed TUI |
 | --- | --- | --- |
-| Check a previous result | Scroll back through printed output or request a stack report | Browse the live stack with F2 and expand a level in place |
+| Check a previous result | Scroll back through printed output or request a stack report | Browse the live stack with F9 and expand a level in place |
 | Revise a multiline command | Edit the current continuation line and use `:back` to replace earlier lines | Move directly to any line, undo individual edits or open the draft in an external editor |
 | Browse history | ↑ / ↓ or default Emacs-style Ctrl+P / Ctrl+N | Ctrl+P / Ctrl+N always browse history at the prompt. Arrows move within multiline drafts first |
 | Find a shortcut | Editing keys depend on libedit and user bindings | Search [F1 keyboard shortcuts](#keyboard-shortcuts-and-action-menu) by key or action. Ctrl+O opens the action menu |
@@ -69,7 +68,7 @@ appends one expression. The command line clears and retains focus.
 
 ![Light terminal inspecting level 3 with a reverse-video selection and all 64 digits of one third](../mockups/tui-inspect.svg)
 
-Starting from the same eight levels, press **F2**, **↑**, **↑** instead
+Starting from the same eight levels, press **F9**, **↑**, **↑** instead
 of submitting the command. The inspector shows the third at its stored
 precision. Four older levels are above the visible area. Narrowing the
 window hides the auxiliary panes and preserves the selection and draft.
@@ -268,26 +267,42 @@ of individual commands and named program calls. On a command error show
 which operations completed before the failing token so editing a retry
 does not accidentally repeat them.
 
-| Key in calculation mode | Proposed view | Primary action |
-| --- | --- | --- |
-| F1 | Help | Explain the token under the cursor and offer searchable keyboard shortcuts |
-| F2 | Stack | Browse levels and inspect the stored value |
-| F3 | Memory | Recall, store or manage a variable |
-| F4 | Programs | Run, inspect or edit a definition |
-| F5 | Statistics | Inspect ΣDAT, select columns and a model, and run analyses |
-| F6 | Units | Search units and preview a conversion |
-| F7 | History | Search commands or calculation results |
-| F8 | Sessions | Inspect and switch workspaces |
-| F9 | Settings | Inspect display preferences and calculator modes |
-| F10 | Quit | Save and restore the terminal |
+### Function keys
 
-**Shortcut compatibility.** F5 and F6 match the desktop. F1–F4 are
-TUI-specific. The desktop uses those keys for settings, second shift,
-base and angle. Keep all desktop bindings intact. In the TUI, base and
-angle remain available as typed commands and through F9. No calculator
-keyword or keypad assignment is added.
+Match the [desktop shortcuts](../manual/desktop.md#keyboard) in calculation
+mode. Reserve each key until its view ships. The CLI keeps its typed
+commands and libedit bindings. A program reading keys owns its input.
+
+| Key | View | Action | Phase |
+| --- | --- | --- | --- |
+| F1 | Help | Explain the current token and offer searchable shortcuts | 1 |
+| F2 | Reserved | The desktop uses this for 2nd shift | — |
+| F3 | Number base | Choose B, O, D or H for the base, S or R for word size | 4 |
+| F4 | Angle mode | Choose D, R or G for degrees, radians or gradians | 4 |
+| F5 | Units | Search units and preview a conversion | 4 |
+| F6 | Complex | Enter components with E, insert i with I or select the coordinate display | 4 |
+| F7 | Matrix | Open matrix operations and the Matrix Writer | 8 |
+| F8 | Statistics | Inspect ΣDAT, select columns and a model, and run analyses | 4 |
+| F9 | Stack Inspector | Browse levels starting at x and inspect the stored value | 3 |
+| F10, F11 | Reserved | Leave open for future views | — |
+| F12 | Settings | Inspect display preferences and calculator modes | 4 |
 
 ### Keyboard shortcuts and action menu
+
+| Prompt shortcut | Action |
+| --- | --- |
+| Alt+M | Browse registers and named variables |
+| Alt+P | Browse programs and algebraic functions |
+| Alt+S | Manage sessions |
+| Ctrl+R | Search history and preview a match |
+| Ctrl+O | Open the action menu |
+| Ctrl+Q | Quit when the terminal delivers the key |
+
+Keep `quit` and Ctrl+D at an empty prompt available. Terminals with XON/XOFF
+may consume Ctrl+Q. Preserve flow control and offer Quit in the action menu.
+Expose Alt actions there too for terminals that intercept Meta keys.
+Distinguish an Esc-prefixed Alt sequence from a standalone Esc before
+canceling a draft. Apply the same draft safeguards to every exit path.
 
 Reserve **Ctrl+P** and **Ctrl+N** for previous and next command history
 at the prompt, matching the CLI’s default Emacs-style editing. These keys
@@ -296,7 +311,9 @@ unchanged.
 
 - **F1** opens help for the token under the cursor and offers a
   **Keyboard shortcuts** tab. Open that tab directly when there is no
-  token. Put the current view’s bindings first, followed by other views.
+  token. Put **OmaRPN introduction** first in F12 Settings and link it to
+  the F1 guide. In the shortcut list, put the current
+  view’s bindings first, followed by other views.
 - Type to filter by key, action or view. Match case-insensitively and
   accept both `Ctrl+P` and `^P`. Show the key, action and applicable
   context together. A search for `copy` should find **Y** in the stack
@@ -352,7 +369,7 @@ and provide a tappable way to turn the mode off.
 
 ### Stack and precision
 
-F2 selects X initially. **↑** moves to the next deeper level. Home and
+F9 selects X initially. **↑** moves to the next deeper level. Home and
 End select the deepest level and X respectively. Space expands the
 inspector. Show type, displayed value and wrapped stored text. Include
 fraction labels, unit suffixes, word base and width where applicable.
@@ -397,18 +414,18 @@ escape sequences automatically.
 
 ### Memory and units
 
-F3 separates A–F from named variables. Show type and a value preview.
+Alt+M separates A–F from named variables. Show type and a value preview.
 Enter recalls a copy. Store identifies the destination and confirms
 replacement. Restrict purge to supported objects. Preserve register names
 and the existing `regs` command.
 
-F6 searches canonical symbols, aliases and categories. For `65_mph`,
+F5 searches canonical symbols, aliases and categories. For `65_mph`,
 selecting `m/s` previews `29.0576_m/s`. Enter commits conversion and Esc
 cancels. Use the engine for preview and validation. Keep incompatible units
 disabled with an explanation. Preview operations must leave LAST X,
 LASTARG, statistics, memory and undo history intact.
 
-### Statistics (F5)
+### Statistics (F8)
 
 Read the active session’s ΣDAT matrix and saved analysis settings from
 the engine. Each row is an observation. Show the row and column counts,
@@ -445,7 +462,7 @@ Predict Y at 6   96.5
   explain invalid domains. Refresh results after data or settings change.
 - **Plot (follow-up).** Once the [terminal plotting view](GRAPHICS.md#tui)
   is available, open it with the current columns and fit. Trace individual
-  observations and compare models without leaving F5. Keep the numerical
+  observations and compare models without leaving F8. Keep the numerical
   analysis view usable independently of plotting.
 - **Distributions.** Expose supported upper-tail commands with labeled
   stack arguments. These work even with an empty dataset. For `utpn`,
@@ -459,13 +476,15 @@ to level 2 and the slope to X. A failed action leaves both levels intact.
 
 ### History, sessions and settings
 
-F7 separates command history from stored results. Filter either list
+The History view separates command history from stored results. Ctrl+R
+starts a reverse search in commands. Use the Results tab or Ctrl+O →
+Results for stored values. Filter either list
 without changing its numbering. Enter on a command loads editable text.
 Enter on a result recalls its stored value. Label re-execution separately
 because random values, time and variables can change. Keep both histories
 bounded by the existing configuration.
 
-F8 uses [CLI session management](SESSION_MANAGEMENT.md). Mark the active,
+Alt+S uses [CLI session management](SESSION_MANAGEMENT.md). Mark the active,
 default, unnamed and locked sessions separately. Reuse create, switch,
 copy, rename and delete semantics, including confirmation and `--full`
 copies. Inspect inactive profiles without running startup scripts or
@@ -474,8 +493,10 @@ switching. A failed switch leaves the current workspace intact. Resolve
 pending edits before switching to avoid carrying a draft into another
 session.
 
-F9 distinguishes live calculator modes, per-launch display preferences and
-startup defaults. Changing display precision never rounds stored values.
+In F12 Settings, list available shortcut rows in function key order, as
+on the desktop. Group display preferences below them, just above App
+information. Distinguish live calculator modes, per-launch display
+preferences and startup defaults. Changing display precision never rounds stored values.
 Keep the CLI config file user-managed. Show which setting controls each
 default and avoid silently rewriting comments or unrelated settings.
 
@@ -506,7 +527,7 @@ receives the next key. Also test a cancelled text prompt and a timed redraw.
 
 ### Program editor and debugger
 
-F4 shows named RPN programs and algebraic functions in the active session.
+Alt+P shows named RPN programs and algebraic functions in the active session.
 Start with read-only browsing and running. Add an editor with line numbers,
 matching delimiters, indentation and localized validation errors.
 
@@ -541,8 +562,8 @@ action with normal rollback and undo semantics.
 
 ### Matrix Writer
 
-Share one grid between [matrix editing](VECTORS_AND_MATRICES.md) and
-F5’s **Edit data** action. Reuse the engine’s array parser, one-based
+F7 opens the Matrix menu. Share one grid between [matrix editing](VECTORS_AND_MATRICES.md) and
+F8’s **Edit data** action. Reuse the engine’s array parser, one-based
 coordinates and precision rules. Arrows select a cell, Enter edits, Tab
 advances and Esc cancels. Keep row and column headers visible while
 scrolling. Use the shared CSV/TSV reader for pasted rows.
@@ -551,7 +572,7 @@ Edit a draft of ΣDAT. Validate every row, the rectangular shape and the
 real-cell restriction before committing one undoable edit. Identify the
 row and column of an invalid cell. Apply the engine’s column-selection
 rules when the width changes. Canceling preserves the original observations,
-column selections and model. Until TUI phase 8, use typed commands or the F5
+column selections and model. Until TUI phase 8, use typed commands or the F8
 data actions to update ΣDAT.
 
 ## Architecture and packaging
@@ -688,7 +709,7 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 1 | Separate `omarpn-tui` executable, shared terminal library, screen lifecycle, live stack, input, [program display](#running-interactive-programs), [searchable shortcuts and action menu](#keyboard-shortcuts-and-action-menu), help and resize | Compute `3 4 +`, run Echo Hunt, resize and quit with shell state restored |
 | 2 | [Command editor](#command-editor), external editing, completion, highlighting and reverse search | Edit a multiline draft externally, review it, submit once and recall one history entry |
 | 3 | Stack browser, full precision, [highlight-to-copy](#highlight-to-copy) and indexed operations | Copy rounded text and full precision separately. Pick, roll and undo without changing hidden digits |
-| 4 | Memory, statistics, units and settings | Preview conversions and a fit without changing live state, then commit both `lr` results once |
+| 4 | Base, angle, units, complex numbers, statistics, memory and settings | Preview conversions and a fit without changing live state, then commit both `lr` results once |
 | 5 | Result history and session browser | Switch and reopen a named CLI session with the correct histories and locks |
 | 6 | Program browser and editor | Save a valid definition, reject a broken edit and preserve the original |
 | 7 | Debugger | Step through nested calls on an isolated stack with execution limits |
@@ -711,6 +732,10 @@ after keyboard and resize testing on both architectures.
 - Check Ctrl+P and Ctrl+N from the middle of a multiline draft and verify
   that returning past the newest entry restores the draft and cursor.
   Check that Ctrl+O opens actions without moving through history.
+- Check each implemented function key against the desktop table. Verify
+  reserved keys leave drafts and state unchanged. Test Alt shortcuts and
+  their menu equivalents, standalone Esc, and exit with flow control on
+  and off. Verify the terminal settings are restored.
 - Search F1 for `copy`, `^P` and `Enter`. Verify context labels, footer
   hints, no-match recovery and Esc behavior. Exercise both fallback paths
   with F1 or Ctrl+O unavailable. Confirm browsing help never runs an action.
@@ -742,7 +767,7 @@ after keyboard and resize testing on both architectures.
   a failed program and undo/redo after reopening a session.
 - Load the five-observation example from the CLI and reopen it in the TUI.
   Check `mean` → `[3 77]`, `lr` → `57.5 6.5` and `6 predy` → `96.5`.
-  Compare typed commands with F5, including a canceled preview, a constant
+  Compare typed commands with F8, including a canceled preview, a constant
   column and `lr` with only one free stack level. Reopen in the CLI and
   verify observations, column selections, model and undo history.
 - Check a migrated one-column session, a rejected ragged paste and undo

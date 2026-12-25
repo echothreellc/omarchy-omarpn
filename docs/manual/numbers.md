@@ -34,7 +34,7 @@ undo and saved sessions retain each value's representation independently.
 ## Units
 
 Enter a number and its unit together with an underscore. In the desktop app,
-press **F6** or choose **☰ → Units**. Choose a category and tap a unit to
+press **F5** or choose **☰ → Units**. Choose a category and tap a unit to
 attach it to x. If x already has units, the same action converts it. You can
 also paste quantities such as `1/2_ft` or `9.81_m/s^2`.
 

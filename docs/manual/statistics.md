@@ -4,14 +4,14 @@
 
 [Correlation and covariance](#correlation-and-covariance) · [Linear regression and prediction](#linear-regression-and-prediction) · [Nonlinear fitting and model selection](#nonlinear-fitting-and-model-selection) · [Upper-tail probabilities](#upper-tail-probabilities)
 
-Press **F5** or choose **☰ → Statistics** to open the statistics menu.
+Press **F8** or choose **☰ → Statistics** to open the statistics menu.
 The active dataset (ΣDAT) is a real matrix with one observation per row
 and one variable per column. It is independent of the stack, named variables
 and A–F registers.
 The header shows the number of observations × columns. The menu opens
 on **Data** with entry commands and descriptive statistics.
 
-| In F5 | Action |
+| In F8 | Action |
 | --- | --- |
 | E or **Edit data** | Open ΣDAT in the [Matrix Writer](matrices.md#matrix-writer) |
 | R or **Regression** | Choose columns and a model, fit a curve or predict a value |
@@ -21,14 +21,14 @@ on **Data** with entry commands and descriptive statistics.
 paste a spreadsheet block in TSV or CSV format. **Apply** or Ctrl+Enter
 replaces ΣDAT in one undo step, leaving the stack, unfinished entry,
 selected columns and model intact. **Cancel** or Esc discards the draft.
-Both paths return to the same F5 tab so you can run a calculation immediately.
+Both paths return to the same F8 tab so you can run a calculation immediately.
 Use **CLΣ** to remove all observations.
 
 On **Regression**, use − and + to select the independent and dependent
 columns. Each model shows its equation. Choose one or use **BESTFIT**.
 A check mark identifies the active model. These settings take effect immediately.
 Choose an operation under **Calculate** to run it.
-For **PREDY** or **PREDX**, enter the prediction input before opening F5.
+For **PREDY** or **PREDX**, enter the prediction input before opening F8.
 Calculations close the menu and put the result on the stack.
 
 | CLI | GUI | Effect |

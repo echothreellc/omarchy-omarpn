@@ -6,7 +6,7 @@
 
 ## Matrix Writer
 
-Press **F9** or choose **Settings → Matrix**. The menu also runs common
+Press **F7** or choose **Settings → Matrix**. The menu also runs common
 array commands on the stack, including [vector magnitude (ABS)](#vector-calculations),
 transpose, determinant, least squares,
 [LU, LQ and QR](#lu-lq-and-qr-decompositions),
@@ -16,16 +16,16 @@ transpose, determinant, least squares,
 A matrix in **X** can use up to four display lines while occupying one
 stack level. Other matrices show one line. Starting a number temporarily
 collapses the preview to make room for the entry. An ellipsis marks
-omitted rows or values. Press **F8** to inspect the complete matrix in X.
+omitted rows or values. Press **F9** to inspect the complete matrix in X.
 
-Turn off **F9 → Multiline matrices** to keep every level on one line.
+Turn off **F7 → Multiline matrices** to keep every level on one line.
 OmaRPN remembers this setting across desktop sessions.
 
 | Shortcut | Action |
 | --- | --- |
-| F9 then M | Start a new matrix with one zero cell |
-| F9 then V | Start a new vector with one zero cell |
-| F9 then E | Edit the vector or matrix in x when the entry line is idle |
+| F7 then M | Start a new matrix with one zero cell |
+| F7 then V | Start a new vector with one zero cell |
+| F7 then E | Edit the vector or matrix in x when the entry line is idle |
 | Arrow keys | Move between cells |
 | Enter or Tab / Shift+Tab | Confirm the cell and move forward / backward in row order |
 | Ctrl+V | Paste a spreadsheet block starting at the selected cell |
@@ -247,7 +247,7 @@ or `lsq(b,a)` with arrays stored as `a` and `b`.
 ## Rank, conditioning and row reduction
 
 Each command replaces the matrix in x with one result. The same commands
-are available under **F9** and in expressions such as `'rank(a)'`.
+are available under **F7** and in expressions such as `'rank(a)'`.
 
 | Operation | Input | Result |
 | --- | --- | --- |

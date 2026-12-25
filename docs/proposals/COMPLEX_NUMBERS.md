@@ -152,7 +152,7 @@ Both Arch builds require `libmpc`.
 
 #### 5A. Complex menu (complete)
 
-Open **☰ → Complex** or press **F7**. Combine two real levels with R→C
+Open **☰ → Complex** or press **F6**. Combine two real levels with R→C
 or press **I** in the menu to push the imaginary unit. The menu includes
 component access, conjugation, magnitude, angle, direction and the
 rectangular/polar selector. The keypad and shifted legends stay in place.
@@ -165,14 +165,14 @@ the row width without changing stored values or clipboard precision.
 
 #### 5C. Complex entry (complete)
 
-**F7 → E** opens a rectangular editor with real and imaginary fields.
+**F6 → E** opens a rectangular editor with real and imaginary fields.
 Both accept decimal points or commas and scientific notation. Use Tab
 or the touch keypad to move between fields. Enter pushes the pair in
 one undo step. Cancel preserves unfinished entry and the display mode.
 
 #### 5D. Full-precision inspector (complete)
 
-Tap any complex stack row or use **F8** to inspect x.
+Tap any complex stack row or use **F9** to inspect x.
 The inspector shows the stored coordinates, magnitude, and argument in
 the current angle unit. Copy a single value or the rectangular pair
 without modifying entry, stack, or history.
