@@ -45,7 +45,9 @@ bool Backend::validString(const QString &text) {
     return text.size() <= 65536 && literal.match(text).hasMatch();
 }
 
-QStringList Backend::tokenize(const QString &line, bool groupLists) {
+QStringList Backend::tokenize(const QString &line, bool groupLists, QList<SourceRange> *ranges) {
+    if (ranges) ranges->clear();
+    qsizetype start = 0;
     // Keep quoted expressions together, including spaces in a program body.
     static const QRegularExpression token(R"(\x22(?:[^\x22\\]|\\.)*+\x22(?=[\s{}]|$)|'[^']*'(?=[\s{}]|$)|[{}]|[^\s{}]+)");
     QStringList words;
@@ -55,6 +57,7 @@ QStringList Backend::tokenize(const QString &line, bool groupLists) {
     QStringList list;
     while (matches.hasNext()) {
         auto match = matches.next();
+        if (!depth) start = match.capturedStart();
         auto word = match.captured();
         // Consume the entire literal before interpreting any names or commands.
         if (word.startsWith('[')) {
@@ -76,8 +79,12 @@ QStringList Backend::tokenize(const QString &line, bool groupLists) {
                 list.clear();
             }
         }
+        if (ranges && !depth) ranges->append({start, match.capturedEnd()});
     }
-    if (depth) words.append(list.join(' '));
+    if (depth) {
+        words.append(list.join(' '));
+        if (ranges) ranges->append({start, line.size()});
+    }
     return words;
 }
 

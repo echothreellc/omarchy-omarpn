@@ -54,7 +54,9 @@ public:
     QStringList memory(bool full = false) const;
     static const QStringList fitModels, statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
     static const QStringList inputFlags;
-    static QStringList tokenize(const QString &line, bool groupLists = true);
+    struct SourceRange { qsizetype start, end; };
+    static QStringList tokenize(const QString &line, bool groupLists = true,
+                                QList<SourceRange> *ranges = nullptr);
     static QString variableName(QString token);
     QString program(const QString &name) const;
     struct Definition {

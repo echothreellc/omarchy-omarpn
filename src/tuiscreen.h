@@ -36,6 +36,11 @@ struct Inspector {
 struct SourceView {
     QString name, original;
     Draft buffer;
+    std::wstring baseline;
+    bool editing = false;
+    bool dirty() const { return baseline != buffer.text; }
+    std::pair<size_t, size_t> delimiters() const;
+    void edit(Event event);
     void load(const QString &key, const QString &source);
 };
 

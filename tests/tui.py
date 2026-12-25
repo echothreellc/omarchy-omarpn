@@ -300,6 +300,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"X 1")
         t.expect(b"3")
         t.send(b"\x04")
+    # Phase 6C
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"<< 2 * >> twice sto\r\033ptwice\re\x05\r123\x0c")
+        t.expect(b"Indent")
+        t.resize(42, 12)
+        t.expect(b"123")
+        t.send(b"\033")
+        t.expect(b"Discard draft")
+        t.send(b"y\r\033")
+        time.sleep(.08)
+        t.send(b"4 twice\r")
+        t.expect(b"X 1")
+        t.expect(b"8")
+        t.send(b"\x04")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

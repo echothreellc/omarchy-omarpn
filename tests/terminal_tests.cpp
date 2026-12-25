@@ -223,6 +223,11 @@ int main(int argc, char **argv) try {
     CHECK(engine.saveWithHistory() == checkpoint);
 
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
+    QList<Backend::SourceRange> offsets;
+    const QString body = "<< \"🙂\" 3 3 { 1 2 } [1 2] >>";
+    const auto tokens = Backend::tokenize(body, true, &offsets);
+    CHECK(tokens.size() == offsets.size() && offsets[3].start == body.lastIndexOf('3'));
+    CHECK(body.mid(offsets[4].start, offsets[4].end - offsets[4].start) == "{ 1 2 }");
     CHECK(!engine.definitions().isEmpty());
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
     const auto match = Terminal::complete(engine, "/help cub", false);

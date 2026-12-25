@@ -486,5 +486,7 @@
   "Save failed. + retry / NAME save a full copy / ! discard": "Error al guardar. + reintentar / NOMBRE copia completa / ! descartar",
   "Snapshot saved, history pending": "Estado guardado, historial pendiente",
   "Command history missing": "Falta el historial de comandos",
-  "Run saved": "Ejecutar guardado"
+  "Run saved": "Ejecutar guardado",
+  "Edit": "Editar",
+  "Indent": "Sangrar"
 }

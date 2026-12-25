@@ -486,5 +486,7 @@
   "Save failed. + retry / NAME save a full copy / ! discard": "Échec de l’enregistrement. + réessayer / NOM copie complète / ! abandonner",
   "Snapshot saved, history pending": "État enregistré, historique en attente",
   "Command history missing": "Historique des commandes manquant",
-  "Run saved": "Exécuter la version enregistrée"
+  "Run saved": "Exécuter la version enregistrée",
+  "Edit": "Modifier",
+  "Indent": "Indenter"
 }

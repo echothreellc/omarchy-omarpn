@@ -486,5 +486,7 @@
   "Save failed. + retry / NAME save a full copy / ! discard": "Speichern fehlgeschlagen. + erneut / NAME vollständige Kopie / ! verwerfen",
   "Snapshot saved, history pending": "Zustand gespeichert, Verlauf ausstehend",
   "Command history missing": "Befehlsverlauf fehlt",
-  "Run saved": "Gespeichertes ausführen"
+  "Run saved": "Gespeichertes ausführen",
+  "Edit": "Bearbeiten",
+  "Indent": "Einrücken"
 }

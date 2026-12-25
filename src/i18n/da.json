@@ -486,5 +486,7 @@
   "Save failed. + retry / NAME save a full copy / ! discard": "Gemning mislykkedes. + prøv igen / NAVN gem fuld kopi / ! kassér",
   "Snapshot saved, history pending": "Tilstand gemt, historik afventer",
   "Command history missing": "Kommandohistorik mangler",
-  "Run saved": "Kør gemt"
+  "Run saved": "Kør gemt",
+  "Edit": "Rediger",
+  "Indent": "Indryk"
 }

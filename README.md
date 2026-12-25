@@ -191,6 +191,7 @@ load the expression into the editor for review before running it again.
 
 **Alt+P** searches named RPN programs and algebraic functions in the active session.
 Enter opens the source viewer. R runs the saved name on the live stack.
+E edits a separate draft. Enter inserts an indented line and Tab adds two spaces.
 
 **Alt+S** browses saved sessions. Enter switches to the selected session.
 Tab opens actions, including **Set as default** for the next launch.

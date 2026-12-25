@@ -787,7 +787,9 @@ static void drawSource(const SourceView &source, const Backend &engine, bool hig
     const auto styles = highlight ? draftStyles(buffer, engine) : std::vector<int>{};
     const int height = LINES - 4;
     const int first = qMax(0, layout.current - height + 1);
-    frame(0, 0, LINES - 3, COLS, QObject::tr("Programs") + "  ·  " + source.name);
+    const auto [open, close] = source.delimiters();
+    frame(0, 0, LINES - 3, COLS, (source.editing ? QObject::tr("Edit") : QObject::tr("Programs")) +
+          "  ·  " + source.name + (source.dirty() ? " *" : ""));
     for (int i = first; i < int(layout.rows.size()) && i < first + height; ++i) {
         const auto &row = layout.rows[i];
         const int y = i - first + 1;
@@ -797,13 +799,19 @@ static void drawSource(const SourceView &source, const Backend &engine, bool hig
         for (auto j = row.begin; j < row.end; ++j) {
             const int n = wcwidth(buffer.text[j]);
             int style = styles.empty() ? A_NORMAL : styles[j];
+            if (j == open || j == close || (j && ((j-1 == open && buffer.text[open] == '<') ||
+                                                 (j-1 == close && buffer.text[close] == '>'))))
+                style |= A_BOLD | A_UNDERLINE;
             if (j >= buffer.first() && j < buffer.last()) style |= A_REVERSE;
             put(y, x, buffer.text.substr(j, 1), n, style);
             x += n;
         }
     }
-    curs_set(0);
-    drawHints({"R  " + QObject::tr("Run saved"), QObject::tr("Esc  Back")});
+    curs_set(source.editing);
+    if (source.editing) {
+        drawHints({"Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
+        move(1 + layout.current - first, 8 + layout.column);
+    } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), QObject::tr("Esc  Back")});
 }
 
 bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
