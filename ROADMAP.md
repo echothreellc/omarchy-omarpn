@@ -23,6 +23,22 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 - [ ] Add searchable calculation history and full-precision result recall to the desktop app.
 - [ ] Let users view, rename, and clear individual memory registers while keeping the A–F shortcuts.
 
+## User-defined programs and functions
+
+Follow HP User RPL conventions in the shared calculator engine. Named RPN
+programs replace the proposed CLI aliases so both frontends can use the same
+definitions. Start with stack operations and add mathematical functions later.
+
+- [ ] **1. Named RPN programs.** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
+  - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
+  - Persist definitions per session. Support CLI Tab completion, `help cube`, script files and `startup.rpn`.
+  - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.
+- [ ] **2. Local variables and parameters.** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
+- [ ] **3. Conditionals.** Support `IF … THEN … ELSE … END` with an optional `ELSE` branch.
+- [ ] **4. Loops.** Add `FOR … NEXT` and `WHILE … REPEAT … END` with safeguards against runaway execution.
+- [ ] **5. Algebraic functions.** Support equation-based definitions such as `'cube(x)=x^3' DEFINE`.
+- [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
+
 ## Optional MCP server
 
 See the [MCP design proposal](proposals/MCP.md) for the architecture, tool interface, and transaction model.
@@ -60,7 +76,6 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 - [ ] Support exact rational arithmetic and fraction display.
 - [ ] Add complex numbers.
 - [x] Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
-- [ ] Support programmable keystroke sequences.
 - [ ] Add financial functions.
 
 ## Completed
