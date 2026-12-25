@@ -27,6 +27,7 @@ struct Config {
     Backend::SessionDefaults defaults;
     QString session;
     QString color = "auto";
+    QString prompt;
     int stackDepth = 100;
     int precision = 10;
     int historySize = 100;
@@ -49,7 +50,12 @@ struct Config {
             if (!bases.contains(value)) return false;
             defaults.base = bases.value(value);
         } else if (key == "color" && (value == "auto" || value == "never" || value == "always")) color = value;
-        else if (key == "default_session" && CliSessions::validName(value)) session = value;
+        else if (key == "prompt") {
+            static const QRegularExpression format(
+                R"(\A(?:[^{}\p{Cc}\p{Zl}\p{Zp}]|\{(?:session|angle|base|depth|word_size)\})+\z)");
+            if (!format.match(value).hasMatch()) return false;
+            prompt = value;
+        } else if (key == "default_session" && CliSessions::validName(value)) session = value;
         else return false;
         return true;
     }
@@ -71,7 +77,7 @@ struct Config {
             const auto split = line.indexOf('=');
             if (split <= 0 || !assign(line.left(split).trimmed(), line.mid(split + 1).trimmed()))
                 errors << file.fileName() << ':' << number << ": "
-                       << QObject::tr("Invalid setting") << ": " << line << Qt::endl;
+                       << QObject::tr("Invalid setting") << ": " << line.remove(QRegularExpression(R"(\p{Cc})")) << Qt::endl;
         }
     }
 };
@@ -159,10 +165,18 @@ struct Palette {
     QString result(const QString &text) const { return style(text, "\033[1;32m"); }
     QString error(const QString &text) const { return style(text, "\033[31m"); }
 
-    QByteArray prompt(const QString &session) const {
-        QByteArray text = "omarpn";
-        if (!session.isEmpty()) text += "[" + session.toLatin1() + "]";
-        text += ">";
+    QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh) const {
+        if (format.isEmpty()) format = session.isEmpty() ? "omarpn>" : "omarpn[{session}]>";
+        format.replace("{session}", fresh ? QObject::tr("(fresh)")
+                                         : session.isEmpty() ? QObject::tr("(unnamed)") : session);
+        if (format.contains('{')) {
+            const auto display = engine.display();
+            format.replace("{angle}", engine.angleUnit())
+                  .replace("{base}", display.value("base").toString())
+                  .replace("{depth}", display.value("depth").toString())
+                  .replace("{word_size}", display.value("wordSize").toString());
+        }
+        const auto text = format.toUtf8();
         // libedit must exclude the escape sequences from its cursor offsets.
         return enabled ? "\001\033[1;36m\002" + text + "\001\033[0m\002 " : text + " ";
     }
@@ -458,7 +472,7 @@ int main(int argc, char **argv) {
                 programNames.clear();
                 for (const auto &name : variableNames)
                     if (!engine.program(name).isEmpty()) programNames.append(name);
-                char *entry = readline(colors.prompt(sessions.name()).constData());
+                char *entry = readline(colors.prompt(config.prompt, sessions.name(), engine, fresh).constData());
                 if (!entry) break;
                 line = QString::fromUtf8(entry);
                 std::free(entry);

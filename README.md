@@ -329,6 +329,38 @@ Use `--no-config` to skip this file. Combine it with `--fresh` for an empty
 calculator with built-in defaults. Batch expressions, pipes, `--file`,
 `--json`, `--keys` and the desktop app ignore this file.
 
+### Configurable prompt
+
+Add a `prompt` line to `~/.config/omarpn-cli/config` to choose what appears
+before each command. Omit it to keep `omarpn>` or `omarpn[work]>`.
+
+```ini
+prompt = {session} [{angle} {base}] ({depth}) >
+```
+
+In an empty session named `work`, the prompt follows your calculations.
+
+```text
+work [DEG DEC] (0) > 3 4 +
+X 1  7
+work [DEG DEC] (1) > rad
+X 1  7
+work [RAD DEC] (1) >
+```
+
+| Field | Value |
+| --- | --- |
+| `{session}` | Active name, `(unnamed)` or `(fresh)` |
+| `{angle}` | DEG, RAD or GRAD |
+| `{base}` | BIN, OCT, DEC or HEX |
+| `{depth}` | Total stack depth, even when `stack_depth` hides levels |
+| `{word_size}` | Current word size in bits |
+
+Mix fields with plain text or use a fixed prompt such as `prompt = >`.
+The CLI adds a trailing space and applies your color settings. Braces
+are reserved for fields. Unknown fields, control characters and empty
+prompts trigger a warning and leave the previous setting in effect.
+
 ### Automatic startup script
 
 To define variables at each interactive launch, save this example as

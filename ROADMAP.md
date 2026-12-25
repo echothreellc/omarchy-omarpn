@@ -76,6 +76,7 @@ Start multivariable statistics once array storage and row and column access are 
 - [x] Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
 - [x] Provide context-sensitive `help` with command examples and saved definitions.
 - [x] Inspect stored precision once with `:full` for stack levels, registers, variables or results.
+- [x] [Customize the prompt](README.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
 
 ### Sessions, results and automation
 
@@ -94,7 +95,6 @@ Start multivariable statistics once array storage and row and column access are 
 - [ ] **Multiline editing.** Write programs and enter arrays across several prompt lines before submitting them.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Syntax highlighting.** Distinguish numbers, commands, names, units and errors while typing.
-- [ ] **Configurable prompt.** Optionally show the angle mode, number base and stack depth alongside the session name.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
 - [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
 - [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.

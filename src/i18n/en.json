@@ -186,6 +186,7 @@
   "Recall the operands of the last calculation in their original order.": "Recall the operands of the last calculation in their original order.",
   "(default)": "(default)",
   "(default, not saved)": "(default, not saved)",
+  "(fresh)": "(fresh)",
   "(unnamed)": "(unnamed)",
   "Session already open in another terminal": "Session already open in another terminal",
   "Cannot lock session": "Cannot lock session",

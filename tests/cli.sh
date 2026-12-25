@@ -484,6 +484,23 @@ EOF
     [[ $session == *'Y 2  27'*'X 1  64'* ]]
     printf "'cube(x)=x^3' define\n'2+cube(3)' eval\n" > "$script_file"
     [[ $("$cli" -f "$script_file") == 29 ]]
+    # Prompt fields follow the live calculator, including session switches.
+    cat > "$config" <<'EOF'
+color = never
+stack_depth = 1
+prompt = [{session} {angle} {base}/{word_size} depth={depth}] >
+prompt = {unknown}
+EOF
+    session=$(printf '2 3\nrad hex\n:session use desk\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session demo' /dev/null)
+    [[ $session == *'config:4: Invalid setting'*'[demo DEG DEC/64 depth=0] > 2 3'* ]]
+    [[ $session == *'[demo DEG DEC/64 depth=2] > rad hex'*'[demo RAD HEX/64 depth=2] > :session use desk'* ]]
+    [[ $session == *'[desk DEG HEX/8 depth=3] > quit'* ]]
+    session=$(printf 'quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'[(fresh) DEG DEC/64 depth=0] > quit'* ]]
+    printf 'prompt = {session} >\n' > "$config"
+    session=$(printf 'quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-color' /dev/null)
+    [[ $session == *'(unnamed) > quit'* ]]
     # Startup runs after session restore, including when no config file exists.
     export XDG_CONFIG_HOME="$XDG_STATE_HOME/startup-config"
     mkdir -p "$XDG_CONFIG_HOME/omarpn-cli"

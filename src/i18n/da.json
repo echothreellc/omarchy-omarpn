@@ -186,6 +186,7 @@
   "Recall the operands of the last calculation in their original order.": "Hent operanderne fra den seneste beregning i deres oprindelige rækkefølge.",
   "(default)": "(standard)",
   "(default, not saved)": "(standard, ikke gemt)",
+  "(fresh)": "(midlertidig)",
   "(unnamed)": "(uden navn)",
   "Session already open in another terminal": "Sessionen er allerede åben i en anden terminal",
   "Cannot lock session": "Kan ikke låse sessionen",
