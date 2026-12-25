@@ -189,7 +189,8 @@ private:
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
 static bool incomplete(const QString &line) {
-    if (line.count('\'') % 2) return true;
+    static const QRegularExpression strings(R"(\x22(?:[^\x22\\]|\\.)*+\x22)");
+    if (QString(line).remove(strings).count('\'') % 2) return true;
     if (!line.contains("<<") && !line.contains("«")) return false;
     const auto words = Backend::tokenize(line);
     int depth = 0;
@@ -380,7 +381,7 @@ int main(int argc, char **argv) {
     };
     bool startingUp = false;
     auto evaluate = [&](Backend &target, const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
-        const auto tokens = Backend::tokenize(line.simplified());
+        const auto tokens = Backend::tokenize(line);
         for (int i = 0; i < tokens.size(); ++i) {
             const auto &token = tokens[i];
             report.clear();
@@ -423,9 +424,9 @@ int main(int argc, char **argv) {
             ++lineNumber;
             if (lineNumber == 1 && line.startsWith("#!")) continue;
             // A bare # starts a comment. #FFh and other word literals are operands.
-            static const QRegularExpression comment(R"((?:^|\s)#(?=\s|$))");
-            const auto start = line.indexOf(comment);
-            if (start >= 0) line.truncate(start);
+            const auto words = Backend::tokenize(line);
+            const auto start = words.indexOf("#");
+            if (start >= 0) line = words.mid(0, start).join(' ');
             if (!line.trimmed().isEmpty() && !evaluate(target, line, path, lineNumber)) return false;
         }
         if (script.error() != QFileDevice::NoError) {

@@ -740,6 +740,73 @@ private slots:
         QCOMPARE(b.error(), QString("Numeric underflow"));
     }
 
+    // HP 48G User's Guide 29-2 and Advanced User's Reference 3-333–334, 3-395.
+    void stringObjects() {
+        Backend b;
+        b.press("paste", "\"left  \"");
+        b.press("stoA");
+        b.press("paste", "\"right\"");
+        b.press("+");
+        QCOMPARE(b.rows(), QStringList{"\"left  right\""});
+        QCOMPARE(b.press("copy").copyText, QString("\"left  right\""));
+        b.press("lastarg");
+        QCOMPARE(b.rows(), QStringList({"\"left  right\"", "\"left  \"", "\"right\""}));
+        b.press("sto", "label");
+        b.recordResult("label");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        restored.press("rcl", "label");
+        restored.press("same");
+        QCOMPARE(restored.rows().last(), QString("0"));
+        b.press("clear");
+        b.configure("significant", 3);
+        b.press("paste", "1.23456");
+        b.press("→STR");
+        QCOMPARE(b.rows().last(), QString("\"1.23\""));
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), QString("1.23456"));
+        b.press("clear");
+        b.press("paste", "\"9 4 - 2\"");
+        const auto before = b.save();
+        b.press("STR→");
+        QCOMPARE(b.rows(), QStringList({"5", "2"}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("\"9 4 - 2\""));
+    }
+
+    void stringErrors() {
+        Backend b;
+        b.press("paste", "8");
+        auto fails = [&](QString key, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(key, payload);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("str->");
+        fails("paste", "\"unfinished");
+        fails("program", "bad << \"unfinished >>");
+        b.press("paste", "\"3 temp sto rad 0 /\"");
+        fails("STR→");
+        fails("square");
+        b.press("paste", "\"undo\"");
+        fails("str->");
+        b.press("program", "recursive << \"recursive\" str-> >>");
+        fails("call", "recursive");
+        QCOMPARE(b.error(), QString("Program limit exceeded"));
+        b.press("paste", "\"" + QString(33000, 'x') + "\"");
+        QVERIFY(b.error().isEmpty());
+        b.press("enter");
+        fails("+");
+        b.press("undo");
+        b.press("drop");
+        QCOMPARE(b.rows().last(), QString("\"undo\""));
+    }
+
     void namedPrograms() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");

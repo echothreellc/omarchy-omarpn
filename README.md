@@ -588,6 +588,36 @@ reports alone, stack rearrangements, `undo`, `redo` and standalone result
 recalls add nothing. Clearing the stack leaves results available. Use
 `--fresh` to keep results local to a single run.
 
+### Strings
+
+Double quotes put text on the stack. Single quotes still delimit algebraic
+expressions and names. Spaces, `#`, and program commands inside a string
+are literal. Use `""` for an empty string, `\"` for a quote and `\\` for a
+backslash. OmaRPN accepts single-line strings without control characters,
+up to 65,536 UTF-16 code units including quotes and escapes.
+
+| Command | Effect | Example |
+| --- | --- | --- |
+| `→STR` or `->str` | Convert x using the current display format. An existing string stays unchanged. | `42 →STR` gives `"42"` |
+| `STR→` or `str->` | Consume a string and execute its contents as RPN. | `"7 3 -" STR→` gives `4` |
+| `+` | If either operand is a string, join y then x, converting the other operand as above. | `"Score: " 12 +` gives `"Score: 12"` |
+
+The ASCII arrow spellings are OmaRPN aliases. Quote the whole expression in
+a shell to protect both the double quotes and the redirection character.
+
+```sh
+omarpn-cli '<< "Player " swap + >> label sto "X" label'  # "Player X"
+omarpn-cli '10 "3 -" str->'                             # 7
+```
+
+Use `STR→` only with trusted text. It can change variables and calculator
+modes. It shares program limits and exclusions, including the ban on
+interactive commands and reports. A program literal becomes a program
+object on the stack. Use `eval` to run that object. A failed conversion
+restores the original string and calculator state. A successful conversion
+is one undo step. Display rounding can lose digits in a string, so use
+`lastx` to recover the original operand.
+
 ### Named variables
 
 Use `sto` to move the top value into a named variable, `rcl` to push a copy,

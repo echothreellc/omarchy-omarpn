@@ -38,7 +38,12 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"≥", {"y x ≥  (y x >=)", "3 4 ≥ → 0"}},
         {"<", {"y x < → 0 | 1", "3 4 < → 1"}},
         {">", {"y x > → 0 | 1", "3 4 > → 0"}},
-        {"+", {"y x + → y + x", "7 3 + → 10"}},
+        {"+", {"y x + → y + x", "7 3 + → 10     \"X\" 2 + → \"X2\"",
+               QObject::tr("If either operand is a string, join y then x using display formatting.")}},
+        {"→STR", {"x →STR → \"text\"     x ->str", "42 →STR → \"42\"",
+                   QObject::tr("Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.")}},
+        {"STR→", {"\"text\" STR→     \"text\" str->", "\"7 3 -\" STR→ → 4",
+                   QObject::tr("Execute trusted RPN text with program limits. str-> is an OmaRPN alias.")}},
         {"-", {"y x - → y − x", "7 3 - → 4"}},
         {"*", {"y x * → y × x", "7 3 * → 21"}},
         {"/", {"y x / → y ÷ x", "12 3 / → 4"}},
@@ -150,6 +155,8 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
+    if (topic == "->str") return topics.value("→STR");
+    if (topic == "str->") return topics.value("STR→");
     if (topic == "next") return topics.value("for");
     if (topic == "until") return topics.value("do");
     if (topic == "repeat") return topics.value("while");

@@ -56,7 +56,7 @@ QByteArray paint(const QString &line) {
                     ":full", ":run", ":session", ":back", ":show", ":cancel"};
     static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
     static const QRegularExpression word("^#[+-]?(?:[01]+b|[0-7]+o|[0-9]+d|[0-9A-Fa-f]+h?)$");
-    static const QRegularExpression tokens(R"('[^']*'?|\S+|\s+)");
+    static const QRegularExpression tokens(R"(\x22(?:[^\x22\\]|\\.)*+\x22?|'[^']*'?|\S+|\s+)");
     auto colored = [](const QString &text, const char *style) {
         return QByteArray("\033[") + style + "m" + text.toUtf8() + "\033[0m";
     };
@@ -66,7 +66,7 @@ QByteArray paint(const QString &line) {
         const auto token = parts.next().captured();
         if (token.front().isSpace()) result += token.toUtf8();
         else if (commands.contains(token)) result += colored(token, "36");
-        else if (token.startsWith("'") || name.match(token).hasMatch()) result += colored(token, "33");
+        else if (token.startsWith('"') || token.startsWith("'") || name.match(token).hasMatch()) result += colored(token, "33");
         else if (word.match(token).hasMatch() || token.startsWith('!')) result += colored(token, "32");
         else {
             const auto split = token.indexOf('_');

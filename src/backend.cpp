@@ -54,6 +54,19 @@ static QString canonicalUnit(const QString &symbol) {
     return symbol;
 }
 
+static QString programSource(QStringList words) {
+    for (auto &word : words) {
+        if (word == "«") word = "<<";
+        else if (word == "»") word = ">>";
+        else if (word == "→") word = "->";
+        else if (!word.startsWith('"') && word.contains('_')) {
+            const auto start = word.indexOf('_') + 1;
+            word = word.left(start) + canonicalUnit(word.mid(start));
+        }
+    }
+    return words.join(' ');
+}
+
 static Decimal::Result parseEntry(const QString &part, int base) {
     if (!part.startsWith('#')) return Decimal::parse(part);
     const int suffix = suffixBase(part.back());
@@ -132,6 +145,7 @@ QByteArray Backend::encodeState(const State &state) {
 }
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
+    if (value.isString()) return validString(value.text);
     if (value.isAlgebraic()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validAlgebraic(value.text);
     if (value.isProgram()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validProgram(value.text);
     value.text = Decimal::parse(value.text).value;
@@ -481,17 +495,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "program") {
         // Keep one representation for execution, recall and saved sessions.
-        auto words = payload.section(' ', 1).split(' ');
-        for (auto &word : words) {
-            if (word == "«") word = "<<";
-            else if (word == "»") word = ">>";
-            else if (word == "→") word = "->";
-            else if (word.contains('_')) {
-                const auto start = word.indexOf('_') + 1;
-                word = word.left(start) + canonicalUnit(word.mid(start));
-            }
-        }
-        const auto source = words.join(' ');
+        const auto source = programSource(tokenize(payload.section(' ', 1)));
         if (!validProgram(source)) return tr("Invalid program");
         const auto name = variableName(payload.section(' ', 0, 0));
         if (!validName(name)) return tr("Invalid variable name");
@@ -506,6 +510,27 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.variables.insert(name, equation);
         return {};
     }
+    if (key == "STR→" || key == "str->") {
+        if (s.isEmpty()) return tr("Need X value");
+        if (!s.last().isString()) return tr("Invalid string");
+        const auto original = s.takeLast();
+        auto body = original.text.sliced(1, original.text.size() - 2);
+        static const QRegularExpression escape(R"(\\([\x22\\]))");
+        body.replace(escape, "\\1");
+        const auto words = tokenize(body);
+        const auto source = programSource(words);
+        if (validProgram(source)) s.append(Value(source));
+        else if (!words.isEmpty()) {
+            const auto program = "<< " + source + " >>";
+            if (!validProgram(program)) return tr("Invalid program");
+            const auto error = runProgram(program, depth, remaining);
+            if (!error.isEmpty()) return error;
+        }
+        state.lastX = original;
+        state.lastY = {};
+        return {};
+    }
+    if (key == "eval" && !s.isEmpty() && s.last().isString()) return {};
     if (key == "call" || (key == "eval" && !s.isEmpty() && s.last().isSymbolic())) {
         const auto source = key == "call" ? program(payload) : s.takeLast().text;
         if (source.startsWith("'")) return evaluateAlgebraic(source, depth, remaining);
@@ -628,6 +653,11 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
             auto text = payload.trimmed();
+            if (text.startsWith('"')) {
+                if (!validString(text)) return tr("Invalid string");
+                s.append(Value(text));
+                return {};
+            }
             if (text.startsWith("'")) {
                 if (!validAlgebraic(text)) return tr("Invalid expression");
                 s.append(Value(text));
@@ -662,6 +692,22 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (s.isEmpty()) return tr("Need X value");
     // Capture the original operand before conversions. press() rolls back failed operations.
+    const bool concatenate = key == "+" && (s.last().isString() || s.at(s.size() - 2).isString());
+    if (concatenate || key == "→STR" || key == "->str") {
+        auto contents = [&](const Value &v) {
+            if (v.isString()) return v.text.sliced(1, v.text.size() - 2);
+            auto text = numbers({v}, {}, false).first();
+            return text.replace("\\", "\\\\").replace("\"", "\\\"");
+        };
+        state.lastX = s.takeLast();
+        state.lastY = concatenate ? s.takeLast() : Value{};
+        auto text = contents(state.lastX);
+        if (concatenate) text.prepend(contents(state.lastY));
+        const auto literal = '"' + text + '"';
+        if (!validString(literal)) return tr("Invalid string");
+        s.append(Value(literal));
+        return {};
+    }
     if (key != "swap") {
         if (key != "same" && (s.last().isSymbolic() || (binary && s.at(s.size() - 2).isSymbolic())))
             return tr("Invalid number");

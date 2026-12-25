@@ -6,7 +6,7 @@
 const QStringList Backend::controlWords{"if", "iferr", "case", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"same", "==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
-    "+ - * / ^ % mod root sqrt square inv neg sign fact convert ubase toq toqpi eval define pi euler tau phi random "
+    "+ - * / ^ % mod root sqrt square inv neg sign fact convert ubase toq toqpi →STR STR→ ->str str-> eval define pi euler tau phi random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop pick roll lastx lastarg result clear undo redo "
@@ -33,9 +33,15 @@ QString Backend::program(const QString &name) const {
     return it != state.variables.cend() && (it->isProgram() || it->isEquation()) ? it->text : QString();
 }
 
+bool Backend::validString(const QString &text) {
+    // Bound repeated doubling with ENTER + and keep terminal control codes out.
+    static const QRegularExpression literal(R"(\A\x22(?:[^\x22\\\p{Cc}]|\\[\x22\\])*+\x22\z)");
+    return text.size() <= 65536 && literal.match(text).hasMatch();
+}
+
 QStringList Backend::tokenize(const QString &line) {
     // Keep quoted expressions together, including spaces in a program body.
-    static const QRegularExpression token(R"('[^']*'(?=\s|$)|\S+)");
+    static const QRegularExpression token(R"(\x22(?:[^\x22\\]|\\.)*+\x22(?=\s|$)|'[^']*'(?=\s|$)|\S+)");
     QStringList words;
     auto matches = token.globalMatch(line);
     while (matches.hasNext()) words.append(matches.next().captured());
@@ -73,13 +79,14 @@ Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) con
 }
 
 bool Backend::validProgram(const QString &source) {
-    if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
+    if (!source.startsWith("<< ") || !source.endsWith(" >>")) return false;
     const auto words = tokenize(source);
-    if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
+    if (words.join(' ') != source || words.size() < 3 || words.size() > instructionLimit + 2) return false;
     enum class Block { Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
+        if (word.startsWith('"') && !validString(word)) return false;
         if (word == "->") {
             QSet<QString> names;
             while (++i < words.size() && words[i] != "<<") {

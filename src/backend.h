@@ -71,7 +71,8 @@ private:
         QString unit;
         bool isAlgebraic() const { return text.startsWith("'"); }
         bool isEquation() const { return isAlgebraic() && text.contains('='); }
-        bool isSymbolic() const { return isProgram() || isAlgebraic(); }
+        bool isString() const { return text.startsWith('"'); }
+        bool isSymbolic() const { return isString() || isProgram() || isAlgebraic(); }
         bool isProgram() const { return text.startsWith("<< "); }
         QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
         QString magnitude() const { return fraction.contains("π") ? text : operand(); }
@@ -83,6 +84,7 @@ private:
             return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
+            if (v.isString()) return out << v.text << quint8(10);
             if (v.isAlgebraic()) return out << v.text << quint8(9);
             if (v.isProgram()) return out << v.text << quint8(8);
             // Tags 0 and 1 match the word/real boolean in older sessions.
@@ -96,6 +98,7 @@ private:
             quint8 type = 0;
             in >> v.text >> type;
             // Tags 8 and 9 distinguish SIGN from legacy negation.
+            if (type == 10 && v.isString()) return in;
             if (type == 9 && v.isAlgebraic()) return in;
             if (type == 8 && v.isProgram()) return in;
             if (type == 7 && v.isAlgebraic()) {
@@ -168,6 +171,7 @@ private:
     static bool validAlgebraic(const QString &source);
     QString evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity = -1,
                               const QList<QMap<QString, Value>> &scopes = {});
+    static bool validString(const QString &text);
     static bool validProgram(const QString &source);
     QString runProgram(const QString &source, int depth, int &remaining);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining);
