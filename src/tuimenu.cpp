@@ -118,7 +118,9 @@ QStringList hints(bool editing, bool report) {
         for (const auto &item : all)
             if (item.action == action) labels << item.hint();
     }
-    if (editing && !report) labels.insert(2, "Ctrl+O  " + QObject::tr("Insert newline"));
+    if (editing && !report)
+        for (const auto &item : all)
+            if (item.action == Action::Newline) labels << item.hint();
     return labels;
 }
 

@@ -632,6 +632,26 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Y  1   X  2")
         t.send(b"\033\x04")
         t.expect(b"\033[?1049l")
+    # Phase 9A contextual hints
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.resize(130, 25)
+        t.send(b"\x0c")
+        t.expect(b"Ctrl+D")
+        t.send(b"123\x0c")
+        t.expect(b"Enter")
+        t.expect(b"Run")
+        t.expect(b"Ctrl+O")
+        t.expect(b"Actions")
+        t.expect(b"Shift+Enter")
+        t.expect(b"Insert newline")
+        t.send(b"\x0fzzzzzz\x0c")
+        t.expect(b"No matches")
+        assert b"Select" not in t.expect(b"Back")
+        t.send(b"\033")
+        t.expect(b"Keyboard shortcuts")
+        t.send(b"\033\x15\x04")
+        t.expect(b"\033[?1049l")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

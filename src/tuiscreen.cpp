@@ -310,7 +310,7 @@ void right(int row, int col, int width, const QString &value, int style = A_NORM
     size_t start = text.size();
     while (start && used + wcwidth(text[start - 1]) <= tail) used += wcwidth(text[--start]);
     put(row, col, text, width - used - 3, style);
-    put(row, col + width - used - 3, L"...", 3);
+    put(row, col + width - used - 3, L"...", 3, style);
     put(row, col + width - used, text.substr(start), used, style);
 }
 
@@ -670,6 +670,11 @@ static void stackPanel(View &view, int height, const Backend &engine) {
     }
 }
 
+static void selectionMarker(int row, int width) {
+    mvhline(row, 2, ' ' | A_REVERSE, width);
+    put(row, 2, wcwidth(L'›') == 1 ? L"›" : L">", 1, A_REVERSE);
+}
+
 static void calculatorPanel(const Panel &panel, int height) {
     curs_set(0);
     const int width = COLS - 4;
@@ -687,9 +692,9 @@ static void calculatorPanel(const Panel &panel, int height) {
         const auto &item = panel.matches[i];
         const int row = i - first + 2;
         const bool active = i == panel.selected;
-        if (active) mvhline(row, 2, ' ' | A_REVERSE, width);
-        put(row, 2, printable(item.key), column - 1, active ? A_REVERSE : COLOR_PAIR(3));
-        put(row, 2 + column, printable(item.label), width - column, active ? A_REVERSE : A_NORMAL);
+        if (active) selectionMarker(row, width);
+        put(row, 4, printable(item.key), column - 1, active ? A_REVERSE : COLOR_PAIR(3));
+        put(row, 4 + column, printable(item.label), width - column - 2, active ? A_REVERSE : A_NORMAL);
     }
     frame(LINES - 5 - extra, 0, LINES - 2, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
     const auto line = panel.searchable ? "/ " + panel.filter :
@@ -731,12 +736,10 @@ static void menuPanel(Menu &menu, int height) {
         for (int i = first; i < first + height && i < menu.items.size(); ++i) {
             const auto &item = menu.items[i];
             const bool active = i == menu.selected;
-            const auto marker = active ? (wcwidth(L'›') == 1 ? L"› " : L"> ") : L"  ";
             const int style = active ? A_REVERSE : A_NORMAL;
             const int row = top + 1 + i - first;
             const int context = actions ? 0 : cells(printable(item.context)) + 2;
-            if (active) mvhline(row, 2, ' ' | A_REVERSE, width);
-            put(row, 2, marker, 2, style);
+            if (active) selectionMarker(row, width);
             if (width - context >= 46) {
                 put(row, 4, printable(item.key), 15, active ? style : COLOR_PAIR(3));
                 put(row, 21, printable(item.label), width - context - 19, style);
@@ -749,7 +752,7 @@ static void menuPanel(Menu &menu, int height) {
         if (menu.filter.isEmpty()) put(LINES - 3, 3, printable(QObject::tr("Type to filter")), width - 2);
     }
     QStringList footer{QObject::tr("Esc  Back")};
-    if (actions) footer.prepend(QObject::tr("Enter  Select"));
+    if (actions && !menu.items.isEmpty()) footer.prepend(QObject::tr("Enter  Select"));
     drawHints(footer);
     if (!topic) {
         Draft filter;
@@ -988,7 +991,9 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             put(row, 2, text.substr(0, end), width - 2, A_REVERSE);
             text.erase(0, end);
         }
-        drawHints({QObject::tr("Enter  Review"), QObject::tr("Esc  Back")});
+        QStringList hints{QObject::tr("Esc  Back")};
+        if (search.index >= 0) hints.prepend(QObject::tr("Enter  Review"));
+        drawHints(hints);
         inputLine(top, search.query, L"Ctrl+R");
         return finish();
     }
@@ -998,8 +1003,10 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         footer = QStringList{view.submitPalette ? "Enter  " + QObject::tr("Run") : QObject::tr("Enter  Select"),
                              QObject::tr("Esc  Back"), "Tab  " + QObject::tr("Complete word")};
     }
-    if (!choices && draft.text.empty() && !view.stack.isEmpty()) footer[0] = "Enter  " + QObject::tr("Duplicate X");
-    if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
+    if (!choices && draft.text.empty()) {
+        if (view.stack.isEmpty()) footer.removeFirst();
+        else footer[0] = "Enter  " + QObject::tr("Duplicate X");
+    } else if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
     drawHints(footer);
     if (boxed) {
         const auto title = view.palette >= View::ConfigCommands ? QObject::tr("Settings")
