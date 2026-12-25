@@ -91,6 +91,10 @@ if error=$("$cli" --json 5 sig+ 7 var); then exit 1; fi
 [[ $("$cli" 100_km 1_mi convert) == 62.13711922_mi ]]
 [[ $("$cli" 1_hr 1_s convert) == 3600_s ]]
 [[ $("$cli" 32_degF 1_degC convert) == 0_degC ]]
+[[ $("$cli" 32_°F 1_°C convert) == 0_degC ]]
+[[ $("$cli" --full 0_°C 1_°F convert) == 32_degF ]]
+[[ $("$cli" --json 32_°F) == *'"rows":["32_degF"]'* ]]
+[[ $("$cli" '« 1_°C convert » celsius sto celsius rcl') == '<< 1_degC convert >>' ]]
 [[ $("$cli" 1_N ubase) == '1_kg*m/s^2' ]]
 [[ $("$cli" 2_ft 3_in +) == 27_in ]]
 if error=$("$cli" --json 2_m 1_s convert); then exit 1; fi
@@ -140,6 +144,8 @@ snapshots=$(printf 'paste 5\nenter\n+\n' | "$cli" --keys)
 
 # Script files share one isolated stack across lines.
 script_file="$XDG_STATE_HOME/test script.rpn"
+printf '<< 1_°C convert >> celsius sto\n212_°F celsius\n' > "$script_file"
+[[ $("$cli" -f "$script_file") == 100_degC ]]
 printf '#!/usr/bin/env -S omarpn-cli -f\n# Hypotenuse\n\n3 square\n4 square # second side\n+ sqrt\n' > "$script_file"
 [[ $("$cli" --file "$script_file") == 5 ]]
 [[ $("$cli" -f "$script_file" --json) == *'"rows":["5"]'* ]]

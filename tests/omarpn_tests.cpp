@@ -425,6 +425,11 @@ private slots:
         check("1_A 12_V * 1_W convert", "12_W");
         check("1_uF 1_F convert", "1e-6_F");
         check("0_degC 1_degF convert", "32_degF");
+        check("1_°F", "1_degF");
+        check("32_°F 1_°C convert", "0_degC");
+        check("100_°C 1_degF convert", "212_degF");
+        check("-40_degF 1_°C convert", "-40_degC");
+        check("32 unit:°F unit:°C", "0_degC");
         check("212_degF 1_degC convert", "100_degC");
         check("-40_degF 1_degC convert", "-40_degC");
         check("0_degC ubase", "273.15_K");
@@ -465,8 +470,8 @@ private slots:
             QVERIFY2(!b.error().isEmpty(), qPrintable(key + payload));
             QCOMPARE(b.save(), saved);
         };
-        for (auto text : {"1_", "1_°F", "1_unknown", "1_m+", "1_m/", "1_m^0", "1_m^13",
-                          "1_m//s", "1_degC/s", "#1d_m", "1_m_s"}) fails("paste", text);
+        for (auto text : {"1_", "1_unknown", "1_m+", "1_m/", "1_m^0", "1_m^13",
+                          "1_m//s", "1_degC/s", "1_°C/s", "1_°f", "1_°", "#1d_m", "1_m_s"}) fails("paste", text);
         fails("paste", "1_" + QString(129, 'm'));
         fails("unit:s");
         fails("unit:bad");
@@ -3144,6 +3149,12 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(), QString("2"));
         secondary("paste");
         QCOMPARE(backend.rows(), QStringList({"2","2"}));
+        QGuiApplication::clipboard()->setText("32_°F");
+        secondary("paste");
+        QCOMPARE(backend.rows().last(), QString("32_degF"));
+        secondary("copy");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("32_degF"));
+        backend.press("drop");
         secondary("random");
         QCOMPARE(backend.rows().size(), 3);
 

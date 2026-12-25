@@ -45,6 +45,12 @@ int Backend::entryBase() const {
     return base ? base : state.base;
 }
 
+static QString canonicalUnit(const QString &symbol) {
+    if (symbol == "°F") return "degF";
+    if (symbol == "°C") return "degC";
+    return symbol;
+}
+
 static Decimal::Result parseEntry(const QString &part, int base) {
     if (!part.startsWith('#')) return Decimal::parse(part);
     const int suffix = suffixBase(part.back());
@@ -472,6 +478,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             if (word == "«") word = "<<";
             else if (word == "»") word = ">>";
             else if (word == "→") word = "->";
+            else if (word.contains("_°")) {
+                const auto start = word.indexOf('_') + 1;
+                word = word.left(start) + canonicalUnit(word.mid(start));
+            }
         }
         const auto source = words.join(' ');
         if (!validProgram(source)) return tr("Invalid program");
@@ -604,7 +614,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             QString unit;
             const auto separator = text.indexOf('_');
             if (separator >= 0) {
-                unit = text.mid(separator + 1);
+                unit = canonicalUnit(text.mid(separator + 1));
                 text.truncate(separator);
                 if (text.startsWith('#') || unit.isEmpty() || !Decimal::validUnit(unit))
                     return tr("Invalid unit");
@@ -646,7 +656,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (key.startsWith("unit:")) {
-        const auto unit = key.mid(5);
+        const auto unit = canonicalUnit(key.mid(5));
         auto &x = s.last();
         if (!x.real || unit.isEmpty() || !Decimal::validUnit(unit)) return tr("Invalid unit");
         if (x.unit.isEmpty()) x.unit = unit;

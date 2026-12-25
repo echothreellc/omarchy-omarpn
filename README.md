@@ -636,7 +636,10 @@ Use `*`, `/` and integer exponents from −12 to 12 (excluding zero) inside
 unit expressions. Products and quotients group left to right. Quote a shell
 argument containing `*` to avoid filename expansion.
 
-Units are case-sensitive. Use `degF` for Fahrenheit and `degC` for Celsius.
+Units are case-sensitive. You can enter `°F` for `degF` and `°C` for `degC`
+in the CLI, scripts, program definitions and desktop paste. Keep the underscore,
+as in `32_°F 1_°C convert`, which gives `0_degC`. Stored values, program
+definitions, output and Tab completion use `degF` and `degC`.
 Convert these offset scales to Kelvin before multiplication or division.
 For addition or subtraction, first put both temperatures on the same scale.
 US liquid measures are used except for `galUK` (imperial). `hp` is mechanical
