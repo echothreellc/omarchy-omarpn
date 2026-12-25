@@ -592,7 +592,11 @@ ApplicationWindow {
                 readonly property real availableHeight: parent.height - 2 * win.scaled(5)
                 readonly property int capacity: Math.max(2, Math.floor(availableHeight / (18.5 * win.uiScale)))
                 readonly property real rowHeight: availableHeight / capacity
-                readonly property int levels: capacity - (stackStatus.visible ? 1 : 0)
+                readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
+                readonly property var topMatrix: win.screenData.matrixRows[win.screenData.rows.length - 1]
+                readonly property int topLines: topMatrix ? Math.min(lines, topMatrix.cells.length) : 1
+                readonly property int levels: lines - topLines + 1
+                onTopLinesChanged: Qt.callLater(alignX)
                 anchors.topMargin: win.scaled(5) + (stackStatus.visible ? rowHeight : 0)
                 model: Math.max(levels, win.screenData.rows.length)
                 // A restored model can precede the first layout. Align the
@@ -625,7 +629,8 @@ ApplicationWindow {
                         onTapped: inspector.inspect(win.screenData.depth - stackValue.rowIndex)
                     }
                     width: stack.width
-                    height: stack.height / stack.levels
+                    readonly property int lineCount: index === 0 ? stack.topLines : 1
+                    height: stack.rowHeight * lineCount
                     radius: win.scaled(3)
                     color: index === 0 ? Qt.alpha(win.accent, 0.14)
                          : index % 2 === 0 ? Qt.alpha(win.ink, 0.055) : "transparent"
@@ -635,6 +640,9 @@ ApplicationWindow {
                         anchors.rightMargin: win.scaled(4)
                         StackText {
                             objectName: "stack-label-" + level.index
+                            Layout.alignment: Qt.AlignTop
+                            Layout.fillHeight: false
+                            Layout.preferredHeight: stack.rowHeight
                             readonly property int number: level.index + (win.screenData.editing ? 0 : 1)
                             text: level.entering ? "›" : number === 1 ? "X 1" : number === 2 ? "Y 2" : String(number)
                             Layout.minimumWidth: win.scaled(28)
@@ -660,6 +668,15 @@ ApplicationWindow {
                             Layout.preferredWidth: 1
                             readonly property int rowIndex: win.screenData.rows.length - 1 - level.index
                             readonly property var variants: win.screenData.complexRows[rowIndex]
+                            readonly property var matrix: win.screenData.matrixRows[rowIndex]
+                            font.pixelSize: matrix ? win.scaled(15) : win.scaled(17)
+                            fontSizeMode: matrix ? Text.FixedSize : Text.HorizontalFit
+                            lineHeightMode: matrix ? Text.FixedHeight : Text.ProportionalHeight
+                            lineHeight: matrix ? stack.rowHeight : 1
+                            FontMetrics {
+                                id: matrixMetrics
+                                font: stackValue.font
+                            }
                             FontMetrics {
                                 id: readable
                                 font.family: stack.typeface
@@ -667,7 +684,29 @@ ApplicationWindow {
                                 font.letterSpacing: stack.tracking
                                 font.pixelSize: win.scaled(13)
                             }
+                            // Keep columns aligned and omit whole cells whenever
+                            // possible. Only a single oversized value needs eliding.
+                            function matrixPreview(): string {
+                                const cells = matrix.cells.slice(0, level.lineCount)
+                                const lines = cells.map((row, r) => r ? " [" : "[[")
+                                const limit = Math.max(0, width - 1)
+                                let c = 0
+                                for (; c < cells[0].length; ++c) {
+                                    const digits = Math.max(...cells.map(row => row[c].length))
+                                    const sample = lines[0] + (c ? " " : "") + "0".repeat(digits) + "]]"
+                                    if (matrixMetrics.advanceWidth(sample) > limit) break
+                                    for (let r = 0; r < lines.length; ++r)
+                                        lines[r] += (c ? " " : "") + cells[r][c].padStart(digits, " ")
+                                }
+                                return lines.map((line, r) => {
+                                    if (!c) return matrixMetrics.elidedText(line + cells[r][0] + " …", Qt.ElideRight, limit)
+                                    if (c < matrix.columns) return line + " …"
+                                    if (r + 1 === matrix.rows) return line + "]]"
+                                    return line + (r + 1 === lines.length ? "]…" : "] ")
+                                }).join("\n")
+                            }
                             text: {
+                                if (matrix) return matrixPreview()
                                 if (!variants) {
                                     const value = win.screenData.rows[rowIndex] ?? ""
                                     const summary = win.screenData.arraySummaries[rowIndex]
@@ -1223,16 +1262,28 @@ ApplicationWindow {
                     onActivated: settings.beginArray("vector", false)
                 }
                 Repeater {
-                    model: [["edit", qsTr("Edit x"), "E"], ["matrix", qsTr("New matrix"), "M"],
-                            ["vector", qsTr("New vector"), "V"]]
+                    model: [["matrix", qsTr("New matrix"), "M"], ["vector", qsTr("New vector"), "V"],
+                            ["edit", qsTr("Edit x"), "E"]]
                     delegate: MenuKey {
+                        id: matrixAction
+                        Layout.preferredHeight: 1.3
                         required property var modelData
                         objectName: "matrix-" + modelData[0]
-                        Layout.columnSpan: 3
                         enabled: modelData[0] !== "edit" || matrixMenu.canEdit
                         opacity: enabled ? 1 : 0.4
                         operation: true
-                        text: modelData[1] + "   ·   " + modelData[2]
+                        text: modelData[1] + "\n" + modelData[2]
+                        contentItem: Label {
+                            text: matrixAction.text
+                            color: win.accent
+                            font.pixelSize: win.scaled(14)
+                            font.weight: Font.DemiBold
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.WordWrap
+                            fontSizeMode: Text.Fit
+                            minimumPixelSize: win.scaled(9)
+                        }
                         onClicked: settings.beginArray(modelData[0], true)
                     }
                 }
@@ -1248,6 +1299,14 @@ ApplicationWindow {
                             win.run(modelData)
                         }
                     }
+                }
+                MenuKey {
+                    objectName: "matrix-multiline"
+                    Layout.columnSpan: 3
+                    checkable: true
+                    checked: win.prefs.multilineMatrices
+                    text: qsTr("Multiline matrices") + (checked ? "   ✓" : "   –")
+                    onClicked: win.run("multilineMatrices")
                 }
             }
             MatrixWriter {

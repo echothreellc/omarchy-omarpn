@@ -297,8 +297,9 @@ array. Use [matrix calculations and indexing](#matrix-calculations-and-indexing)
 to work with individual elements.
 
 Arrays work in RPN programs, named variables, registers A–F, saved results
-and sessions. Above 12 elements, the stack shows a dimension summary. The desktop also
-shows dimensions when an array would crowd the stack level label.
+and sessions. The CLI shows dimensions for arrays above 12 elements.
+The desktop shows dimensions for long vectors and a
+[matrix preview](#matrix-writer) for matrices.
 Use `:full`, `--full` or the desktop Stack Inspector to see every element.
 Copy preserves full precision and exact fractions. In JSON, `typed.rows`
 uses zero-based keys. Each array has a type, shape and string values in
@@ -1641,6 +1642,14 @@ Operators finish the current entry automatically. An empty stack shows blank val
 
 Press **F9** or choose **Settings → Matrix**. The menu also runs common
 array commands on the stack, including transpose, determinant and least squares.
+
+A matrix in **X** can use up to four display lines while occupying one
+stack level. Other matrices show one line. Starting a number temporarily
+collapses the preview to make room for the entry. An ellipsis marks
+omitted rows or values. Press **F8** to inspect the complete matrix in X.
+
+Turn off **F9 → Multiline matrices** to keep every level on one line.
+OmaRPN remembers this setting across desktop sessions.
 
 | Shortcut | Action |
 | --- | --- |

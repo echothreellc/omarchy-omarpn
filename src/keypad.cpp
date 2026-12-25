@@ -71,12 +71,24 @@ QVariantMap Backend::display(bool desktop) const {
     snapshot.insert("rows", numbers(state.stack, state.input, false, desktop ? &complexRows : nullptr));
     if (desktop) {
         snapshot.insert("complexRows", complexRows);
-        QVariantMap summaries;
+        QVariantMap summaries, matrices;
         for (int i = 0; i < state.stack.size(); ++i) {
             const auto &value = state.stack.at(i);
-            if (value.isArray()) summaries.insert(QString::number(i), value.arraySummary());
+            const auto key = QString::number(i);
+            if (value.isVector()) summaries.insert(key, value.arraySummary());
+            if (!value.isMatrix()) continue;
+            // Only X can take more than one line. Bound formatting work for
+            // wide arrays independently of the stored dimensions.
+            const bool expand = i == state.stack.size() - 1 && !editing() && preferences["multilineMatrices"].toBool();
+            const int rows = qMin(value.rowCount(), expand ? 4 : 1);
+            const int columns = qMin(value.columns, 32);
+            QVariantList lines;
+            for (int r = 0; r < rows; ++r)
+                lines.append(QVariant(numbers(value.items.mid(r * value.columns, columns), {}, false)));
+            matrices.insert(key, QVariantMap{{"rows", value.rowCount()}, {"columns", value.columns}, {"cells", lines}});
         }
         snapshot.insert("arraySummaries", summaries);
+        snapshot.insert("matrixRows", matrices);
     }
     if (lcd.active) {
         snapshot.insert("lcd", lcd.visibleLines());
@@ -92,7 +104,9 @@ QVariantMap Backend::display(bool desktop) const {
     snapshot.insert("decimalComma", decimalComma());
     snapshot.insert("canUndo", canUndo());
     snapshot.insert("canRedo", canRedo());
-    snapshot.insert("options", preferences);
+    auto options = preferences;
+    if (!desktop) options.remove("multilineMatrices");
+    snapshot.insert("options", options);
     snapshot.insert("shift", shift);
     snapshot.insert("baseMenu", activeMenu == "base");
     snapshot.insert("angleMenu", activeMenu == "angles");
@@ -113,6 +127,10 @@ void Backend::resetModes() {
 }
 
 Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
+    if (key == "multilineMatrices") {
+        configure(key, !preferences[key].toBool());
+        return {};
+    }
     if (key == "group" || key == "notation" || key == "separator") {
         const int count = key == "notation" ? 4 : key == "separator" ? 3 : 2;
         configure(key, (preferences.value(key).toInt() + 1) % count);

@@ -98,7 +98,7 @@ public:
 signals:
     void changed();
 private:
-    QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
+    QVariantMap preferences{{"multilineMatrices", true}, {"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     static constexpr int listDepth = 16;
     static constexpr int snapshotCellLimit = 10000;
     static constexpr int listLimit = 10000;

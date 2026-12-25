@@ -4336,6 +4336,7 @@ private slots:
             DesktopSession session(b, settings);
             QVERIFY(!session.temporary());
             b.configure("significant", 1);
+            b.press("multilineMatrices");
             for (auto key : {"1", "enter", "3", "/", "stoA"}) b.press(key);
             b.press("paste", nearOne);
             b.press("drop");
@@ -4347,6 +4348,7 @@ private slots:
         Backend b;
         DesktopSession session(b, settings);
         QVERIFY(!session.temporary());
+        QVERIFY(!b.options()["multilineMatrices"].toBool());
         QCOMPARE(b.rows().last(), "1");
         QCOMPARE(b.rows(true), QStringList({third, nearOne}));
         QCOMPARE(b.memory(true).first(), third);
@@ -5109,14 +5111,18 @@ private slots:
         auto *x = item(stack, "stack-value-0");
         auto *label = item(stack, "stack-label-0");
         QVERIFY(label);
-        QTRY_COMPARE(x->property("text").toString(), "[[2 × 3]]");
+        // HP 48G User's Guide flag −52 (PDF p. 471). The GX ROM
+        // previews up to four lines at level 1 and one elsewhere.
+        QTRY_COMPARE(x->property("text").toString().count('\n'), 1);
+        QVERIFY(x->property("text").toString().contains("1234567890"));
+        QVERIFY(x->property("text").toString().contains("…"));
         QCOMPARE(label->property("text").toString(), "X 1");
         QTRY_VERIFY(x->property("contentWidth").toReal() <= x->width() + 1);
         QVERIFY(label->x() + label->width() < x->x());
         QTRY_VERIFY(qAbs(x->mapToItem(stack, QPointF(0, x->height())).y() - stack->height()) < 1);
-        QVERIFY(qAbs(x->height() - stack->property("rowHeight").toReal()) < 1);
+        QVERIFY(qAbs(x->height() - 2 * stack->property("rowHeight").toReal()) < 1);
         QCOMPARE(b.press("copy").copyText, wide);
-        b.press("clear");
+        const auto history = b.saveWithHistory();
         auto *menu = window->findChild<QObject *>("settings");
         QVERIFY(menu);
         auto *content = menu->property("contentItem").value<QQuickItem *>();
@@ -5136,6 +5142,13 @@ private slots:
         QTest::keyClick(window, Qt::Key_F9);
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(menu->property("page").toString(), "matrix");
+        click("matrix-multiline");
+        QTRY_COMPARE(stack->property("topLines").toInt(), 1);
+        QVERIFY(!x->property("text").toString().contains('\n'));
+        click("matrix-multiline");
+        QTRY_COMPARE(stack->property("topLines").toInt(), 2);
+        QCOMPARE(b.saveWithHistory(), history);
+        b.press("clear");
         click("matrix-matrix");
         QTRY_VERIFY(field->hasActiveFocus());
         QVERIFY(table->height() > 45);
@@ -5153,6 +5166,7 @@ private slots:
         click("matrix-ok");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
+        QTRY_COMPARE(item(stack, "stack-value-0")->property("text").toString(), "[[1 2] \n [3 4]]");
         const auto before = b.saveWithHistory();
         QTest::keyClick(window, Qt::Key_F9);
         QTRY_VERIFY(menu->property("opened").toBool());
@@ -5183,6 +5197,19 @@ private slots:
         QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.inspectLevel(1)["dimensions"].toString(), "24 × 5");
+        QTRY_COMPARE(stack->property("topLines").toInt(), 4);
+        auto *expanded = item(stack, "stack-value-0");
+        QVERIFY(expanded);
+        QTRY_COMPARE(expanded->property("text").toString().count('\n'), 3);
+        QVERIFY(expanded->property("text").toString().endsWith("…"));
+        QTRY_VERIFY(qAbs(expanded->mapToItem(stack, QPointF(0, expanded->height())).y() - stack->height()) < 1);
+        QTest::keyClick(window, Qt::Key_7);
+        QTRY_COMPARE(stack->property("topLines").toInt(), 1);
+        auto *previousLevel = item(stack, "stack-value-1");
+        QVERIFY(previousLevel);
+        QTRY_VERIFY(!previousLevel->property("text").toString().contains('\n'));
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QTRY_COMPARE(stack->property("topLines").toInt(), 4);
         QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
         QTest::keyClick(window, Qt::Key_F9);
