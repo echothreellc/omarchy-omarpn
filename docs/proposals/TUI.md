@@ -5,6 +5,12 @@
 Keep `omarpn-cli` as the interactive shell and batch calculator. Both
 terminal programs use the same calculator engine, commands and sessions.
 
+Plan the TUI after [advanced statistics](ADVANCED_STATISTICS.md). From
+phase 1, expose the statistics commands available in the shared engine
+through typed input. Add the [F5 analysis view](#statistics-f5) in phase 4
+and the [dataset grid](#matrix-writer) in phase 8. Complex arrays are
+independent of this work because ΣDAT contains real observations.
+
 Keep the stack in view while entering calculations, looking up a value or
 editing a program. A user working in a narrow Hyprland tile should be able
 to finish the same calculation as someone with a whole monitor available.
@@ -165,7 +171,7 @@ does not accidentally repeat them.
 | F2 | Stack | Browse levels and inspect the stored value |
 | F3 | Memory | Recall, store or manage a variable |
 | F4 | Programs | Run, inspect or edit a definition |
-| F5 | Statistics | Inspect observations and recall a statistic |
+| F5 | Statistics | Inspect ΣDAT, select columns and a model, and run analyses |
 | F6 | Units | Search units and preview a conversion |
 | F7 | History | Search commands or calculation results |
 | F8 | Sessions | Inspect and switch workspaces |
@@ -218,24 +224,63 @@ integration only when supported and explicitly invoked. If unavailable,
 open a selectable plain-text view. Avoid sending clipboard escape sequences
 automatically, particularly over SSH.
 
-### Memory, statistics and units
+### Memory and units
 
 F3 separates A–F from named variables. Show type and a value preview.
 Enter recalls a copy. Store identifies the destination and confirms
 replacement. Restrict purge to supported objects. Preserve register names
 and the existing `regs` command.
 
-F5 uses the current single-variable dataset and the existing 12 statistics
-commands. Show the observation count and available measures. Mark sample
-statistics unavailable when fewer than two observations exist. Previewing
-a measure leaves the stack unchanged. Enter pushes the selected measure
-once. Confirm before clearing the dataset.
-
 F6 searches canonical symbols, aliases and categories. For `65_mph`,
 selecting `m/s` previews `29.0576_m/s`. Enter commits conversion and Esc
 cancels. Use the engine for preview and validation. Keep incompatible units
 disabled with an explanation. Preview operations must leave LAST X,
 LASTARG, statistics, memory and undo history intact.
+
+### Statistics (F5)
+
+Read the active session’s ΣDAT matrix and saved analysis settings from
+the engine. Each row is an observation. Show the row and column counts,
+one-based independent and dependent column numbers, and current fit.
+In a narrow tile, scroll the observations horizontally with row numbers
+visible. Keep the selected column numbers visible when the data scrolls.
+
+For the [five-observation example](ADVANCED_STATISTICS.md#a-statistics-class-example),
+a user can inspect the fit and preview a prediction before pushing it.
+
+```text
+Statistics       ΣDAT 5 × 2
+X column 1       Y column 2
+Model            Linear
+Mean             [3 77]
+Median           [3 75]
+Covariance       16.25
+Intercept        57.5
+Slope            6.5
+Predict Y at 6   96.5
+```
+
+- **Data.** Inspect observations, append or remove rows, and recall an
+  independent copy with `rclsig`. Distinguish appending with `sig+` from
+  replacing with `stosig`. Confirm before replacing or clearing ΣDAT.
+  Stack `clear` leaves the data intact.
+- **Measures.** Show descriptive statistics across all columns, regardless
+  of the selected regression pair. Return a scalar for one column and a
+  vector in column order for multiple columns. Explain unavailable measures,
+  such as sample variance with fewer than two observations.
+- **Relationships and fits.** Select X and Y columns for correlation,
+  covariance, fitting and prediction. Offer the engine’s linear, exponential,
+  logarithmic, power and best-fit choices. Show the selected model and
+  explain invalid domains. Refresh results after data or settings change.
+- **Distributions.** Expose supported upper-tail commands with labeled
+  stack arguments. These work even with an empty dataset. For `utpn`,
+  show mean, variance and threshold in operand order.
+
+Preview on an isolated calculator. Browsing, resizing and Esc must preserve
+the live stack, LAST X, LASTARG, ΣDAT, selected columns, model and undo
+history. Enter applies the selected command once with its normal stack
+effects. For `lr`, check space for both results before pushing the intercept
+to level 2 and the slope to X. A failed action leaves both levels intact.
 
 ### History, sessions and settings
 
@@ -321,13 +366,18 @@ action with normal rollback and undo semantics.
 
 ### Matrix Writer
 
-After [array values](VECTORS_AND_MATRICES.md) exist, reuse their parser,
-one-based coordinates and precision rules. Arrows select a cell, Enter
-edits, Tab advances and Esc cancels. Keep row and column headers visible
-while scrolling. Stage pasted rows and validate the entire shape before
-committing one undoable edit. Share this grid with the proposed
-[statistics dataset editor](ADVANCED_STATISTICS.md). The first TUI release
-does not depend on either feature.
+Share one grid between [matrix editing](VECTORS_AND_MATRICES.md) and
+F5’s **Edit data** action. Reuse the engine’s array parser, one-based
+coordinates and precision rules. Arrows select a cell, Enter edits, Tab
+advances and Esc cancels. Keep row and column headers visible while
+scrolling. Use the shared CSV/TSV reader for pasted rows.
+
+Edit a draft of ΣDAT. Validate every row, the rectangular shape and the
+real-cell restriction before committing one undoable edit. Identify the
+row and column of an invalid cell. Apply the engine’s column-selection
+rules when the width changes. Canceling preserves the original observations,
+column selections and model. Until TUI phase 8, use typed commands or the F5
+data actions to update ΣDAT.
 
 ## Architecture and packaging
 
@@ -459,11 +509,11 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 1 | Separate `omarpn-tui` executable, shared terminal library, screen lifecycle, live stack, input, [program display](#running-interactive-programs), help and resize | Compute `3 4 +`, run Echo Hunt, resize and quit with shell state restored |
 | 2 | Editing, completion, highlighting, multiline drafts and reverse search | Define and recall a multiline program as one history entry |
 | 3 | Stack browser, full precision, copy and indexed operations | Pick, roll and undo without changing hidden digits |
-| 4 | Memory, statistics, units and settings | Preview conversions and statistics without touching live state |
+| 4 | Memory, statistics, units and settings | Preview conversions and a fit without changing live state, then commit both `lr` results once |
 | 5 | Result history and session browser | Switch and reopen a named CLI session with the correct histories and locks |
 | 6 | Program browser and editor | Save a valid definition, reject a broken edit and preserve the original |
 | 7 | Debugger | Step through nested calls on an isolated stack with execution limits |
-| 8 | Matrix Writer and dataset grid | Edit a rectangular array, cancel a paste and undo a completed edit |
+| 8 | Matrix Writer and dataset grid | Edit a rectangular array, cancel a ΣDAT paste and undo a completed dataset edit |
 
 For the first release, prioritize **phases 1–3**, with the remaining
 views accessible through existing typed commands where available. Show
@@ -481,6 +531,13 @@ after keyboard and resize testing on both architectures.
 - Compare the same expressions through the CLI and TUI at stored precision.
   Include an exact fraction, `1e-63` after cancellation, a unit conversion,
   a failed program and undo/redo after reopening a session.
+- Load the five-observation example from the CLI and reopen it in the TUI.
+  Check `mean` → `[3 77]`, `lr` → `57.5 6.5` and `6 predy` → `96.5`.
+  Compare typed commands with F5, including a canceled preview, a constant
+  column and `lr` with only one free stack level. Reopen in the CLI and
+  verify observations, column selections, model and undo history.
+- Check a migrated one-column session, a rejected ragged paste and undo
+  after a multicolumn edit. Verify that recall produces an independent copy.
 - Verify lock contention between CLI and TUI, failed session switches,
   startup failure, read-only state directories and fresh-mode isolation.
 - Exercise tiled and floating windows with Foot and at least one other
