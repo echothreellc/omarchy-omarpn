@@ -6637,7 +6637,19 @@ private slots:
         QCOMPARE(backend.rows(true), QStringList{matrix});
         QTest::keyClick(window, Qt::Key_F9);
         QTRY_VERIFY(menu->property("opened").toBool());
-        QTRY_COMPARE(inspected("matrix"), matrix);
+        QTRY_COMPARE(inspected("coordinate"), "Cell [1,1]");
+        QCOMPARE(inspected("stored"), QString(exact).replace('.', ','));
+        const auto originalSize = window->size();
+        for (auto size : {QSize(416, 620), QSize(292, 440), QSize(416, 800)}) {
+            window->resize(size);
+            option("inspect-cell-1-0");
+            QTRY_COMPARE(inspected("coordinate"), "Cell [2,1]");
+            QTest::keyClick(window, Qt::Key_Right);
+            QTRY_COMPARE(inspected("stored"), "3");
+            QTest::keyClick(window, Qt::Key_Up);
+            QTRY_VERIFY(inspected("stored").startsWith("1/3\n0,333333333333"));
+        }
+        window->resize(originalSize);
         QGuiApplication::clipboard()->clear();
         option("copy-literal");
         QCOMPARE(QGuiApplication::clipboard()->text(), matrix);

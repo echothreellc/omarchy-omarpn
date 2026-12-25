@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>KeyReference.qml</file>
+        <file>ArrayInspector.qml</file>
         <file>MatrixWriter.qml</file>
         <file alias="Main.qml">Main.qml</file>
         <file alias="omarpn.svg.tpl">../share/omarpn.svg.tpl</file>

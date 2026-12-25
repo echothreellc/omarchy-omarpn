@@ -17,6 +17,19 @@ bool CalculatorView::press(const QString &key) {
     return result.stackAction;
 }
 
+QVariantMap CalculatorView::inspectLevel(int level) {
+    auto fields = engine.inspectLevel(level);
+    QList<QStringList> rows;
+    const auto cells = fields.value("cells").toList();
+    for (const auto &entry : cells) {
+        const auto cell = entry.toMap();
+        if (cell.value("column").toInt() == 1) rows.append(QStringList{});
+        rows.last().append(cell.value("display").toString());
+    }
+    preview.resetGrid(std::move(rows));
+    return fields;
+}
+
 void CalculatorView::copyText(const QString &text) {
     QGuiApplication::clipboard()->setText(text);
 }

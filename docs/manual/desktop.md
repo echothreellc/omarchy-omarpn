@@ -110,9 +110,13 @@ calculator without changing entry, stack, or undo history.
 | Quantity | Numeric value and unit |
 | Complex | Real and imaginary parts, magnitude, and angle |
 | Binary integer | BIN, OCT, DEC, and HEX, including stored bits hidden by the current word size |
-| Vector or matrix | Dimensions and all elements at stored precision |
+| Vector or matrix | Numbered grid with the selected cell at stored precision |
 | List | Element count and one line per top-level element |
 | String, program, or algebraic expression | Complete text or source |
+
+Tap an array cell or use the arrow keys to select it. Swipe to scroll the
+grid. The detail pane shows the stored value, including the decimal
+equivalent of an exact fraction. Vector coordinates have one index.
 
 Scroll for long values. **Copy** copies an individual field. **Copy value**
 or **Ctrl+C** copies the complete value with decimal points, including

@@ -628,7 +628,7 @@ ApplicationWindow {
                     required property int index
                     readonly property bool entering: win.screenData.editing && index === 0
                     TapHandler {
-                        enabled: !level.entering && stackValue.rowIndex >= 0
+                        enabled: !settings.visible && !level.entering && stackValue.rowIndex >= 0
                         onTapped: inspector.inspect(win.screenData.depth - stackValue.rowIndex)
                     }
                     width: stack.width
@@ -745,7 +745,7 @@ ApplicationWindow {
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
         height: Math.min(win.scaled(page === "writer" ? 660 : page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
                          win.height - win.scaled(16),
-                         inspecting ? inspectionFields.implicitHeight + win.scaled(inspector.values.literal ? 156 : 110) : win.height)
+                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.values.literal ? 156 : 110) : win.height)
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -977,6 +977,10 @@ ApplicationWindow {
                     copied = ""
                     settings.page = "inspect"
                     settings.open()
+                    if (values.cells) {
+                        Qt.callLater(() => arrayInspector.select(0, 0))
+                        return
+                    }
                     const flickable = inspectionScroll.contentItem as Flickable
                     flickable.contentY = 0
                 }
@@ -995,11 +999,27 @@ ApplicationWindow {
                     horizontalAlignment: Text.AlignHCenter
                     text: !inspector.values.literal ? qsTr("Empty stack")
                         : qsTr("Level %1").arg(inspector.depth)
+                          + (inspector.values.cells ? " · " + (inspector.values.matrix
+                             ? qsTr("Matrix (%1)").arg(inspector.values.dimensions)
+                             : qsTr("Vector (%1)").arg(inspector.values.dimensions)) : "")
                           + (inspector.values.real !== undefined ? " · " + win.complexMode : "")
                     color: win.accent
                 }
+                ArrayInspector {
+                    id: arrayInspector
+                    visible: !!inspector.values.cells
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    values: inspector.values
+                    model: calculator.inspection
+                    unit: win.uiScale
+                    accent: win.accent
+                    ink: win.ink
+                    comma: win.screenData.decimalComma
+                }
                 ScrollView {
                     id: inspectionScroll
+                    visible: !inspector.values.cells
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     contentWidth: availableWidth
@@ -1019,8 +1039,6 @@ ApplicationWindow {
                                 ["decimal", qsTr("Decimal value"), true],
                                 ["unit", qsTr("Unit")],
                                 ["2", "BIN"], ["8", "OCT"], ["10", "DEC"], ["16", "HEX"],
-                                ["vector", qsTr("Vector (%1)").arg(inspector.values.dimensions ?? "")],
-                                ["matrix", qsTr("Matrix (%1)").arg(inspector.values.dimensions ?? "")],
                                 ["list", qsTr("List (%1)").arg(inspector.values.count ?? 0)],
                                 ["string", qsTr("String")],
                                 ["program", qsTr("Program")],

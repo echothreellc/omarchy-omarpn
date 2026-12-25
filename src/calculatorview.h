@@ -25,6 +25,7 @@ private:
 // The only calculator interface exposed to QML. Desktop services stay here.
 class CalculatorView : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QAbstractItemModel *inspection READ inspection CONSTANT)
     Q_PROPERTY(MatrixDraft *draft READ draft CONSTANT)
     Q_PROPERTY(QVariantMap display READ display NOTIFY displayChanged)
 public:
@@ -34,14 +35,15 @@ public:
     Q_INVOKABLE QString submitArray();
     Q_INVOKABLE void selectColumn(bool independent, int column);
     QVariantMap display() const { return snapshot; }
-    Q_INVOKABLE QVariantMap inspectLevel(int level) const { return engine.inspectLevel(level); }
+    QAbstractItemModel *inspection() { return &preview; }
+    Q_INVOKABLE QVariantMap inspectLevel(int level);
     Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE QString enterComplex(const QString &real, const QString &imaginary);
     Q_INVOKABLE bool press(const QString &key);
 signals:
     void displayChanged();
 private:
-    MatrixDraft grid;
+    MatrixDraft grid, preview;
     bool vector = false;
     QString destination;
     Backend &engine;
