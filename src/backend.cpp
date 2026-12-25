@@ -466,7 +466,14 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (key == "program") {
-        const auto source = payload.section(' ', 1);
+        // Keep one representation for execution, recall and saved sessions.
+        auto words = payload.section(' ', 1).split(' ');
+        for (auto &word : words) {
+            if (word == "«") word = "<<";
+            else if (word == "»") word = ">>";
+            else if (word == "→") word = "->";
+        }
+        const auto source = words.join(' ');
         if (!validProgram(source)) return tr("Invalid program");
         const auto name = variableName(payload.section(' ', 0, 0));
         if (!validName(name)) return tr("Invalid variable name");

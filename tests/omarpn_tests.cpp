@@ -912,6 +912,25 @@ private slots:
         QCOMPARE(b.saveWithHistory(), live);
     }
 
+    void nativeProgramDelimiters() {
+        Backend b;
+        b.press("program", "diff « → a b « a b - » »");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(b.program("diff"), QString("<< -> a b << a b - >> >>"));
+        const auto saved = b.saveWithHistory();
+        b.press("program", "diff << -> a b << a b - >> >>");
+        QCOMPARE(b.saveWithHistory(), saved);
+        Backend restored;
+        restored.restore(saved);
+        restored.press("paste", "10");
+        restored.press("paste", "4");
+        restored.press("call", "diff");
+        QCOMPARE(restored.rows(), QStringList{"6"});
+        restored.press("program", "diff « -> a << a »");
+        QCOMPARE(restored.error(), QString("Invalid program"));
+        QCOMPARE(restored.program("diff"), b.program("diff"));
+    }
+
     void localProgramParameters() {
         Backend b;
         b.press("paste", "99");

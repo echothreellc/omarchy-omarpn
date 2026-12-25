@@ -35,12 +35,12 @@ QString Backend::program(const QString &name) const {
 
 Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) const {
     const auto &token = tokens.at(i);
-    if (token == "<<") {
+    if (token == "<<" || token == "«") {
         int end = i;
         int depth = 1;
         while (++end < tokens.size()) {
-            if (tokens[end] == "<<") ++depth;
-            if (tokens[end] == ">>" && --depth == 0) break;
+            if (tokens[end] == "<<" || tokens[end] == "«") ++depth;
+            if ((tokens[end] == ">>" || tokens[end] == "»") && --depth == 0) break;
         }
         if (end == tokens.size() || tokens.value(end + 2) != "sto") return {"program", {}};
         const auto source = tokens.mid(i, end - i + 1).join(' ');

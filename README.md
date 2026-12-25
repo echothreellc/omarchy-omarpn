@@ -443,8 +443,12 @@ omarpn> 3 cube 4 square +
 X 1  43
 ```
 
-Put spaces around `<<` and `>>` and keep the definition on one line. From a
-shell, quote the whole expression to protect the delimiters from redirection:
+You can also write `« 3 ^ » 'cube' sto`. HP’s `«`, `»` and `→` are
+interchangeable with `<<`, `>>` and `->`, including in scripts. Keep each
+definition on one line with spaces around these symbols. The calculator
+stores the ASCII form, which is what `rcl`, `vars` and `help cube` display.
+
+From a shell, quote the whole expression to protect the delimiters from redirection:
 
 ```sh
 omarpn-cli '<< 3 ^ >> cube sto 3 cube 4 square +'
@@ -487,10 +491,10 @@ interactive commands, `undo` and `redo`.
 
 #### Local variables and parameters
 
-Use `->` followed by parameter names and a delimited body. For example:
+Use `→` or `->` followed by parameter names and a delimited body. For example:
 
 ```text
-omarpn> << -> a b << a square b square + sqrt >> >> 'hypot' sto
+omarpn> « → a b « a square b square + sqrt » » 'hypot' sto
 omarpn> 3 4 hypot
 X 1  5
 ```

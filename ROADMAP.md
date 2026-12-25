@@ -46,7 +46,7 @@ Phase 5. Keep each invocation undoable as a single step, share execution limits
 across nested calls and roll back the call on unhandled errors.
 
 - [x] **Program execution.** Let `EVAL` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
-- [ ] **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
+- [x] **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
 - [ ] **`FOR … STEP`.** Take a custom increment from the stack and support descending loops.
 - [ ] **`START … NEXT`.** Repeat over a range without creating a named counter.
 - [ ] **`START … STEP`.** Support a custom increment without a named counter.

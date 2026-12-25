@@ -53,6 +53,10 @@ if error=$("$cli" --json '<< WHILE 1 REPEAT END >> spin sto 42 spin'); then exit
 [[ $("$cli" help THEN) == *'IF'*'ELSE'* ]]
 if "$cli" '3_m 4_s <' 2>/dev/null; then exit 1; fi
 if "$cli" '#1 1 ==' 2>/dev/null; then exit 1; fi
+[[ $("$cli" "« 3 ^ » 'cube' sto 3 cube") == 27 ]]
+[[ $("$cli" '« → a b « a b - » » diff sto 10 4 diff') == 6 ]]
+[[ $("$cli" '<< → a « a square » >> sq sto 4 sq rcl eval') == 16 ]]
+if "$cli" '« → a « a » bad sto' 2>/dev/null; then exit 1; fi
 [[ $("$cli" "<< 3 ^ >> 'cube' sto 3 cube 4 square +") == 43 ]]
 [[ $("$cli" "<< -> a b << a square b square + sqrt >> >> 'hypot' sto 3 4 hypot") == 5 ]]
 [[ $("$cli" '<< -> a b << a b - >> >> diff sto 10 4 diff') == 6 ]]
@@ -336,7 +340,7 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
     [[ $session == *'Angle = DEG'*'Base = DEC'* && $session != *'Invalid setting'* ]]
     [[ $("$cli" pi 2>&1) == 3.141592654 ]]
-    printf "<< 3 ^ >> 'cube' sto\n3 cube\n" > "$script_file"
+    printf "« 3 ^ » 'cube' sto\n3 cube\n" > "$script_file"
     [[ $("$cli" -f "$script_file") == 27 ]]
     session=$(printf ':run %s\nhelp cub\t\n2 cub\t\nquit\n' "$script_file" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session programs' /dev/null)
@@ -366,7 +370,7 @@ EOF
     session=$(printf 'vars\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
     [[ $session != *'gravity = '* ]]
     [[ -z $("$cli" vars) ]]
-    printf '<< 2 * >> twice sto\n' > "$startup"
+    printf '« 2 * » twice sto\n' > "$startup"
     session=$(printf '7 twice\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'X 1  14'* ]]
