@@ -488,5 +488,15 @@
   "Command history missing": "Command history missing",
   "Run saved": "Run saved",
   "Edit": "Edit",
-  "Indent": "Indent"
+  "Indent": "Indent",
+  "Definition changed": "Definition changed",
+  "Name already in use": "Name already in use",
+  "Function name must be %1": "Function name must be %1",
+  "New": "New",
+  "New name": "New name",
+  "Rename": "Rename",
+  "Rename %1? References stay unchanged. [y/N]": "Rename %1? References stay unchanged. [y/N]",
+  "Save": "Save",
+  "Saved": "Saved",
+  "Save pending": "Save pending"
 }

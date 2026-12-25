@@ -14,6 +14,8 @@ public:
     Draft draft;
 
 private:
+    void programActions(Event event, Screen &screen);
+    void selectProgram(const QString &name);
     void sourceInput(Event event, Screen &screen, QTextStream &output, QString &messages);
     void panelInput(Event event, Screen &screen, QTextStream &output, QString &messages);
     QElapsedTimer browserRefresh;

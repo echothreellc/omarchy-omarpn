@@ -807,9 +807,10 @@ static void drawSource(const SourceView &source, const Backend &engine, bool hig
             x += n;
         }
     }
+    put(LINES - 2, 2, printable(source.status), COLS - 4, A_BOLD);
     curs_set(source.editing);
     if (source.editing) {
-        drawHints({"Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
+        drawHints({"Ctrl+O  " + QObject::tr("Save"), "Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
         move(1 + layout.current - first, 8 + layout.column);
     } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), QObject::tr("Esc  Back")});
 }

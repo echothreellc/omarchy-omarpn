@@ -71,6 +71,8 @@ public:
     CliSessions sessions;
     std::function<void(const QString &)> onExpansion;
     Evaluation startup(Backend &target) const;
+    struct EditResult { QString error; bool persisted = false; };
+    EditResult editDefinition(const QString &session, const Backend::DefinitionEdit &edit);
     Reply idle(IdleKey key);
     Reply submit(QString line);
 

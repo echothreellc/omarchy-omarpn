@@ -384,7 +384,7 @@ void Workspace::openPanel(const QString &name) {
         p.id = name;
         p.searchable = true;
         p.title = QObject::tr("Programs") + "  ·  " + QObject::tr("Functions");
-        p.status = view.session;
+        p.status = "Tab  " + QObject::tr("Actions") + "    " + view.session;
         for (const auto &def : engine.definitions()) {
             const auto signature = def.kind == Backend::Definition::Program ? QString("RPN") :
                 def.declared + "(" + def.parameters.join(", ") + ")";
@@ -527,6 +527,10 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         p = {};
         return;
     }
+    if (p.id == "Alt+P" && (key == Key::Tab || p.tab)) {
+        programActions(event, screen);
+        return;
+    }
     if (p.id == "Alt+S" || p.id == "sessionActions") {
         sessionInput(event, screen, output, messages);
         return;
@@ -615,6 +619,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     auto item = p.current();
     if (item.action == "source") {
         view.source.emplace().load(item.key, item.payload);
+        view.source->session = commands.sessions.name();
         return;
     }
     if (item.action == "edit") {

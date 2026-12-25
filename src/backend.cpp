@@ -577,8 +577,59 @@ QString Backend::applyLevel(StackAction action, int level) {
     return {};
 }
 
+bool Backend::definitionName(const QString &name) {
+    return validName(name) && !variableName(name).isEmpty();
+}
+
+QString Backend::editDefinition(const DefinitionEdit &edit) {
+    execute({}, {}, {}, 0, &edit);
+    return message;
+}
+
+QString Backend::applyDefinition(const DefinitionEdit &edit) {
+    using Edit = DefinitionEdit;
+    auto &vars = state.variables;
+    const auto &name = edit.name;
+    const auto &target = edit.target;
+    if (edit.action != Edit::Create && (edit.expected.isEmpty() || program(name) != edit.expected))
+        return tr("Definition changed");
+    if (edit.action == Edit::Remove) {
+        vars.remove(name);
+        return {};
+    }
+    if (!definitionName(target)) return tr("Invalid variable name");
+    if (edit.action == Edit::Replace ? target != name : vars.contains(target))
+        return tr("Name already in use");
+    if (edit.action == Edit::Duplicate || edit.action == Edit::Rename) {
+        auto value = vars.value(name);
+        if (value.isEquation()) {
+            const auto declared = value.text.section('(', 0, 0).mid(1).trimmed();
+            if (declared == name) value.text.replace(value.text.indexOf(name), name.size(), target);
+        }
+        vars.insert(target, value);
+        if (edit.action == Edit::Rename) vars.remove(name);
+        return {};
+    }
+    const auto text = edit.source.trimmed();
+    if (text.startsWith('\'')) {
+        auto source = text;
+        source.replace('\n', ' ');
+        if (!source.contains('=') || !validAlgebraic(source)) return tr("Invalid expression");
+        const auto declared = source.section('(', 0, 0).mid(1).trimmed();
+        const auto previous = edit.action == Edit::Replace && edit.expected.startsWith('\'')
+            ? edit.expected.section('(', 0, 0).mid(1).trimmed() : target;
+        if (declared != previous) return tr("Function name must be %1").arg(previous);
+        vars.insert(target, Value::algebraic(source));
+    } else {
+        const auto source = programSource(tokenize(text));
+        if (!validProgram(source)) return tr("Invalid program");
+        vars.insert(target, Value::program(source));
+    }
+    return {};
+}
+
 QString Backend::execute(const QString &key, const QString &payload,
-                         std::optional<StackAction> indexed, int level) {
+                         std::optional<StackAction> indexed, int level, const DefinitionEdit *edit) {
     QString copied;
     message.clear();
     const bool grouped = key == "undoEntry" || key == "redoEntry";
@@ -604,7 +655,8 @@ QString Backend::execute(const QString &key, const QString &payload,
         State before = state;
         const auto displayBefore = lcd;
         int remaining = instructionLimit;
-        message = indexed ? applyLevel(*indexed, level) : apply(key, payload, 0, remaining);
+        if (edit) message = applyDefinition(*edit);
+        else message = indexed ? applyLevel(*indexed, level) : apply(key, payload, 0, remaining);
         if (message.isEmpty() && !state.fitsArrays()) message = tr("Array storage limit exceeded");
         if (!message.isEmpty()) {
             state = before;

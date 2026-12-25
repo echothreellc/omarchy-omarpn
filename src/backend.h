@@ -65,6 +65,12 @@ public:
         QStringList parameters;
     };
     QList<Definition> definitions() const;
+    struct DefinitionEdit {
+        enum Action { Create, Replace, Duplicate, Rename, Remove } action;
+        QString name, expected, target, source;
+    };
+    QString editDefinition(const DefinitionEdit &edit);
+    static bool definitionName(const QString &name);
     // Read one instruction, advancing i over any additional tokens it consumes.
     struct Instruction { QString action, payload; };
     Instruction instruction(const QStringList &tokens, int &i) const;
@@ -351,7 +357,9 @@ private:
     QString actionFor(const QString &key) const;
     void resetModes();
     QString execute(const QString &key, const QString &payload,
-                    std::optional<StackAction> indexed = {}, int level = 0);
+                    std::optional<StackAction> indexed = {}, int level = 0,
+                    const DefinitionEdit *edit = nullptr);
+    QString applyDefinition(const DefinitionEdit &edit);
     QString applyLevel(StackAction action, int level);
     static constexpr int instructionLimit = 10000;
     static bool validName(const QString &name);

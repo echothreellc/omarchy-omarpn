@@ -117,6 +117,12 @@ Evaluation Workspace::startup(Backend &target) const {
     return result;
 }
 
+Workspace::EditResult Workspace::editDefinition(const QString &session, const Backend::DefinitionEdit &edit) {
+    if (session != sessions.name()) return {QObject::tr("Definition changed")};
+    const auto error = engine.editDefinition(edit);
+    return {error, error.isEmpty() && sessions.persist()};
+}
+
 Reply Workspace::idle(IdleKey key) {
     Reply reply;
     if (!engine.hasX()) return reply;

@@ -488,5 +488,15 @@
   "Command history missing": "Falta el historial de comandos",
   "Run saved": "Ejecutar guardado",
   "Edit": "Editar",
-  "Indent": "Sangrar"
+  "Indent": "Sangrar",
+  "Definition changed": "Definición modificada",
+  "Name already in use": "Nombre en uso",
+  "Function name must be %1": "La función debe llamarse %1",
+  "New": "Nuevo",
+  "New name": "Nombre nuevo",
+  "Rename": "Renombrar",
+  "Rename %1? References stay unchanged. [y/N]": "¿Renombrar %1? Las referencias no cambian. [y/N]",
+  "Save": "Guardar",
+  "Saved": "Guardado",
+  "Save pending": "Guardado pendiente"
 }

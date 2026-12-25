@@ -3050,6 +3050,37 @@ private slots:
         QCOMPARE(b.saveWithHistory(), before);
     }
 
+    void definitionEdits() {
+        using D = Backend::DefinitionEdit;
+        Backend b;
+        for (int i = 0; i < 100; ++i) b.press("paste", QString::number(i));
+        const auto stack = b.rows(true);
+        QCOMPARE(stack.size(), 100);
+        const QString cube = "<< 3 ^ >>", fn = "'diff(a,b)=a-b'";
+        QVERIFY(b.editDefinition({D::Create, {}, {}, "cube", "« 3 ^ »"}).isEmpty());
+        QCOMPARE(b.program("cube"), cube);
+        const auto before = b.saveWithHistory();
+        for (const auto &op : QList<D>{
+                 {D::Replace,"cube","stale","cube",cube}, {D::Create,{},{}, "sin",cube},
+                 {D::Create,{},{},"cube",cube}, {D::Replace,"cube",cube,"cube","<< if >>"},
+                 {D::Create,{},{},"diff","'diff(x)=' "}, {D::Create,{},{},"wrong",fn}}) {
+            QVERIFY(!b.editDefinition(op).isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        QVERIFY(b.editDefinition({D::Create,{},{},"diff",fn}).isEmpty());
+        QVERIFY(b.editDefinition({D::Duplicate,"diff",fn,"other",{}}).isEmpty());
+        QCOMPARE(b.program("other"), "'other(a,b)=a-b'");
+        const auto original = b.save();
+        QVERIFY(b.editDefinition({D::Rename,"cube",cube,"moved",{}}).isEmpty());
+        QVERIFY(b.program("cube").isEmpty());
+        b.press("undo");
+        QCOMPARE(b.save(), original);
+        b.press("redo");
+        QVERIFY(b.editDefinition({D::Remove,"moved",cube,{},{}}).isEmpty());
+        QVERIFY(b.program("moved").isEmpty());
+        QCOMPARE(b.rows(true), stack);
+    }
+
     void definitionCatalog() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");

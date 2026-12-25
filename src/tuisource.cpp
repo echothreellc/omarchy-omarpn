@@ -72,13 +72,83 @@ void SourceView::edit(Event event) {
     } else buffer.edit(event);
 }
 
+Backend::DefinitionEdit SourceView::change() const {
+    using Edit = Backend::DefinitionEdit;
+    return {original.isEmpty() ? Edit::Create : Edit::Replace, name, original, name,
+            QString::fromStdWString(buffer.text)};
+}
+
+void Workspace::selectProgram(const QString &name) {
+    openPanel("Alt+P");
+    auto &p = view.panel;
+    for (int i = 0; i < p.matches.size(); ++i)
+        if (p.matches[i].key == name) p.selected = i;
+    p.updatePreview(engine);
+}
+
+void Workspace::programActions(Event event, Screen &screen) {
+    auto &p = view.panel;
+    using Edit = Backend::DefinitionEdit;
+    if (event.key == Key::Tab) {
+        p.tab = !p.tab;
+        p.status = p.tab ? "N  " + QObject::tr("New") : "Tab  " + QObject::tr("Actions") + "    " + view.session;
+        if (p.tab && !p.matches.isEmpty())
+            p.status += "   R  " + QObject::tr("Rename") + "   C  " + QObject::tr("Copy") + "   Del  " + QObject::tr("Delete");
+        return;
+    }
+    const auto c = QChar::fromLatin1(event.character < 128 ? char(event.character) : 0).toLower();
+    const bool create = c == 'n', remove = event.key == Key::Delete;
+    if (!create && (p.matches.isEmpty() || (!remove && c != 'c' && c != 'r'))) return;
+    const auto item = create ? Choice{} : p.current();
+    const auto session = commands.sessions.name();
+    QString target;
+    if (remove) {
+        if (!screen.confirm(QObject::tr("Delete %1? [y/N]").arg(item.key))) return;
+    } else {
+        if (!screen.ask(QObject::tr("New name"), target)) return;
+        if (!Backend::definitionName(target) || engine.variables().contains(target)) {
+            p.preview = Backend::definitionName(target) ? QObject::tr("Name already in use") :
+                                                         QObject::tr("Invalid variable name");
+            return;
+        }
+        if (create) {
+            p.tab = 0;
+            auto &source = view.source.emplace();
+            source.session = session;
+            source.name = target;
+            source.editing = true;
+            source.status = "<< … >>    '" + target + "(x)=…'";
+            return;
+        }
+        if (c == 'r' && !screen.confirm(QObject::tr("Rename %1? References stay unchanged. [y/N]").arg(item.key))) return;
+    }
+    const auto result = commands.editDefinition(session, {remove ? Edit::Remove : c == 'c' ? Edit::Duplicate : Edit::Rename,
+                                                           item.key, item.payload, target, {}});
+    if (!result.error.isEmpty()) { p.preview = result.error; return; }
+    refresh();
+    selectProgram(target);
+    if (!result.persisted) p.status = QObject::tr("Save pending");
+}
+
 void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
     auto &source = *view.source;
     auto &buffer = source.buffer;
     const auto key = event.key;
     if (key == Key::Escape || key == Key::Quit || key == Key::Cancel) {
         if (source.dirty() && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return;
+        if (source.original.isEmpty()) selectProgram({});
         view.source.reset();
+        return;
+    }
+    if (source.editing && key == Key::Actions) {
+        const auto result = commands.editDefinition(source.session, source.change());
+        if (!result.error.isEmpty()) { source.status = result.error; return; }
+        source.original = engine.program(source.name);
+        source.baseline = buffer.text;
+        source.status = !result.persisted ? QObject::tr("Save pending") :
+                        fresh ? QObject::tr("(fresh)") : QObject::tr("Saved");
+        refresh();
+        selectProgram(source.name);
         return;
     }
     if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown) {

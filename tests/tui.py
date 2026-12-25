@@ -315,6 +315,24 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"X 1")
         t.expect(b"8")
         t.send(b"\x04")
+    # Phase 6D
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033p\tn")
+        t.expect(b"New name")
+        t.send(b"cube\r<< 3 ^ >>\x0f")
+        t.expect(b"(fresh)")
+        t.send(b"\033")
+        t.expect(b"Programs")
+        t.send(b"\tc")
+        t.expect(b"New name")
+        t.send(b"backup\r")
+        t.expect(b"backup")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"3 backup\r")
+        t.expect(b"27")
+        t.send(b"\x04")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

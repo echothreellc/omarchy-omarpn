@@ -488,5 +488,15 @@
   "Command history missing": "Befehlsverlauf fehlt",
   "Run saved": "Gespeichertes ausführen",
   "Edit": "Bearbeiten",
-  "Indent": "Einrücken"
+  "Indent": "Einrücken",
+  "Definition changed": "Definition geändert",
+  "Name already in use": "Name bereits vergeben",
+  "Function name must be %1": "Funktionsname muss %1 sein",
+  "New": "Neu",
+  "New name": "Neuer Name",
+  "Rename": "Umbenennen",
+  "Rename %1? References stay unchanged. [y/N]": "%1 umbenennen? Verweise bleiben unverändert. [y/N]",
+  "Save": "Speichern",
+  "Saved": "Gespeichert",
+  "Save pending": "Speichern ausstehend"
 }

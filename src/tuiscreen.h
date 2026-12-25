@@ -34,7 +34,8 @@ struct Inspector {
 };
 
 struct SourceView {
-    QString name, original;
+    QString name, original, session, status;
+    Backend::DefinitionEdit change() const;
     Draft buffer;
     std::wstring baseline;
     bool editing = false;

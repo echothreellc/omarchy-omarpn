@@ -488,5 +488,15 @@
   "Command history missing": "Kommandohistorik mangler",
   "Run saved": "Kør gemt",
   "Edit": "Rediger",
-  "Indent": "Indryk"
+  "Indent": "Indryk",
+  "Definition changed": "Definition ændret",
+  "Name already in use": "Navnet er i brug",
+  "Function name must be %1": "Funktionsnavnet skal være %1",
+  "New": "Ny",
+  "New name": "Nyt navn",
+  "Rename": "Omdøb",
+  "Rename %1? References stay unchanged. [y/N]": "Omdøb %1? Referencer ændres ikke. [y/N]",
+  "Save": "Gem",
+  "Saved": "Gemt",
+  "Save pending": "Afventer gemning"
 }

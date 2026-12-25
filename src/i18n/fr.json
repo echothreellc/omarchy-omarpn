@@ -488,5 +488,15 @@
   "Command history missing": "Historique des commandes manquant",
   "Run saved": "Exécuter la version enregistrée",
   "Edit": "Modifier",
-  "Indent": "Indenter"
+  "Indent": "Indenter",
+  "Definition changed": "Définition modifiée",
+  "Name already in use": "Nom déjà utilisé",
+  "Function name must be %1": "Le nom de la fonction doit être %1",
+  "New": "Nouveau",
+  "New name": "Nouveau nom",
+  "Rename": "Renommer",
+  "Rename %1? References stay unchanged. [y/N]": "Renommer %1 ? Les références restent inchangées. [y/N]",
+  "Save": "Enregistrer",
+  "Saved": "Enregistré",
+  "Save pending": "Enregistrement en attente"
 }
