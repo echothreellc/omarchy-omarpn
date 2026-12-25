@@ -137,6 +137,12 @@ and undo history unchanged. Type `undo` to reverse a step or `quit` to exit.
 
 Interactive output follows your terminal palette. Cyan marks the prompt,
 stack levels and labels. Bold green highlights x and red marks errors.
+As you type, the CLI highlights commands and program delimiters in cyan,
+numbers in green, names and quoted expressions in yellow, and units in
+magenta. Red flags malformed numbers, unknown units and unexpected symbols.
+A name can be a new variable, so its color does not imply it exists.
+Highlighting leaves the input and history unchanged.
+
 Run `omarpn-cli --no-color` or set `NO_COLOR=1` to disable colors.
 One-shot commands, pipes, JSON, keypad mode and dumb terminals stay plain.
 
@@ -292,6 +298,7 @@ defaults, with an example named session commented out:
 ```ini
 # Display
 color = auto
+highlight = on
 stack_depth = 100
 precision = 10
 
@@ -312,6 +319,8 @@ warning with the file and line number. Other settings still apply.
 
 - `color` accepts `auto`, `never` or `always`. The last enables colors even
   when `TERM` is unset. `--no-color`, `NO_COLOR` and `TERM=dumb` disable colors.
+- `highlight` accepts `on` or `off`. Use `highlight = off` to keep colored
+  prompts, results and errors while typing in plain text.
 - `stack_depth` (1–100) limits the automatic display to the top levels.
   Type `stack` to see every level. `precision` (1–20) controls displayed
   significant digits. `--full` shows stored precision.

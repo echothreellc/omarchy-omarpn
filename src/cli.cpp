@@ -1,6 +1,7 @@
 #include "backend.h"
 #include "clihelp.h"
 #include "clisessions.h"
+#include "clieditor.h"
 #include "decimal.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -10,9 +11,6 @@
 #include <QRegularExpression>
 #include <QTextStream>
 
-#include <cstdlib>
-#include <cstring>
-#include <editline/readline.h>
 #include <unistd.h>
 
 namespace {
@@ -28,6 +26,7 @@ struct Config {
     QString session;
     QString color = "auto";
     QString prompt;
+    bool highlight = true;
     int stackDepth = 100;
     int precision = 10;
     int historySize = 100;
@@ -50,6 +49,7 @@ struct Config {
             if (!bases.contains(value)) return false;
             defaults.base = bases.value(value);
         } else if (key == "color" && (value == "auto" || value == "never" || value == "always")) color = value;
+        else if (key == "highlight" && (value == "on" || value == "off")) highlight = value == "on";
         else if (key == "prompt") {
             static const QRegularExpression format(
                 R"(\A(?:[^{}\p{Cc}\p{Zl}\p{Zp}]|\{(?:session|angle|base|depth|word_size)\})+\z)");
@@ -91,40 +91,28 @@ static void printJson(QTextStream &output, const QVariantMap &display) {
 namespace {
 // libedit's callbacks have no user-data argument. Refresh names before each prompt.
 QStringList variableNames, programNames;
-QStringList matches;
 bool continuing = false;
 bool freshSession = false;
 
-char *nextMatch(const char *, int index) {
-    // libedit takes ownership of each returned C string.
-    return index < matches.size() ? strdup(matches[index].toUtf8().constData()) : nullptr;
-}
-
-char **complete(const char *text, int start, int) {
-    rl_attempted_completion_over = 1;
-    const QString prefix = QString::fromUtf8(text);
-    matches.clear();
+QStringList complete(const QString &before, const QString &prefix) {
+    QStringList matches;
     auto offer = [&](const QString &candidate) {
         if (candidate.startsWith(prefix)) matches.append(candidate);
     };
-    const auto before = QString::fromUtf8(rl_line_buffer, start).simplified();
-    if (continuing && start == 0 && prefix.startsWith(':')) {
+    if (continuing && before.isEmpty() && prefix.startsWith(':')) {
         for (const auto &word : {":show", ":back", ":cancel"}) offer(word);
-        return rl_completion_matches(text, nextMatch);
+        return matches;
     }
     if (before.section(' ', 0, 0) == ":session") {
         for (const auto &word : CliSessions::completions(before, freshSession)) offer(word);
-        return rl_completion_matches(text, nextMatch);
+        return matches;
     }
     if (before == ":full") {
         for (const auto &target : {"regs", "results", "stack", "vars"}) offer(target);
-        return rl_completion_matches(text, nextMatch);
+        return matches;
     }
     const auto separator = prefix.indexOf('_');
-    // libedit can leave the opening quote outside the replacement span.
-    if (start > 0 && rl_line_buffer[start - 1] == '\'') {
-        for (const auto &name : variableNames) offer(name + "'");
-    } else if (separator > 0 && !prefix.front().isLetter() && !prefix.startsWith("'")) {
+    if (separator > 0 && !prefix.front().isLetter() && !prefix.startsWith("'")) {
         const auto number = prefix.left(separator + 1);
         for (const auto &symbol : Decimal::unitSymbols()) offer(number + symbol);
     } else if (prefix.startsWith("'")) {
@@ -134,12 +122,12 @@ char **complete(const char *text, int start, int) {
         for (const auto &command : commands) offer(command);
         const bool topic = before == "help";
         for (const auto &name : topic ? programNames : variableNames) offer(name);
-        if ((start == 0 && !continuing) || topic) {
+        if ((before.isEmpty() && !continuing) || topic) {
             for (const auto &command : {"help", "history", "results", "quit", ":run", ":full", ":session"}) offer(command);
         }
     }
     matches.sort();
-    return rl_completion_matches(text, nextMatch);
+    return matches;
 }
 }
 
@@ -186,7 +174,7 @@ struct Palette {
 
     QByteArray styledPrompt(const QByteArray &text) const {
         // libedit must exclude the escape sequences from its cursor offsets.
-        return enabled ? "\001\033[1;36m\002" + text + "\001\033[0m\002 " : text + " ";
+        return enabled ? "\001\033[1;36m\001" + text + "\001\033[0m\001 " : text + " ";
     }
 
 private:
@@ -219,10 +207,7 @@ static bool readCommand(QString &line, const QByteArray &prompt, const QByteArra
     QStringList draft;
     while (true) {
         continuing = !draft.isEmpty();
-        char *entry = readline((continuing ? more : prompt).constData());
-        if (!entry) return false;
-        line = QString::fromUtf8(entry).trimmed();
-        std::free(entry);
+        if (!CliEditor::read(continuing ? more : prompt, line)) return false;
         if (continuing) {
             if (line.isEmpty()) continue;
             if (line == ":cancel") {
@@ -520,12 +505,7 @@ int main(int argc, char **argv) {
             startup(engine);
             sessions.persist();
             print(report, full);
-            using_history();
-            rl_parse_and_bind("bind ^R em-inc-search-prev");
-            static char breaks[] = " \t\n";
-            rl_completer_word_break_characters = breaks;
-            rl_attempted_completion_function = complete;
-            rl_completion_query_items = 200;
+            CliEditor::setup(complete, colors.enabled && config.highlight);
             sessions.reloadEditor();
         }
         QString line;

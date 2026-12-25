@@ -19,8 +19,9 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 - `src/program.cpp` tokenizes RPN input and executes programs. `src/algebra.cpp`
   parses quoted expressions and function definitions. Both use the shared
   backend for arithmetic, rollback, and execution limits.
-- `src/cli.cpp` owns shell commands, reports, libedit, command history and
-  terminal output. Keep libedit and terminal handling out of the shared engine.
+- `src/cli.cpp` owns shell commands, reports, completion candidates and terminal output.
+- `src/clieditor.cpp` owns libedit integration and live syntax highlighting. Keep
+  ANSI sequences out of input buffers, history and the shared engine.
 - `src/clisessions.cpp` manages interactive sessions, command history and locks.
   Keep session files isolated from batch modes and `--fresh`.
 - `src/keypad.cpp` owns shift modes, key interpretation, and display snapshots.

@@ -73,6 +73,7 @@ Start multivariable statistics once array storage and row and column access are 
 - [x] Inspect the stack, registers and calculator modes with `stack`, `regs` and `status`.
 - [x] Complete commands, constants, variables, programs, functions and units with **Tab**.
 - [x] Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
+- [x] Highlight numbers, commands, names, units and syntax errors while typing. Allow `highlight = off` independently of output colors.
 - [x] Provide context-sensitive `help` with command examples and saved definitions.
 - [x] Inspect stored precision once with `:full` for stack levels, registers, variables or results.
 - [x] [Edit multiline commands](README.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
@@ -94,7 +95,6 @@ Start multivariable statistics once array storage and row and column access are 
 
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
-- [ ] **Syntax highlighting.** Distinguish numbers, commands, names, units and errors while typing.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
 - [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
 - [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.

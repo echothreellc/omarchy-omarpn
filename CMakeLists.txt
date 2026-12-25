@@ -21,7 +21,7 @@ target_include_directories(omarpn_core PUBLIC src)
 target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE PkgConfig::MPFR PkgConfig::GMPXX)
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
 
-add_executable(omarpn-cli src/cli.cpp src/clisessions.cpp)
+add_executable(omarpn-cli src/cli.cpp src/clieditor.cpp src/clisessions.cpp)
 target_link_libraries(omarpn-cli PRIVATE omarpn_core PkgConfig::LIBEDIT)
 enable_testing()
 add_test(NAME cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.sh $<TARGET_FILE:omarpn-cli>)

@@ -258,6 +258,22 @@ EOF
     session=$(printf '5 twice\nresults <<\nquit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/multi" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session multiline' /dev/null)
     [[ $session == *'X 1  10'*'No matching results'* ]]
+    # Verify live painting before submitting, then edit and check the raw history.
+    coproc PAINT { NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/paint" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null; }
+    read -r -d '>' -t 4 -u "${PAINT[0]}" prompt
+    printf '12_s' >&"${PAINT[1]}"
+    read -r -d s -t 4 -u "${PAINT[0]}" typed
+    read -r -d s -t 4 -u "${PAINT[0]}" painted
+    [[ $painted == *$'\033[32m12\033[0m\033[35m_' ]]
+    printf '\033[D\033[D3\nradius sto\n2_badunit\n<<\n2 *\n>> twice sto\nquit\n' >&"${PAINT[1]}"
+    session=$(cat <&"${PAINT[0]}")
+    [[ $session == *$'\033[1;32m123_s\033[0m'*$'\033[33mradius\033[0m'*$'\033[36msto\033[0m'* ]]
+    [[ $session == *$'\033[31m_badunit\033[0m'*$'\033[36m*\033[0m'* ]]
+    [[ $(cat "$XDG_STATE_HOME/paint/omarpn-cli/history") == $'123_s\nradius sto\n2_badunit\n<< 2 * >> twice sto' ]]
+    printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
+    session=$(printf '49 sqrt\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
+    : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     # The editor must account for invisible prompt bytes during completion and search.
     coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }
     read -r -d '>' -t 4 -u "${COLOR[0]}" prompt

@@ -1,12 +1,11 @@
 #include "clisessions.h"
+#include "clieditor.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
-#include <editline/readline.h>
-#include <cstdlib>
 #include <algorithm>
 
 QByteArray History::lookup(const QByteArray &query) const {
@@ -180,7 +179,7 @@ bool CliSessions::persist() {
 void CliSessions::remember(const QByteArray &command) {
     if (!commands.lines.isEmpty() && commands.lines.last() == command) return;
     commands.append(command);
-    add_history(command.constData());
+    CliEditor::remember(command);
     if (lock) {
         pending.append(command);
         if (pending.size() > commands.limit) pending.removeFirst();
@@ -188,9 +187,7 @@ void CliSessions::remember(const QByteArray &command) {
 }
 
 void CliSessions::reloadEditor() const {
-    clear_history();
-    stifle_history(commands.limit);
-    for (const auto &line : commands.lines) add_history(line.constData());
+    CliEditor::resetHistory(commands.limit, commands.lines);
 }
 
 bool CliSessions::create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines) {
@@ -248,10 +245,8 @@ void CliSessions::remove(const QString &name) {
     warnDefault(name);
     out << QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name) << ' ' << Qt::flush;
     QString answer;
-    if (char *line = readline("")) {
-        answer = QString::fromUtf8(line).trimmed().toLower();
-        std::free(line);
-    }
+    if (!CliEditor::read({}, answer)) return;
+    answer = answer.toLower();
     if (answer != "y" && answer != "yes") return;
     for (const auto &file : files) {
         if (!dir.remove(file)) {
