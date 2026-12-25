@@ -1336,21 +1336,24 @@ QString Backend::factorMatrix(const QString &key, int depth, int &remaining) {
     const auto &a = s.constLast();
     if (!a.isMatrix()) return tr("Invalid array");
     const int m = a.rowCount(), n = a.columns;
-    const bool valuesOnly = key == "svl";
-    if ((key == "lu" && m != n) || (!valuesOnly && qMax(m, n) * qMax(m, n) > arrayLimit))
+    const bool eigen = key == "egv" || key == "egvl";
+    const bool square = eigen || key == "schur" || key == "lu";
+    const bool valuesOnly = key == "svl" || key == "egvl";
+    if ((square && m != n) || (!valuesOnly && qMax(m, n) * qMax(m, n) > arrayLimit))
         return tr("Invalid array dimensions");
-    if (!valuesOnly && s.size() > 98) return tr("Stack full");
+    const int outputs = valuesOnly ? 1 : eigen || key == "schur" ? 2 : 3;
+    if (s.size() - 1 + outputs > 100) return tr("Stack full");
     const int work = qMin(m, n) * (m * n + (valuesOnly ? 0 : m * m + n * n));
     if (depth && (remaining -= work) < 0)
         return tr("Program limit exceeded");
     QStringList cells;
     for (const auto &cell : a.items) cells.append(cell.operand());
     const auto factors = Decimal::factor(key, cells, n);
-    if (factors.isEmpty()) return tr("Singular matrix");
+    if (factors.isEmpty()) return eigen ? tr("Complex eigenvalues") : tr("Singular matrix");
     const int widths[] = {key == "qr" || key == "svd" ? m : n, n, key == "qr" ? n : m};
     state.takeArgs(1);
     for (int i = 0; i < factors.size(); ++i) {
-        const bool vector = valuesOnly || (key == "svd" && i == 2);
+        const bool vector = (valuesOnly || eigen || key == "svd") && i == outputs - 1;
         auto matrix = Value::array(!vector);
         matrix.columns = vector ? qMin(m, n) : widths[i];
         for (const auto &value : factors[i]) {
@@ -1858,7 +1861,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value::string(literal));
         return {};
     }
-    if (key == "lu" || key == "lq" || key == "qr" || key == "svl" || key == "svd")
+    if (key == "lu" || key == "lq" || key == "qr" || key == "svl" || key == "svd" ||
+        key == "schur" || key == "egv" || key == "egvl")
         return factorMatrix(key, depth, remaining);
     if (key == "rank" || key == "cond" || key == "rref" ||
         key == "det" || key == "trace" || key == "lsq" ||

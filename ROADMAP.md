@@ -43,7 +43,7 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 - [x] [7A. Rank, conditioning and row reduction](docs/proposals/VECTORS_AND_MATRICES.md#7a-rank-conditioning-and-row-reduction) — `RANK`, `COND`, `RREF`.
 - [x] [7B. LU, LQ and QR decompositions](docs/proposals/VECTORS_AND_MATRICES.md#7b-lu-lq-and-qr-decompositions) — `LU`, `LQ`, `QR`.
 - [x] [7C. Singular values and SVD](docs/proposals/VECTORS_AND_MATRICES.md#7c-singular-values-and-svd) — `SVL`, `SVD`.
-- [ ] [7D. Schur decomposition and real eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#7d-schur-decomposition-and-real-eigenpairs) — `SCHUR`, `EGV`, `EGVL`.
+- [x] [7D. Schur decomposition and real eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#7d-schur-decomposition-and-real-eigenpairs) — `SCHUR`, `EGV`, `EGVL`.
 - [ ] Extend vectors and matrices to complex values, including complex inner products, conjugate transpose and complex eigenpairs.
 
 ## Statistics

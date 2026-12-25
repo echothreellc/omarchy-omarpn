@@ -106,8 +106,56 @@ check([[1,3,7],[2,-1,6]])
 # Dependent last row used to leave a spurious normalized null column.
 check([[-9,9,7,-1,-3,-9,0],[-2,-4,-7,7,4,-1,1],[-6,0,-5,9,-1,5,-8],
            [-1,-9,-6,3,-5,-3,-6],[2,-5,-9,-2,-9,1,-2],[-3,0,1,-8,7,0,8],[-18,18,14,-2,-6,-18,0]])
+# HP 48G User's Guide 14-21–22. Check the Schur identity and each right
+# eigenvector without requiring a particular basis or eigenvalue order.
+def eigen(a, expected):
+    n = len(a)
+    literal = '[' + ''.join('['+' '.join(map(str,row))+']' for row in a) + ']'
+    def factors(op):
+        data = json.loads(subprocess.check_output([sys.argv[1], '--json', literal+' '+op]))
+        return data['typed']['rows']
+    def matrix(row):
+        return [list(map(D,r)) for r in row['values']]
+    result = factors('schur')
+    q,t = matrix(result['0']),matrix(result['1'])
+    close(product(q,transpose(q)), [[int(i==j) for i in range(n)] for j in range(n)])
+    close(product(product(q,t),transpose(q)),a)
+    assert all(t[i][j]==0 for i in range(n) for j in range(i-1))
+    blocks = [i for i in range(1,n) if t[i][i-1]]
+    if expected is None:
+        assert len(blocks)==1
+        i = blocks[0]
+        assert (t[i][i]-t[i-1][i-1])**2 + 4*t[i][i-1]*t[i-1][i] < 0
+        return
+    assert not blocks
+    result = factors('egv')
+    assert result['1'] == factors('egvl')['0']
+    v = matrix(result['0'])
+    values = list(map(D,result['1']['values']))
+    close([sorted(values)],[expected])
+    close([values],[[t[i][i] for i in range(n)]])
+    close(product(a,v),[[row[i]*values[i] for i in range(n)] for row in v])
+    for col in transpose(v):
+        assert max(map(abs,col)) == 1 and 1 in col
+    return v,values
+root = D(33).sqrt()
+eigen([[1,2],[3,4]],[(5-root)/2,(5+root)/2])
+eigen([[1,8],[1,4]],[(5-D(41).sqrt())/2,(5+D(41).sqrt())/2])
+eigen([[2,1,1],[1,2,1],[1,1,2]],[1,1,4])
+eigen([[0,1,0],[0,0,1],[6,-11,6]],[1,2,3])
+eigen([[0,1,0],[0,0,1],[1,-3,3]],[1,1,1])
+eigen([[1,2,3],[2,4,6],[3,6,9]],[0,0,14])
+# A repeated root with a two-dimensional eigenspace. Residuals alone
+# would accept two copies of the same vector.
+v,values = eigen([[2,-1,0,-1,0,0],[0,4,0,0,0,0],[-2,6,3,2,2,6],
+                  [0,-3,0,1,0,0],[0,2,0,0,5,8],[0,0,0,0,0,1]],[1,1,2,3,4,5])
+a,b = [col for col,value in zip(transpose(v),values) if value == 1]
+assert any(abs(x*y2-y*x2) > D('1e-40') for x,y in zip(a,b) for x2,y2 in zip(a,b))
+eigen([[0,1,0],[0,0,1],[1,0,0]],None)
+eigen([[1,2,3,4],[2,1,4,3],[3,4,1,2],[4,3,2,1]],[-4,-2,0,10])
 PY
-for op in svl svd lu lq qr rank cond rref det trace lsq trn idn con rdm ranm; do
+[[ $("$cli" "[[2 3][0 6]] mat sto 'egvl(mat)' eval") == '[2 6]' ]]
+for op in schur egv egvl svl svd lu lq qr rank cond rref det trace lsq trn idn con rdm ranm; do
     "$cli" help "$op" >/dev/null
     for name in "$op" "'$op'"; do
         if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
@@ -380,6 +428,10 @@ echo '<< [[1 0][0 2]] dup svl drop svd >>' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'DUP SVL DROP SVD'* ]]
 [[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[2 1]' ]]
+echo '<< [[2 3][0 6]] schur egv drop drop egvl >>' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == *'SCHUR EGV DROP DROP EGVL'* ]]
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[1 1]' ]]
 for literal in '[1/3]' '[[1][2 3]]'; do
     echo "<< $literal >>" > "$native"
     if "$cli" --export-hp48 "$native" 2>/dev/null; then exit 1; fi
@@ -974,6 +1026,10 @@ EOF
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/singular" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $session == *$'\033[36msvl\033[0m'*'{ 2 }'*$'\033[36msvd\033[0m'*'{ 1 }'* ]]
     [[ $(cat "$XDG_STATE_HOME/singular/omarpn-cli/history") == $'2 idn svl size\n[[3 4]] svd size' ]]
+    session=$(printf '2 idn sch\tsize\n2 idn eg\t size\n2 idn egvl\tsize\nquit\n' |
+        NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/eigen" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *$'\033[36mschur\033[0m'*'{ 2 2 }'*$'\033[36megv\033[0m'*'{ 2 }'*$'\033[36megvl\033[0m'*'{ 2 }'* ]]
+    [[ $(cat "$XDG_STATE_HOME/eigen/omarpn-cli/history") == $'2 idn schur size\n2 idn egv size\n2 idn egvl size' ]]
     # Exercise the live editor, including the last repaint before Return.
     session=$(printf '%s\n' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
         '[[1][2 3]]' '[1 dup]' '[1_m]' '(2,-3e4)' '(1,)' 'π/2' '1/0' '1/2_m' \
@@ -989,9 +1045,10 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
-    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
+    [[ $session == *'schur egv drop egvl'*'[1 1]'* && $session != *$'\033[36megv'* ]]
     : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     # The editor must account for invisible prompt bytes during completion and search.
     coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }

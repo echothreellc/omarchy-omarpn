@@ -1242,6 +1242,218 @@ QList<Factor> singularFactors(const Matrix &a, bool full) {
     return wide ? QList<Factor>{rows, left, spectrum} : QList<Factor>{left, rows, spectrum};
 }
 
+// Real Schur decomposition by orthogonal similarities. Use extra guard
+// digits for the shifts and for multiple roots. Set precision on the
+// operands, never on GMP's process-wide default.
+class RealSchur {
+    using F = mpf_class;
+    using Vector = std::vector<F>;
+    using Square = std::vector<Vector>;
+    const int n;
+    const F zero{0, 2048};
+    const F tolerance = F(1, 2048) >> 1664;
+    Square h, q, magnitude;
+
+    // G maps (x,y) to (r,0). Apply H <- G H Gᵀ and Q <- Q Gᵀ.
+    void rotate(int i, int j, F x, F y) {
+        if (y == 0) return;
+        const F r = sqrt(x*x + y*y);
+        const F c = x/r, s = y/r;
+        auto apply = [&](F &a, F &b) {
+            const F first = c*a + s*b;
+            b = c*b - s*a;
+            a = first;
+        };
+        for (int k = 0; k < n; ++k) apply(h[i][k], h[j][k]);
+        for (int k = 0; k < n; ++k) {
+            apply(h[k][i], h[k][j]);
+            apply(q[k][i], q[k][j]);
+        }
+    }
+
+    // Implicit Francis double shift. Only the first column of the
+    // quadratic polynomial in H is needed to introduce the bulge.
+    void sweep(int lo, int hi, int step) {
+        const F &a = h[lo][lo], &b = h[lo+1][lo];
+        F p = h[hi-1][hi-1], r = h[hi][hi];
+        F product = h[hi-1][hi]*h[hi][hi-1];
+        // Break cycles such as the cyclic permutation matrix.
+        if (step % 16 == 0) {
+            p = r + abs(h[hi][hi-1]);
+            r = p;
+            product = 0;
+        }
+        F x = (a-p)*(a-r) - product + h[lo][lo+1]*b;
+        F y = b*((a-p) + (h[lo+1][lo+1]-r));
+        F z = b*h[lo+2][lo+1];
+        for (int i = lo; i < hi; ++i) {
+            if (i > lo) {
+                x = h[i][i-1];
+                y = h[i+1][i-1];
+                if (i+2 <= hi) z = h[i+2][i-1];
+            }
+            if (i+2 <= hi) {
+                rotate(i+1, i+2, y, z);
+                if (z != 0) y = sqrt(y*y + z*z);
+            }
+            rotate(i, i+1, x, y);
+            if (i > lo) {
+                h[i+1][i-1] = 0;
+                if (i+2 <= hi) h[i+2][i-1] = 0;
+            }
+        }
+    }
+
+    // Split a real pair using its better-scaled eigenvector. A conjugate
+    // pair remains an unreduced real 2 by 2 block.
+    bool splitPair(int i, bool iterated) {
+        const int j = i+1;
+        const F d = (h[i][i]-h[j][j])/2;
+        const F &b = h[i][j], &c = h[j][i];
+        F disc = d*d + b*c;
+        const F scale = abs(b) + abs(c) + abs(d);
+        if (abs(disc) <= tolerance*d*d ||
+            (iterated && abs(disc) <= (scale*scale >> 448))) disc = 0;
+        if (disc < 0) return false;
+        F root = sqrt(disc);
+        if (d < 0) root = -root;
+        F x = d + root, y = c;
+        if (abs(b) > abs(x) && abs(b) > abs(y)) {
+            x = b;
+            y = root - d;
+        }
+        rotate(i, j, x, y);
+        h[j][i] = 0;
+        if (disc == 0) {
+            const F mean = (h[i][i]+h[j][j])/2;
+            h[i][i] = h[j][j] = mean;
+        }
+        return true;
+    }
+
+    // Bound roundoff in each entry of Qᵀ A Q by (|Q|ᵀ |A| |Q|)ᵢⱼ.
+    // This leaves an isolated small eigenvalue on its own scale.
+    void clean() {
+        Square bound(n, Vector(n, zero));
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                for (int k = 0; k < n; ++k)
+                    bound[i][j] += magnitude[i][k]*abs(q[k][j]);
+        for (int i = 0; i < n; ++i)
+            for (int j = i; j < n; ++j) {
+                F scale = zero;
+                for (int k = 0; k < n; ++k) scale += abs(q[k][i])*bound[k][j];
+                if (abs(h[i][j]) <= tolerance*scale) h[i][j] = 0;
+            }
+    }
+
+    // Solve (H - λI)x = 0 by back substitution. A conflicting row at
+    // a repeated root restarts at the earlier eigenvector (Jordan block).
+    Vector eigenvector(int k, const Vector &coupling) const {
+        Vector x(n, zero), v(n, zero);
+        x[k] = 1;
+        const F &lambda = h[k][k];
+        for (int i = k-1; i >= 0; --i) {
+            F sum = zero, scale = zero;
+            for (int j = i+1; j <= k; ++j) {
+                const F term = h[i][j]*x[j];
+                sum += term;
+                scale += coupling[j]*abs(x[j]);
+            }
+            const F gap = lambda - h[i][i];
+            if (abs(gap) > tolerance*abs(lambda)) x[i] = sum/gap;
+            else if (abs(sum) > tolerance*scale) {
+                std::fill(x.begin(), x.end(), zero);
+                x[i] = 1;
+            }
+        }
+        int pivot = 0;
+        for (int i = 0; i < n; ++i) {
+            for (int j = 0; j <= k; ++j) v[i] += q[i][j]*x[j];
+            if (abs(v[i]) > abs(v[pivot])) pivot = i;
+        }
+        const F divisor = v[pivot];
+        for (auto &value : v) value /= divisor;
+        return v;
+    }
+
+    static void append(Factor &out, const F &f) {
+        Number value;
+        mpfr_set_f(value.v, f.get_mpf_t(), nearest);
+        const auto result = value.format();
+        out.append({result.value, {}, result.error});
+    }
+
+public:
+    explicit RealSchur(const Matrix &a) : n(a.size()), h(n, Vector(n, zero)), q(h), magnitude(h) {
+        for (int i = 0; i < n; ++i) {
+            q[i][i] = 1;
+            for (int j = 0; j < n; ++j) {
+                h[i][j] = a[i][j];
+                magnitude[i][j] = abs(h[i][j]);
+            }
+        }
+        // Upper Hessenberg reduction.
+        for (int j = 0; j < n-2; ++j)
+            for (int i = n-1; i > j+1; --i) {
+                rotate(i-1, i, h[i-1][j], h[i][j]);
+                h[i][j] = 0;
+            }
+    }
+
+    QList<Factor> factors(const QString &key) {
+        const bool schur = key == "schur";
+        int hi = n-1, steps = 0, shiftedFrom = n;
+        while (hi > 0) {
+            int lo = hi;
+            while (lo > 0) {
+                const F scale = abs(h[lo][lo]) + abs(h[lo-1][lo-1]);
+                const F sub = abs(h[lo][lo-1]);
+                // Multiple roots converge slowly. Relax the split test only
+                // after 64 sweeps, still well beyond stored precision.
+                const F limit = scale >> (steps > 64 ? 480 : 1664);
+                if (sub == 0 || (steps && sub <= limit && sub*abs(h[lo-1][lo]) <= limit*scale)) {
+                    h[lo][lo-1] = 0;
+                    break;
+                }
+                --lo;
+            }
+            if (hi-lo >= 2) {
+                if (++steps > 512) return {{Decimal::Fraction{{}, {}, Error::Undefined}}};
+                shiftedFrom = lo;
+                sweep(lo, hi, steps);
+            } else {
+                if (lo != hi && !splitPair(lo, lo >= shiftedFrom) && !schur) return {};
+                hi = lo-1;
+                steps = 0;
+            }
+        }
+        clean();
+        Factor first, second;
+        if (schur) {
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < n; ++j) {
+                    append(first, q[i][j]);
+                    append(second, h[i][j]);
+                }
+            return {first, second};
+        }
+        for (int i = 0; i < n; ++i) append(second, h[i][i]);
+        if (key == "egvl") return {second};
+        // At repeated roots a single off-diagonal element may consist
+        // entirely of roundoff. Compare with the other couplings in its
+        // column before declaring the eigenvector equation inconsistent.
+        Vector coupling(n, zero);
+        for (int j = 1; j < n; ++j)
+            for (int i = 0; i < j; ++i) coupling[j] += abs(h[i][j]);
+        Square columns;
+        for (int i = 0; i < n; ++i) columns.push_back(eigenvector(i, coupling));
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j) append(first, columns[j][i]);
+        return {first, second};
+    }
+};
+
 // Pack Crout factors into A. The diagonal belongs to L, so U has unit
 // diagonal. Swap the entire row, including previously computed L entries.
 bool crout(Matrix &a, std::vector<int> &order) {
@@ -1343,6 +1555,7 @@ QList<QList<Decimal::Fraction>> Decimal::factor(const QString &key, const QStrin
         exact |= cells[i].contains('/');
         a[i / n][i % n] = coefficient(cells[i]);
     }
+    if (key == "schur" || key == "egv" || key == "egvl") return RealSchur(a).factors(key);
     if (key == "svl" || key == "svd") return singularFactors(a, key == "svd");
     Factor first, second, permutation;
     if (key == "lu") {

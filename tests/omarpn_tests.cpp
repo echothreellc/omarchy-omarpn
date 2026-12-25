@@ -1093,6 +1093,16 @@ private slots:
         check("[[1 2][3 4]]", "svl",
               {"[5.464985704219042650451188493284182533042584640492784181017488775 "
                "0.3659661906262578204229643842614005434788136943931877734325179702]"});
+        // HP 48G User’s Guide 14-21–22, GX revision R. Right eigenvectors
+        // are columns, scaled so a largest component equals one.
+        check("[[2 3][0 6]]", "egv", {"[[1 0.75][0 1]]", "[2 6]"});
+        check("[[1 1][0 1]]", "egv", {"[[1 1][0 0]]", "[1 1]"});
+        check("[[0 1][-1 2]]", "egv", {"[[1 1][1 1]]", "[1 1]"});
+        check("[[1 0][0 1e-600]]", "egvl", {"[1 1e-600]"});
+        check("[[1/2]]", "egvl", {"[0.5]"});
+        check("[[0 -1][1 0]]", "schur", {identity, "[[0 -1][1 0]]"});
+        check("[[0 1 0][0 0 1][6 -11 6]]", "egvl", {"[1 2 3]"});
+        check("[[0 1 0][0 0 1][1 -3 3]]", "egvl", {"[1 1 1]"});
         // One input becomes three outputs. A failure preserves all 99 levels.
         Backend full;
         for (int i = 0; i < 99; ++i) full.press("paste", "[[1]]");
@@ -1106,6 +1116,15 @@ private slots:
         full.press("drop");
         full.press("qr");
         QCOMPARE(full.rows().size(), 100);
+        const auto hundred = full.saveWithHistory();
+        for (auto op : {"egv", "schur"}) {
+            full.press(op);
+            QCOMPARE(full.error(), "Stack full");
+            QCOMPARE(full.saveWithHistory(), hundred);
+        }
+        full.press("egvl");
+        QCOMPARE(full.rows().last(), "[1]");
+        full.press("undo");
         full.press("svl");
         QCOMPARE(full.rows().last(), "[1]");
     }
@@ -1133,7 +1152,14 @@ private slots:
         fail({"<< {33 1} 1 con lq >>"}, "eval", "Invalid array dimensions");
         fail({"<< {1 33} 1 con svd >>"}, "eval", "Invalid array dimensions");
         fail({"[[9e10000 9e10000]]"}, "svd", "Numeric overflow");
-        for (auto op : {"rank", "cond", "rref", "lu", "lq", "qr", "svl", "svd"}) {
+        for (auto op : {"egv", "egvl"}) {
+            fail({"[[0 -1][1 0]]"}, op, "Complex eigenvalues");
+            fail({"[[1 1e-600][-1e-600 1]]"}, op, "Complex eigenvalues");
+            fail({"[[9e10000 9e10000][9e10000 9e10000]]"}, op, "Numeric overflow");
+        }
+        for (auto op : {"schur", "egv", "egvl"})
+            fail({"[[1 2]]"}, op, "Invalid array dimensions");
+        for (auto op : {"rank", "cond", "rref", "lu", "lq", "qr", "svl", "svd", "schur", "egv", "egvl"}) {
             fail({"[1 2]"}, op, "Invalid array");
             fail({"3"}, op, "Invalid array");
             fail({QString("<< 32 idn %1 >>").arg(op)}, "eval", "Program limit exceeded");
@@ -5321,6 +5347,15 @@ private slots:
             QTRY_VERIFY(!menu->property("visible").toBool());
             const QString expected = QString(op) == "rank" ? "2" : QString(op) == "cond" ? "21" : "[[1 0][0 1]]";
             QCOMPARE(b.rows(true), QStringList{expected});
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F9);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
+        for (auto op : {"schur", "egv", "egvl"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.rows().size(), QString(op) == "egvl" ? 1 : 2);
+            QCOMPARE(b.rows(true).last().startsWith("[["), QString(op) == "schur");
             QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
             QTest::keyClick(window, Qt::Key_F9);
             QTRY_VERIFY(menu->property("opened").toBool());

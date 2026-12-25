@@ -1290,6 +1290,7 @@ ApplicationWindow {
                 Repeater {
                     model: ["size", "trn", "idn", "det", "trace", "inv", "dot", "cross", "lsq",
                             "rank", "cond", "rref", "lu", "lq", "qr", "svl", "svd",
+                            "schur", "egv", "egvl",
                             "row+", "row-", "rswp", "col+", "col-", "cswp"]
                     delegate: MenuKey {
                         required property string modelData

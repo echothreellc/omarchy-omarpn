@@ -1,6 +1,6 @@
 # Vectors and matrices
 
-**Phases 1–6 and stages 7A–7C implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+**Phases 1–7 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
 [vector calculations](../../README.md#vector-calculations),
 [matrix calculations](../../README.md#matrix-calculations-and-indexing),
 [row and column operations](../../README.md#rows-columns-and-submatrices) and
@@ -176,16 +176,14 @@ supports multivariable data.
 
 ### 7. Advanced linear algebra
 
-Deliver Phase 7 in four stages, in order. Each stage covers real inputs
-and real results. Follow the [command verification guide](../../DEVELOPMENT.md#command-verification)
-and check command names, operand order, result levels and error recovery
-on the HP 48GX. Document normalization, singular cases and any extensions
-in help and the README. Include engine and CLI regressions for each stage.
+All four stages operate on real inputs and return real results. The
+[command verification guide](../../DEVELOPMENT.md#command-verification)
+covers HP 48GX command names, operand order, result levels and error
+recovery. See the README for normalization, singular cases and limits.
 
-Check numerical results at stored precision against independent references.
-Allow equivalent signs and eigenvector scales. Test insufficient stack
-space for multiple outputs and verify that errors and unsupported results
-preserve inputs, LAST X, LASTARG and undo history.
+Engine and CLI regressions check stored precision, reconstruction and
+error recovery, including stack capacity for multiple outputs. Numerical
+comparisons allow equivalent signs and bases for repeated values.
 
 #### 7A. Rank, conditioning and row reduction
 
@@ -227,13 +225,17 @@ Tests compare reconstruction, orthogonality and repeated-value subspaces.
 
 #### 7D. Schur decomposition and real eigenpairs
 
-Commands include `SCHUR`, `EGV` and `EGVL`.
-
-Verify the Schur form and factor order. Check reconstruction and
-orthogonality. Compare EGVL with EGV and check each residual A v − λ v.
-Cover nonsymmetric matrices, repeated eigenvalues and defective matrices.
-Verify how SCHUR handles real 2 × 2 blocks. Defer complex eigenpairs,
-including those of real matrices, to Phase 8.
+Implemented [SCHUR, EGV and EGVL](../../README.md#schur-decomposition-and-real-eigenpairs)
+for square real matrices. See the HP 48G User’s Guide on
+[eigenvectors](https://www.hp.com/ctg/Manual/c00442262.pdf#page=185) and
+[Schur form](https://www.hp.com/ctg/Manual/c00442262.pdf#page=186).
+SCHUR returns Q then T with A = Q T Qᵀ. Hessenberg reduction and implicit
+double shifts preserve real 2 × 2 blocks for complex conjugate pairs.
+The Schur iteration uses 2,048-bit GMP floats. If a block fails to split
+within 512 sweeps the command reports `Undefined result` and rolls back.
+EGV returns right eigenvectors in columns then the EGVL vector. A largest
+component is scaled to +1. Defective matrices may repeat columns.
+Both eigenvalue commands reject complex pairs until Phase 8.
 
 ### 8. Complex vectors and matrices
 

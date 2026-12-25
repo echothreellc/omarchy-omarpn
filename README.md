@@ -556,6 +556,39 @@ can give different orthonormal bases.
 `svl` accepts matrices up to the 1,024-cell limit. For `svd`, both dimensions
 must be at most 32 so the full orthogonal matrices fit.
 
+#### Schur decomposition and real eigenpairs
+
+These commands take a real square matrix A up to 32 × 32. In stack
+examples, X is on the right.
+
+| Command | Stack result | Meaning |
+| --- | --- | --- |
+| `schur` | Q T | A = Q T Qᵀ, with Q orthogonal |
+| `egv` | V λ | Each column of V is a right eigenvector for the corresponding entry of λ |
+| `egvl` | λ | The same eigenvalues in the same order, including repetitions |
+
+For example, run `omarpn-cli '[[2 3][0 6]] egv stack'`.
+
+```text
+Y 2  [[1 0.75][0 1]]
+X 1  [2 6]
+```
+
+The second column is the vector `[0.75 1]`. Multiplying it by A gives
+`[4.5 6]`, which is six times that vector. To get only the eigenvalues,
+use `[[2 3][0 6]] egvl` or store A as `mat` and evaluate `'egvl(mat)'`.
+
+Eigenvalues follow the Schur order and can appear in any numerical order.
+Each eigenvector has a component of maximum absolute value scaled to +1.
+A defective matrix has fewer independent eigenvectors than eigenvalues
+counted with multiplicity. For example, `[[1 1][0 1]] egv` returns
+`[[1 1][0 0]] [1 1]`. The repeated column is intentional.
+
+T is upper triangular except for real 2 × 2 diagonal blocks representing
+complex conjugate pairs. For example, `[[0 -1][1 0]] schur` leaves
+`[[1 0][0 1]] [[0 -1][1 0]]`. For such a pair, `egv` and `egvl` report
+`Complex eigenvalues` and leave the stack unchanged.
+
 ### Complex numbers
 
 Enter `(real,imaginary)` as one RPN token with no spaces. Use decimal points
@@ -1736,8 +1769,9 @@ Operators finish the current entry automatically. An empty stack shows blank val
 
 Press **F9** or choose **Settings → Matrix**. The menu also runs common
 array commands on the stack, including transpose, determinant, least squares,
-[LU, LQ and QR](#lu-lq-and-qr-decompositions), and
-[SVL and SVD](#singular-values-and-svd).
+[LU, LQ and QR](#lu-lq-and-qr-decompositions),
+[SVL and SVD](#singular-values-and-svd), and
+[SCHUR, EGV and EGVL](#schur-decomposition-and-real-eigenpairs).
 
 A matrix in **X** can use up to four display lines while occupying one
 stack level. Other matrices show one line. Starting a number temporarily
