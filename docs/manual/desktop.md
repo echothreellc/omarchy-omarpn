@@ -117,6 +117,10 @@ calculator without changing entry, stack, or undo history.
 Tap an array cell or use the arrow keys to select it. Swipe to scroll the
 grid. The detail pane shows the stored value, including the decimal
 equivalent of an exact fraction. Vector coordinates have one index.
+**Copy cell** copies the stored cell. **Copy as table** copies stored
+values separated by tabs, with one line per row and no headings.
+**Copy matrix**, **Copy vector** and **Ctrl+C** preserve the entire array
+in bracket notation.
 
 Scroll for long values. **Copy** copies an individual field. **Copy value**
 or **Ctrl+C** copies the complete value with decimal points, including

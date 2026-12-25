@@ -6649,6 +6649,11 @@ private slots:
             QTest::keyClick(window, Qt::Key_Up);
             QTRY_VERIFY(inspected("stored").startsWith("1/3\n0,333333333333"));
         }
+        window->resize(292, 440);
+        option("copy-cell");
+        QCOMPARE(QGuiApplication::clipboard()->text(), "1/3");
+        option("copy-table");
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact + "\t1/3\n2\t3");
         window->resize(originalSize);
         QGuiApplication::clipboard()->clear();
         option("copy-literal");

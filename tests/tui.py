@@ -764,6 +764,19 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"\033[?1002h")
+        matrix = b"[[1.234567890123456789 1/3][4 5]]"
+        t.send(matrix + b"\r" + f9 + b" \033OCy")
+        copied(b"1/3")
+        t.send(b"a")
+        copied(matrix)
+        t.send(b"t")
+        copied(b"1.234567890123456789\t1/3\n4\t5")
+        t.send(b"\033y")
+        copied(matrix)
+        t.send(b"\033\x04")
+
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"\033[?1002h")
         t.send(b"1 3 /\r-2.5e-12 42\x0c")
         t.expect(b"42")
         click(72, 12)
@@ -802,7 +815,13 @@ else:
     os.environ["SSH_CONNECTION"] = "remote"
     with launch("--fresh", "--no-config") as t:
         assert b"\033[?1002h" not in t.expect(b"OmaRPN")
-        t.send(b"42\r" + f9 + b"y")
+        t.send(b"[[1 2][3 4]]\r" + f9 + b" t\x0c")
+        t.expect(b"1 2")
+        t.expect(b"3 4")
+        t.expect(b"Clipboard unavailable")
+        t.send(b"\033\x0c")
+        t.expect(b"Cell [1,1]")
+        t.send(b"\033\03342\r" + f9 + b"y")
         t.expect(b"Clipboard unavailable")
         assert clipboard.read_bytes() == "界x".encode()
         t.send(b"\033\033\x04")

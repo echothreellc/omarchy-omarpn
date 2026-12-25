@@ -448,5 +448,10 @@
   "Duplicate X": "Dupliquer X",
   "Empty prompt": "Invite vide",
   "Drop X": "Retirer X",
-  "Cell %1": "Cellule %1"
+  "Cell %1": "Cellule %1",
+  "Copy cell": "Copier la cellule",
+  "Copy matrix": "Copier la matrice",
+  "Copy vector": "Copier le vecteur",
+  "Copy as table": "Copier comme tableau",
+  "Array grid": "Grille"
 }

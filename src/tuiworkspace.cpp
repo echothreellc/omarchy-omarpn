@@ -313,6 +313,19 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             return true;
         }
         if (!depth) return true;
+        const auto ch = key == Key::Text ? std::towlower(event.character) : 0;
+        if (selection.plain.isEmpty() && (ch == L'y' || (!selection.array.isEmpty() && (ch == L'a' || ch == L't')))) {
+            const auto &array = selection.array;
+            const auto text = array.isEmpty() ? engine.inspectLevel(selection.level).value("literal").toString()
+                            : ch == L'y' ? selection.cell().value("literal").toString()
+                            : array.value(ch == L't' ? "table" : "literal").toString();
+            if (!screen.copyText(text)) {
+                screen.nativeSelection();
+                selection.plain = text;
+                selection.scroll = 0;
+            }
+            return true;
+        }
         if (selection.plain.isEmpty() && !selection.array.isEmpty()) {
             const auto &array = selection.array;
             if (key == Key::PageUp || key == Key::PageDown) scroll(selection.scroll);
@@ -346,16 +359,6 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
                 }
             }
             selection.scroll = 0;
-            return true;
-        }
-        const auto ch = key == Key::Text ? std::towlower(event.character) : 0;
-        if (ch == L'y') {
-            const auto text = engine.inspectLevel(selection.level).value("literal").toString();
-            if (!screen.copyText(text)) {
-                screen.nativeSelection();
-                selection.plain = text;
-                selection.scroll = 0;
-            }
             return true;
         }
         if (key == Key::Enter || ch == L'r' || ch == L'd') {

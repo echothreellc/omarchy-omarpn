@@ -60,6 +60,10 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "Backspace", QObject::tr("Drop X"), QObject::tr("Empty prompt")});
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
     const auto inspector = QObject::tr("Stack Inspector");
+    const auto grid = QObject::tr("Array grid");
+    common.append({Action::None, "Y", QObject::tr("Copy cell"), grid});
+    common.append({Action::None, "A", QObject::tr("Copy matrix") + " / " + QObject::tr("Copy vector"), grid});
+    common.append({Action::None, "T", QObject::tr("Copy as table"), grid});
     common.append({Action::None, "Enter", "pick", inspector});
     common.append({Action::None, "R", "roll", inspector});
     common.append({Action::None, "Y", QObject::tr("Copy value"), inspector});

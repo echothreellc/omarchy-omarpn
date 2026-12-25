@@ -740,7 +740,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         curs_set(0);
         auto &selection = *view.inspector;
         if (!selection.plain.isEmpty()) {
-            report({selection.plain}, selection.scroll, pageSize(Page::None), {});
+            report(selection.plain.split('\n'), selection.scroll, pageSize(Page::None), {});
             drawHints({QObject::tr("Esc  Back"), QObject::tr("Clipboard unavailable")});
             return finish();
         }
@@ -753,7 +753,9 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             if (!fraction.isEmpty()) lines << QObject::tr("Fraction") + "  " + fraction;
             lines << cell.value("decimal").toString();
             report(lines, selection.scroll, detail, QObject::tr("Cell %1").arg(cell.value("coordinate").toString()));
-            drawHints({QObject::tr("Esc  Back"), "↑↓←→", "PgUp/PgDn"});
+            const auto copy = selection.array.contains("matrix") ? QObject::tr("Copy matrix") : QObject::tr("Copy vector");
+            drawHints({QObject::tr("Esc  Back"), "Y  " + QObject::tr("Copy cell"), "A  " + copy,
+                       "T  " + QObject::tr("Copy as table"), "↑↓←→", "PgUp/PgDn"});
             return finish();
         }
         if (selection.expanded) {

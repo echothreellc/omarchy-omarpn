@@ -985,7 +985,8 @@ ApplicationWindow {
                     flickable.contentY = 0
                 }
                 function copy(key: string) {
-                    calculator.copyText(values[key])
+                    calculator.copyText(key === "cell" ? arrayInspector.cell.literal : values[key])
+                    if (values.cells) arrayInspector.restoreFocus()
                     copied = key
                 }
                 Shortcut {
@@ -1007,6 +1008,7 @@ ApplicationWindow {
                 }
                 ArrayInspector {
                     id: arrayInspector
+                    onCellChanged: inspector.copied = ""
                     visible: !!inspector.values.cells
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1090,10 +1092,28 @@ ApplicationWindow {
                         }
                     }
                 }
+                RowLayout {
+                    visible: !!inspector.values.cells
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(38)
+                    MenuKey {
+                        objectName: "copy-cell"
+                        operation: true
+                        text: (inspector.copied === "cell" ? "✓ " : "") + qsTr("Copy cell")
+                        onClicked: inspector.copy("cell")
+                    }
+                    MenuKey {
+                        objectName: "copy-table"
+                        operation: true
+                        text: (inspector.copied === "table" ? "✓ " : "") + qsTr("Copy as table")
+                        onClicked: inspector.copy("table")
+                    }
+                }
                 MenuKey {
                     objectName: "copy-literal"
                     visible: !!inspector.values.literal
-                    text: (inspector.copied === "literal" ? "✓ " : "") + qsTr("Copy value") + "  (Ctrl+C)"
+                    text: (inspector.copied === "literal" ? "✓ " : "") + (inspector.values.matrix
+                        ? qsTr("Copy matrix") : inspector.values.vector ? qsTr("Copy vector") : qsTr("Copy value")) + "  (Ctrl+C)"
                     Layout.fillHeight: false
                     Layout.preferredHeight: win.scaled(40)
                     operation: true

@@ -652,6 +652,10 @@ QVariantMap Backend::inspectLevel(int level) const {
                 {"decimal", item.text}, {"fraction", item.fraction}});
         }
         fields.insert("cells", cells);
+        QStringList table;
+        for (int i = 0; i < stored.size(); i += value.columns)
+            table.append(stored.mid(i, value.columns).join('\t'));
+        fields.insert("table", table.join('\n'));
         fields.insert(value.isMatrix() ? "matrix" : "vector", fields["literal"]);
     } else if (value.isComplex()) {
         const auto radius = Decimal::magnitude(value.text, value.imaginary);

@@ -17,6 +17,7 @@ ColumnLayout {
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
 
+    function restoreFocus() { table.forceActiveFocus() }
     function reveal() {
         if (visible && table.rows > row && table.columns > column)
             table.positionViewAtCell(Qt.point(column, row), TableView.Contain)

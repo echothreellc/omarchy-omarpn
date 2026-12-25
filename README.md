@@ -68,12 +68,17 @@ selected value's type, displayed text and stored literal. Use Up, Down
 or the page keys to scroll long values. Stored words include bits hidden
 by the current word size.
 
-In either F9 view, **Enter** duplicates the selected level (pick), **R**
+For matrices and vectors, **Space** opens a read-only grid. Move with
+the arrows and scroll long cell details with Page Up or Page Down.
+**Y** copies the stored cell, **A** copies the array literal and **T**
+copies tab-separated rows. **Esc** returns to the same stack level.
+
+In the browser and non-array detail view, **Enter** duplicates the selected level (pick), **R**
 moves it to X (roll), and **D** deletes it after confirmation. A successful
 change returns to the draft and takes one calculator undo step. At 100
 levels, roll and delete remain available.
 
-Press **Y** in the inspector to copy the stored literal with `wl-copy`
+Press **Y** in the stack browser to copy the stored literal with `wl-copy`
 on local Wayland. Over SSH or if the clipboard is unavailable, Y opens
 a plain, scrollable value for native terminal selection. Esc goes back.
 

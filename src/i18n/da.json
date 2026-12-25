@@ -448,5 +448,10 @@
   "Duplicate X": "Dupliker X",
   "Empty prompt": "Tom prompt",
   "Drop X": "Fjern X",
-  "Cell %1": "Celle %1"
+  "Cell %1": "Celle %1",
+  "Copy cell": "Kopiér celle",
+  "Copy matrix": "Kopiér matrix",
+  "Copy vector": "Kopiér vektor",
+  "Copy as table": "Kopiér som tabel",
+  "Array grid": "Tabelvisning"
 }
