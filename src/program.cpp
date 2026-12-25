@@ -67,7 +67,7 @@ bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
     const auto words = source.split(' ');
     if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
-    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, Start, WhileTest, WhileBody };
+    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, WhileTest, WhileBody };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
@@ -83,16 +83,14 @@ bool Backend::validProgram(const QString &source) {
                 words[i + 1] == ">>") return false;
         } else if (word == ">>") {
             if (blocks.isEmpty() || blocks.takeLast() != Block::Local) return false;
-        } else if (word == "for") {
-            const auto &counter = words[++i];
-            if (!validName(counter) || variableName(counter).isEmpty()) return false;
+        } else if (word == "for" || word == "start") {
+            if (word == "for") {
+                const auto &counter = words[++i];
+                if (!validName(counter) || variableName(counter).isEmpty()) return false;
+            }
             blocks.append(Block::Counter);
-        } else if (word == "start") {
-            blocks.append(Block::Start);
         } else if (word == "next" || word == "step") {
-            if (blocks.isEmpty()) return false;
-            const auto block = blocks.takeLast();
-            if (block != Block::Counter && !(block == Block::Start && word == "next")) return false;
+            if (blocks.isEmpty() || blocks.takeLast() != Block::Counter) return false;
         } else if (word == "while") {
             blocks.append(Block::WhileTest);
         } else if (word == "repeat") {

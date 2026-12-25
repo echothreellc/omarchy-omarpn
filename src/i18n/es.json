@@ -196,7 +196,7 @@
   "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then retira x. Un valor distinto de cero ejecuta la primera rama y cero ejecuta la rama else opcional.",
   "Loop increment cannot be zero": "El incremento del bucle no puede ser cero",
   "step takes a nonzero increment from the stack each time. A negative increment counts down.": "step toma de la pila un incremento distinto de cero en cada iteración. Un incremento negativo cuenta hacia atrás.",
-  "Run at least once, counting up by 1 without binding a local variable.": "Ejecuta al menos una vez y cuenta de uno en uno sin crear una variable local.",
+  "Run at least once without a named counter. Use next to add 1 or step to take an increment from the stack.": "Ejecuta al menos una vez sin nombrar el contador. Usa next para sumar 1 o step para tomar el incremento de la pila.",
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Ejecuta una vez, incrementa el contador local en 1 y repite mientras no supere el valor final.",
   "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat retira el valor de prueba. Ejecuta el cuerpo y vuelve a evaluar mientras el valor sea distinto de cero.",
   "Execute the program on top of the stack or convert a fraction to decimal.": "Ejecuta el programa de la cima de la pila o convierte una fracción a decimal."

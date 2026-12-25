@@ -892,6 +892,24 @@ private slots:
         QCOMPARE(copy.rows(), QStringList({"16", "7"}));
     }
 
+    void unnamedLoopSteps() {
+        Backend b;
+        b.press("program", "halves << 1 0 start 7 -1/2 step >>");
+        b.press("program", "nested << 0 1 2 for i 1 4 start i + i step next >>");
+        b.press("program", "once << 1 3 start 9 -1 step >>");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "halves");
+        QCOMPARE(copy.rows(), QStringList({"7", "7", "7"}));
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "nested");
+        QCOMPARE(copy.rows(), QStringList{"8"});
+        copy.press("call", "once");
+        QCOMPARE(copy.rows(), QStringList({"8", "9"}));
+    }
+
     void customLoopSteps() {
         Backend b;
         b.press("program", "steps << 1 8 for i i i step >>");
@@ -916,7 +934,7 @@ private slots:
         b.press("paste", "42");
         const auto initial = b.saveWithHistory();
         for (const auto &body : {"for", "for pi next", "for if next", "for i end", "next", "step", "for step next",
-                                 "start", "start step", "start end", "start if next end",
+                                 "start", "start step next", "start end", "start if next end",
                                  "while 1 end", "repeat end", "while 1 repeat", "for i if 1 then next end",
                                  "while 1 repeat else end", "while for i repeat next end"}) {
             b.press("program", QString("bad << ") + body + " >>");
@@ -924,6 +942,7 @@ private slots:
             QCOMPARE(b.saveWithHistory(), initial);
         }
         for (const auto &body : {"start next", "1 2_m start next",
+                                 "clear 1 2 start step", "1 2 start 7 stoA 0 step", "1 2 start 1_m step",
                                  "1 20000 start next", "1 2 start 7 stoA 1 0 / next",
                                  "clear 1 2 for i step", "1 2 for i 1_m step",
                                  "1 2 for i 7 stoA 0 step", "1.1e-10000 0 for i -1e-10000 step", "9e10000 9.5e10000 for i 9e10000 step",

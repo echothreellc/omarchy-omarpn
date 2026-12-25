@@ -575,6 +575,19 @@ X 1  8
 to the internal counter and repeats if it is still at or below the finish
 value. The body runs once even when the start exceeds the finish.
 
+Use `first last start … increment step` to choose the size and direction
+of each step without naming the counter. This example doubles 1 at counter
+values 5, 3 and 1.
+
+```text
+omarpn> << 1 5 1 start 2 * -2 step >> powers sto
+omarpn> powers
+X 1  8
+```
+
+The body runs at least once. As with `for … step`, each pass must leave
+a nonzero, unitless increment on top of the stack for `step` to consume.
+
 Use `first last for name … next` to count upward in a named program.
 This example sums 1 through 5:
 

@@ -55,7 +55,9 @@ done
 if "$cli" help START 2>/dev/null; then exit 1; fi
 if "$cli" '<< 1 2 START 3 NEXT >> oldLoop sto oldLoop' 2>/dev/null; then exit 1; fi
 [[ $("$cli" '<< 1 2 start 3 next >> example sto example rcl') == '<< 1 2 start 3 next >>' ]]
-[[ $("$cli" help start) == *'start'*'next'* ]]
+[[ $("$cli" help start) == *'start'*'next'*'increment step'* ]]
+[[ $("$cli" '<< 1 5 1 start 2 * -2 step >> powers sto powers') == 8 ]]
+[[ $("$cli" '<< 0 1 6 start 1 + 2 step >> countIt sto countIt') == 3 ]]
 [[ $("$cli" help next) == *'for'*'next'* ]]
 [[ $("$cli" help repeat) == *'while'*'repeat'* ]]
 if error=$("$cli" --json '<< while 1 repeat end >> spin sto 42 spin'); then exit 1; fi

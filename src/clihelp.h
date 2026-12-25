@@ -13,11 +13,11 @@ struct CommandHelp {
 
 inline CommandHelp commandHelp(const QString &topic) {
     static const QHash<QString, CommandHelp> topics{
-        {"start", {"first last start … next", "<< 1 1 3 start 2 * next >> tripleDouble sto tripleDouble → 8",
-                   QObject::tr("Run at least once, counting up by 1 without binding a local variable.")}},
+        {"start", {"first last start … next     first last start … increment step", "<< 1 1 3 start 2 * next >> tripleDouble sto tripleDouble → 8",
+                   QObject::tr("Run at least once without a named counter. Use next to add 1 or step to take an increment from the stack.")}},
         {"for", {"first last for i … next", "<< 0 1 5 for i i + next >> total sto total → 15",
                  QObject::tr("Run once, then increment the local counter by 1 and repeat while it is at most the finish value.")}},
-        {"step", {"first last for i … increment step", "<< 0 5 1 for i i + -2 step >> odds sto odds → 9",
+        {"step", {"first last for i … increment step     first last start … increment step", "<< 0 5 1 for i i + -2 step >> odds sto odds → 9",
                   QObject::tr("step takes a nonzero increment from the stack each time. A negative increment counts down.")}},
         {"while", {"while … repeat … end", "<< while enter 0 > repeat 1 - end >> down sto 3 down → 0",
                    QObject::tr("repeat removes the test value. Run the body and test again while the value is nonzero.")}},

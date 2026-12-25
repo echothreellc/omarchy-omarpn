@@ -49,7 +49,7 @@ across nested calls and roll back the call on unhandled errors.
 - [x] **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
 - [x] **`for … step`.** Take a custom increment from the stack and support descending loops.
 - [x] **`start … next`.** Repeat over a range without creating a named counter.
-- [ ] **`start … step`.** Support a custom increment without a named counter.
+- [x] **`start … step`.** Support a custom increment without a named counter.
 - [ ] **`do … until … end`.** Run the body at least once and stop when the test returns a nonzero value.
 - [ ] **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
 - [ ] **`case … end`.** Run the first matching branch and support a default action when no test succeeds.

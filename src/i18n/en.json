@@ -196,7 +196,7 @@
   "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.",
   "Loop increment cannot be zero": "Loop increment cannot be zero",
   "step takes a nonzero increment from the stack each time. A negative increment counts down.": "step takes a nonzero increment from the stack each time. A negative increment counts down.",
-  "Run at least once, counting up by 1 without binding a local variable.": "Run at least once, counting up by 1 without binding a local variable.",
+  "Run at least once without a named counter. Use next to add 1 or step to take an increment from the stack.": "Run at least once without a named counter. Use next to add 1 or step to take an increment from the stack.",
   "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.",
   "repeat removes the test value. Run the body and test again while the value is nonzero.": "repeat removes the test value. Run the body and test again while the value is nonzero.",
   "Execute the program on top of the stack or convert a fraction to decimal.": "Execute the program on top of the stack or convert a fraction to decimal."
