@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(omarpn VERSION 0.6.0 LANGUAGES CXX)
+project(omarpn VERSION 0.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,24 +13,32 @@ option(OMARPN_BUILD_GUI "Build the Omarchy desktop application" ON)
 find_package(Qt6 REQUIRED COMPONENTS Core)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr>=4.2)
+pkg_check_modules(GMPXX REQUIRED IMPORTED_TARGET gmpxx)
+pkg_check_modules(LIBEDIT REQUIRED IMPORTED_TARGET libedit)
 
-add_library(omarpn_core STATIC src/backend.cpp src/decimal.cpp src/keypad.cpp)
+add_library(omarpn_core STATIC src/backend.cpp src/program.cpp src/algebra.cpp src/decimal.cpp src/keypad.cpp)
 target_include_directories(omarpn_core PUBLIC src)
-target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE PkgConfig::MPFR)
+target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE PkgConfig::MPFR PkgConfig::GMPXX)
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
 
-add_executable(omarpn-cli src/cli.cpp)
-target_link_libraries(omarpn-cli PRIVATE omarpn_core)
+add_executable(omarpn-cli src/cli.cpp src/clieditor.cpp src/clisessions.cpp)
+target_link_libraries(omarpn-cli PRIVATE omarpn_core PkgConfig::LIBEDIT)
+add_executable(omarpn_numeric EXCLUDE_FROM_ALL tests/numeric_driver.cpp)
+target_link_libraries(omarpn_numeric PRIVATE omarpn_core)
 enable_testing()
-add_test(NAME headless COMMAND omarpn-cli 3 enter 4 + left sqrt)
+add_test(NAME cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.sh $<TARGET_FILE:omarpn-cli>)
+add_test(NAME headless COMMAND omarpn-cli --keys 3 enter 4 + left sqrt)
 set_tests_properties(headless PROPERTIES PASS_REGULAR_EXPRESSION [=["rows":\["49"\]]=])
 
+include(GNUInstallDirs)
+install(TARGETS omarpn-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(NOT OMARPN_BUILD_GUI)
+  install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omarpn-cli)
   return()
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Gui Network Qml Quick QuickControls2 DBus Test)
-add_library(omarpn_desktop STATIC src/calculatorview.cpp src/theme.cpp src/translator.cpp src/floating.cpp)
+add_library(omarpn_desktop STATIC src/desktopsession.cpp src/calculatorview.cpp src/theme.cpp src/translator.cpp src/floating.cpp)
 target_link_libraries(omarpn_desktop PUBLIC omarpn_core
   Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
 
@@ -47,7 +55,6 @@ set_tests_properties(omarpn_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscre
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.
-include(GNUInstallDirs)
 install(TARGETS omarpn RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/omarpn.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # Use one drawing for the Omarchy template, Qt window and standalone icon.

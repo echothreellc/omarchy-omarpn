@@ -1,10 +1,11 @@
 #pragma once
 #include <QString>
+#include <QStringList>
 
 namespace Decimal {
 inline constexpr int maxBits = 64;
 enum class Error {
-    None, InvalidNumber, DivisionByZero, LogArgument, LogBase, NegativeSquareRoot,
+    None, InvalidUnit, IncompatibleUnits, InvalidNumber, DivisionByZero, LogArgument, LogBase, NegativeSquareRoot,
     ZeroDegree, InvalidRoot, Factorial, Tangent, InverseTrig, Acosh, Atanh,
     Undefined, Overflow, Underflow, IntegerRequired, InvalidBit, InvalidCount
 };
@@ -14,6 +15,26 @@ struct Result {
     Error error = Error::None;
 };
 
+struct Quantity {
+    Result number;
+    QString unit;
+};
+const QStringList &unitSymbols();
+bool validUnit(const QString &unit);
+Quantity quantity(const QString &key, const QString &x, const QString &xu,
+                  const QString &y, const QString &yu);
+
+struct Fraction {
+    QString decimal;
+    QString label;
+    Error error = Error::None;
+};
+Fraction parseFraction(const QString &text);
+Fraction approximate(const QString &decimal, bool timesPi);
+Fraction fractionOperation(const QString &key, const QString &x, const QString &y);
+
+bool compare(const QString &key, const QString &y, const QString &x);
+Result statistic(const QString &key, const QStringList &values);
 Result parse(const QString &text, int base = 10, bool integer = false);
 // Returns an empty string for values that require decimal notation.
 QString integerText(const QString &value, int base, int bits);
@@ -21,8 +42,11 @@ QString toWord(const QString &value, int bits);
 int wordSize(const QString &value);
 int bitArity(const QString &key);
 Result calculateBits(const QString &key, const QString &x, const QString &y, int bits);
-Result calculateWord(const QString &key, const QString &x, const QString &y, int bits, bool degrees);
+// For both calculation paths, turn is units per revolution or zero for radians.
+Result calculateWord(const QString &key, const QString &x, const QString &y, int bits, unsigned long turn);
 QString display(const QString &value, int mode, int precision, bool group, bool swap);
 QString pi();
-Result calculate(const QString &key, const QString &x, const QString &y, bool degrees);
+QString tau();
+QString phi();
+Result calculate(const QString &key, const QString &x, const QString &y, unsigned long turn);
 }

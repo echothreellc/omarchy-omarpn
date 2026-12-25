@@ -1,0 +1,60 @@
+#pragma once
+
+#include "backend.h"
+#include <QLockFile>
+#include <QTextStream>
+#include <functional>
+#include <memory>
+#include <optional>
+
+struct History {
+    explicit History(int limit) : limit(limit) {}
+    int limit;
+    quint64 first = 1;
+    QList<QByteArray> lines;
+
+    QByteArray lookup(const QByteArray &query) const;
+    void append(const QByteArray &command);
+};
+
+class CliSessions {
+public:
+    using Startup = std::function<bool(Backend &)>;
+    CliSessions(Backend &engine, const Backend::SessionDefaults &defaults, int historySize,
+                const QString &defaultName, QTextStream &output, QTextStream &errors);
+    static bool validName(const QString &name);
+    static QStringList names();
+    static void help(QTextStream &out);
+    static QStringList completions(const QString &before, bool fresh);
+
+    bool open(const QString &name);
+    bool persist();
+    void remember(const QByteArray &command);
+    // True when the caller should display the newly loaded stack.
+    bool manage(const QString &arguments, const Startup &startup);
+    const QString &name() const { return active; }
+    const History &history() const { return commands; }
+    void reloadEditor() const;
+
+private:
+    using Lock = std::unique_ptr<QLockFile>;
+    Lock acquire(const QString &name);
+    bool load(const QString &name, Backend &candidate, History &history);
+    bool create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines);
+    bool change(const QString &name, bool createNew, const Startup &startup);
+    void list();
+    void info();
+    void remove(const QString &name);
+    void warnDefault(const QString &name);
+    bool fail(const QString &message);
+
+    Backend &engine;
+    Backend::SessionDefaults defaults;
+    History commands;
+    QString defaultName, active;
+    std::optional<QString> previous;
+    Lock lock;
+    QByteArray lastState;
+    QList<QByteArray> pending;
+    QTextStream &out, &errors;
+};

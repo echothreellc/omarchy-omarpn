@@ -19,6 +19,7 @@
 
 #include "backend.h"
 #include "calculatorview.h"
+#include "desktopsession.h"
 #include "floating.h"
 #include "theme.h"
 #include "translator.h"
@@ -347,7 +348,7 @@ private slots:
         QCOMPARE(c.rows(), QStringList({"1","3","4","2"}));
         c.press("undo");
         QCOMPARE(c.rows(), b.rows());
-        for (auto k : {"back","back","back","4","space",".","5","e","3","sign","enter"}) c.press(k);
+        for (auto k : {"back","back","back","4","space",".","5","e","3","neg","enter"}) c.press(k);
         QCOMPARE(c.rows(), QStringList({"1","2","3","4","0.0005"}));
         c.press("1");
         c.press("roll");
@@ -395,6 +396,1090 @@ private slots:
         QCOMPARE(b.save(), saved);
     }
 
+    void quantities() {
+        Backend b;
+        auto check = [&](const QString &input, const QString &expected) {
+            b.press("clear");
+            for (const auto &token : input.split(' ')) {
+                if (token[0].isDigit() || (token.startsWith('-') && token.size() > 1)) b.press("paste", token);
+                else b.press(token);
+                QVERIFY2(b.error().isEmpty(), qPrintable(input));
+            }
+            QCOMPARE(b.press("copy").copyText, expected);
+        };
+        check("1_° 0_arcmin convert", "60_arcmin");
+        check("1_′ 0_arcsec convert", "60_arcsec");
+        check("rad 90_° sin", "1");
+        check("180_° cos", "-1");
+        check("162000_″ tan", "1");
+        check("0_rad cos", "1");
+        check("100_grad sin", "1");
+        check("grad 100 sin", "1");
+        check("1 asin", "100");
+        check("0 acos", "100");
+        check("1 atan", "50");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.angleUnit(), "GRAD");
+        restored.press("paste", "5400_arcmin");
+        const auto before = restored.save();
+        restored.press("tan");
+        QVERIFY(!restored.error().isEmpty());
+        QCOMPARE(restored.save(), before);
+        restored.press("sin");
+        QCOMPARE(restored.rows().last(), "1");
+        check("2_ft 3_in +", "27_in");
+        check("1_m 25_cm -", "75_cm");
+        check("1/2_ft 0_in convert", "6_in");
+        check("60_mph 1_m/s convert", "26.8224_m/s");
+        check("1_kg*m/s^2 2_N convert", "1_N");
+        check("1_N ubase", "1_kg*m/s^2");
+        check("1_Hz ubase", "1_1/s");
+        check("1_1/s 1_Hz convert", "1_Hz");
+        check("1_m^2 1_cm^2 convert", "10000_cm^2");
+        check("1_s^-1 1_Hz convert", "1_Hz");
+        check("1_lb 1_kg convert", "0.45359237_kg");
+        check("1_gal 1_L convert", "3.785411784_L");
+        check("1_galUK 1_L convert", "4.54609_L");
+        check("1_hp 1_W convert", "745.69987158227022_W");
+        check("1_atm 1_torr convert", "760_torr");
+        check("1_kWh 1_J convert", "3600000_J");
+        check("1_A 12_V * 1_W convert", "12_W");
+        check("1_uF 1_F convert", "1e-6_F");
+        check("0_degC 1_degF convert", "32_degF");
+        check("1_°F", "1_degF");
+        check("32_°F 1_°C convert", "0_degC");
+        check("100_°C 1_degF convert", "212_degF");
+        check("-40_degF 1_°C convert", "-40_degC");
+        check("32 unit:°F unit:°C", "0_degC");
+        check("212_degF 1_degC convert", "100_degC");
+        check("-40_degF 1_degC convert", "-40_degC");
+        check("0_degC ubase", "273.15_K");
+        check("2_m neg", "-2_m");
+        check("3_m square", "9_m^2");
+        check("2_s inv", "0.5_1/s");
+        check("2_km 5_m /", "400");
+        check("2 3_m *", "6_m");
+        check("3_m 2 /", "1.5_m");
+        check("2_m 3_m *", "6_m^2");
+        check("10 2_m /", "5_1/m");
+        check("8 2 /", "4");
+        check("1 unit:ft unit:in", "12_in");
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"1_ft"});
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"12_in"});
+    }
+
+    void quantityStorageAndErrors() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("sto", "width");
+        b.press("paste", "1.234567890123456789_km");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.save(), b.save());
+        QCOMPARE(restored.press("copy").copyText, QString("1.234567890123456789_km"));
+        QCOMPARE(restored.memory().first(), QString("1/3_m"));
+        QCOMPARE(restored.variables(true)["width"].toString(), QString("1/3_m"));
+        restored.press("rcl", "width");
+        restored.press("A");
+        QCOMPARE(restored.rows().last(), QString("1/3_m"));
+        auto fails = [&](QString key, QString payload = {}) {
+            const auto saved = b.save();
+            b.press(key, payload);
+            QVERIFY2(!b.error().isEmpty(), qPrintable(key + payload));
+            QCOMPARE(b.save(), saved);
+        };
+        for (auto text : {"1_", "1_unknown", "1_m+", "1_m/", "1_m^0", "1_m^13",
+                          "1_m//s", "1_degC/s", "1_°C/s", "1_°f", "1_°x", "#1d_m", "1_m_s"}) fails("paste", text);
+        fails("paste", "1_" + QString(129, 'm'));
+        fails("unit:s");
+        fails("unit:bad");
+        fails("sig+");
+        fails("r2b");
+        fails("stws");
+        fails("sin");
+        b.press("paste", "1_s");
+        fails("roll");
+        fails("convert");
+        fails("+");
+        b.press("undo");
+        QCOMPARE(b.rows().size(), 1);
+        b.press("paste", "0_s");
+        fails("/");
+        b.press("paste", "#3d");
+        fails("*");
+        b.press("paste", "1_degC");
+        b.press("paste", "1_degF");
+        fails("+");
+        fails("*");
+        b.press("paste", "1_m^12");
+        fails("square");
+        b.press("4");
+        fails("ubase");
+        fails("convert");
+        QVERIFY(b.editing());
+        b.press("unit:m");
+        QCOMPARE(b.rows().last(), QString("4_m"));
+    }
+
+    void statistics() {
+        Backend b;
+        auto add = [&](QString text) {
+            b.press("paste", text);
+            b.press("sig+");
+            QVERIFY(b.error().isEmpty());
+        };
+        auto check = [&](QString command, QString expected) {
+            b.press(command);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+        };
+        check("nsig", "0");
+        b.press("paste", "42");
+        b.press("stoA");
+        add("10");
+        check("psdev", "0");
+        check("pvar", "0");
+        add("20");
+        add("30");
+        check("nsig", "3");
+        check("mean", "20");
+        check("tot", "60");
+        check("minsig", "10");
+        check("maxsig", "30");
+        check("sdev", "10");
+        check("var", "100");
+        check("pvar", "66.66666666666666666666666666666666666666666666666666666666666667");
+        check("psdev", "8.164965809277260327324280249019637973219824935522233761442308558");
+        QCOMPARE(b.rows(), QStringList{"42"});
+        b.press("sig-");
+        QCOMPARE(b.rows(), QStringList({"42", "30"}));
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"42"});
+        b.press("clsig");
+        QCOMPARE(b.display()["observations"].toInt(), 0);
+        b.press("undo");
+        QCOMPARE(b.display()["observations"].toInt(), 3);
+        b.press("redo");
+        check("nsig", "0");
+        check("A", "42");
+
+        // Exact cancellation and variance near a large common offset.
+        add("1e500");
+        add("1");
+        add("-1e500");
+        check("tot", "1");
+        b.press("clsig");
+        add("1000000000000000000000000000001");
+        add("1000000000000000000000000000003");
+        check("var", "2");
+        check("pvar", "1");
+        b.press("clsig");
+        add("1/3");
+        add("2/3");
+        check("mean", "0.5");
+        b.press("sto", "answer");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.save(), b.save());
+        restored.press("sig-");
+        QCOMPARE(restored.rows(), QStringList{"2/3"});
+        restored.press("rcl", "answer");
+        QCOMPARE(restored.rows().last(), QString("42"));
+        b.press("clear");
+        check("nsig", "2");
+    }
+
+    void statisticsErrors() {
+        Backend b;
+        auto fails = [&](QString command, QString message) {
+            const auto saved = b.save();
+            b.press(command);
+            QCOMPARE(b.error(), message);
+            QCOMPARE(b.save(), saved);
+        };
+        fails("sig+", "Need X value");
+        fails("sig-", "No observations");
+        fails("mean", "No observations");
+        b.press("paste", "#3d");
+        fails("sig+", "Invalid number");
+        b.press("clear");
+        b.press("5");
+        b.press("sig+");
+        b.press("2");
+        fails("sdev", "Need at least two observations");
+        fails("var", "Need at least two observations");
+        b.press("undo");
+        QVERIFY(b.rows().isEmpty());
+        b.press("sig-");
+        QCOMPARE(b.rows(), QStringList{"5"});
+        b.press("undo");
+        b.press("paste", "1");
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        fails("sig-", "Stack full");
+        fails("mean", "Stack full");
+        b.press("clear");
+        b.press("paste", "1e10000");
+        b.press("sig+");
+        fails("var", "Numeric overflow");
+        b.press("sig-");
+        QCOMPARE(b.press("copy").copyText, QString("1e10000"));
+    }
+
+    void fractions() {
+        Backend b;
+        auto paste = [&](const QString &v) { b.press("paste", v); };
+        auto check = [&](const QString &op, const QString &expected) {
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows().last(), expected);
+        };
+        paste("3/4");
+        paste("2/3");
+        check("+", "17/12");
+        paste("1/6");
+        check("-", "5/4");
+        check("inv", "4/5");
+        check("square", "16/25");
+        check("neg", "-16/25");
+        paste("-2/3");
+        check("/", "24/25");
+        paste("0.25");
+        check("*", "6/25");
+        check("eval", "0.24");
+        check("toq", "6/25");
+        check("undo", "0.24");
+        check("redo", "6/25");
+        paste("1/3");
+        check("enter", "1/3");
+        check("+", "2/3");
+        paste("1/3");
+        check("+", "1");
+        paste("7.896");
+        check("toq", "987/125");
+        paste("1/-8");
+        check("eval", "-0.125");
+        paste("1/4");
+        check("sqrt", "0.5");
+        paste("1/2");
+        paste("1e2");
+        check("+", "201/2");
+        paste("1");
+        paste("3");
+        b.press("/");
+        check("toq", "1/3");
+        QCOMPARE(b.press("copy").copyText, QString("1/3"));
+        b.press("stoA");
+        b.press("sto", "third");
+        b.press("pi");
+        paste("2");
+        b.press("/");
+        check("toqpi", "π/2");
+        check("neg", "-π/2");
+        paste("2");
+        check("*", "-π");
+        paste("π");
+        check("/", "-1");
+        b.press("tau");
+        check("toqpi", "2π");
+        b.press("stoB");
+        b.press("pi");
+        const auto original = b.press("copy").copyText;
+        b.press("toq");
+        QVERIFY(b.rows().last().startsWith("≈"));
+        QCOMPARE(b.press("copy").copyText, original);
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.rows(), b.rows());
+        restored.press("eval");
+        QCOMPARE(restored.press("copy").copyText, original);
+        restored.press("A");
+        restored.press("rcl", "third");
+        restored.press("+");
+        QCOMPARE(restored.rows().last(), QString("2/3"));
+        restored.press("B");
+        QCOMPARE(restored.rows().last(), QString("2π"));
+        restored.press("rad");
+        restored.press("sin");
+        QCOMPARE(restored.rows().last(), QString("0"));
+    }
+
+    void fractionErrors() {
+        Backend b;
+        b.press("paste", "1/3");
+        b.press("stoA");
+        b.press("7");
+        const auto saved = b.save();
+        for (const auto *text : {"1/0", "1//2", "/3", "0/0"}) {
+            b.press("paste", text);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.save(), saved);
+        }
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"1/3"});
+        b.press("paste", "0/1");
+        b.press("/");
+        QCOMPARE(b.error(), QString("Division by zero"));
+        QCOMPARE(b.rows(), QStringList({"1/3", "0"}));
+        b.press("drop");
+        b.press("A");
+        b.press("+");
+        QCOMPARE(b.rows().last(), QString("2/3"));
+        b.press("paste", "#3d");
+        b.press("toq");
+        QCOMPARE(b.error(), QString("Invalid number"));
+        b.press("paste", QString(200, '9') + "/7");
+        b.press("square");
+        QCOMPARE(b.error(), QString("Numeric overflow"));
+        b.press("paste", "1e-300");
+        b.press("toqpi");
+        QCOMPARE(b.error(), QString("Numeric underflow"));
+    }
+
+    void namedPrograms() {
+        Backend b;
+        b.press("program", "cube << 3 ^ >>");
+        QCOMPARE(b.program("cube"), QString("<< 3 ^ >>"));
+        b.press("program", "twice << 2 * >>");
+        b.press("program", "combined << cube twice >>");
+        b.press("paste", "3");
+        const auto before = b.save();
+        b.press("call", "combined");
+        QCOMPARE(b.rows(), QStringList{"54"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"54"});
+        b.press("rcl", "cube");
+        QCOMPARE(b.press("copy").copyText, QString("<< 3 ^ >>"));
+        b.press("stoA");
+        b.recordResult("cube rcl");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(restored.memory().first(), QString("<< 3 ^ >>"));
+        QCOMPARE(restored.results().first().value, QString("<< 3 ^ >>"));
+        restored.press("sto", "another");
+        restored.press("purg", "cube");
+        QVERIFY(restored.program("cube").isEmpty());
+        restored.press("undo");
+        restored.press("paste", "2");
+        restored.press("call", "another");
+        QCOMPARE(restored.rows().last(), QString("8"));
+        restored.press("paste", "1/3_m");
+        restored.press("call", "twice");
+        QCOMPARE(restored.press("copy").copyText, QString("0.") + QString(63, '6') + "7_m");
+        restored.press("paste", "1/3");
+        restored.press("call", "twice");
+        QCOMPARE(restored.press("copy").copyText, QString("2/3"));
+        restored.press("program", "identity << enter drop >>");
+        for (const auto &value : {"#FFh", "1/3_m", "1.23456789012345678901234567890123456789"}) {
+            restored.press("paste", value);
+            const auto exact = restored.press("copy").copyText;
+            restored.press("call", "identity");
+            QCOMPARE(restored.press("copy").copyText, exact);
+            restored.press("drop");
+        }
+    }
+
+    void evaluateRecalledProgram() {
+        Backend b;
+        b.press("program", "cube << 3 ^ >>");
+        b.press("paste", "3");
+        b.press("rcl", "cube");
+        b.press("purg", "cube");
+        const auto before = b.save();
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"27"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"27"});
+        b.press("lastarg");
+        QCOMPARE(b.rows(), QStringList({"27", "3", "3"}));
+
+        b.press("program", "bad << 1 stoA 0 / >>");
+        b.press("program", "loop << loop rcl eval >>");
+        b.press("program", "many << " + QString("enter drop ").repeated(2500) + ">>");
+        b.press("program", "budget << many rcl eval many rcl eval >>");
+        for (const auto &name : {"bad", "loop", "budget"}) {
+            b.press("rcl", name);
+            const auto checkpoint = b.saveWithHistory();
+            b.press("eval");
+            QCOMPARE(b.error(), QString(name == QString("bad") ? "Division by zero" : "Program limit exceeded"));
+            QCOMPARE(b.saveWithHistory(), checkpoint);
+            b.press("drop");
+        }
+    }
+
+    void programLoops() {
+        Backend b;
+        b.press("paste", "99");
+        b.press("sto", "i");
+        b.press("program", "sumTo << -> n << 0 1 n for i i + next >> >>");
+        b.press("program", "nested << 0 1 2 for i 1 3 for j i j * + next next >>");
+        b.press("program", "shadow << 1 2 for i 9 9 for i i next i next >>");
+        b.press("program", "fractions << 1/3 3 for i i next >>");
+        b.press("program", "countdown << while enter 0 > repeat 1 - end >>");
+        b.press("program", "mixed << 1 2 for i i while enter repeat if i 1 == then 1 else 2 end - end next >>");
+        b.press("program", "skip << if 0 then while 1 repeat end else 7 end while 0 repeat if 1 then clear end end >>");
+        b.press("paste", "5");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        const auto before = restored.save();
+        restored.press("call", "sumTo");
+        QCOMPARE(restored.rows(), QStringList{"15"});
+        restored.press("undo");
+        QCOMPARE(restored.save(), before);
+        restored.press("redo");
+        QCOMPARE(restored.rows(), QStringList{"15"});
+        restored.press("call", "countdown");
+        QCOMPARE(restored.rows(), QStringList{"0"});
+        restored.press("call", "nested");
+        QCOMPARE(restored.rows().last(), QString("18"));
+        restored.press("clear");
+        restored.press("call", "shadow");
+        restored.press("rcl", "i");
+        QCOMPARE(restored.rows(), QStringList({"9", "1", "9", "2", "99"}));
+        restored.press("clear");
+        restored.press("call", "fractions");
+        QCOMPARE(restored.rows(), QStringList({"1/3", "4/3", "7/3"}));
+        restored.press("clear");
+        restored.press("call", "mixed");
+        restored.press("call", "skip");
+        QCOMPARE(restored.rows(), QStringList({"0", "0", "7"}));
+    }
+
+    void savedSignCommands() {
+        QByteArray legacy;
+        QDataStream out(&legacy, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << quint32(0x52504e34) << quint32(2)
+            << QString("<< 3 sign >>") << quint8(6)
+            << QString("'sign(4)'") << quint8(7)
+            << QString() << quint32(6);
+        for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+        out << true << quint8(64) << quint8(10);
+        Backend b;
+        QVERIFY(b.restore(legacy));
+        QCOMPARE(b.rows(), QStringList({"<< 3 neg >>", "'neg(4)'"}));
+        b.press("program", "direction << 3 sign >>");
+        Backend copy;
+        QVERIFY(copy.restore(b.save()));
+        copy.press("call", "direction");
+        QCOMPARE(copy.rows().last(), "1");
+    }
+
+    void savedControlWordCase() {
+        QByteArray legacy;
+        QDataStream out(&legacy, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << quint32(0x52504e34) << quint32(1)
+            << QString("<< 0 1 3 FOR Index Index + NEXT >>") << quint8(5)
+            << QString() << quint32(6);
+        for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+        out << true << quint8(64) << quint8(10);
+        Backend b;
+        b.restore(legacy);
+        QCOMPARE(b.rows(), QStringList{"<< 0 1 3 for Index Index + next >>"});
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"6"});
+        b.press("program", "upper << -> START << START >> >>");
+        Backend copy;
+        copy.restore(b.save());
+        QCOMPARE(copy.program("upper"), "<< -> START << START >> >>");
+    }
+
+    void unnamedLoops() {
+        Backend b;
+        b.press("program", "nested << 1 2 for i 1 2 start i + next next >>");
+        b.press("program", "repeatIt << 1/2 3 start 1 2 start 1 + next next >>");
+        b.press("program", "single << 2 2 start 7 next >>");
+        b.press("paste", "10");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "nested");
+        QCOMPARE(copy.rows(), QStringList{"16"});
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "repeatIt");
+        QCOMPARE(copy.rows(), QStringList{"16"});
+        copy.press("call", "single");
+        QCOMPARE(copy.rows(), QStringList({"16", "7"}));
+    }
+
+    void unnamedLoopSteps() {
+        Backend b;
+        b.press("program", "halves << 1 0 start 7 -1/2 step >>");
+        b.press("program", "nested << 0 1 2 for i 1 4 start i + i step next >>");
+        b.press("program", "once << 1 3 start 9 -1 step >>");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "halves");
+        QCOMPARE(copy.rows(), QStringList({"7", "7", "7"}));
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "nested");
+        QCOMPARE(copy.rows(), QStringList{"8"});
+        copy.press("call", "once");
+        QCOMPARE(copy.rows(), QStringList({"8", "9"}));
+    }
+
+    void customLoopSteps() {
+        Backend b;
+        b.press("program", "steps << 1 8 for i i i step >>");
+        b.press("program", "halves << 1 0 for i i -1/2 step >>");
+        b.press("program", "pairs << 3 1 for i 1 2 for j i j + next -2 step >>");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "steps");
+        QCOMPARE(copy.rows(), QStringList({"1", "2", "4", "8"}));
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "halves");
+        QCOMPARE(copy.rows(), QStringList({"1", "1/2", "0"}));
+        copy.press("clear");
+        copy.press("call", "pairs");
+        QCOMPARE(copy.rows(), QStringList({"4", "5", "2", "3"}));
+    }
+
+    void algebraicFunctions() {
+        Backend b;
+        b.press("paste", "'dist(a,b) = sqrt(a^2 + b^2)'");
+        b.press("define");
+        QVERIFY(b.rows().isEmpty());
+        b.press("paste", "'scale(x)=dist(x,4)*factor'");
+        b.press("define");
+        b.press("paste", "2");
+        b.press("sto", "factor");
+        b.press("paste", "3");
+        const auto before = b.save();
+        b.press("call", "scale");
+        QCOMPARE(b.rows(), QStringList{"10"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("paste", "'scale(3) + 1'");
+        Backend copy;
+        copy.restore(b.saveWithHistory());
+        QCOMPARE(copy.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(copy.program("dist"), "'dist(a,b) = sqrt(a^2 + b^2)'");
+        copy.press("eval");
+        QCOMPARE(copy.rows(), QStringList({"10", "11"}));
+        copy.press("rcl", "dist");
+        copy.press("eval");
+        QCOMPARE(copy.rows(), QStringList{"14.86606875"});
+        copy.press("purg", "scale");
+        QVERIFY(copy.program("scale").isEmpty());
+        copy.press("undo");
+        QCOMPARE(copy.program("scale"), "'scale(x)=dist(x,4)*factor'");
+        copy.press("clear");
+        copy.press("paste", "'twice(x)=x+x'");
+        copy.press("define");
+        copy.press("paste", "1/3");
+        copy.press("call", "twice");
+        QCOMPARE(copy.rows(), QStringList{"2/3"});
+        copy.press("paste", "3_m");
+        copy.press("call", "twice");
+        QCOMPARE(copy.rows().last(), "6_m");
+        copy.press("paste", "'(1+1e-50)-1'");
+        copy.press("eval");
+        QCOMPARE(copy.press("copy").copyText, "1e-50");
+    }
+
+    void algebraicErrors() {
+        Backend b;
+        b.press("define");
+        QCOMPARE(b.error(), "Need X value");
+        b.press("paste", "5");
+        b.press("define");
+        QCOMPARE(b.error(), "Invalid expression");
+        const auto initial = b.saveWithHistory();
+        for (const auto text : {"''", "'1+2", "'  '", "'x$'", "'1 2'", "'x='",
+                                "'sin(x)=x'", "'A(x)=x'", "'f(x,x)=0'", "'f(pi)=pi'", "'f(x=1'",
+                                "'f(x)='", "'f(x))=1'", "'(2+3'", "'-'", "'2^'",
+                                "'sqrt(1,2)'", "'clear()'", "'sin'", "'f(1,)'", "'f(1'", "'1+*3'"}) {
+            b.press("paste", text);
+            QCOMPARE(b.error(), "Invalid expression");
+            QCOMPARE(b.saveWithHistory(), initial);
+        }
+        b.press("paste", "'f(x,y)=x-y'");
+        b.press("define");
+        b.press("call", "f");
+        QCOMPARE(b.error(), "Not enough arguments");
+        b.press("paste", "'loop(x)=loop(x)'");
+        b.press("define");
+        b.press("paste", "'fail(x)=1/(x-x)'");
+        b.press("define");
+        b.press("paste", "'x+1'");
+        b.press("sto", "symbol");
+        for (const auto text : {"'f(1)'", "'loop(1)'", "'fail(3)'", "'missing(2)'", "'missing'",
+                                "'symbol'", "'sqrt(-1)'", "'tan(90)'", "'1/0'", "'1e99999'"}) {
+            b.press("paste", text);
+            QVERIFY2(b.error().isEmpty(), text);
+            const auto before = b.saveWithHistory();
+            b.press("eval");
+            QVERIFY2(!b.error().isEmpty(), text);
+            QCOMPARE(b.saveWithHistory(), before);
+            b.press("drop");
+        }
+        b.press("paste", "'" + QString("1+").repeated(5000) + "1'");
+        QCOMPARE(b.error(), "Invalid expression");
+        b.press("paste", "'" + QString(70, '-') + "1'");
+        QCOMPARE(b.error(), "Invalid expression");
+        b.press("paste", "1");
+        b.press("sto", "x");
+        for (int i = 0; i < 98; ++i) b.press("enter");
+        b.press("paste", "'x+x'");
+        b.press("eval");
+        QCOMPARE(b.error(), "Stack full");
+    }
+
+    void casePrograms() {
+        Backend b;
+        b.press("program", "classify << case enter 0 < then drop -1 end enter 0 > then drop 1 end drop 0 end >>");
+        b.press("program", "first << case -1/2 then 7 end 0 inv then 9 end 0 inv end 1 + >>");
+        b.press("program", "none << case 0 then clear end end >>");
+        b.press("program", "skip << if 0 then case 1 then 0 inv end end else 2 end >>");
+        b.press("program", "nested << case 0 then if 1 then 9 else 8 end end 1 then case 0 then 4 end 5 end end end >>");
+        b.press("program", "caught << iferr case 1 then 0 inv end end then drop 6 end >>");
+        b.press("program", "looped << 1 2 for i case i 1 == then 1 end 2 end next >>");
+        Backend copy;
+        copy.restore(b.save());
+        for (auto input : {"-3", "0", "4"}) {
+            copy.press("paste", input);
+            copy.press("call", "classify");
+        }
+        QCOMPARE(copy.rows(), QStringList({"-1", "0", "1"}));
+        const auto before = copy.save();
+        copy.press("call", "first");
+        QCOMPARE(copy.rows().last(), "8");
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        for (auto name : {"none", "skip", "nested", "caught", "looped"}) {
+            copy.press("call", name);
+            QVERIFY2(copy.error().isEmpty(), name);
+        }
+        QCOMPARE(copy.rows(), QStringList({"-1", "0", "1", "2", "5", "6", "1", "2"}));
+        for (auto body : {"case end", "case 1 then 2 end", "case 1 then 2 else 3 end end",
+                          "case 1 then then end end", "case 1 then 2 end else 3 end"}) {
+            copy.press("program", QString("invalid << ") + body + " >>");
+            QCOMPARE(copy.error(), "Invalid program");
+        }
+        for (auto body : {"clear case then 1 end end", "case 1_m then 2 end end",
+                          "case 1 then 7 stoA 0 inv end end"}) {
+            copy.press("program", QString("bad << ") + body + " >>");
+            QVERIFY(copy.error().isEmpty());
+            const auto saved = copy.saveWithHistory();
+            copy.press("call", "bad");
+            QVERIFY(!copy.error().isEmpty());
+            QCOMPARE(copy.saveWithHistory(), saved);
+        }
+    }
+
+    void programErrorHandlers() {
+        Backend b;
+        b.press("program", "recover << iferr 7 stoA 4 0 / 99 then drop + else 100 end >>");
+        b.press("program", "nested << iferr iferr 0 inv then inv end then drop 8 end >>");
+        b.press("program", "unwind << 1 2 for i iferr 3 4 for j if 1 then 0 inv end next then drop i end next >>");
+        b.press("program", "pass << iferr if 1 then 5 end then 0 inv end >>");
+        b.press("program", "skip << if 0 then iferr 0 inv then 1 else 2 end else 3 end >>");
+        b.press("program", "bad << 99 0 / >>");
+        b.press("program", "caller << iferr bad then 9 end >>");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "recover");
+        QCOMPARE(copy.rows(), QStringList{"11"});
+        QCOMPARE(copy.memory().first(), "7");
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        for (auto name : {"nested", "unwind", "pass", "skip", "caller"}) {
+            copy.press("call", name);
+            QVERIFY2(copy.error().isEmpty(), name);
+        }
+        QCOMPARE(copy.rows(), QStringList({"8", "1", "2", "5", "3", "9"}));
+        for (auto body : {"iferr end", "iferr else end", "iferr then then end", "iferr then"}) {
+            copy.press("program", QString("invalid << ") + body + " >>");
+            QCOMPARE(copy.error(), "Invalid program");
+        }
+        for (auto body : {"iferr 0 inv then inv end", "iferr 1 then 0 else 0 inv end",
+                          "iferr while 1 repeat end then 1 end", "iferr runaway then 1 end"}) {
+            copy.press("program", QString("runaway << ") + body + " >>");
+            QVERIFY(copy.error().isEmpty());
+            const auto saved = copy.saveWithHistory();
+            copy.press("call", "runaway");
+            QVERIFY(!copy.error().isEmpty());
+            QCOMPARE(copy.saveWithHistory(), saved);
+        }
+    }
+
+    void postTestLoops() {
+        Backend b;
+        b.press("program", "nested << do do 1 + until enter 2 mod end 1 + until enter 6 >= end >>");
+        b.press("program", "skip << if 0 then do 0 inv until 0 end else 7 end >>");
+        b.press("program", "once << do 8 until -1/2 end >>");
+        b.press("paste", "0");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "nested");
+        QCOMPARE(copy.rows(), QStringList{"6"});
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "skip");
+        copy.press("call", "once");
+        QCOMPARE(copy.rows(), QStringList({"0", "7", "8"}));
+    }
+
+    void loopErrorsRollBack() {
+        Backend b;
+        b.press("paste", "42");
+        const auto initial = b.saveWithHistory();
+        for (const auto &body : {"for", "for pi next", "for if next", "for i end", "next", "step", "for step next",
+                                 "start", "start step next", "start end", "start if next end",
+                                 "do end", "until end", "do until 1", "do until until end",
+                                 "do repeat end", "while until end", "while 1 end", "repeat end", "while 1 repeat", "for i if 1 then next end",
+                                 "while 1 repeat else end", "while for i repeat next end"}) {
+            b.press("program", QString("bad << ") + body + " >>");
+            QCOMPARE(b.error(), QString("Invalid program"));
+            QCOMPARE(b.saveWithHistory(), initial);
+        }
+        for (const auto &body : {"clear do until end", "do 7 stoA until 1_m end",
+                                 "do until 0 end", "start next", "1 2_m start next",
+                                 "clear 1 2 start step", "1 2 start 7 stoA 0 step", "1 2 start 1_m step",
+                                 "1 20000 start next", "1 2 start 7 stoA 1 0 / next",
+                                 "clear 1 2 for i step", "1 2 for i 1_m step",
+                                 "1 2 for i 7 stoA 0 step", "1.1e-10000 0 for i -1e-10000 step", "9e10000 9.5e10000 for i 9e10000 step",
+                                 "for i next", "1_m 2 for i next", "1 2 for i 1_m i sto next",
+                                 "while 1 repeat 9 stoA drop rad end", "1 1000 for i i next",
+                                 "1 5 for i 1 i 3 - / next", "1e100 1e101 for i next"}) {
+            b.press("program", QString("bad << ") + body + " >>");
+            QVERIFY(b.error().isEmpty());
+            const auto before = b.saveWithHistory();
+            b.press("call", "bad");
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("program", "large << " + QString(256, '9') + "/2 1e257 for i next >>");
+        b.press("call", "large");
+        QCOMPARE(b.error(), QString("Numeric overflow"));
+        QCOMPARE(b.rows(), QStringList{"42"});
+    }
+
+    void objectIdentity() {
+        Backend b;
+        auto check = [&](QString y, QString x, QString expected) {
+            b.press("clear");
+            b.press("paste", y);
+            QVERIFY(b.error().isEmpty());
+            b.press("paste", x);
+            QVERIFY(b.error().isEmpty());
+            b.press("same");
+            QCOMPARE(b.rows(), QStringList{expected});
+        };
+        check("1.00", "1", "1");
+        check("1/2", "2/4", "1");
+        check("1/2", "0.5", "0");
+        check("1_m", "1_s", "0");
+        check("1_m", "1_m", "1");
+        check("1_°", "1_deg", "1");
+        check("#Ah", "#10d", "1");
+        check("#10d", "10", "0");
+        b.press("clear");
+        b.press("program", "one << 1 >>");
+        b.press("program", "two << 2 >>");
+        b.press("rcl", "one");
+        const auto single = b.saveWithHistory();
+        b.press("same");
+        QCOMPARE(b.error(), "Need Y value");
+        QCOMPARE(b.saveWithHistory(), single);
+        b.press("rcl", "two");
+        const auto before = b.save();
+        b.press("same");
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        Backend restored;
+        restored.restore(b.save());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"0", "<< 1 >>", "<< 2 >>"}));
+        restored.press("drop");
+        restored.press("same");
+        QCOMPARE(restored.rows(), QStringList{"0"});
+    }
+
+    void conditionalPrograms() {
+        Backend b;
+        b.press("program", "classify << -> n << if n 0 < then -1 else if n then 1 else 0 end end >> >>");
+        QVERIFY(b.error().isEmpty());
+        b.press("program", "positive << if enter 0 < then neg end >>");
+        b.press("program", "safe << if enter then inv else drop 0 end >>");
+        b.press("program", "skip << if 0 then if 1 then 1 0 / else clear end else 3 -> n << n >> end 4 + >>");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        for (const auto &input : {"-3", "0", "5"}) {
+            restored.press("paste", input);
+            const auto before = restored.save();
+            restored.press("call", "classify");
+            QCOMPARE(restored.rows().last(), QString(input == QString("-3") ? "-1" : input == QString("0") ? "0" : "1"));
+            if (before != restored.save()) restored.press("undo");
+            QCOMPARE(restored.save(), before);
+            restored.press("call", "positive");
+            QCOMPARE(restored.rows().last(), QString(input).remove('-'));
+            restored.press("drop");
+        }
+        restored.press("call", "skip");
+        QCOMPARE(restored.rows(), QStringList{"7"});
+        restored.press("paste", "0");
+        restored.press("call", "safe");
+        QVERIFY(restored.error().isEmpty());
+        QCOMPARE(restored.rows(), QStringList({"7", "0"}));
+        restored.press("paste", "-4");
+        restored.press("call", "safe");
+        QCOMPARE(restored.rows().last(), QString("-0.25"));
+    }
+
+    void invalidConditionalPrograms() {
+        Backend b;
+        b.press("program", "test << if then 5 stoA 0 inv end >>");
+        const auto before = b.saveWithHistory();
+        for (const auto &body : {"if 1 end", "if 1 then 2", "then 2 end", "else 2 end",
+                                 "if 1 then else else end", "if 1 then then end", "end",
+                                 "if 1 then -> a << end >>", "-> a << if a then >> end",
+                                 "-> if << 1 >>"}) {
+            b.press("program", QString("test << ") + body + " >>");
+            QCOMPARE(b.error(), QString("Invalid program"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("program", "test << " + QString("if 1 then ").repeated(33) + "2" + QString(" end").repeated(33) + " >>");
+        QCOMPARE(b.error(), QString("Invalid program"));
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Need X value"));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("paste", "1_m");
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Invalid number"));
+        b.press("paste", "1");
+        const auto live = b.saveWithHistory();
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Division by zero"));
+        QCOMPARE(b.saveWithHistory(), live);
+    }
+
+    void nativeProgramDelimiters() {
+        Backend b;
+        b.press("program", "diff « → a b « a b - » »");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(b.program("diff"), QString("<< -> a b << a b - >> >>"));
+        const auto saved = b.saveWithHistory();
+        b.press("program", "diff << -> a b << a b - >> >>");
+        QCOMPARE(b.saveWithHistory(), saved);
+        Backend restored;
+        restored.restore(saved);
+        restored.press("paste", "10");
+        restored.press("paste", "4");
+        restored.press("call", "diff");
+        QCOMPARE(restored.rows(), QStringList{"6"});
+        restored.press("program", "diff « -> a << a »");
+        QCOMPARE(restored.error(), QString("Invalid program"));
+        QCOMPARE(restored.program("diff"), b.program("diff"));
+    }
+
+    void localProgramParameters() {
+        Backend b;
+        b.press("paste", "99");
+        b.press("sto", "a");
+        b.press("program", "diff << -> a b << a b - >> >>");
+        b.press("program", "adjust << -> a << a 1 + 'a' sto a rcl >> >>");
+        b.press("program", "nested << -> a << 5 -> a << a >> a diff >> >>");
+        b.press("program", "identity << -> value << value >> >>");
+        b.press("paste", "12");
+        b.press("paste", "4");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        const auto before = restored.save();
+        restored.press("call", "diff");
+        QCOMPARE(restored.rows(), QStringList{"8"});
+        restored.press("undo");
+        QCOMPARE(restored.save(), before);
+        restored.press("redo");
+        restored.press("call", "adjust");
+        QCOMPARE(restored.rows(), QStringList{"9"});
+        restored.press("call", "nested");
+        QCOMPARE(restored.rows(), QStringList{"-4"});
+        QCOMPARE(restored.variables(), b.variables());
+        for (const auto &value : {"#FFh", "1/3_m", "1.23456789012345678901234567890123456789"}) {
+            restored.press("paste", value);
+            const auto exact = restored.press("copy").copyText;
+            restored.press("call", "identity");
+            QVERIFY(restored.error().isEmpty());
+            QCOMPARE(restored.press("copy").copyText, exact);
+            restored.press("drop");
+        }
+    }
+
+    void invalidProgramBindings() {
+        Backend b;
+        b.press("program", "test << -> a b << a b / >> >>");
+        b.press("program", "erase << -> a << a purg >> >>");
+        b.press("program", "empty << -> a << a sto >> >>");
+        b.press("program", "duplicate << -> a << a a >> >>");
+        b.press("paste", "7");
+        const auto before = b.saveWithHistory();
+        for (const auto &body : {"<< -> << 1 >> >>", "<< -> a a << a >> >>", "<< -> pi << pi >> >>",
+                                 "<< -> A << A >> >>", "<< -> a << >> >>", "<< -> a << a >>",
+                                 "<< -> a >>", "<< 1 >> >>", "<< -> 4 << 4 >> >>"}) {
+            b.press("program", QString("test ") + body);
+            QCOMPARE(b.error(), QString("Invalid program"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        for (const auto &name : {"test", "erase", "empty"}) {
+            b.press("call", name);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("paste", "0");
+        const auto zero = b.saveWithHistory();
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Division by zero"));
+        QCOMPARE(b.saveWithHistory(), zero);
+        for (int i = 2; i < 100; ++i) b.press("enter");
+        const auto full = b.saveWithHistory();
+        b.press("call", "duplicate");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+    }
+
+    void failedProgramsAreAtomic() {
+        Backend b;
+        b.press("paste", "9");
+        b.press("program", "bad << stoA 1 sig+ rad 5 temp sto 0 / >>");
+        b.press("program", "outer << 2 * bad >>");
+        b.press("program", "loopA << loopB >>");
+        b.press("program", "loopB << loopA >>");
+        b.press("program", "many << " + QString("enter drop ").repeated(2500) + ">>");
+        b.press("program", "budget << many many >>");
+        b.press("paste", "5");
+        b.press("undo");
+        const auto before = b.saveWithHistory();
+        for (const auto &name : {"outer", "loopA", "budget", "missing"}) {
+            b.press("call", name);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << :run >>", "a << << 3 >> >>"}) {
+            b.press("program", definition);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("redo");
+        QCOMPARE(b.rows().last(), QString("5"));
+        b.press("rcl", "bad");
+        const auto withProgram = b.saveWithHistory();
+        for (const auto &op : {"sig+", "stws", "+", "sqrt"}) {
+            b.press(op);
+            QCOMPARE(b.error(), QString("Invalid number"));
+            QCOMPARE(b.saveWithHistory(), withProgram);
+        }
+    }
+
+    void namedVariables() {
+        Backend b;
+        b.press("sto", "radius");
+        QCOMPARE(b.error(), QString("Need X value"));
+        b.press("paste", "1.234567890123456789");
+        b.press("stoA");
+        b.press("sto", "radius");
+        QVERIFY(b.rows().isEmpty());
+        QCOMPARE(b.variables().value("radius").toString(), QString("1.23456789"));
+        b.press("paste", "#255d");
+        b.press("sto", "mask");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.variables(true), b.variables(true));
+        restored.press("hex");
+        restored.press("rcl", "mask");
+        QCOMPARE(restored.press("copy").copyText, QString("#FFh"));
+        restored.press("rcl", "radius");
+        QCOMPARE(restored.press("copy").copyText, QString("1.234567890123456789"));
+        restored.press("sto", "mask");
+        restored.press("undo");
+        QCOMPARE(restored.variables().value("mask").toString(), QString("#FFh"));
+        b.press("purg", "mask");
+        QVERIFY(!b.variables().contains("mask"));
+        b.press("undo");
+        QVERIFY(b.variables().contains("mask"));
+        b.press("redo");
+        QVERIFY(!b.variables().contains("mask"));
+        b.press("7");
+        const auto before = b.save();
+        b.press("rcl", "missing");
+        QCOMPARE(b.error(), QString("Unknown variable"));
+        QCOMPARE(b.save(), before);
+        b.press("sto", "A");
+        QCOMPARE(b.error(), QString("Invalid variable name"));
+        QCOMPARE(b.save(), before);
+        b.press("undo");
+        QVERIFY(b.rows().isEmpty());
+        b.press("A");
+        QCOMPARE(b.press("copy").copyText, QString("1.234567890123456789"));
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        const auto full = b.save();
+        b.press("rcl", "radius");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.save(), full);
+    }
+
+    void namedConstants() {
+        Backend b;
+        b.press("tau");
+        QCOMPARE(b.press("copy").copyText, QString("6.283185307179586476925286766559005768394338798750211641949889185"));
+        b.press("rad");
+        b.press("sin");
+        QCOMPARE(b.press("copy").copyText, QString("0"));
+        b.press("phi");
+        QCOMPARE(b.press("copy").copyText, QString("1.618033988749894848204586834365638117720309179805762862135448623"));
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"0"});
+    }
+
+    void decimalMidpointsRoundToEven() {
+        // Differential seed 4829107, case 15186. The stored quotient plus
+        // the last operand ends in ...415, exactly halfway at 64 digits.
+        Backend b;
+        b.press("paste", "0.00057552834894403780");
+        b.press("paste", "0.00882631488004017365");
+        b.press("/");
+        b.press("paste", "0.0696161789156812705");
+        b.press("+");
+        QCOMPARE(b.press("copy").copyText,
+                 "0.1348221404937728781406338564806230717288433309252661234218933942");
+
+        const auto zeros = QString(62, '0');
+        auto check = [&](QString y, QString x, QString op, QString expected) {
+            Backend calc;
+            calc.press("paste", y);
+            calc.press("paste", x);
+            calc.press(op);
+            QCOMPARE(calc.press("copy").copyText, expected);
+        };
+        check("1", "5e-64", "+", "1");
+        check("-1", "5e-64", "-", "-1");
+        check("1." + zeros + "1", "1.5", "*", "1.5" + QString(61, '0') + "2");
+        check("2." + zeros + "1", "2", "/", "1");
+        check("1", "4.99e-64", "+", "1");
+        check("1", "5.01e-64", "+", "1." + zeros + "1");
+    }
+
     void calculations_data() {
         QTest::addColumn<QString>("keys");
         QTest::addColumn<QString>("answer");
@@ -406,27 +1491,30 @@ private slots:
         row("1e50 1 + 1e50 -", "1");
         row("123456789 987654321 *", "121932631112635269");
         row("1 7 /", "0.14285714285714285714");
-        row("2 sign 3 ^", "-8");
-        row("2 3 sign ^", "0.125");
+        row("2 neg 3 ^", "-8");
+        row("2 3 neg ^", "0.125");
         row("2 0.5 ^", "1.4142135623730950488");
         row("2 sqrt", "1.4142135623730950488");
-        row("3 sign square", "9");
+        row("3 neg square", "9");
         row("8 inv", "0.125");
         row("2 ln", "0.69314718055994530942");
         row("2 log", "0.30102999566398119521");
         row("1 exp", "2.7182818284590452354");
-        row("3 sign ten", "0.001");
+        row("3 neg ten", "0.001");
         row("0 fact", "1");
         row("20 fact", "2432902008176640000");
         row("50 fact 49 fact /", "50");
-        row("3 sign", "-3");
+        row("3 neg", "-3");
+        row("3 sign", "1");
+        row("0 sign", "0");
+        row("3 neg sign", "-1");
         row("pi", "3.1415926535897932385");
         row("180 sin", "0");
         row("1e1000 cos", "0.17364817766693034885");
         row("90 cos", "0");
         row("45 tan", "1");
         row("89.999999999999999999 tan", "57295779513082320877");
-        row("30 sign sin", "-0.5");
+        row("30 neg sin", "-0.5");
         row("0.5 asin", "30");
         row("0.5 acos", "60");
         row("1 atan", "45");
@@ -442,7 +1530,7 @@ private slots:
         row("angle 1e10 sin", "-0.48750602508751069153");
         row("angle 1e50 1e50 / tan", "1.5574077246549022305");
         row("angle pi 2 / cos", "0");
-        row("angle pi sign sin", "0");
+        row("angle pi neg sin", "0");
         row("125 12.5 %", "15.625");
         row("1e10000 1e10000 /", "1");
         row("1e1000 2 /", "5e999");
@@ -450,8 +1538,8 @@ private slots:
         row("1.25 2 +", "3.25");
         row("1e3 2 *", "2000");
         row("27 3 root", "3");
-        row("8 sign 3 root", "-2");
-        row("4 2 sign root", "0.5");
+        row("8 neg 3 root", "-2");
+        row("4 2 neg root", "0.5");
         row("9 0.5 root", "81");
         row("1 sinh", "1.1752011936438014569");
         row("1 cosh", "1.5430806348152437785");
@@ -464,7 +1552,7 @@ private slots:
         row("100 10 logx", "2");
         row("1 2 logx", "0");
         row("17 5 mod", "2");
-        row("17 sign 5 mod", "3");
+        row("17 neg 5 mod", "3");
         row("0.3 0.1 mod", "0");
         row("0.31 0.1 mod", "0.01");
     }
@@ -494,31 +1582,31 @@ private slots:
         check("1 enter 0 /", "Division by zero");
         check("0 inv", "Division by zero");
         check("1 enter 0 mod", "Division by zero");
-        check("0 enter 1 sign ^", "Division by zero");
+        check("0 enter 1 neg ^", "Division by zero");
         check("0 ln", "Log requires a positive value");
-        check("1 sign log", "Log requires a positive value");
+        check("1 neg log", "Log requires a positive value");
         check("0 enter 2 logx", "Log requires a positive value");
         check("8 enter 1 logx", "Log base must be > 0 and ≠ 1");
-        check("8 enter 2 sign logx", "Log base must be > 0 and ≠ 1");
-        check("4 sign sqrt", "Square root of negative number");
+        check("8 enter 2 neg logx", "Log base must be > 0 and ≠ 1");
+        check("4 neg sqrt", "Square root of negative number");
         check("4 enter 0 root", "Root degree cannot be zero");
-        check("4 sign enter 2 root", "No real root");
-        check("2 sign fact", "Factorial needs an integer ≥ 0");
+        check("4 neg enter 2 root", "No real root");
+        check("2 neg fact", "Factorial needs an integer ≥ 0");
         check("1 . 5 fact", "Factorial needs an integer ≥ 0");
         check("4 0 0 1 fact", "Numeric overflow");
         check("9 0 tan", "Tangent undefined at this angle");
         check("angle pi 2 / tan", "Tangent undefined at this angle");
         check("2 asin", "ASIN and ACOS require |x| ≤ 1");
-        check("2 sign acos", "ASIN and ACOS require |x| ≤ 1");
+        check("2 neg acos", "ASIN and ACOS require |x| ≤ 1");
         check("0 acosh", "ACOSH requires x ≥ 1");
-        check("1 sign atanh", "ATANH requires |x| < 1");
-        check("1 sign enter . 5 ^", "Undefined result");
+        check("1 neg atanh", "ATANH requires |x| < 1");
+        check("1 neg enter . 5 ^", "Undefined result");
         check("1 e 9 exp", "Numeric overflow");
-        check("1 e 9 enter sign exp", "Numeric underflow");
+        check("1 e 9 enter neg exp", "Numeric underflow");
         check("1 e 1 0 0 0 0 square", "Numeric overflow");
-        check("1 e sign 1 0 0 0 0 square", "Numeric underflow");
+        check("1 e neg 1 0 0 0 0 square", "Numeric underflow");
         check("1 e 1 0 0 0 1 enter", "Numeric overflow");
-        check("1 e sign 1 0 0 0 1 space", "Numeric underflow");
+        check("1 e neg 1 0 0 0 1 space", "Numeric underflow");
         check("1 e enter", "Invalid number");
     }
 
@@ -562,7 +1650,7 @@ private slots:
             QCOMPARE(b.error(), "Need X value");
             QVERIFY(!b.canUndo());
         }
-        for (auto key : {"+", "-", "*", "/", "^", "%", "root", "mod", "logx", "swap", "over", "roll"}) {
+        for (auto key : {"+", "-", "*", "/", "^", "%", "root", "mod", "logx", "swap", "over", "roll", "pick"}) {
             Backend b;
             b.press(key);
             QCOMPARE(b.error(), "Need X and Y values");
@@ -574,15 +1662,343 @@ private slots:
             b.press("enter");
             b.press(key);
             QCOMPARE(b.error(), "Need Y value");
-            b.press(QString(key) == "roll" ? "1" : "3");
+            b.press((QString(key) == "roll" || QString(key) == "pick") ? "1" : "3");
             b.press(key);
             QVERIFY2(b.error().isEmpty(), key);
         }
     }
 
+    void inspectStackAndRegisters() {
+        Backend b;
+        b.press("paste", "1.234567890123456_m");
+        b.press("stoA");
+        b.press("paste", "1/3");
+        b.press("stoF");
+        b.press("undo");
+        const auto saved = b.save();
+        QCOMPARE(b.rows(true), QStringList({"1.234567890123456_m", "1/3"}));
+        QCOMPARE(b.memory(true).first(), QString("1.234567890123456_m"));
+        QCOMPARE(b.memory().first(), QString("1.23456789_m"));
+        QCOMPARE(b.save(), saved);
+        QVERIFY(b.canRedo());
+        b.press("redo");
+        QCOMPARE(b.memory(true).last(), QString("1/3"));
+    }
+
+    void resultHistoryPreservesValues() {
+        Backend b;
+        b.recordResult("empty");
+        b.press("pi");
+        const auto pi = b.press("copy").copyText;
+        b.recordResult("pi");
+        b.press("paste", "1/3_m");
+        b.recordResult("1/3_m");
+        b.press("paste", "#FFh");
+        b.recordResult("#FFh");
+        b.press("clear");
+        Backend restored;
+        const auto saved = b.saveWithHistory();
+        restored.restore(saved);
+        QCOMPARE(restored.saveWithHistory(), saved);
+        QCOMPARE(restored.results(true).first().value, pi);
+        restored.press("result", "1");
+        QCOMPARE(restored.press("copy").copyText, pi);
+        restored.press("undo");
+        QVERIFY(restored.rows().isEmpty());
+        restored.press("result", "2");
+        QCOMPARE(restored.press("copy").copyText, QString("1/3_m"));
+        restored.press("paste", "3");
+        restored.press("result");
+        restored.press("hex");
+        QCOMPARE(restored.rows().last(), QString("#FFh"));
+        QCOMPARE(restored.results().size(), 3);
+        const auto before = restored.saveWithHistory();
+        restored.restore(saved.chopped(1));
+        QCOMPARE(restored.saveWithHistory(), before);
+        restored.restore(b.save());
+        QVERIFY(restored.results().isEmpty());
+    }
+
+    void resultHistoryLimit() {
+        Backend b;
+        for (int i = 1; i <= 101; ++i) {
+            b.press("clear");
+            b.press("paste", QString::number(i));
+            b.recordResult(QString::number(i));
+        }
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        const auto rows = restored.results();
+        QCOMPARE(rows.size(), 100);
+        QCOMPARE(rows.first().number, 2);
+        QCOMPARE(rows.last().number, 101);
+        const auto before = restored.saveWithHistory();
+        restored.press("result", "1");
+        QCOMPARE(restored.error(), QString("Result not found"));
+        QCOMPARE(restored.saveWithHistory(), before);
+        restored.press("result", "2");
+        QCOMPARE(restored.rows().last(), QString("2"));
+        for (int i = 2; i < 100; ++i) restored.press("enter");
+        restored.press("result", "101");
+        QCOMPARE(restored.error(), QString("Stack full"));
+        restored.press("clear");
+        restored.press("result");
+        QCOMPARE(restored.error(), QString("Need X value"));
+    }
+
+    void configurableSessionLimits() {
+        Backend b;
+        Backend::SessionDefaults defaults;
+        defaults.undoLimit = 150;
+        defaults.resultLimit = 150;
+        b.startSession(defaults);
+        QVERIFY(!b.canUndo());
+        for (int i = 1; i <= 151; ++i) {
+            b.press("clear");
+            b.press("paste", QString::number(i));
+            b.recordResult(QString::number(i));
+        }
+        const auto saved = b.saveWithHistory();
+        b.restore(saved);
+        QCOMPARE(b.results().size(), 150);
+        QCOMPARE(b.results().first().number, 2);
+        for (int i = 0; i < 150; ++i) b.press("undo");
+        QVERIFY(!b.canUndo());
+        const auto undone = b.saveWithHistory();
+        defaults.undoLimit = 2;
+        defaults.resultLimit = 2;
+        b.startSession(defaults);
+        b.restore(saved);
+        QCOMPARE(b.rows(), QStringList{"151"});
+        QCOMPARE(b.results().first().number, 150);
+        b.press("undo");
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"150"});
+        QVERIFY(!b.canUndo());
+        b.restore(undone);
+        b.press("redo");
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList{"77"});
+        QVERIFY(!b.canRedo());
+    }
+
+    void persistentUndoRedo() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("sto", "length");
+        b.press("paste", "12");
+        b.press("sig+");
+        b.press("rad");
+        const auto before = b.save();
+        b.press("rcl", "length");
+        const auto middle = b.save();
+        b.press("eval");
+        b.press("hex");
+        const auto after = b.save();
+        b.press("undo");
+        b.press("undo");
+        const auto session = b.saveWithHistory();
+        Backend reopened;
+        reopened.restore(session);
+        QCOMPARE(reopened.save(), middle);
+        QCOMPARE(reopened.saveWithHistory(), session);
+        reopened.press("undo");
+        QCOMPARE(reopened.save(), before);
+        for (int i = 0; i < 3; ++i) reopened.press("redo");
+        QCOMPARE(reopened.save(), after);
+        QVERIFY(!reopened.canRedo());
+
+        const auto intact = reopened.saveWithHistory();
+        for (const auto &bad : {session.chopped(1), session + "x", session.left(8)}) {
+            reopened.restore(bad);
+            QCOMPARE(reopened.saveWithHistory(), intact);
+        }
+        reopened.restore(session);
+        reopened.press("sqrt");
+        QVERIFY(!reopened.error().isEmpty());
+        QVERIFY(reopened.canRedo());
+        reopened.press("drop");
+        QVERIFY(!reopened.canRedo());
+        reopened.restore(middle);
+        QVERIFY(!reopened.canUndo());
+        QVERIFY(!reopened.canRedo());
+    }
+
+    void persistentUndoLimitAndGroups() {
+        Backend b;
+        b.press("paste", "7");
+        for (int i = 0; i < 100; ++i) b.press("angle");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        for (int i = 0; i < 100; ++i) {
+            QVERIFY(restored.canUndo());
+            restored.press("undo");
+        }
+        QVERIFY(!restored.canUndo());
+        QCOMPARE(restored.rows(), QStringList{"7"});
+        b.restore(restored.saveWithHistory());
+        for (int i = 0; i < 100; ++i) {
+            QVERIFY(b.canRedo());
+            b.press("redo");
+        }
+        QVERIFY(!b.canRedo());
+        b.press("1");
+        restored.restore(b.saveWithHistory());
+        restored.press("2");
+        restored.press("enter");
+        restored.press("undoEntry");
+        QCOMPARE(restored.rows(), QStringList{"7"});
+        b.restore(restored.saveWithHistory());
+        b.press("redoEntry");
+        QCOMPARE(b.rows(), QStringList({"7", "12"}));
+    }
+
+    void lastArgRecallsStoredOperands() {
+        Backend b;
+        b.press("lastarg");
+        QVERIFY(!b.error().isEmpty());
+        b.press("paste", "10");
+        b.press("paste", "4");
+        b.press("/");
+        b.press("square");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"6.25", "2.5"}));
+        restored.press("undo");
+        restored.press("undo");
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"2.5", "10", "4"}));
+        restored.press("undo");
+        QCOMPARE(restored.rows(), QStringList{"2.5"});
+        restored.press("redo");
+        restored.press("swap");
+        restored.press("lastx");
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"2.5", "4", "10", "4", "10", "4"}));
+
+        b.press("clear");
+        b.press("paste", "1/3_m");
+        b.press("paste", "1_cm");
+        b.press("convert");
+        QVERIFY(b.error().isEmpty());
+        restored.restore(b.save());
+        restored.press("clear");
+        restored.press("paste", "0");
+        restored.press("inv");
+        QVERIFY(!restored.error().isEmpty());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"0", "1/3_m", "1_cm"}));
+        for (int i = 3; i < 99; ++i) restored.press("enter");
+        const auto before = restored.saveWithHistory();
+        restored.press("lastarg");
+        QCOMPARE(restored.error(), QString("Stack full"));
+        QCOMPARE(restored.saveWithHistory(), before);
+        restored.press("drop");
+        restored.press("lastarg");
+        QCOMPARE(restored.rows().size(), 100);
+    }
+
+    void lastXRecallsOriginalOperand() {
+        Backend b;
+        b.press("1");
+        const auto initial = b.save();
+        b.press("lastx");
+        QCOMPARE(b.error(), QString("No previous X value"));
+        QCOMPARE(b.save(), initial);
+        b.press("0");
+        b.press("space");
+        b.press("4");
+        b.press("/");
+        const auto quotient = b.save();
+        b.press("square");
+        const auto squared = b.save();
+        b.press("undo");
+        QCOMPARE(b.save(), quotient);
+        b.press("redo");
+        QCOMPARE(b.save(), squared);
+        b.press("lastx");
+        QCOMPARE(b.rows(), QStringList({"6.25", "2.5"}));
+
+        Backend restored;
+        restored.restore(quotient);
+        restored.press("0");
+        const auto before = restored.save();
+        restored.press("/");
+        QVERIFY(!restored.error().isEmpty());
+        QCOMPARE(restored.save(), before);
+        restored.press("undo");
+        restored.press("lastx");
+        QCOMPARE(restored.rows(), QStringList({"2.5", "4"}));
+        for (auto key : {"swap", "stoA", "rad", "clear", "lastx", "lastx"}) restored.press(key);
+        QCOMPARE(restored.rows(), QStringList({"4", "4"}));
+        restored.restore(initial);
+        restored.press("lastx");
+        QVERIFY(!restored.error().isEmpty());
+    }
+
+    void lastXPreservesValueTypes() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("eval");
+        Backend restored;
+        restored.restore(b.save());
+        restored.press("lastx");
+        QCOMPARE(restored.press("copy").copyText, QString("1/3_m"));
+        b.press("paste", "#FFh");
+        b.press("b2r");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("#255d"));
+        b.press("clear");
+        b.press("pi");
+        const auto pi = b.press("copy").copyText;
+        b.press("square");
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        const auto full = b.save();
+        b.press("lastx");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.save(), full);
+        b.press("drop");
+        b.press("lastx");
+        QCOMPARE(b.press("copy").copyText, pi);
+    }
+
+    void pickCopiesStoredValue() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("paste", "20");
+        b.press("2");
+        const auto before = b.save();
+        b.press("pick");
+        QCOMPARE(b.rows(), QStringList({"1/3_m", "20", "1/3_m"}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        for (const auto *bad : {"0", "-1", "1.5", "4", "2_m"}) {
+            b.press("paste", bad);
+            const auto saved = b.save();
+            b.press("pick");
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.save(), saved);
+            b.press("undo");
+            QCOMPARE(b.rows().size(), 3);
+        }
+        b.press("clear");
+        b.press("pi");
+        const auto pi = b.press("copy").copyText;
+        for (int i = 2; i <= 99; ++i) b.press("paste", QString::number(i));
+        b.press("paste", "99");
+        b.press("pick");
+        QCOMPARE(b.rows().size(), 100);
+        QCOMPARE(b.press("copy").copyText, pi);
+    }
+
     void rejectedOperationsLeaveStateIntact() {
-        for (QString sequence : {"1 e space", "1 enter 2 roll", "roll", "1 roll", "sqrt",
-                                 "over", "stoA", "1 +", "1 swap", "1 over", "1 e sign enter"}) {
+        for (QString sequence : {"1 e space", "1 enter 2 roll", "1 enter 2 pick", "roll", "1 roll", "sqrt",
+                                 "over", "stoA", "1 +", "1 swap", "1 over", "1 e neg enter"}) {
             Backend b;
             auto keys = sequence.split(' ');
             const auto op = keys.takeLast();
@@ -635,7 +2051,7 @@ private slots:
         b.press("angles");
         QVERIFY(!b.display()["baseMenu"].toBool());
         QVERIFY(b.display()["angleMenu"].toBool());
-        for (const auto *key : {"C", "D", "E", "F"}) {
+        for (const auto *key : {"D", "E", "F"}) {
             QVERIFY(!b.press(key).stackAction);
             QCOMPARE(b.save(), before);
         }
@@ -690,7 +2106,7 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"#ABCDEF"});
         b.press("hex");
         QVERIFY(b.editing());
-        b.press("sign");
+        b.press("neg");
         b.press("space");
         b.press("#");
         b.press("hexF");
@@ -814,7 +2230,7 @@ private slots:
         QCOMPARE(b.rows().last(), "#FFh");
         b.press("#");
         const auto saved = b.save();
-        for (auto key : {"#", "sign", "enter", "space", "dec"}) {
+        for (auto key : {"#", "neg", "enter", "space", "dec"}) {
             b.press(key);
             QCOMPARE(b.error(), "Invalid number");
             QCOMPARE(b.save(), saved);
@@ -822,7 +2238,7 @@ private slots:
         restored.restore(saved);
         QVERIFY(restored.display()["hexEntry"].toBool());
         restored.press("hexA");
-        restored.press("sign");
+        restored.press("neg");
         restored.press("back");
         QCOMPARE(restored.rows().last(), "#");
         restored.press("back");
@@ -882,7 +2298,7 @@ private slots:
         b.press("#");
         b.press("1");
         for (int i = 0; i < 63; ++i) b.press("0");
-        b.press("sign");
+        b.press("neg");
         const auto saved = b.save();
         b.press("0");
         QCOMPARE(b.error(), "Numeric overflow");
@@ -1052,7 +2468,7 @@ private slots:
         b.press("9");
         b.press("maskr");
         QCOMPARE(b.error(), "Invalid bit count");
-        b.press("sign");
+        b.press("neg");
         b.press("rol");
         QCOMPARE(b.error(), "Invalid bit count");
         b.press("drop");
@@ -1273,6 +2689,142 @@ private slots:
         QCOMPARE(b.press("copy").copyText, "42.01");
     }
 
+    void desktopPreservesAllStoredDigits() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const auto file = home.filePath("precision.conf");
+        const QString third = "0." + QString(64, '3');
+        const QString nearOne = "1." + QString(62, '0') + "1";
+        {
+            QSettings settings(file, QSettings::IniFormat);
+            Backend b;
+            settings.setValue("session", b.save());
+            settings.sync();
+            DesktopSession session(b, settings);
+            QVERIFY(!session.temporary());
+            b.configure("significant", 1);
+            for (auto key : {"1", "enter", "3", "/", "stoA"}) b.press(key);
+            b.press("paste", nearOne);
+            b.press("drop");
+            b.press("undo");
+            QCOMPARE(b.rows(true), QStringList({third, nearOne}));
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), b.saveWithHistory(), 5000);
+        }
+        QSettings settings(file, QSettings::IniFormat);
+        Backend b;
+        DesktopSession session(b, settings);
+        QVERIFY(!session.temporary());
+        QCOMPARE(b.rows().last(), "1");
+        QCOMPARE(b.rows(true), QStringList({third, nearOne}));
+        QCOMPARE(b.memory(true).first(), third);
+        b.press("redo");
+        QCOMPARE(b.rows(true), QStringList{third});
+        b.press("undo");
+        QCOMPARE(b.press("copy").copyText, nearOne);
+        b.press("paste", "1");
+        b.press("-");
+        QCOMPARE(b.press("copy").copyText, "1e-63");
+    }
+
+    void desktopSavesUnfinishedEntry() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings settings(home.filePath("session.conf"), QSettings::IniFormat);
+        Backend b;
+        const auto previous = b.save();
+        settings.setValue("session", previous);
+        settings.sync();
+        DesktopSession session(b, settings);
+        QVERIFY(!session.temporary());
+        for (auto key : {"1", "2", "e", "neg"}) b.press(key);
+        QTest::qWait(700);
+        QCOMPARE(settings.value("session").toByteArray(), previous);
+        QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), b.saveWithHistory(), 5000);
+        Backend copy;
+        QVERIFY(copy.restore(settings.value("session").toByteArray()));
+        QVERIFY(copy.editing());
+        QCOMPARE(copy.rows(), QStringList{"12e-"});
+        copy.press("undoEntry");
+        QVERIFY(copy.rows().isEmpty());
+    }
+
+    void desktopSessionRecovery() {
+        // A separate process exercises both the event-loop shutdown path and
+        // abrupt termination without sharing QSettings' in-process cache.
+        const auto path = qEnvironmentVariable("OMARPN_TEST_PROFILE");
+        if (!path.isEmpty()) {
+            Backend b;
+            QSettings settings(path, QSettings::IniFormat);
+            DesktopSession session(b, settings);
+            QVERIFY(!session.temporary());
+            if (qEnvironmentVariableIsSet("OMARPN_TEST_QUIT")) {
+                QVERIFY(b.canRedo());
+                b.press("redoEntry");
+                b.configure("significant", 17);
+                QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+            } else {
+                for (auto key : {"4", "2", "enter", "stoA", "5", "6", "enter", "undoEntry"})
+                    b.press(key);
+                b.configure("group", true);
+            }
+            QCoreApplication::exec();
+            return;
+        }
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const auto file = home.filePath("session.conf");
+        QSettings settings(file, QSettings::IniFormat);
+        Backend original;
+        settings.setValue("session", original.save());
+        settings.sync();
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("OMARPN_TEST_PROFILE", file);
+        env.remove("OMARPN_TEST_QUIT");
+        QProcess child;
+        child.setProcessEnvironment(env);
+        child.setProgram(QCoreApplication::applicationFilePath());
+        child.setArguments({"desktopSessionRecovery"});
+        child.start();
+        QVERIFY(child.waitForStarted());
+        QTRY_VERIFY_WITH_TIMEOUT((settings.sync(), settings.value("group").toBool()), 5000);
+        {
+            Backend second;
+            DesktopSession copy(second, settings);
+            QVERIFY(copy.temporary());
+            QCOMPARE(second.rows(), QStringList{"42"});
+            second.press("clear");
+            QTest::qWait(2200);
+        }
+        child.kill();
+        QVERIFY(child.waitForFinished());
+        settings.sync();
+        Backend restored;
+        QVERIFY(restored.restore(settings.value("session").toByteArray()));
+        QCOMPARE(restored.rows(), QStringList{"42"});
+        QCOMPARE(restored.memory().first(), "42");
+        QVERIFY(restored.canUndo());
+        QVERIFY(restored.canRedo());
+
+        // The killed process left its lock behind. Recover it and quit
+        // before the debounce timer can run.
+        env.insert("OMARPN_TEST_QUIT", "1");
+        child.setProcessEnvironment(env);
+        child.start();
+        QVERIFY(child.waitForFinished(5000));
+        QCOMPARE(child.exitCode(), 0);
+        settings.sync();
+        Backend reopened;
+        DesktopSession session(reopened, settings);
+        QVERIFY(!session.temporary());
+        QCOMPARE(reopened.options().value("significant").toInt(), 17);
+        QCOMPARE(reopened.rows(), QStringList({"42", "56"}));
+        reopened.press("undo");
+        QCOMPARE(reopened.rows(), QStringList({"42", "56"}));
+        QVERIFY(reopened.editing());
+        reopened.press("undoEntry");
+        QCOMPARE(reopened.rows(), QStringList{"42"});
+    }
+
     void importsRpnCalcProfile() {
         QTemporaryDir home;
         QVERIFY(home.isValid());
@@ -1331,7 +2883,7 @@ private slots:
 
     void entryAndHistoryLimits() {
         Backend b;
-        for (auto key : {"undo","redo","back",".",".","5","e","e",".","sign","sign","2"})
+        for (auto key : {"undo","redo","back",".",".","5","e","e",".","neg","neg","2"})
             b.press(key);
         QCOMPARE(b.press("copy").copyText, QString("0.5e2"));
         b.press("enter");
@@ -1369,7 +2921,7 @@ private slots:
         b.press("+");
         b.press("undoEntry");
         QCOMPARE(b.rows(), QStringList({"9", "56"}));
-        for (auto key : {"1", "2", "space", "3", ".", "4", "e", "sign", "2"}) b.press(key);
+        for (auto key : {"1", "2", "space", "3", ".", "4", "e", "neg", "2"}) b.press(key);
         b.press("undoEntry");
         QCOMPARE(b.rows().last(), QString("12 "));
         b.press("redoEntry");
@@ -1416,7 +2968,7 @@ private slots:
 
     void scienceAndMemory() {
         Backend b;
-        for (auto k : {"3","0","sin","stoA","angle","2","e","sign","3"}) b.press(k);
+        for (auto k : {"3","0","sin","stoA","angle","2","e","neg","3"}) b.press(k);
         Backend copy;
         copy.restore(b.save());
         QVERIFY(!copy.degrees());
@@ -1436,7 +2988,7 @@ private slots:
 
     void correctNegativeEntry() {
         Backend b;
-        for (auto k : {"5","sign","back"}) b.press(k);
+        for (auto k : {"5","neg","back"}) b.press(k);
         QVERIFY(b.rows().isEmpty());
     }
 
@@ -1752,6 +3304,11 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
+        QCOMPARE(window->title(), "OmaRPN");
+        QVERIFY(window->setProperty("temporarySession", true));
+        QCOMPARE(window->title(), "OmaRPN (temporary)");
+        QVERIFY(window->setProperty("temporarySession", false));
+
         auto *pulse = item(window->contentItem(), "feedback-3");
         QVERIFY(pulse);
         QTest::keyClick(window, Qt::Key_3);
@@ -1909,16 +3466,19 @@ private slots:
         QVERIFY(unit);
         clickKey("angleIndicator");
         int angleSlot = 0;
-        for (auto name : {"deg", "rad", "C", "D", "E", "F"}) {
+        for (auto name : {"deg", "rad", "grad", "D", "E", "F"}) {
             auto *key = item(window->contentItem(), name);
             QVERIFY(key);
             key->parentItem()->ensurePolished();
             QCOMPARE(key->mapRectToScene(key->boundingRect()), slotsBefore.at(angleSlot));
-            QCOMPARE(key->isEnabled(), angleSlot < 2);
-            QCOMPARE(key->property("text").toString(), angleSlot < 2 ? QString(name).toUpper() : QString());
+            QCOMPARE(key->isEnabled(), angleSlot < 3);
+            QCOMPARE(key->property("text").toString(), angleSlot < 3 ? QString(name).toUpper() : QString());
             QCOMPARE(key->property("primary").toBool(), angleSlot == 0);
             ++angleSlot;
         }
+        clickKey("grad");
+        QCOMPARE(unit->property("text").toString(), "GRAD");
+        clickKey("angleIndicator");
         clickKey("rad");
         QCOMPARE(unit->property("text").toString(), "RAD");
         QVERIFY(item(window->contentItem(), "A"));
@@ -1931,6 +3491,9 @@ private slots:
         QTest::keyClick(window, Qt::Key_F4);
         QTest::keyClick(window, Qt::Key_R);
         QCOMPARE(unit->property("text").toString(), "RAD");
+        clickKey("angleIndicator");
+        QTest::keyClick(window, Qt::Key_G);
+        QCOMPARE(unit->property("text").toString(), "GRAD");
         clickKey("angleIndicator");
         clickKey("deg");
         QCOMPARE(backend.rows(), QStringList{"7"});
@@ -2071,13 +3634,18 @@ private slots:
         sequence("4 left sqrt", "16");
         sequence("2 left ^", "100");
         sequence("0 left inv", "1");
-        sequence("left sign", "3.1415926535897932385");
+        sequence("1 space 3 / right 7", "1/3");
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_9);
+        QCOMPARE(backend.rows().last(), QString("0.33333333333333333333"));
+        sequence("left neg right 8", "π");
+        sequence("left neg", "3.1415926535897932385");
         sequence("1 space 2 space 3 space 3 right swap", "1");
         sequence("1 left back", "");
         sequence("8 space 3 right sqrt", "2");
         sequence("1 0 right ^", "1");
         sequence("1 right inv", "0");
-        sequence("right sign", "2.7182818284590452354");
+        sequence("right neg", "2.7182818284590452354");
         sequence("1 2 left swap", "1");
         sequence("1 right enter cos", "1.5430806348152437785");
         sequence("0 right enter left tan", "0");
@@ -2086,7 +3654,7 @@ private slots:
         clickKey("left");
         clickKey("enter");
         QVERIFY(backend.degrees());
-        sequence("left right sign", "2.7182818284590452354");
+        sequence("left right neg", "2.7182818284590452354");
         sequence("left left 4 sqrt", "2");
         QTest::keyClick(window, Qt::Key_Left);
         QTest::keyClick(window, Qt::Key_R);
@@ -2117,6 +3685,12 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(), QString("2"));
         secondary("paste");
         QCOMPARE(backend.rows(), QStringList({"2","2"}));
+        QGuiApplication::clipboard()->setText("32_°F");
+        secondary("paste");
+        QCOMPARE(backend.rows().last(), QString("32_degF"));
+        secondary("copy");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("32_degF"));
+        backend.press("drop");
         secondary("random");
         QCOMPARE(backend.rows().size(), 3);
 
@@ -2136,6 +3710,35 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               key->mapToScene(key->boundingRect().center()).toPoint());
         };
+        backend.press("clear");
+        backend.press("2");
+        option("units");
+        QTRY_COMPARE(menu->property("page").toString(), QString("units"));
+        option("unit-ft");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"2_ft"});
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("unit-in");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"24_in"});
+        clickKey("menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("statistics");
+        QTRY_COMPARE(menu->property("page").toString(), QString("statistics"));
+        backend.press("clear");
+        backend.press("8");
+        option("stat-sig+");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.display()["observations"].toInt(), 1);
+        QTest::keyClick(window, Qt::Key_F5);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("stat-mean");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"8"});
+        backend.press("clsig");
+        clickKey("menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
         option("group");
         QVERIFY(backend.options()["group"].toBool());
         option("significant-minus");
@@ -2255,7 +3858,7 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("7"));
         backend.press("clear");
         auto checkLegends = [&] {
-            for (const QString name : {"swap", "#", "base", "0", "sqrt", "sign"}) {
+            for (const QString name : {"swap", "#", "base", "0", "7", "8", "9", "sqrt", "neg"}) {
                 auto *key = item(window->contentItem(), name);
                 auto *left = item(window->contentItem(), "legend-" + name + "-left");
                 auto *right = item(window->contentItem(), "legend-" + name + "-right");
@@ -2266,7 +3869,7 @@ private slots:
                 QVERIFY2(a.right() + 1 <= b.left(), qPrintable(name));
                 QVERIFY2(qAbs(a.center().y() - b.center().y()) <= 1, qPrintable(name));
                 QVERIFY2(qAbs((a.left() + b.right()) / 2 - key->width() / 2) <= 1, qPrintable(name));
-                if (name == "sign") QVERIFY(b.right() - a.left() < key->width() * 0.6);
+                if (name == "neg") QVERIFY(b.right() - a.left() < key->width() * 0.6);
                 QCOMPARE(a.height(), left->height());
                 QCOMPARE(b.height(), right->height());
             }
@@ -2294,6 +3897,24 @@ private slots:
         window->resize(292, 440);
         QTRY_VERIFY(button->width() < keySize.width());
         QTRY_COMPARE(stack->property("levels").toInt(), 5);
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto *category = item(content, "unitCategory");
+        QVERIFY(category);
+        category->setProperty("currentIndex", 2); // Volume has the most choices.
+        QTRY_VERIFY(item(content, "unit-galUK"));
+        auto *lastUnit = item(content, "unit-galUK");
+        auto *convert = item(content, "unit-convert");
+        QVERIFY(convert && lastUnit->isVisible());
+        QTRY_VERIFY(lastUnit->height() >= 32);
+        QVERIFY(convert->height() >= 32);
+        QVERIFY(convert->height() <= lastUnit->height() * 1.5);
+        QVERIFY(lastUnit->mapToScene({0, lastUnit->height()}).y() <= convert->mapToScene({0, 0}).y());
+        QVERIFY(convert->mapToScene({0, convert->height()}).y() <= window->height());
+        option("unit-galUK");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows().last(), QString("9_galUK"));
+        backend.press("undo");
         auto *exponent = item(window->contentItem(), "legend-.-left");
         auto *undoLegend = item(window->contentItem(), "legend-swap-left");
         QVERIFY(exponent && undoLegend);

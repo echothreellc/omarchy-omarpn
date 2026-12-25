@@ -2,24 +2,64 @@
 
 ## Building and testing
 
-The build requires CMake, a C++17 compiler, make, pkg-config, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
+The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
 
 | Command | Purpose |
 | --- | --- |
-| `bin/build` | Build the release executable at `build/omarpn` |
+| `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
 | `bin/test` | Rebuild and run the Qt tests offscreen |
+| `bin/numeric-test` | Compare 10,000 calculations against independent references |
 | `bin/coverage` | Check line coverage with GCC and gcov |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
+## Numerical differential testing
+
+See the [design proposal](docs/proposals/NUMERICAL_TESTING.md) for the comparison rules, case selection and the first rounding defect found.
+
+Install `python-mpmath` for this test only. Alternatively, use
+`uv pip install --target build/numeric-deps mpmath` from the repository root.
+The launcher builds a test-only executable linked against `omarpn_core`.
+Neither Python nor the test executable ships with the calculator.
+
+```sh
+bin/numeric-test                            # 10,000 cases with a new seed
+bin/numeric-test --extended --seed 4829107  # 100,000 cases in CI
+bin/numeric-test --stress --seed 4829107    # 1,000,000 cases
+bin/numeric-test --count 2000 --seed 73
+bin/numeric-test --seed 4829107 --case 15186
+```
+
+Every run starts with fixed boundary checks. Subsequent cases cycle through
+arithmetic, extreme exponents, cancellation, chained operations, exact
+fractions, statistics, roots, powers, logs, exponentials, trigonometry,
+hyperbolic functions, factorials and domain errors. Each case gets its own
+random generator derived from the seed and one-based case number. The
+driver starts a clean calculator for each expression.
+
+The reference uses Python decimals, exact fractions and integers, and the
+pure-Python backend of mpmath. It uses 250 decimal digits for inexact work
+and rounds intermediate stack results to 64 digits with ties to even.
+It checks exact fraction labels and expected error messages separately.
+Any discrepancy fails the run, including a single last-place difference.
+The runner recalculates mismatches at 500 digits to detect an unstable
+reference. A timeout or premature driver exit also fails the run.
+
+On failure, inspect `build/numeric-<seed>-failures.jsonl`. Each record
+includes the input, seed, case number, expected and actual outputs and
+failure category. Replaying a single case uses a separate report. CI
+uploads failures by architecture. Keep the original expression when
+reporting a discrepancy, since the generator can change between revisions.
+Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
+
 ## Building another frontend
 
-The [design proposals](proposals/README.md) cover [local MCP access](proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](proposals/CROSS_PLATFORM.md).
+The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
 
-The desktop app and the command-line example share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
+The desktop app and the command-line calculator share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 
@@ -27,10 +67,10 @@ To build and test just the engine and command-line client, run these commands fr
 cmake -S . -B build/headless -DOMARPN_BUILD_GUI=OFF
 cmake --build build/headless
 ctest --test-dir build/headless --output-on-failure
-./build/headless/omarpn-cli 3 enter 4 + left sqrt
+./build/headless/omarpn-cli --keys 3 enter 4 + left sqrt
 ```
 
-This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With no arguments, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
+This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With `--keys` alone, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
 
 For a C++ client, link `omarpn_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
 
@@ -48,20 +88,63 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 
 | Display field | Meaning |
 | --- | --- |
+| `observations` | Number of values in the single-variable statistics dataset. |
 | `rows`, `depth`, `editing` | Formatted strings in stack order, with x last. An unfinished entry follows x and does not count toward depth. |
 | `wordEntry` | True when the current token starts with `#`. |
 | `hexLegends` | Permanent hexadecimal legends indexed by digit key, active when `hexEntry` is true. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
-| `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
+| `shift`, `second`, `hyperbolic`, `degrees`, `angleUnit` | Active modes. `angleUnit` gives DEG, RAD or GRAD. Shift is empty, `left`, or `right`. |
 | `base`, `wordSize`, `baseMenu`, `angleMenu`, `disabled` | Active base, unsigned word width in bits, which selector is open, and unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli hex '#' hexF hexF dec` returns `#255d`.
+Send `angles` to toggle the angle selector and `deg`, `rad` or `grad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli --keys hex '#' hexF hexF dec` returns `#255d`.
 
-To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
+To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli --keys bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
 
 The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
+
+### Command verification
+
+For commands based on the HP 48G/GX, use the
+[Pocket Guide menus](https://literature.hpcalc.org/community/hp48g-pg-en.pdf#page=20)
+for names and the [User’s Guide](https://www.hp.com/ctg/Manual/c00442262.pdf)
+stack diagrams for behavior. Flag naming and key conflicts before implementation.
+If a diagram is ambiguous, try the example on a calculator or emulator and
+record the model. Leave unresolved overloads open. Identify later-model
+behavior and OmaRPN extensions explicitly in help and tests.
+
+Cite the manual page in regression tests. Exercise accepted object types,
+operand order, result count and order, and error recovery with the original
+stack and session intact. Use distinct inputs so a reversal is visible.
+
+For arrays and statistics, pay particular attention to these cases.
+
+- Check two-dimensional CROSS, coordinate modes and the argument order of
+  →V2, →V3 and V→. Check dimension forms for SIZE, CON, RDM and RANM,
+  including resize order, padding and random range.
+- Trace index updates for GETI and PUTI, operand order for SUB and REPL,
+  and output levels for row and column conversions. Check rectangular
+  matrix division separately from LSQ and record decomposition output order.
+- Check when Σ+ consumes multiple scalar levels. Trace ΣDAT and ΣPAR through
+  clearing and replacement, including invalid selections and XCOL/YCOL.
+- Check model transforms, coefficient order, prediction domains, CORR and
+  COV behavior, and BESTFIT ties. For distributions check parameter order,
+  degrees of freedom and tail direction.
+
+### Named programs
+
+The [shared instruction parser](src/program.cpp) maps expression tokens to
+backend actions. For a direct client, use `press("program", "cube << 3 ^ >>")`
+to define a program and `press("call", "cube")` to execute it. Inspect the
+source with `program("cube")`. Nested operations use `apply()` so the outer
+call owns rollback, undo and the change notification.
+
+[Algebraic expressions](src/algebra.cpp) use the same backend. Send
+`press("paste", "'cube(x)=x^3'")` followed by `press("define")` to store a
+function. Use `press("call", "cube")` to invoke it or paste a quoted
+expression and send `press("eval")`. Use `Backend::tokenize()` for CLI lines
+so quoted expressions containing spaces remain one operand.
 
 ### Programmer and stack keys
 
@@ -89,28 +172,34 @@ AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitw
 Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `#3h` in HEX and the second returns `#2h`.
 
 ```sh
-./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl
-./build/omarpn-cli 8 base E base D '#' 8 1 enter 1 left shl right shl
+./build/omarpn-cli --keys 8 base E base D '#' 8 1 enter 1 left shl
+./build/omarpn-cli --keys 8 base E base D '#' 8 1 enter 1 left shl right shl
 ```
 
 ## Packaging and releases
 
+Follow the [release checklist](docs/RELEASING.md) from preparation through post-release verification.
+
+The standard install and the `omarpn` Arch package include both executables.
+Keep libedit in the package runtime dependencies. The
+[headless build](#building-another-frontend) installs only `omarpn-cli`.
+
 Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
 
-On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.6.0` with the version in `CMakeLists.txt`.
+On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.7.0` with the version in `CMakeLists.txt`.
 
 ```sh
 sudo pacman -S --needed desktop-file-utils hicolor-icon-theme qt6-wayland ttf-liberation xdg-desktop-portal
-bin/package v0.6.0
+bin/package v0.7.0
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 
 `bin/package` fills in the version and source checksum in [the Arch recipe](packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
 
-**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.6.0 from the current commit, run `git tag v0.6.0` followed by `git push origin v0.6.0`.
+**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.7.0 from the current commit, run `git tag v0.7.0` followed by `git push origin v0.7.0`.
 
-GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and launches the calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
+GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks both executables. It runs a CLI calculation without a display and launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
-Keep GitHub release immutability enabled. Before tagging, point the README at the new version and use `gh release verify-asset` with the exact tag and repository to gate installation. Package hashes are available only after the tagged builds finish.
+Keep GitHub release immutability enabled. Before tagging, update the README package links, filenames, verification command and `SHA256SUMS` link together. The workflow publishes the hashes in the release notes and checksum file.
 
-After publication, verify both packages with `gh release verify-asset` and compare their SHA-256 hashes with the CI artifacts. Pin those hashes in the README and the release notes before recommending installation. Test that a mismatched digest prevents the privileged command. Never replace a published package or reuse a tag.
+After publication, verify both packages with `gh release verify-asset` and compare them with the CI artifacts. Test that a missing or mismatched checksum prevents installation. Never replace a published package or reuse a tag.

@@ -6,11 +6,11 @@
 
 OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
+**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [CLI](#command-line-calculator) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 <p align="center">
-  <img src="preview.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
-  <img src="preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
+  <img src="docs/screenshots/preview-dark.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
+  <img src="docs/screenshots/preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
 </p>
 
 - **Keyboard and touch** — use shortcuts, tap the colored shift keys, or swipe to undo a whole number.
@@ -22,29 +22,45 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 **Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
 
-Choose the **v0.6.0** package matching the output of `uname -m`.
+Both **v0.7.0** Arch packages include the desktop app (`omarpn`) and the
+command-line calculator (`omarpn-cli`). Choose the package matching `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/omarpn-0.7.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/omarpn-0.7.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package in `~/Downloads` and leave it compressed. Run the entire block. It checks the package against the SHA-256 digest pinned here and only requests administrator privileges if the check succeeds. If verification fails, stop and discard the download.
+Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/SHA256SUMS)
+in `~/Downloads`. Keep the original filenames and leave the package compressed.
+
+For additional verification before installing, use the
+[GitHub CLI](https://cli.github.com/manual/gh_release_verify-asset) from
+`~/Downloads` to confirm the package belongs to the release. If this
+optional check fails, stop.
+
+```sh
+gh release verify-asset v0.7.0 "omarpn-0.7.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
+```
+
+Run the entire block. It checks only the package for your architecture and
+requests administrator privileges only if verification succeeds.
 
 ```sh
 (
   cd "$HOME/Downloads" || exit 1
   arch=$(uname -m)
   case "$arch" in
-    x86_64)  digest=ddef3ae54fc956bd9f57df15933a2e6f2658fc43351b83402b40dd9c1e317faf ;;
-    aarch64) digest=3794989e479378fbecb2574a16a4b0b6c6bed0725d4aa907a4d4c4c3f7ea928e ;;
+    x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.6.0-1-$arch.pkg.tar.zst"
-  printf '%s  %s\n' "$digest" "$package" | sha256sum --check - &&
+  package="omarpn-0.7.0-1-$arch.pkg.tar.zst"
+  digest=$(awk -v file="$package" '$2 == file { print $1 }' SHA256SUMS) || exit 1
+  printf '%s  %s\n' "$digest" "$package" | sha256sum --check --strict - &&
     sudo pacman -U "./$package"
 )
 ```
+
+If checksum verification fails, stop and download both files again from the same release.
 
 Press **Super+Space** and search for **OmaRPN**. Installation leaves Omacalc and your key bindings unchanged.
 
@@ -58,13 +74,14 @@ To uninstall the Arch package, run `sudo pacman -R omarpn`.
 Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake mpfr qt6-base qt6-declarative qt6-svg
+sudo pacman -S --needed git base-devel cmake libedit gmp mpfr qt6-base qt6-declarative qt6-svg
 git clone https://github.com/echothreellc/omarchy-omarpn.git
 cd omarchy-omarpn
 bin/build
 ```
 
-Run `./build/omarpn` to try it. To install it for your account, run the following from the project directory.
+Try `./build/omarpn` for the desktop or `./build/omarpn-cli '3 4 +'` for
+the terminal. Install both for your account from the project directory.
 
 ```sh
 cmake --install build --prefix "$HOME/.local"
@@ -81,6 +98,859 @@ The running calculator follows the palette automatically. The standalone launche
 
 </details>
 
+## Command-line calculator
+
+With the combined package or a standard source install, run `omarpn-cli`
+to open the interactive calculator. Desktop and CLI sessions stay separate.
+
+For a CLI-only source install, use CMake, a C++17 compiler, pkg-config,
+Qt 6 Core, libedit, GMP and MPFR 4.2 or later. The CLI runs without a graphical session.
+
+```sh
+cmake -S . -B build/cli -DOMARPN_BUILD_GUI=OFF
+cmake --build build/cli
+cmake --install build/cli --prefix "$HOME/.local"
+```
+
+With `~/.local/bin` on your PATH, try these calculations.
+
+```sh
+omarpn-cli 12 3 /                  # 4
+omarpn-cli '5 fact'                   # 120
+omarpn-cli '3 square 4 square + sqrt'  # 5
+omarpn-cli '-2.5 100 *'           # -250
+printf '12 3 /\n2 +\n' | omarpn-cli  # 6
+```
+
+Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
+(the golden ratio) as operands. For example, `omarpn-cli 'tau 3 *'` gives
+the circumference of a circle with radius 3. In `--keys` mode, `e` still
+starts an exponent.
+
+Each number pushes one operand. Use `enter` to duplicate the top value.
+Use `neg` to negate x and `sign` to get −1, 0 or 1 according to its sign.
+For example, `-7 neg` gives `7` and `-7 sign` gives `-1`. The keypad’s
+**±** key still changes the sign, including during exponent entry.
+In `--keys` mode, the legacy key ID `sign` still presses **±**.
+
+Use `fact` to calculate the factorial of the top
+value. It must be an integer from 0 through 4000.
+Quote expressions containing `*` so the shell leaves it intact. Run
+`omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
+Use **↑** and **↓** to recall commands across launches. Use **←** and
+**→** to move the cursor, edit the line, then press **Enter** to run it.
+Press **Ctrl+R** and type part of a command to search backward through
+history. Press **Ctrl+R** again for an older match, **Enter** to run the
+match, or **Ctrl+G** to cancel. Search includes saved commands unless you
+started with `--fresh`.
+
+Press **Tab** to complete a command, constant, saved variable name or unit.
+For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
+`60_mp` and press **Tab** to complete `60_mph`. Matching is case-sensitive.
+If several choices share a prefix, press **Tab** again to list them.
+Type `help` to list commands or `help root` to see operand order and an example.
+For `27 3 root → 3`, the rightmost input is x (3) and the number below it
+is y (27). Results also show the top of the stack on the right.
+Press **Tab** after `help sqr` to complete `sqrt`. From the shell, use
+`omarpn-cli help sqrt` or `omarpn-cli --help sqrt`. Help leaves the stack
+and undo history unchanged. Type `undo` to reverse a step or `quit` to exit.
+
+Interactive output follows your terminal palette. Cyan marks the prompt,
+stack levels and labels. Bold green highlights x and red marks errors.
+As you type, the CLI highlights commands and program delimiters in cyan,
+numbers in green, names and quoted expressions in yellow, and units in
+magenta. Red flags malformed numbers, unknown units and unexpected symbols.
+A name can be a new variable, so its color does not imply it exists.
+Highlighting leaves the input and history unchanged.
+
+Run `omarpn-cli --no-color` or set `NO_COLOR=1` to disable colors.
+One-shot commands, pipes, JSON, keypad mode and dumb terminals stay plain.
+
+To inspect the calculator, enter a command at the prompt or put it at the end
+of an expression. These commands leave stack values, registers and undo history intact.
+
+| Command | Output |
+| --- | --- |
+| `stack` | Every occupied level, right-aligned up to 100, with `X 1` at the bottom and `Y 2` above it |
+| `regs` | All six registers, A through F |
+| `status` | Angle unit, base, word size, precision, stack depth and observation count |
+| `vars` | Named variables and their values |
+
+At the interactive prompt, use `:full` for a one-time view at stored precision.
+For example, after `1 3 /`, type `:full` to see all 64 significant digits.
+The next calculation uses your usual display precision.
+
+| Command | Show at stored precision |
+| --- | --- |
+| `:full` | x only |
+| `:full 2` | y, or use any occupied level number |
+| `:full stack` | Every level, regardless of `stack_depth` |
+| `:full regs` | Registers A–F |
+| `:full vars` | Named variables |
+| `:full results` | Saved calculations and their results |
+
+These commands use the same formatting as `--full`. They leave the stack,
+undo and redo, command history and saved results unchanged.
+
+For example, `42 stoA` stores 42 in A and leaves it on the stack. Use `A` to
+recall it or `regs` to see `A = 42` alongside the other registers. The same
+pattern applies through `stoF` and `F`. With `--full`, all listed levels and
+registers use stored precision. With `--json`, `regs` adds a `registers` object
+to the snapshot.
+
+Use `n pick` to copy level n to the top or `n roll` to move it there.
+Both consume the depth before counting from x (level 1). For example,
+`10 20 30 3 pick` leaves `10 20 30 10` on the stack. `1 pick` duplicates x
+like `enter`, and `2 pick` copies y like `over`.
+
+Use `lastx` to push a copy of x from just before the last successful
+calculation or conversion. For example, `10 4 / lastx` leaves `2.5 4`,
+so `*` returns 10. Repeated recalls, stack operations (including `clear`),
+memory commands, mode changes and failed calculations leave LAST X intact.
+Undo and redo restore it along with the stack. Before the first calculation,
+`lastx` reports that no previous X value is available.
+
+Use `lastarg` to recall all operands of that calculation in their original
+order. For example, `10 4 / lastarg` leaves `2.5 10 4`. A following `-`
+computes 10 − 4 and leaves `2.5 6`. For a unary operation such as `sqrt`,
+`lastarg` and `lastx` both recall x. For `%`, `lastarg` recalls y and x even
+though the calculation also keeps y. Recall is one undoable step and requires
+room for every operand. Older sessions that saved only x recall just that
+value until the next calculation.
+
+The interactive CLI saves the stack, last operands, six registers, named variables, angle unit, number base,
+and word size after each change. By default it keeps the last 100 command lines, skipping
+consecutive duplicates. Type `history` for a numbered list or `history 10` for
+the last ten commands. Numbers keep increasing during a session. After command
+101, the list runs from 2 to 101. The history file stores only commands, so
+the next launch numbers those same entries from 1 to 100. Listing history
+leaves the stack and history unchanged.
+By default the interactive CLI saves up to 100 calculator steps across launches.
+Each change counts separately, so `10 4 /` takes three steps. After restarting,
+`undo` restores 10 and 4. You can quit, reopen and use `redo` to divide again.
+A new calculator change clears redo. Command history is separate, so even
+after `clear`, previous values may still be recovered with `undo`.
+The CLI stores its own state under `$XDG_STATE_HOME/omarpn-cli/` (default
+`~/.local/state/omarpn-cli/`), separate from the desktop calculator.
+Only one terminal can open each persistent session at a time, including the
+unnamed session. Use a different name or `--fresh` in another terminal.
+Close older CLI versions before managing their sessions, since those
+versions do not check session locks.
+
+At the interactive prompt, enter a shortcut on its own line to echo and run
+a previous command. History records the expanded command. A failed lookup
+leaves both the stack and history unchanged.
+
+| Shortcut | Command to run |
+| --- | --- |
+| `!!` | Previous command |
+| `!42` | Entry numbered 42 in `history` |
+| `!-3` | Third most recent command |
+| `!sin` | Most recent command starting with `sin` |
+| `!?sqrt?` | Most recent command containing `sqrt` |
+
+Run `omarpn-cli --fresh` to start empty without reading or writing either file.
+One-shot calculations, pipes, `--json` and `--keys` always run in isolation.
+
+Arguments and pipes print the final top value. Use `--full` for stored precision
+or `--json` for a final display snapshot. A failed operation stops batch input
+with exit status 1. In the prompt, the operands remain available for correction.
+
+**Existing scripts** should add `--keys` to keep the original keypad and JSON
+protocol. See [the command-line examples](DEVELOPMENT.md) for details.
+
+### Script files
+
+Save the following as `triangle.rpn`:
+
+```text
+#!/usr/bin/env -S omarpn-cli -f
+# Find the hypotenuse
+3 square
+4 square    # second side
++ sqrt
+```
+
+Run `omarpn-cli --file triangle.rpn` to print **5**. The short form is
+`omarpn-cli -f triangle.rpn`. With `omarpn-cli` on your PATH, the optional
+first line also lets you run `chmod +x triangle.rpn` and then `./triangle.rpn`.
+
+Scripts launched with `--file` start empty and share one stack across lines. Use the same
+RPN expressions as at the prompt, without shell quoting. Blank lines are
+ignored. A standalone `#` starts a comment through the end of the line.
+Word literals such as `#FFh` remain valid.
+
+Only the final x is printed by default. End with `stack`, `regs`, `vars` or
+`status` for a report. Use `--full` for stored precision or `--json` for a
+single final snapshot. The first failed operation stops execution with exit
+status 1 and a filename and line number on standard error. Running with
+`--file` leaves saved sessions and history untouched.
+
+#### Run a script at the calculator prompt
+
+Use `:run PATH` to run a file on the current stack. For example, if
+`double.rpn` contains `2 *`, try:
+
+```text
+omarpn> 21
+X 1  21
+omarpn> :run double.rpn
+X 1  42
+```
+
+Relative paths start in the directory where you launched the CLI. You can
+use `~/` or an absolute path. The rest of the line is the path, so enter
+spaces without quotes. Only RPN expressions and reports run inside the file.
+Shell commands and interactive commands such as `:run` and `quit` are unavailable.
+
+Successful runs use the current session’s variables, registers and modes.
+Each operation keeps its usual undo step. Command history records the
+`:run` invocation and `results` records calculation lines. If the script
+fails, the prompt reports the error and restores the calculator, undo/redo
+and results to their state before the run.
+
+### Startup configuration
+
+The interactive CLI reads `$XDG_CONFIG_HOME/omarpn-cli/config` (normally
+`~/.config/omarpn-cli/config`). The file is optional. Here are the built-in
+defaults, with an example named session commented out:
+
+```ini
+# Display
+color = auto
+highlight = on
+stack_depth = 10
+precision = 10
+
+# New sessions
+angle = deg
+base = dec
+word_size = 64
+# default_session = work
+
+# History
+history_size = 100
+undo_size = 100
+results_size = 100
+```
+
+Use one setting per line. A `#` starts a comment. Invalid settings produce a
+warning with the file and line number. Other settings still apply.
+
+- `color` accepts `auto`, `never` or `always`. The last enables colors even
+  when `TERM` is unset. `--no-color`, `NO_COLOR` and `TERM=dumb` disable colors.
+- `highlight` accepts `on` or `off`. Use `highlight = off` to keep colored
+  prompts, results and errors while typing in plain text.
+- `stack_depth` (1–100) sets how many levels appear automatically (default 10).
+  With 17 levels, `⋮  7 more` appears above the top 10. Type `stack` to see
+  every level or set `stack_depth = 100` to always show the full stack.
+- `precision` (1–20) controls displayed
+  significant digits. `--full` shows stored precision.
+- `angle` (`deg`, `rad` or `grad`), `base` (`bin`, `oct`, `dec` or `hex`) and
+  `word_size` (1–64 bits) apply to new sessions. Restored sessions keep
+  their saved modes.
+- `default_session` selects a [named session](#named-sessions). An explicit
+  `--session NAME` takes precedence. `--fresh` uses the configured defaults
+  without loading or saving a session.
+- `history_size` (1–10000) limits command lines. `undo_size` (1–255) limits
+  undo and redo steps combined. `results_size` (1–255) limits saved results.
+  Lower limits can discard older entries when the files are next saved.
+
+Use `--no-config` to skip this file. Combine it with `--fresh` for an empty
+calculator with built-in defaults. Batch expressions, pipes, `--file`,
+`--json`, `--keys` and the desktop app ignore this file.
+
+### Multiline editing
+
+At the interactive prompt, press **Enter** inside a program or an open
+single-quoted expression to continue at `...>`. Nested programs work with
+either `<< >>` or `« »`. Finish the outer program with its name and `sto`.
+
+```text
+omarpn> << -> a b
+...>   << a square
+...>      b square + sqrt >>
+...> >> hypotenuse sto
+omarpn> 3 4 hypotenuse
+X 1  5
+```
+
+End any calculation line with a backslash (`\`) to keep writing. For
+example, enter `3 square \` and then `4 square + sqrt` to get 5.
+
+While the continuation prompt is visible, enter a command on its own line.
+
+| Command | Effect |
+| --- | --- |
+| `:show` | Review the lines entered so far. |
+| `:back` | Remove the last line so you can replace it. Removing the first line returns to the main prompt. |
+| `:cancel` | Discard the draft without changing the stack or history. |
+
+Edit the current line as usual. Blank continuation lines are ignored.
+The CLI joins completed lines with spaces and runs the command once.
+Use **↑** to recall the whole command for editing. **Ctrl+D** on an empty
+line exits without running the draft. Script files still use one command
+line per submission.
+
+### Configurable prompt
+
+Add a `prompt` line to `~/.config/omarpn-cli/config` to choose what appears
+before each command. Omit it to keep `omarpn>` or `omarpn[work]>`.
+
+```ini
+prompt = {session} [{angle} {base}] ({depth}) >
+```
+
+In an empty session named `work`, the prompt follows your calculations.
+
+```text
+work [DEG DEC] (0) > 3 4 +
+X 1  7
+work [DEG DEC] (1) > rad
+X 1  7
+work [RAD DEC] (1) >
+```
+
+| Field | Value |
+| --- | --- |
+| `{session}` | Active name, `(unnamed)` or `(fresh)` |
+| `{angle}` | DEG, RAD or GRAD |
+| `{base}` | BIN, OCT, DEC or HEX |
+| `{depth}` | Total stack depth, even when `stack_depth` hides levels |
+| `{word_size}` | Current word size in bits |
+
+Mix fields with plain text or use a fixed prompt such as `prompt = >`.
+The CLI adds a trailing space and applies your color settings. Braces
+are reserved for fields. Unknown fields, control characters and empty
+prompts trigger a warning and leave the previous setting in effect.
+
+### Automatic startup script
+
+To define variables at each interactive launch, save this example as
+`~/.config/omarpn-cli/startup.rpn` (or `$XDG_CONFIG_HOME/omarpn-cli/startup.rpn`):
+
+```text
+# Standard gravity and speed of light
+9.80665 gravity sto
+299792458 light_speed sto
+```
+
+At the prompt, `gravity rcl` now pushes 9.80665. The file is optional and
+uses the same [RPN script syntax](#script-files) as `:run`. It works with or
+without a `config` file.
+
+The script runs before the first prompt, after settings and any saved
+session have loaded, and when you create a session with `:session new`. It runs for every named session and for `--fresh`.
+Changes persist with the session unless you use `--fresh`. A line such as
+`2 *` would double the restored x on every launch. Use `sto` to define
+variables without leaving extra values on the stack.
+
+If any operation fails, the CLI reports the file and line, restores the
+pre-script state and continues to the prompt. If initialization fails during
+`:session new`, the CLI keeps the original session active and cancels creation. Startup lines stay out of
+`history` and `results`. Reapplying definitions that leave the calculator
+unchanged preserves undo and redo history.
+
+Use `--no-startup` to skip only the script or `--no-config` to skip both
+startup files. Batch commands, pipes, `--file`, `--keys`, `--json` and the
+desktop calculator never run the startup script.
+
+### Named sessions
+
+Start or resume a named session from the shell:
+
+```sh
+omarpn-cli --session work
+omarpn-cli --session lab
+omarpn-cli --list-sessions
+omarpn-cli --list-sessions --json
+```
+
+The prompt shows the active name, for example `omarpn[work]>`. Each name
+has its own stack, registers, variables, statistics, modes, last operands,
+undo/redo, saved results and command history. Type `quit` and reopen the same
+name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
+when a default name is configured.
+
+`--list-sessions` always prints `(unnamed)` first. It marks a configured
+`default_session` with `(default)`. For example, with two saved names and
+`work` configured as the default, the output is
+
+```text
+(unnamed)
+lab
+work (default)
+```
+
+Use `--list-sessions --json` in scripts. The first entry, `null`, represents
+the unnamed session. A null `default_session` means no named default is set.
+
+```json
+{"default_session":"work","sessions":[null,"lab","work"]}
+```
+
+If the configured name has no saved directory, the listing marks it
+`(default, not saved)` and JSON reports it only in `default_session`.
+Listing never creates sessions or runs startup scripts. Add `--no-config`
+to ignore the configured default.
+
+Names are case-sensitive and contain 1–64 ASCII letters, digits, hyphens or
+underscores. Start with a letter or digit. Named sessions live under
+`$XDG_STATE_HOME/omarpn-cli/sessions/NAME/`. Use `--session` only at an
+interactive terminal. You can combine it with `--full` or `--no-color`.
+Use `--fresh` on its own for a temporary session.
+
+#### Managing sessions at the prompt
+
+Use `:session` to inspect your current calculator, or `:session list` to
+see the stack depth, number of named entries and last modification time of
+each session. An asterisk marks the active session.
+
+| Command | Action |
+| --- | --- |
+| `:session` | Show counts, history limits, undo and redo depths and active modes |
+| `:session list` | List the unnamed and named sessions |
+| `:session new NAME` | Create a session with configured defaults and switch to it |
+| `:session use NAME` | Switch to an existing session |
+| `:session use` | Return to the unnamed session |
+| `:session -` | Switch back to the previous session |
+| `:session copy NAME` | Copy calculator state without history, leaving the current session active |
+| `:session copy NAME --full` | Also copy command history, results, undo and redo |
+| `:session rename NAME` | Rename the current named session |
+| `:session delete NAME` | Delete an inactive named session after confirmation |
+| `:session help` | Show these commands. `help :session` works too. |
+
+For example, try a calculation in a copy and switch back to the original.
+
+```text
+omarpn[work]> 42
+X 1  42
+omarpn[work]> :session copy trial
+Created session trial
+omarpn[work]> :session use trial
+Switched to session trial
+X 1  42
+omarpn[trial]> 2 *
+X 1  84
+omarpn[trial]> :session -
+Switched to session work
+X 1  42
+```
+
+Both copy modes include the stack, last operands, registers, variables,
+programs, functions, statistics and modes. Changes to a copy are independent.
+New sessions run `startup.rpn` unless disabled. Copying and switching to
+existing sessions skip it. The display settings stay the same across switches.
+
+**Tab** completes `:session`, its subcommands, existing names for `use` and
+`delete`, and `--full` after a copy name. Switching reloads arrow-key recall,
+**Ctrl+R**, history expansion and completion names. Loaded command history
+starts at 1. Session commands stay out of the command history, results and
+undo/redo. With `--fresh`, only session details and help are available.
+
+A failed switch leaves the current session active. Creation, copying and
+renaming refuse existing names. Delete requires `y` or `yes`. Press Enter
+to cancel. **Deletion cannot be undone.** If you rename or delete your
+configured default, update `default_session` to avoid recreating the old
+name on the next launch.
+
+See the [session management proposal](docs/proposals/SESSION_MANAGEMENT.md)
+for locking, storage, failure handling and the three implementation phases.
+
+### Calculation results
+
+At the interactive prompt, use `results` to list saved calculations,
+`results 10` for the ten most recent, or `results sqrt` to search expressions
+without regard to case. For example, in an empty session:
+
+```text
+omarpn> 10 4 /
+X 1  2.5
+omarpn> 49 sqrt
+Y 2  2.5
+X 1  7
+omarpn> results
+    1  10 4 /  →  2.5
+    2  49 sqrt  →  7
+omarpn> clear
+omarpn> 2 result
+X 1  7
+```
+
+`2 result` pushes a copy of saved result 2 in one undoable step. You can
+continue calculating on the same line, as in `2 result 3 *`. The value keeps
+its stored precision, fraction, units and word type. Recalling a random
+number gives you the original draw. Running a command again with `!2`
+uses command history and evaluates it again.
+
+By default the CLI keeps the last 100 results in its session file. Result numbers are
+independent of `history` and stay the same across restarts. Each successful
+calculation line saves its final x. Entering a value also counts. Failed lines,
+reports alone, stack rearrangements, `undo`, `redo` and standalone result
+recalls add nothing. Clearing the stack leaves results available. Use
+`--fresh` to keep results local to a single run.
+
+### Named variables
+
+Use `sto` to move the top value into a named variable, `rcl` to push a copy,
+and `purg` to delete the variable. Type `vars` to list names and values in
+alphabetical order. Try these lines at the interactive prompt.
+
+```text
+5 radius sto
+vars
+'radius' rcl square pi *
+radius purg
+```
+
+The calculation gives `78.53981634`. To run it from a shell, use
+`omarpn-cli '5 radius sto radius rcl square pi *'`. In JSON mode the
+`variables` field lists the formatted values.
+
+Names are case-sensitive. Start with an ASCII letter and use letters,
+digits or underscores after it. Single quotes around a name are optional.
+With or without quotes, names cannot be CLI commands, constants, `e`, or
+registers `A` through `F`. A name must immediately precede its operation
+on the same line.
+
+Storing again replaces the previous value. Named `sto` consumes the top
+value, while `stoA` through `stoF` leave it on the stack. Variables retain
+full precision and word type. Use `undo` to reverse a store or deletion.
+
+### Named RPN programs
+
+Store a sequence of operations under a name and use it inline at the prompt:
+
+```text
+omarpn> << 3 ^ >> 'cube' sto
+omarpn> 3 cube 4 square +
+X 1  43
+```
+
+You can also write `« 3 ^ » 'cube' sto`. HP’s `«`, `»` and `→` are
+interchangeable with `<<`, `>>` and `->`, including in scripts. Keep spaces
+around these symbols. Use [multiline editing](#multiline-editing) at the
+prompt or keep each definition on one line in a script. The calculator
+stores the ASCII form, which is what `rcl`, `vars` and `help cube` display.
+
+Control words are lowercase and case-sensitive, just like `eval` and `sto`.
+In older scripts, change uppercase control words to lowercase. Keep the
+original case of variable names and unit symbols.
+
+From a shell, quote the whole expression to protect the delimiters from redirection:
+
+```sh
+omarpn-cli '<< 3 ^ >> cube sto 3 cube 4 square +'
+```
+
+Programs use the current stack, modes and memory. Try `<< + 2 / >> avg sto`
+followed by `10 20 avg` to get 15. A program can call another by name.
+For example, `<< cube 2 * >> twiceCube sto` makes `3 twiceCube` return 54.
+Calls look up the current definition at execution time. Use `name rcl` to
+read a numeric variable in a program.
+
+| Command | Effect |
+| --- | --- |
+| `vars` | List programs and numeric variables together |
+| `help cube` | Show the definition without changing the stack |
+| `cube rcl` | Push the program itself onto the stack |
+| `3 cube rcl eval` | Execute the recalled program on 3 to get 27 |
+| `cube rcl backup sto` | Copy the program to another name |
+| `cube purg` | Delete the definition |
+
+When x is a program, `eval` removes it and runs that copy on the remaining
+stack. Redefining or deleting the original name after `rcl` leaves the
+recalled copy intact. A failed `eval` restores the program and its inputs.
+Undoing a successful `eval` also restores both. Nested calls share the same
+execution limits as calls by name. For fractions, `eval` still converts to
+decimal, so `1/8 eval` returns 0.125.
+
+Programs share the naming rules and storage of [named variables](#named-variables).
+Storing a number or program under an existing name replaces its previous value.
+Names complete with **Tab**. Definitions persist per session. Use
+[`startup.rpn`](#automatic-startup-script) to define common programs on launch.
+Script files can define and call programs too.
+
+A successful call is one undo step. A failure restores the state immediately
+before the call, including operands, registers, variables and modes. Earlier
+operations on the same line remain in effect. A call can nest up to 32 levels
+and execute up to 10,000 instructions in total. Each definition can contain
+up to 10,000 tokens. Program bodies exclude nested definitions, reports,
+interactive commands, `undo` and `redo`.
+
+#### Local variables and parameters
+
+Use `→` or `->` followed by parameter names and a delimited body. For example:
+
+```text
+omarpn> « → a b « a square b square + sqrt » » 'hypot' sto
+omarpn> 3 4 hypot
+X 1  5
+```
+
+Binding removes one value per name from the stack. The rightmost name
+receives x, so here `a` is 3 and `b` is 4. Each use of a local name pushes
+a copy of its value. For a subtraction example, define
+`<< -> a b << a b - >> >> diff sto`. Then `10 4 diff` returns 6.
+
+Use a binding anywhere in a program to name intermediate values. For
+example, `<< square -> area << area 2 * >> >> doubleArea sto` squares
+the input and binds the result to `area` for the inner block.
+
+- Use distinct, unquoted names in each parameter list. The usual variable
+  naming rules apply. Put spaces around `->`, `<<` and `>>`.
+- Within a block, `a` and `a rcl` recall the local value. `7 a sto` updates
+  that local value. `a purg` is invalid while `a` is local.
+- An inner block can see outer locals and temporarily reuse their names.
+  A called program has its own scopes. Locals disappear at the closing
+  `>>`, leaving any same-named global variable or program intact.
+- Up to 32 blocks can nest per program, counting locals, conditionals and loops. Missing operands or an error
+  inside any block roll back the entire call.
+
+#### Conditionals
+
+Use lowercase `if … then … else … end` inside a named program. For example,
+this program returns the larger of two inputs:
+
+```text
+omarpn> << -> a b << if a b > then a else b end >> >> larger sto
+omarpn> 9 3 larger
+X 1  9
+```
+
+`then` removes the test value from the stack. Any nonzero unitless real
+number selects the first branch. Zero selects the optional `else` branch.
+Only the selected branch runs. If you omit `else`, a false test skips to
+`end`. For example, `<< if enter 0 < then neg end >> positive sto` makes
+a negative input positive and leaves other inputs unchanged.
+
+Comparisons work both at the prompt and in programs. They compare y to x
+and return 1 for true or 0 for false. For example, `1/2 0.5 ==` returns 1.
+
+| Test | Operator | ASCII alternative |
+| --- | --- | --- |
+| Equal | `==` | |
+| Unequal | `≠` | `!=` |
+| Less or greater | `<`, `>` | |
+| Less than or equal | `≤` | `<=` |
+| Greater than or equal | `≥` | `>=` |
+
+Use real numbers or quantities with the same unit. Convert different units
+first and use `b2r` for binary words. Comparisons use stored values, including
+exact rational fractions. In the shell, quote the whole expression to protect
+`<` and `>` from redirection.
+
+Use `same` to check whether two objects have the same type and stored
+contents. It accepts any two stack objects and returns 1 for a match or 0
+otherwise. It compares recalled programs by their stored definitions
+without executing them. The lowercase command name `same` is reserved.
+
+| Expression | Result | Reason |
+| --- | --- | --- |
+| `1/2 0.5 ==` | 1 | Equal numeric values |
+| `1/2 0.5 same` | 0 | Fraction and decimal |
+| `1/2 2/4 same` | 1 | Both fractions reduce to 1/2 |
+| `#10d 10 same` | 0 | Binary word and real number |
+| `1_m 100_cm same` | 0 | Different stored units |
+| `cube rcl cube rcl same` | 1 | Identical program definitions |
+
+The names `if`, `then`, `else` and `end` are reserved. Conditional blocks
+can nest inside each other and local blocks. Close each block before
+leaving the surrounding scope. The calculator rejects mismatched keywords
+when storing the definition. An unhandled error rolls back the call.
+
+#### Multiple branches
+
+Use `case … end` to test alternatives in order. Each branch has its own
+`then … end`. The final `end` closes the whole structure.
+
+```text
+omarpn> << case enter 0 < then drop -1 end enter 0 > then drop 1 end drop 0 end >> classify sto
+omarpn> -3 classify
+X 1  -1
+omarpn> 0 classify
+Y 2  -1
+X 1  0
+```
+
+Each `then` pops a unitless real test value. Zero skips that branch. The first
+nonzero result runs its branch and skips all remaining tests and actions.
+If no test succeeds, the optional commands after the last branch run.
+Here `drop 0` is the default. Use at least one branch and omit `else`.
+The lowercase name `case` is reserved. Type `help case` for a shorter example.
+
+#### Handling errors
+
+Use `iferr … then … [else …] end` to recover from a failed command.
+The commands after `iferr` run first. On error, execution jumps to `then`.
+On success, it jumps to the optional `else` branch or continues after `end`.
+Unlike `if`, `iferr` does not consume a test value.
+
+```text
+omarpn> << iferr inv then drop 0 end >> safeInv sto
+omarpn> 0 safeInv
+X 1  0
+omarpn> 4 safeInv
+Y 2  0
+X 1  0.25
+```
+
+When `inv` fails, its argument is still on the stack. The handler drops
+that argument and pushes 0. Earlier successful commands keep their effects.
+A call to another program counts as one command, so an unhandled error in
+that program restores the state from just before the call.
+
+An outer `iferr` can catch errors in either branch. Instruction and recursion
+limits always stop the whole call. The lowercase name `iferr` is reserved.
+Use `help iferr` for a quick example.
+
+#### Loops
+
+Use `first last start … next` to repeat a calculation without naming a
+counter. This program doubles 1 three times.
+
+```text
+omarpn> << 1 1 3 start 2 * next >> tripleDouble sto
+omarpn> tripleDouble
+X 1  8
+```
+
+`start` takes the two bounds from the stack. After each pass, `next` adds 1
+to the internal counter and repeats if it is still at or below the finish
+value. The body runs once even when the start exceeds the finish.
+
+Use `first last start … increment step` to choose the size and direction
+of each step without naming the counter. This example doubles 1 at counter
+values 5, 3 and 1.
+
+```text
+omarpn> << 1 5 1 start 2 * -2 step >> powers sto
+omarpn> powers
+X 1  8
+```
+
+The body runs at least once. As with `for … step`, each pass must leave
+a nonzero, unitless increment on top of the stack for `step` to consume.
+
+Use `first last for name … next` to count upward in a named program.
+This example sums 1 through 5:
+
+```text
+omarpn> << 0 1 5 for i i + next >> total sto
+omarpn> total
+X 1  15
+```
+
+The first 0 is the running sum. `for` consumes the two bounds and binds
+the start value to a local counter. The first `i` names the counter and
+the second pushes its value for addition. `next` increases the counter
+by 1 and repeats while the new value is at most the finish value.
+As on the HP 48, the body runs **at least once**, even if the start is
+greater than the finish. Bounds can be fractional, unitless real numbers.
+The counter goes out of scope when the loop ends.
+
+Use `first last for name … increment step` to choose the increment.
+For example, sum the odd numbers from 5 down to 1.
+
+```text
+omarpn> << 0 5 1 for i i + -2 step >> odds sto
+omarpn> odds
+X 1  9
+```
+
+`step` pops a nonzero, unitless real increment after each pass. Positive
+increments count up and negative increments count down. The loop includes
+the finish value if the counter lands on it. The body always runs once.
+You can use fractions or compute the increment each time. For example,
+`1 8 for i i i step` leaves 1, 2, 4 and 8 on the stack.
+
+Use `while … repeat … end` when the test should run before every iteration:
+
+```text
+omarpn> << while enter 0 > repeat 1 - end >> down sto
+omarpn> 3 down
+X 1  0
+```
+
+Here `enter` duplicates x so the comparison leaves the original number
+available. `repeat` removes the test value. Zero skips the body and exits.
+Any other unitless real value runs the body, then `end` returns to the test.
+
+Use `do … until … end` to run the body at least once and test after each pass.
+
+```text
+omarpn> << do 1 + until enter 3 >= end >> up sto
+omarpn> 0 up
+X 1  3
+omarpn> 5 up
+Y 2  3
+X 1  6
+```
+
+Here `1 +` runs before the comparison, even when the input already exceeds 3.
+The test after `until` must leave a unitless real number on top of the stack.
+`end` removes that number, repeats on zero and exits on any nonzero value.
+
+Loops can nest and use local variables and conditionals. Iterations and
+nested calls share the 10,000-instruction limit. If the limit is reached,
+a counter cannot advance at stored precision, or an operation fails,
+the calculator restores the state from before the call. Use `help start`, `help for`,
+`help step`, `help while` or `help do` at the prompt. The lowercase names
+`start`, `for`, `next`, `step`, `while`, `repeat`, `do` and `until` are reserved.
+
+### Algebraic functions
+
+Write an equation in single quotes and use `define` to store it. To call
+the function, push the arguments from left to right and type its name.
+
+```text
+omarpn> 'cube(x)=x^3' define
+omarpn> 3 cube
+X 1  27
+omarpn> 'diff(a,b) = a - b' define
+omarpn> 10 3 diff
+Y 2  27
+X 1  7
+```
+
+Use `eval` to calculate a quoted expression. The quotes keep the expression
+on the stack until you evaluate it. You can include spaces inside the quotes
+and nest calls to functions created with `define`.
+
+```text
+omarpn> clear 'diff(cube(3), 2)' eval
+X 1  25
+```
+
+From a shell, preserve the single quotes by wrapping the line in double quotes.
+
+```sh
+omarpn-cli "'hyp(a,b)=sqrt(a^2+b^2)' define 3 4 hyp"
+omarpn-cli "'2+3*4' eval"
+```
+
+- Use decimal or scientific numbers, parentheses, unary signs, and
+  `+`, `-`, `*`, `/`, `^`. Write multiplication explicitly as `2*x`.
+  Powers associate right to left, so `2^3^2` gives 512 and `-2^2` gives -4.
+- Constants are `pi`, `tau`, `phi` and `euler`. Functions include `sqrt`,
+  `square`, `inv`, `neg`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
+  hyperbolic functions and their inverses, `root(y,x)`, `logx(y,x)` and
+  `mod(y,x)`. Argument order follows the corresponding stack command.
+- Parameters are local. Other names refer to stored values at call time.
+  For example, `2 rate sto 'price(x)=x*rate' define 7 price` returns 14.
+  Names follow the [variable rules](#named-variables). The command `define`
+  is reserved. Defining an existing name replaces its value or program.
+- Use `vars`, `help cube`, `cube rcl` and `cube purg` to inspect, recall and
+  delete functions. A recalled equation can run with `eval` using arguments
+  already below it on the stack. Expressions and definitions persist per session.
+- RPN programs can call algebraic functions and use local variables in
+  quoted expressions, as in `<< -> x << 'x + 1' eval >> >> inc sto`.
+  Inside an algebraic expression use mathematical functions and stored
+  algebraic definitions. General stack programs run from RPN.
+- Evaluation is numeric. Unknown names, wrong argument counts and math errors
+  leave the stack as it was before the failing call or `eval`. Calls share
+  the program recursion and instruction limits. One undo reverses a call.
+
 ## Omarchy bar widget
 
 The optional [OmaRPN launcher](https://github.com/echothreellc/omarchy-omarpn-plugin#installation) adds a button to the Omarchy bar. Install the desktop calculator first. The launcher has its own repository and updates independently of the calculator.
@@ -96,6 +966,131 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 | `5 *` | Multiply 7 by 5. The result is **35**. |
 
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
+
+## Units
+
+Enter a number and its unit together with an underscore. In the desktop app,
+press **F6** or choose **☰ → Units**. Choose a category and tap a unit to
+attach it to x. If x already has units, the same action converts it. You can
+also paste quantities such as `1/2_ft` or `9.81_m/s^2`.
+
+`convert` takes the value from y and the target unit from x. The numerical
+part of x is ignored. `ubase` expresses x in SI base units. Both commands
+are available at the bottom of the Units menu.
+
+| CLI expression | Result |
+| --- | --- |
+| `100_km 1_mi convert` | `62.13711922_mi` |
+| `60_mph 1_m/s convert` | `26.8224_m/s` |
+| `32_degF 1_degC convert` | `0_degC` |
+| `2_ft 3_in +` | `27_in` |
+| `12_m 3_s /` | `4_m/s` |
+| `1_N ubase` | `1_kg*m/s^2` |
+
+Addition and subtraction use x's unit. Products, quotients, squares and
+reciprocals combine units. Dividing like dimensions cancels the units.
+Use `*`, `/` and integer exponents from −12 to 12 (excluding zero) inside
+unit expressions. Products and quotients group left to right. Quote a shell
+argument containing `*` to avoid filename expansion.
+
+Units are case-sensitive. You can enter `°F` for `degF` and `°C` for `degC`
+in the CLI, scripts, program definitions and desktop paste. Keep the underscore,
+as in `32_°F 1_°C convert`, which gives `0_degC`. Stored values, program
+definitions, output and Tab completion use `degF` and `degC`.
+Convert these offset scales to Kelvin before multiplication or division.
+For addition or subtraction, first put both temperatures on the same scale.
+US liquid measures are used except for `galUK` (imperial). `hp` is mechanical
+horsepower, `cal` is the thermochemical calorie, and `u` denotes micro in the
+listed symbols. Use one of these symbols or combine them into a compound unit.
+
+| Category | Units |
+| --- | --- |
+| Length | `nm` `um` `mm` `cm` `m` `km` `in` `ft` `yd` `mi` `nmi` |
+| Area | `mm^2` `cm^2` `m^2` `km^2` `in^2` `ft^2` `yd^2` `mi^2` `ha` `acre` |
+| Volume | `cm^3` `m^3` `in^3` `ft^3` `mL` `L` `tsp` `tbsp` `floz` `cup` `pt` `qt` `gal` `galUK` |
+| Mass | `ug` `mg` `g` `kg` `t` `oz` `lb` `st` |
+| Time | `ns` `us` `ms` `s` `min` `hr` `d` `wk` |
+| Speed | `m/s` `km/hr` `ft/s` `mph` `knot` |
+| Temperature | `degC` `degF` `K` `degR` |
+| Angle | `deg` `rad` `grad` `arcmin` `arcsec` |
+| Force and pressure | `N` `kN` `lbf` `Pa` `kPa` `MPa` `bar` `atm` `psi` `torr` |
+| Energy and power | `J` `kJ` `cal` `kcal` `Wh` `kWh` `W` `kW` `MW` `hp` |
+| Frequency | `Hz` `kHz` `MHz` `GHz` |
+| Electrical units | `A` `mA` `V` `mV` `kV` `ohm` `kohm` `F` `uF` `C` `H` |
+| Other SI base units | `mol` `cd` |
+
+### Angles
+
+Use `deg`, `rad` or `grad` to set the mode for plain numbers and inverse trig results.
+A right angle is 90 degrees, π/2 radians or 100 gradians.
+An explicit angle overrides the mode for one `sin`, `cos` or `tan` operation.
+For example, `rad 90_deg sin` returns `1` and leaves the calculator in RAD mode.
+
+You can enter `_°`, `_′` and `_″` for `_deg`, `_arcmin` and `_arcsec`.
+For example, `1_° 0_arcmin convert` returns `60_arcmin`, and
+`1_′ 0_arcsec convert` returns `60_arcsec`.
+
+## Statistics
+
+Press **F5** or choose **☰ → Statistics** to open the statistics menu.
+Each command uses a single dataset independent of the stack and A–F registers.
+The menu shows the current observation count beside **NΣ**.
+
+| CLI | GUI | Effect |
+| --- | --- | --- |
+| `sig+` | Σ+ | Move x from the stack into the dataset |
+| `sig-` | Σ− | Remove the newest observation and push it onto the stack |
+| `nsig` | NΣ | Push the observation count |
+| `clsig` | CLΣ | Clear the dataset and leave the stack intact |
+| `mean` | MEAN | Arithmetic mean |
+| `tot` | TOT | Sum of the observations |
+| `minsig` | MINΣ | Smallest observation |
+| `maxsig` | MAXΣ | Largest observation |
+| `sdev` | SDEV | Sample standard deviation |
+| `psdev` | PSDEV | Population standard deviation |
+| `var` | VAR | Sample variance |
+| `pvar` | PVAR | Population variance |
+
+Try `omarpn-cli '10 sig+ 20 sig+ 30 sig+ mean'` to get **20**. At the
+interactive prompt, enter the same expression, then type `sdev` to push
+**10** above the mean. Calculating a statistic leaves the observations
+available for reuse. Use `clsig` before starting another dataset.
+
+Sample variance uses n − 1 and requires at least two observations.
+Population variance uses n and requires at least one. Each standard
+deviation is the square root of the corresponding variance. Enter real
+numbers or fractions. Convert binary words with `b2r` before adding them.
+
+Clearing the stack keeps the data. Undo and redo include dataset changes.
+The desktop and interactive CLI each save their own observations across
+launches. Batch commands and `--fresh` sessions start empty.
+
+## Fractions
+
+Enter a fraction as one CLI operand or paste it into the desktop calculator.
+For example, `3/4 2/3 +` gives `17/12`. A separate `/` still divides y by x.
+To get a fraction with the keypad, press **1 SPC 3 ÷ → 7** for `1/3`.
+
+| CLI | Cyan shift | Example | Result |
+| --- | --- | --- | --- |
+| `toq` | **→ 7** (→Q) | `7.896 toq` | `987/125` |
+| `toqpi` | **→ 8** (→Qπ) | `pi 2 / toqpi` | `π/2` |
+| `eval` | **→ 9** (EVAL) | `1/8 eval` | `0.125` |
+
+Fractions use [GMP](https://gmplib.org/) and reduce automatically. With a
+fraction operand, addition, subtraction, multiplication, division, sign
+change, reciprocal and square keep exact rational results. For example,
+`1/3 1/3 + 1/3 +` gives exactly `1`. Numerators and denominators can each
+have up to 256 digits. A zero denominator leaves the stack unchanged.
+Compatible multiples of π also simplify, for example `π/2 3 *` gives `3π/2`.
+Other operations such as trigonometry use the stored decimal value.
+
+**→Q** and **→Qπ** look for a simple fraction of x or x/π using continued
+fractions with denominators up to 1,000,000. A result that differs at stored
+precision is marked **≈**. In that case, calculations, copy and **EVAL** use
+the original decimal. Otherwise copy preserves the fraction. **EVAL** returns
+the top value to decimal form. Stack levels, registers, named variables,
+undo and saved sessions retain each value's representation independently.
 
 ## Keypad
 
@@ -116,14 +1111,14 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | x↔y | Undo one keystroke | ROLL by the entered depth |
 | A–F | Store x in that register | |
 | 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
-| 7 | OVER copies y to the top | |
-| 8 | DROP discards the entry or removes x | |
-| 9 | % computes x percent of y and keeps y | |
+| 7 | OVER copies y to the top | →Q converts x to a fraction |
+| 8 | DROP discards the entry or removes x | →Qπ expresses x as a multiple of π |
+| 9 | % computes x percent of y and keeps y | EVAL returns x to decimal form |
 | ⌫ | Clear stack | |
 
 Both timestamps count from midnight UTC on January 1, 1970. Redo restores the original timestamp. Copy preserves the full integer even when the display rounds it.
 
-Tap the **DEG** or **RAD** indicator to choose degrees or radians in the first two memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** still switches units directly.
+Tap the **DEG**, **RAD** or **GRAD** indicator to choose an angle mode in the first three memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** toggles DEG and RAD. From GRAD it selects DEG.
 
 For sinh, press **→ ENTER SIN**. For inverse sinh, press **→ ENTER ← SIN**. Hyperbolic functions ignore angle units.
 
@@ -146,7 +1141,7 @@ Ordinary numbers use decimal digits. Calculations between two ordinary numbers r
 To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← 0 ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
 
 <p align="center">
-  <img src="preview-hex.png" width="320" alt="OmaRPN in HEX showing decimal 16 and 255 alongside their hexadecimal equivalents #10h and #FFh">
+  <img src="docs/screenshots/preview-dark-hex.png" width="320" alt="OmaRPN in HEX showing decimal 16 and 255 alongside their hexadecimal equivalents #10h and #FFh">
 </p>
 
 To enter one word in a different base, type a lowercase suffix on the keyboard. In HEX, `#1010b` gives `#Ah`, `#377o` gives `#FFh`, and `#255d` also gives `#FFh`. In DEC, `#FFh` gives `#255d`. Use uppercase **B** and **D** for hexadecimal digits to distinguish them from **b** and **d**. The calculator checks typed digits against the suffix or, if omitted, the selected base when you finish the number.
@@ -206,7 +1201,19 @@ For **+**, **−**, **×** and **÷**, mixing a word and an ordinary number conv
 
 Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← x↔y**, press **Left** then **E**, or use **Ctrl+Z**.
 
-History holds up to 100 changes and resets when you reopen the app. The stack, unfinished input, angle mode, memory, and settings are saved locally on normal exit.
+The desktop app remembers up to 100 undo and redo steps across launches.
+Swipes still follow number boundaries after reopening.
+
+### Desktop autosave
+
+After about two seconds without changes, OmaRPN saves the stack,
+unfinished input, memory, statistics, modes, settings and undo/redo history.
+Closing normally saves pending changes immediately. After a crash, the app
+restores the last completed save. Changes since that save can be lost.
+
+The first window owns the saved session. Additional windows open a copy of
+the last save and show **OmaRPN (temporary)** in the title. Their changes
+stay temporary even if the first window closes. CLI sessions are separate.
 
 ## Keyboard
 
@@ -218,7 +1225,9 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | Left, Right, F2 | Lavender shift, cyan shift, 2nd |
 | F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
 | F3 then S or R | Store or recall the word size |
-| F4 then D or R | Select degrees or radians |
+| F4 then D, R or G | Select degrees, radians or gradians |
+| F5 | Open statistics |
+| F6 | Open units |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
 | b, o, d, h | Specify the input base of the current word |
@@ -252,12 +1261,12 @@ OmaRPN uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific func
 | Stage | Precision |
 | --- | --- |
 | Calculation | At least 512 bits of working precision (about 154 decimal digits) |
-| Storage | Up to 64 significant decimal digits for stack values, memory, copied results, and saved sessions |
+| Decimal storage | Up to 64 significant decimal digits for stack values, memory, copied results, and saved sessions |
 | Display | 1–20 significant digits in Automatic mode, with 10 by default |
 
 Try `1 Enter 3 /`. The default display shows `0.3333333333`, but the next operation uses all 64 stored digits. Changing the display precision never changes the value on the stack.
 
-Each operation rounds its result for storage, so subtracting nearly equal values can still lose precision. The supported decimal exponent range is −10,000 to +10,000. A result above this range reports overflow. A nonzero result too small to store reports underflow.
+Each decimal operation rounds its result for storage, so subtracting nearly equal values can still lose precision. The supported decimal exponent range is −10,000 to +10,000. A result above this range reports overflow. A nonzero result too small to store reports underflow.
 
 ### Correcting an error
 

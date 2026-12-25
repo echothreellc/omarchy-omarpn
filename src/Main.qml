@@ -28,7 +28,8 @@ ApplicationWindow {
     maximumHeight: initialSize ? startupHeight : 16777215
     onFrameSwapped: if (initialSize) initialSize = false
     visible: true
-    title: "OmaRPN"
+    property bool temporarySession: false
+    title: temporarySession ? qsTr("OmaRPN (temporary)") : "OmaRPN"
     color: win.panel
 
     Material.theme: win.light ? Material.Light : Material.Dark
@@ -47,7 +48,7 @@ ApplicationWindow {
     readonly property bool baseMenu: screenData.baseMenu
     readonly property bool angleMenu: screenData.angleMenu
     readonly property bool choosingMode: baseMenu || angleMenu
-    readonly property string angleUnit: screenData.degrees ? "DEG" : "RAD"
+    readonly property string angleUnit: screenData.angleUnit
     readonly property bool second: screenData.second
     readonly property bool hyperbolic: screenData.hyperbolic
     readonly property var prefs: screenData.options
@@ -64,7 +65,8 @@ ApplicationWindow {
     readonly property var labels: ({
         "r2b":"R→B", "b2r":"B→R", "popcount":"#B", "copy":"CPY", "paste":"PST", "logx":"LOGₓ", "random":"RND", ".":win.screenData.decimalComma ? "," : ".", "undo":"UNDO", "redo":"REDO", "clear":"CLEAR",
         "back":"⌫", "angle":win.screenData.degrees?"RAD":"DEG", "hyp":"HYP", "roll":"ROLL",
-        "swap":"x↔y", "over":"OVER", "drop":"DROP", "sign":"±", "enter":"ENTER",
+        "swap":"x↔y", "over":"OVER", "drop":"DROP", "neg":"±", "enter":"ENTER",
+        "toq":"→Q", "toqpi":"→Qπ", "eval":"EVAL",
         "sqrt":"√x", "square":"x²", "inv":"1/x", "pi":"π", "tsec":"TSEC", "tmsc":"TMSC", "^":"yˣ", "fact":"x!",
         "exp":"eˣ", "ten":"10ˣ", "root":"ˣ√y", "euler":"e", "left":"←", "right":"→",
         "second":"2nd", "e":"EEX", "*":"×", "/":"÷", "-":"−", "space":"SPC", "menu":"☰"
@@ -80,6 +82,22 @@ ApplicationWindow {
         if (calculator.press(key)) stack.positionViewAtBeginning()
         if (key === "menu") settings.open()
     }
+    Shortcut {
+        sequence: "F5"
+        enabled: !help.visible
+        onActivated: {
+            settings.page = "statistics"
+            settings.open()
+        }
+    }
+    Shortcut {
+        sequence: "F6"
+        enabled: !help.visible
+        onActivated: {
+            settings.page = "units"
+            settings.open()
+        }
+    }
     Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
@@ -87,12 +105,13 @@ ApplicationWindow {
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
         "Ctrl+Z":"undo","Ctrl+Shift+Z":"redo","Ctrl+C":"copy","Ctrl+V":"paste",
-        "X":"swap","N":"sign","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
+        "X":"swap","N":"neg","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
     Shortcut { sequence: "B"; enabled: win.baseMenu; onActivated: win.run("bin") }
     Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
     Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
+    Shortcut { sequence: "G"; enabled: win.angleMenu; onActivated: win.run("grad") }
     Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
     readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
                                        && !settings.visible && !help.visible
@@ -321,6 +340,32 @@ ApplicationWindow {
         }
     }
 
+    component MenuKey: AbstractButton {
+        id: menuKey
+        property bool operation: false
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 1
+        padding: win.scaled(4)
+        background: Rectangle {
+            readonly property bool highlighted: menuKey.hovered || menuKey.down || menuKey.operation
+            color: Qt.tint(win.panel, Qt.alpha(highlighted ? win.accent : win.ink,
+                            menuKey.down ? 0.35 : menuKey.hovered ? 0.24 : menuKey.operation ? 0.19 : 0.07))
+            border.color: menuKey.visualFocus ? win.accent : "transparent"
+            radius: win.keyRadius
+        }
+        contentItem: Label {
+            text: menuKey.text
+            color: menuKey.operation ? win.accent : win.ink
+            font.pixelSize: win.scaled(menuKey.operation ? 13 : 16)
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            fontSizeMode: Text.Fit
+        }
+    }
+
     component ModeButton: AbstractButton {
         id: modeButton
         required property bool expanded
@@ -329,6 +374,8 @@ ApplicationWindow {
         Layout.preferredHeight: win.scaled(17)
         contentItem: Label {
             text: modeButton.text + (modeButton.expanded ? " ▴" : " ▾")
+            fontSizeMode: Text.Fit
+            minimumPixelSize: win.scaled(9)
             color: win.accent
             font.bold: true
             font.pixelSize: win.scaled(11)
@@ -552,7 +599,7 @@ ApplicationWindow {
         }
         PadRow { keys: "base and or xor shl shr"; legends: true }
         PadRow { keys: "sin cos tan sqrt ^ inv"; legends: true }
-        PadRow { keys: "enter sign # swap back"; legends: true }
+        PadRow { keys: "enter neg # swap back"; legends: true }
         PadRow { keys: "second 7 8 9 /"; large: true }
         PadRow { keys: "left 4 5 6 *"; large: true }
         PadRow { keys: "right 1 2 3 -"; large: true }
@@ -563,7 +610,7 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page ? 490 : 347), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page ? 490 : 420), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -578,12 +625,14 @@ ApplicationWindow {
             win.prefs.notation === 0
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
+            ["statistics", qsTr("Statistics"), "F5"],
+            ["units", qsTr("Units"), "F6"],
             ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
-            if (["tips","about"].includes(name)) { page = name; return }
+            if (["tips","about","statistics","units"].includes(name)) { page = name; return }
             win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
@@ -655,8 +704,128 @@ ApplicationWindow {
                     }
                 }
             }
+            ColumnLayout {
+                id: units
+                visible: settings.page === "units"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: win.scaled(6)
+                readonly property var categories: [
+                    [qsTr("Length"), "nm um mm cm m km in ft yd mi nmi"],
+                    [qsTr("Area"), "mm^2 cm^2 m^2 km^2 in^2 ft^2 yd^2 mi^2 ha acre"],
+                    [qsTr("Volume"), "cm^3 m^3 in^3 ft^3 mL L tsp tbsp floz cup pt qt gal galUK"],
+                    [qsTr("Mass"), "ug mg g kg t oz lb st"],
+                    [qsTr("Time"), "ns us ms s min hr d wk"],
+                    [qsTr("Speed"), "m/s km/hr ft/s mph knot"],
+                    [qsTr("Temperature"), "degC degF K degR"],
+                    [qsTr("Angle"), "deg rad grad arcmin arcsec"],
+                    [qsTr("Force and pressure"), "N kN lbf Pa kPa MPa bar atm psi torr"],
+                    [qsTr("Energy and power"), "J kJ cal kcal Wh kWh W kW MW hp"],
+                    [qsTr("Frequency"), "Hz kHz MHz GHz"],
+                    [qsTr("Electrical units"), "A mA V mV kV ohm kohm F uF C H"],
+                    [qsTr("Other SI base units"), "mol cd"]
+                ]
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Select a unit to attach it to x or convert x.")
+                }
+                ComboBox {
+                    id: category
+                    objectName: "unitCategory"
+                    Layout.fillWidth: true
+                    model: units.categories.map(group => group[0])
+                }
+                GridLayout {
+                    columns: 3
+                    columnSpacing: win.scaled(5)
+                    rowSpacing: win.scaled(5)
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: Math.ceil(choices.count / columns) * win.scaled(52)
+                    Layout.maximumHeight: Layout.preferredHeight
+                    Repeater {
+                        id: choices
+                        model: units.categories[category.currentIndex]?.[1].split(" ") ?? []
+                        delegate: MenuKey {
+                            required property string modelData
+                            objectName: "unit-" + modelData
+                            text: modelData
+                            onClicked: {
+                                settings.close()
+                                win.run("unit:" + modelData)
+                            }
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(42)
+                    spacing: win.scaled(5)
+                    Repeater {
+                        model: ["convert", "ubase"]
+                        delegate: MenuKey {
+                            required property string modelData
+                            objectName: "unit-" + modelData
+                            operation: true
+                            text: modelData.toUpperCase()
+                            onClicked: {
+                                settings.close()
+                                win.run(modelData)
+                            }
+                        }
+                    }
+                }
+            }
+            GridLayout {
+                id: statistics
+                visible: settings.page === "statistics"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                columns: 2
+                columnSpacing: win.scaled(5)
+                rowSpacing: win.scaled(5)
+                Repeater {
+                    model: [
+                        ["sig+", "Σ+", qsTr("Add x")], ["sig-", "Σ−", qsTr("Return last")],
+                        ["nsig", "NΣ", qsTr("Count")], ["clsig", "CLΣ", qsTr("Clear data")],
+                        ["mean", "MEAN", qsTr("Mean")], ["tot", "TOT", qsTr("Total")],
+                        ["minsig", "MINΣ", qsTr("Minimum")], ["maxsig", "MAXΣ", qsTr("Maximum")],
+                        ["sdev", "SDEV", qsTr("Sample std. dev.")], ["psdev", "PSDEV", qsTr("Population std. dev.")],
+                        ["var", "VAR", qsTr("Sample variance")], ["pvar", "PVAR", qsTr("Population variance")]
+                    ]
+                    delegate: MenuKey {
+                        id: stat
+                        required property var modelData
+                        objectName: "stat-" + modelData[0]
+                        text: modelData[1] + " " + modelData[2]
+                        onClicked: {
+                            settings.close()
+                            win.run(modelData[0])
+                        }
+                        contentItem: ColumnLayout {
+                            spacing: 0
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                font.bold: true
+                                color: win.accent
+                                text: stat.modelData[1] + (stat.modelData[0] === "nsig" ? " = " + win.screenData.observations : "")
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                fontSizeMode: Text.HorizontalFit
+                                font.pixelSize: win.scaled(12)
+                                text: stat.modelData[2]
+                            }
+                        }
+                    }
+                }
+            }
             ScrollView {
-                visible: settings.page !== ""
+                visible: settings.page === "tips" || settings.page === "about"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

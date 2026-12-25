@@ -1,6 +1,9 @@
 #include "decimal.h"
 #include <QRegularExpression>
+#include <QMap>
+#include <array>
 #include <mpfr.h>
+#include <gmpxx.h>
 
 namespace {
 using Decimal::Error;
@@ -40,21 +43,44 @@ struct Number {
     Number &operator=(const Number &) = delete;
     ~Number() { mpfr_clear(v); }
 
-    Result format(int precision = digits) const {
+    Result format(mpfr_rnd_t rounding = nearest) const {
         if (!mpfr_number_p(v)) return {{}, Error::Undefined};
         if (mpfr_zero_p(v)) return {"0"};
         mpfr_exp_t exponent;
         char buffer[digits + 3];
-        mpfr_get_str(buffer, &exponent, 10, precision, v, nearest);
+        mpfr_get_str(buffer, &exponent, 10, digits, v, rounding);
         if (exponent < -9999) return {{}, Error::Underflow};
         if (exponent > 10001) return {{}, Error::Overflow};
         QString mantissa = QString::fromLatin1(buffer);
         const bool negative = mantissa.startsWith('-');
         if (negative) mantissa.remove(0, 1);
-        mantissa = standardText(mantissa, exponent, precision);
+        mantissa = standardText(mantissa, exponent, digits);
         return {negative ? "-" + mantissa : mantissa};
     }
 };
+
+mpq_class coefficient(QString text);
+
+// A binary approximation can land on either side of an exact decimal
+// midpoint. Only check the rational operands if the guard digit could be 5.
+mpfr_rnd_t arithmeticRounding(const QString &key, const QString &y, const QString &x, mpfr_srcptr result) {
+    char buffer[digits + 3];
+    mpfr_exp_t exponent;
+    mpfr_get_str(buffer, &exponent, 10, digits + 1, result, nearest);
+    const char *mantissa = buffer + (buffer[0] == '-');
+    if (mantissa[digits] != '5') return nearest;
+
+    mpq_class exact = coefficient(y);
+    const auto operand = coefficient(x);
+    if (key == "+") exact += operand;
+    else if (key == "-") exact -= operand;
+    else if (key == "*") exact *= operand;
+    else exact /= operand;
+    const auto midpoint = coefficient(QString::fromLatin1(mantissa) + "e" + QString::number(exponent - digits - 1));
+    const int side = cmp(abs(exact), midpoint);
+    const bool odd = (mantissa[digits - 1] - '0') % 2;
+    return side > 0 || (side == 0 && odd) ? MPFR_RNDA : MPFR_RNDZ;
+}
 }
 
 static quint64 wordMask(int bits) {
@@ -167,10 +193,10 @@ Decimal::Result Decimal::calculateBits(const QString &key, const QString &x, con
 }
 
 Decimal::Result Decimal::calculateWord(const QString &key, const QString &x, const QString &y,
-                                       int bits, bool degrees) {
+                                       int bits, unsigned long turn) {
     const auto a = isInteger(x) ? QString::number(word(x, bits)) : x;
     const auto b = isInteger(y) ? QString::number(word(y, bits)) : y;
-    if (!isInteger(x) || !isInteger(y)) return calculate(key, a, b, degrees);
+    if (!isInteger(x) || !isInteger(y)) return calculate(key, a, b, turn);
     const quint64 operand = a.toULongLong();
     if (key == "/") {
         if (!operand) return {{}, Error::DivisionByZero};
@@ -184,7 +210,7 @@ Decimal::Result Decimal::calculateWord(const QString &key, const QString &x, con
         }
         return {QString::number(power & wordMask(bits))};
     }
-    auto result = calculate(key, a, b, degrees);
+    auto result = calculate(key, a, b, turn);
     if (result.error == Error::None && isInteger(result.value))
         result.value = QString::number(word(result.value, bits));
     return result;
@@ -266,7 +292,22 @@ QString Decimal::pi() {
     return p.format().value;
 }
 
-Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, bool degrees) {
+QString Decimal::tau() {
+    Number t;
+    mpfr_const_pi(t.v, nearest);
+    mpfr_mul_ui(t.v, t.v, 2, nearest);
+    return t.format().value;
+}
+
+QString Decimal::phi() {
+    Number p;
+    mpfr_sqrt_ui(p.v, 5, nearest);
+    mpfr_add_ui(p.v, p.v, 1, nearest);
+    mpfr_div_ui(p.v, p.v, 2, nearest);
+    return p.format().value;
+}
+
+Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, unsigned long turn) {
     Number x(value), result;
     auto r = result.v;
     mpfr_clear_flags();
@@ -278,7 +319,8 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
     if (key == "acosh" && mpfr_cmp_ui(x.v, 1) < 0) return {{}, Error::Acosh};
     if (key == "atanh" && mpfr_cmpabs_ui(x.v, 1) >= 0) return {{}, Error::Atanh};
 
-    if (key == "sign") mpfr_neg(r, x.v, nearest);
+    if (key == "neg") mpfr_neg(r, x.v, nearest);
+    else if (key == "sign") mpfr_set_si(r, mpfr_sgn(x.v), nearest);
     else if (key == "sqrt") mpfr_sqrt(r, x.v, nearest);
     else if (key == "square") mpfr_sqr(r, x.v, nearest);
     else if (key == "inv") mpfr_ui_div(r, 1, x.v, nearest);
@@ -299,41 +341,41 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
     } else if (key == "sin" || key == "cos" || key == "tan") {
         // Only snap exact decimal matches to a quarter turn. A tolerance
         // would make valid tangents near the poles indistinguishable from errors.
-        if (!degrees && mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
+        if (!turn && mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
             Number quarter, turns, candidate;
             mpfr_const_pi(quarter.v, nearest);
             mpfr_div_ui(quarter.v, quarter.v, 2, nearest);
             mpfr_div(turns.v, x.v, quarter.v, nearest);
             const long n = mpfr_get_si(turns.v, nearest);
-            const auto fullPi = pi();
-            for (const auto &unit : {quarter.format().value, fullPi}) {
-                Number multiple(unit);
-                mpfr_mul_si(candidate.v, multiple.v, n, nearest);
-                if (unit == fullPi) mpfr_div_ui(candidate.v, candidate.v, 2, nearest);
-                if (candidate.format().value == value) {
-                    mpfr_set_si(x.v, (n % 4) * 90, nearest);
-                    degrees = true;
-                    break;
-                }
+            // A directly rounded turn (tau) can differ from twice stored pi.
+            const auto matches = [&](const Number &unit, unsigned divisor) {
+                mpfr_mul_si(candidate.v, unit.v, n, nearest);
+                mpfr_div_ui(candidate.v, candidate.v, divisor, nearest);
+                return candidate.format().value == value;
+            };
+            if (matches(quarter, 1) || matches(Number(quarter.format().value), 1)
+                || matches(Number(pi()), 2)) {
+                mpfr_set_si(x.v, (n % 4) * 90, nearest);
+                turn = 360;
             }
         }
-        if (degrees) {
-            if (key == "sin") mpfr_sinu(r, x.v, 360, nearest);
-            else if (key == "cos") mpfr_cosu(r, x.v, 360, nearest);
-            else mpfr_tanu(r, x.v, 360, nearest);
+        if (turn) {
+            if (key == "sin") mpfr_sinu(r, x.v, turn, nearest);
+            else if (key == "cos") mpfr_cosu(r, x.v, turn, nearest);
+            else mpfr_tanu(r, x.v, turn, nearest);
         } else {
             if (key == "sin") mpfr_sin(r, x.v, nearest);
             else if (key == "cos") mpfr_cos(r, x.v, nearest);
             else mpfr_tan(r, x.v, nearest);
         }
     } else if (key == "asin") {
-        if (degrees) mpfr_asinu(r, x.v, 360, nearest);
+        if (turn) mpfr_asinu(r, x.v, turn, nearest);
         else mpfr_asin(r, x.v, nearest);
     } else if (key == "acos") {
-        if (degrees) mpfr_acosu(r, x.v, 360, nearest);
+        if (turn) mpfr_acosu(r, x.v, turn, nearest);
         else mpfr_acos(r, x.v, nearest);
     } else if (key == "atan") {
-        if (degrees) mpfr_atanu(r, x.v, 360, nearest);
+        if (turn) mpfr_atanu(r, x.v, turn, nearest);
         else mpfr_atan(r, x.v, nearest);
     } else {
         Number y(base);
@@ -368,5 +410,389 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
     if (mpfr_divby0_p()) return {{}, Error::DivisionByZero};
     if (mpfr_overflow_p()) return {{}, Error::Overflow};
     if (mpfr_underflow_p()) return {{}, Error::Underflow};
+    if (key == "+" || key == "-" || key == "*" || key == "/")
+        return result.format(arithmeticRounding(key, base, value, r));
     return result.format();
+}
+
+namespace {
+// Bound both pasted fractions and repeated exact operations such as squaring.
+constexpr int fractionDigits = 256;
+
+Decimal::Fraction reduced(const mpq_class &q, bool timesPi) {
+    auto numerator = QString::fromStdString(q.get_num().get_str());
+    const auto denominator = QString::fromStdString(q.get_den().get_str());
+    if (numerator.size() - numerator.startsWith('-') > fractionDigits || denominator.size() > fractionDigits)
+        return {{}, {}, Error::Overflow};
+    Number value;
+    mpfr_set_q(value.v, q.get_mpq_t(), nearest);
+    if (timesPi && q != 0) {
+        Number p;
+        mpfr_const_pi(p.v, nearest);
+        mpfr_mul(value.v, value.v, p.v, nearest);
+        if (abs(q.get_num()) == 1) numerator.chop(1);
+        numerator += "π";
+    }
+    if (denominator != "1") numerator += "/" + denominator;
+    return {value.format().value, numerator};
+}
+
+// Accept canonical fraction labels and stored decimal operands. Decimal input
+// is converted in base ten, without an intermediate floating-point rounding.
+mpq_class coefficient(QString text) {
+    if (text.contains("π")) {
+        text.remove("π");
+        if (text.isEmpty() || text.startsWith('/')) text.prepend('1');
+        if (text == "-" || text.startsWith("-/")) text.insert(1, '1');
+    }
+    if (text.contains('/')) return mpq_class(text.toStdString(), 10);
+    int exponent = text.section('e', 1).toInt();
+    text = text.section('e', 0, 0);
+    const int dot = text.indexOf('.');
+    if (dot >= 0) {
+        exponent -= text.size() - dot - 1;
+        text.remove('.');
+    }
+    mpz_class scale;
+    mpz_ui_pow_ui(scale.get_mpz_t(), 10, std::abs(exponent));
+    mpq_class q(text.toStdString(), 10);
+    if (exponent < 0) q /= scale;
+    else q *= scale;
+    return q;
+}
+}
+
+Decimal::Fraction Decimal::parseFraction(const QString &text) {
+    static const QRegularExpression syntax(R"(\A([+-]?)([0-9]*)(π?)(?:/([+-]?[0-9]+))?\z)");
+    const auto m = syntax.match(text);
+    if (!m.hasMatch() || (m.captured(2).isEmpty() && m.captured(3).isEmpty()) ||
+        m.capturedLength(2) > fractionDigits || m.capturedLength(4) > fractionDigits + 1)
+        return {{}, {}, Error::InvalidNumber};
+    auto integer = [](QString digits) {
+        digits.remove('+');
+        return mpz_class(digits.isEmpty() ? "1" : digits.toStdString(), 10);
+    };
+    mpq_class q(integer(m.captured(2)), integer(m.captured(4)));
+    if (q.get_den() == 0) return {{}, {}, Error::DivisionByZero};
+    q.canonicalize();
+    if (m.captured(1) == "-") q = -q;
+    return reduced(q, !m.captured(3).isEmpty());
+}
+
+Decimal::Fraction Decimal::approximate(const QString &decimal, bool timesPi) {
+    Number value(decimal);
+    if (timesPi) {
+        Number p;
+        mpfr_const_pi(p.v, nearest);
+        mpfr_div(value.v, value.v, p.v, nearest);
+    }
+    // Continued-fraction convergents. Stop at a simple match or the denominator limit.
+    mpq_class target;
+    mpfr_get_q(target.get_mpq_t(), value.v);
+    mpz_class a = abs(target.get_num()), b = target.get_den();
+    mpz_class p0 = 0, p1 = 1, q0 = 1, q1 = 0;
+    while (b != 0) {
+        const mpz_class k = a / b;
+        const mpz_class q = k * q1 + q0;
+        if (q > 1000000) break;
+        const mpz_class p = k * p1 + p0;
+        p0 = p1; p1 = p;
+        q0 = q1; q1 = q;
+        if (abs(mpq_class(p, q) - abs(target)) * 10000000000UL <= abs(target)) break;
+        a %= b;
+        a.swap(b);
+    }
+    if (p1 == 0 && target != 0) return {{}, {}, Error::Underflow};
+    if (target < 0) p1 = -p1;
+    auto result = reduced(mpq_class(p1, q1), timesPi);
+    if (result.error == Error::None && result.decimal != decimal) {
+        result.label.prepend("≈");
+        result.decimal = decimal;
+    }
+    return result;
+}
+
+bool Decimal::compare(const QString &key, const QString &y, const QString &x) {
+    const int order = cmp(coefficient(y), coefficient(x));
+    if (key == "==") return order == 0;
+    if (key == "≠" || key == "!=") return order != 0;
+    if (key == "≤" || key == "<=") return order <= 0;
+    if (key == "≥" || key == ">=") return order >= 0;
+    return key == "<" ? order < 0 : order > 0;
+}
+
+Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &x, const QString &y) {
+    // Empty result delegates non-rational operations to the decimal engine.
+    const bool xp = x.contains("π"), yp = y.contains("π");
+    const auto a = coefficient(x);
+    const auto b = coefficient(y);
+    if ((key == "/" || key == "inv") && a == 0) return {{}, {}, Error::DivisionByZero};
+    if (key == "neg") return reduced(-a, xp);
+    if (key == "inv" && !xp) return reduced(1 / a, false);
+    if (key == "square" && !xp) return reduced(a * a, false);
+    if (key == "+" && xp == yp) return reduced(b + a, xp);
+    if (key == "-" && xp == yp) return reduced(b - a, xp);
+    if (key == "*" && !(xp && yp)) return reduced(b * a, xp || yp);
+    if (key == "/" && (!xp || yp)) return reduced(b / a, yp && !xp);
+    return {};
+}
+
+// The backend checks the dataset and sample size before calling. Accumulate
+// exactly so subtracting two large, nearly equal terms cannot erase the variance.
+Decimal::Result Decimal::statistic(const QString &key, const QStringList &values) {
+    const bool extreme = key == "minsig" || key == "maxsig";
+    const bool spread = !extreme && key != "mean" && key != "tot";
+    mpq_class sum, squares, result;
+    for (qsizetype i = 0; i < values.size(); ++i) {
+        const auto x = coefficient(values[i]);
+        if (extreme) {
+            if (!i || (key == "minsig" ? x < result : x > result)) result = x;
+        } else {
+            sum += x;
+            if (spread) squares += x * x;
+        }
+    }
+    const long n = values.size();
+    if (key == "tot") result = sum;
+    if (key == "mean") result = sum / n;
+    if (spread) {
+        const bool sample = key == "sdev" || key == "var";
+        result = (squares - sum * sum / n) / (sample ? n - 1 : n);
+    }
+    Number number;
+    mpfr_set_q(number.v, result.get_mpq_t(), nearest);
+    if (key == "sdev" || key == "psdev") mpfr_sqrt(number.v, number.v, nearest);
+    return number.format();
+}
+
+namespace {
+// SI exponents in kg, m, s, A, K, mol, cd and rad. Keep plane angles distinct
+// from scalars so an angle cannot be accidentally added to an ordinary number.
+using Dimensions = std::array<int, 8>;
+struct Unit {
+    Dimensions dimensions{};
+    mpq_class scale = 1;
+    mpq_class offset = 0; // SI value = (reading + offset) * scale
+};
+
+const QMap<QString, Unit> &unitTable() {
+    // International inch and pound, standard gravity, US liquid measures.
+    // NIST SP 811 Appendix B.9. Derive related factors without rounding.
+    static const auto table = [] {
+        const mpq_class inch(127, 5000), foot = 12 * inch, pound(45359237, 100000000);
+        const mpq_class gallon = 231 * inch * inch * inch, lbf = pound * mpq_class(196133, 20000);
+        const mpq_class pi = coefficient(Decimal::pi());
+        const Dimensions length{0,1}, area{0,2}, volume{0,3}, mass{1}, time{0,0,1},
+            speed{0,1,-1}, temp{0,0,0,0,1}, angle{0,0,0,0,0,0,0,1},
+            force{1,1,-2}, pressure{1,-1,-2}, energy{1,2,-2}, power{1,2,-3},
+            frequency{0,0,-1}, current{0,0,0,1}, voltage{1,2,-3,-1},
+            resistance{1,2,-3,-2}, capacitance{-1,-2,4,2};
+        QMap<QString, Unit> units;
+        units.insert("nm", {length,mpq_class(1,1000000000)});
+        units.insert("um", {length,mpq_class(1,1000000)});
+        units.insert("mm", {length,mpq_class(1,1000)});
+        units.insert("cm", {length,mpq_class(1,100)});
+        units.insert("m", {length});
+        units.insert("km", {length,1000});
+        units.insert("in", {length,inch});
+        units.insert("ft", {length,foot});
+        units.insert("yd", {length,3*foot});
+        units.insert("mi", {length,5280*foot});
+        units.insert("nmi", {length,1852});
+        units.insert("ha", {area,10000});
+        units.insert("acre", {area,43560*foot*foot});
+        units.insert("mL", {volume,mpq_class(1,1000000)});
+        units.insert("L", {volume,mpq_class(1,1000)});
+        units.insert("tsp", {volume,gallon/768});
+        units.insert("tbsp", {volume,gallon/256});
+        units.insert("floz", {volume,gallon/128});
+        units.insert("cup", {volume,gallon/16});
+        units.insert("pt", {volume,gallon/8});
+        units.insert("qt", {volume,gallon/4});
+        units.insert("gal", {volume,gallon});
+        units.insert("galUK", {volume,mpq_class(454609,100000000)});
+        units.insert("ug", {mass,mpq_class(1,1000000000)});
+        units.insert("mg", {mass,mpq_class(1,1000000)});
+        units.insert("g", {mass,mpq_class(1,1000)});
+        units.insert("kg", {mass});
+        units.insert("t", {mass,1000});
+        units.insert("oz", {mass,pound/16});
+        units.insert("lb", {mass,pound});
+        units.insert("st", {mass,14*pound});
+        units.insert("ns", {time,mpq_class(1,1000000000)});
+        units.insert("us", {time,mpq_class(1,1000000)});
+        units.insert("ms", {time,mpq_class(1,1000)});
+        units.insert("s", {time});
+        units.insert("min", {time,60});
+        units.insert("hr", {time,3600});
+        units.insert("d", {time,86400});
+        units.insert("wk", {time,604800});
+        units.insert("mph", {speed,5280*foot/3600});
+        units.insert("knot", {speed,mpq_class(463,900)});
+        units.insert("K", {temp});
+        units.insert("degC", {temp,1,mpq_class(5463,20)});
+        units.insert("degF", {temp,mpq_class(5,9),mpq_class(45967,100)});
+        units.insert("degR", {temp,mpq_class(5,9)});
+        units.insert("rad", {angle});
+        units.insert("deg", {angle,pi/180});
+        units.insert("grad", {angle,pi/200});
+        units.insert("arcmin", {angle,pi/10800});
+        units.insert("arcsec", {angle,pi/648000});
+        units.insert("N", {force});
+        units.insert("kN", {force,1000});
+        units.insert("lbf", {force,lbf});
+        units.insert("Pa", {pressure});
+        units.insert("kPa", {pressure,1000});
+        units.insert("MPa", {pressure,1000000});
+        units.insert("bar", {pressure,100000});
+        units.insert("atm", {pressure,101325});
+        units.insert("psi", {pressure,lbf/(inch*inch)});
+        units.insert("torr", {pressure,mpq_class(20265,152)});
+        units.insert("J", {energy});
+        units.insert("kJ", {energy,1000});
+        units.insert("cal", {energy,mpq_class(523,125)});
+        units.insert("kcal", {energy,4184});
+        units.insert("Wh", {energy,3600});
+        units.insert("kWh", {energy,3600000});
+        units.insert("W", {power});
+        units.insert("kW", {power,1000});
+        units.insert("MW", {power,1000000});
+        units.insert("hp", {power,550*foot*lbf});
+        units.insert("Hz", {frequency});
+        units.insert("kHz", {frequency,1000});
+        units.insert("MHz", {frequency,1000000});
+        units.insert("GHz", {frequency,1000000000});
+        units.insert("A", {current});
+        units.insert("mA", {current,mpq_class(1,1000)});
+        units.insert("V", {voltage});
+        units.insert("mV", {voltage,mpq_class(1,1000)});
+        units.insert("kV", {voltage,1000});
+        units.insert("ohm", {resistance});
+        units.insert("kohm", {resistance,1000});
+        units.insert("F", {capacitance});
+        units.insert("uF", {capacitance,mpq_class(1,1000000)});
+        units.insert("C", {{0,0,1,1}});
+        units.insert("H", {{1,2,-2,-2}});
+        units.insert("mol", {{0,0,0,0,0,1}});
+        units.insert("cd", {{0,0,0,0,0,0,1}});
+        return units;
+    }();
+    return table;
+}
+
+using Powers = QMap<QString, int>;
+
+bool parseUnit(const QString &text, Unit &unit, Powers &powers) {
+    if (text.isEmpty()) return true; // ordinary scalar
+    if (text.size() > 128) return false;
+    static const QRegularExpression term(R"(([A-Za-z]+)(?:\^(-?[0-9]{1,2}))?)");
+    int pos = text.startsWith("1/") ? 1 : 0;
+    while (pos < text.size()) {
+        int sign = 1;
+        if (pos) {
+            const auto op = text[pos++];
+            if (op != '*' && op != '/') return false;
+            if (op == '/') sign = -1;
+        }
+        const auto m = term.match(text, pos, QRegularExpression::NormalMatch,
+                                  QRegularExpression::AnchorAtOffsetMatchOption);
+        if (!m.hasMatch()) return false;
+        const auto symbol = m.captured(1);
+        const auto it = unitTable().constFind(symbol);
+        if (it == unitTable().cend()) return false;
+        const int exponent = sign * (m.hasCaptured(2) ? m.captured(2).toInt() : 1);
+        if (!exponent || std::abs(exponent) > 12) return false;
+        if (it->offset != 0) {
+            if (text != symbol) return false;
+            unit.offset = it->offset;
+        }
+        powers[symbol] += exponent;
+        for (size_t i = 0; i < unit.dimensions.size(); ++i)
+            unit.dimensions[i] += exponent * it->dimensions[i];
+        for (int j = 0; j < std::abs(exponent); ++j) {
+            if (exponent > 0) unit.scale *= it->scale;
+            else unit.scale /= it->scale;
+        }
+        pos = m.capturedEnd();
+    }
+    return true;
+}
+
+QString unitText(const Powers &terms) {
+    QStringList numerator, denominator;
+    for (auto it = terms.cbegin(); it != terms.cend(); ++it) {
+        const int n = std::abs(it.value());
+        if (n) (it.value() > 0 ? numerator : denominator)
+            << it.key() + (n == 1 ? QString() : "^" + QString::number(n));
+    }
+    if (denominator.isEmpty()) return numerator.join('*');
+    return (numerator.isEmpty() ? QString("1") : numerator.join('*')) + "/" + denominator.join('/');
+}
+
+QString siName(const Dimensions &dimensions) {
+    static const QStringList symbols{"kg","m","s","A","K","mol","cd","rad"};
+    Powers terms;
+    for (size_t i = 0; i < dimensions.size(); ++i) terms[symbols[i]] = dimensions[i];
+    return unitText(terms);
+}
+}
+
+const QStringList &Decimal::unitSymbols() {
+    static const QStringList symbols = unitTable().keys() + QStringList{
+        "mm^2", "cm^2", "m^2", "km^2", "in^2", "ft^2", "yd^2", "mi^2",
+        "cm^3", "m^3", "in^3", "ft^3", "m/s", "km/hr", "ft/s"
+    };
+    return symbols;
+}
+
+bool Decimal::validUnit(const QString &unit) {
+    Unit ignored;
+    Powers terms;
+    return parseUnit(unit, ignored, terms);
+}
+
+Decimal::Quantity Decimal::quantity(const QString &key, const QString &x, const QString &xu,
+                                    const QString &y, const QString &yu) {
+    Unit a, b;
+    Powers ax, by;
+    const Quantity incompatible{{{}, Error::IncompatibleUnits}, {}};
+    // Only validated unit strings from the backend reach arithmetic.
+    parseUnit(xu, a, ax);
+    parseUnit(yu, b, by);
+    const mpq_class xv = coefficient(x), yv = coefficient(y);
+    mpq_class result;
+    QString unit;
+    if (key == "convert" || key == "+" || key == "-") {
+        if (a.dimensions != b.dimensions || xu.isEmpty() || yu.isEmpty()) return incompatible;
+        if (key != "convert" && a.offset != b.offset) return incompatible;
+        result = (yv + b.offset) * b.scale / a.scale - a.offset;
+        if (key == "+") result += xv;
+        if (key == "-") result -= xv;
+        unit = xu;
+    } else if (key == "ubase") {
+        if (xu.isEmpty()) return incompatible;
+        result = (xv + a.offset) * a.scale;
+        unit = siName(a.dimensions);
+    } else if (key == "neg") {
+        result = -xv;
+        unit = xu;
+    } else if (key == "*" || key == "/" || key == "square" || key == "inv") {
+        if (a.offset != 0 || b.offset != 0) return incompatible;
+        if ((key == "/" || key == "inv") && xv == 0) return {{{}, Error::DivisionByZero}, {}};
+        if (key == "square") { by = ax; result = xv * xv; }
+        if (key == "inv") result = 1 / xv;
+        if (key == "*") result = yv * xv;
+        if (key == "/") result = yv / xv;
+        const int direction = key == "/" || key == "inv" ? -1 : 1;
+        for (auto it = ax.cbegin(); it != ax.cend(); ++it) by[it.key()] += direction * it.value();
+        unit = unitText(by);
+        if (key == "/" && a.dimensions == b.dimensions) {
+            result *= b.scale / a.scale;
+            unit.clear();
+        }
+    } else return incompatible;
+    if (!validUnit(unit)) return {{{}, Error::InvalidUnit}, {}};
+    Number value;
+    mpfr_set_q(value.v, result.get_mpq_t(), nearest);
+    return {value.format(), unit};
 }

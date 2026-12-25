@@ -1,6 +1,6 @@
 # OmaRPN on macOS, Windows, and iOS
 
-**Design proposal · Not implemented.** [Roadmap](../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
+**Design proposal · Not implemented.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
 **Omarchy is OmaRPN’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
 
@@ -8,7 +8,7 @@ Preserve live Omarchy theme and language changes, launcher integration, keyboard
 
 Among potential ports, evaluate macOS first, then Windows, then iOS. Keep one repository, one version number, one numerical accuracy standard, and a shared release process.
 
-The [calculator engine](../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../src/cli.cpp) demonstrates that the engine can run independently of the desktop. [Qt supports all three target platforms](https://doc.qt.io/qt-6/supported-platforms.html). The first question to settle is how to build and package Qt, MPFR, and GMP for each target.
+The [calculator engine](../../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../../src/cli.cpp) demonstrates that the engine can run independently of the desktop. [Qt supports all three target platforms](https://doc.qt.io/qt-6/supported-platforms.html). The first question to settle is how to build and package Qt, MPFR, and GMP for each target.
 
 ## Estimated effort
 
@@ -49,14 +49,14 @@ flowchart TD
     Host --> Mobile["iOS"]
 ```
 
-Keep arithmetic and calculator state in the engine. Keep the keypad and stack in [Main.qml](../src/Main.qml). Give the UI a small platform interface for appearance, language, clipboard access, window behavior, and application lifecycle. Supply a platform implementation at startup.
+Keep arithmetic and calculator state in the engine. Keep the keypad and stack in [Main.qml](../../src/Main.qml). Give the UI a small platform interface for appearance, language, clipboard access, window behavior, and application lifecycle. Supply a platform implementation at startup.
 
 The first refactor touches four areas.
 
-1. **Build configuration.** In [CMakeLists.txt](../CMakeLists.txt), make D-Bus, Linux installation paths, desktop files, and compiler flags conditional. Support toolchain-specific MPFR and GMP discovery alongside the current pkg-config setup. Build the CLI and desktop tests independently of the mobile application.
-2. **Desktop integration.** Isolate [Omarchy theme discovery](../src/theme.cpp) and [Hyprland floating requests](../src/floating.cpp). Other platforms should follow system light and dark appearances and use their own window management. Preserve manual tiling on Omarchy.
-3. **Language and persistence.** Keep the [translation catalogs](../src/i18n/) and adapt [language detection](../src/translator.cpp). Extend the [current exit-time save](../src/main.cpp) to checkpoint when the app enters the background. Verify recovery after suspension and termination.
-4. **Tests.** Split [portable engine tests](../tests/omarpn_tests.cpp) from Linux integration tests. Run the same reference calculations on each architecture, including cancellation, large integers, angle boundaries, and base conversions. Compare stored values before display rounding.
+1. **Build configuration.** In [CMakeLists.txt](../../CMakeLists.txt), make D-Bus, Linux installation paths, desktop files, and compiler flags conditional. Support toolchain-specific MPFR and GMP discovery alongside the current pkg-config setup. Build the CLI and desktop tests independently of the mobile application.
+2. **Desktop integration.** Isolate [Omarchy theme discovery](../../src/theme.cpp) and [Hyprland floating requests](../../src/floating.cpp). Other platforms should follow system light and dark appearances and use their own window management. Preserve manual tiling on Omarchy.
+3. **Language and persistence.** Keep the [translation catalogs](../../src/i18n/) and adapt [language detection](../../src/translator.cpp). Extend the [current exit-time save](../../src/main.cpp) to checkpoint when the app enters the background. Verify recovery after suspension and termination.
+4. **Tests.** Split [portable engine tests](../../tests/omarpn_tests.cpp) from Linux integration tests. Run the same reference calculations on each architecture, including cancellation, large integers, angle boundaries, and base conversions. Compare stored values before display rounding.
 
 ## Platform plans
 
@@ -80,7 +80,7 @@ Keep QML for the initial port. If device testing reveals usability or accessibil
 
 1. Extract platform services and keep both existing Arch Linux jobs green.
 2. Add macOS and Windows builds to GitHub Actions. Prove dependency packaging and numerical parity on each native runner.
-3. Add verified desktop downloads and checksums to the existing [release process](../DEVELOPMENT.md#packaging-and-releases). Keep signing credentials restricted to release jobs.
+3. Add verified desktop downloads and checksums to the existing [release process](../../DEVELOPMENT.md#packaging-and-releases). Keep signing credentials restricted to release jobs.
 4. Build the iOS prototype, test it on physical devices, and decide on distribution after the licensing and lifecycle checks.
 5. Consider Android as a follow-up using the mobile layout and engine work.
 

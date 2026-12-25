@@ -9,10 +9,10 @@ cd build/coverage
 find CMakeFiles -name '*.gcda' -delete
 status=0
 ctest --output-on-failure --no-tests=error || status=$?
-gcov -b CMakeFiles/omarpn_core.dir/src/{backend,decimal,keypad}.cpp.gcno \
+gcov -b CMakeFiles/omarpn_core.dir/src/{backend,decimal,keypad,program,algebra}.cpp.gcno \
         CMakeFiles/omarpn_desktop.dir/src/*.gcno >coverage.txt
 grep -A4 '/src/.*\.cpp' coverage.txt
-for unit in backend decimal keypad; do
+for unit in backend decimal keypad program algebra; do
     if ! grep -A1 "/src/$unit.cpp'" coverage.txt | grep -q 'Lines executed:100.00%'; then
         echo "Incomplete line coverage for $unit.cpp" >&2
         status=1

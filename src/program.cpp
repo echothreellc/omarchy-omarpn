@@ -1,0 +1,355 @@
+#include "backend.h"
+#include "decimal.h"
+#include <QRegularExpression>
+#include <QSet>
+
+const QStringList Backend::controlWords{"if", "iferr", "case", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
+const QStringList Backend::comparisons{"same", "==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
+const QStringList Backend::operations = QString(
+    "+ - * / ^ % mod root sqrt square inv neg sign fact convert ubase toq toqpi eval define pi euler tau phi random "
+    "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
+    "sinh cosh tanh asinh acosh atanh "
+    "enter swap over drop pick roll lastx lastarg result clear undo redo "
+    "stoA stoB stoC stoD stoE stoF A B C D E F "
+    "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
+    "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
+).split(' ') + comparisons;
+
+const QStringList Backend::reports{"stack", "regs", "status", "vars"};
+const QStringList Backend::variableActions{"sto", "rcl", "purg"};
+
+QString Backend::variableName(QString token) {
+    if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
+        token = token.sliced(1, token.size() - 2);
+    static const QStringList reserved{"help", "history", "results", "quit", "e"};
+    if (controlWords.contains(token) || operations.contains(token) || Backend::statisticsKeys.contains(token) ||
+        variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
+        return {};
+    return token;
+}
+
+QString Backend::program(const QString &name) const {
+    const auto it = state.variables.constFind(name);
+    return it != state.variables.cend() && (it->isProgram() || it->isEquation()) ? it->text : QString();
+}
+
+QStringList Backend::tokenize(const QString &line) {
+    // Keep quoted expressions together, including spaces in a program body.
+    static const QRegularExpression token(R"('[^']*'(?=\s|$)|\S+)");
+    QStringList words;
+    auto matches = token.globalMatch(line);
+    while (matches.hasNext()) words.append(matches.next().captured());
+    return words;
+}
+
+Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) const {
+    const auto &token = tokens.at(i);
+    if (token == "<<" || token == "«") {
+        int end = i;
+        int depth = 1;
+        while (++end < tokens.size()) {
+            if (tokens[end] == "<<" || tokens[end] == "«") ++depth;
+            if ((tokens[end] == ">>" || tokens[end] == "»") && --depth == 0) break;
+        }
+        if (end == tokens.size() || tokens.value(end + 2) != "sto") return {"program", {}};
+        const auto source = tokens.mid(i, end - i + 1).join(' ');
+        i = end + 2;
+        return {"program", tokens[end + 1] + " " + source};
+    }
+    static const QRegularExpression index("^[+-]?[0-9]+$");
+    if (tokens.value(i + 1) == "result" && !variableActions.contains(tokens.value(i + 2)) &&
+        index.match(token).hasMatch()) {
+        ++i;
+        return {"result", token};
+    }
+    if (variableActions.contains(tokens.value(i + 1))) {
+        ++i;
+        return {tokens[i], variableName(token)};
+    }
+    if (operations.contains(token) || statisticsKeys.contains(token) || variableActions.contains(token))
+        return {token, {}};
+    if (!program(token).isEmpty()) return {"call", token};
+    return {"paste", token};
+}
+
+bool Backend::validProgram(const QString &source) {
+    if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
+    const auto words = tokenize(source);
+    if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
+    enum class Block { Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
+    QList<Block> blocks;
+    for (int i = 1; i < words.size() - 1; ++i) {
+        const auto &word = words[i];
+        if (word == "->") {
+            QSet<QString> names;
+            while (++i < words.size() && words[i] != "<<") {
+                const auto &name = words[i];
+                if (!validName(name) || variableName(name).isEmpty() || names.contains(name)) return false;
+                names.insert(name);
+            }
+            blocks.append(Block::Local);
+            if (names.isEmpty() || names.size() > 100 || i >= words.size() - 2 ||
+                words[i + 1] == ">>") return false;
+        } else if (word == ">>") {
+            if (blocks.isEmpty() || blocks.takeLast() != Block::Local) return false;
+        } else if (word == "for" || word == "start") {
+            if (word == "for") {
+                const auto &counter = words[++i];
+                if (!validName(counter) || variableName(counter).isEmpty()) return false;
+            }
+            blocks.append(Block::Counter);
+        } else if (word == "next" || word == "step") {
+            if (blocks.isEmpty() || blocks.takeLast() != Block::Counter) return false;
+        } else if (word == "do") {
+            blocks.append(Block::DoBody);
+        } else if (word == "until") {
+            if (blocks.isEmpty() || blocks.last() != Block::DoBody) return false;
+            blocks.last() = Block::DoTest;
+        } else if (word == "while") {
+            blocks.append(Block::WhileTest);
+        } else if (word == "repeat") {
+            if (blocks.isEmpty() || blocks.last() != Block::WhileTest) return false;
+            blocks.last() = Block::WhileBody;
+        } else if (word == "if" || word == "iferr") {
+            blocks.append(Block::Test);
+        } else if (word == "case") {
+            blocks.append(Block::FirstCaseTest);
+        } else if (word == "then") {
+            if (blocks.isEmpty()) return false;
+            if (blocks.last() == Block::Test) blocks.last() = Block::TrueBranch;
+            else if (blocks.last() == Block::FirstCaseTest || blocks.last() == Block::CaseTest) {
+                blocks.last() = Block::CaseTest;
+                blocks.append(Block::CaseBody);
+            } else return false;
+        } else if (word == "else") {
+            if (blocks.isEmpty() || blocks.last() != Block::TrueBranch) return false;
+            blocks.last() = Block::FalseBranch;
+        } else if (word == "end") {
+            if (blocks.isEmpty() || (blocks.last() != Block::TrueBranch &&
+                blocks.last() != Block::FalseBranch && blocks.last() != Block::WhileBody &&
+                blocks.last() != Block::DoTest && blocks.last() != Block::CaseBody &&
+                blocks.last() != Block::CaseTest)) return false;
+            blocks.removeLast();
+        } else if (word == "<<" || word == "undo" || word == "redo" ||
+            word.startsWith(':') || reports.contains(word) || word == "quit" ||
+            word == "history" || word == "help" || word == "results") return false;
+        if (blocks.size() > 32) return false;
+    }
+    return blocks.isEmpty();
+}
+
+QString Backend::runProgram(const QString &source, int depth, int &remaining) {
+    if (source.isEmpty()) return tr("Unknown variable");
+    // Resource limits must propagate through every enclosing iferr.
+    auto limitExceeded = [&] {
+        remaining = -1;
+        return tr("Program limit exceeded");
+    };
+    if (depth >= 32) return limitExceeded();
+    // Each invocation owns its local scopes. Called programs get their own list.
+    QList<QMap<QString, Value>> scopes;
+    const auto tokens = tokenize(source.mid(3, source.size() - 6));
+    struct Counter {
+        int bodyStart;
+        Value finish;
+        bool named;
+        Value hidden;
+    };
+    QList<Counter> counters;
+    const auto opensBlock = [](const QString &word) {
+        return word == "if" || word == "iferr" || word == "case" || word == "while" || word == "do";
+    };
+    // Only a case clause gives then its own matching end. Identify these
+    // even in skipped code, where the active branch stack is unavailable.
+    QSet<int> caseClauses;
+    QMap<int, int> handlers;
+    if (tokens.contains("iferr") || tokens.contains("case")) {
+        QList<int> blocks;
+        for (int i = 0; i < tokens.size(); ++i) {
+            const auto &word = tokens[i];
+            if (opensBlock(word)) blocks.append(i);
+            else if (word == "end") blocks.removeLast();
+            else if (word == "then") {
+                const int open = blocks.last();
+                if (tokens[open] == "iferr") handlers.insert(open, i);
+                if (tokens[open] == "case") {
+                    caseClauses.insert(i);
+                    blocks.append(i);
+                }
+            }
+        }
+    }
+    struct Trap {
+        int handler;
+        qsizetype branches, scopes, counters;
+    };
+    QList<Trap> traps;
+    // Each active end matches the index of its opening keyword.
+    QList<int> branches;
+    const auto scalar = [](const Value &v) {
+        return v.real && !v.isSymbolic() && v.unit.isEmpty();
+    };
+    int skipping = 0;
+    auto executeToken = [&](int &i) -> QString {
+        const auto &token = tokens[i];
+        // Skip the inactive branch without evaluating its tests or binding locals.
+        if (skipping) {
+            if (opensBlock(token) || caseClauses.contains(i)) ++skipping;
+            else if (token == "end") {
+                if (--skipping == 0) branches.removeLast();
+            }
+            else if (token == "else" && skipping == 1) skipping = 0;
+            return {};
+        }
+        if (opensBlock(token)) {
+            branches.append(i);
+            if (token == "iferr")
+                traps.append({handlers.value(i), branches.size(), scopes.size(), counters.size()});
+            return {};
+        }
+        if (token == "then" && tokens[branches.last()] == "iferr") {
+            // Reaching then normally means the protected commands succeeded.
+            traps.removeLast();
+            skipping = 1;
+            return {};
+        }
+        if (token == "until") return {}; // The test follows and end consumes it.
+        if (token == "end" && tokens[branches.last()] != "do") {
+            const int open = branches.takeLast();
+            if (tokens[open] == "while") i = open - 1;
+            // A completed case clause skips all later tests and the default.
+            else if (tokens[open] == "then") skipping = 1;
+            return {};
+        }
+        if (token == "then" || token == "repeat" || token == "end") {
+            if (state.stack.isEmpty()) return tr("Need X value");
+            const auto test = state.stack.takeLast();
+            if (!scalar(test)) return tr("Invalid number");
+            if (token == "end") {
+                const int open = branches.takeLast();
+                if (test.text == "0") i = open - 1;
+            } else {
+                if (caseClauses.contains(i)) branches.append(i);
+                if (test.text == "0") skipping = 1;
+            }
+            return {};
+        }
+        if (token == "else") {
+            skipping = 1;
+            return {};
+        }
+        if (token == "for" || token == "start") {
+            if (state.stack.size() < 2) return tr("Not enough arguments");
+            const auto finish = state.stack.takeLast();
+            const auto start = state.stack.takeLast();
+            if (!scalar(start) || !scalar(finish)) return tr("Invalid number");
+            if (token == "for") {
+                ++i;
+                scopes.append(QMap<QString, Value>{{tokens[i], start}});
+                counters.append({i + 1, finish, true, {}});
+            } else {
+                counters.append({i + 1, finish, false, start});
+            }
+            return {};
+        }
+        if (token == "next" || token == "step") {
+            Value increment("1");
+            if (token == "step") {
+                if (state.stack.isEmpty()) return tr("Need X value");
+                increment = state.stack.takeLast();
+                if (!scalar(increment)) return tr("Invalid number");
+                if (increment.text == "0") return tr("Loop increment cannot be zero");
+            }
+            const bool descending = increment.text.startsWith('-');
+            auto &loop = counters.last();
+            auto &counter = loop.named ? scopes.last().first() : loop.hidden;
+            if (!scalar(counter)) return tr("Invalid number");
+            // Increment privately, without consuming a stack level or changing LASTARG.
+            if (Decimal::compare(descending ? ">" : "<", counter.magnitude(), loop.finish.magnitude())) {
+                Value next;
+                if ((counter.exact() && !counter.fraction.contains("π")) ||
+                    (increment.exact() && !increment.fraction.contains("π"))) {
+                    const auto sum = Decimal::fractionOperation("+", increment.magnitude(), counter.magnitude());
+                    if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
+                    next.text = sum.decimal;
+                    next.fraction = sum.label;
+                } else {
+                    const auto sum = Decimal::calculate("+", increment.text, counter.text, 0);
+                    if (sum.error == Decimal::Error::Underflow) return tr("Numeric underflow");
+                    if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
+                    next.text = sum.value;
+                }
+                if (next.text == counter.text && !next.exact()) return limitExceeded();
+                if (Decimal::compare(descending ? ">=" : "<=", next.magnitude(), loop.finish.magnitude())) {
+                    counter = std::move(next);
+                    i = loop.bodyStart - 1;
+                    return {};
+                }
+            }
+            if (loop.named) scopes.removeLast();
+            counters.removeLast();
+            return {};
+        }
+        if (token == "->") {
+            // validProgram checked the delimiters and names at definition or restore.
+            const int open = tokens.indexOf("<<", i + 1);
+            if (state.stack.size() < open - i - 1) return tr("Not enough arguments");
+            QMap<QString, Value> locals;
+            for (int j = open - 1; j > i; --j)
+                locals.insert(tokens[j], state.stack.takeLast());
+            scopes.append(std::move(locals));
+            i = open;
+            return {};
+        }
+        if (tokens[i] == ">>") {
+            scopes.removeLast();
+            return {};
+        }
+        const auto step = instruction(tokens, i);
+        const bool named = variableActions.contains(step.action);
+        const auto &localName = named ? step.payload : token;
+        Value *local = nullptr;
+        for (auto it = scopes.rbegin(); it != scopes.rend(); ++it) {
+            auto found = it->find(localName);
+            if (found != it->end()) {
+                local = &found.value();
+                break;
+            }
+        }
+        if (local) {
+            if (step.action == "purg") return tr("Cannot purge a local variable");
+            if (step.action == "sto") {
+                if (state.stack.isEmpty()) return tr("Need X value");
+                *local = state.stack.takeLast();
+            } else {
+                if (state.stack.size() >= 100) return tr("Stack full");
+                state.stack.append(*local);
+            }
+            return {};
+        }
+        if (step.action == "eval" && !state.stack.isEmpty() && state.stack.last().isAlgebraic())
+            return evaluateAlgebraic(state.stack.takeLast().text, depth + 1, remaining, -1, scopes);
+        // Only the outer execute() takes an undo snapshot and emits changed().
+        return apply(step.action, step.payload, depth + 1, remaining);
+    };
+    for (int i = 0; i < tokens.size(); ++i) {
+        if (--remaining < 0) return tr("Program limit exceeded");
+        if (traps.isEmpty()) {
+            const auto error = executeToken(i);
+            if (!error.isEmpty()) return error;
+            continue;
+        }
+        // Restore only the failing instruction, keeping earlier successful work.
+        const State before = state;
+        const auto error = executeToken(i);
+        if (error.isEmpty()) continue;
+        if (remaining < 0) return error;
+        state = before;
+        const auto trap = traps.takeLast();
+        branches.resize(trap.branches);
+        scopes.resize(trap.scopes);
+        counters.resize(trap.counters);
+        i = trap.handler;
+    }
+    return {};
+}

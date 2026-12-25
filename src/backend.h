@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QRegularExpression>
 #include <QDataStream>
 #include <QStringList>
 #include <QVariantMap>
@@ -19,16 +20,46 @@ public:
     // Host configuration, inspection and session persistence.
     QVariantMap options() const { return preferences; }
     void configure(const QString &name, const QVariant &value);
-    QStringList rows() const;
-    QStringList memory() const;
+    QStringList rows(bool full = false) const;
+    QStringList memory(bool full = false) const;
+    static const QStringList statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
+    static QStringList tokenize(const QString &line);
+    static QString variableName(QString token);
+    QString program(const QString &name) const;
+    // Read one instruction, advancing i over any additional tokens it consumes.
+    struct Instruction { QString action, payload; };
+    Instruction instruction(const QStringList &tokens, int &i) const;
+    QVariantMap variables(bool full = false) const;
+    struct ResultRow {
+        quint64 number;
+        QString expression, value;
+    };
+    void recordResult(const QString &expression);
+    QList<ResultRow> results(bool full = false) const;
     QString error() const { return message; }
     bool decimalComma() const;
-    bool degrees() const { return state.degrees; }
+    // Radians and degrees retain the original serialized boolean values.
+    enum class Angle : quint8 { Radians, Degrees, Grads };
+    bool degrees() const { return state.angle == Angle::Degrees; }
+    QString angleUnit() const {
+        return degrees() ? "DEG" : state.angle == Angle::Radians ? "RAD" : "GRAD";
+    }
     bool canUndo() const { return !undo.isEmpty(); }
     bool canRedo() const { return !redo.isEmpty(); }
     bool editing() const { return !state.input.isEmpty(); }
+    struct SessionDefaults {
+        Angle angle = Angle::Degrees;
+        int base = 10;
+        int wordSize = 64;
+        quint8 undoLimit = 100;
+        quint8 resultLimit = 100;
+    };
+    void startSession(const SessionDefaults &defaults);
     QByteArray save() const;
-    void restore(const QByteArray &data);
+    QByteArray saveWithHistory() const;
+    bool restore(const QByteArray &data);
+    int undoDepth() const { return undo.size(); }
+    int redoDepth() const { return redo.size(); }
 signals:
     void changed();
 private:
@@ -36,21 +67,83 @@ private:
     struct Value {
         QString text;
         bool real = true;
+        QString fraction;
+        QString unit;
+        bool isAlgebraic() const { return text.startsWith("'"); }
+        bool isEquation() const { return isAlgebraic() && text.contains('='); }
+        bool isSymbolic() const { return isProgram() || isAlgebraic(); }
+        bool isProgram() const { return text.startsWith("<< "); }
+        QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
+        QString magnitude() const { return fraction.contains("π") ? text : operand(); }
+        bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
+        QString operand() const { return exact() ? fraction : text; }
         Value() = default;
         Value(const QString &text, bool real = true) : text(text), real(real) {}
-        bool operator==(const Value &v) const { return text == v.text && real == v.real; }
-        friend QDataStream &operator<<(QDataStream &out, const Value &v) { return out << v.text << v.real; }
-        friend QDataStream &operator>>(QDataStream &in, Value &v) { return in >> v.text >> v.real; }
+        bool operator==(const Value &v) const {
+            return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit;
+        }
+        friend QDataStream &operator<<(QDataStream &out, const Value &v) {
+            if (v.isAlgebraic()) return out << v.text << quint8(9);
+            if (v.isProgram()) return out << v.text << quint8(8);
+            // Tags 0 and 1 match the word/real boolean in older sessions.
+            const quint8 type = v.fraction.isEmpty() ? v.real : 2;
+            out << v.text << quint8(v.unit.isEmpty() ? type : type + 2);
+            if (!v.fraction.isEmpty()) out << v.fraction;
+            if (!v.unit.isEmpty()) out << v.unit;
+            return out;
+        }
+        friend QDataStream &operator>>(QDataStream &in, Value &v) {
+            quint8 type = 0;
+            in >> v.text >> type;
+            // Tags 8 and 9 distinguish SIGN from legacy negation.
+            if (type == 9 && v.isAlgebraic()) return in;
+            if (type == 8 && v.isProgram()) return in;
+            if (type == 7 && v.isAlgebraic()) {
+                static const QRegularExpression legacySign(R"(\bsign\s*\()");
+                v.text.replace(legacySign, "neg(");
+                return in;
+            }
+            if ((type == 5 || type == 6) && v.isProgram()) {
+                auto words = v.text.split(' ');
+                for (auto &word : words) {
+                    if (word == "sign") word = "neg";
+                    if (type == 5 && word.isUpper() && Backend::controlWords.contains(word.toLower()))
+                        word = word.toLower();
+                }
+                v.text = words.join(' ');
+                return in;
+            }
+            if (v.isSymbolic()) in.setStatus(QDataStream::ReadCorruptData);
+            v.real = type != 0;
+            if (type == 2 || type == 4) in >> v.fraction;
+            if (type == 3 || type == 4) in >> v.unit;
+            if (type > 4 || (type >= 3 && v.unit.isEmpty())) in.setStatus(QDataStream::ReadCorruptData);
+            return in;
+        }
     };
-    QStringList numbers(const QList<Value> &values, const QString &entry, QStringList rows = {}) const;
+    QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows = {}) const;
     struct State {
         QList<Value> stack;
+        Value lastX, lastY;
         QString input;
         QList<Value> registers = QList<Value>(6, Value("0"));
+        QMap<QString, Value> variables;
+        QList<Value> observations;
         int wordSize = 64;
-        bool degrees = true;
+        Angle angle = Angle::Degrees;
         int base = 10;
     } state;
+    struct SavedResult {
+        QString expression;
+        Value value;
+    };
+    QList<SavedResult> savedResults;
+    quint64 firstResult = 1;
+    static bool validateValue(Value &value, quint32 header, int base);
+    static QByteArray encodeState(const State &state);
+    static bool decodeState(const QByteArray &data, State &s);
+    quint8 undoLimit = 100;
+    quint8 resultLimit = 100;
     struct HistoryStep {
         State snapshot;
         quint64 group;
@@ -69,5 +162,13 @@ private:
     QString actionFor(const QString &key) const;
     void resetModes();
     QString execute(const QString &key, const QString &payload);
-    QString apply(const QString &key, const QString &payload);
+    static constexpr int instructionLimit = 10000;
+    static bool validName(const QString &name);
+    class Algebra;
+    static bool validAlgebraic(const QString &source);
+    QString evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity = -1,
+                              const QList<QMap<QString, Value>> &scopes = {});
+    static bool validProgram(const QString &source);
+    QString runProgram(const QString &source, int depth, int &remaining);
+    QString apply(const QString &key, const QString &payload, int depth, int &remaining);
 };
