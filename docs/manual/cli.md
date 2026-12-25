@@ -34,7 +34,9 @@ starts an exponent.
 At an empty interactive prompt in the CLI or TUI, Enter duplicates X,
 including zero. The copy retains the full value and can be undone with
 `undo`. Backspace at an empty prompt removes X immediately. With text
-in the prompt it edits the draft. An empty stack stays empty. Neither
+in the prompt it edits the draft. In both terminal clients, holding
+Backspace to erase text stops at the empty prompt. After releasing it,
+wait 750 ms before pressing again to remove X. An empty stack stays empty. Neither
 shortcut adds a command to history.
 Whitespace-only input and blank lines in scripts and pipes are ignored.
 

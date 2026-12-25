@@ -1,5 +1,4 @@
 #include "tuiworkspace.h"
-#include "terminalinput.h"
 #include <cwctype>
 
 namespace Tui {
@@ -465,6 +464,8 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         return true;
     }
     if (key == Key::Quit) return editing;
+    if (key == Key::Backspace && backspace.suppress(editing)) return true;
+    if (key == Key::Enter || key == Key::Cancel) backspace.reset();
     view.review = false;
     if (key == Key::Escape) {
         if (draft.first() != draft.last()) { draft.moveTo(draft.cursor); return true; }

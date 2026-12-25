@@ -1,5 +1,6 @@
 #pragma once
 #include "terminal.h"
+#include "terminalinput.h"
 #include "tuiscreen.h"
 
 namespace Tui {
@@ -17,6 +18,7 @@ private:
     Binding browse(Event event, int height);
     void search(Event event);
     void externalEditor(Screen &screen);
+    Terminal::BackspaceGuard backspace;
     QElapsedTimer paletteDelay;
     void updatePalette(bool immediate);
     void complete();

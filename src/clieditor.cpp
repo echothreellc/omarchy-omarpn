@@ -18,6 +18,7 @@ struct Editor {
     const Backend *engine = nullptr;
     bool fresh = false, continuing = false;
     bool allowDrop = false, dropped = false;
+    Terminal::BackspaceGuard backspace;
     QByteArray prompt;
     int columns = 0;
     QString pendingCompletion;
@@ -33,12 +34,13 @@ Editor &editor() {
 }
 
 unsigned char backspaceKey(EditLine *el, int) {
+    auto &e = editor();
     const auto *line = el_wline(el);
+    if (e.backspace.suppress(line->lastchar != line->buffer)) return CC_NORM;
     if (line->cursor != line->buffer) {
         el_deletestr(el, 1);
         return CC_REFRESH;
     }
-    auto &e = editor();
     if (line->lastchar != line->buffer || !e.allowDrop || !e.engine->hasX()) return CC_NORM;
     // Finish the read through libedit so it restores the terminal and advances the prompt.
     e.dropped = true;
@@ -231,6 +233,7 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
 
 bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, bool *backspace) {
     auto &e = editor();
+    e.backspace.reset();
     e.allowDrop = backspace && !continuing;
     e.dropped = false;
     e.continuing = continuing;

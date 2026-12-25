@@ -28,6 +28,8 @@ Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
 In both the CLI and TUI, press Enter on an empty prompt to duplicate X.
 Try typing `7`, pressing Enter twice, then typing `*` and pressing Enter to get 49.
 Backspace at an empty prompt removes X immediately. Use `undo` to restore it.
+Holding Backspace while editing stops at the start of the line. Pause
+for 750 ms before pressing Backspace again to remove X.
 Both keys do nothing when the prompt and stack are empty.
 To exit, type `/quit` or press Ctrl+D at an empty prompt.
 

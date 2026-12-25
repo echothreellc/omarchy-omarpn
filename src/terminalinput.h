@@ -1,10 +1,26 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QStringList>
 
 class Backend;
 
 namespace Terminal {
+// Terminals normally send no key-up event. Keep a run that started in
+// the editor out of the stack, including the delay before the first repeat.
+class BackspaceGuard {
+public:
+    bool suppress(bool editing) {
+        if (!editing && (!lastEdit.isValid() || lastEdit.elapsed() >= 750)) return false;
+        lastEdit.start();
+        return !editing;
+    }
+    void reset() { lastEdit.invalidate(); }
+
+private:
+    QElapsedTimer lastEdit;
+};
+
 // Offsets and lengths index the original QString (UTF-16 code units).
 enum class Role { Command, Name, Number, Unit, Invalid };
 struct Span {

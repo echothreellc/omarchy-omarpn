@@ -891,7 +891,9 @@ if command -v script >/dev/null; then
     # Wait until libedit owns Backspace so the terminal driver cannot consume it.
     coproc ERASE { XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null; }
     read -r -d '>' -t 4 -u "${ERASE[0]}" prompt
-    printf '\1777\n89\177\n\177stack\nundo\n\010stack\n/quit\n' >&"${ERASE[1]}"
+    printf '\1777\n89\177\ntest\177\177\177\177\177\010\010' >&"${ERASE[1]}"
+    sleep 0.85
+    printf '\177stack\nundo\n\010stack\n/quit\n' >&"${ERASE[1]}"
     session=$(cat <&"${ERASE[0]}")
     [[ $session == *$'stack\r\nX 1  7\r\n'*$'undo\r\nY 2  7\r\nX 1  8\r\n'*$'stack\r\nX 1  7\r\n'* ]]
     [[ $(cat "$XDG_STATE_HOME/backspace/omarpn-cli/history") == $'7\n8\nstack\nundo\nstack' ]]
