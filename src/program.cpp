@@ -1,4 +1,5 @@
 #include "backend.h"
+#include <QScopeGuard>
 #include "decimal.h"
 #include <QRegularExpression>
 #include <QSet>
@@ -201,7 +202,45 @@ bool Backend::validProgram(const QString &source, int *at) {
     return blocks.isEmpty();
 }
 
-QString Backend::runProgram(const QString &source, int depth, int &remaining) {
+void Backend::debugCall(const QString &name, Observer callback) {
+    observer = std::move(callback);
+    unwinding = false;
+    const auto reset = qScopeGuard([&] { observer = {}; });
+    press("call", name);
+}
+
+void Backend::enterFrame(const QString &name, const QString &source, QList<SourceRange> sites) {
+    frames.append({++nextFrame, name, source, std::move(sites)});
+    observer(*this, DebugEvent::Enter, frames, {}, false);
+}
+
+void Backend::leaveFrame() {
+    observer(*this, DebugEvent::Leave, frames, {}, false);
+    frames.removeLast();
+}
+
+bool Backend::beforeInstruction(int index, bool trapping) {
+    unwinding = false;
+    frames.last().instruction = index;
+    frames.last().trapping = trapping;
+    return observer(*this, DebugEvent::Before, frames, {}, false);
+}
+
+QString Backend::instructionError(const QString &error, int &remaining) {
+    // Report the innermost failure once, before IFERR restores the operands.
+    if (observer && !unwinding) {
+        unwinding = true;
+        const bool caught = remaining >= 0 && std::any_of(frames.cbegin(), frames.cend(),
+            [](const DebugFrame &f) { return f.trapping; });
+        if (!observer(*this, DebugEvent::Error, frames, error, caught)) {
+            remaining = -1;
+            return tr("Program cancelled");
+        }
+    }
+    return error;
+}
+
+QString Backend::runProgram(const QString &source, int depth, int &remaining, const QString &name) {
     if (source.isEmpty()) return tr("Unknown variable");
     // Resource limits must propagate through every enclosing iferr.
     auto limitExceeded = [&] {
@@ -213,7 +252,8 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     QList<QMap<QString, Value>> scopes;
     // Local bodies execute inline. Other nested programs are single data
     // objects, including while scanning skipped branches and IFERR handlers.
-    auto tokens = tokenize(source.mid(3, source.size() - 6));
+    QList<SourceRange> sites;
+    auto tokens = tokenize(source.mid(3, source.size() - 6), true, observer ? &sites : nullptr);
     for (int i = 0; i < tokens.size(); ++i) {
         if (tokens[i] == "->") i = tokens.indexOf("<<", i + 1);
         else if (tokens[i] == "<<") {
@@ -225,8 +265,25 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             }
             tokens[i] = tokens.mid(i, end - i + 1).join(' ');
             tokens.remove(i + 1, end - i);
+            if (observer) {
+                sites[i].end = sites[end].end;
+                sites.remove(i + 1, end - i);
+            }
         }
     }
+    if (observer) {
+        for (auto &site : sites) { site.start += 3; site.end += 3; }
+        for (int i = 0; i < tokens.size(); ++i) {
+            int end = i;
+            if (tokens[i] == "->") end = tokens.indexOf("<<", i + 1);
+            else if (tokens[i] == "for") ++end;
+            else if (!controlWords.contains(tokens[i])) instruction(tokens, end);
+            sites[i].end = sites[end].end;
+            while (i < end) sites[++i] = {-1, -1};
+        }
+        enterFrame(name, source, std::move(sites));
+    }
+    const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });
     struct Counter {
         int bodyStart;
         Value finish;
@@ -406,10 +463,14 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         return apply(step.action, step.payload, depth + 1, remaining, &scopes);
     };
     for (int i = 0; i < tokens.size(); ++i) {
-        if (--remaining < 0) return tr("Program limit exceeded");
+        if (--remaining < 0) return instructionError(tr("Program limit exceeded"), remaining);
+        if (observer && !skipping && !beforeInstruction(i, !traps.isEmpty())) {
+            remaining = -1;
+            return tr("Program cancelled");
+        }
         if (traps.isEmpty()) {
             const auto error = executeToken(i);
-            if (!error.isEmpty()) return error;
+            if (!error.isEmpty()) return instructionError(error, remaining);
             continue;
         }
         // Restore only the failing instruction, keeping earlier successful work.
@@ -417,7 +478,8 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         const auto displayBefore = lcd;
         const auto error = executeToken(i);
         if (error.isEmpty()) continue;
-        if (remaining < 0) return error;
+        const auto failure = instructionError(error, remaining);
+        if (remaining < 0) return failure;
         state = before;
         lcd = displayBefore;
         const auto trap = traps.takeLast();

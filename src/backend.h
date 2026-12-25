@@ -59,6 +59,19 @@ public:
                                 QList<SourceRange> *ranges = nullptr);
     static QString variableName(QString token);
     QString program(const QString &name) const;
+    struct DebugFrame {
+        quint64 id;
+        QString name, source;
+        QList<SourceRange> sites;
+        int instruction = -1;
+        bool trapping = false;
+    };
+    enum class DebugEvent { Enter, Before, Error, Leave };
+    // Synchronous, read-only observations. Returning false at Before or
+    // Error aborts this call. Frame references expire on callback return.
+    using Observer = std::function<bool(const Backend &, DebugEvent, const QList<DebugFrame> &,
+                                        const QString &, bool caught)>;
+    void debugCall(const QString &name, Observer observer);
     struct Definition {
         enum Kind { Program, Function } kind = Program;
         QString name, source, declared;
@@ -369,13 +382,21 @@ private:
     QString applyLevel(StackAction action, int level);
     static constexpr int instructionLimit = 10000;
     static bool validName(const QString &name);
+    Observer observer;
+    QList<DebugFrame> frames;
+    quint64 nextFrame = 0;
+    bool unwinding = false;
+    void enterFrame(const QString &name, const QString &source, QList<SourceRange> sites);
+    void leaveFrame();
+    bool beforeInstruction(int index, bool trapping = false);
+    QString instructionError(const QString &error, int &remaining);
     class Algebra;
     static bool validAlgebraic(const QString &source, SourceRange *at = nullptr);
     QString evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity = -1,
-                              const QList<QMap<QString, Value>> &scopes = {});
+                              const QList<QMap<QString, Value>> &scopes = {}, const QString &name = {});
     static bool validString(const QString &text);
     static bool validProgram(const QString &source, int *at = nullptr);
-    QString runProgram(const QString &source, int depth, int &remaining);
+    QString runProgram(const QString &source, int depth, int &remaining, const QString &name = {});
     QString waitCommand(bool poll, int &remaining);
     bool validInput(const QString &reply) const;
     static bool inputOptions(const Value &list, QString &answer, InputOptions &options);

@@ -47,7 +47,7 @@ struct TestRun {
     QStringList stack, display;
 };
 TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
-                const std::function<void(Backend &)> &attach = {});
+                const std::function<void(Backend &)> &attach = {}, Backend::Observer observer = {});
 Evaluation runScript(Backend &engine, const QString &path, bool record = false);
 CommandHelp lookupHelp(const Backend &engine, const QString &topic);
 

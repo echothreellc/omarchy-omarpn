@@ -1910,6 +1910,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList() || s.last().isArray())) return {};
     if (key == "call" || (key == "eval" && !s.isEmpty() && (s.last().isProgram() || s.last().isAlgebraic()))) {
+        QString called = payload;
         Value object = key == "call" ? state.variables.value(payload) : s.takeLast();
         // Evaluating a quoted name resolves the same object as a bare name.
         // RCL always returns the object itself, including a stored program.
@@ -1927,12 +1928,13 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
                     }
                 }
             }
+            called = name;
             object = state.variables.value(name);
         }
         if (object.isMissing()) return tr("Unknown variable");
-        if (object.isProgram()) return runProgram(object.text, depth, remaining);
+        if (object.isProgram()) return runProgram(object.text, depth, remaining, called);
         if (object.isAlgebraic())
-            return evaluateAlgebraic(object.text, depth, remaining, -1, scopes ? *scopes : Scopes{});
+            return evaluateAlgebraic(object.text, depth, remaining, -1, scopes ? *scopes : Scopes{}, called);
         if (s.size() >= 100) return full;
         s.append(object);
         return {};

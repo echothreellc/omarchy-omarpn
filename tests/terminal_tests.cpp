@@ -225,6 +225,39 @@ int main(int argc, char **argv) try {
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     using D = Backend::DefinitionEdit;
     {
+        Backend live;
+        CHECK(Terminal::evaluate(live, "'diff(a,b)=a-b' define << 9 4 diff >> subcall sto").ok());
+        const auto saved = live.saveWithHistory();
+        for (const QString code : {"<< subcall 1 2 for i i + next >>", "<< << 5 >> eval >>",
+                                   "<< iferr 0 inv then drop 7 end >>", "<< 0 inv >>",
+                                   "<< trial >>", "<< do 0 until end >>"}) {
+            const D op{D::Create, {}, {}, "trial", code};
+            const auto expected = Terminal::runCopy(live, op);
+            int entered = 0, left = 0, failures = 0;
+            bool handled = false;
+            QStringList trace;
+            const auto run = Terminal::runCopy(live, op, {}, [&](const Backend &, Backend::DebugEvent event,
+                    const QList<Backend::DebugFrame> &frames, const QString &, bool caught) {
+                using E = Backend::DebugEvent;
+                if (event == E::Enter) ++entered;
+                if (event == E::Leave) ++left;
+                if (event == E::Error) { ++failures; handled = caught; }
+                if (event == E::Before) {
+                    const auto &f = frames.last();
+                    const auto site = f.sites.at(f.instruction);
+                    CHECK(site.start >= 0 && site.end > site.start);
+                    trace << f.source.mid(site.start, site.end - site.start);
+                }
+                return true;
+            });
+            CHECK(run.stack == expected.stack && run.error == expected.error);
+            CHECK(entered == left && !trace.isEmpty() && live.saveWithHistory() == saved);
+            if (code.contains("subcall")) CHECK(trace.mid(0, 7) == QStringList({"subcall","9","4","diff","a","b","-"}));
+            if (code.contains("iferr")) CHECK(handled && failures == 1);
+            if (!run.error.isEmpty()) CHECK(!handled && failures == 1);
+        }
+    }
+    {
         Backend functions;
         const QString equation = "'diff(a,b)=a-b'";
         CHECK(Terminal::evaluate(functions, equation + " define diff rcl alias sto 8 taken sto").ok());

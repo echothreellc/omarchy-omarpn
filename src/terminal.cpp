@@ -61,7 +61,7 @@ Evaluation evaluate(Backend &target, const QString &line, bool record) {
 }
 
 TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
-                const std::function<void(Backend &)> &attach) {
+                const std::function<void(Backend &)> &attach, Backend::Observer observer) {
     Backend copy;
     if (!copy.restore(live.save())) return {QObject::tr("Cannot read session"), {}, {}};
     const auto options = live.options();
@@ -69,7 +69,8 @@ TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
     const auto error = copy.editDefinition(edit);
     if (!error.isEmpty()) return {error, {}, {}};
     if (attach) attach(copy);
-    copy.press("call", edit.target);
+    if (observer) copy.debugCall(edit.target, std::move(observer));
+    else copy.press("call", edit.target);
     return {copy.error(), copy.rows(true), copy.programDisplay().visibleLines()};
 }
 
