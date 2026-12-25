@@ -1446,8 +1446,7 @@ Operators finish the current entry automatically. An empty stack shows blank val
 
 ## Desktop complex numbers
 
-Press **F7** or choose **☰ → Complex**. Each selection closes the menu
-and returns you to the stack. To enter 3 + 4i, press **3 Enter 4 F7**
+Press **F7** or choose **☰ → Complex**. To enter 3 + 4i, press **3 Enter 4 F7**
 and choose **R→C**. Use **F7** then **I**, or tap **i** in the menu,
 to push the imaginary unit `(0,1)`. The shortcut is active only in this menu.
 
@@ -1459,6 +1458,17 @@ to push the imaginary unit `(0,1)`. The shortcut is active only in this menu.
 | **ABS** / **ARG** | Calculate the magnitude or angle in the current angle unit |
 | **SIGN** | Return the unit direction, or `(0,0)` at the origin |
 | **RECT** / **POLAR** | Select the display format. A check mark shows the current selection. |
+
+For direct entry, press **F7** then **E** or tap **Enter complex number**.
+Type the real part, press **Tab** or tap **⇥**, then type the imaginary
+part. Both fields accept signed decimals, a point or comma as the decimal
+separator, and scientific notation. For example, enter `-3,5` and `4e-2`
+for `(-3.5,0.04)`. Entry is always rectangular. The heading shows the
+selected display format.
+
+Press **Enter** or tap **Enter complex number** to push the pair. If you
+were entering a number, it goes below the pair. One undo restores your
+previous entry. **Esc** or **Cancel** discards the editor fields.
 
 The **RECT** indicator appears beside the angle unit when the stack contains
 a complex number. **POLAR** stays visible even on an empty stack. Tap the
@@ -1737,6 +1747,7 @@ stay temporary even if the first window closes. CLI sessions are separate.
 | F6 | Open units |
 | F7 | Open the Complex menu |
 | R / P with the coordinate selector open | Choose RECT / POLAR |
+| F7 then E | Enter real and imaginary parts |
 | F7 then I | Push the imaginary unit `(0,1)` |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |

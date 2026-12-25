@@ -4837,6 +4837,44 @@ private slots:
             QTRY_VERIFY(!menu->property("visible").toBool());
         };
         backend.press("clear");
+        backend.press("7");
+        const auto pending = backend.saveWithHistory();
+        auto openEditor = [&] {
+            QTest::keyClick(window, Qt::Key_F7);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QTest::keyClick(window, Qt::Key_E);
+            QTRY_COMPARE(menu->property("page").toString(), QString("pair"));
+            QTRY_VERIFY(item(content, "complexReal")->hasActiveFocus());
+        };
+        openEditor();
+        QTest::keyClick(window, Qt::Key_8);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.saveWithHistory(), pending);
+        openEditor();
+        QTest::keyClick(window, Qt::Key_Minus);
+        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_Comma);
+        QTest::keyClick(window, Qt::Key_5);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(item(content, "complexImaginary")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_4);
+        QTest::keyClick(window, Qt::Key_E);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(item(content, "complexError")->property("text").toString(), QString("Invalid number"));
+        QCOMPARE(backend.saveWithHistory(), pending);
+        QTest::keyClick(window, Qt::Key_Minus);
+        QTest::keyClick(window, Qt::Key_2);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(true), QStringList({"7", "(-3.5,0.04)"}));
+        QVERIFY(item(window->contentItem(), "complexIndicator")->isVisible());
+        backend.press("undo");
+        QVERIFY(backend.editing());
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        backend.press("redo");
+        QCOMPARE(backend.rows(true), QStringList({"7", "(-3.5,0.04)"}));
+        backend.press("clear");
         QTest::keyClick(window, Qt::Key_3);
         QTest::keyClick(window, Qt::Key_Return);
         QTest::keyClick(window, Qt::Key_4);
@@ -5171,8 +5209,36 @@ private slots:
             QTRY_VERIFY(item(window->contentItem(), "polar"));
             clickKey("polar");
             QCOMPARE(coordinates->property("text").toString(), QString("POLAR"));
-            backend.press("undo");
-            backend.press("undo");
+            QTest::keyClick(window, Qt::Key_F7);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            option("complex-editor");
+            QSignalSpy editorFrame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(editorFrame.wait());
+            QTRY_VERIFY(item(content, "complexReal")->hasActiveFocus());
+            auto tapEditor = [&](QString name) {
+                auto *key = item(content, name);
+                QVERIFY(key && key->isVisible());
+                QTRY_VERIFY(key->height() >= 32);
+                auto center = key->mapToScene(key->boundingRect().center()).toPoint();
+                QVERIFY(window->contentItem()->boundingRect().contains(center));
+                QTest::touchEvent(window, screen).press(0, center, window);
+                QTest::touchEvent(window, screen).release(0, center, window);
+            };
+            tapEditor("pair-3");
+            tapEditor("pair-⇥");
+            tapEditor("pair-−");
+            tapEditor("pair-2");
+            tapEditor("pair-⌫");
+            tapEditor("pair-4");
+            tapEditor("complexSubmit");
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(backend.rows(true).last(), QString("(3,-4)"));
+            QVERIFY(displayedX().startsWith("5 ∠ "));
+            QCOMPARE(coordinates->property("text").toString(), QString("POLAR"));
+            backend.press("undo"); // Editor submission
+            backend.press("undo"); // POLAR
+            backend.press("undo"); // Imaginary unit
             for (auto mode : {"left", "right", "cancel"}) {
                 backend.press(mode);
                 QCoreApplication::processEvents();

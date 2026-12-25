@@ -25,7 +25,8 @@ Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 - [x] Add complex trigonometric and hyperbolic functions and their inverses.
 - [x] Add the desktop Complex menu (F7), including the imaginary unit and display selector.
 - [x] Fit complex stack rows to the window and show a conditional RECT/POLAR selector.
-- [ ] Add a two-field editor and full-precision inspector.
+- [x] Enter real and imaginary parts in a two-field desktop editor.
+- [ ] Add a full-precision inspector.
 
 ## Vectors and matrices
 

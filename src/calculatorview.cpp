@@ -16,3 +16,12 @@ bool CalculatorView::press(const QString &key) {
     if (!result.copyText.isEmpty()) QGuiApplication::clipboard()->setText(result.copyText);
     return result.stackAction;
 }
+
+QString CalculatorView::enterComplex(const QString &real, const QString &imaginary) {
+    // Each field is one component, so a comma is always a decimal separator.
+    auto component = [](const QString &text) {
+        return text.trimmed().replace(',', '.').replace(QChar(0x2212), '-');
+    };
+    engine.press("paste", "(" + component(real) + "," + component(imaginary) + ")");
+    return engine.error();
+}

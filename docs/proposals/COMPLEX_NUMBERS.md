@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1–5B complete. Desktop editing and inspection remain open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–5C complete. Desktop inspection remains open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -163,11 +163,14 @@ Show RECT when the stack contains complex numbers and POLAR whenever
 selected. Tap the indicator to switch formats. Fit both components to
 the row width without changing stored values or clipboard precision.
 
-#### Remaining desktop work
+#### 5C. Complex entry (complete)
 
-A two-field editor can accept local
-decimal separators without ambiguity. Commit the pair in one undo step.
-Cancel restores unfinished entry.
+**F7 → E** opens a rectangular editor with real and imaginary fields.
+Both accept decimal points or commas and scientific notation. Use Tab
+or the touch keypad to move between fields. Enter pushes the pair in
+one undo step. Cancel preserves unfinished entry and the display mode.
+
+#### Remaining desktop work
 
 Keep both components visible where possible. In narrow windows provide
 a full-value view with separately labeled real and imaginary components.

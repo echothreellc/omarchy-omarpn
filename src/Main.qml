@@ -87,7 +87,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F5"
-        enabled: !help.visible
+        enabled: !settings.editingPair && !help.visible
         onActivated: {
             settings.page = "statistics"
             settings.open()
@@ -95,7 +95,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F6"
-        enabled: !help.visible
+        enabled: !settings.editingPair && !help.visible
         onActivated: {
             settings.page = "units"
             settings.open()
@@ -103,15 +103,15 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F7"
-        enabled: !help.visible
+        enabled: !settings.editingPair && !help.visible
         onActivated: {
             settings.page = "complex"
             settings.open()
         }
     }
-    Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
+    Shortcut { sequence: "F1"; enabled: !settings.editingPair && !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
+    Shortcut { sequence: "Q"; enabled: !settings.editingPair && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
@@ -669,13 +669,17 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page === "complex" ? 330 : page ? 490 : 420), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
         font.pixelSize: win.scaled(14)
         property string page: ""
-        onClosed: page = ""
+        readonly property bool editingPair: page === "pair"
+        onClosed: {
+            editor.current.focus = false
+            page = ""
+        }
         readonly property var separators: [qsTr("Automatic"), qsTr("Comma"), qsTr("Point")]
         readonly property var formats: [qsTr("Automatic"), qsTr("Fixed"), qsTr("Scientific"), qsTr("Engineering")]
         readonly property var actions: [
@@ -706,14 +710,14 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
+                    text: settings.editingPair ? qsTr("Complex") + " · " + win.complexMode : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
                     font.bold: true
                     Layout.fillWidth: true
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.page ? qsTr("All settings") : qsTr("Close")
-                    onClicked: settings.page ? settings.page = "" : settings.close()
+                    text: settings.editingPair ? qsTr("Cancel") : settings.page ? qsTr("All settings") : qsTr("Close")
+                    onClicked: settings.page && !settings.editingPair ? settings.page = "" : settings.close()
                 }
             }
             Repeater {
@@ -844,6 +848,100 @@ ApplicationWindow {
                 }
             }
             ColumnLayout {
+                id: editor
+                enabled: visible
+                visible: settings.editingPair
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: win.scaled(4)
+                property TextField current: realField
+                property string error: ""
+                function begin() {
+                    realField.clear()
+                    imaginaryField.clear()
+                    error = ""
+                    settings.page = "pair"
+                    realField.forceActiveFocus()
+                }
+                function submit() {
+                    error = calculator.enterComplex(realField.text, imaginaryField.text)
+                    if (error) return
+                    settings.close()
+                    stack.positionViewAtBeginning()
+                }
+                component PartField: TextField {
+                    required property string caption
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredHeight: win.scaled(42)
+                    placeholderText: caption
+                    placeholderTextColor: Qt.alpha(win.ink, 0.7)
+                    Accessible.name: caption
+                    selectByMouse: true
+                    onActiveFocusChanged: if (activeFocus) editor.current = this
+                    onTextChanged: editor.error = ""
+                    onAccepted: editor.submit()
+                }
+                PartField {
+                    id: realField
+                    objectName: "complexReal"
+                    caption: qsTr("Real part")
+                    KeyNavigation.tab: imaginaryField
+                }
+                PartField {
+                    id: imaginaryField
+                    objectName: "complexImaginary"
+                    caption: qsTr("Imaginary part")
+                    KeyNavigation.tab: realField
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(20)
+                    objectName: "complexError"
+                    text: editor.error
+                    color: win.accent
+                    fontSizeMode: Text.HorizontalFit
+                    horizontalAlignment: Text.AlignHCenter
+                }
+                GridLayout {
+                    columns: 4
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columnSpacing: win.scaled(4)
+                    rowSpacing: win.scaled(4)
+                    Repeater {
+                        model: ["7","8","9","⌫","4","5","6","E","1","2","3","−","0",".","+","⇥"]
+                        delegate: MenuKey {
+                            required property string modelData
+                            objectName: "pair-" + modelData
+                            text: modelData === "." ? win.label(".") : modelData
+                            focusPolicy: Qt.NoFocus
+                            onClicked: {
+                                const field = editor.current
+                                if (text === "⇥") {
+                                    (field === realField ? imaginaryField : realField).forceActiveFocus()
+                                    return
+                                }
+                                if (field.selectedText.length)
+                                    field.remove(field.selectionStart, field.selectionEnd)
+                                else if (text === "⌫" && field.cursorPosition > 0)
+                                    field.remove(field.cursorPosition - 1, field.cursorPosition)
+                                if (text !== "⌫")
+                                    field.insert(field.cursorPosition, text === "−" ? "-" : text)
+                            }
+                        }
+                    }
+                }
+                MenuKey {
+                    objectName: "complexSubmit"
+                    text: qsTr("Enter complex number")
+                    operation: true
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(40)
+                    onClicked: editor.submit()
+                }
+            }
+            ColumnLayout {
                 visible: settings.page === "complex"
                 Shortcut {
                     sequence: "I"
@@ -853,6 +951,19 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: win.scaled(6)
+                Shortcut {
+                    sequence: "E"
+                    enabled: settings.visible && settings.page === "complex"
+                    onActivated: editor.begin()
+                }
+                MenuKey {
+                    objectName: "complex-editor"
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(40)
+                    text: qsTr("Enter complex number") + "  (E)"
+                    labelSize: 14
+                    onClicked: editor.begin()
+                }
                 GridLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
