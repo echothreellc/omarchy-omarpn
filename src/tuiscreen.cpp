@@ -186,6 +186,7 @@ Event Screen::next(int timeout) {
         case 5: return {Key::End};
         case 15: return {Key::Actions};
         case 9: return {Key::Tab};
+        case 18: return {Key::Search};
         case 16: return {Key::Previous};
         case 14: return {Key::Next};
         case 27: return {Key::Escape};
@@ -483,11 +484,11 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     put(0, COLS - 1 - cells(info), info, cells(info), COLOR_PAIR(3));
     mvhline(1, 1, '-', width);
     const auto layout = draft.layout(draftWidth());
-    const int height = !view.report.isEmpty() || !view.frozen.isEmpty() ? 1 :
+    const int height = view.search || !view.report.isEmpty() || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
     const int top = LINES - height - 1;
     const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, 5));
-    const int extra = qMax(0, choices - 1);
+    const int extra = view.search ? qMin(3, LINES - 10) : qMax(0, choices - 1);
     if (!view.report.isEmpty()) {
         curs_set(0);
         report(view.report, view.scroll, pageSize());
@@ -504,8 +505,28 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         }
     }
     int col = 1;
-    const auto footer = choices ? QStringList{QObject::tr("Enter  Select"), QObject::tr("Esc  Back")}
+    if (view.search) {
+        const auto &search = *view.search;
+        mvhline(top - 2 - extra, 1, '-', width);
+        const auto line = search.index < 0 ? QObject::tr("No matches") : search.match;
+        auto text = printable(line);
+        for (int row = top - 1 - extra; row < top; ++row) {
+            mvhline(row, 1, ' ', width);
+            size_t end = 0;
+            int used = 0;
+            while (end < text.size() && used + wcwidth(text[end]) <= width)
+                used += wcwidth(text[end++]);
+            put(row, 1, text.substr(0, end), width, A_REVERSE);
+            text.erase(0, end);
+        }
+        const auto footer = QObject::tr("Enter  Review") + "   " + QObject::tr("Esc  Back");
+        put(LINES - 1, 1, printable(footer), width, A_BOLD);
+        inputLine(top, search.query, L"Ctrl+R");
+        return refresh() != ERR;
+    }
+    auto footer = choices ? QStringList{QObject::tr("Enter  Select"), QObject::tr("Esc  Back")}
                                 : hints(!draft.text.empty(), !view.report.isEmpty());
+    if (view.review && !choices && view.report.isEmpty()) footer[0] = QObject::tr("Enter  Submit");
     for (const auto &hint : footer) {
         const auto label = printable(hint);
         if (col + cells(label) > COLS - 1) break;

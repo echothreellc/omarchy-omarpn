@@ -161,6 +161,51 @@ Binding Workspace::browse(Event event, int height) {
     return {};
 }
 
+void Workspace::search(Event event) {
+    // The editor remains untouched until the user explicitly accepts a match.
+    const auto key = event.key;
+    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Interrupt) {
+        view.search.reset();
+        return;
+    }
+    const auto &lines = commands.sessions.history().lines;
+    const bool initial = !view.search;
+    if (initial) view.search.emplace();
+    auto &state = *view.search;
+    if (key == Key::Enter) {
+        if (state.index < 0) return;
+        draft.replace(0, draft.text.size(), state.match.toStdWString());
+        view.search.reset();
+        view.review = true;
+        historyIndex = -1;
+        return;
+    }
+    const bool newer = key == Key::Down || key == Key::Next;
+    const bool browsing = newer || key == Key::Search || key == Key::Up || key == Key::Previous;
+    if (!browsing) {
+        if (key == Key::Paste)
+            for (auto &c : event.paste) if (c == L'\n') c = L' ';
+        const auto old = state.query.text;
+        state.query.edit(event);
+        if (state.query.text == old) return;
+    }
+    const auto query = QString::fromStdWString(state.query.text);
+    const int step = newer ? 1 : -1;
+    const bool advance = !initial && browsing && state.index >= 0;
+    const int start = advance ? state.index + step : int(lines.size()) - 1;
+    for (int i = start; i >= 0 && i < lines.size(); i += step) {
+        const auto line = QString::fromUtf8(lines[i]);
+        if (!line.contains(query, Qt::CaseInsensitive)) continue;
+        state.index = i;
+        state.match = line;
+        return;
+    }
+    if (!advance) {
+        state.index = -1;
+        state.match.clear();
+    }
+}
+
 void Workspace::complete() {
     const auto left = QString::fromWCharArray(draft.text.data(), draft.cursor);
     const auto current = left.section('\n', -1);
@@ -196,6 +241,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     auto key = event.key;
     QString line;
     const bool editing = !draft.text.empty();
+    if (view.search) { search(event); return true; }
     if (!view.candidates.isEmpty()) {
         if (key == Key::Enter) { acceptCompletion(); return true; }
         if (key == Key::Up || key == Key::Down || key == Key::Tab ||
@@ -219,6 +265,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         case Action::RedoEdit: draft.edit({Key::RedoEdit}); return true;
         case Action::WordLeft: draft.edit({Key::WordLeft}); return true;
         case Action::WordRight: draft.edit({Key::WordRight}); return true;
+        case Action::Search: search({Key::Search}); return true;
         case Action::Complete: complete(); return true;
         case Action::Newline: draft.edit({Key::Newline}); return true;
         case Action::Previous: key = Key::Previous; break;
@@ -247,8 +294,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             view.scroll += key == Key::Down ? 1 : pageSize;
         return true;
     }
+    if (key == Key::Search) { search(event); return true; }
     if (key == Key::Tab) { complete(); return true; }
     if (key == Key::Quit) return editing;
+    view.review = false;
     if (key == Key::Escape) {
         if (draft.first() != draft.last()) { draft.moveTo(draft.cursor); return true; }
         if (editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;

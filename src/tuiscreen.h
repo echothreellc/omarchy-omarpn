@@ -3,11 +3,20 @@
 #include "backend.h"
 #include "tuimenu.h"
 #include "tuieditor.h"
+#include <optional>
 
 struct screen;
 
 namespace Tui {
+struct Search {
+    Draft query;
+    int index = -1;
+    QString match;
+};
+
 struct View {
+    std::optional<Search> search;
+    bool review = false;
     Menu menu;
     QStringList candidates;
     int candidate = 0;

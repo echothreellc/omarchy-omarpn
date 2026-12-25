@@ -452,6 +452,30 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         b"49 sqrt", b"2 radi_us sto", b"'radi_us' rcl", b"60_mph 1_m/s convert",
         b"<< 3 * >> tripler sto", b"2 tripler", b"49 sqrt"]
 
+    with launch("--session", "search", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\r81 sqrt\r1\033[13;2u2 +\x01\x12nothing")
+        t.expect(b"No matches")
+        t.send(b"\x07")
+        t.expect(b"Line 2")
+        t.send(b"3\r\x0c")
+        t.expect(b"33")
+        t.send(b"\x12SQR\x0c")
+        t.expect(b"81 sqrt")
+        t.expect(b"Review")
+        t.send(b"\x12\x0c")
+        t.expect(b"49 sqrt")
+        t.resize(60, 16)
+        t.expect(b"49 sqrt")
+        t.send(b"\r\x0c")
+        t.expect(b"Submit")
+        assert (state / "sessions/search/history").read_bytes().splitlines() == [
+            b"49 sqrt", b"81 sqrt", b"1 32 +"]
+        t.send(b" 2 *\r\x0c")
+        t.expect(b"14")
+        t.send(b"quit\r")
+    assert (state / "sessions/search/history").read_bytes().endswith(b"49 sqrt 2 *\n")
+
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)
     language.write_text("de\n")

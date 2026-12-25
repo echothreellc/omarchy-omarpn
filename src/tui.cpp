@@ -95,6 +95,7 @@ int run(Options options, Translator &translator, QString &failure) {
         if (screen.small()) {
             if (event.key == Key::Quit && app.draft.text.empty()) break;
             if (event.key != Key::Cancel) continue;
+            app.view.search.reset();
             app.view.menu = {};
             app.view.report.clear();
             app.view.scroll = 0;

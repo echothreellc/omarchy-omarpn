@@ -14,6 +14,7 @@ public:
 private:
     void help();
     Binding browse(Event event, int height);
+    void search(Event event);
     void complete();
     void acceptCompletion();
     size_t prefixStart = 0, prefixEnd = 0;

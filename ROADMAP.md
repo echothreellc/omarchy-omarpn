@@ -102,7 +102,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 2B. Multiline editing, wrapping and bracketed paste
   - [x] 2C. Semantic syntax highlighting
   - [x] 2D. Contextual Tab completion
-  - [ ] 2E. Reverse history search
+  - [x] 2E. Reverse history search
   - [ ] 2F. External editor and end-to-end verification
 - [ ] **TUI phase 3.** Add the stack browser, precision inspection, copying and indexed operations.
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
