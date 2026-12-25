@@ -976,6 +976,73 @@ private slots:
         QCOMPARE(b.saveWithHistory(), before);
     }
 
+    // HP 48G Advanced User's Reference 3-21–23, 3-26–27. Complex
+    // trigonometry uses radians, including in degree and grad sessions.
+    void complexTrigonometry() {
+        Backend b;
+        b.configure("significant", 3);
+        for (auto mode : {"deg", "grad", "rad"}) {
+            b.press(mode);
+            b.press("paste", "(1,2)");
+            const auto before = b.save();
+            b.press("sin");
+            QCOMPARE(b.press("copy").copyText,
+                     QString("(3.165778513216168146740734617191905538379110767891468932289327464,"
+                             "1.959601041421605897070352049989358278436320160184559658801901499)"));
+            const auto after = b.save();
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("redo");
+            QCOMPARE(b.save(), after);
+            b.press("lastx");
+            QCOMPARE(b.rows(true).last(), QString("(1,2)"));
+            b.press("asin");
+            QCOMPARE(b.rows().last(), QString("(0.427,1.53)"));
+        }
+    }
+
+    void complexTrigRecovery() {
+        Backend b;
+        b.press("paste", "(3,4)");
+        b.press("stoA");
+        auto fails = [&](QString key, QString expected) {
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), expected);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        for (auto pair : {"(0,1)", "(0,-1)"}) {
+            b.press("paste", pair);
+            fails("atan", "Undefined result");
+        }
+        for (auto pair : {"(1,0)", "(-1,0)"}) {
+            b.press("paste", pair);
+            fails("atanh", "Undefined result");
+        }
+        b.press("pi");
+        b.press("paste", "2");
+        b.press("/");
+        b.press("paste", "0");
+        b.press("r->c");
+        fails("tan", "Tangent undefined at this angle");
+        b.press("c->r");
+        b.press("swap");
+        b.press("r->c");
+        fails("tanh", "Tangent undefined at this angle");
+        b.press("paste", "(0,1e9000)");
+        fails("sin", "Numeric overflow");
+        b.press("paste", "(1,1e9000)");
+        fails("cos", "Numeric overflow");
+        fails("tan", "Numeric underflow");
+        b.press("paste", "(1e9000,1)");
+        fails("tanh", "Numeric underflow");
+        b.press("program", "bad << (1,2) cos stoA (0,1) atan >>");
+        const auto before = b.saveWithHistory();
+        b.press("call", "bad");
+        QCOMPARE(b.error(), QString("Undefined result"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void complexRecovery() {
         Backend b;
         auto fails = [&](QString key, QString payload = {}) {
@@ -996,7 +1063,7 @@ private slots:
         const auto saved = b.save();
         QVERIFY(!b.restore(corrupt));
         QCOMPARE(b.save(), saved);
-        for (auto op : {"<", "sig+", "r->c", "sin", "r2b"}) fails(op);
+        for (auto op : {"<", "sig+", "r->c", "fact", "r2b"}) fails(op);
         b.press("program", "bad << stoA (0,0) / >>");
         fails("call", "bad");
         b.press("0");

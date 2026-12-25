@@ -2,7 +2,7 @@
 
 ## Building and testing
 
-The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
+The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
 
 | Command | Purpose |
 | --- | --- |
@@ -43,7 +43,9 @@ arithmetic, extreme exponents, cancellation, chained operations, exact
 fractions, statistics, roots, powers, logs, exponentials, trigonometry,
 hyperbolic functions, factorials, domain errors, rectangular complex arithmetic,
 magnitudes, principal angles, complex directions, square roots, integer
-powers, exponentials, logarithms, complex powers and general roots.
+powers, exponentials, logarithms, complex powers, general roots and all 12
+complex trigonometric and hyperbolic functions. Inverse cases include both
+sides of each branch cut.
 Each case gets its own
 random generator derived from the seed and one-based case number. The
 driver starts a clean calculator for each expression.
@@ -69,7 +71,7 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
 
-The desktop app and the command-line calculator share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
+The desktop app and the command-line calculator share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 

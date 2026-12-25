@@ -7,6 +7,38 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G Advanced User's Reference 3-21–23 and 3-26–27. OmaRPN requires
+# explicit complex inputs and selects the positive-zero side on a cut.
+# References from mpmath at 250 digits.
+[[ $("$cli" 'deg (1,2) sin') == '(3.165778513,1.959601041)' ]]
+[[ $("$cli" 'grad (1,2) cos') == '(2.032723007,-3.051897799)' ]]
+[[ $("$cli" 'rad (1,2) tan') == '(0.03381282608,1.014793616)' ]]
+[[ $("$cli" '(1,2) asin') == '(0.4270785864,1.528570919)' ]]
+[[ $("$cli" '(1,2) acos') == '(1.14371774,-1.528570919)' ]]
+[[ $("$cli" '(1,2) atan') == '(1.338972522,0.4023594781)' ]]
+[[ $("$cli" '(1,2) sinh') == '(-0.489056259,1.403119251)' ]]
+[[ $("$cli" '(1,2) cosh') == '(-0.6421481247,1.068607421)' ]]
+[[ $("$cli" '(1,2) tanh') == '(1.166736257,-0.2434582012)' ]]
+[[ $("$cli" '(1,2) asinh') == '(1.469351744,1.063440024)' ]]
+[[ $("$cli" '(1,2) acosh') == '(1.528570919,1.14371774)' ]]
+[[ $("$cli" '(1,2) atanh') == '(0.1732867951,1.178097245)' ]]
+[[ $("$cli" '(2,0) asin') == '(1.570796327,1.316957897)' ]]
+[[ $("$cli" '(-2,0) acos') == '(3.141592654,-1.316957897)' ]]
+[[ $("$cli" '(0,-2) atan') == '(1.570796327,-0.5493061443)' ]]
+[[ $("$cli" '(0,-2) asinh') == '(1.316957897,-1.570796327)' ]]
+[[ $("$cli" '(-2,0) acosh') == '(1.316957897,3.141592654)' ]]
+[[ $("$cli" '(2,0) atanh') == '(0.5493061443,1.570796327)' ]]
+[[ $("$cli" '(1,1e-600) acos') == '(1e-300,-1e-300)' ]]
+[[ $("$cli" 'pi 2 / 1 r->c cos') == '(0,-1.175201194)' ]]
+[[ $("$cli" 'pi neg 1 r->c sin') == '(0,-1.175201194)' ]]
+[[ $("$cli" '1 pi 2 / r->c sinh') == '(0,1.543080635)' ]]
+[[ $("$cli" '1 pi 2 / neg r->c cosh') == '(0,-1.175201194)' ]]
+[[ $("$cli" 'pi 2 / 1e-90 r->c tan') == '(0,1e90)' ]]
+[[ $("$cli" '1e-90 pi 2 / r->c tanh') == '(1e90,0)' ]]
+[[ $("$cli" '(0,1) tan') == '(0,0.761594156)' ]]
+[[ $("$cli" '(0,0) sin') == '(0,0)' ]]
+[[ $("$cli" "'f(z)=sin(asin(z))' define (2,3) f") == '(2,3)' ]]
+[[ $("$cli" '<< acosh cosh >> testCosh sto (-2,3) testCosh') == '(-2,3)' ]]
 # Explicit complex domain and principal branches (HP 48G User's Guide 12-11–13).
 [[ $("$cli" '-8 3 root') == -2 ]]
 [[ $("$cli" '(-8,0) 3 root') == '(1,1.732050808)' ]]

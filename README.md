@@ -72,7 +72,7 @@ To uninstall the Arch package, run `sudo pacman -R omarpn`.
 Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake libedit gmp mpfr qt6-base qt6-declarative qt6-svg
+sudo pacman -S --needed git base-devel cmake libedit gmp mpfr libmpc qt6-base qt6-declarative qt6-svg
 git clone https://github.com/echothreellc/omarchy-omarpn.git
 cd omarchy-omarpn
 bin/build
@@ -102,7 +102,7 @@ With the combined package or a standard source install, run `omarpn-cli`
 to open the interactive calculator. Desktop and CLI sessions stay separate.
 
 For a CLI-only source install, use CMake, a C++17 compiler, pkg-config,
-Qt 6 Core, libedit, GMP and MPFR 4.2 or later. The CLI runs without a graphical session.
+Qt 6 Core, libedit, GMP, GNU MPC and MPFR 4.2 or later. The CLI runs without a graphical session.
 
 ```sh
 cmake -S . -B build/cli -DOMARPN_BUILD_GUI=OFF
@@ -382,6 +382,42 @@ still gives a real-domain error, while `(-1,0) sqrt` gives `(0,1)`.
 
 Use the same operations on complex variables in quoted expressions.
 For example, `(-4,0) z sto 'sqrt(z)^2' eval` returns `(-4,0)`.
+
+#### Complex trigonometry and hyperbolic functions
+
+Use a pair to keep the result complex. The circular functions take complex
+angles in radians, and their inverses return complex angles in radians.
+DEG, RAD and GRAD still control real trigonometry and the polar display.
+Hyperbolic functions and their inverses are independent of angle mode.
+
+| Input | Result |
+| --- | --- |
+| `deg 30 sin` | `0.5` |
+| `deg (0,1) sin` | `(0,1.175201194)` |
+| `(1,2) cos` | `(2.032723007,-3.051897799)` |
+| `(1,2) tanh` | `(1.166736257,-0.2434582012)` |
+| `(2,0) asin` | `(1.570796327,1.316957897)` |
+| `(-2,0) acosh` | `(1.316957897,3.141592654)` |
+
+The forward functions are `sin`, `cos`, `tan`, `sinh`, `cosh` and `tanh`.
+The inverse functions return principal values. A branch cut marks where
+the limiting values from opposite sides differ. OmaRPN stores zero without
+a sign. On a cut it uses the limit from positive imaginary values for a
+real-axis cut, or positive real values for an imaginary-axis cut.
+
+| Inverse | Branch cuts for z = x + iy | Singular inputs |
+| --- | --- | --- |
+| `asin`, `acos` | Real axis beyond −1 and 1 | None |
+| `atan` | Imaginary axis beyond −i and i | ±i |
+| `asinh` | Imaginary axis beyond −i and i | None |
+| `acosh` | Real axis below 1 | None |
+| `atanh` | Real axis beyond −1 and 1 | ±1 |
+
+The poles of `tan` are odd multiples of π/2 on the real axis. The poles
+of `tanh` are odd multiples of π/2 on the imaginary axis. For example,
+`pi 2 / 0 r->c tan` reports an error and leaves the pair on the stack.
+Adding a small imaginary part moves off the pole, so
+`pi 2 / 1e-90 r->c tan` gives `(0,1e90)`.
 
 ### Script files
 
@@ -1697,7 +1733,7 @@ Open **☰** or press **F1**. Tap a setting to toggle it or cycle through its va
 
 ## Precision
 
-OmaRPN uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific functions, including roots, logarithms, and trigonometry. The [math engine](src/decimal.cpp) uses round-to-nearest mode.
+OmaRPN uses [GNU MPFR](https://www.mpfr.org/) for arithmetic and scientific functions, including roots, logarithms, and trigonometry. [GNU MPC](https://www.multiprecision.org/mpc/) provides complex trigonometric and hyperbolic functions and their inverses. The [math engine](src/decimal.cpp) uses round-to-nearest mode.
 
 | Stage | Precision |
 | --- | --- |

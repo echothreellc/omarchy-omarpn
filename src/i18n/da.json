@@ -269,6 +269,7 @@
   "Return the first position, starting at 1, or 0 if absent.": "Returnér første position fra 1 eller 0, hvis den ikke findes.",
   "Pack n objects in stack order. OmaRPN accepts ASCII arrows.": "Saml n objekter i stakrækkefølge. OmaRPN accepterer ASCII-pile.",
   "Expand one level and put the count on top. OmaRPN accepts ASCII arrows.": "Udpak ét niveau, og læg antallet øverst. OmaRPN accepterer ASCII-pile.",
+  "Complex inputs use radians in every angle mode. Inverse functions return principal values.": "Komplekse input bruger radianer i alle vinkeltilstande. Omvendte funktioner giver hovedværdier.",
   "Combine two unitless reals. r->c is an OmaRPN alias. Use (0,1) for i.": "Kombinér to reelle tal uden enheder. r->c er et OmaRPN-alias. Brug (0,1) for i.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Konvertér med visningsformatet. Tekststrenge ændres ikke. ->str er et OmaRPN-alias.",
   "Execute trusted RPN text with program limits. str-> is an OmaRPN alias.": "Kør betroet RPN-tekst med programgrænser. str-> er et OmaRPN-alias.",

@@ -24,7 +24,8 @@ STORAGE = Context(prec=64, rounding=ROUND_HALF_EVEN)
 BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
-          "factorial", "domain", "complex", "polar", "complex_scientific", "complex_power")
+          "factorial", "domain", "complex", "polar", "complex_scientific", "complex_power",
+          "complex_trig", "complex_cuts")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -71,6 +72,20 @@ def calculate(group, rng):
     def decimal(scale=20):
         return D(sign() * integer(1, 10**18 - 1)).scaleb(integer(-scale, scale) - 17)
 
+    if group in ("complex_trig", "complex_cuts"):
+        if group == "complex_cuts":
+            op = pick(("asin", "acos", "atan", "asinh", "acosh", "atanh"))
+            a = D(sign() * integer(2, 100))
+            b = D(sign()).scaleb(-integer(1, 80))
+            if op in ("atan", "asinh"):
+                a, b = b, a
+        else:
+            op = pick(("sin", "cos", "tan", "sinh", "cosh", "tanh",
+                       "asin", "acos", "atan", "asinh", "acosh", "atanh"))
+            a, b = decimal(2), decimal(2)
+        mode = pick(("deg", "rad", "grad"))
+        result = getattr(mp, op)(mp.mpc(str(a), str(b)))
+        return f"{mode} ({a},{b}) {op}", (result.real, result.imag)
     if group == "complex_power":
         op = pick(("^", "root"))
         a, b = decimal(15), decimal(15)

@@ -269,6 +269,7 @@
   "Return the first position, starting at 1, or 0 if absent.": "Return the first position, starting at 1, or 0 if absent.",
   "Pack n objects in stack order. OmaRPN accepts ASCII arrows.": "Pack n objects in stack order. OmaRPN accepts ASCII arrows.",
   "Expand one level and put the count on top. OmaRPN accepts ASCII arrows.": "Expand one level and put the count on top. OmaRPN accepts ASCII arrows.",
+  "Complex inputs use radians in every angle mode. Inverse functions return principal values.": "Complex inputs use radians in every angle mode. Inverse functions return principal values.",
   "Combine two unitless reals. r->c is an OmaRPN alias. Use (0,1) for i.": "Combine two unitless reals. r->c is an OmaRPN alias. Use (0,1) for i.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.",
   "Execute trusted RPN text with program limits. str-> is an OmaRPN alias.": "Execute trusted RPN text with program limits. str-> is an OmaRPN alias.",

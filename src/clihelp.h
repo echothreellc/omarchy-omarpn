@@ -12,6 +12,7 @@ struct CommandHelp {
 };
 
 inline CommandHelp commandHelp(const QString &topic) {
+    static const auto complexAngles = QObject::tr("Complex inputs use radians in every angle mode. Inverse functions return principal values.");
     static const QHash<QString, CommandHelp> topics{
         {"start", {"first last start … next     first last start … increment step", "<< 1 1 3 start 2 * next >> tripleDouble sto tripleDouble → 8",
                    QObject::tr("Run at least once without a named counter. Use next to add 1 or step to take an increment from the stack.")}},
@@ -121,18 +122,18 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"deg", {"deg → DEG", "deg 30 sin → 0.5", QObject::tr("Choose degrees, radians or gradians.")}},
         {"rad", {"rad → RAD", "rad pi 2 / sin → 1", QObject::tr("Choose degrees, radians or gradians.")}},
         {"grad", {"grad → GRAD", "grad 100 sin → 1", QObject::tr("Choose degrees, radians or gradians.")}},
-        {"sin", {"x sin → sin(x)", "deg 30 sin → 0.5"}},
-        {"cos", {"x cos → cos(x)", "deg 60 cos → 0.5"}},
-        {"tan", {"x tan → tan(x)", "deg 45 tan → 1"}},
-        {"asin", {"x asin → arcsin(x)", "deg 0.5 asin → 30"}},
-        {"acos", {"x acos → arccos(x)", "deg 0.5 acos → 60"}},
-        {"atan", {"x atan → arctan(x)", "deg 1 atan → 45"}},
-        {"sinh", {"x sinh → sinh(x)", "0 sinh → 0"}},
-        {"cosh", {"x cosh → cosh(x)", "0 cosh → 1"}},
-        {"tanh", {"x tanh → tanh(x)", "0 tanh → 0"}},
-        {"asinh", {"x asinh → sinh⁻¹(x)", "2 sinh asinh → 2"}},
-        {"acosh", {"x acosh → cosh⁻¹(x)", "1 acosh → 0"}},
-        {"atanh", {"x atanh → tanh⁻¹(x)", "0 atanh → 0"}},
+        {"sin", {"x sin → sin(x)", "deg 30 sin → 0.5", complexAngles}},
+        {"cos", {"x cos → cos(x)", "deg 60 cos → 0.5", complexAngles}},
+        {"tan", {"x tan → tan(x)", "deg 45 tan → 1", complexAngles}},
+        {"asin", {"x asin → arcsin(x)", "deg 0.5 asin → 30", complexAngles}},
+        {"acos", {"x acos → arccos(x)", "deg 0.5 acos → 60", complexAngles}},
+        {"atan", {"x atan → arctan(x)", "deg 1 atan → 45", complexAngles}},
+        {"sinh", {"x sinh → sinh(x)", "0 sinh → 0", complexAngles}},
+        {"cosh", {"x cosh → cosh(x)", "0 cosh → 1", complexAngles}},
+        {"tanh", {"x tanh → tanh(x)", "0 tanh → 0", complexAngles}},
+        {"asinh", {"x asinh → sinh⁻¹(x)", "2 sinh asinh → 2", complexAngles}},
+        {"acosh", {"x acosh → cosh⁻¹(x)", "1 acosh → 0", complexAngles}},
+        {"atanh", {"x atanh → tanh⁻¹(x)", "0 atanh → 0", complexAngles}},
         {"dup", {"x dup → x x", "5 dup → 5 5"}},
         {"enter", {"x enter → x x", "5 enter → 5 5"}},
         {"swap", {"y x swap → x y", "2 7 swap → 7 2", QObject::tr("Swap the top two numbers. x is on top, y is below it.")}},

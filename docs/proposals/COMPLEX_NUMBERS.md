@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1–4B complete. Trigonometric and hyperbolic functions are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–4C complete. Desktop integration remains open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -138,13 +138,15 @@ the negative real axis for a positive imaginary zero. At 512 and 1,024 bits,
 converting the decimal pair (0.6,0.8) to binary before raising it to i left
 a small nonzero imaginary part. The decimal pair lies exactly on the unit
 circle. Computing its squared magnitude as a rational before taking the
-logarithm preserves that property. This implementation keeps the existing
-GMP and MPFR dependencies on both Arch targets.
+logarithm preserves that property. Powers and roots continue to use GMP and MPFR.
 
-#### 4C. Trigonometric and hyperbolic functions
+#### 4C. Trigonometric and hyperbolic functions (complete)
 
-Extend trigonometric and hyperbolic functions and their inverses to complex
-inputs. Document angle handling and branch cuts for each family as it ships.
+GNU MPC evaluates [complex trigonometric and hyperbolic functions](../../README.md#complex-trigonometry-and-hyperbolic-functions)
+and their principal inverses. Complex angles use radians in all modes.
+The engine supplies positive zeros on the cuts and recognizes stored
+quarter turns before calling MPC to preserve exact zeros and poles.
+Both Arch builds require `libmpc`.
 
 ### 5. Desktop entry and discovery
 

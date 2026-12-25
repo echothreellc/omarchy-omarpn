@@ -3,6 +3,7 @@
 #include <QMap>
 #include <array>
 #include <mpfr.h>
+#include <mpc.h>
 #include <gmpxx.h>
 
 namespace {
@@ -323,6 +324,29 @@ QString Decimal::phi() {
     return p.format().value;
 }
 
+static int quarterTurn(const Number &x, const QString &value) {
+    // Only snap exact decimal matches to a quarter turn. A tolerance
+    // would make valid tangents near the poles indistinguishable from errors.
+    if (mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
+        Number quarter, turns, candidate;
+        mpfr_const_pi(quarter.v, nearest);
+        mpfr_div_ui(quarter.v, quarter.v, 2, nearest);
+        mpfr_div(turns.v, x.v, quarter.v, nearest);
+        const long n = mpfr_get_si(turns.v, nearest);
+        // A directly rounded turn (tau) can differ from twice stored pi.
+        const auto matches = [&](const Number &unit, unsigned divisor) {
+            mpfr_mul_si(candidate.v, unit.v, n, nearest);
+            mpfr_div_ui(candidate.v, candidate.v, divisor, nearest);
+            return candidate.format().value == value;
+        };
+        if (matches(quarter, 1) || matches(Number(quarter.format().value), 1)
+            || matches(Number(Decimal::pi()), 2)) {
+            return int((n % 4 + 4) % 4);
+        }
+    }
+    return -1;
+}
+
 Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, unsigned long turn) {
     Number x(value), result;
     auto r = result.v;
@@ -355,25 +379,10 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
         if (mpfr_cmp_ui(x.v, 4000) > 0) return {{}, Error::Overflow};
         mpfr_fac_ui(r, mpfr_get_ui(x.v, nearest), nearest);
     } else if (key == "sin" || key == "cos" || key == "tan") {
-        // Only snap exact decimal matches to a quarter turn. A tolerance
-        // would make valid tangents near the poles indistinguishable from errors.
-        if (!turn && mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
-            Number quarter, turns, candidate;
-            mpfr_const_pi(quarter.v, nearest);
-            mpfr_div_ui(quarter.v, quarter.v, 2, nearest);
-            mpfr_div(turns.v, x.v, quarter.v, nearest);
-            const long n = mpfr_get_si(turns.v, nearest);
-            // A directly rounded turn (tau) can differ from twice stored pi.
-            const auto matches = [&](const Number &unit, unsigned divisor) {
-                mpfr_mul_si(candidate.v, unit.v, n, nearest);
-                mpfr_div_ui(candidate.v, candidate.v, divisor, nearest);
-                return candidate.format().value == value;
-            };
-            if (matches(quarter, 1) || matches(Number(quarter.format().value), 1)
-                || matches(Number(pi()), 2)) {
-                mpfr_set_si(x.v, (n % 4) * 90, nearest);
-                turn = 360;
-            }
+        const int quadrant = turn ? -1 : quarterTurn(x, value);
+        if (quadrant >= 0) {
+            mpfr_set_si(x.v, quadrant * 90, nearest);
+            turn = 360;
         }
         if (turn) {
             if (key == "sin") mpfr_sinu(r, x.v, turn, nearest);
@@ -650,6 +659,72 @@ Decimal::ComplexResult principalPower(const QString &real, const QString &imagin
     return complexResult(r, i);
 }
 
+// At a stored multiple of π/2, evaluate the nonzero coordinate directly.
+// This keeps exact zeros and poles without treating nearby decimals as poles.
+Decimal::ComplexResult quarterFunction(const QString &key, int quadrant, const Number &other) {
+    const bool hyperbolic = key.endsWith('h');
+    const bool odd = quadrant % 2;
+    Number value;
+    bool imaginary = hyperbolic;
+    if (key.startsWith("tan")) {
+        if (odd && mpfr_zero_p(other.v)) return {{}, {}, Error::Tangent};
+        if (odd) mpfr_coth(value.v, other.v, nearest);
+        else mpfr_tanh(value.v, other.v, nearest);
+        imaginary = !hyperbolic;
+    } else {
+        const bool sine = key.startsWith("sin");
+        const bool useCosh = sine == odd;
+        if (useCosh) mpfr_cosh(value.v, other.v, nearest);
+        else mpfr_sinh(value.v, other.v, nearest);
+        // sin(x+iy) = sin x cosh y + i cos x sinh y, with analogous
+        // rotations for cosine and the two hyperbolic functions.
+        imaginary = hyperbolic ? odd : !useCosh;
+        if ((quadrant >= 2) != (key == "cos" && odd)) mpfr_neg(value.v, value.v, nearest);
+    }
+    if (mpfr_inf_p(value.v)) return {{}, {}, Error::Overflow};
+    const auto part = value.format();
+    return {imaginary ? "0" : part.value, imaginary ? part.value : "0", part.error};
+}
+
+using ComplexOp = int (*)(mpc_ptr, mpc_srcptr, mpc_rnd_t);
+const QMap<QString, ComplexOp> complexTrig{
+    {"sin", mpc_sin}, {"cos", mpc_cos}, {"tan", mpc_tan},
+    {"asin", mpc_asin}, {"acos", mpc_acos}, {"atan", mpc_atan},
+    {"sinh", mpc_sinh}, {"cosh", mpc_cosh}, {"tanh", mpc_tanh},
+    {"asinh", mpc_asinh}, {"acosh", mpc_acosh}, {"atanh", mpc_atanh}
+};
+
+Decimal::ComplexResult complexTrigResult(const QString &key, ComplexOp op,
+                                         const QString &real, const QString &imaginary) {
+    Number x(real), y(imaginary), r, i;
+    if (!key.startsWith('a')) {
+        const bool hyperbolic = key.endsWith('h');
+        const int quadrant = hyperbolic ? quarterTurn(y, imaginary) : quarterTurn(x, real);
+        if (quadrant >= 0) return quarterFunction(key, quadrant, hyperbolic ? x : y);
+    }
+    if ((key == "atan" && real == "0" && mpfr_cmpabs_ui(y.v, 1) == 0) ||
+        (key == "atanh" && imaginary == "0" && mpfr_cmpabs_ui(x.v, 1) == 0))
+        return {{}, {}, Error::Undefined};
+
+    // Preserve Number's extra argument-reduction bits for large angles.
+    // Canonical decimal zero becomes +0, selecting the upper/right cut lip.
+    mpc_t input, output;
+    mpc_init3(input, mpfr_get_prec(x.v), mpfr_get_prec(y.v));
+    mpc_init2(output, mpfr_get_prec(r.v));
+    mpc_set_fr_fr(input, x.v, y.v, MPC_RNDNN);
+    op(output, input, MPC_RNDNN);
+    mpfr_set(r.v, mpc_realref(output), nearest);
+    mpfr_set(i.v, mpc_imagref(output), nearest);
+    mpc_clear(output);
+    mpc_clear(input);
+    if (mpfr_inf_p(r.v) || mpfr_inf_p(i.v)) return {{}, {}, Error::Overflow};
+    // At very large arguments MPC can round the exponentially small
+    // coordinate to zero below MPFR's own exponent range.
+    if ((key == "tan" && mpfr_zero_p(r.v)) || (key == "tanh" && mpfr_zero_p(i.v)))
+        return {{}, {}, Error::Underflow};
+    return complexResult(r, i);
+}
+
 Decimal::ComplexResult complexFunction(const QString &key, const QString &real, const QString &imaginary) {
     Number x(real), y(imaginary), r, i, temp;
     if (key == "sqrt") {
@@ -700,6 +775,7 @@ Decimal::ComplexResult Decimal::complexArithmetic(const QString &key, const QStr
     if (key == "^" || key == "root")
         return principalPower(yr, yi, coefficient(xr), coefficient(xi), key == "root");
     if (key == "sqrt" || key == "ln" || key == "exp") return complexFunction(key, xr, xi);
+    if (const auto op = complexTrig.value(key)) return complexTrigResult(key, op, xr, xi);
     // Keep decimal products and exact fractions rational through cancellation.
     // Only the final coordinates pass through MPFR and the storage range checks.
     const auto c = coefficient(xr), d = coefficient(xi);

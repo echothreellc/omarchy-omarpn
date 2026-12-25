@@ -269,6 +269,7 @@
   "Return the first position, starting at 1, or 0 if absent.": "Erste Position ab 1 zurückgeben, bei keinem Treffer 0.",
   "Pack n objects in stack order. OmaRPN accepts ASCII arrows.": "n Objekte in Stapelreihenfolge zusammenfassen. OmaRPN akzeptiert ASCII-Pfeile.",
   "Expand one level and put the count on top. OmaRPN accepts ASCII arrows.": "Eine Ebene entpacken und die Anzahl oben ablegen. OmaRPN akzeptiert ASCII-Pfeile.",
+  "Complex inputs use radians in every angle mode. Inverse functions return principal values.": "Komplexe Eingaben verwenden in jedem Winkelmodus das Bogenmaß. Umkehrfunktionen liefern Hauptwerte.",
   "Combine two unitless reals. r->c is an OmaRPN alias. Use (0,1) for i.": "Zwei reelle Zahlen ohne Einheiten kombinieren. r->c ist ein OmaRPN-Alias. Für i (0,1) verwenden.",
   "Convert using the display format. Strings stay unchanged. ->str is an OmaRPN alias.": "Im Anzeigeformat umwandeln. Zeichenketten bleiben unverändert. ->str ist ein OmaRPN-Alias.",
   "Execute trusted RPN text with program limits. str-> is an OmaRPN alias.": "Vertrauenswürdigen RPN-Text mit Programmgrenzen ausführen. str-> ist ein OmaRPN-Alias.",
