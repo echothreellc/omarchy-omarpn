@@ -92,6 +92,7 @@ namespace {
 // libedit's callbacks have no user-data argument. Refresh names before each prompt.
 QStringList variableNames, programNames;
 QStringList matches;
+bool continuing = false;
 bool freshSession = false;
 
 char *nextMatch(const char *, int index) {
@@ -107,6 +108,10 @@ char **complete(const char *text, int start, int) {
         if (candidate.startsWith(prefix)) matches.append(candidate);
     };
     const auto before = QString::fromUtf8(rl_line_buffer, start).simplified();
+    if (continuing && start == 0 && prefix.startsWith(':')) {
+        for (const auto &word : {":show", ":back", ":cancel"}) offer(word);
+        return rl_completion_matches(text, nextMatch);
+    }
     if (before.section(' ', 0, 0) == ":session") {
         for (const auto &word : CliSessions::completions(before, freshSession)) offer(word);
         return rl_completion_matches(text, nextMatch);
@@ -129,7 +134,7 @@ char **complete(const char *text, int start, int) {
         for (const auto &command : commands) offer(command);
         const bool topic = before == "help";
         for (const auto &name : topic ? programNames : variableNames) offer(name);
-        if (start == 0 || topic) {
+        if ((start == 0 && !continuing) || topic) {
             for (const auto &command : {"help", "history", "results", "quit", ":run", ":full", ":session"}) offer(command);
         }
     }
@@ -176,7 +181,10 @@ struct Palette {
                   .replace("{depth}", display.value("depth").toString())
                   .replace("{word_size}", display.value("wordSize").toString());
         }
-        const auto text = format.toUtf8();
+        return styledPrompt(format.toUtf8());
+    }
+
+    QByteArray styledPrompt(const QByteArray &text) const {
         // libedit must exclude the escape sequences from its cursor offsets.
         return enabled ? "\001\033[1;36m\002" + text + "\001\033[0m\002 " : text + " ";
     }
@@ -186,6 +194,62 @@ private:
         return enabled ? QString::fromLatin1(code) + text + "\033[0m" : text;
     }
 };
+
+// Only the interactive editor assembles physical lines. The engine and
+// history both receive the same single command as a one-line submission.
+static bool incomplete(const QString &line) {
+    if (line.count('\'') % 2) return true;
+    if (!line.contains("<<") && !line.contains("«")) return false;
+    const auto words = Backend::tokenize(line);
+    int depth = 0;
+    for (qsizetype i = 0; i < words.size(); ++i) {
+        const auto &word = words[i];
+        if (word == "<<" || word == "«") ++depth;
+        if (word == ">>" || word == "»") {
+            if (--depth < 0) return false;
+            // A top-level program needs its name and STO before it can run.
+            if (!depth && i + 2 >= words.size()) return true;
+        }
+    }
+    return depth > 0;
+}
+
+static bool readCommand(QString &line, const QByteArray &prompt, const QByteArray &more,
+                        QTextStream &output) {
+    QStringList draft;
+    while (true) {
+        continuing = !draft.isEmpty();
+        char *entry = readline((continuing ? more : prompt).constData());
+        if (!entry) return false;
+        line = QString::fromUtf8(entry).trimmed();
+        std::free(entry);
+        if (continuing) {
+            if (line.isEmpty()) continue;
+            if (line == ":cancel") {
+                line.clear();
+                return true;
+            }
+            if (line == ":back") {
+                draft.removeLast();
+                continue;
+            }
+            if (line == ":show") {
+                output << draft.join('\n') << Qt::endl;
+                continue;
+            }
+        } else {
+            const auto first = line.simplified().section(' ', 0, 0);
+            if (line.startsWith(':') || line.startsWith('!') || first == "help" ||
+                first == "results" || first == "history") return true;
+        }
+        const bool extend = line.endsWith('\\');
+        if (extend) line = line.chopped(1).trimmed();
+        draft.append(line);
+        if (extend) continue;
+        line = draft.join(' ').trimmed();
+        if (!incomplete(line)) return true;
+    }
+}
 
 static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
     if (topic == ":session") {
@@ -219,7 +283,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\n<< ... >> name sto   ...> :show :back :cancel\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -472,10 +536,8 @@ int main(int argc, char **argv) {
                 programNames.clear();
                 for (const auto &name : variableNames)
                     if (!engine.program(name).isEmpty()) programNames.append(name);
-                char *entry = readline(colors.prompt(config.prompt, sessions.name(), engine, fresh).constData());
-                if (!entry) break;
-                line = QString::fromUtf8(entry);
-                std::free(entry);
+                const auto prompt = colors.prompt(config.prompt, sessions.name(), engine, fresh);
+                if (!readCommand(line, prompt, colors.styledPrompt("...>"), output)) break;
             } else if (!input.readLineInto(&line)) {
                 break;
             }

@@ -224,6 +224,40 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    # A complete draft is evaluated and remembered once. Discarded lines never run.
+    session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
+<< -> x
+« x
+inv
+:back
+:show
+square »
+>>
+power2
+sto
+3 power2
+'double(x) =
+x * 2' define
+4 double
+clear 99 \
+:cancel
+stack
+1 2 \
++
+!!
+history
+quit
+EOF
+    )
+    [[ $session == *'...> :show'$'\r\n<< -> x\r\n« x\r\n'*'...> sto'*'X 1  9'*'X 1  8'* ]]
+    [[ $session == *'omarpn> stack'$'\r\nY 2  9\r\nX 1  8'*'X 1  3'*'omarpn> !!'$'\r\n1 2 +'* ]]
+    [[ $session == *'1  << -> x « x square » >> power2 sto'*'2  3 power2'*"3  'double(x) = x * 2' define"*'6  1 2 +'* ]]
+    session=$(printf '<<\n2 *\n>> twice sto\n4 twice\nquit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/multi" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session multiline' /dev/null)
+    [[ $(cat "$XDG_STATE_HOME/multi/omarpn-cli/sessions/multiline/history") == $'<< 2 * >> twice sto\n4 twice' ]]
+    session=$(printf '5 twice\nresults <<\nquit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/multi" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session multiline' /dev/null)
+    [[ $session == *'X 1  10'*'No matching results'* ]]
     # The editor must account for invisible prompt bytes during completion and search.
     coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }
     read -r -d '>' -t 4 -u "${COLOR[0]}" prompt

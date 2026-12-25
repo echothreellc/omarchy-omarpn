@@ -329,6 +329,38 @@ Use `--no-config` to skip this file. Combine it with `--fresh` for an empty
 calculator with built-in defaults. Batch expressions, pipes, `--file`,
 `--json`, `--keys` and the desktop app ignore this file.
 
+### Multiline editing
+
+At the interactive prompt, press **Enter** inside a program or an open
+single-quoted expression to continue at `...>`. Nested programs work with
+either `<< >>` or `« »`. Finish the outer program with its name and `sto`.
+
+```text
+omarpn> << -> a b
+...>   << a square
+...>      b square + sqrt >>
+...> >> hypotenuse sto
+omarpn> 3 4 hypotenuse
+X 1  5
+```
+
+End any calculation line with a backslash (`\`) to keep writing. For
+example, enter `3 square \` and then `4 square + sqrt` to get 5.
+
+While the continuation prompt is visible, enter a command on its own line.
+
+| Command | Effect |
+| --- | --- |
+| `:show` | Review the lines entered so far. |
+| `:back` | Remove the last line so you can replace it. Removing the first line returns to the main prompt. |
+| `:cancel` | Discard the draft without changing the stack or history. |
+
+Edit the current line as usual. Blank continuation lines are ignored.
+The CLI joins completed lines with spaces and runs the command once.
+Use **↑** to recall the whole command for editing. **Ctrl+D** on an empty
+line exits without running the draft. Script files still use one command
+line per submission.
+
 ### Configurable prompt
 
 Add a `prompt` line to `~/.config/omarpn-cli/config` to choose what appears
@@ -565,8 +597,9 @@ X 1  43
 ```
 
 You can also write `« 3 ^ » 'cube' sto`. HP’s `«`, `»` and `→` are
-interchangeable with `<<`, `>>` and `->`, including in scripts. Keep each
-definition on one line with spaces around these symbols. The calculator
+interchangeable with `<<`, `>>` and `->`, including in scripts. Keep spaces
+around these symbols. Use [multiline editing](#multiline-editing) at the
+prompt or keep each definition on one line in a script. The calculator
 stores the ASCII form, which is what `rcl`, `vars` and `help cube` display.
 
 Control words are lowercase and case-sensitive, just like `eval` and `sto`.

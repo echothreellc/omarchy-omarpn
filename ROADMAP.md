@@ -7,8 +7,7 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up
 
-1. Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
-2. Add [multiline program editing](#terminal-proposals) to the interactive CLI.
+Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
 
 Checked items below describe the current development branch. The [release history](#completed) lists features by published version.
 
@@ -76,6 +75,7 @@ Start multivariable statistics once array storage and row and column access are 
 - [x] Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
 - [x] Provide context-sensitive `help` with command examples and saved definitions.
 - [x] Inspect stored precision once with `:full` for stack levels, registers, variables or results.
+- [x] [Edit multiline commands](README.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
 - [x] [Customize the prompt](README.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
 
 ### Sessions, results and automation
@@ -92,7 +92,7 @@ Start multivariable statistics once array storage and row and column access are 
 
 ### Terminal proposals
 
-- [ ] **Multiline editing.** Write programs and enter arrays across several prompt lines before submitting them.
+- [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Syntax highlighting.** Distinguish numbers, commands, names, units and errors while typing.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.

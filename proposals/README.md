@@ -21,5 +21,5 @@ These documents describe proposed changes and the decisions behind implemented f
 6. Build the Matrix Writer and connect it to the desktop calculator.
 7. Extend the desktop statistics interface and add advanced analysis.
 
-The phase numbers in each proposal track its own work. Multiline input and
+The phase numbers in each proposal track its own work. Multiline array input and
 CSV/TSV support are shared [terminal proposals](../ROADMAP.md#terminal-proposals).
