@@ -853,18 +853,39 @@ private slots:
         QCOMPARE(restored.rows(), QStringList({"0", "0", "7"}));
     }
 
+    void customLoopSteps() {
+        Backend b;
+        b.press("program", "steps << 1 8 FOR i i i STEP >>");
+        b.press("program", "halves << 1 0 FOR i i -1/2 STEP >>");
+        b.press("program", "pairs << 3 1 FOR i 1 2 FOR j i j + NEXT -2 STEP >>");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "steps");
+        QCOMPARE(copy.rows(), QStringList({"1", "2", "4", "8"}));
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "halves");
+        QCOMPARE(copy.rows(), QStringList({"1", "1/2", "0"}));
+        copy.press("clear");
+        copy.press("call", "pairs");
+        QCOMPARE(copy.rows(), QStringList({"4", "5", "2", "3"}));
+    }
+
     void loopErrorsRollBack() {
         Backend b;
         b.press("paste", "42");
         const auto initial = b.saveWithHistory();
-        for (const auto &body : {"FOR", "FOR pi NEXT", "FOR IF NEXT", "FOR i END", "NEXT",
+        for (const auto &body : {"FOR", "FOR pi NEXT", "FOR IF NEXT", "FOR i END", "NEXT", "STEP", "FOR STEP NEXT",
                                  "WHILE 1 END", "REPEAT END", "WHILE 1 REPEAT", "FOR i IF 1 THEN NEXT END",
                                  "WHILE 1 REPEAT ELSE END", "WHILE FOR i REPEAT NEXT END"}) {
             b.press("program", QString("bad << ") + body + " >>");
             QCOMPARE(b.error(), QString("Invalid program"));
             QCOMPARE(b.saveWithHistory(), initial);
         }
-        for (const auto &body : {"FOR i NEXT", "1_m 2 FOR i NEXT", "1 2 FOR i 1_m i sto NEXT",
+        for (const auto &body : {"clear 1 2 FOR i STEP", "1 2 FOR i 1_m STEP",
+                                 "1 2 FOR i 7 stoA 0 STEP", "1.1e-10000 0 FOR i -1e-10000 STEP", "9e10000 9.5e10000 FOR i 9e10000 STEP",
+                                 "FOR i NEXT", "1_m 2 FOR i NEXT", "1 2 FOR i 1_m i sto NEXT",
                                  "WHILE 1 REPEAT 9 stoA drop rad END", "1 1000 FOR i i NEXT",
                                  "1 5 FOR i 1 i 3 - / NEXT", "1e100 1e101 FOR i NEXT"}) {
             b.press("program", QString("bad << ") + body + " >>");

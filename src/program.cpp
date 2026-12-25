@@ -3,7 +3,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
-const QStringList Backend::controlWords{"IF", "THEN", "ELSE", "END", "FOR", "NEXT", "WHILE", "REPEAT"};
+const QStringList Backend::controlWords{"IF", "THEN", "ELSE", "END", "FOR", "NEXT", "STEP", "WHILE", "REPEAT"};
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
@@ -87,7 +87,7 @@ bool Backend::validProgram(const QString &source) {
             const auto &counter = words[++i];
             if (!validName(counter) || variableName(counter).isEmpty()) return false;
             blocks.append(Block::Counter);
-        } else if (word == "NEXT") {
+        } else if (word == "NEXT" || word == "STEP") {
             if (blocks.isEmpty() || blocks.takeLast() != Block::Counter) return false;
         } else if (word == "WHILE") {
             blocks.append(Block::WhileTest);
@@ -173,23 +173,35 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             scopes.append(QMap<QString, Value>{{tokens[i], start}});
             continue;
         }
-        if (token == "NEXT") {
+        if (token == "NEXT" || token == "STEP") {
+            Value increment("1");
+            if (token == "STEP") {
+                if (state.stack.isEmpty()) return tr("Need X value");
+                increment = state.stack.takeLast();
+                if (!scalar(increment)) return tr("Invalid number");
+                if (increment.text == "0") return tr("Loop increment cannot be zero");
+            }
+            const bool descending = increment.text.startsWith('-');
             const auto &loop = counters.last();
             auto &counter = scopes.last().first();
             if (!scalar(counter)) return tr("Invalid number");
             // Increment privately, without consuming a stack level or changing LASTARG.
-            if (Decimal::compare("<", counter.magnitude(), loop.finish.magnitude())) {
+            if (Decimal::compare(descending ? ">" : "<", counter.magnitude(), loop.finish.magnitude())) {
                 Value next;
-                if (counter.exact() && !counter.fraction.contains("π")) {
-                    const auto sum = Decimal::fractionOperation("+", "1", counter.fraction);
+                if ((counter.exact() && !counter.fraction.contains("π")) ||
+                    (increment.exact() && !increment.fraction.contains("π"))) {
+                    const auto sum = Decimal::fractionOperation("+", increment.magnitude(), counter.magnitude());
                     if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
                     next.text = sum.decimal;
                     next.fraction = sum.label;
                 } else {
-                    next.text = Decimal::calculate("+", "1", counter.text, 0).value;
+                    const auto sum = Decimal::calculate("+", increment.text, counter.text, 0);
+                    if (sum.error == Decimal::Error::Underflow) return tr("Numeric underflow");
+                    if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
+                    next.text = sum.value;
                 }
                 if (next.text == counter.text && !next.exact()) return tr("Program limit exceeded");
-                if (Decimal::compare("<=", next.magnitude(), loop.finish.magnitude())) {
+                if (Decimal::compare(descending ? ">=" : "<=", next.magnitude(), loop.finish.magnitude())) {
                     counter = std::move(next);
                     i = loop.nameIndex;
                     continue;

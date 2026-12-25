@@ -15,6 +15,8 @@ inline CommandHelp commandHelp(const QString &topic) {
     static const QHash<QString, CommandHelp> topics{
         {"FOR", {"start finish FOR i … NEXT", "<< 0 1 5 FOR i i + NEXT >> total sto total → 15",
                  QObject::tr("Run once, then increment the local counter by 1 and repeat while it is at most the finish value.")}},
+        {"STEP", {"start finish FOR i … increment STEP", "<< 0 5 1 FOR i i + -2 STEP >> odds sto odds → 9",
+                  QObject::tr("STEP takes a nonzero increment from the stack each time. A negative increment counts down.")}},
         {"WHILE", {"WHILE … REPEAT … END", "<< WHILE enter 0 > REPEAT 1 - END >> down sto 3 down → 0",
                    QObject::tr("REPEAT removes the test value. Run the body and test again while the value is nonzero.")}},
         {"IF", {"IF … THEN … [ELSE …] END", "<< IF 1 THEN 7 ELSE 9 END >> choose sto choose → 7",

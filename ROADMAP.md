@@ -47,7 +47,7 @@ across nested calls and roll back the call on unhandled errors.
 
 - [x] **Program execution.** Let `EVAL` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
 - [x] **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
-- [ ] **`FOR … STEP`.** Take a custom increment from the stack and support descending loops.
+- [x] **`FOR … STEP`.** Take a custom increment from the stack and support descending loops.
 - [ ] **`START … NEXT`.** Repeat over a range without creating a named counter.
 - [ ] **`START … STEP`.** Support a custom increment without a named counter.
 - [ ] **`DO … UNTIL … END`.** Run the body at least once and stop when the test returns a nonzero value.

@@ -575,6 +575,21 @@ As on the HP 48, the body runs **at least once**, even if the start is
 greater than the finish. Bounds can be fractional, unitless real numbers.
 The counter goes out of scope when the loop ends.
 
+Use `start finish FOR name … increment STEP` to choose the increment.
+For example, sum the odd numbers from 5 down to 1.
+
+```text
+omarpn> << 0 5 1 FOR i i + -2 STEP >> odds sto
+omarpn> odds
+X 1  9
+```
+
+`STEP` pops a nonzero, unitless real increment after each pass. Positive
+increments count up and negative increments count down. The loop includes
+the finish value if the counter lands on it. The body always runs once.
+You can use fractions or compute the increment each time. For example,
+`1 8 FOR i i i STEP` leaves 1, 2, 4 and 8 on the stack.
+
 Use `WHILE … REPEAT … END` when the test should run before every iteration:
 
 ```text
@@ -590,8 +605,8 @@ Any other unitless real value runs the body, then `END` returns to the test.
 Loops can nest and use local variables and conditionals. Iterations and
 nested calls share the 10,000-instruction limit. If the limit is reached,
 a counter cannot advance at stored precision, or an operation fails,
-the calculator restores the state from before the call. Use `help FOR`
-or `help WHILE` at the prompt. The uppercase names `FOR`, `NEXT`, `WHILE`
+the calculator restores the state from before the call. Use `help FOR`, `help STEP`
+or `help WHILE` at the prompt. The uppercase names `FOR`, `NEXT`, `STEP`, `WHILE`
 and `REPEAT` are reserved.
 
 ## Omarchy bar widget
