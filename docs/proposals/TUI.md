@@ -506,7 +506,8 @@ in both graphical and terminal inspectors. Whole-array copy uses the
 full-precision RPN literal. Table copy uses tab-separated stored cells
 and one line per row, without headers or layout padding.
 
-**Interactive CLI.** Label stack level, type and dimensions above a
+**Interactive CLI.** Keep ordinary stack rows compact. On an explicit
+`stack` request, label stack level, type and dimensions above a
 numbered table. Split wide tables into column groups with repeated row
 labels. Preserve full-precision literal output and all existing formats
 for scripts, one-shot commands, pipes, `--json` and `--keys`.

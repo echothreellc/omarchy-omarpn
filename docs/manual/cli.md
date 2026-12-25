@@ -145,8 +145,10 @@ of an expression. These commands leave stack values, registers and undo history 
 | `status` | Angle unit, base, word size, precision, stack depth, observation count and fit model |
 | `vars` | Named variables and their values |
 
-Interactive stack reports show matrices and vectors as numbered tables.
-Wide arrays continue in column groups with repeated row labels. Use
+The interactive stack shows one line per array, using dimensions when
+the literal is too wide. X is bold green and Y is cyan when color is enabled.
+Type `stack` to inspect arrays as numbered tables. Wide tables continue
+in column groups with repeated row labels. Use
 `/full stack` for the original bracket notation with stored precision.
 Pipes, scripts and one-shot commands retain literal output.
 

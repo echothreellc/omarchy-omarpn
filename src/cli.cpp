@@ -47,6 +47,9 @@ struct Palette {
         return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
     }
     QString result(const QString &text) const { return style(text, "\033[1;32m"); }
+    QString stack(int level, const QString &text) const {
+        return level == 1 ? result(text) : level == 2 ? label(text) : text;
+    }
     QString error(const QString &text) const { return style(text, "\033[31m"); }
 
     QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh) const {
@@ -145,12 +148,16 @@ struct ProgramScreen {
     }
 };
 
+static int terminalWidth() {
+    winsize size{};
+    return ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col ? size.ws_col : 80;
+}
+
 static void printArray(QTextStream &out, const Palette &colors, const QString &label, const QVariantMap &array) {
     const int rows = array.value("rows").toInt(), columns = array.value("columns").toInt();
     const auto title = array.contains("matrix") ? QObject::tr("Matrix (%1)") : QObject::tr("Vector (%1)");
-    out << colors.label(label) << "  " << title.arg(array.value("dimensions").toString()) << '\n';
-    winsize size{};
-    const int width = ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col ? size.ws_col : 80;
+    out << label << "  " << title.arg(array.value("dimensions").toString()) << '\n';
+    const int width = terminalWidth();
     const int gutter = QString::number(rows).size();
     QList<int> widths;
     QStringList values;
@@ -443,19 +450,27 @@ int main(int argc, char **argv) {
                 : target == "stack" ? 0 : qMax<qsizetype>(0, rows.size() - config.stackDepth);
             if (!selected && start > 0) output << colors.hidden(start) << '\n';
             const auto end = selected ? start + 1 : rows.size();
+            const bool inspect = target == "stack";
+            const int width = interactive && !stored && !inspect ? terminalWidth() : 0;
             for (auto i = start; i < end; ++i) {
                 const auto level = rows.size() - i;
                 const QString label = level == 1 ? "X 1" : level == 2 ? "Y 2"
                     : QString::number(level).rightJustified(3);
-                if (interactive && !stored && rows[i].startsWith('[')) {
+                const auto heading = colors.stack(level, label);
+                auto value = rows[i];
+                if (interactive && !stored && value.startsWith('[') &&
+                    (inspect || ProgramScreen::cells(value) + 5 > width)) {
                     const auto fields = engine.inspectLevel(level);
                     if (fields.contains("cells")) {
-                        printArray(output, colors, label, fields);
-                        continue;
+                        if (inspect) {
+                            printArray(output, colors, heading, fields);
+                            continue;
+                        }
+                        const auto size = fields.value("dimensions").toString();
+                        value = fields.contains("matrix") ? "[[" + size + "]]" : "[" + size + " …]";
                     }
                 }
-                output << colors.label(label) << "  "
-                       << (level == 1 ? colors.result(rows[i]) : rows[i]) << '\n';
+                output << heading << "  " << colors.stack(level, value) << '\n';
             }
         } else {
             output << rows.last() << Qt::endl;
