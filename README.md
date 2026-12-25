@@ -201,7 +201,10 @@ A new calculator change clears redo. Command history is separate, so even
 after `clear`, previous values may still be recovered with `undo`.
 The CLI stores its own state under `$XDG_STATE_HOME/omarpn-cli/` (default
 `~/.local/state/omarpn-cli/`), separate from the desktop calculator.
-If several terminals are open, the most recent stack or mode change wins.
+Only one terminal can open each persistent session at a time, including the
+unnamed session. Use a different name or `--fresh` in another terminal.
+Close older CLI versions before managing their sessions, since those
+versions do not check session locks.
 
 At the interactive prompt, enter a shortcut on its own line to echo and run
 a previous command. History records the expanded command. A failed lookup
@@ -336,14 +339,15 @@ At the prompt, `gravity rcl` now pushes 9.80665. The file is optional and
 uses the same [RPN script syntax](#script-files) as `:run`. It works with or
 without a `config` file.
 
-The script runs once before the first prompt, after settings and any saved
-session have loaded. It runs for every named session and for `--fresh`.
+The script runs before the first prompt, after settings and any saved
+session have loaded, and when you create a session with `:session new`. It runs for every named session and for `--fresh`.
 Changes persist with the session unless you use `--fresh`. A line such as
 `2 *` would double the restored x on every launch. Use `sto` to define
 variables without leaving extra values on the stack.
 
 If any operation fails, the CLI reports the file and line, restores the
-pre-script state and continues to the prompt. Startup lines stay out of
+pre-script state and continues to the prompt. If initialization fails during
+`:session new`, the CLI keeps the original session active and cancels creation. Startup lines stay out of
 `history` and `results`. Reapplying definitions that leave the calculator
 unchanged preserves undo and redo history.
 
@@ -359,19 +363,99 @@ Start or resume a named session from the shell:
 omarpn-cli --session work
 omarpn-cli --session lab
 omarpn-cli --list-sessions
+omarpn-cli --list-sessions --json
 ```
 
 The prompt shows the active name, for example `omarpn[work]>`. Each name
 has its own stack, registers, variables, statistics, modes, last operands,
 undo/redo, saved results and command history. Type `quit` and reopen the same
 name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
-when a default name is configured. `--list-sessions` prints only named sessions, one per line.
+when a default name is configured.
+
+`--list-sessions` always prints `(unnamed)` first. It marks a configured
+`default_session` with `(default)`. For example, with two saved names and
+`work` configured as the default, the output is
+
+```text
+(unnamed)
+lab
+work (default)
+```
+
+Use `--list-sessions --json` in scripts. The first entry, `null`, represents
+the unnamed session. A null `default_session` means no named default is set.
+
+```json
+{"default_session":"work","sessions":[null,"lab","work"]}
+```
+
+If the configured name has no saved directory, the listing marks it
+`(default, not saved)` and JSON reports it only in `default_session`.
+Listing never creates sessions or runs startup scripts. Add `--no-config`
+to ignore the configured default.
 
 Names are case-sensitive and contain 1–64 ASCII letters, digits, hyphens or
 underscores. Start with a letter or digit. Named sessions live under
 `$XDG_STATE_HOME/omarpn-cli/sessions/NAME/`. Use `--session` only at an
 interactive terminal. You can combine it with `--full` or `--no-color`.
 Use `--fresh` on its own for a temporary session.
+
+#### Managing sessions at the prompt
+
+Use `:session` to inspect your current calculator, or `:session list` to
+see the stack depth, number of named entries and last modification time of
+each session. An asterisk marks the active session.
+
+| Command | Action |
+| --- | --- |
+| `:session` | Show counts, history limits, undo and redo depths and active modes |
+| `:session list` | List the unnamed and named sessions |
+| `:session new NAME` | Create a session with configured defaults and switch to it |
+| `:session use NAME` | Switch to an existing session |
+| `:session use` | Return to the unnamed session |
+| `:session -` | Switch back to the previous session |
+| `:session copy NAME` | Copy calculator state without history, leaving the current session active |
+| `:session copy NAME --full` | Also copy command history, results, undo and redo |
+| `:session rename NAME` | Rename the current named session |
+| `:session delete NAME` | Delete an inactive named session after confirmation |
+| `:session help` | Show these commands. `help :session` works too. |
+
+For example, try a calculation in a copy and switch back to the original.
+
+```text
+omarpn[work]> 42
+X 1  42
+omarpn[work]> :session copy trial
+Created session trial
+omarpn[work]> :session use trial
+Switched to session trial
+X 1  42
+omarpn[trial]> 2 *
+X 1  84
+omarpn[trial]> :session -
+Switched to session work
+X 1  42
+```
+
+Both copy modes include the stack, last operands, registers, variables,
+programs, functions, statistics and modes. Changes to a copy are independent.
+New sessions run `startup.rpn` unless disabled. Copying and switching to
+existing sessions skip it. The display settings stay the same across switches.
+
+**Tab** completes `:session`, its subcommands, existing names for `use` and
+`delete`, and `--full` after a copy name. Switching reloads arrow-key recall,
+**Ctrl+R**, history expansion and completion names. Loaded command history
+starts at 1. Session commands stay out of the command history, results and
+undo/redo. With `--fresh`, only session details and help are available.
+
+A failed switch leaves the current session active. Creation, copying and
+renaming refuse existing names. Delete requires `y` or `yes`. Press Enter
+to cancel. **Deletion cannot be undone.** If you rename or delete your
+configured default, update `default_session` to avoid recreating the old
+name on the next launch.
+
+See the [session management proposal](proposals/SESSION_MANAGEMENT.md)
+for locking, storage, failure handling and the three implementation phases.
 
 ### Calculation results
 

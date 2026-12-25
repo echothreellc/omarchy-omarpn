@@ -251,7 +251,7 @@ QByteArray Backend::saveWithHistory() const {
     return data;
 }
 
-void Backend::restore(const QByteArray &data) {
+bool Backend::restore(const QByteArray &data) {
     State current;
     QList<HistoryStep> past, future;
     quint64 group = 0;
@@ -265,27 +265,27 @@ void Backend::restore(const QByteArray &data) {
         QByteArray record;
         quint8 pastCount = 0, futureCount = 0;
         in >> record >> pastCount >> futureCount;
-        if (pastCount + futureCount > 255 || !decodeState(record, current)) return;
+        if (pastCount + futureCount > 255 || !decodeState(record, current)) return false;
         for (int i = 0; i < pastCount + futureCount; ++i) {
             HistoryStep step{};
             in >> step.group >> step.typing >> record;
-            if (!decodeState(record, step.snapshot)) return;
+            if (!decodeState(record, step.snapshot)) return false;
             group = qMax(group, step.group);
             (i < pastCount ? past : future).append(std::move(step));
         }
         if (header == resultsHeader) {
             quint8 count = 0;
             in >> first >> count;
-            if (!first || !count || first + count < first) return;
+            if (!first || !count || first + count < first) return false;
             for (int i = 0; i < count; ++i) {
                 SavedResult entry;
                 in >> entry.expression >> entry.value;
-                if (entry.expression.isEmpty() || !validateValue(entry.value, header, current.base)) return;
+                if (entry.expression.isEmpty() || !validateValue(entry.value, header, current.base)) return false;
                 loadedResults.append(std::move(entry));
             }
         }
-        if (in.status() != QDataStream::Ok || !in.atEnd()) return;
-    } else if (!decodeState(data, current)) return;
+        if (in.status() != QDataStream::Ok || !in.atEnd()) return false;
+    } else if (!decodeState(data, current)) return false;
 
     resetModes();
     state = std::move(current);
@@ -304,6 +304,7 @@ void Backend::restore(const QByteArray &data) {
     firstResult = first;
     nextGroup = group;
     emit changed();
+    return true;
 }
 
 QString Backend::execute(const QString &key, const QString &payload) {

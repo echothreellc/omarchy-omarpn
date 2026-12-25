@@ -21,6 +21,8 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   backend for arithmetic, rollback, and execution limits.
 - `src/cli.cpp` owns shell commands, reports, libedit, command history and
   terminal output. Keep libedit and terminal handling out of the shared engine.
+- `src/clisessions.cpp` manages interactive sessions, command history and locks.
+  Keep session files isolated from batch modes and `--fresh`.
 - `src/keypad.cpp` owns shift modes, key interpretation, and display snapshots.
   Keep the engine independent of Qt GUI and desktop services.
 - `src/Main.qml` owns layout and shortcuts. Route clicks and keyboard input

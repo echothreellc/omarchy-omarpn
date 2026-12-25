@@ -1,13 +1,12 @@
 #include "backend.h"
 #include "clihelp.h"
+#include "clisessions.h"
 #include "decimal.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
-#include <QLockFile>
-#include <QSaveFile>
 #include <QRegularExpression>
 #include <QTextStream>
 
@@ -17,17 +16,6 @@
 #include <unistd.h>
 
 namespace {
-
-QString stateDirectory() {
-    QString root = qEnvironmentVariable("XDG_STATE_HOME");
-    if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.local/state";
-    return root + "/omarpn-cli";
-}
-
-bool validSessionName(const QString &name) {
-    static const QRegularExpression pattern(R"(\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z)");
-    return pattern.match(name).hasMatch();
-}
 
 QString configDirectory() {
     QString root = qEnvironmentVariable("XDG_CONFIG_HOME");
@@ -61,7 +49,7 @@ struct Config {
             if (!bases.contains(value)) return false;
             defaults.base = bases.value(value);
         } else if (key == "color" && (value == "auto" || value == "never" || value == "always")) color = value;
-        else if (key == "default_session" && validSessionName(value)) session = value;
+        else if (key == "default_session" && CliSessions::validName(value)) session = value;
         else return false;
         return true;
     }
@@ -88,80 +76,6 @@ struct Config {
     }
 };
 
-struct History {
-    explicit History(int limit) : limit(limit) {}
-    int limit;
-    quint64 first = 1;
-    QList<QByteArray> lines;
-
-    QByteArray lookup(const QByteArray &query) const {
-        if (query == "!") return lines.value(lines.size() - 1);
-        if (query.isEmpty()) return {};
-        if (query.front() == '-' || (query.front() >= '0' && query.front() <= '9')) {
-            const bool relative = query.front() == '-';
-            bool ok;
-            const auto n = query.mid(relative ? 1 : 0).toULongLong(&ok);
-            const auto size = quint64(lines.size());
-            if (!ok || !n) return {};
-            if (relative) return n <= size ? lines.at(size - n) : QByteArray();
-            return n >= first && n - first < size ? lines.at(n - first) : QByteArray();
-        }
-        const bool contains = query.startsWith('?');
-        if (contains && (query.size() < 3 || !query.endsWith('?'))) return {};
-        const auto text = contains ? query.sliced(1, query.size() - 2) : query;
-        for (auto it = lines.crbegin(); it != lines.crend(); ++it) {
-            if (contains ? it->contains(text) : it->startsWith(text)) return *it;
-        }
-        return {};
-    }
-
-    void append(const QByteArray &command) {
-        lines.append(command);
-        if (lines.size() > limit) {
-            lines.removeFirst();
-            ++first;
-        }
-    }
-};
-
-History recentCommands(const QString &path, int limit) {
-    QFile file(path);
-    History history(limit);
-    if (file.open(QIODevice::ReadOnly)) {
-        while (!file.atEnd()) {
-            const auto line = file.readLine().trimmed();
-            // Ignore the numbering header written by the previous CLI.
-            if (history.lines.isEmpty() && line.startsWith("#omarpn-history ") &&
-                line.mid(16).toULongLong()) continue;
-            if (!line.isEmpty()) history.append(line);
-        }
-    }
-    history.first = 1;
-    return history;
-}
-
-void savePrivate(const QString &path, const QByteArray &data) {
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) ||
-        !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
-        file.write(data) != data.size() || !file.commit())
-        qWarning().noquote() << path << file.errorString();
-}
-
-void remember(const QString &path, History &commands, const QByteArray &command) {
-    if (!commands.lines.isEmpty() && commands.lines.last() == command) return;
-    commands.append(command);
-    add_history(command.constData());
-    if (path.isEmpty()) return;
-
-    // Merge only on disk so other terminals never change this session's numbers.
-    QLockFile lock(path + ".lock");
-    if (!lock.tryLock(100)) return;
-    auto saved = recentCommands(path, commands.limit);
-    if (!saved.lines.isEmpty() && saved.lines.last() == command) return;
-    saved.append(command);
-    savePrivate(path, saved.lines.join('\n') + '\n');
-}
 }
 
 static void printJson(QTextStream &output, const QVariantMap &display) {
@@ -172,6 +86,7 @@ namespace {
 // libedit's callbacks have no user-data argument. Refresh names before each prompt.
 QStringList variableNames, programNames;
 QStringList matches;
+bool freshSession = false;
 
 char *nextMatch(const char *, int index) {
     // libedit takes ownership of each returned C string.
@@ -185,7 +100,12 @@ char **complete(const char *text, int start, int) {
     auto offer = [&](const QString &candidate) {
         if (candidate.startsWith(prefix)) matches.append(candidate);
     };
-    if (QString::fromUtf8(rl_line_buffer, start).trimmed() == ":full") {
+    const auto before = QString::fromUtf8(rl_line_buffer, start).simplified();
+    if (before.section(' ', 0, 0) == ":session") {
+        for (const auto &word : CliSessions::completions(before, freshSession)) offer(word);
+        return rl_completion_matches(text, nextMatch);
+    }
+    if (before == ":full") {
         for (const auto &target : {"regs", "results", "stack", "vars"}) offer(target);
         return rl_completion_matches(text, nextMatch);
     }
@@ -201,10 +121,10 @@ char **complete(const char *text, int start, int) {
     } else {
         static const QStringList commands = Backend::operations + Backend::statisticsKeys + Backend::variableActions + Backend::reports + Backend::controlWords;
         for (const auto &command : commands) offer(command);
-        const bool topic = QString::fromUtf8(rl_line_buffer, start).trimmed() == "help";
+        const bool topic = before == "help";
         for (const auto &name : topic ? programNames : variableNames) offer(name);
         if (start == 0 || topic) {
-            for (const auto &command : {"help", "history", "results", "quit", ":run", ":full"}) offer(command);
+            for (const auto &command : {"help", "history", "results", "quit", ":run", ":full", ":session"}) offer(command);
         }
     }
     matches.sort();
@@ -254,6 +174,10 @@ private:
 };
 
 static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
+    if (topic == ":session") {
+        CliSessions::help(out);
+        return true;
+    }
     if (!topic.isEmpty()) {
         const auto entry = commandHelp(topic);
         if (entry.usage.isEmpty()) {
@@ -267,7 +191,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
     }
     out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
            "omarpn-cli [--full | --json] (--file | -f) PATH\n"
-           "omarpn-cli --list-sessions\n"
+           "omarpn-cli --list-sessions [--json] [--no-config]\n"
            "omarpn-cli [--full | --json] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
@@ -281,7 +205,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then sign end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then sign end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -312,22 +236,39 @@ int main(int argc, char **argv) {
         }
         scriptPath = path;
     }
-    const QString sessionsRoot = stateDirectory() + "/sessions";
-    if (args.value(0) == "--list-sessions") {
-        if (args.size() != 1) {
-            errors << "omarpn-cli --list-sessions" << Qt::endl;
+    if (args.contains("--list-sessions")) {
+        const bool asJson = args.removeOne("--json");
+        if (args != QStringList{"--list-sessions"}) {
+            errors << "omarpn-cli --list-sessions [--json] [--no-config]" << Qt::endl;
             return 1;
         }
-        const QDir dir(sessionsRoot);
-        for (const auto &name : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name))
-            if (validSessionName(name)) output << name << '\n';
+        Config settings;
+        if (!noConfig) settings.load(errors);
+        const auto names = CliSessions::names();
+        const auto &preferred = settings.session;
+        if (asJson) {
+            // Null represents the unnamed session without reserving a user name.
+            QVariantList entries{QVariant{}};
+            for (const auto &name : names) entries.append(name);
+            printJson(output, {{"sessions", entries},
+                               {"default_session", preferred.isEmpty() ? QVariant{} : QVariant(preferred)}});
+        } else {
+            output << QObject::tr("(unnamed)") << '\n';
+            for (const auto &name : names) {
+                output << name;
+                if (name == preferred) output << ' ' << QObject::tr("(default)");
+                output << '\n';
+            }
+            if (!preferred.isEmpty() && !names.contains(preferred))
+                output << preferred << ' ' << QObject::tr("(default, not saved)") << '\n';
+        }
         return 0;
     }
     QString sessionName;
     const auto sessionOption = args.indexOf("--session");
     if (sessionOption >= 0) {
         sessionName = args.value(sessionOption + 1);
-        if (!validSessionName(sessionName)) {
+        if (!CliSessions::validName(sessionName)) {
             errors << QObject::tr("Invalid session name") << ": --session NAME" << Qt::endl;
             return 1;
         }
@@ -372,7 +313,7 @@ int main(int argc, char **argv) {
         printJson(output, display);
     };
     bool startingUp = false;
-    auto evaluate = [&](const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
+    auto evaluate = [&](Backend &target, const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
         const auto tokens = Backend::tokenize(line.simplified());
         for (int i = 0; i < tokens.size(); ++i) {
             const auto &token = tokens[i];
@@ -381,12 +322,12 @@ int main(int argc, char **argv) {
                 report = token;
                 break;
             }
-            const auto step = engine.instruction(tokens, i);
-            engine.press(step.action, step.payload);
-            if (!engine.error().isEmpty()) {
+            const auto step = target.instruction(tokens, i);
+            target.press(step.action, step.payload);
+            if (!target.error().isEmpty()) {
                 if (json) snapshot();
                 if (!path.isEmpty()) errors << path << ':' << lineNumber << ": ";
-                if (!json || !path.isEmpty()) errors << diagnostics.error(token + ": " + engine.error()) << Qt::endl;
+                if (!json || !path.isEmpty()) errors << diagnostics.error(token + ": " + target.error()) << Qt::endl;
                 return false;
             }
         }
@@ -398,11 +339,11 @@ int main(int argc, char **argv) {
                 "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))
-                engine.recordResult(expression.join(' '));
+                target.recordResult(expression.join(' '));
         }
         return true;
     };
-    auto runScript = [&](const QString &path) {
+    auto runScript = [&](Backend &target, const QString &path) {
         QFile script(path);
         if (!script.open(QIODevice::ReadOnly | QIODevice::Text)) {
             errors << path << ": " << script.errorString() << Qt::endl;
@@ -419,7 +360,7 @@ int main(int argc, char **argv) {
             static const QRegularExpression comment(R"((?:^|\s)#(?=\s|$))");
             const auto start = line.indexOf(comment);
             if (start >= 0) line.truncate(start);
-            if (!line.trimmed().isEmpty() && !evaluate(line, path, lineNumber)) return false;
+            if (!line.trimmed().isEmpty() && !evaluate(target, line, path, lineNumber)) return false;
         }
         if (script.error() != QFileDevice::NoError) {
             errors << path << ": " << script.errorString() << Qt::endl;
@@ -476,55 +417,30 @@ int main(int argc, char **argv) {
         }
     };
     if (!scriptPath.isEmpty()) {
-        if (!runScript(scriptPath)) return 1;
+        if (!runScript(engine, scriptPath)) return 1;
     } else if (!args.isEmpty()) {
-        if (!evaluate(args.join(' '))) return 1;
+        if (!evaluate(engine, args.join(' '))) return 1;
     } else {
-        QString history, session;
-        History commands(config.historySize);
-        QByteArray lastState;
-        if (interactive && !fresh) {
-            const auto dir = sessionName.isEmpty() ? stateDirectory() : sessionsRoot + "/" + sessionName;
-            if (!sessionName.isEmpty() && (QFileInfo(sessionsRoot).isSymLink() || QFileInfo(dir).isSymLink())) {
-                errors << QObject::tr("Invalid session name") << ": " << sessionName << Qt::endl;
-                return 1;
-            }
-            if (QDir().mkpath(dir)) {
-                history = dir + "/history";
-                session = dir + "/session";
-                QFile saved(session);
-                if (saved.open(QIODevice::ReadOnly)) engine.restore(saved.readAll());
-                else if (!sessionName.isEmpty() && saved.exists()) {
-                    errors << session << ": " << saved.errorString() << Qt::endl;
-                    return 1;
-                }
-                lastState = engine.saveWithHistory();
-            } else {
-                qWarning().noquote() << dir << qt_error_string();
-                if (!sessionName.isEmpty()) return 1;
-            }
-        }
-        auto persist = [&] {
-            if (session.isEmpty()) return;
-            const auto state = engine.saveWithHistory();
-            if (state != lastState) {
-                savePrivate(session, state);
-                lastState = state;
-            }
+        CliSessions sessions(engine, config.defaults, config.historySize, config.session, output, errors);
+        const auto &commands = sessions.history();
+        auto startup = [&](Backend &target) {
+            const auto path = configDirectory() + "/startup.rpn";
+            if (noConfig || noStartup || !QFileInfo::exists(path)) return true;
+            const auto before = target.save();
+            const auto checkpoint = target.saveWithHistory();
+            startingUp = true;
+            const bool success = runScript(target, path);
+            startingUp = false;
+            // Reapplying identical definitions must not displace undo or erase redo.
+            if (!success || target.save() == before) target.restore(checkpoint);
+            if (!success) report.clear();
+            return success;
         };
         if (interactive) {
-            const auto startup = configDirectory() + "/startup.rpn";
-            if (!noConfig && !noStartup && QFileInfo::exists(startup)) {
-                const auto before = engine.save();
-                const auto checkpoint = engine.saveWithHistory();
-                startingUp = true;
-                const bool success = runScript(startup);
-                startingUp = false;
-                // Reapplying identical definitions must not displace undo or erase redo.
-                if (!success || engine.save() == before) engine.restore(checkpoint);
-                else persist();
-                if (!success) report.clear();
-            }
+            freshSession = fresh;
+            if (!fresh && !sessions.open(sessionName)) return 1;
+            startup(engine);
+            sessions.persist();
             print(report, full);
             using_history();
             rl_parse_and_bind("bind ^R em-inc-search-prev");
@@ -532,11 +448,8 @@ int main(int argc, char **argv) {
             rl_completer_word_break_characters = breaks;
             rl_attempted_completion_function = complete;
             rl_completion_query_items = 200;
-            stifle_history(config.historySize);
-            if (!history.isEmpty()) commands = recentCommands(history, config.historySize);
-            for (const auto &command : commands.lines) add_history(command.constData());
+            sessions.reloadEditor();
         }
-        const auto prompt = colors.prompt(sessionName);
         QString line;
         while (true) {
             if (interactive) {
@@ -545,7 +458,7 @@ int main(int argc, char **argv) {
                 programNames.clear();
                 for (const auto &name : variableNames)
                     if (!engine.program(name).isEmpty()) programNames.append(name);
-                char *entry = readline(prompt.constData());
+                char *entry = readline(colors.prompt(sessions.name()).constData());
                 if (!entry) break;
                 line = QString::fromUtf8(entry);
                 std::free(entry);
@@ -566,6 +479,10 @@ int main(int argc, char **argv) {
             if (interactive && line == "quit") break;
             const auto command = line.simplified().section(' ', 0, 0);
             const auto argument = line.simplified().section(' ', 1);
+            if (interactive && command == ":session") {
+                if (sessions.manage(argument, startup)) print({}, full);
+                continue;
+            }
             if (interactive && command == ":full" && argument != "results") {
                 if (argument == "stack" || argument == "regs" || argument == "vars") {
                     print(argument, true);
@@ -608,14 +525,16 @@ int main(int argc, char **argv) {
                     output << colors.label(QString::number(commands.first + i).rightJustified(5)) << "  " << commands.lines[i] << '\n';
                 continue;
             }
-            if (interactive) remember(history, commands, line.toUtf8());
+            if (interactive) sessions.remember(line.toUtf8());
             if (interactive && command == "help") {
+                sessions.persist();
                 const auto source = engine.program(argument);
                 if (source.isEmpty()) help(output, errors, argument);
                 else output << argument << " = " << source << Qt::endl;
                 continue;
             }
             if (interactive && command == ":run") {
+                sessions.persist();
                 auto path = line.mid(4).trimmed();
                 if (path.isEmpty()) {
                     errors << diagnostics.error(":run PATH") << Qt::endl;
@@ -623,14 +542,15 @@ int main(int argc, char **argv) {
                 }
                 if (path.startsWith("~/")) path.replace(0, 1, QDir::homePath());
                 const auto before = engine.saveWithHistory();
-                if (!runScript(path)) {
+                if (!runScript(engine, path)) {
                     engine.restore(before);
                     continue;
                 }
-            } else if (!evaluate(line) && !interactive) return 1;
-            persist();
+            } else if (!evaluate(engine, line) && !interactive) return 1;
+            sessions.persist();
             if (interactive) print(report, full);
         }
+        if (!sessions.persist()) return 1;
     }
     if (json) snapshot();
     else if (!interactive) print(report, full);

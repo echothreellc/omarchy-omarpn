@@ -6,7 +6,7 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 ## Next up
 
 1. Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
-2. Add [session management and multiline editing](#terminal-proposals) to the interactive CLI.
+2. Add [multiline program editing](#terminal-proposals) to the interactive CLI.
 
 Checked items below describe the current development branch. The [release history](#completed) lists features by published version.
 
@@ -51,7 +51,8 @@ Checked items below describe the current development branch. The [release histor
 - [x] Save the interactive CLI stack, memory, statistics and modes after changes. Keep desktop and CLI state separate.
 - [x] Preserve undo and redo history across interactive CLI restarts.
 - [x] Search [calculation results](README.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
-- [x] Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` and use `--fresh` for a temporary session.
+- [x] Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
+- [x] [Manage sessions at the prompt](proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
 - [x] Execute [script files](README.md#script-files) with `--file` or `-f` and report the failing line.
 - [x] Run a script in an [existing session](README.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
 - [x] Load [startup configuration](README.md#startup-configuration) for display, session defaults and history limits.
@@ -59,7 +60,6 @@ Checked items below describe the current development branch. The [release histor
 
 ### Terminal proposals
 
-- [ ] **Session management.** Switch, rename, duplicate and delete named sessions from the running calculator.
 - [ ] **Multiline editing.** Write and edit a program across several prompt lines before submitting the definition.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines.
 - [ ] **Syntax highlighting.** Distinguish numbers, commands, names, units and errors while typing.

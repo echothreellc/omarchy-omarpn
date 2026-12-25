@@ -56,7 +56,9 @@ public:
     void startSession(const SessionDefaults &defaults);
     QByteArray save() const;
     QByteArray saveWithHistory() const;
-    void restore(const QByteArray &data);
+    bool restore(const QByteArray &data);
+    int undoDepth() const { return undo.size(); }
+    int redoDepth() const { return redo.size(); }
 signals:
     void changed();
 private:

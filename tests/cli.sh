@@ -6,7 +6,16 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
-[[ -z $("$cli" --list-sessions) ]]
+# Compare complete output, including the final line ending.
+"$cli" --list-sessions | diff -u <(printf '(unnamed)\n') -
+[[ $("$cli" --list-sessions --json) == '{"default_session":null,"sessions":[null]}' ]]
+if "$cli" --list-sessions extra 2>/dev/null; then exit 1; fi
+mkdir -p "$XDG_CONFIG_HOME/omarpn-cli"
+printf 'default_session = work\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
+[[ $("$cli" --list-sessions) == $'(unnamed)\nwork (default, not saved)' ]]
+[[ $("$cli" --json --list-sessions) == '{"default_session":"work","sessions":[null]}' ]]
+[[ $("$cli" --list-sessions --no-config) == '(unnamed)' ]]
+: > "$XDG_CONFIG_HOME/omarpn-cli/config"
 for name in '' .. ../outside /tmp/escape 'two words' --fresh; do
     if "$cli" --session "$name" </dev/null 2>/dev/null; then exit 1; fi
 done
@@ -349,12 +358,74 @@ if command -v script >/dev/null; then
     session=$(printf 'history\nresults\nundo\nA\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session work-1 --no-color' /dev/null)
     [[ $session == *'X 1  7'*'omarpn[work-1]>'*'2  49 sqrt'*'49 sqrt  →  7'*'X 1  49'*'X 1  42'* ]]
-    [[ $("$cli" --list-sessions) == $'lab\nscripts\nwork-1' ]]
+    [[ $("$cli" --list-sessions) == $'(unnamed)\nlab\nscripts\nwork-1' ]]
+    printf 'default_session = lab\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
+    "$cli" --list-sessions | diff -u <(printf '(unnamed)\nlab (default)\nscripts\nwork-1\n') -
+    [[ $("$cli" --list-sessions --json) == '{"default_session":"lab","sessions":[null,"lab","scripts","work-1"]}' ]]
+    : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     [[ $(stat -c %a "$XDG_STATE_HOME/omarpn-cli/sessions/work-1/session") == 600 ]]
     if OMARPN_CLI="$cli" timeout 5 script -qec '"$OMARPN_CLI" --fresh --session work-1' /dev/null </dev/null >/dev/null; then exit 1; fi
     session=$(printf 'stack\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *'omarpn> stack'*'X 1  5'* && $session != *'X 1  42'* ]]
+    # Switch while keeping the calculator, libedit and disk histories together.
+    XDG_STATE_HOME=$original_state_home/management
+    managed=$XDG_STATE_HOME/omarpn-cli/sessions
+    run_session() {
+        OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null
+    }
+    [[ $("$cli" help :session) == *':session copy NAME [--full]'*':session delete NAME'* ]]
+    session=$(printf "42\\n:session -\\n:ses\\tne\\tlab\\n8 stoA\\n3 length sto\\n<< 2 * >> twice sto\\n'cube(x)=x^3' define\\n9 sqrt\\n:session\\n:session co\\tarchive --f\\t\\n:session copy draft\\n:session re\\tengineering\\n:session list\\n:session -\\n!!\\n:session -\\n:session use dra\\t\\n:session\\nA\\nlength rcl\\n2 cube\\n:session use\\nquit\\n" | run_session)
+    [[ $session == *'No previous session'*'Created session lab'*'Variables = 1'*'Programs = 1'*'Functions = 1'* ]]
+    [[ $session == *'Renamed session engineering'*'* engineering'*'Switched to session (unnamed)'*'X 1  42'*'Switched to session engineering'* ]]
+    [[ $session == *'Session = draft'*'History = 0 / 100'*'Results = 0 / 100'*'Undo = 0'*'X 1  8'*'X 1  3'*'X 1  8'* ]]
+    [[ $(cat "$XDG_STATE_HOME/omarpn-cli/history") == 42 ]]
+    [[ ! -d $managed/lab && $(stat -c %a "$managed/archive/history") == 600 ]]
+    cmp "$managed/engineering/history" "$managed/archive/history"
+    session=$(printf ':session use archive\nhistory\nresults\nundo\n:session use engineering\n\033[A\n:session -\nredo\nquit\n' | run_session)
+    [[ $session == *'5  9 sqrt'*'9 sqrt  →  3'*'X 1  9'*'omarpn[engineering]>'*'9 sqrt'*'X 1  3'*'omarpn[archive]> redo'*'X 1  3'* ]]
+    session=$(printf ':session rename fail\n:session new ../bad\n:session use missing\n:session new draft\n:session copy draft\n:session use draft\n:session rename archive\n:session delete draft\n:session delete archive\n\n:session list\n:session delete archive\ny\nquit\n' | run_session)
+    [[ $session == *'Cannot rename the unnamed session'*'Invalid session name'*'Session unavailable'*'Session already exists'*'Session already active'* ]]
+    [[ $session == *'Delete session'*'Last modified'*'archive'*'Deleted session archive'* && ! -e $managed/archive ]]
+    mkdir "$managed/broken"
+    printf 'invalid' > "$managed/broken/session"
+    ln -s "$managed/draft" "$managed/link"
+    session=$(printf ':session use broken\n:session use link\n:session copy draft --oops\nstack\nquit\n' | run_session)
+    [[ $session == *'Cannot read session'*'Invalid session name'*'omarpn> stack'*'X 1  42'* ]]
+    [[ $(cat "$managed/broken/session") == invalid ]]
+    session=$(printf ':session\n:session list\n:session new hidden\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
+    [[ $session == *'Session = --fresh'*'unavailable with --fresh'* && ! -d $managed/hidden ]]
+    # Hold a live prompt while another terminal tries to open or delete it.
+    coproc BUSY { OMARPN_CLI="$cli" TERM=xterm timeout 12 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null; }
+    read -r -d '>' -t 4 -u "${BUSY[0]}" prompt
+    session=$(printf ':session use draft\n:session delete draft\nstack\nquit\n' | run_session)
+    [[ $session == *'already open'*'already open'*'omarpn> stack'*'X 1  42'* && -d $managed/draft ]]
+    if OMARPN_CLI="$cli" timeout 4 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null </dev/null >/dev/null; then exit 1; fi
+    printf 'quit\n' >&"${BUSY[1]}"
+    cat <&"${BUSY[0]}" >/dev/null
+    session=$(printf ':session use draft\nquit\n' | run_session)
+    [[ $session == *'Switched to session draft'* ]]
+    # Creation runs startup with configured defaults. Switching back must not replay it.
+    session_config=$XDG_STATE_HOME/session-config
+    mkdir -p "$session_config/omarpn-cli"
+    printf 'default_session = home\nangle = grad\n' > "$session_config/omarpn-cli/config"
+    printf '7\n' > "$session_config/omarpn-cli/startup.rpn"
+    with_startup() {
+        XDG_CONFIG_HOME="$session_config" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null
+    }
+    session=$(printf ':session new trial\n:session\n:session -\n:session rename moved\n:session -\n:session -\nquit\n' | with_startup)
+    [[ $session == *'Created session trial'*'X 1  7'*'History = 0 / 100'*'Angle = GRAD'* ]]
+    [[ $session == *'Switched to session home'*'Update default_session'*'Renamed session moved'*'Switched to session moved'* && $session != *'Y 2'* ]]
+    [[ ! -d $managed/home && $(head -1 "$session_config/omarpn-cli/config") == 'default_session = home' ]]
+    printf '9\n0 /\n' > "$session_config/omarpn-cli/startup.rpn"
+    session=$(printf '55\n:session new failed\nstack\n:session use trial\n:session delete home\ny\n:session -\nquit\n' | with_startup)
+    [[ $session == *'Division by zero'*'omarpn[home]> stack'*'X 1  55'*'Switched to session trial'*'Update default_session'*'Deleted session home'*'No previous session'* ]]
+    [[ ! -d $managed/failed && ! -d $managed/home ]]
+    # An unexpected file must survive deletion attempts.
+    printf 'keep' > "$managed/moved/other"
+    session=$(printf ':session delete moved\nquit\n' | run_session)
+    [[ $session == *'Session unavailable'* && $(cat "$managed/moved/other") == keep ]]
     XDG_STATE_HOME=$original_state_home
     mkdir -p "$XDG_CONFIG_HOME/omarpn-cli"
     config=$XDG_CONFIG_HOME/omarpn-cli/config
