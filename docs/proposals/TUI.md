@@ -88,7 +88,9 @@ gaps, borders and focus indication for the window. Give Stack, Memory and Result
 borders with short headings inset into the top edge, following the
 [omarchy-vpn dashboard](https://github.com/limehawk/omarchy-vpn).
 Separate the editor with a cyan box that expands around the draft.
-Keep a quiet footer below the editor. Leave unused stack rows empty
+Use the same inset titles for reports, help, shortcuts and actions.
+Keep the filter in a separate editor box and align shortcut keys and
+descriptions in columns when space permits. Keep a quiet footer below the editor. Leave unused stack rows empty
 above the values so the bottom of the stack stays put. Avoid a second
 outer frame, a splash screen, a permanent keypad or decorative graphics.
 
@@ -531,7 +533,8 @@ default and avoid silently rewriting comments or unrelated settings.
 ### Running interactive programs
 
 Give a running program a seven-line, 22-character LCD in the workspace.
-Use the CLI's cyan border and keep a plain border when color is disabled.
+Use a rounded Program frame and a separate response box. On short
+terminals, drop horizontal borders before sacrificing an LCD row.
 Read `Backend::ProgramDisplay` directly. The CLI moves its cursor within
 scrollback, while the TUI owns a curses window for the same display.
 

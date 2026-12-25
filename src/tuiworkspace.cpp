@@ -45,7 +45,10 @@ QString Workspace::submission() {
     const auto last = lines.last().trimmed();
     if (lines.size() > 1 && (last == ":show" || last == ":back" || last == ":cancel")) {
         lines.removeLast();
-        if (last == ":show") view.report = lines;
+        if (last == ":show") {
+            view.reportTitle = QObject::tr("Prompt");
+            view.report = lines;
+        }
         if (last == ":cancel") draft.set({});
         else {
             const size_t start = draft.text.rfind(L'\n') + (last == ":show" ? 1 : 0);
@@ -85,17 +88,21 @@ void Workspace::present(const Terminal::Reply &reply, QTextStream &output) {
     }
     using Terminal::Action;
     if (reply.action == Action::Help) {
+        view.reportTitle = QObject::tr("Help");
         if (reply.topic.isEmpty()) view.menu.open(Page::Shortcuts, false);
         else view.report = helpText(engine, reply.topic);
     } else if (reply.action == Action::Results) {
+        view.reportTitle = QObject::tr("Results");
         for (const auto &row : reply.results)
             view.report << QString("%1  %2  →  %3").arg(row.number).arg(row.expression, row.value);
         if (view.report.isEmpty()) output << QObject::tr("No matching results");
     } else if (reply.action == Action::History) {
+        view.reportTitle = QObject::tr("History");
         const auto &history = commands.sessions.history();
         for (int i = reply.historyStart; i < history.lines.size(); ++i)
             view.report << QString::number(history.first + i) + "  " + QString::fromUtf8(history.lines[i]);
     } else if (result.report == "stack") {
+        view.reportTitle = QObject::tr("Stack");
         const auto rows = engine.rows(reply.stored);
         if (rows.isEmpty()) output << QObject::tr("Empty stack");
         for (int level = rows.size(); level >= 1; --level) {
@@ -104,14 +111,17 @@ void Workspace::present(const Terminal::Reply &reply, QTextStream &output) {
             view.report << label + "  " + rows[rows.size() - level];
         }
     } else if (result.report == "regs") {
+        view.reportTitle = QObject::tr("Memory");
         const auto regs = engine.memory(reply.stored);
         for (int i = 0; i < regs.size(); ++i) view.report << QString("ABCDEF").mid(i, 1) + " = " + regs[i];
     } else if (result.report == "vars") {
+        view.reportTitle = QObject::tr("Variables");
         const auto vars = engine.variables(reply.stored);
-        view.report << QObject::tr("Variables");
+        if (vars.isEmpty()) view.report << QObject::tr("No matches");
         for (auto it = vars.cbegin(); it != vars.cend(); ++it)
             view.report << it.key() + " = " + it.value().toString();
     } else if (result.report == "status") {
+        view.reportTitle = QObject::tr("Status");
         const auto display = engine.display();
         view.report = {QString("%1  %2  [%3]  %4").arg(view.angle, view.base).arg(view.stack.size()).arg(view.wordSize),
                        QObject::tr("Significant digits") + " = " + engine.options().value("significant").toString(),
@@ -237,7 +247,7 @@ void Workspace::acceptCompletion() {
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
-    const int pageSize = screen.pageSize();
+    const int pageSize = screen.pageSize(view.menu.page);
     auto key = event.key;
     QString line;
     const bool editing = !draft.text.empty();
@@ -322,6 +332,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         if (reply.action == Terminal::Action::Quit) return false;
         refresh();
         if (!reply.evaluation.ok()) view.frozen.clear();
+        view.reportTitle = QObject::tr("Report");
         present(reply, output);
         output.flush();
         view.message = messages.simplified();

@@ -22,6 +22,7 @@ struct View {
     int candidate = 0;
     QString session, angle, base, wordSize, message;
     QStringList stack, memory, results;
+    QString reportTitle;
     QStringList report, frozen;
     int mask = 0;
     int scroll = 0;
@@ -43,7 +44,7 @@ public:
                  const Draft *answer, bool overwrite);
     bool small() const;
     bool draw(View &view, const Draft &draft, const Backend &engine);
-    int pageSize() const;
+    int pageSize(Page page) const;
     int draftWidth() const;
     void repaint();
     bool runEditor(const QString &executable, const QStringList &arguments);
