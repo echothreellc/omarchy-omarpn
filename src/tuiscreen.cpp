@@ -441,6 +441,25 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
 }
 }
 
+static void drawHints(const QStringList &footer) {
+    int col = 1;
+    const auto separator = wcwidth(L'•') == 1 ? L"•" : L"·";
+    for (const auto &hint : footer) {
+        // Bindings and translated shortcut labels use two spaces between key and action.
+        const auto split = hint.indexOf("  ");
+        const auto key = printable(split < 0 ? hint : hint.left(split));
+        const auto action = split < 0 ? std::wstring{} : printable(hint.mid(split + 2));
+        const int gap = col == 1 ? 0 : 3;
+        const int size = cells(key) + (action.empty() ? 0 : 1 + cells(action));
+        if (col + gap + size > COLS - 1) break;
+        if (gap) put(LINES - 1, col + 1, separator, 1);
+        col += gap;
+        put(LINES - 1, col, key, cells(key), split < 0 ? A_NORMAL : A_BOLD | COLOR_PAIR(1));
+        if (!action.empty()) put(LINES - 1, col + cells(key) + 1, action, cells(action), A_DIM);
+        col += size;
+    }
+}
+
 bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
                      const Draft *answer, bool overwrite) {
     if (pasting) return true;
@@ -474,7 +493,7 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
             put(y++, 2, text.substr(0, n), width, A_BOLD);
             text.erase(0, n);
         }
-        put(LINES - 1, 1, printable(QObject::tr("Ctrl+G  Cancel")), width, COLOR_PAIR(3));
+        drawHints({QObject::tr("Ctrl+G  Cancel")});
         if (boxed) frame(input - 1, 0, input + 1, COLS);
         if (answer) inputLine(input, *answer, overwrite ? L"_" : L">");
     }
@@ -645,8 +664,6 @@ static void stackPanel(View &view, int height, const Backend &engine) {
     }
 }
 
-static void drawHints(const QStringList &footer);
-
 static void calculatorPanel(const Panel &panel, int height) {
     curs_set(0);
     const int width = COLS - 4;
@@ -725,9 +742,9 @@ static void menuPanel(Menu &menu, int height) {
         frame(LINES - 4, 0, LINES - 2, COLS);
         if (menu.filter.isEmpty()) put(LINES - 3, 3, printable(QObject::tr("Type to filter")), width - 2);
     }
-    auto footer = QObject::tr("Esc  Back");
-    if (actions) footer = QObject::tr("Enter  Select") + "   " + footer;
-    put(LINES - 1, 1, printable(footer), width, A_BOLD);
+    QStringList footer{QObject::tr("Esc  Back")};
+    if (actions) footer.prepend(QObject::tr("Enter  Select"));
+    drawHints(footer);
     if (!topic) {
         Draft filter;
         filter.set(menu.filter);
@@ -777,16 +794,6 @@ static QString commandLabel(const QString &command) {
     return {};
 }
 
-static void drawHints(const QStringList &footer) {
-    int col = 1;
-    for (const auto &hint : footer) {
-        const auto label = printable(hint);
-        if (col + cells(label) > COLS - 1) break;
-        put(LINES - 1, col, label, cells(label), A_BOLD);
-        col += cells(label) + 3;
-    }
-}
-
 int Screen::sourceWidth() const { return COLS - 10; }
 
 static void drawSource(SourceView &source, const Backend &engine, bool highlight, int width) {
@@ -833,8 +840,8 @@ static void drawSource(SourceView &source, const Backend &engine, bool highlight
     put(LINES - 2, 2, printable(source.status), COLS - 4, A_BOLD);
     curs_set(source.editing);
     if (source.paused) {
-        drawHints({"S " + QObject::tr("Step"), "N " + QObject::tr("Over"), "O " + QObject::tr("Out"),
-                   "C " + QObject::tr("Continue"), "Esc " + QObject::tr("Stop"), "B " + QObject::tr("Breakpoint")});
+        drawHints({"S  " + QObject::tr("Step"), "N  " + QObject::tr("Over"), "O  " + QObject::tr("Out"),
+                   "C  " + QObject::tr("Continue"), "Esc  " + QObject::tr("Stop"), "B  " + QObject::tr("Breakpoint")});
     } else if (source.editing) {
         drawHints({"Ctrl+O  " + QObject::tr("Save"), "Ctrl+R  " + QObject::tr("Run copy"), "Ctrl+T  " + QObject::tr("Debug"), "Ctrl+B  " + QObject::tr("Breakpoint"), "Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
         move(1 + layout.current - first, 8 + layout.column);
@@ -946,8 +953,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             put(row, 2, text.substr(0, end), width - 2, A_REVERSE);
             text.erase(0, end);
         }
-        const auto footer = QObject::tr("Enter  Review") + "   " + QObject::tr("Esc  Back");
-        put(LINES - 1, 1, printable(footer), width, A_BOLD);
+        drawHints({QObject::tr("Enter  Review"), QObject::tr("Esc  Back")});
         inputLine(top, search.query, L"Ctrl+R");
         return finish();
     }
