@@ -201,6 +201,39 @@ with exit status 1. In the prompt, the operands remain available for correction.
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
 protocol. See [the command-line examples](DEVELOPMENT.md) for details.
 
+### Calculation results
+
+At the interactive prompt, use `results` to list saved calculations,
+`results 10` for the ten most recent, or `results sqrt` to search expressions
+without regard to case. For example, in an empty session:
+
+```text
+omarpn> 10 4 /
+X 1  2.5
+omarpn> 49 sqrt
+Y 2  2.5
+X 1  7
+omarpn> results
+    1  10 4 /  →  2.5
+    2  49 sqrt  →  7
+omarpn> clear
+omarpn> 2 result
+X 1  7
+```
+
+`2 result` pushes a copy of saved result 2 in one undoable step. You can
+continue calculating on the same line, as in `2 result 3 *`. The value keeps
+its stored precision, fraction, units and word type. Recalling a random
+number gives you the original draw. Running a command again with `!2`
+uses command history and evaluates it again.
+
+The CLI keeps the last 100 results in its session file. Result numbers are
+independent of `history` and stay the same across restarts. Each successful
+calculation line saves its final x. Entering a value also counts. Failed lines,
+reports alone, stack rearrangements, `undo`, `redo` and standalone result
+recalls add nothing. Clearing the stack leaves results available. Use
+`--fresh` to keep results local to a single run.
+
 ### Named variables
 
 Use `sto` to move the top value into a named variable, `rcl` to push a copy,

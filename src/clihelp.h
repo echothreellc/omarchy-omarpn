@@ -112,6 +112,8 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"status", {"status", "deg status", QObject::tr("Show modes, precision, stack depth and observation count.")}},
         {"vars", {"vars", "5 radius sto vars → radius = 5", QObject::tr("Show named variables.")}},
         {"help", {"help [command]", "help sqrt"}},
+        {"results", {"results [N | text]", "results sqrt", QObject::tr("List recent results or search expressions.")}},
+        {"result", {"N result → x", "2 result", QObject::tr("Push saved result N without repeating the calculation.")}},
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };

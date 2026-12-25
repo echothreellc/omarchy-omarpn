@@ -178,5 +178,9 @@
   "Delete a named variable.": "Delete a named variable.",
   "Show named variables.": "Show named variables.",
   "No previous X value": "No previous X value",
-  "Recall x from before the last calculation.": "Recall x from before the last calculation."
+  "Recall x from before the last calculation.": "Recall x from before the last calculation.",
+  "Result not found": "Result not found",
+  "No matching results": "No matching results",
+  "List recent results or search expressions.": "List recent results or search expressions.",
+  "Push saved result N without repeating the calculation.": "Push saved result N without repeating the calculation."
 }

@@ -19,7 +19,8 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 ## Other high priorities
 
-- [ ] Add a searchable calculation history with results that can be pushed back onto the stack at stored precision.
+- [x] Add searchable [CLI calculation results](README.md#calculation-results) with full-precision recall.
+- [ ] Add searchable calculation history and full-precision result recall to the desktop app.
 - [ ] Let users view, rename, and clear individual memory registers while keeping the A–F shortcuts.
 
 ## Optional MCP server

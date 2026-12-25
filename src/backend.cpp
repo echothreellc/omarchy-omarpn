@@ -106,6 +106,36 @@ QByteArray Backend::encodeState(const State &state) {
     return data;
 }
 
+bool Backend::validateValue(Value &value, quint32 header, int base) {
+    value.text = Decimal::parse(value.text).value;
+    if (value.text.isEmpty() || !Decimal::validUnit(value.unit)) return false;
+    if (!value.fraction.isEmpty()) {
+        const auto f = value.exact() ? Decimal::parseFraction(value.fraction)
+            : Decimal::approximate(value.text, value.fraction.contains("π"));
+        return f.label == value.fraction && f.decimal == value.text;
+    }
+    const bool integer = !Decimal::integerText(value.text, 10, 64).isEmpty();
+    if (header < 0x52504e34)
+        value.real = base == 10 || !integer || (header == 0x52504e33 && value.real);
+    return value.real || integer;
+}
+
+void Backend::recordResult(const QString &expression) {
+    if (!message.isEmpty() || state.stack.isEmpty() || expression.isEmpty()) return;
+    savedResults.append({expression, state.stack.last()});
+    if (savedResults.size() > historyLimit) {
+        savedResults.removeFirst();
+        ++firstResult;
+    }
+}
+
+QList<Backend::ResultRow> Backend::results(bool full) const {
+    QList<ResultRow> rows;
+    for (const auto &entry : savedResults)
+        rows.append({firstResult + rows.size(), entry.expression, numbers({entry.value}, {}, full).first()});
+    return rows;
+}
+
 bool Backend::decodeState(const QByteArray &data, State &s) {
     QDataStream in(data);
     in.setVersion(QDataStream::Qt_6_0);
@@ -160,19 +190,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
                 || (!digits.isEmpty() && Decimal::parse(digits, pending ? 16 : base, true).value.isEmpty())) return false;
         } else if (part.size() > 26 || !entry.match(part).hasMatch()) return false;
     }
-    const auto validate = [header, &s](Value &value) {
-        value.text = Decimal::parse(value.text).value;
-        if (value.text.isEmpty() || !Decimal::validUnit(value.unit)) return false;
-        if (!value.fraction.isEmpty()) {
-            const auto f = value.exact() ? Decimal::parseFraction(value.fraction)
-                : Decimal::approximate(value.text, value.fraction.contains("π"));
-            return f.label == value.fraction && f.decimal == value.text;
-        }
-        const bool integer = !Decimal::integerText(value.text, 10, 64).isEmpty();
-        if (header < 0x52504e34)
-            value.real = s.base == 10 || !integer || (header == 0x52504e33 && value.real);
-        return value.real || integer;
-    };
+    const auto validate = [&](Value &value) { return validateValue(value, header, s.base); };
     for (auto *list : {&s.stack, &s.registers})
         for (auto &value : *list)
             if (!validate(value)) return false;
@@ -186,15 +204,20 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
 
 // RPN8 wraps independent state records so snapshots cannot nest more history.
 static constexpr quint32 historyHeader = 0x52504e38;
+static constexpr quint32 resultsHeader = 0x52504e39;
 
 QByteArray Backend::saveWithHistory() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    out << historyHeader << save() << quint8(undo.size()) << quint8(redo.size());
+    out << (savedResults.isEmpty() ? historyHeader : resultsHeader) << save() << quint8(undo.size()) << quint8(redo.size());
     for (const auto *steps : {&undo, &redo})
         for (const auto &step : *steps)
             out << step.group << step.typing << encodeState(step.snapshot);
+    if (!savedResults.isEmpty()) {
+        out << firstResult << quint8(savedResults.size());
+        for (const auto &entry : savedResults) out << entry.expression << entry.value;
+    }
     return data;
 }
 
@@ -206,7 +229,9 @@ void Backend::restore(const QByteArray &data) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
-    if (header == historyHeader) {
+    QList<SavedResult> loadedResults;
+    quint64 first = 1;
+    if (header == historyHeader || header == resultsHeader) {
         QByteArray record;
         quint8 pastCount = 0, futureCount = 0;
         in >> record >> pastCount >> futureCount;
@@ -218,6 +243,17 @@ void Backend::restore(const QByteArray &data) {
             group = qMax(group, step.group);
             (i < pastCount ? past : future).append(std::move(step));
         }
+        if (header == resultsHeader) {
+            quint8 count = 0;
+            in >> first >> count;
+            if (!first || !count || count > historyLimit || first + count < first) return;
+            for (int i = 0; i < count; ++i) {
+                SavedResult entry;
+                in >> entry.expression >> entry.value;
+                if (entry.expression.isEmpty() || !validateValue(entry.value, header, current.base)) return;
+                loadedResults.append(std::move(entry));
+            }
+        }
         if (in.status() != QDataStream::Ok || !in.atEnd()) return;
     } else if (!decodeState(data, current)) return;
 
@@ -226,6 +262,8 @@ void Backend::restore(const QByteArray &data) {
     message.clear();
     undo = std::move(past);
     redo = std::move(future);
+    savedResults = std::move(loadedResults);
+    firstResult = first;
     nextGroup = group;
     emit changed();
 }
@@ -447,6 +485,17 @@ QString Backend::apply(const QString &action, const QString &payload) {
         if (!bits) return tr("Word size must be 1–64");
         s.removeLast();
         state.wordSize = bits;
+        return {};
+    }
+    if (key == "result") {
+        if (payload.isEmpty() && s.isEmpty()) return tr("Need X value");
+        const Value index = payload.isEmpty() ? s.takeLast() : Value(payload);
+        bool ok;
+        const auto n = index.text.toULongLong(&ok);
+        if (!ok || !index.real || !index.unit.isEmpty() || n < firstResult ||
+            n - firstResult >= quint64(savedResults.size())) return tr("Result not found");
+        if (s.size() >= 100) return full;
+        s.append(savedResults.at(n - firstResult).value);
         return {};
     }
     if (key == "lastx") {

@@ -975,6 +975,67 @@ private slots:
         QCOMPARE(b.memory(true).last(), QString("1/3"));
     }
 
+    void resultHistoryPreservesValues() {
+        Backend b;
+        b.recordResult("empty");
+        b.press("pi");
+        const auto pi = b.press("copy").copyText;
+        b.recordResult("pi");
+        b.press("paste", "1/3_m");
+        b.recordResult("1/3_m");
+        b.press("paste", "#FFh");
+        b.recordResult("#FFh");
+        b.press("clear");
+        Backend restored;
+        const auto saved = b.saveWithHistory();
+        restored.restore(saved);
+        QCOMPARE(restored.saveWithHistory(), saved);
+        QCOMPARE(restored.results(true).first().value, pi);
+        restored.press("result", "1");
+        QCOMPARE(restored.press("copy").copyText, pi);
+        restored.press("undo");
+        QVERIFY(restored.rows().isEmpty());
+        restored.press("result", "2");
+        QCOMPARE(restored.press("copy").copyText, QString("1/3_m"));
+        restored.press("paste", "3");
+        restored.press("result");
+        restored.press("hex");
+        QCOMPARE(restored.rows().last(), QString("#FFh"));
+        QCOMPARE(restored.results().size(), 3);
+        const auto before = restored.saveWithHistory();
+        restored.restore(saved.chopped(1));
+        QCOMPARE(restored.saveWithHistory(), before);
+        restored.restore(b.save());
+        QVERIFY(restored.results().isEmpty());
+    }
+
+    void resultHistoryLimit() {
+        Backend b;
+        for (int i = 1; i <= 101; ++i) {
+            b.press("clear");
+            b.press("paste", QString::number(i));
+            b.recordResult(QString::number(i));
+        }
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        const auto rows = restored.results();
+        QCOMPARE(rows.size(), 100);
+        QCOMPARE(rows.first().number, 2);
+        QCOMPARE(rows.last().number, 101);
+        const auto before = restored.saveWithHistory();
+        restored.press("result", "1");
+        QCOMPARE(restored.error(), QString("Result not found"));
+        QCOMPARE(restored.saveWithHistory(), before);
+        restored.press("result", "2");
+        QCOMPARE(restored.rows().last(), QString("2"));
+        for (int i = 2; i < 100; ++i) restored.press("enter");
+        restored.press("result", "101");
+        QCOMPARE(restored.error(), QString("Stack full"));
+        restored.press("clear");
+        restored.press("result");
+        QCOMPARE(restored.error(), QString("Need X value"));
+    }
+
     void persistentUndoRedo() {
         Backend b;
         b.press("paste", "1/3_m");

@@ -17,7 +17,7 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
 [[ $("$cli" '10 4 / lastx *') == 10 ]]
 [[ $("$cli" help lastx) == *'10 4 / lastx → 2.5 4'* ]]
-for name in stack regs status lastx pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in result results stack regs status lastx pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -185,5 +185,19 @@ if command -v script >/dev/null; then
     session=$(printf 'redo\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'Y 2  10\r\nX 1  4\r\n'*$'X 1  2.5\r\n'* ]]
+    XDG_STATE_HOME="$original_state_home/results"
+    session=$(printf '10 4 /\n49 sqrt\nclear\nresults 1\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *'2  49 sqrt  →  7'* && $session != *'10 4 /  →'* ]]
+    session=$(printf 'results SQRT\n2 result\n99 result\nundo\nstack\n1 result 2 *\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *'2  49 sqrt  →  7'*'X 1  7'*'Result not found'*'Empty stack'*'X 1  5'* ]]
+    [[ $session != *'10 4 /  →'* ]]
+    session=$(printf 'results\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *'1  10 4 /  →  2.5'*'2  49 sqrt  →  7'*'3  1 result 2 *  →  5'* ]]
+    session=$(printf 'results\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'No matching results'* ]]
     XDG_STATE_HOME=$original_state_home
 fi

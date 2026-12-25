@@ -23,6 +23,12 @@ public:
     QStringList memory(bool full = false) const;
     static const QStringList statisticsKeys;
     QVariantMap variables(bool full = false) const;
+    struct ResultRow {
+        quint64 number;
+        QString expression, value;
+    };
+    void recordResult(const QString &expression);
+    QList<ResultRow> results(bool full = false) const;
     QString error() const { return message; }
     bool decimalComma() const;
     bool degrees() const { return state.degrees; }
@@ -80,6 +86,13 @@ private:
         bool degrees = true;
         int base = 10;
     } state;
+    struct SavedResult {
+        QString expression;
+        Value value;
+    };
+    QList<SavedResult> savedResults;
+    quint64 firstResult = 1;
+    static bool validateValue(Value &value, quint32 header, int base);
     static QByteArray encodeState(const State &state);
     static bool decodeState(const QByteArray &data, State &s);
     static constexpr int historyLimit = 100;

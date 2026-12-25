@@ -178,5 +178,9 @@
   "Delete a named variable.": "Supprimer une variable nommée.",
   "Show named variables.": "Afficher les variables nommées.",
   "No previous X value": "Aucune valeur précédente de X",
-  "Recall x from before the last calculation.": "Rappeler la valeur de x avant le dernier calcul."
+  "Recall x from before the last calculation.": "Rappeler la valeur de x avant le dernier calcul.",
+  "Result not found": "Résultat introuvable",
+  "No matching results": "Aucun résultat correspondant",
+  "List recent results or search expressions.": "Afficher les résultats récents ou rechercher des expressions.",
+  "Push saved result N without repeating the calculation.": "Empiler le résultat enregistré N sans refaire le calcul."
 }

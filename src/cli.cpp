@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QLockFile>
 #include <QSaveFile>
+#include <QRegularExpression>
 #include <QTextStream>
 
 #include <cstdlib>
@@ -104,7 +105,7 @@ static const QStringList operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
-    "enter swap over drop pick roll lastx clear undo redo "
+    "enter swap over drop pick roll lastx result clear undo redo "
     "stoA stoB stoC stoD stoE stoF A B C D E F "
     "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
@@ -116,7 +117,7 @@ static const QStringList variableActions{"sto", "rcl", "purg"};
 static QString variableName(QString token) {
     if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
         token = token.sliced(1, token.size() - 2);
-    static const QStringList reserved{"help", "history", "quit", "e"};
+    static const QStringList reserved{"help", "history", "results", "quit", "e"};
     if (operations.contains(token) || Backend::statisticsKeys.contains(token) ||
         variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
         return {};
@@ -156,7 +157,7 @@ char **complete(const char *text, int start, int) {
         if (!topic)
             for (const auto &name : variableNames) offer(name);
         if (start == 0 || topic) {
-            for (const auto &command : {"help", "history", "quit"}) offer(command);
+            for (const auto &command : {"help", "history", "results", "quit"}) offer(command);
         }
     }
     matches.sort();
@@ -227,7 +228,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -274,7 +275,13 @@ int main(int argc, char **argv) {
                 report = token;
                 break;
             }
-            if (variableActions.contains(tokens.value(i + 1))) {
+            static const QRegularExpression index("^[+-]?[0-9]+$");
+            if (tokens.value(i + 1) == "result" && !variableActions.contains(tokens.value(i + 2)) &&
+                index.match(token).hasMatch()) {
+                // A literal lookup is one undoable push. Failed lookups leave no index behind.
+                engine.press("result", token);
+                ++i;
+            } else if (variableActions.contains(tokens.value(i + 1))) {
                 engine.press(tokens[++i], variableName(token));
             } else if (operations.contains(token) || Backend::statisticsKeys.contains(token) || variableActions.contains(token)) {
                 engine.press(token);
@@ -286,6 +293,16 @@ int main(int argc, char **argv) {
                 else errors << diagnostics.error(token + ": " + engine.error()) << Qt::endl;
                 return false;
             }
+        }
+        if (interactive) {
+            // Reports may follow a calculation. Only record the expression itself.
+            const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
+            static const QStringList controls = QString(
+                "undo redo clear drop enter swap over pick roll result lastx sto purg "
+                "stoA stoB stoC stoD stoE stoF deg rad bin oct dec hex stws sig+ clsig"
+            ).split(' ');
+            if (!expression.isEmpty() && !controls.contains(expression.last()))
+                engine.recordResult(expression.join(' '));
         }
         return true;
     };
@@ -384,7 +401,28 @@ int main(int argc, char **argv) {
                 output << line << Qt::endl;
             }
             if (interactive && line == "quit") break;
-            if (interactive && line.simplified().section(' ', 0, 0) == "history") {
+            const auto command = line.simplified().section(' ', 0, 0);
+            if (interactive && command == "results") {
+                const auto query = line.simplified().section(' ', 1);
+                bool numeric;
+                const int count = query.toInt(&numeric);
+                if (numeric && count < 0) {
+                    errors << diagnostics.error("results [N | text]") << Qt::endl;
+                    continue;
+                }
+                const auto rows = engine.results(full);
+                bool found = false;
+                for (int i = numeric ? qMax(0, int(rows.size()) - count) : 0; i < rows.size(); ++i) {
+                    const auto &row = rows[i];
+                    if (!numeric && !row.expression.contains(query, Qt::CaseInsensitive)) continue;
+                    output << colors.label(QString::number(row.number).rightJustified(5)) << "  "
+                           << row.expression << "  →  " << colors.result(row.value) << '\n';
+                    found = true;
+                }
+                if (!found && !(numeric && count == 0)) output << QObject::tr("No matching results") << '\n';
+                continue;
+            }
+            if (interactive && command == "history") {
                 bool ok = true;
                 const int count = line == "history" ? historyLimit
                     : line.simplified().section(' ', 1).toInt(&ok);
@@ -397,7 +435,7 @@ int main(int argc, char **argv) {
                 continue;
             }
             if (interactive) remember(history, commands, line.toUtf8());
-            if (interactive && line.simplified().section(' ', 0, 0) == "help") {
+            if (interactive && command == "help") {
                 help(output, errors, line.mid(4).simplified());
                 continue;
             }
