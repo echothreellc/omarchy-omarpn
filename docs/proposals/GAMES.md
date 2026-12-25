@@ -5,6 +5,8 @@ for games you can run today. Difficulty estimates cover the first playable
 version.
 
 - [Complex-number games](#complex-number-games)
+- [Vector and matrix games](#vector-and-matrix-games)
+- [Shared game controls and graphics](#shared-game-controls-and-graphics)
 - [Other calculator games](#other-calculator-games)
 
 ## Complex-number games
@@ -100,6 +102,101 @@ a known solution and a restart key.
 
 **HP 48 check.** Keep each map small enough to read with its move legend.
 Replay the known solution and test blocked moves at the map edges.
+
+## Vector and matrix games
+
+Start with **two-axis landing** for vector motion and **shape matching**
+for matrix multiplication. Both can use turn-based text displays. See the
+[vector and matrix proposal](VECTORS_AND_MATRICES.md) for the arithmetic.
+
+| Game or variant | Objective | Difficulty | Status |
+| --- | --- | --- | --- |
+| Two-axis landing | Touch down on a narrow pad with fuel to spare | Medium | Proposed extension of [Lunar Descent](../examples/lunar.rpn) |
+| Shape matching | Map a triangle onto its target within a move limit | Low | Proposed |
+| Wind and putting | Sink a ball in as few strokes as possible | Low | Proposed variant of [Complex Golf](#complex-golf) |
+| Grid switching | Turn off every cell | Low | Proposed |
+| Debris clearing | Shoot obstacles and survive successive waves | Medium | Proposed variant of [Debris Navigation](#debris-navigation) |
+| First-person maze | Find the exit from a wireframe corridor view | Medium | Proposed variant of [Complex Maze](#complex-maze) |
+| Orbital rendezvous | Reach a stranded crew and match their velocity | High | Proposed |
+| Resistor network | Tune a circuit to reach a target current | Medium | Proposed |
+| Cushion shots | Pocket a ball after a required bank shot | Medium | Proposed |
+| Cube rotations | Restore a single color to each face | High | Proposed |
+
+### Two-axis landing
+
+Add lateral drift and steering to the existing descent. Each turn, choose
+a thrust vector within the fuel budget. Add gravity and thrust to velocity,
+then add the new velocity to position for a one-second step. Show altitude,
+horizontal offset, both speeds and fuel. At ground crossing, check the
+interpolated landing point and both speed limits. Vary gravity by level.
+
+**HP 48 check.** Replay a vertical descent with zero drift, then try a
+safe vertical speed with excessive lateral speed. Waiting costs no fuel.
+
+### Shape matching
+
+Show three labeled vertices and their targets. Apply the same matrix to
+each vertex per move. Offer quarter-turns, reflections and scaling, then
+unlock shears and a one-move challenge with a player-entered matrix.
+
+Try a quarter-turn with `[[0 -1][1 0]] [3 2] *` to get `[-2 3]`. For an
+opening puzzle, map `[3 2]`, `[1 0]` and `[0 2]` to `[-2 3]`, `[0 1]`
+and `[-2 0]` in one move. Check all three labels before awarding a win.
+
+**HP 48 check.** Fit the coordinate pairs and move count on one screen.
+Test a rotation followed by a reflection in both orders.
+
+### Course and navigation variants
+
+- **Wind and putting.** Enter a shot vector. Advance the ball in fixed
+  steps using wind and rolling resistance. Test each segment against walls
+  and the cup. On the HP 48, cap steps per stroke and test a shot that
+  crosses the cup between samples.
+- **Debris clearing.** Rotate the heading with a matrix and add the ship's
+  velocity to each projectile's launch vector. Track hits and waves on a
+  text grid. On the HP 48, limit active shots and test a fast crossing.
+- **First-person maze.** Store walls in a grid, rotate nearby wall endpoints
+  into the player's frame and project them onto the screen. Clip segments
+  before dividing by depth. On the HP 48, draw only nearby walls and check
+  that four quarter-turns restore the view.
+
+### More puzzles and simulations
+
+- **Grid switching.** Toggle a selected binary matrix cell and its orthogonal
+  neighbors. Scramble from an empty board with legal moves so every puzzle
+  has a solution. On the HP 48, test corners and replay the scramble in
+  reverse. A later hint solver could use elimination modulo two.
+- **Orbital rendezvous.** Plan limited burns around a planet. Update velocity
+  with inverse-square gravity along the inward unit vector. Show relative
+  distance and speed. On the HP 48, bound simulation steps per turn and
+  test a close flyby that is too fast for rescue.
+- **Resistor network.** Choose resistors from a short list, build the node
+  conductance matrix and solve for voltages to compute branch currents.
+  On the HP 48, start with two unknowns and test a disconnected node
+  without losing the player's choices.
+- **Cushion shots.** Aim with a velocity vector. Use dot products with
+  cushion normals for reflections and the line of centers for equal-mass
+  ball collisions. On the HP 48, start with two balls and compare a
+  straight hit with a glancing one.
+- **Cube rotations.** Store each sticker's position and outward normal as
+  integer vectors. Apply quarter-turn matrices to one layer at a time and
+  display an unfolded net. On the HP 48, check memory use and verify that
+  four identical turns restore every sticker.
+
+## Shared game controls and graphics
+
+**Proposed follow-up.** Keep the first examples playable with text and
+single-key turns. Explore an optional desktop game view above the keypad,
+with theme colors, keyboard and touch input. Keep game state separate from
+the calculator stack and undo history. Store any high scores separately.
+
+A later RPN graphics and input interface could let authors draw points,
+lines and text and read game actions. Prototype directional controls on
+4/6 and 8/2, primary and secondary actions on 5 and Space, Enter to start
+or confirm and ON to pause or exit. Scope these bindings to the game view.
+Check HP 48 key conventions and exit behavior before assigning shortcuts.
+Document any desktop-only features and retain text controls for terminal
+play where practical.
 
 ## Other calculator games
 
