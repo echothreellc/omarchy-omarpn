@@ -699,6 +699,17 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
             t.expect(expected)
         t.send(b"\x04")
         t.expect(b"\033[?1049l")
+    # Phase 9E shortcut search
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033OPshift+tab\x0c")
+        t.expect(b"Previous tab")
+        t.expect(b"Previous view")
+        t.expect(b"Previous cell")
+        t.send(b"\033")
+        t.expect(b"Type to filter")
+        t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")
@@ -1689,6 +1700,10 @@ else:
         t.expect(b"GRAD  HEX   8 bit")
         t.send(b"\033OP")
         t.expect("Tastenkürzel".encode())
+        t.send(b"shift+tab\x0c")
+        t.expect(b"Vorherige Zelle")
+        t.send(b"\033")
+        t.expect(b"F1")
         t.send(b"\033")
         t.expect(b"Stapel")
         t.send(b"\x04")

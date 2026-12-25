@@ -518,5 +518,11 @@
   "Columns": "Spalten",
   "Rows × columns": "Zeilen × Spalten",
   "Finish editing the cell before pasting rows": "Zellenbearbeitung vor dem Einfügen von Zeilen abschließen",
-  "Next cell": "Nächste Zelle"
+  "Next cell": "Nächste Zelle",
+  "First / last item": "Erster / letzter Eintrag",
+  "Lists and reports": "Listen und Berichte",
+  "Previous tab": "Vorheriger Tab",
+  "Panels": "Bereiche",
+  "Previous view": "Vorherige Ansicht",
+  "Previous cell": "Vorherige Zelle"
 }

@@ -1,6 +1,6 @@
 # Command-line calculator
 
-[← Desktop calculator](desktop.md) · [Manual](README.md) · [CLI settings and sessions →](sessions.md)
+[← Desktop calculator](desktop.md) · [Manual](README.md) · [Full-screen terminal calculator →](tui.md)
 
 [Editing and completion](#editing-and-completion) · [Terminal colors](#terminal-colors) · [Reports and full precision](#reports-and-full-precision) · [Registers and stack operations](#registers-and-stack-operations) · [History and autosave](#history-and-autosave) · [Batch output and exit status](#batch-output-and-exit-status) · [Multiline editing](#multiline-editing)
 

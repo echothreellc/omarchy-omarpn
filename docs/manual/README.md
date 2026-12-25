@@ -12,6 +12,10 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 [Editing and completion](cli.md#editing-and-completion) · [Terminal colors](cli.md#terminal-colors) · [Reports and full precision](cli.md#reports-and-full-precision) · [Registers and stack operations](cli.md#registers-and-stack-operations) · [History and autosave](cli.md#history-and-autosave) · [Batch output and exit status](cli.md#batch-output-and-exit-status) · [Multiline editing](cli.md#multiline-editing)
 
+**[Full-screen terminal calculator](tui.md)**
+
+[First calculation](tui.md#first-calculation) · [Finding an action](tui.md#finding-an-action) · [Editing and completion](tui.md#editing-and-completion) · [Returning to work](tui.md#returning-to-work)
+
 **[CLI settings and sessions](sessions.md)**
 
 [Startup configuration](sessions.md#startup-configuration) · [Configurable prompt](sessions.md#configurable-prompt) · [Automatic startup script](sessions.md#automatic-startup-script) · [Named sessions](sessions.md#named-sessions) · [Calculation results](sessions.md#calculation-results)

@@ -6,7 +6,7 @@
 
 OmaRPN is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Desktop](#desktop-calculator) · [CLI](#command-line-calculator) · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · **[User manual](docs/manual/README.md)** · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
+**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Desktop](#desktop-calculator) · [CLI](#command-line-calculator) · [TUI](#full-screen-terminal-preview) · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · **[User manual](docs/manual/README.md)** · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 ## Desktop calculator
 
@@ -42,7 +42,7 @@ For a single calculation, run `omarpn-cli '3 4 + 5 *'`. To run a [script](docs/m
 
 ## Full-screen terminal preview
 
-Current source builds include `omarpn-tui`. Try it in a terminal at least
+Current source builds include the [full-screen terminal calculator](docs/manual/tui.md), `omarpn-tui`. Try it in a terminal at least
 40 columns wide and 10 rows high.
 
 ```sh

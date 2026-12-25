@@ -73,6 +73,8 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "Enter", QObject::tr("Duplicate X"), QObject::tr("Empty prompt")});
     common.append({Action::None, "Backspace", QObject::tr("Drop X"), QObject::tr("Empty prompt")});
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
+    common.append({Action::None, "Home / End", QObject::tr("First / last item"), QObject::tr("Lists and reports")});
+    common.append({Action::None, "Shift+Tab", QObject::tr("Previous tab"), QObject::tr("Panels")});
     const auto programs = QObject::tr("Programs");
     common.append({Action::None, "Ctrl+T", QObject::tr("Debug"), programs});
     common.append({Action::None, "Ctrl+B", QObject::tr("Breakpoint"), programs});
@@ -89,9 +91,11 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "Esc", QObject::tr("Stop"), debug});
     common.append({Action::None, "B", QObject::tr("Breakpoint"), debug});
     common.append({Action::None, "Tab", QObject::tr("Inspect"), debug});
+    common.append({Action::None, "Shift+Tab", QObject::tr("Previous view"), debug});
     const auto writer = QObject::tr("Matrix Writer");
     common.append({Action::None, "Enter", QObject::tr("Edit"), writer});
     common.append({Action::None, "Tab", QObject::tr("Next cell"), writer});
+    common.append({Action::None, "Shift+Tab", QObject::tr("Previous cell"), writer});
     common.append({Action::None, "r / R", QObject::tr("+ Row") + " / " + QObject::tr("− Row"), writer});
     common.append({Action::None, "c / C", QObject::tr("+ Col") + " / " + QObject::tr("− Col"), writer});
     common.append({Action::None, "z", QObject::tr("Resize"), writer});

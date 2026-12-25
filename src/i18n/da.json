@@ -518,5 +518,11 @@
   "Columns": "Kolonner",
   "Rows × columns": "Rækker × kolonner",
   "Finish editing the cell before pasting rows": "Afslut celleredigering før indsættelse af rækker",
-  "Next cell": "Næste celle"
+  "Next cell": "Næste celle",
+  "First / last item": "Første / sidste element",
+  "Lists and reports": "Lister og rapporter",
+  "Previous tab": "Forrige fane",
+  "Panels": "Paneler",
+  "Previous view": "Forrige visning",
+  "Previous cell": "Forrige celle"
 }

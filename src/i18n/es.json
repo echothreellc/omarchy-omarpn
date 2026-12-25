@@ -518,5 +518,11 @@
   "Columns": "Columnas",
   "Rows × columns": "Filas × columnas",
   "Finish editing the cell before pasting rows": "Termina de editar la celda antes de pegar filas",
-  "Next cell": "Celda siguiente"
+  "Next cell": "Celda siguiente",
+  "First / last item": "Primer / último elemento",
+  "Lists and reports": "Listas e informes",
+  "Previous tab": "Pestaña anterior",
+  "Panels": "Paneles",
+  "Previous view": "Vista anterior",
+  "Previous cell": "Celda anterior"
 }

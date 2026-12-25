@@ -1,6 +1,6 @@
 # CLI settings and sessions
 
-[← Command-line calculator](cli.md) · [Manual](README.md) · [Fractions, units and precision →](numbers.md)
+[← Full-screen terminal calculator](tui.md) · [Manual](README.md) · [Fractions, units and precision →](numbers.md)
 
 [Startup configuration](#startup-configuration) · [Configurable prompt](#configurable-prompt) · [Automatic startup script](#automatic-startup-script) · [Named sessions](#named-sessions) · [Calculation results](#calculation-results)
 
