@@ -1036,6 +1036,175 @@ private slots:
         fail({"<< 1 10 start 32 idn drop next >>"}, "eval", "Program limit exceeded");
     }
 
+    // HP 48G Advanced User's Reference 3-54–56, 3-70, 3-260–261,
+    // 3-270–271, 3-282–284, 3-292 and 3-336. Checked on x48ng (GX).
+    void matrixLines() {
+        auto check = [](QStringList inputs, QString op, QStringList expected) {
+            Backend b;
+            b.configure("significant", 2);
+            for (const auto &value : inputs) {
+                b.press("paste", value);
+                QCOMPARE(b.error(), QString());
+            }
+            const auto args = b.rows(true);
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), expected);
+            Backend restored;
+            QVERIFY(restored.restore(b.saveWithHistory()));
+            QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+            restored.press("undo");
+            QCOMPARE(restored.save(), before);
+            restored.press("redo");
+            restored.press("lastx");
+            QCOMPARE(restored.rows(true).last(), args.last());
+            restored.press("drop");
+            restored.press("lastarg");
+            QCOMPARE(restored.rows(true), expected + args);
+        };
+        const QString a = "[[1 2 3][4 5 6]]";
+        check({a}, "→row", {"[1 2 3]", "[4 5 6]", "2"});
+        check({a}, "->col", {"[1 4]", "[2 5]", "[3 6]", "3"});
+        check({"[1 2 3]", "[4 5 6]", "2"}, "row->", {a});
+        check({"[1 4]", "[2 5]", "[3 6]", "3"}, "col→", {a});
+        check({"1", "1/3", "2"}, "row→", {"[1 1/3]"});
+        check({"[2/1 1/3 1.234567890123456789]"}, "→col", {"2", "1/3", "1.234567890123456789", "3"});
+        check({a, "1.5"}, "row-", {"[[1 2 3]]", "[4 5 6]"});
+        check({a, "2"}, "col-", {"[[1 3][4 6]]", "[2 5]"});
+        check({a, "[7 8 9]", "3"}, "row+", {"[[1 2 3][4 5 6][7 8 9]]"});
+        check({a, "[[7 8][9 0]]", "2"}, "col+", {"[[1 7 8 2 3][4 9 0 5 6]]"});
+        check({"[1 2]", "1/2", "2"}, "row+", {"[1 1/2 2]"});
+        check({"[1 2]", "1"}, "col-", {"[2]", "1"});
+        check({a, "1", "2"}, "rswp", {"[[4 5 6][1 2 3]]"});
+        check({a, "1", "3"}, "cswp", {"[[3 2 1][6 5 4]]"});
+        check({a, "-2", "2"}, "rci", {"[[1 2 3][-8 -10 -12]]"});
+        check({a, "-4", "1", "2"}, "rcij", {"[[1 2 3][0 -3 -6]]"});
+        check({"[1/3 1/2]", "2", "1", "2"}, "rcij", {"[1/3 7/6]"});
+        check({"[1e10000 -1e10000]", "1", "1", "2"}, "rcij", {"[1e10000 0]"});
+        check({a, "{1 2}", "6"}, "sub", {"[[2 3][5 6]]"});
+        check({a, "4", "2"}, "sub", {"[[1 2][4 5]]"});
+        check({"[1 2 3]", "3", "2"}, "sub", {"[2 3]"});
+        check({a, "2", "[[8 9][6 7]]"}, "repl", {"[[1 8 9][4 6 7]]"});
+        check({"[1 2 3]", "2", "[1/3 4]"}, "repl", {"[1 1/3 4]"});
+    }
+
+    // HP 48G Advanced User's Reference 3-129 and 3-246. Position wraps
+    // in row order, retaining scalar or list syntax and the original name.
+    void arrayIncrement() {
+        Backend b;
+        const QString a = "[[1 2 3][4 5 6]]";
+        b.press("paste", "9");
+        b.press("sqrt");
+        b.press("drop");
+        b.press("paste", a);
+        b.press("paste", "{1 3}");
+        b.press("geti");
+        QCOMPARE(b.rows(true), QStringList({a, "{ 2 1 }", "3"}));
+        b.press("puti");
+        QCOMPARE(b.rows(true), QStringList({"[[1 2 3][3 5 6]]", "{ 2 2 }"}));
+        b.press("clear");
+        b.press("paste", a);
+        b.press("sto", "data");
+        b.press("paste", "'data'");
+        b.press("paste", "6");
+        b.press("paste", "1/3");
+        const auto before = b.save();
+        b.press("puti");
+        QCOMPARE(b.rows(true), QStringList({"'data'", "1"}));
+        QCOMPARE(b.variables(true)["data"].toString(), "[[1 2 3][4 5 1/3]]");
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("geti");
+        b.press("lastx");
+        QCOMPARE(b.rows(true), QStringList({"'data'", "2", "1", "9"}));
+        b.press("clear");
+        b.press("paste", "{ 1 2 }");
+        b.press("paste", "{2}");
+        b.press("geti");
+        QCOMPARE(b.rows(true), QStringList({"{ 1 2 }", "{ 1 }", "2"}));
+    }
+
+    void matrixLineErrors() {
+        auto fail = [](QStringList args, QString op, QString expected) {
+            Backend b;
+            for (const auto &value : args) {
+                b.press("paste", value);
+                QCOMPARE(b.error(), QString());
+            }
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), expected);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail({}, "→row", "Need X value");
+        fail({"1"}, "row+", "Not enough arguments");
+        fail({"0"}, "col→", "Invalid count");
+        fail({"2"}, "row→", "Not enough arguments");
+        fail({"[1]", "[2 3]", "2"}, "row→", "Invalid array dimensions");
+        fail({"1", "3_m", "2"}, "col→", "Invalid array dimensions");
+        fail({"1"}, "→row", "Invalid array");
+        fail({"[[1]]", "1"}, "row-", "Invalid array dimensions");
+        fail({"[[1 2]]", "0"}, "col-", "Invalid array index");
+        fail({"[1 2]", "[3 4]", "1"}, "row+", "Invalid array");
+        fail({"[[1 2]]", "[3]", "1"}, "row+", "Invalid array dimensions");
+        fail({"[1 2]", "3", "1"}, "rswp", "Invalid array index");
+        fail({"[1 2]", "3", "0", "2"}, "rcij", "Invalid array index");
+        fail({"[1 2]", "3_m", "1"}, "rci", "Invalid number");
+        fail({"[9e10000]", "2", "1"}, "rci", "Numeric overflow");
+        fail({"1"}, "sub", "Not enough arguments");
+        fail({"1", "1", "1"}, "sub", "Invalid array");
+        fail({"[[1]]", "0", "1"}, "sub", "Invalid array index");
+        fail({"[[1]]", "1", "2"}, "sub", "Invalid array index");
+        fail({"[[1]]", "1", "[1]"}, "repl", "Invalid array");
+        fail({"[[1]]", "1", "[[1 2]]"}, "repl", "Invalid array dimensions");
+        const QString large = "[" + QString("1 ").repeated(1024) + "]";
+        fail({large}, "→col", "Stack full");
+        fail({large, "1", "1"}, "row+", "Invalid array dimensions");
+        fail({large, large, "2"}, "row→", "Invalid array dimensions");
+        fail({"[" + large + "]", large, "2"}, "row+", "Invalid array dimensions");
+        Backend full;
+        for (int i = 0; i < 98; ++i) full.press("paste", "1");
+        full.press("paste", "[1 2]");
+        full.press("paste", "1");
+        const auto before = full.saveWithHistory();
+        full.press("geti");
+        QCOMPARE(full.error(), "Stack full");
+        QCOMPARE(full.saveWithHistory(), before);
+    }
+
+    void matrixArgumentHistory() {
+        Backend b;
+        for (auto value : {"[[1][2]]", "-2", "1", "2"}) b.press("paste", value);
+        b.press("rcij");
+        const auto valid = b.save();
+        // RPNC ends with the argument count followed by the original operands.
+        const auto marker = QByteArray::fromHex("0000000400000002005b0f");
+        const auto offset = valid.lastIndexOf(marker);
+        QVERIFY(offset > 0);
+        auto corrupt = valid;
+        corrupt.replace(offset, 4, QByteArray::fromHex("00000065"));
+        QVERIFY(!b.restore(corrupt));
+        QVERIFY(!b.restore(valid.chopped(1)));
+        QCOMPARE(b.save(), valid);
+        b.press("paste", "3");
+        b.press("square");
+        b.press("lastarg");
+        QCOMPARE(b.rows(), QStringList({"[[1][0]]", "9", "3"}));
+        b.press("clear");
+        for (int i = 0; i < 99; ++i) b.press("paste", "1");
+        b.press("paste", "99");
+        b.press("col→");
+        const auto full = b.saveWithHistory();
+        b.press("lastarg");
+        QCOMPARE(b.error(), "Stack full");
+        QCOMPARE(b.saveWithHistory(), full);
+        b.press("drop");
+        b.press("lastarg");
+        QCOMPARE(b.rows().size(), 100);
+    }
+
     void arrayFailures() {
         Backend b;
         b.press("paste", "[1 2]");

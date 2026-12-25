@@ -387,6 +387,44 @@ product term. Constructors, transpose and componentwise calculations cost
 one extra instruction per output element. Failed operations preserve the
 stack and stored values.
 
+#### Rows, columns and submatrices
+
+Use one-based positions. In the examples, x is on the right.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| Split into rows and push the count | `[[1 2][3 4]] ->row` | `[1 2] [3 4] 2` |
+| Assemble columns | `[1 3] [2 4] 2 col->` | `[[1 2][3 4]]` |
+| Insert before row 2 | `[[1 2][5 6]] [3 4] 2 row+` | `[[1 2][3 4][5 6]]` |
+| Remove column 1 and return it in x | `[[1 2][3 4]] 1 col-` | `[[2][4]] [1 3]` |
+| Swap rows | `[[1 2][3 4]] 1 2 rswp` | `[[3 4][1 2]]` |
+| Multiply row 2 by 5 | `[[1 2][3 4]] 5 2 rci` | `[[1 2][15 20]]` |
+| Add −3 times row 1 to row 2 | `[[1 2][3 4]] -3 1 2 rcij` | `[[1 2][0 -2]]` |
+| Extract a rectangle | `[[1 2 3][4 5 6]] {2 2} {1 3} sub` | `[[2 3][5 6]]` |
+| Replace a block | `[[1 2][3 4]] {1 2} [[8][9]] repl` | `[[1 8][3 9]]` |
+| Read and advance | `[4 5] 2 geti` | `[4 5] 1 5` |
+| Write and advance | `[4 5] 1 9 puti` | `[9 5] 2` |
+
+`->row` and `->col` split in order. Reverse the arrow to assemble with
+`row->` or `col->`. Both pairs also convert between vectors and scalars.
+All outputs must fit on the 100-level stack.
+
+`row+` and `col+` accept a matching vector or matrix block. Use the size
+plus one to append. `row-` and `col-` cannot remove the last row or column.
+Use `cswp` to swap columns. On vectors these commands operate on elements.
+Line numbers and assembly counts round to the nearest integer.
+`lastarg` recalls every operand, including all four inputs to `rcij`.
+
+`sub` includes both opposite corners in either order. `repl` starts at the
+upper left of the replacement area. The patch must fit and have the same
+rank as the target. Both commands operate on arrays only. Use numeric
+positions for vectors. Matrices also accept `{row column}` coordinates.
+
+`geti` leaves the object, next index and retrieved item. `puti` leaves the
+updated object and next index. Both accept lists, arrays and quoted names,
+preserve the index format and wrap to the first element. Matrices advance
+across each row. HP flag −64 for column traversal is unavailable.
+
 ### Complex numbers
 
 Enter `(real,imaginary)` as one RPN token with no spaces. Use decimal points
@@ -1140,6 +1178,8 @@ HP column shows the characters after decoding the ASCII transfer escapes.
 | `r→c` and `c→r` | `r->c` and `c->r` | `R→C` and `C→R` |
 | `→str` and `str→` | `->str` and `str->` | `→STR` and `STR→` |
 | `→list` and `list→` | `->list` and `list->` | `→LIST` and `LIST→` |
+| `→row` and `row→` | `->row` and `row->` | `→ROW` and `ROW→` |
+| `→col` and `col→` | `->col` and `col->` | `→COL` and `COL→` |
 | `≠`, `≤`, `≥` | `!=`, `<=`, `>=` | `≠`, `≤`, `≥` |
 | `dup` | `enter` | `DUP` |
 | `rand` | `random` | `RAND` |
@@ -1154,7 +1194,7 @@ as `« → n « n sq » »`.
 #### Transfer limits
 
 The translator supports the examples' arithmetic, stack, lists, strings,
-control flow, name operations and display commands. Use spaces between
+real decimal vectors and matrices on one line, array commands, control flow, name operations and display commands. Use spaces between
 tokens and ASCII letters and digits in names, starting with a letter.
 It preserves name case and string contents. Use quoted targets for `sto`,
 `rcl` and `purg`. Avoid names that match HP commands. For example, `POS`

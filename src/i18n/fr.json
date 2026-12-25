@@ -295,6 +295,8 @@
   "Keep row order, drop excess elements or pad with zeros.": "Conserve l’ordre par ligne, supprime les éléments en trop ou complète avec des zéros.",
   "Random integers from −9 to 9. Zero is twice as likely as each other integer.": "Entiers aléatoires de −9 à 9. Le zéro est deux fois plus probable que chaque autre entier.",
   "Replace one element. A quoted name updates the variable and returns nothing.": "Remplace un élément. Un nom entre guillemets met à jour la variable sans renvoyer de valeur.",
+  "Both corners are included. Vectors use start and end positions.": "Les deux coins sont inclus. Pour les vecteurs, indiquez les positions de début et de fin.",
+  "Advance in row order and wrap to the first position. No HP flag is set.": "Avance ligne par ligne et revient au début après le dernier élément. Aucun indicateur HP n’est activé.",
   "Invalid array": "Tableau non valide",
   "Invalid list": "Liste non valide",
   "Invalid list index": "Indice de liste non valide",

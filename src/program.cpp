@@ -6,17 +6,21 @@
 const QStringList Backend::controlWords{"if", "iferr", "case", "then", "else", "end", "for", "start", "next", "step", "while", "repeat", "do", "until"};
 const QStringList Backend::comparisons{"same", "==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::listCommands{
-    "get", "put", "size", "pos", "→list", "->list", "list→", "list->"
+    "get", "put", "geti", "puti", "size", "pos", "→list", "->list", "list→", "list->"
+};
+const QStringList Backend::lineCommands{
+    "row+", "row-", "col+", "col-", "rswp", "cswp", "rci", "rcij",
+    "→row", "->row", "row→", "row->", "→col", "->col", "col→", "col->"
 };
 const QStringList Backend::operations = QString(
-    "+ - * / ^ % mod root sqrt sq square r->c r→c c->r c→r re im conj inv neg sign abs dot cross trn idn con rdm ranm arg polar rect fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi rand random "
+    "+ - * / ^ % mod root sqrt sq square r->c r→c c->r c→r re im conj inv neg sign abs dot cross trn idn con rdm ranm sub repl arg polar rect fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi rand random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "dup enter swap over drop pick roll lastx lastarg result clear undo redo "
     "stoA stoB stoC stoD stoE stoF A B C D E F "
     "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
-).split(' ') + comparisons + listCommands;
+).split(' ') + comparisons + listCommands + lineCommands;
 
 const QStringList Backend::reports{"stack", "regs", "status", "vars"};
 const QStringList Backend::variableActions{"sto", "rcl", "purg"};

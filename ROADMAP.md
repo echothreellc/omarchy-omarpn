@@ -37,7 +37,7 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 - [x] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
 - [x] Add vector arithmetic, magnitude, dot and cross products.
 - [x] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
-- [ ] Support row, column and submatrix operations.
+- [x] Support row, column and submatrix operations.
 - [ ] Add determinants, inverses and linear system solvers.
 - [ ] Build a desktop Matrix Writer shared with Statistics.
 - [ ] Add advanced linear algebra, decompositions and eigenvalue operations.
@@ -46,7 +46,7 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 ## Statistics
 
 Follow the [advanced statistics proposal](docs/proposals/ADVANCED_STATISTICS.md).
-Start multivariable statistics once array storage and row and column access are ready.
+Array storage and row and column access are ready for multivariable statistics.
 
 - [ ] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables. Compute statistics by column.
 - [ ] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.

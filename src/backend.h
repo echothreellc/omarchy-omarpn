@@ -125,6 +125,10 @@ private:
         static Value array(bool matrix) { return Value(matrix ? Kind::Matrix : Kind::Vector, {}); }
         int rowCount() const { return items.size() / columns; }
         int positiveIndex() const;
+        int positionOf(const Value &position) const;
+        void appendElement(QList<Value> &out, int index) const;
+        void appendLines(QList<Value> &parts, bool byColumn) const;
+        static Value assemble(const QList<Value> &parts, bool byColumn);
         bool prepareCell();
         int arrayCells() const {
             if (isArray()) return items.size();
@@ -273,7 +277,11 @@ private:
     ProgramWait waitHandler;
     struct State {
         QList<Value> stack;
-        Value lastX, lastY;
+        QList<Value> lastArgs;
+        void takeArgs(int count) {
+            lastArgs = stack.mid(stack.size() - count);
+            stack.resize(stack.size() - count);
+        }
         QString input;
         QList<Value> registers = QList<Value>(6, Value::real("0"));
         QMap<QString, Value> variables;
@@ -331,7 +339,9 @@ private:
     QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);
     using Scopes = QList<QMap<QString, Value>>;
-    static const QStringList listCommands;
+    static const QStringList listCommands, lineCommands;
+    QString lineCommand(const QString &key, int &remaining);
+    QString blockCommand(bool replace, int &remaining);
     static bool fitsList(const Value &v, int depth, int &budget);
     static bool parseCell(const QString &token, Value &cell);
     static bool parseArray(const QString &text, Value &value);

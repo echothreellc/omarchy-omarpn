@@ -41,6 +41,25 @@ inline CommandHelp commandHelp(const QString &topic) {
         {">", {"y x > → 0 | 1", "3 4 > → 0"}},
         {"+", {"y x + → y + x", "7 3 + → 10     [1 2] [3 4] + → [4 6]     \"X\" 2 + → \"X2\"",
                QObject::tr("Lists concatenate in y, x order. Otherwise a string joins the displayed operands.")}},
+        {"→row", {"A →row → rows… n     ->row", "[[1 2][3 4]] →row → [1 2] [3 4] 2"}},
+        {"→col", {"A →col → columns… n     ->col", "[[1 2][3 4]] →col → [1 3] [2 4] 2"}},
+        {"row→", {"rows… n row→ → A     row->", "[1 2] [3 4] 2 row→ → [[1 2][3 4]]"}},
+        {"col→", {"columns… n col→ → A     col->", "[1 2] [3 4] 2 col→ → [[1 3][2 4]]"}},
+        {"row+", {"A rows i row+ → B", "[[1 2]] [3 4] 2 row+ → [[1 2][3 4]]"}},
+        {"col+", {"A columns j col+ → B", "[[1][2]] [3 4] 2 col+ → [[1 3][2 4]]"}},
+        {"row-", {"A i row- → B row", "[[1 2][3 4]] 1 row- → [[3 4]] [1 2]"}},
+        {"col-", {"A j col- → B column", "[[1 2][3 4]] 1 col- → [[2][4]] [1 3]"}},
+        {"rswp", {"A i j rswp → B", "[[1 2][3 4]] 1 2 rswp → [[3 4][1 2]]"}},
+        {"cswp", {"A i j cswp → B", "[[1 2][3 4]] 1 2 cswp → [[2 1][4 3]]"}},
+        {"rci", {"A k i rci → B     Rᵢ ← k × Rᵢ", "[[1 2][3 4]] 3 2 rci → [[1 2][9 12]]"}},
+        {"rcij", {"A k i j rcij → B     Rⱼ ← Rⱼ + k × Rᵢ", "[[1 2][3 4]] -3 1 2 rcij → [[1 2][0 -2]]"}},
+        {"sub", {"array start end sub → block", "[[1 2 3][4 5 6]] {1 2} {2 3} sub → [[2 3][5 6]]",
+                 QObject::tr("Both corners are included. Vectors use start and end positions.")}},
+        {"repl", {"array start block repl → array", "[[1 2][3 4]] {1 2} [[7][8]] repl → [[1 7][3 8]]"}},
+        {"geti", {"object index geti → object next item", "[[1 2][3 4]] {1 2} geti → [[1 2][3 4]] { 2 1 } 2",
+                  QObject::tr("Advance in row order and wrap to the first position. No HP flag is set.")}},
+        {"puti", {"object index item puti → object next", "[1 2] 2 9 puti → [1 9] 1",
+                  QObject::tr("Advance in row order and wrap to the first position. No HP flag is set.")}},
         {"trn", {"[[A]] trn → Aᵀ     'name' trn", "[[1 2 3][4 5 6]] trn → [[1 4][2 5][3 6]]"}},
         {"idn", {"n idn → I     [[A]] idn → I     'name' idn", "2 idn → [[1 0][0 1]]",
                  QObject::tr("Use a square matrix or a size rounded to the nearest integer (1–32).")}},
@@ -155,7 +174,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"drop", {"y x drop → y", "2 7 drop → 2", QObject::tr("Discard the entry or remove x.")}},
         {"pick", {"… n pick → … xₙ", "10 20 30 3 pick → 10 20 30 10", QObject::tr("Copy level n to the top. Level 1 is x.")}},
         {"roll", {"… xₙ … x₁ n roll → … x₁ xₙ", "10 20 30 3 roll → 20 30 10", QObject::tr("Enter a depth to move that level to the top.")}},
-        {"lastarg", {"lastarg → x | y x", "10 4 / lastarg → 2.5 10 4", QObject::tr("Recall the operands of the last calculation in their original order.")}},
+        {"lastarg", {"lastarg → x | y x | … y x", "10 4 / lastarg → 2.5 10 4", QObject::tr("Recall the operands of the last calculation in their original order.")}},
         {"lastx", {"lastx → x", "10 4 / lastx → 2.5 4", QObject::tr("Recall x from before the last calculation.")}},
         {"clear", {"… clear → ∅", "2 7 clear → ∅", QObject::tr("Clear stack")}},
         {"undo", {"undo", "5 square undo → 5", QObject::tr("Undo / redo")}},
@@ -216,6 +235,8 @@ inline CommandHelp commandHelp(const QString &topic) {
     };
     if (topic == "r->c") return topics.value("r→c");
     if (topic == "c->r") return topics.value("c→r");
+    if (topic == "->row" || topic == "->col" || topic == "row->" || topic == "col->")
+        return topics.value(QString(topic).replace("->", "→"));
     if (topic == "->list") return topics.value("→list");
     if (topic == "list->") return topics.value("list→");
     if (topic == "->str") return topics.value("→str");

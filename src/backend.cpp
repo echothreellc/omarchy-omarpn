@@ -227,14 +227,17 @@ QByteArray Backend::save() const {
 // RPN8 and RPN9 are session wrappers. RPNA adds the second operand to RPN7.
 // RPNB prefixes a polar snapshot. Rectangular sessions retain their encoding.
 static constexpr quint32 polarHeader = 0x52504e42;
+// RPNC stores 3–100 operands in original stack order.
+static constexpr quint32 manyArgsHeader = 0x52504e43;
 static constexpr quint32 argumentsHeader = 0x52504e41;
 
 QByteArray Backend::encodeState(const State &state) {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    const quint32 header = !state.lastY.isMissing() ? argumentsHeader
-        : !state.lastX.isMissing() ? 0x52504e37
+    const quint32 header = state.lastArgs.size() > 2 ? manyArgsHeader
+        : state.lastArgs.size() == 2 ? argumentsHeader
+        : !state.lastArgs.isEmpty() ? 0x52504e37
         : !state.observations.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
     if (state.polar) out << polarHeader;
@@ -242,8 +245,11 @@ QByteArray Backend::encodeState(const State &state) {
         << quint8(state.wordSize) << quint8(state.base);
     if (header >= 0x52504e35) out << state.variables;
     if (header >= 0x52504e36) out << state.observations;
-    if (header >= 0x52504e37) out << state.lastX;
-    if (header == argumentsHeader) out << state.lastY;
+    if (header == manyArgsHeader) out << state.lastArgs;
+    else if (header >= 0x52504e37) {
+        out << state.lastArgs.last();
+        if (header == argumentsHeader) out << state.lastArgs.first();
+    }
     return data;
 }
 
@@ -319,7 +325,8 @@ QList<Backend::ResultRow> Backend::results(bool full) const {
 
 // Snapshots share arrays in memory but encode every occurrence on disk.
 bool Backend::State::fitsArrays() const {
-    int remaining = snapshotCellLimit - lastX.arrayCells() - lastY.arrayCells();
+    int remaining = snapshotCellLimit;
+    for (const auto &value : lastArgs) remaining -= value.arrayCells();
     for (const auto &value : stack) remaining -= value.arrayCells();
     for (const auto &value : registers) remaining -= value.arrayCells();
     for (const auto &value : variables) {
@@ -339,7 +346,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
         in >> header;
         if (header < 0x52504e34) return false;
     }
-    if ((header >= 0x52504e31 && header <= 0x52504e37) || header == argumentsHeader) {
+    if ((header >= 0x52504e31 && header <= 0x52504e37) || header == argumentsHeader || header == manyArgsHeader) {
         if (header >= 0x52504e33) {
             quint8 bits = 0;
             in >> s.stack >> s.input >> s.registers >> s.angle >> bits;
@@ -359,8 +366,17 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
             s.base = base;
             if (header >= 0x52504e35) in >> s.variables;
             if (header >= 0x52504e36) in >> s.observations;
-            if (header >= 0x52504e37) in >> s.lastX;
-            if (header == argumentsHeader) in >> s.lastY;
+            if (header == manyArgsHeader) {
+                quint32 count = 0;
+                in >> count;
+                if (count < 3 || count > 100) return false;
+                s.lastArgs.resize(count);
+                for (auto &arg : s.lastArgs) in >> arg;
+            } else if (header >= 0x52504e37) {
+                s.lastArgs.resize(header == argumentsHeader ? 2 : 1);
+                in >> s.lastArgs.last();
+                if (header == argumentsHeader) in >> s.lastArgs.first();
+            }
         }
     } else if (header <= 100) {
         // The first release stored QList<double> and no format marker.
@@ -394,8 +410,8 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     for (auto *list : {&s.stack, &s.registers})
         for (auto &value : *list)
             if (!validate(value)) return false;
-    if (header >= 0x52504e37 && !validate(s.lastX)) return false;
-    if (header == argumentsHeader && !validate(s.lastY)) return false;
+    for (auto &arg : s.lastArgs)
+        if (!validate(arg)) return false;
     for (auto &value : s.observations)
         if (!value.isUnitlessReal() || !validate(value)) return false;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
@@ -511,7 +527,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
             state = before;
             lcd = displayBefore;
         } else if (state.input != before.input || state.stack != before.stack ||
-                   !(state.lastX == before.lastX) || !(state.lastY == before.lastY) ||
+                   state.lastArgs != before.lastArgs ||
                    state.variables != before.variables || state.registers != before.registers ||
                    state.observations != before.observations || state.angle != before.angle || state.polar != before.polar ||
                    state.base != before.base || state.wordSize != before.wordSize) {
@@ -918,8 +934,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         if (!fitsList(list, listDepth, budget)) return tr("Invalid list");
         s.resize(s.size() - n);
         s.append(list);
-        state.lastX = count;
-        state.lastY = {};
+        state.lastArgs = {count};
         return {};
     }
     if (key == "list→" || key == "list->") {
@@ -928,8 +943,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         if (s.size() + list.items.size() >= 100) return tr("Stack full");
         s.append(list.items);
         s.append(Value::real(QString::number(list.items.size())));
-        state.lastX = list;
-        state.lastY = {};
+        state.lastArgs = {list};
         return {};
     }
     if (key == "size") {
@@ -944,11 +958,13 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
             const auto n = x.isList() ? x.items.size() : x.isString() ? stringContents(x.text).toUcs4().size() : 1;
             s.append(Value::real(QString::number(n)));
         }
-        state.lastX = x;
-        state.lastY = {};
+        state.lastArgs = {x};
         return {};
     }
-    if (s.size() < (key == "put" ? 3 : 2)) return tr("Not enough arguments");
+    const bool put = key == "put" || key == "puti";
+    const bool increment = key == "geti" || key == "puti";
+    if (increment && !put && s.size() == 100) return tr("Stack full");
+    if (s.size() < (put ? 3 : 2)) return tr("Not enough arguments");
     if (key == "pos") {
         const auto x = s.takeLast();
         const auto y = s.takeLast();
@@ -960,29 +976,17 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
             if (index >= 0) index = text.left(index).toUcs4().size();
         } else return tr("Invalid list");
         s.append(Value::real(QString::number(index + 1)));
-        state.lastX = x;
-        state.lastY = y;
+        state.lastArgs = {y, x};
         return {};
     }
 
-    const bool put = key == "put";
     auto replacement = put ? s.takeLast() : Value{};
     const auto position = s.takeLast();
     auto target = s.takeLast();
     Value *object;
     const auto error = resolveTarget(target, scopes, object);
     if (!error.isEmpty()) return error;
-    int index = position.positiveIndex();
-    if (object->isMatrix() && position.isList()) {
-        if (position.items.size() != 2) return tr("Invalid array index");
-        const int row = position.items[0].positiveIndex();
-        const int column = position.items[1].positiveIndex();
-        if (!row || row > object->rowCount() || !column || column > object->columns)
-            return tr("Invalid array index");
-        index = (row - 1) * object->columns + column;
-    } else if (position.isList() && position.items.size() == 1) {
-        index = position.items.first().positiveIndex();
-    }
+    const int index = object->positionOf(position);
     if (!object->isList() && !object->isArray()) return tr("Invalid list");
     if (!index || index > object->items.size())
         return object->isArray() ? tr("Invalid array index") : tr("Invalid list index");
@@ -992,15 +996,38 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         updated.items[index - 1] = replacement;
         int budget = listLimit;
         if (updated.isList() && !fitsList(updated, listDepth, budget)) return tr("Invalid list");
-        if (object == &target) s.append(updated);
-        else *object = updated;
-    } else {
-        auto item = object->items.at(index - 1);
-        // Array literals retain /1 for copying. Scalar exact integers omit it.
-        if (object->isArray() && item.fraction.endsWith("/1")) item.fraction.chop(2);
-        s.append(item);
+        *object = updated;
     }
+    if (increment) {
+        const int next = index % object->items.size();
+        s.append(target);
+        if (position.isList()) {
+            auto coord = Value::list();
+            if (object->isMatrix()) coord.items.append(Value::real(QString::number(next / object->columns + 1)));
+            coord.items.append(Value::real(QString::number(object->isMatrix() ? next % object->columns + 1 : next + 1)));
+            s.append(coord);
+        } else s.append(Value::real(QString::number(next + 1)));
+    } else if (put && object == &target) s.append(target);
+    if (!put) object->appendElement(s, index - 1);
     return {};
+}
+
+// One-based row-major positions. Zero signals an invalid coordinate.
+int Backend::Value::positionOf(const Value &position) const {
+    if (!position.isList()) return position.positiveIndex();
+    if (!isMatrix()) return position.items.size() == 1 ? position.items.first().positiveIndex() : 0;
+    if (position.items.size() != 2) return 0;
+    const int row = position.items[0].positiveIndex();
+    const int column = position.items[1].positiveIndex();
+    if (!row || row > rowCount() || !column || column > columns) return 0;
+    return (row - 1) * columns + column;
+}
+
+void Backend::Value::appendElement(QList<Value> &out, int index) const {
+    auto item = items.at(index);
+    // Array literals retain /1 for copying. Scalar exact integers omit it.
+    if (isArray() && item.fraction.endsWith("/1")) item.fraction.chop(2);
+    out.append(item);
 }
 
 int Backend::Value::positiveIndex() const {
@@ -1099,10 +1126,179 @@ QString Backend::constructArray(const QString &key, Scopes *scopes, int &remaini
     }
     if (named) *source = result;
     else {
-        state.lastX = x;
-        state.lastY = binary ? target : Value{};
+        state.lastArgs = binary ? QList<Value>{target, x} : QList<Value>{x};
         s.append(result);
     }
+    return {};
+}
+
+// Split and assemble in stack order. Vectors expose individual scalar values.
+void Backend::Value::appendLines(QList<Value> &parts, bool byColumn) const {
+    if (isVector()) {
+        for (int i = 0; i < columns; ++i) appendElement(parts, i);
+        return;
+    }
+    const int count = byColumn ? columns : rowCount();
+    const int width = byColumn ? rowCount() : columns;
+    for (int i = 0; i < count; ++i) {
+        auto line = array(false);
+        line.columns = width;
+        for (int j = 0; j < width; ++j)
+            line.items.append(items.at(byColumn ? j * columns + i : i * columns + j));
+        parts.append(line);
+    }
+}
+
+Backend::Value Backend::Value::assemble(const QList<Value> &parts, bool byColumn) {
+    const auto &first = parts.first();
+    auto result = array(first.isVector());
+    if (first.isVector()) {
+        if (parts.size() > arrayLimit / first.columns) return {};
+        result.columns = byColumn ? parts.size() : first.columns;
+        result.items.resize(parts.size() * first.columns);
+        for (int i = 0; i < parts.size(); ++i) {
+            const auto &line = parts[i];
+            if (!line.isVector() || line.columns != first.columns) return {};
+            for (int j = 0; j < line.columns; ++j)
+                result.items[byColumn ? j * result.columns + i : i * result.columns + j] = line.items[j];
+        }
+    } else {
+        if (parts.size() > arrayLimit) return {};
+        result.columns = parts.size();
+        result.items = parts;
+        for (auto &cell : result.items)
+            if (!cell.prepareCell()) return {};
+    }
+    return result;
+}
+
+QString Backend::lineCommand(const QString &key, int &remaining) {
+    auto &s = state.stack;
+    if (s.isEmpty()) return tr("Need X value");
+    const bool column = key.contains("col") || key == "cswp";
+    const auto rounded = [](const Value &value, int limit) {
+        return value.isUnitlessReal() ? Decimal::roundedSize(value.text, limit) : 0;
+    };
+    if (key.endsWith("→")) {
+        const int count = rounded(s.constLast(), 99);
+        if (!count) return tr("Invalid count");
+        if (s.size() <= count) return tr("Not enough arguments");
+        state.takeArgs(count + 1);
+        const auto result = Value::assemble(state.lastArgs.first(count), column);
+        if (result.isMissing()) return tr("Invalid array dimensions");
+        if ((remaining -= result.items.size()) < 0) return tr("Program limit exceeded");
+        s.append(result);
+        return {};
+    }
+    const bool split = key.startsWith("→");
+    const bool remove = key.endsWith('-');
+    const bool insert = key.endsWith('+');
+    const int arity = split ? 1 : remove ? 2 : key == "rcij" ? 4 : 3;
+    if (s.size() < arity) return tr("Not enough arguments");
+    state.takeArgs(arity);
+    const auto &args = std::as_const(state.lastArgs);
+    const auto &array = args.first();
+    if (!array.isArray()) return tr("Invalid array");
+    if ((remaining -= array.items.size()) < 0) return tr("Program limit exceeded");
+    const int count = array.isVector() || column ? array.columns : array.rowCount();
+    if (split && s.size() + count + 1 > 100) return tr("Stack full");
+    if (split) {
+        array.appendLines(s, column);
+        s.append(Value::real(QString::number(count)));
+        return {};
+    }
+    const int index = rounded(args.last(), count + int(insert)) - 1;
+    if (index < 0) return tr("Invalid array index");
+    if (key == "rci" || key == "rcij") {
+        // RCIJ adds factor * source to destination before rounding once.
+        const bool add = key == "rcij";
+        const int source = rounded(args[2], count) - 1;
+        if (source < 0) return tr("Invalid array index");
+        if (!args[1].isUnitlessReal()) return tr("Invalid number");
+        const auto factor = args[1].magnitude();
+        const int width = array.isMatrix() ? array.columns : 1;
+        auto result = array;
+        for (int j = 0; j < width; ++j) {
+            const auto &a = array.items[source * width + j];
+            const auto &b = array.items[index * width + j];
+            const auto value = add ? Decimal::dotProduct({a.operand(), b.operand()}, {factor, "1"})
+                                   : Decimal::dotProduct({a.operand()}, {factor});
+            if (value.error != Decimal::Error::None) return mathMessage(value.error);
+            auto cell = Value::real(value.decimal);
+            cell.fraction = value.label;
+            cell.prepareCell();
+            result.items[index * width + j] = cell;
+        }
+        s.append(result);
+        return {};
+    }
+    QList<Value> parts;
+    array.appendLines(parts, column);
+    Value removed;
+    if (remove) {
+        if (parts.size() == 1) return tr("Invalid array dimensions");
+        removed = parts.takeAt(index);
+    } else if (insert) {
+        const auto &source = args[1];
+        if (array.items.size() + source.items.size() > arrayLimit) return tr("Invalid array dimensions");
+        if (array.isMatrix() && source.isVector()) parts.insert(index, source);
+        else if (array.isVector() && source.isUnitlessReal()) parts.insert(index, source);
+        else if (array.isMatrix() && source.isMatrix()) {
+            QList<Value> added;
+            source.appendLines(added, column);
+            parts = parts.first(index) + added + parts.sliced(index);
+        } else return tr("Invalid array");
+    } else {
+        const int other = rounded(args[1], parts.size()) - 1;
+        if (other < 0) return tr("Invalid array index");
+        parts.swapItemsAt(index, other);
+    }
+    const auto result = Value::assemble(parts, column);
+    if (result.isMissing() || result.isMatrix() != array.isMatrix()) return tr("Invalid array dimensions");
+    s.append(result);
+    if (remove) s.append(removed);
+    return {};
+}
+
+QString Backend::blockCommand(bool replace, int &remaining) {
+    if (state.stack.size() < 3) return tr("Not enough arguments");
+    state.takeArgs(3);
+    const auto &args = std::as_const(state.lastArgs);
+    const auto &array = args[0];
+    const auto &x = args[2];
+    if (!array.isArray()) return tr("Invalid array");
+    int start = array.positionOf(args[1]) - 1;
+    if (start < 0 || start >= array.items.size() || (array.isVector() && args[1].isList()))
+        return tr("Invalid array index");
+    const int top = start / array.columns, left = start % array.columns;
+    int rows, columns;
+    if (replace) {
+        if (!x.isArray() || x.isMatrix() != array.isMatrix()) return tr("Invalid array");
+        rows = x.rowCount();
+        columns = x.columns;
+        if (top + rows > array.rowCount() || left + columns > array.columns)
+            return tr("Invalid array dimensions");
+    } else {
+        const int end = array.positionOf(x) - 1;
+        if (end < 0 || end >= array.items.size() || (array.isVector() && x.isList()))
+            return tr("Invalid array index");
+        // SUB accepts either diagonal and either order of the two corners.
+        const int bottom = end / array.columns, right = end % array.columns;
+        start = qMin(top, bottom) * array.columns + qMin(left, right);
+        rows = std::abs(bottom - top) + 1;
+        columns = std::abs(right - left) + 1;
+    }
+    if ((remaining -= rows * columns) < 0) return tr("Program limit exceeded");
+    auto result = replace ? array : Value::array(array.isMatrix());
+    if (!replace) result.columns = columns;
+    for (int i = 0; i < rows; ++i) {
+        for (int j = 0; j < columns; ++j) {
+            const int offset = start + i * array.columns + j;
+            if (replace) result.items[offset] = x.items[i * columns + j];
+            else result.items.append(array.items[offset]);
+        }
+    }
+    state.stack.append(result);
     return {};
 }
 
@@ -1137,20 +1333,18 @@ QString Backend::matrixProduct(int depth, int &remaining) {
             result.items.append(cell);
         }
     }
-    state.lastX = s.takeLast();
-    state.lastY = s.takeLast();
+    state.takeArgs(2);
     s.append(result);
     return {};
 }
 
 QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     auto &stack = state.stack;
-    state.lastX = stack.takeLast();
-    state.lastY = binary ? stack.takeLast() : Value{};
+    state.takeArgs(binary ? 2 : 1);
     // Put the array on the left for scaling without changing LASTARG.
-    const bool reverse = key == "*" && state.lastX.isArray();
-    const auto &left = !binary || reverse ? state.lastX : state.lastY;
-    const auto &right = reverse ? state.lastY : state.lastX;
+    const bool reverse = key == "*" && state.lastArgs.constLast().isArray();
+    const auto &left = !binary || reverse ? state.lastArgs.constLast() : state.lastArgs.constFirst();
+    const auto &right = reverse ? state.lastArgs.constFirst() : state.lastArgs.constLast();
     const bool scale = key == "*" || key == "/";
     const bool vectorsOnly = key == "dot" || key == "cross";
     if (!left.isArray() || (vectorsOnly && !left.isVector())) return tr("Invalid number");
@@ -1323,6 +1517,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (key == "key") return waitCommand(true, remaining);
     if (key == "wait") return waitCommand(false, remaining);
     if (listCommands.contains(key)) return listCommand(key, scopes);
+    if (lineCommands.contains(key)) return lineCommand(key.replace("->", "→"), remaining);
+    if (key == "sub" || key == "repl") return blockCommand(key == "repl", remaining);
     if (key == "trn" || key == "idn" || key == "con" || key == "rdm" || key == "ranm")
         return constructArray(key, scopes, remaining);
     if (key == "input") return promptCommand(true, remaining);
@@ -1358,8 +1554,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             const auto error = runProgram(program, depth, remaining);
             if (!error.isEmpty()) return error;
         }
-        state.lastX = original;
-        state.lastY = {};
+        state.lastArgs = {original};
         return {};
     }
     if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList() || s.last().isArray())) return {};
@@ -1455,11 +1650,11 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (key == "lastx" || key == "lastarg") {
-        if (state.lastX.isMissing()) return tr("No previous X value");
-        const bool both = key == "lastarg" && !state.lastY.isMissing();
-        if (s.size() + (both ? 2 : 1) > 100) return full;
-        if (both) s.append(state.lastY);
-        s.append(state.lastX);
+        if (state.lastArgs.isEmpty()) return tr("No previous X value");
+        const bool all = key == "lastarg";
+        if (s.size() + (all ? state.lastArgs.size() : 1) > 100) return full;
+        if (all) s.append(state.lastArgs);
+        else s.append(state.lastArgs.last());
         return {};
     }
     if (key == "rcws") {
@@ -1525,10 +1720,9 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (s.isEmpty()) return tr("Need X value");
     // Capture the original operand before conversions. press() rolls back failed operations.
     if (key == "+" && (s.last().isList() || s.at(s.size() - 2).isList())) {
-        state.lastX = s.takeLast();
-        state.lastY = s.takeLast();
+        state.takeArgs(2);
         auto list = Value::list();
-        for (const auto *v : {&state.lastY, &state.lastX}) {
+        for (const auto *v : {&state.lastArgs.constFirst(), &state.lastArgs.constLast()}) {
             if (v->isList()) list.items.append(v->items);
             else list.items.append(*v);
         }
@@ -1543,10 +1737,9 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             if (v.isString()) return v.text.sliced(1, v.text.size() - 2);
             return escapeString(numbers({v}, {}, false).first());
         };
-        state.lastX = s.takeLast();
-        state.lastY = concatenate ? s.takeLast() : Value{};
-        auto text = contents(state.lastX);
-        if (concatenate) text.prepend(contents(state.lastY));
+        state.takeArgs(concatenate ? 2 : 1);
+        auto text = contents(state.lastArgs.constLast());
+        if (concatenate) text.prepend(contents(state.lastArgs.constFirst()));
         const auto literal = '"' + text + '"';
         if (!validString(literal)) return tr("Invalid string");
         s.append(Value::string(literal));
@@ -1561,8 +1754,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (key == "abs" || key == "arg" || (key == "sign" && s.last().isComplex())) {
         const auto x = s.takeLast();
         if (!x.isComplex() && !x.isUnitlessReal()) return tr("Invalid number");
-        state.lastX = x;
-        state.lastY = {};
+        state.lastArgs = {x};
         if (key == "sign") {
             const auto z = Decimal::direction(x.text, x.imaginary);
             if (z.error != Decimal::Error::None) return mathMessage(z.error);
@@ -1585,8 +1777,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
          s.last().isComplex() || (binary && s.at(s.size() - 2).isComplex()))) {
         const auto x = s.takeLast();
         const auto y = binary ? s.takeLast() : Value::real(key == "inv" ? "1" : "0");
-        state.lastX = x;
-        state.lastY = binary ? y : Value{};
+        state.lastArgs = binary ? QList<Value>{y, x} : QList<Value>{x};
         if (combine) {
             if (!x.isUnitlessReal() || !y.isUnitlessReal()) return tr("Invalid number");
             s.append(Value::complex(y.text, x.text));
@@ -1614,8 +1805,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (key != "swap") {
         if (key != "same" && (!s.last().isScalar() || (binary && !s.at(s.size() - 2).isScalar())))
             return tr("Invalid number");
-        state.lastX = s.last();
-        state.lastY = binary ? s.at(s.size() - 2) : Value{};
+        state.lastArgs = s.mid(s.size() - (binary ? 2 : 1));
     }
     if (key == "toq" || key == "toqpi" || key == "eval") {
         auto &x = s.last();

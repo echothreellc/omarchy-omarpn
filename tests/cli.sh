@@ -7,6 +7,22 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G Advanced User's Reference 3-54–56, 3-129, 3-246, 3-260,
+# 3-270–271, 3-282–284 and 3-336. Verify arrow aliases and stack order.
+for op in row+ row- col+ col- rswp cswp rci rcij sub repl geti puti '->row' 'row->' '->col' 'col->' →row row→ →col col→; do
+    "$cli" help "$op" >/dev/null
+    for name in "$op" "'$op'"; do
+        if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
+    done
+done
+[[ $("$cli" '[[1 2 3][4 5 6]] ->col col→ →row row->') == '[[1 2 3][4 5 6]]' ]]
+[[ $("$cli" '[[1 2 3][4 5 6]] 2 col- stack') == $'Y 2  [[1 3][4 6]]\nX 1  [2 5]' ]]
+[[ $("$cli" '[[1 2][3 4]] -3 1 2 rcij') == '[[1 2][0 -2]]' ]]
+[[ $("$cli" '[[1 2][3 4]] {2 2} geti stack') == $'  3  [[1 2][3 4]]\nY 2  { 1 1 }\nX 1  4' ]]
+[[ $("$cli" "<< -> a << 'a' 1 7 puti 8 puti drop drop a >> >> fill sto [0 0] fill") == '[7 8]' ]]
+[[ $("$cli" '[[1 2 3][4 5 6]] {2 3} {1 2} sub') == '[[2 3][5 6]]' ]]
+[[ $("$cli" '[[1 2][3 4]] {1 2} [[7][8]] repl') == '[[1 7][3 8]]' ]]
+[[ $("$cli" '[[1 2]] 1 row- ' 2>&1 || true) == *'Invalid array dimensions'* ]]
 # HP 48G User's Guide 14-2–3, 14-7, 14-10–11. Named forms from the
 # Advanced User's Reference 3-59, 3-128, 3-143, 3-245, 3-266 and 3-353.
 [[ $("$cli" '[[1 2][3 4]] [[5 6][7 8]] *') == '[[19 22][43 50]]' ]]
@@ -278,6 +294,14 @@ done
 # HP 48 Handbook pp. 46–47. Round-trip T(3) without executing the source.
 transfer="$XDG_STATE_HOME/program.asc"
 native="$XDG_STATE_HOME/portable.rpn"
+echo '<< [[1 2][3 4]] ->row row-> ->col col-> -3 1 2 rcij >>' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == *'\141ROW ROW\141 \141COL COL\141 -3 1 2 RCIJ'* ]]
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[[1 2][0 -2]]' ]]
+for literal in '[1/3]' '[[1][2 3]]'; do
+    echo "<< $literal >>" > "$native"
+    if "$cli" --export-hp48 "$native" 2>/dev/null; then exit 1; fi
+done
 echo '<< (3,4) conj c->r r->c dup re swap im - >>' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $("$cli" --import-hp48 "$transfer") == '« (3,4) conj c→r r→c dup re swap im - »' ]]
@@ -891,6 +915,9 @@ EOF
     session=$(printf '2 id\ttr\tsize\n[1 2 3] {2 2} rd\t\n{2 3} ranm\tsize\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  { 2 2 }'*'X 1  [[1 2][3 0]]'*'X 1  { 2 3 }'* ]]
+    session=$(printf '[[1 2][3 4]] -3 1 2 rcij\t\n1 2 rsw\t\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'X 1  [[1 2][0 -2]]'*'X 1  [[0 -2][1 2]]'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

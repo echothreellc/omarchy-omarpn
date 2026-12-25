@@ -295,6 +295,8 @@
   "Keep row order, drop excess elements or pad with zeros.": "Keep row order, drop excess elements or pad with zeros.",
   "Random integers from −9 to 9. Zero is twice as likely as each other integer.": "Random integers from −9 to 9. Zero is twice as likely as each other integer.",
   "Replace one element. A quoted name updates the variable and returns nothing.": "Replace one element. A quoted name updates the variable and returns nothing.",
+  "Both corners are included. Vectors use start and end positions.": "Both corners are included. Vectors use start and end positions.",
+  "Advance in row order and wrap to the first position. No HP flag is set.": "Advance in row order and wrap to the first position. No HP flag is set.",
   "Invalid array": "Invalid array",
   "Invalid list": "Invalid list",
   "Invalid list index": "Invalid list index",

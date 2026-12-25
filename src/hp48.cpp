@@ -61,12 +61,15 @@ bool isCommand(const QString &word) {
         "dup drop over swap roll pick clear lastarg rand sq inv neg sign abs arg rect re im conj r→c c→r mod ln log exp "
         "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh and or xor not "
         "sto rcl eval same get put size pos →list list→ →str str→ disp cllcd freeze "
+        "dot cross trn idn con rdm ranm row+ row- col+ col- rswp cswp rci rcij "
+        "→row row→ →col col→ geti puti sub repl "
         "input msgbox key wait").split(' ');
     return commands.contains(word);
 }
 
 const QMap<QString, QString> aliases{
     {"<<", "«"}, {">>", "»"}, {"->", "→"}, {"->str", "→str"}, {"str->", "str→"},
+    {"->row", "→row"}, {"row->", "row→"}, {"->col", "→col"}, {"col->", "col→"},
     {"->list", "→list"}, {"list->", "list→"}, {"!=", "≠"}, {"<=", "≤"}, {">=", "≥"},
     {"r->c", "r→c"}, {"c->r", "c→r"}, {"square", "sq"}, {"enter", "dup"}, {"random", "rand"}
 };
@@ -84,6 +87,13 @@ QString translate(QString word, bool importing, bool inList = false) {
     if (word.startsWith('"')) {
         if (!word.endsWith('"') || word.contains('\\') || word.contains(QChar::ReplacementCharacter)) return {};
         return word;
+    }
+    if (word.startsWith('[')) {
+        // Only decimal arrays are portable. Validate nested literals too.
+        Backend array;
+        array.press("paste", word);
+        if (word.contains('/') || !array.error().isEmpty()) return {};
+        return importing ? word.toLower() : word.toUpper();
     }
     if (word.startsWith('(') && Decimal::parseComplex(word).error == Decimal::Error::None)
         return importing ? word.toLower() : word.toUpper();

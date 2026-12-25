@@ -1,8 +1,9 @@
 # Vectors and matrices
 
-**Phases 1–3 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
-[vector calculations](../../README.md#vector-calculations) and
-[matrix calculations](../../README.md#matrix-calculations-and-indexing). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
+**Phases 1–4 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+[vector calculations](../../README.md#vector-calculations),
+[matrix calculations](../../README.md#matrix-calculations-and-indexing) and
+[row and column operations](../../README.md#rows-columns-and-submatrices). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -127,14 +128,14 @@ range from −9 to 9 with twice the probability for zero.
 
 ### 4. Rows, columns and submatrices
 
-Group operations under ROW, COL and MAKE. Cover extraction, insertion, deletion,
-swaps, row scaling and addition, conversion between rows or columns and
-matrices, and submatrix extraction and replacement. Start with the internal
-row and column access needed by [advanced statistics](ADVANCED_STATISTICS.md).
-Once these are ready, work on real ΣDAT can begin. Check GETI, PUTI, SUB, REPL,
-→ROW, ROW→, →COL and COL→ individually for stack order and index updates.
-Keep conversion commands distinct from row and column insertion. Test
-rectangular arrays and insufficient stack space for multiple outputs.
+The shared engine and CLI support ROW+, ROW−, COL+, COL−, RSWP, CSWP,
+RCI and RCIJ. →ROW and →COL split arrays and return a count. ROW→ and
+COL→ consume the count and assemble arrays. SUB and REPL operate on arrays.
+GETI and PUTI advance in row-major order with wraparound. HP flag −64
+is outside this phase. ROW and COL remain available as variable names.
+
+The shared row and column access is ready for real ΣDAT. Tests cover
+rectangular arrays, stack limits and recall of all operands after restore.
 
 ### 5. Determinants, inverses and systems
 

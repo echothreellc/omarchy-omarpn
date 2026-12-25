@@ -295,6 +295,8 @@
   "Keep row order, drop excess elements or pad with zeros.": "Bevar rækkefølgen rækkevis, fjern overskydende elementer eller udfyld med nuller.",
   "Random integers from −9 to 9. Zero is twice as likely as each other integer.": "Tilfældige heltal fra −9 til 9. Nul er dobbelt så sandsynligt som hvert andet heltal.",
   "Replace one element. A quoted name updates the variable and returns nothing.": "Erstat et element. Et navn i anførselstegn opdaterer variablen og returnerer intet.",
+  "Both corners are included. Vectors use start and end positions.": "Begge hjørner medtages. Brug start- og slutpositioner for vektorer.",
+  "Advance in row order and wrap to the first position. No HP flag is set.": "Gå frem rækkevis og vend tilbage til første position efter den sidste. Intet HP-flag sættes.",
   "Invalid array": "Ugyldigt array",
   "Invalid list": "Ugyldig liste",
   "Invalid list index": "Ugyldigt listeindeks",
