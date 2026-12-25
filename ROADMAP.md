@@ -36,8 +36,24 @@ definitions. Start with stack operations and add mathematical functions later.
 - [x] **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
 - [x] **3. [Conditionals](README.md#conditionals).** Support `IF … THEN … ELSE … END` with an optional `ELSE` branch.
 - [x] **4. [Loops](README.md#loops).** Add `FOR … NEXT` and `WHILE … REPEAT … END` with safeguards against runaway execution.
-- [ ] **5. Algebraic functions.** Support equation-based definitions such as `'cube(x)=x^3' DEFINE`.
+- [ ] **5. Algebraic functions.** Support equation-based definitions such as `'cube(x)=x^3' DEFINE` and evaluate algebraic expressions with `EVAL`.
 - [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
+
+### HP User RPL compatibility
+
+Prioritize program execution, native syntax and the remaining loop forms before
+Phase 5. Keep each invocation undoable as a single step, share execution limits
+across nested calls and roll back the call on unhandled errors.
+
+- [ ] **Program execution.** Let `EVAL` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
+- [ ] **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
+- [ ] **`FOR … STEP`.** Take a custom increment from the stack and support descending loops.
+- [ ] **`START … NEXT`.** Repeat over a range without creating a named counter.
+- [ ] **`START … STEP`.** Support a custom increment without a named counter.
+- [ ] **`DO … UNTIL … END`.** Run the body at least once and stop when the test returns a nonzero value.
+- [ ] **`IFERR … THEN … ELSE … END`.** Handle errors within a program, with an optional success branch.
+- [ ] **`CASE … END`.** Run the first matching branch and support a default action when no test succeeds.
+- [ ] **`SAME`.** Compare object types and contents for identity. Keep `==` for value equality.
 
 ## Optional MCP server
 
