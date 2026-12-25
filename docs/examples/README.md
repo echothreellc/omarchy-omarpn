@@ -3,6 +3,9 @@
 From the repository root, run `bin/build` once. Choose a game in a terminal.
 
 ```sh
+build/omarpn-cli --file docs/examples/lunar.rpn
+build/omarpn-cli --file docs/examples/echohunt.rpn
+build/omarpn-cli --file docs/examples/signallock.rpn
 build/omarpn-cli --file docs/examples/tictactoe.rpn
 build/omarpn-cli --file docs/examples/blackjack.rpn
 ```
@@ -11,11 +14,70 @@ Each file leaves saved sessions untouched. Game controls take a single
 keypress. Press **Enter** to confirm a typed bet. **Ctrl+G** cancels the
 running program during a key wait.
 
-To replay without reloading the file, open `build/omarpn-cli --fresh --no-config`
-and enter `:run docs/examples/tictactoe.rpn` or `:run docs/examples/blackjack.rpn`.
-When the game ends, enter `tictactoe` or `blackjack` for a new game. The
-files define helper programs with the prefixes `tt` and `bj`. Use an empty
-stack to leave room for Blackjack's deck.
+For replay, start `build/omarpn-cli --fresh --no-config` and load a game
+with `:run docs/examples/lunar.rpn`, substituting the filename you want.
+After a game ends, type its filename without `.rpn` to play again.
+Use an empty stack to leave room for Blackjack's deck.
+
+## [Lunar Descent](lunar.rpn)
+
+Land at **3 m/s or slower**. You start 300 m up, descending at 18 m/s
+with 68 fuel units. Press **0** to coast or **1–9** to burn for two
+seconds. **Q** aborts. Watch the speed label switch from Down to Up
+if you brake too hard.
+
+Each setting spends that many fuel units per full turn and supplies
+0.6 m/s² of upward acceleration per unit against 1.62 m/s² of gravity.
+Settings 1 and 2 slow the increase in downward speed. Start at 3 or
+higher to brake. A burn is capped at the remaining fuel. If fuel runs
+out, the game calculates the rest of the free fall automatically.
+
+The simulation checks the first surface crossing inside each turn.
+A partial final turn consumes only the fuel burned before contact.
+The display rounds the telemetry, while the unrounded impact speed
+determines the result.
+
+## [Echo Hunt](echohunt.rpn)
+
+Catch the glasswing before your lamp fades. A glasswing and a chasm
+occupy two different random rooms. You start in safe room 1. Rooms 1–6
+form one ring, rooms 7–12 form another. Each room connects to its two
+neighbors and the matching room on the other ring, six numbers away.
+
+```text
+ECHO HUNT    Room 1
+Light 14   Bolts 3
+Go  1:6  2:2  3:7
+Aim 4:6  5:2  6:7
+Growl! Pit in 7
+Find the glasswing
+0 Scan      Q Quit
+```
+
+- **1–3** move through a tunnel. **4–6** fire a capture bolt through
+  the corresponding tunnel. In the example, **1** moves to room 6
+  and **4** fires into room 6.
+- A growl means the glasswing is one tunnel away. A pit warning names
+  the nearby chasm room. Entering either occupied room ends the hunt.
+- **0** spends two light units to identify the glasswing's ring. In the
+  example, a scan pointing to rooms 1–6 narrows the target to 2 or 6.
+- Each move or missed shot costs one light. Hit the glasswing to win.
+  Running out of light or bolts ends the hunt. **Q** quits.
+
+## [Signal Lock](signallock.rpn)
+
+Recover a four-digit code in **eight turns**. Each digit is **1–6** and
+may repeat. Press four digits to submit a guess automatically. Use
+**Backspace** before the fourth digit to edit, or **Q** to reveal the
+code and quit.
+
+The last four guesses stay on the panel. **Hit** counts correct digits
+in their exact positions. **Near** counts correct digits in other positions.
+Each occurrence counts once. For a code of `1122`, guessing `1211` gives
+one Hit and two Near matches.
+
+Press **0** before typing a guess to reveal the sum of the hidden digits.
+The hint costs one turn, stays visible and can be used once, before turn 8.
 
 ## [Tic-tac-toe](tictactoe.rpn)
 
@@ -76,4 +138,4 @@ balance unchanged.
   a remaining card with `roll` and removes it. Suits don't affect scoring.
   Splitting, doubling down and insurance are unavailable.
 
-Both examples use [OmaRPN's programmable display and keyboard commands](../../README.md#single-keys-and-timing).
+These examples use [OmaRPN's programmable display and keyboard commands](../../README.md#single-keys-and-timing).

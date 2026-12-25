@@ -1,0 +1,91 @@
+#!/usr/bin/env -S omarpn-cli --file
+# Signal Lock. Recover a four-digit transmission in eight turns.
+# Zero spends a turn to reveal the sum of the hidden digits once.
+
+<< random 6 * enter 1 mod - 1 + >> slRandom sto
+<< slRandom 10 * slRandom + 10 * slRandom + 10 * slRandom + >> slSecret sto
+
+# Split a positive integer into its prefix and last digit.
+<< enter 10 mod -> number digit << number digit - 10 / digit >> >> slPop sto
+<< slPop -> d << slPop -> c << slPop c d >> >> >> slSplit sto
+<< slSplit + + + >> slSum sto
+
+# Count exact positions. For each digit, count the smaller of the two
+# frequencies. Subtract exact positions to obtain misplaced matches.
+<< -> secret guess <<
+    secret slSplit guess slSplit 0
+    -> a b c d w x y z total <<
+        1 6 for n
+            a n == b n == + c n == + d n == +
+            w n == x n == + y n == + z n == +
+            -> hidden typed <<
+                if hidden typed < then hidden else typed end total + total sto
+            >>
+        next
+        a w == b x == + c y == + d z == +
+        total over -
+    >>
+>> >> slScore sto
+
+<< 0 wait -> code <<
+    case
+        code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
+        code 72.1 == then 4 end  code 73.1 == then 5 end  code 74.1 == then 6 end
+        code 92.1 == then 0 end
+        code 55.1 == then -2 end
+        code 35.4 == code 35.5 == or then -1 end
+        -3
+    end
+>> >> slKey sto
+
+<< -> turn hint row1 row2 row3 row4 message <<
+    cllcd
+    "SIGNAL LOCK  " hint + 1 disp
+    row1 2 disp row2 3 disp row3 4 disp row4 5 disp
+    message 6 disp
+    "Turn " turn + "/8  1-6  Q quit" + 7 disp
+>> >> slPanel sto
+
+<< 1 0 0 0 "" "Find four digits 1-6" "Repeats allowed" "Backspace to edit" "" "0 Sum costs one turn" ""
+-> secret turn guess digit exact hint row1 row2 row3 row4 message outcome <<
+    do
+        if guess 0 == then
+            turn hint row1 row2 row3 row4 message slPanel
+        else
+            cllcd "Digits: " guess + 1 disp
+        end
+        slKey digit sto
+        case
+            digit -1 == then "Link closed" outcome sto end
+            digit -2 == then guess slPop drop guess sto end
+            digit 0 == guess 0 == and then
+                if hint "" same turn 8 < and then
+                    "Sum " secret slSum + hint sto
+                    turn 1 + turn sto
+                    "Sum received" message sto
+                else "Sum unavailable" message sto end
+                0 guess sto
+            end
+            digit 0 <= then "Use 1-6 or Q" message sto end
+            guess 10 * digit + guess sto
+            if guess 1000 >= then
+                secret guess slScore -> right misplaced <<
+                    right exact sto
+                    row2 row1 sto row3 row2 sto row4 row3 sto
+                    "" guess + "  Hit " + right + "  Near " + misplaced + row4 sto
+                >>
+                if exact 4 == then "Signal decoded!" outcome sto end
+                if turn 8 == exact 4 != and then "Out of turns" outcome sto end
+                if outcome "" same then turn 1 + turn sto end
+                0 guess sto
+                "Hit=exact Near=moved" message sto
+            end
+        end
+    until outcome "" same not end
+    turn hint row1 row2 row3 row4 outcome slPanel
+    "Code " secret + "   Turn " + turn + "/8" + 7 disp 7 freeze
+>> >> slPlay sto
+
+<< slSecret slPlay >> signallock sto
+
+signallock

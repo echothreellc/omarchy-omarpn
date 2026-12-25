@@ -380,6 +380,38 @@ EOF
     # A real shuffle can end immediately on either natural.
     session=$(play_example "$examples/blackjack.rpn" $'10\nsq')
     [[ $session == *'BLACKJACK'*'Dealer   '*'You      '*'Cashed out'*'Hands: 1'* ]]
+    # Coast to impact, brake to a soft landing, or exhaust the fuel climbing.
+    session=$(play_example "$examples/lunar.rpn" 000000)
+    [[ $session == *'Down    36 m/s'*'Time    11.11 s'*'Crash landing'* ]]
+    session=$(play_example "$examples/lunar.rpn" 0055555555)
+    [[ $session == *'Down    2.4 m/s'*'Fuel    28'*'Soft landing!'* ]]
+    session=$(play_example "$examples/lunar.rpn" 99999999)
+    [[ $session == *'Up      '*'Fuel    0'*'Crash landing'* ]]
+    # Starting 1 m above ground at 3 m/s with acceleration -3.78 m/s²,
+    # first contact is at 10/21 seconds even though h(2) is positive.
+    sed '$d' "$examples/lunar.rpn" > "$XDG_STATE_HOME/contact.rpn"
+    echo '1 3 20 9 ldStep stack' >> "$XDG_STATE_HOME/contact.rpn"
+    [[ $("$cli" -f "$XDG_STATE_HOME/contact.rpn") == *$'3  1.2\nY 2  17.85714286\nX 1  0.4761904762' ]]
+    # Fix the cave hazards to test warnings, shots, movement and resource limits.
+    [[ $(play_example "$examples/echohunt.rpn" q) == *'Hunt abandoned'* ]]
+    sed '$d' "$examples/echohunt.rpn" > "$XDG_STATE_HOME/cave.rpn"
+    echo '2 7 ehPlay' >> "$XDG_STATE_HOME/cave.rpn"
+    session=$(play_example "$XDG_STATE_HOME/cave.rpn" 05)
+    [[ $session == *'Growl! Pit in 7'*'Signal: rooms 1-6'*'Glasswing caught!'* ]]
+    [[ $(play_example "$XDG_STATE_HOME/cave.rpn" 2) == *'Glasswing got you!'* ]]
+    [[ $(play_example "$XDG_STATE_HOME/cave.rpn" 3) == *'Lost in the chasm'* ]]
+    [[ $(play_example "$XDG_STATE_HOME/cave.rpn" 444) == *'Out of bolts'* ]]
+    [[ $(play_example "$XDG_STATE_HOME/cave.rpn" 0000000) == *'Light extinguished'* ]]
+    session=$(play_example "$XDG_STATE_HOME/cave.rpn" 13q)
+    [[ $session == *'Room 6'*'Room 12'*'Hunt abandoned'* ]]
+    # Repeated digits are credited at most once each. The sum hint costs one turn.
+    [[ $(play_example "$examples/signallock.rpn" q) == *'Link closed'*'Code '* ]]
+    sed '$d' "$examples/signallock.rpn" > "$XDG_STATE_HOME/lock.rpn"
+    echo '1122 slPlay' >> "$XDG_STATE_HOME/lock.rpn"
+    session=$(play_example "$XDG_STATE_HOME/lock.rpn" 0012111122)
+    [[ $session == *'Sum 6'*'Sum unavailable'*'1211  Hit 1  Near 2'*'Signal decoded!'*'Turn 3/8'* ]]
+    session=$(play_example "$XDG_STATE_HOME/lock.rpn" 11111111111111111111111111111111)
+    [[ $session == *'1111  Hit 2  Near 0'*'Out of turns'*'Code 1122   Turn 8/8'* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x
