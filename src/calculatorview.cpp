@@ -13,8 +13,12 @@ bool CalculatorView::press(const QString &key) {
     const auto action = snapshot.value("commands").toMap().value(key, key).toString();
     const auto payload = action == "paste" ? QGuiApplication::clipboard()->text() : QString();
     const auto result = engine.press(key, payload);
-    if (!result.copyText.isEmpty()) QGuiApplication::clipboard()->setText(result.copyText);
+    if (!result.copyText.isEmpty()) copyText(result.copyText);
     return result.stackAction;
+}
+
+void CalculatorView::copyText(const QString &text) {
+    QGuiApplication::clipboard()->setText(text);
 }
 
 QString CalculatorView::enterComplex(const QString &real, const QString &imaginary) {

@@ -49,7 +49,11 @@ ApplicationWindow {
     readonly property bool angleMenu: screenData.angleMenu
     readonly property bool complexMenu: screenData.complexMenu
     readonly property string complexMode: screenData.complexMode
-    readonly property bool showComplexMode: complexMode === "POLAR" || Object.keys(screenData.complexRows).length > 0
+    readonly property int nearestComplex: {
+        const indices = Object.keys(screenData.complexRows)
+        return indices.length ? screenData.depth - Math.max(...indices) : 0
+    }
+    readonly property bool showComplexMode: complexMode === "POLAR" || nearestComplex > 0
     readonly property bool choosingMode: baseMenu || angleMenu || complexMenu
     readonly property string angleUnit: screenData.angleUnit
     readonly property bool second: screenData.second
@@ -598,6 +602,10 @@ ApplicationWindow {
                     id: level
                     required property int index
                     readonly property bool entering: win.screenData.editing && index === 0
+                    TapHandler {
+                        enabled: !!stackValue.variants
+                        onTapped: inspector.inspect(win.screenData.depth - stackValue.rowIndex)
+                    }
                     width: stack.width
                     height: stack.height / stack.levels
                     radius: win.scaled(3)
@@ -669,12 +677,13 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page === "complex" ? 420 : editingPair ? 410 : page ? 490 : 420), win.height - win.scaled(16))
         modal: true
         focus: true
         padding: win.scaled(12)
         font.pixelSize: win.scaled(14)
         property string page: ""
+        readonly property bool inspecting: page === "inspect"
         readonly property bool editingPair: page === "pair"
         onClosed: {
             editor.current.focus = false
@@ -710,14 +719,16 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.editingPair ? qsTr("Complex") + " · " + win.complexMode : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
+                    text: settings.inspecting ? qsTr("Level %1").arg(inspector.depth) + " · " + win.complexMode
+                        : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
+                        : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
                     font.bold: true
                     Layout.fillWidth: true
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.editingPair ? qsTr("Cancel") : settings.page ? qsTr("All settings") : qsTr("Close")
-                    onClicked: settings.page && !settings.editingPair ? settings.page = "" : settings.close()
+                    text: settings.editingPair ? qsTr("Cancel") : settings.page && !settings.inspecting ? qsTr("All settings") : qsTr("Close")
+                    onClicked: settings.page && !settings.editingPair && !settings.inspecting ? settings.page = "" : settings.close()
                 }
             }
             Repeater {
@@ -848,6 +859,104 @@ ApplicationWindow {
                 }
             }
             ColumnLayout {
+                id: inspector
+                visible: settings.inspecting
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                property var values: ({})
+                property int depth: 0
+                property string copied: ""
+                function inspect(number: int) {
+                    const data = calculator.inspectComplex(number)
+                    if (!data.pair) return
+                    values = data
+                    depth = number
+                    copied = ""
+                    settings.page = "inspect"
+                    settings.open()
+                    const flickable = inspectionScroll.contentItem as Flickable
+                    flickable.contentY = 0
+                }
+                function copy(key: string) {
+                    calculator.copyText(values[key])
+                    copied = key
+                }
+                Shortcut {
+                    sequence: "Ctrl+C"
+                    enabled: settings.visible && settings.inspecting
+                    onActivated: inspector.copy("pair")
+                }
+                ScrollView {
+                    id: inspectionScroll
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentWidth: availableWidth
+                    clip: true
+                    ColumnLayout {
+                        width: inspectionScroll.availableWidth - win.scaled(8)
+                        spacing: win.scaled(6)
+                        Repeater {
+                            model: [
+                                ["real", qsTr("Real part")],
+                                ["imaginary", qsTr("Imaginary part")],
+                                ["magnitude", qsTr("Magnitude")],
+                                ["argument", qsTr("Angle") + " · " + win.angleUnit]
+                            ]
+                            delegate: ColumnLayout {
+                                id: part
+                                required property var modelData
+                                readonly property string key: modelData[0]
+                                readonly property string value: inspector.values[key] ?? ""
+                                Layout.fillWidth: true
+                                spacing: win.scaled(1)
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Label {
+                                        text: part.modelData[1]
+                                        color: win.accent
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        fontSizeMode: Text.HorizontalFit
+                                    }
+                                    MenuKey {
+                                        objectName: "copy-" + part.key
+                                        visible: part.value.length > 0
+                                        Layout.fillWidth: false
+                                        Layout.preferredWidth: win.scaled(82)
+                                        Layout.preferredHeight: win.scaled(32)
+                                        operation: true
+                                        text: (inspector.copied === part.key ? "✓ " : "") + qsTr("Copy")
+                                        Accessible.name: qsTr("Copy") + " " + part.modelData[1]
+                                        onClicked: inspector.copy(part.key)
+                                    }
+                                }
+                                Label {
+                                    objectName: "inspect-" + part.key
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.preferredWidth: 1
+                                    font.family: stack.typeface
+                                    font.pixelSize: win.scaled(13)
+                                    wrapMode: Text.WrapAnywhere
+                                    textFormat: Text.PlainText
+                                    text: !part.value ? (inspector.values[part.key + "Error"] ?? "")
+                                          : win.screenData.decimalComma ? part.value.replace(".", ",") : part.value
+                                }
+                            }
+                        }
+                    }
+                }
+                MenuKey {
+                    objectName: "copy-pair"
+                    text: (inspector.copied === "pair" ? "✓ " : "") + qsTr("Copy pair") + "  (Ctrl+C)"
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(40)
+                    operation: true
+                    onClicked: inspector.copy("pair")
+                }
+            }
+            ColumnLayout {
                 id: editor
                 enabled: visible
                 visible: settings.editingPair
@@ -963,6 +1072,21 @@ ApplicationWindow {
                     text: qsTr("Enter complex number") + "  (E)"
                     labelSize: 14
                     onClicked: editor.begin()
+                }
+                Shortcut {
+                    sequence: "V"
+                    enabled: settings.visible && settings.page === "complex" && win.nearestComplex > 0
+                    onActivated: inspector.inspect(win.nearestComplex)
+                }
+                MenuKey {
+                    objectName: "complex-inspect"
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(36)
+                    text: qsTr("Inspect complex number") + "  (V)"
+                    labelSize: 14
+                    enabled: win.nearestComplex > 0
+                    opacity: enabled ? 1 : 0.5
+                    onClicked: inspector.inspect(win.nearestComplex)
                 }
                 GridLayout {
                     Layout.fillWidth: true

@@ -1480,6 +1480,20 @@ decimal comma, the stack shows pairs like `(1,25;-2,75)`. Copy still uses
 full-precision rectangular coordinates like `(1.25,-2.75)`. Errors and
 gesture or shift hints temporarily occupy the top stack row.
 
+Tap a complex stack row to inspect that level, or press **F7** then **V**
+to inspect the complex number nearest the top. The heading identifies
+the stack level and display mode. The inspector shows both stored
+components at full precision, the magnitude, and the angle in the current
+angle unit. Scroll to see longer values. At the origin the angle is
+undefined. If a calculation exceeds the numeric range, you can still
+copy the original components.
+
+Use **Copy** beside a value, or **Copy pair** (**Ctrl+C**) for the complete
+rectangular pair. For example, inspecting `(3,4)` in POLAR mode shows a
+magnitude of `5` and copies the pair as `(3,4)`. Clipboard numbers use
+decimal points. **Esc** or **Close** returns to the stack. Inspection and
+copying preserve unfinished input and undo history.
+
 The existing **±** key negates both components. Try **F7 I** followed
 by the lavender shift and **√x** to square i and get `(-1,0)`.
 See [Complex numbers](#complex-numbers) for arithmetic and precision.
@@ -1748,6 +1762,7 @@ stay temporary even if the first window closes. CLI sessions are separate.
 | F7 | Open the Complex menu |
 | R / P with the coordinate selector open | Choose RECT / POLAR |
 | F7 then E | Enter real and imaginary parts |
+| F7 then V | Inspect the nearest complex stack value |
 | F7 then I | Push the imaginary unit `(0,1)` |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |

@@ -89,6 +89,7 @@ Popup {
             ["F6",qsTr("Units")],
             ["F7",qsTr("Complex")],
             ["F7  E",qsTr("Enter complex number")],
+            ["F7  V",qsTr("Inspect complex number")],
             ["F7  I",qsTr("Imaginary unit")],
             ["RECT / POLAR", "R / P"],
             ["0–9 . , E N",qsTr("Number, exponent, sign")],

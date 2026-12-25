@@ -4296,6 +4296,38 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
+    void inspectComplexLevels() {
+        Backend b;
+        QVERIFY(b.inspectComplex(1).isEmpty());
+        b.press("paste", "(-1,0)");
+        QVERIFY(b.inspectComplex(0).isEmpty());
+        QCOMPARE(b.inspectComplex(1)["argument"].toString(), QString("180"));
+        b.press("rad");
+        QCOMPARE(b.inspectComplex(1)["argument"].toString(),
+                 QString("3.141592653589793238462643383279502884197169399375105820974944592"));
+        b.press("grad");
+        b.press("paste", "(0,-2)");
+        b.press("paste", "7");
+        b.press("polar");
+        b.press("3");
+        const auto before = b.saveWithHistory();
+        QVERIFY(b.inspectComplex(1).isEmpty());
+        QCOMPARE(b.inspectComplex(2)["argument"].toString(), QString("-100"));
+        QCOMPARE(b.inspectComplex(2)["magnitude"].toString(), QString("2"));
+        QCOMPARE(b.inspectComplex(3)["pair"].toString(), QString("(-1,0)"));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("clear");
+        b.press("paste", "(0,0)");
+        QCOMPARE(b.inspectComplex(1)["magnitude"].toString(), QString("0"));
+        QCOMPARE(b.inspectComplex(1)["argumentError"].toString(), QString("Undefined result"));
+        b.press("paste", "(9e10000,9e10000)");
+        const auto large = b.inspectComplex(1);
+        QCOMPARE(large["magnitudeError"].toString(), QString("Numeric overflow"));
+        QCOMPARE(large["argument"].toString(), QString("50"));
+        QCOMPARE(large["pair"].toString(), QString("(9e10000,9e10000)"));
+        QVERIFY(b.error().isEmpty());
+    }
+
     void desktopComplexRows() {
         Backend b;
         CalculatorView view(b);
@@ -4836,6 +4868,34 @@ private slots:
             option("complex-" + command);
             QTRY_VERIFY(!menu->property("visible").toBool());
         };
+        const QString exact = "1.23456789012345678901234567890123456789";
+        const QString literal = "(" + exact + ",-2.75)";
+        backend.press("clear");
+        backend.configure("separator", 1);
+        backend.press("paste", literal);
+        backend.press("paste", "9");
+        backend.press("6");
+        const auto beforeInspect = backend.saveWithHistory();
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_V);
+        QTRY_COMPARE(menu->property("page").toString(), QString("inspect"));
+        auto inspected = [&](const QString &key) {
+            auto *label = item(content, "inspect-" + key);
+            return label ? label->property("text").toString() : QString();
+        };
+        QTRY_COMPARE(inspected("real"), QString(exact).replace('.', ','));
+        QCOMPARE(inspected("imaginary"), QString("-2,75"));
+        option("copy-real");
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact);
+        option("copy-imaginary");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("-2.75"));
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), literal);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.saveWithHistory(), beforeInspect);
+        backend.configure("separator", 0);
         backend.press("clear");
         backend.press("7");
         const auto pending = backend.saveWithHistory();
@@ -5236,6 +5296,22 @@ private slots:
             QCOMPARE(backend.rows(true).last(), QString("(3,-4)"));
             QVERIFY(displayedX().startsWith("5 ∠ "));
             QCOMPARE(coordinates->property("text").toString(), QString("POLAR"));
+            const auto polarState = backend.saveWithHistory();
+            auto *secondLevel = item(stack, "stack-value-1");
+            QVERIFY(secondLevel);
+            point = secondLevel->mapToScene(secondLevel->boundingRect().center()).toPoint();
+            QTest::touchEvent(window, screen).press(0, point, window);
+            QTest::touchEvent(window, screen).release(0, point, window);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QCOMPARE(menu->property("page").toString(), QString("inspect"));
+            QCOMPARE(inspected("real"), QString("0"));
+            QCOMPARE(inspected("imaginary"), QString("1"));
+            QCOMPARE(inspected("argument"), QString("90"));
+            option("copy-pair");
+            QCOMPARE(QGuiApplication::clipboard()->text(), QString("(0,1)"));
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(backend.saveWithHistory(), polarState);
             backend.press("undo"); // Editor submission
             backend.press("undo"); // POLAR
             backend.press("undo"); // Imaginary unit

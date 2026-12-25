@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1–5C complete. Desktop inspection remains open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–5D complete.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -170,12 +170,12 @@ Both accept decimal points or commas and scientific notation. Use Tab
 or the touch keypad to move between fields. Enter pushes the pair in
 one undo step. Cancel preserves unfinished entry and the display mode.
 
-#### Remaining desktop work
+#### 5D. Full-precision inspector (complete)
 
-Keep both components visible where possible. In narrow windows provide
-a full-value view with separately labeled real and imaginary components.
-Test light and dark themes, keyboard and touch, and all supported window
-sizes. Add translated labels and examples to CLI help and the README.
+Tap a complex stack row or use **F7 → V** for the nearest complex level.
+The inspector shows the stored coordinates, magnitude, and argument in
+the current angle unit. Copy a single value or the rectangular pair
+without modifying entry, stack, or history.
 
 ## Acceptance checks
 

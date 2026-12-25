@@ -512,6 +512,19 @@ static QString mathMessage(Decimal::Error error) {
     }
 }
 
+QVariantMap Backend::inspectComplex(int level) const {
+    if (level < 1 || level > state.stack.size()) return {};
+    const auto &value = state.stack.at(state.stack.size() - level);
+    if (!value.isComplex()) return {};
+
+    const auto radius = Decimal::magnitude(value.text, value.imaginary);
+    const auto angle = Decimal::argument(value.text, value.imaginary, turnSize());
+    return {{"real", value.text}, {"imaginary", value.imaginary},
+            {"pair", numbers({value}, {}, true).first()},
+            {"magnitude", radius.value}, {"magnitudeError", mathMessage(radius.error)},
+            {"argument", angle.value}, {"argumentError", mathMessage(angle.error)}};
+}
+
 static QString stringContents(const QString &literal) {
     static const QRegularExpression escape(R"(\\([\x22\\]))");
     return literal.sliced(1, literal.size() - 2).replace(escape, "\\1");

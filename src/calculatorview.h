@@ -8,6 +8,8 @@ class CalculatorView : public QObject {
 public:
     explicit CalculatorView(Backend &engine);
     QVariantMap display() const { return snapshot; }
+    Q_INVOKABLE QVariantMap inspectComplex(int level) const { return engine.inspectComplex(level); }
+    Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE QString enterComplex(const QString &real, const QString &imaginary);
     Q_INVOKABLE bool press(const QString &key);
 signals:

@@ -59,6 +59,7 @@ public:
     // Read one instruction, advancing i over any additional tokens it consumes.
     struct Instruction { QString action, payload; };
     Instruction instruction(const QStringList &tokens, int &i) const;
+    QVariantMap inspectComplex(int level) const;
     QVariantMap complexValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;
     struct ResultRow {

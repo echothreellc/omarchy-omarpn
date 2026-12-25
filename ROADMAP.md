@@ -26,7 +26,7 @@ Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 - [x] Add the desktop Complex menu (F7), including the imaginary unit and display selector.
 - [x] Fit complex stack rows to the window and show a conditional RECT/POLAR selector.
 - [x] Enter real and imaginary parts in a two-field desktop editor.
-- [ ] Add a full-precision inspector.
+- [x] Inspect and copy full-precision complex values on the desktop.
 
 ## Vectors and matrices
 
