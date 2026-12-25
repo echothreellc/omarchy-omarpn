@@ -153,6 +153,13 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 8D. Atomic CSV and TSV paste
   - [x] 8E. F8 statistical dataset editing
   - [x] 8F. Integration, recovery, shortcuts and documentation
+- [x] **TUI phase 9.** [Polish and release readiness](docs/proposals/TUI.md#phase-9-milestones)
+  - [x] 9A. Contextual shortcut hints and consistent selection markers
+  - [x] 9B. Reverse navigation and list shortcuts
+  - [x] 9C. Compact terminals and monochrome readability
+  - [x] 9D. Desktop and terminal command parity
+  - [x] 9E. Localized shortcuts and full-screen terminal manual
+  - [x] 9F. Redraw performance, numerical regressions and package checks
 - [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
 - [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.
 

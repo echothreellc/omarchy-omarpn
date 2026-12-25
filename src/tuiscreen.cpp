@@ -541,6 +541,9 @@ bool Screen::runEditor(const QString &executable, const QStringList &arguments) 
 }
 
 void Screen::repaint() {
+    promptHints.clear();
+    editingHints.clear();
+    reportHints.clear();
     clearok(stdscr, true);
 }
 
@@ -966,7 +969,8 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (!view.report.isEmpty()) {
         curs_set(0);
         report(view.report, view.scroll, pageSize(Page::None), view.reportTitle);
-        drawHints(hints(false, true));
+        if (reportHints.isEmpty()) reportHints = hints(false, true);
+        drawHints(reportHints);
         return finish();
     }
     const bool boxed = view.frozen.isEmpty() || LINES >= 14;
@@ -1006,8 +1010,9 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         inputLine(top, search.query, L"Ctrl+R");
         return finish();
     }
-    auto footer = choices ? QStringList{QObject::tr("Enter  Select"), QObject::tr("Esc  Back")}
-                                : hints(!draft.text.empty(), false);
+    auto &cached = draft.text.empty() ? promptHints : editingHints;
+    if (!choices && cached.isEmpty()) cached = hints(!draft.text.empty(), false);
+    auto footer = choices ? QStringList{QObject::tr("Enter  Select"), QObject::tr("Esc  Back")} : cached;
     if (view.palette) {
         footer = QStringList{view.submitPalette ? "Enter  " + QObject::tr("Run") : QObject::tr("Enter  Select"),
                              QObject::tr("Esc  Back"), "Tab  " + QObject::tr("Complete word")};

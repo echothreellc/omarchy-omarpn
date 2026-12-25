@@ -2030,6 +2030,24 @@ static void betaTail(mpfr_ptr out, mpfr_ptr x, mpfr_ptr y, int twiceA, int twice
     if (complement) mpfr_ui_sub(out, 1, out, nearest);
 }
 
+// For even degrees the regularized beta is a finite binomial sum.
+// Start at k = N with z^N, then accumulate terms down to k = d/2.
+// The ratio (1-z)/z = n*x/d stays rational for stored decimal input.
+static mpq_class exactFTail(int n, int d, const QString &x) {
+    const int count = (n + d) / 2 - 1;
+    const mpq_class ratio = coefficient(x) * n / d;
+    const mpq_class z = 1 / (1 + ratio);
+    mpq_class term;
+    mpz_pow_ui(term.get_num_mpz_t(), z.get_num_mpz_t(), count);
+    mpz_pow_ui(term.get_den_mpz_t(), z.get_den_mpz_t(), count);
+    mpq_class sum = term;
+    for (int k = count; k > d / 2; --k) {
+        term *= ratio * k / (count - k + 1);
+        sum += term;
+    }
+    return sum;
+}
+
 Decimal::Result Decimal::upperTail(const QString &key, const QStringList &args) {
     Number x(args.last()), out, a, b;
     if (key == "utpn") {
@@ -2084,6 +2102,10 @@ Decimal::Result Decimal::upperTail(const QString &key, const QStringList &args) 
             mpfr_ui_div(a.v, denominator, sum.v, nearest);
             mpfr_div(b.v, b.v, sum.v, nearest);
             betaTail(out.v, a.v, b.v, denominator, student ? 1 : n);
+            // Bound exact work for large degrees and extreme exponents.
+            // Only a possible decimal midpoint needs the rational sum.
+            if (n % 2 == 0 && d % 2 == 0 && n + d <= 1024 && std::abs(mpfr_get_exp(x.v)) <= 256)
+                return out.format(decimalRounding(out.v, [&] { return exactFTail(n, d, args.last()); }));
             if (student) {
                 mpfr_div_ui(out.v, out.v, 2, nearest);
                 if (mpfr_sgn(x.v) < 0) mpfr_ui_sub(out.v, 1, out.v, nearest);

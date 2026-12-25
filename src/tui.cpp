@@ -77,21 +77,24 @@ int run(Options options, Translator &translator, QString &failure) {
     bool redraw = true;
     QObject::connect(&translator, &Translator::changed, &engine, [&] {
         app.refresh();
+        screen.repaint();
         redraw = true;
     });
     while (true) {
         QCoreApplication::processEvents();
         if (redraw && !screen.draw(app.view, app.draft, engine)) return 1;
+        redraw = false;
         auto event = program.next();
         if (event.key == Tui::Key::Interrupt) event.key = Tui::Key::Cancel;
         using Tui::Key;
         if (event.key == Key::Error) return 1;
         if (event.key == Key::Close) return sessions.persist() ? 0 : 1;
-        redraw = event.key != Key::Idle;
-        if (!redraw) {
-            redraw = !screen.small() && app.paletteReady();
+        if (event.key == Key::Idle) {
+            // A live language change can request a repaint while next() polls.
+            if (!screen.small() && app.paletteReady()) redraw = true;
             continue;
         }
+        redraw = true;
         if (event.key == Key::Redraw) continue;
         if (screen.small()) {
             if (app.view.source || app.view.grid) continue;

@@ -57,6 +57,15 @@ Complex integer powers use repeated decimal multiplication at 3,000 digits
 to preserve halfway cases independently of the engine.
 It checks exact fraction labels and expected error messages separately.
 Any discrepancy fails the run, including a single last-place difference.
+For UTPF with even degrees, a terminating binomial sum can verify a
+decimal midpoint exactly. For example, case 92078 with seed 4829107
+uses `34 42 7 utpf`. Sum the binomial probabilities for 21 through 37
+successes in 37 trials with success probability 3/20. The exact tail
+ends in 3125, and ties-to-even retains 312. The calculator checks possible
+midpoints this way when the degrees sum to at most 1,024 and the
+absolute binary exponent of the input is at most 256. Larger cases
+keep the high-precision beta evaluation to bound rational arithmetic.
+
 The runner recalculates mismatches at 500 digits to detect an unstable
 reference. A timeout or premature driver exit also fails the run.
 
@@ -276,7 +285,7 @@ bin/package v0.7.0
 
 **Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.7.0 from the current commit, run `git tag v0.7.0` followed by `git push origin v0.7.0`.
 
-GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks both executables. It runs a CLI calculation without a display and launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
+GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks all three executables. It runs a CLI calculation and the TUI pseudo-terminal tests without a display, then launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
 Keep GitHub release immutability enabled. Before tagging, update the README package links, filenames, verification command and `SHA256SUMS` link together. The workflow publishes the hashes in the release notes and checksum file.
 

@@ -1,6 +1,6 @@
 # Full-screen terminal calculator
 
-**Phases 1–8 complete.** See the [program editor guide](../manual/programs.md#editing-definitions-in-the-tui), [debugger guide](../manual/programs.md#debugging-in-the-tui) and
+**Phases 1–9 complete.** See the [program editor guide](../manual/programs.md#editing-definitions-in-the-tui), [debugger guide](../manual/programs.md#debugging-in-the-tui) and
 [Matrix Writer guide](../manual/matrices.md#tui-matrix-writer).
 [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
@@ -1071,11 +1071,21 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 6 | [Program browser and editor](#phase-6-milestones) | Save a valid definition, reject a broken edit and preserve the original |
 | 7 | [Debugger](#phase-7-milestones) | Step through nested calls on an isolated stack with execution limits |
 | 8 | Matrix Writer and dataset grid | Edit a rectangular array, cancel a ΣDAT paste and undo a completed dataset edit |
+| 9 | [Polish and release readiness](#phase-9-milestones) | Verify keyboard navigation, translations, numerical parity and the package contents |
 
-For the first release, verify **phases 1–4**, with the remaining
-views accessible through existing typed commands where available. Show
-only implemented actions in the footer and help. Decide the release number
-after keyboard and resize testing on both architectures.
+### Phase 9 milestones
+
+| Milestone | Verification |
+| --- | --- |
+| 9A. Visual consistency | Panel and menu selection markers agree. The footer reflects the current action and hides unavailable choices. |
+| 9B. Navigation | Use Shift+Tab in reverse, and Home and End in lists and wrapped reports. |
+| 9C. Compact terminals | Check 40 × 10 in monochrome, including translated shortcuts, long filters, wide characters and resizing. |
+| 9D. Client parity | Use the same F7 operations in the desktop and TUI. Check terminal Enter and Backspace against keypad state and undo history. |
+| 9E. Help and manual | Search translated shortcuts and follow the [terminal walkthrough](../manual/tui.md). |
+| 9F. Performance and packaging | Reuse localized hints until the language changes. Run the test, coverage and numerical suites. Verify that the native package contains all three clients. |
+
+Before publishing, complete the [release checklist](../RELEASING.md),
+including package checks on both architectures.
 
 ## Verification
 

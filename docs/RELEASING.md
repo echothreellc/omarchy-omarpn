@@ -58,17 +58,23 @@ awk -v tag="$tag" '
   Stop if required runs are missing, safety checks fail or regressions remain unresolved.
 
 - [ ] Run as an ordinary user. Review coverage and any numerical discrepancies.
-  Both executables ship in one package per architecture.
+  The desktop, CLI and TUI ship in one package per architecture.
+  Verify that native CI runs the installed TUI tests on x86-64 and ARM64.
+  Check F1, F7, F8, F11, terminal resizing and shell restoration
+  against the [TUI verification guide](proposals/TUI.md#verification).
+  Use the existing login session for local checks. The offscreen tests
+  select Qt’s generic platform theme so they do not start another
+  desktop portal. CI uses a private bus in its container.
 
 ```bash
 git diff --check
 /usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
 desktop-file-validate share/omarpn.desktop
 bin/build
-LANG=en_US.UTF-8 dbus-run-session -- bin/test
+LANG=en_US.UTF-8 bin/test
 bin/numeric-test --extended --seed 4829107
-LANG=en_US.UTF-8 dbus-run-session -- bin/coverage
-LANG=en_US.UTF-8 dbus-run-session -- bin/package "$tag"
+LANG=en_US.UTF-8 bin/coverage
+LANG=en_US.UTF-8 bin/package "$tag"
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 

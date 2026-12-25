@@ -120,6 +120,8 @@ private:
     Event mouseEvent();
     QString selectedText(bool highlight);
     bool finish();
+    // Localized bindings change with the language, not with every keystroke.
+    QStringList promptHints, editingHints, reportHints;
     QString clipboard;
     QElapsedTimer copied;
     screen *terminal = nullptr;

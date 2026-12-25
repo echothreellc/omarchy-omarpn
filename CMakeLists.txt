@@ -71,8 +71,10 @@ add_executable(omarpn_tests tests/omarpn_tests.cpp src/resources.qrc src/catalog
 add_dependencies(omarpn_tests omarpn)
 target_link_libraries(omarpn_tests PRIVATE omarpn_desktop Qt6::Test)
 add_test(NAME omarpn_tests COMMAND omarpn_tests)
+# A desktop platform theme can activate a second Wayland portal even
+# with offscreen rendering when the test runs under dbus-run-session.
 set_tests_properties(omarpn_tests PROPERTIES ENVIRONMENT
-    "QT_QPA_PLATFORM=offscreen;QT_IM_MODULE=compose;QT_IM_MODULES=compose")
+    "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=generic;QT_IM_MODULE=compose;QT_IM_MODULES=compose")
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.

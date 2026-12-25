@@ -1685,7 +1685,18 @@ else:
 
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)
-    language.write_text("de\n")
+    language.write_text("en\n")
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"Quit")
+        t.send(b"123")
+        t.expect(b"Clear")
+        language.write_text("de\n")
+        t.expect(b"Stapel")
+        t.expect("Löschen".encode())
+        t.send(b"\x15\x0c")
+        t.expect(b"Beenden")
+        t.send(b"\x04")
+        t.expect(b"\033[?1049l")
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"Stapel")
         t.resize(40, 10)

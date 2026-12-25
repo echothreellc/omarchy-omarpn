@@ -21,6 +21,14 @@ cd "$work"
 export PKGDEST="$work" SRCDEST="$work" BUILDDIR="$work" PKGEXT=.pkg.tar.zst
 makepkg --clean --noconfirm
 package=$(makepkg --packagelist)
+# Reject packages built with an accidentally disabled frontend.
+bsdtar -tf "$package" > package-files
+for binary in omarpn omarpn-cli omarpn-tui; do
+    if ! grep -Fxq "usr/bin/$binary" package-files; then
+        echo "Missing usr/bin/$binary in $package" >&2
+        exit 1
+    fi
+done
 cp "$archive" "$package" "$out/"
 cd "$out"
 sha256sum "$archive" "${package##*/}" > SHA256SUMS
