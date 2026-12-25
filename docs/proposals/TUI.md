@@ -17,6 +17,42 @@ to finish the same calculation as someone with a whole monitor available.
 The most important screen elements are the current input, X, Y and any
 error that needs attention.
 
+## Design principle: CLI familiarity
+
+An experienced `omarpn-cli` user should be able to complete a calculation
+session in `omarpn-tui` without learning a new shortcut. Start with focus
+at the prompt. Keep typed commands available even when a dedicated view
+exists. Accept `quit` or Ctrl+D at an empty prompt to exit.
+
+Let users discover extra features as they work. Show relevant shortcuts
+in the footer, explain them in F1 help and offer actions through Ctrl+O.
+When a familiar key behaves differently, show its current effect before
+the user presses it. For example, show **Enter Review** during reverse
+search and **Enter Submit** after accepting a match.
+
+## How the TUI differs from the CLI
+
+Use `omarpn-cli` for a scrolling transcript, quick shell calculations and
+automation. Choose `omarpn-tui` to keep the stack visible while revising a
+draft or inspecting a value. The first release targets phases 1–3.
+
+| Task | Current CLI | Proposed TUI |
+| --- | --- | --- |
+| Check a previous result | Scroll back through printed output or request a stack report | Browse the live stack with F2 and expand a level in place |
+| Revise a multiline command | Edit the current continuation line and use `:back` to replace earlier lines | Move directly to any line, undo individual edits or open the draft in an external editor |
+| Browse history | ↑ / ↓ or default Emacs-style Ctrl+P / Ctrl+N | Ctrl+P / Ctrl+N always browse history at the prompt. Arrows move within multiline drafts first |
+| Find a shortcut | Editing keys depend on libedit and user bindings | Search [F1 keyboard shortcuts](#keyboard-shortcuts-and-action-menu) by key or action. Ctrl+O opens the action menu |
+| Recall a Ctrl+R match | Enter runs the match | Enter loads it for review. Press Enter again to run it |
+| Copy a value | Select terminal output, using `--full` for stored precision | Drag to copy visible text or press Y in the stack browser for the stored value |
+| Inspect memory, statistics or programs | Type commands and read reports | Keep typed commands and add dedicated views in later phases |
+| Run unattended | Accept arguments, pipes, files, `--json` and `--keys` | Require an interactive terminal and direct batch users to the CLI |
+
+Both interfaces support syntax highlighting, Tab completion, history
+search and [multiline input](../../README.md#multiline-editing). They share
+RPN syntax, arithmetic precision, calculator undo and saved terminal
+sessions. Close a named session in one interface before opening it in
+the other. The desktop profile stays separate.
+
 ## A calculation in two tiles
 
 ### 100 × 24 · Catppuccin
@@ -152,11 +188,78 @@ A resize must never evaluate input, switch sessions or add an undo step.
 
 ## Input and navigation
 
-Start in calculation mode. Printable keys always type at the prompt there.
-Keep **↑/↓** for command history, **Ctrl+R** for reverse search, **Tab** for
-completion, **Ctrl+L** for redraw and familiar line-editing keys. **Enter**
-submits the same RPN text as the CLI. Preserve the distinction between
-submitting a line and evaluating the calculator's `enter` operation.
+### Command editor
+
+In phase 2, give the calculation prompt a Codex-style multiline editor.
+Keep it below the live stack so the operands stay visible while typing.
+Use thin rules and subdued theme colors around the draft. Keep the
+terminal background transparent and the cursor visible without color.
+
+```text
+  Y 2                                             3
+  X 1                                             4
+  ─────────────────────────────────────────────────
+  › <<
+      3 square 4 square +
+      sqrt
+    >> ▏
+  ─────────────────────────────────────────────────
+  Enter Submit   Shift+Enter Newline   Ctrl+G Edit
+```
+
+Start with one row. Grow for explicit newlines and soft wraps, then
+scroll within the draft to follow the cursor. Never store soft wraps,
+prompt markers or highlighting in the draft or history. Reuse CLI token
+colors and completion candidates as the user types. Keep editing usable
+with highlighting disabled. Support [mouse selection and automatic
+copying](#highlight-to-copy) in the draft from phase 3.
+
+| Key | Editor behavior |
+| --- | --- |
+| Enter | Submit a complete draft or continue incomplete input |
+| Shift+Enter | Insert a newline even when the draft is complete |
+| Ctrl+G | Open the external editor at the ordinary prompt. During reverse search or a program input request, retain CLI cancellation behavior |
+| ↑ / ↓ | Move by display row. Browse older or newer history at the top or bottom |
+| Ctrl+P / Ctrl+N | Recall the previous or next history entry from any draft row |
+| Ctrl+R | Search history backward and preview matches without executing them |
+| Ctrl+A / Ctrl+E | Move to the start or end of the logical line |
+| Ctrl+← / Ctrl+→ | Move by word |
+| Ctrl+W | Cut the preceding word |
+| Ctrl+U / Ctrl+K | Cut to the start or end of the logical line |
+| Ctrl+Y | Yank the last cut into the draft |
+| Tab | Complete the token at the cursor or show candidates |
+| Ctrl+L | Redraw the screen |
+| Esc | Dismiss suggestions, cancel a search or offer to discard a nonempty draft |
+
+When the terminal sends the same sequence for Shift+Enter and Enter,
+show **Insert newline** in Ctrl+O and advertise that fallback in the
+footer. Also expose word movement there if modified arrows are unavailable.
+While a suggestion or search match is highlighted, Enter accepts it into
+the draft. Require a separate Enter to submit.
+
+Save the unfinished draft and cursor before browsing history. Restore
+both when moving past the newest entry or canceling a search. Edit recalled
+commands as copies. Provide **Undo edit** and **Redo edit** in Ctrl+O,
+independent of calculator undo, redo and command history. Treat a bracketed
+paste as one edit, including any trailing newline. Never submit on paste.
+
+#### External editor
+
+On Ctrl+G, write the draft to a private temporary file and launch
+`$VISUAL`, falling back to `$EDITOR`. If neither is set, keep the draft
+and explain how to configure one. Release mouse capture and restore normal
+terminal modes before handing over the terminal. On return, restore TUI
+modes, recheck the window size and redraw.
+
+Import a successful edit as one undoable change for review. Never run it
+or add it to history on return. Preserve the original draft and cursor
+if launch, editing or reading fails. Remove the temporary file on every
+managed return path.
+
+### Submission and navigation
+
+Submit the same RPN text as the CLI. Keep submission distinct from
+evaluating the calculator's `enter` operation.
 
 Continue nested programs, open quoted expressions and explicit trailing
 backslashes. Reuse `:show`, `:back` and `:cancel`. Submit a completed draft
@@ -167,7 +270,7 @@ does not accidentally repeat them.
 
 | Key in calculation mode | Proposed view | Primary action |
 | --- | --- | --- |
-| F1 | Help | Explain the token under the cursor or list available actions |
+| F1 | Help | Explain the token under the cursor and offer searchable keyboard shortcuts |
 | F2 | Stack | Browse levels and inspect the stored value |
 | F3 | Memory | Recall, store or manage a variable |
 | F4 | Programs | Run, inspect or edit a definition |
@@ -184,8 +287,35 @@ base and angle. Keep all desktop bindings intact. In the TUI, base and
 angle remain available as typed commands and through F9. No calculator
 keyword or keypad assignment is added.
 
-Provide a searchable **Ctrl+P** action menu for terminals that intercept
-function keys. Show the same actions in F1 help. Do not take over
+### Keyboard shortcuts and action menu
+
+Reserve **Ctrl+P** and **Ctrl+N** for previous and next command history
+at the prompt, matching the CLI’s default Emacs-style editing. These keys
+bypass movement within a multiline draft. Keep CLI and desktop bindings
+unchanged.
+
+- **F1** opens help for the token under the cursor and offers a
+  **Keyboard shortcuts** tab. Open that tab directly when there is no
+  token. Put the current view’s bindings first, followed by other views.
+- Type to filter by key, action or view. Match case-insensitively and
+  accept both `Ctrl+P` and `^P`. Show the key, action and applicable
+  context together. A search for `copy` should find **Y** in the stack
+  browser. A search for `Enter` should distinguish submission, accepting
+  a search match and duplicating a stack value.
+- Use arrows or Page Up/Down to browse results. Help is read-only.
+  **Esc** clears a nonempty filter first, then returns to the original
+  view with its draft, cursor and selection intact.
+- **Ctrl+O** opens a searchable menu of actions available in the current
+  context. **Enter** invokes the highlighted action with its usual
+  confirmations. Include **Keyboard shortcuts** for terminals that
+  intercept F1. Offer **Actions** from F1 if Ctrl+O is unavailable.
+
+Build the reference, menu and context-sensitive footer hints from the
+same binding list. Show only implemented features. Keep the footer short,
+prioritizing the active view’s main action and how to return. While a
+program owns input, preserve its key handling.
+
+Do not take over
 **Super**, **Ctrl+Z** job control, **Ctrl+Y** yank or the terminal's copy
 and paste shortcuts. Offer undo and redo through existing commands and
 the action menu. Keyboard operation must cover every action.
@@ -195,6 +325,28 @@ Opening a view never submits the draft. Use arrows and Page Up/Down
 inside lists. Enable single-letter actions only in a focused browser,
 outside filter fields. Confirm destructive actions with the object name
 and a default of Cancel. Warn before discarding unsaved editor changes.
+
+### Optional Touch Mode
+
+After the first release, prototype tap input on touchscreen hardware with
+Foot and another Omarchy terminal. Check whether each terminal reports
+taps as mouse clicks with usable cell coordinates through ncursesw.
+
+Offer **Touch Mode** through the Ctrl+O action menu. Leave it off by
+default so ordinary terminal selection works. Explain the selection
+tradeoff when enabling it. Keep every action available from the keyboard
+and provide a tappable way to turn the mode off.
+
+- Enlarge tap targets for stack rows, footer actions, menus and dialogs.
+  Tapping a stack row selects that level without changing the stack or draft.
+- Offer a collapsible keypad with the desktop key mappings and lavender
+  left and cyan right shift legends. Collapse it when space runs short
+  to keep the input and active stack level visible.
+- In Touch Mode, dragging scrolls instead of selecting text. Keep this
+  behavior consistent for fingers and mice when the terminal reports both
+  as mouse events. Test drag scrolling and swipe to undo where terminals report
+  motion reliably. Keep explicit controls for both actions and require
+  no multitouch gestures.
 
 ## Views and stack effects
 
@@ -219,10 +371,29 @@ user entry would cost an extra undo step and fail on a full stack. A full
 stack must reject duplication but still allow a valid move. Arbitrary
 level deletion needs shared backend support and regression tests.
 
-Use the terminal's normal text selection where possible. Offer clipboard
-integration only when supported and explicitly invoked. If unavailable,
-open a selectable plain-text view. Avoid sending clipboard escape sequences
-automatically, particularly over SSH.
+#### Highlight-to-copy
+
+In phase 3, enable highlight-to-copy by default in local Omarchy sessions
+with mouse tracking and a working Wayland clipboard. Make it independent
+of Touch Mode. Offer **Native selection** in the Ctrl+O menu to release
+mouse capture and return selection to the terminal.
+
+| Gesture | What gets copied |
+| --- | --- |
+| Drag across text | Highlight as the pointer moves and copy the visible selection on release |
+| Double-click a number | The entire displayed number, including its sign and exponent |
+| Triple-click a line | The whole displayed line without layout padding |
+| Y in the stack browser | The full stored value, including digits hidden by rounding |
+
+Keep the clipboard unchanged on a single click, empty selection or
+canceled drag. Copy plain text without styling or pane borders. Show
+**Copied** briefly in the footer only after the clipboard write succeeds.
+On failure, report it and offer native selection.
+
+Use native selection by default over SSH or when mouse tracking or the
+Wayland clipboard is unavailable. If Y cannot write to the clipboard,
+open the full value in a selectable plain-text view. Never send clipboard
+escape sequences automatically.
 
 ### Memory and units
 
@@ -473,8 +644,12 @@ Use the alternate screen, restore cursor visibility and terminal modes on
 every managed exit, and handle resize, suspend and resume in the event
 loop. Route signals through a safe notification mechanism. Keep terminal
 I/O out of signal handlers. Render pasted text and saved names as data.
-Bracketed paste inserts a draft for review before execution. Avoid mouse
-capture in the initial release so ordinary terminal selection works.
+Bracketed paste inserts a draft for review before execution. Capture mouse
+events only for [highlight-to-copy](#highlight-to-copy) or
+[Touch Mode](#optional-touch-mode). Touch Mode takes precedence while
+active. Restore the previous selection mode when it closes. Choosing
+native selection disables both. Release capture on suspend and exit,
+including error exits.
 
 ### Build and distribution
 
@@ -506,9 +681,9 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 
 | Phase | Scope | Acceptance check |
 | --- | --- | --- |
-| 1 | Separate `omarpn-tui` executable, shared terminal library, screen lifecycle, live stack, input, [program display](#running-interactive-programs), help and resize | Compute `3 4 +`, run Echo Hunt, resize and quit with shell state restored |
-| 2 | Editing, completion, highlighting, multiline drafts and reverse search | Define and recall a multiline program as one history entry |
-| 3 | Stack browser, full precision, copy and indexed operations | Pick, roll and undo without changing hidden digits |
+| 1 | Separate `omarpn-tui` executable, shared terminal library, screen lifecycle, live stack, input, [program display](#running-interactive-programs), [searchable shortcuts and action menu](#keyboard-shortcuts-and-action-menu), help and resize | Compute `3 4 +`, run Echo Hunt, resize and quit with shell state restored |
+| 2 | [Command editor](#command-editor), external editing, completion, highlighting and reverse search | Edit a multiline draft externally, review it, submit once and recall one history entry |
+| 3 | Stack browser, full precision, [highlight-to-copy](#highlight-to-copy) and indexed operations | Copy rounded text and full precision separately. Pick, roll and undo without changing hidden digits |
 | 4 | Memory, statistics, units and settings | Preview conversions and a fit without changing live state, then commit both `lr` results once |
 | 5 | Result history and session browser | Switch and reopen a named CLI session with the correct histories and locks |
 | 6 | Program browser and editor | Save a valid definition, reject a broken edit and preserve the original |
@@ -522,6 +697,36 @@ after keyboard and resize testing on both architectures.
 
 ## Verification
 
+- For the first release, run the same keyboard-only session in both
+  interfaces with `--fresh --no-config`. Enter `3 4 +`, recall it with ↑,
+  change `+` to `*` and submit. Type `undo` to restore `7 3 4`, then `redo`
+  to restore 12 above 7. Type `quit` and verify terminal restoration.
+  Repeat the exit with Ctrl+D at an empty prompt. Require no function
+  keys, action menu or mouse throughout.
+
+- Check Ctrl+P and Ctrl+N from the middle of a multiline draft and verify
+  that returning past the newest entry restores the draft and cursor.
+  Check that Ctrl+O opens actions without moving through history.
+- Search F1 for `copy`, `^P` and `Enter`. Verify context labels, footer
+  hints, no-match recovery and Esc behavior. Exercise both fallback paths
+  with F1 or Ctrl+O unavailable. Confirm browsing help never runs an action.
+
+- Drive the command editor through a pseudo-terminal with distinct and
+  identical Enter and Shift+Enter sequences. Check wrapping, cursor motion,
+  history boundaries, canceled searches and completion without submission.
+  Paste several complete commands with a trailing newline and undo the
+  paste in one edit. Check that stack and calculator undo remain unchanged.
+- Use temporary editor scripts to test VISUAL precedence, EDITOR fallback,
+  successful edits, failure after writing and cleanup. Check terminal and
+  mouse restoration, draft recovery and zero execution until submission.
+- With a test clipboard, check drag, double-click and triple-click results
+  on rounded numbers, signed exponents and wide characters. Compare Y with
+  the stored value. Verify canceled selections leave the clipboard intact,
+  failed writes never show **Copied**, and SSH defaults to native selection.
+- For Touch Mode, verify one action per tap before and after resizing,
+  compare keypad and keyboard results, and check that disabling capture
+  restores terminal selection. Test keyboard recovery when taps produce
+  no events.
 - Use deterministic screen snapshots at 40 × 10, 60 × 16, 80 × 24,
   100 × 24 and 120 × 40. Test empty, single-value and 100-level stacks,
   translated labels, wide characters, long exponents and clipped values.
