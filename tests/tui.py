@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         startup = t.expect(b"Ctrl+D")
         assert b"(fresh)" in startup and not re.search(rb"\033\[[0-9;]*3[0-7]m", startup)
         t.send(b"12")
-        t.expect(b"U  Clear")
+        t.expect(b"Clear")
         t.expect(b"2")
         t.resize(30, 8)
         t.expect(b"40 x 10")
@@ -164,9 +164,9 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.resize(40, 10)
         t.expect(b"OmaRPN")
         t.send(b"9")
-        t.expect(b"U  Clear")
+        t.expect(b"Clear")
         t.process.send_signal(signal.SIGINT)
-        t.expect(b"D  Quit")
+        t.expect(b"Quit")
         t.resize(39, 10)
         t.expect(b"40 x 10")
         t.send(b"\x04")
@@ -389,6 +389,15 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"quit\r")
     restored = cli_session(b"undo\nredo\n:full stack\nhistory\n")
     assert b"X 1  96.5" in restored and b"1e-63" in restored and b"6 predy" in restored
+
+    with launch("--session", "edits", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"2 3 +\r123\033[1;2D9\x1f\x0fredo edit\r\x0c")
+        t.expect(b"129")
+        t.send(b"\x17\x19 2 *\r\x0c")
+        t.expect(b"258")
+        t.send(b"undo\rquit\r")
+    assert (state / "sessions/edits/history").read_bytes().splitlines() == [b"2 3 +", b"129 2 *", b"undo"]
 
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)

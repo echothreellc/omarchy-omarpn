@@ -2,28 +2,11 @@
 
 #include "backend.h"
 #include "tuimenu.h"
-#include <string>
+#include "tuieditor.h"
 
 struct screen;
 
 namespace Tui {
-enum class Key {
-    Idle, Redraw, Close, Quit, Error, Enter, Cancel, Left, Right, Home, End, Backspace, Delete, Text,
-    Up, Down, PageUp, PageDown, Escape, Interrupt, Help, Actions, Tab
-};
-
-struct Event {
-    Key key;
-    wchar_t character = 0;
-};
-
-struct Draft {
-    std::wstring text;
-    size_t cursor = 0;
-    void set(const QString &line);
-    void edit(Event event, bool overwrite = false);
-};
-
 struct View {
     Menu menu;
     QString session, modes, wordSize, message;

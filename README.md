@@ -42,7 +42,12 @@ Current source builds include `omarpn-tui`. Try it in a terminal at least
 ```
 
 Type `3 4 +` and press Enter to see 7 in X. Left and Right move the cursor,
-Ctrl+U clears the draft and Ctrl+L repaints the screen. Bracketed paste
+Shift+Left and Shift+Right select text. Ctrl+Left and Ctrl+Right move
+by word. Ctrl+A and Ctrl+E move to the start and end of the line.
+Ctrl+W cuts a word, Ctrl+U and Ctrl+K cut to the start or end of the line,
+and Ctrl+Y pastes the last cut. Ctrl+_ undoes an edit. Ctrl+O offers
+**Undo edit** and **Redo edit** separately from calculator undo and redo.
+Esc releases a selection or offers to discard the draft. Ctrl+L repaints. Bracketed paste
 inserts text for review, joining lines with spaces. Type `quit` or press
 Ctrl+D at an empty prompt to exit. Ctrl+Z suspends the calculator and
 `fg` resumes it.

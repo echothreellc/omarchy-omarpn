@@ -9,7 +9,7 @@ enum class Key;
 enum class Page { None, Topic, Shortcuts, Actions };
 enum class Action {
     None, Help, Shortcuts, Actions, Previous, Next, Run, Clear, Redraw, ToggleMemory,
-    Quit, Back, Command
+    Quit, Back, Command, UndoEdit, RedoEdit, WordLeft, WordRight
 };
 
 struct Binding {

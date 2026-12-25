@@ -78,6 +78,10 @@ bool Screen::open(bool color) {
     // request to discard the draft. Do not override terminfo function keys.
     for (const char *sequence : {"\033m", "\033p", "\033s"})
         define_key(sequence, KEY_MAX + 3);
+    define_key("\033[1;5D", KEY_MAX + 4);
+    define_key("\033[1;5C", KEY_MAX + 5);
+    define_key("\033[1;2D", KEY_SLEFT);
+    define_key("\033[1;2C", KEY_SRIGHT);
     pasteSupported = define_key("\033[200~", pasteBegin) == OK && define_key("\033[201~", pasteEnd) == OK;
     pasteMode(true);
     return resize();
@@ -146,6 +150,10 @@ Event Screen::next(int timeout) {
         case KEY_DOWN: return {Key::Down};
         case KEY_PPAGE: return {Key::PageUp};
         case KEY_NPAGE: return {Key::PageDown};
+        case KEY_MAX + 4: return {Key::WordLeft};
+        case KEY_MAX + 5: return {Key::WordRight};
+        case KEY_SLEFT: return {Key::SelectLeft};
+        case KEY_SRIGHT: return {Key::SelectRight};
         case KEY_LEFT: return {Key::Left};
         case KEY_RIGHT: return {Key::Right};
         case KEY_HOME: return {Key::Home};
@@ -168,7 +176,11 @@ Event Screen::next(int timeout) {
         case 14: return {Key::Down};
         case 27: return {Key::Escape};
         case 7: return {Key::Interrupt};
-        case 21: return {Key::Cancel};
+        case 21: return {small() ? Key::Cancel : Key::CutStart};
+        case 11: return {Key::CutEnd};
+        case 23: return {Key::CutWord};
+        case 25: return {Key::Yank};
+        case 31: return {Key::UndoEdit};
         case 26: suspending = 1; return {Key::Idle};
         }
     }
@@ -214,7 +226,13 @@ void inputLine(int row, const Draft &draft, const std::wstring &marker) {
     int left = 0;
     while (start && left + wcwidth(draft.text[start - 1]) < width)
         left += wcwidth(draft.text[--start]);
-    put(row, col, draft.text.substr(start, width), width);
+    int x = col;
+    for (size_t i = start; i < draft.text.size(); ++i) {
+        const int n = wcwidth(draft.text[i]);
+        if (x + n >= COLS) break;
+        put(row, x, draft.text.substr(i, 1), n, i >= draft.first() && i < draft.last() ? A_REVERSE : A_NORMAL);
+        x += n;
+    }
     move(row, col + left);
 }
 

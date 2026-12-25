@@ -3,30 +3,6 @@
 #include <cwchar>
 
 namespace Tui {
-void Draft::set(const QString &line) {
-    text = line.toStdWString();
-    for (auto &c : text)
-        if (!c || wcwidth(c) < 0) c = L' ';
-    cursor = text.size();
-}
-
-void Draft::edit(Event event, bool overwrite) {
-    switch (event.key) {
-    case Key::Text:
-        if (overwrite && cursor < text.size()) text[cursor++] = event.character;
-        else text.insert(cursor++, 1, event.character);
-        break;
-    case Key::Left: if (cursor) --cursor; break;
-    case Key::Right: if (cursor < text.size()) ++cursor; break;
-    case Key::Home: cursor = 0; break;
-    case Key::End: cursor = text.size(); break;
-    case Key::Backspace: if (cursor) text.erase(--cursor, 1); break;
-    case Key::Delete: if (cursor < text.size()) text.erase(cursor, 1); break;
-    case Key::Cancel: *this = {}; break;
-    default: break;
-    }
-}
-
 Workspace::Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh)
     : engine(engine), commands(commands), full(full), fresh(fresh) {
     refresh();
@@ -65,7 +41,7 @@ void Workspace::recall(int step) {
 
 QString Workspace::submission() {
     auto line = QString::fromStdWString(draft.text).trimmed();
-    draft = {};
+    draft.set({});
     historyIndex = -1;
     if (line.isEmpty()) return {};
     if (!pending.isEmpty()) {
@@ -189,6 +165,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         case Action::Shortcuts: view.menu.open(Page::Shortcuts, !view.report.isEmpty()); return true;
         case Action::Redraw: screen.repaint(); return true;
         case Action::ToggleMemory: view.hideMemory = !view.hideMemory; return true;
+        case Action::UndoEdit: draft.edit({Key::UndoEdit}); return true;
+        case Action::RedoEdit: draft.edit({Key::RedoEdit}); return true;
+        case Action::WordLeft: draft.edit({Key::WordLeft}); return true;
+        case Action::WordRight: draft.edit({Key::WordRight}); return true;
         case Action::Previous: key = Key::Up; break;
         case Action::Next: key = Key::Down; break;
         case Action::Run: key = Key::Enter; break;
@@ -217,6 +197,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     }
     if (key == Key::Quit) return editing;
     if (key == Key::Escape) {
+        if (draft.first() != draft.last()) { draft.moveTo(draft.cursor); return true; }
         if (editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;
         key = Key::Cancel;
     }
@@ -224,7 +205,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     else if (key == Key::Cancel) {
         pending.clear();
         historyIndex = -1;
-        draft = {};
+        draft.set({});
         view.continuation = 0;
         view.message.clear();
     } else if (key == Key::Enter) {

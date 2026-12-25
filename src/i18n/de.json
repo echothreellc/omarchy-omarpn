@@ -405,5 +405,14 @@
   "No matches": "Keine Treffer",
   "Type to filter": "Tippen zum Filtern",
   "Clear": "Löschen",
-  "Enter a session name, --fresh or Esc to exit": "Sitzungsname, --fresh oder Esc zum Beenden"
+  "Enter a session name, --fresh or Esc to exit": "Sitzungsname, --fresh oder Esc zum Beenden",
+  "Undo edit": "Bearbeitung rückgängig",
+  "Redo edit": "Bearbeitung wiederholen",
+  "Previous word": "Voriges Wort",
+  "Next word": "Nächstes Wort",
+  "Select text": "Text auswählen",
+  "Cut word": "Wort ausschneiden",
+  "Cut to start": "Bis Anfang ausschneiden",
+  "Cut to end": "Bis Ende ausschneiden",
+  "Yank": "Ausschnitt einfügen"
 }

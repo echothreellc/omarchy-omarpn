@@ -405,5 +405,14 @@
   "No matches": "Sin coincidencias",
   "Type to filter": "Escribe para filtrar",
   "Clear": "Borrar",
-  "Enter a session name, --fresh or Esc to exit": "Escribe una sesión, --fresh o Esc para salir"
+  "Enter a session name, --fresh or Esc to exit": "Escribe una sesión, --fresh o Esc para salir",
+  "Undo edit": "Deshacer edición",
+  "Redo edit": "Rehacer edición",
+  "Previous word": "Palabra anterior",
+  "Next word": "Palabra siguiente",
+  "Select text": "Seleccionar texto",
+  "Cut word": "Cortar palabra",
+  "Cut to start": "Cortar hasta el inicio",
+  "Cut to end": "Cortar hasta el final",
+  "Yank": "Pegar corte"
 }

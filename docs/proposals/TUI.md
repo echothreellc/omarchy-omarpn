@@ -190,7 +190,27 @@ A resize must never evaluate input, switch sessions or add an undo step.
 
 ### Command editor
 
-In phase 2, give the calculation prompt a Codex-style multiline editor.
+### Phase 2 milestones
+
+Each milestone has its own commit and acceptance check. The editor belongs to
+the TUI. The CLI keeps libedit and both clients share the terminal services.
+
+| Milestone | Scope | Acceptance check |
+| --- | --- | --- |
+| 2A | Draft, cursor, selection, insertion, deletion, word movement, cut/yank and edit undo/redo | Restore a selection and redo its replacement without changing calculator undo or command history |
+| 2B | Hard lines, soft wrapping, vertical movement, scrolling, continuation and bracketed paste | Resize a multiline draft, undo a paste including its final newline in one step, and submit once |
+| 2C | Semantic highlighting from shared token roles | Compare colored, monochrome and highlighting-disabled input and verify identical raw history |
+| 2D | Contextual Tab completion and candidate browsing | Complete a command, variable, program and unit, cancel suggestions and accept a choice without execution |
+| 2E | Reverse incremental history search | Preview matches, cancel to the original cursor or accept for review, then submit separately |
+| 2F | External editing with VISUAL and EDITOR | Test editor precedence, failure recovery, private file cleanup, terminal restoration and one-step undo |
+
+For the end-to-end check, write a multiline program, edit it externally,
+review and submit it once, then recall and revise it through reverse search.
+Verify the stack stays unchanged while editing.
+
+### Editing behavior
+
+Use a multiline editor at the calculation prompt.
 Keep it below the live stack so the operands stay visible while typing.
 Use thin rules and subdued theme colors around the draft. Keep the
 terminal background transparent and the cursor visible without color.

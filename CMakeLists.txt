@@ -43,7 +43,7 @@ include(GNUInstallDirs)
 install(TARGETS omarpn-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(OMARPN_BUILD_TUI)
   pkg_check_modules(NCURSESW REQUIRED IMPORTED_TARGET ncursesw)
-  add_executable(omarpn-tui src/tui.cpp src/tuiworkspace.cpp src/tuimenu.cpp
+  add_executable(omarpn-tui src/tui.cpp src/tuieditor.cpp src/tuiworkspace.cpp src/tuimenu.cpp
     src/tuiprogram.cpp src/tuiscreen.cpp src/translator.cpp src/catalogs.qrc)
   target_link_libraries(omarpn-tui PRIVATE omarpn_terminal PkgConfig::NCURSESW)
   install(TARGETS omarpn-tui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

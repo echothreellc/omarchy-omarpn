@@ -405,5 +405,14 @@
   "No matches": "Ingen resultater",
   "Type to filter": "Skriv for at filtrere",
   "Clear": "Ryd",
-  "Enter a session name, --fresh or Esc to exit": "Indtast sessionsnavn, --fresh eller Esc for at afslutte"
+  "Enter a session name, --fresh or Esc to exit": "Indtast sessionsnavn, --fresh eller Esc for at afslutte",
+  "Undo edit": "Fortryd redigering",
+  "Redo edit": "Gentag redigering",
+  "Previous word": "Forrige ord",
+  "Next word": "Næste ord",
+  "Select text": "Markér tekst",
+  "Cut word": "Klip ord",
+  "Cut to start": "Klip til start",
+  "Cut to end": "Klip til slut",
+  "Yank": "Indsæt udklip"
 }
