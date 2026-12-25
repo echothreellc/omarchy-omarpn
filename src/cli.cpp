@@ -107,14 +107,15 @@ static const QStringList operations = QString(
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
 ).split(' ');
 
+static const QStringList reports{"stack", "regs", "status", "vars"};
 static const QStringList variableActions{"sto", "rcl", "purg"};
 
 static QString variableName(QString token) {
     if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
         token = token.sliced(1, token.size() - 2);
-    static const QStringList reserved{"vars", "help", "history", "quit", "e"};
+    static const QStringList reserved{"help", "history", "quit", "e"};
     if (operations.contains(token) || Backend::statisticsKeys.contains(token) ||
-        variableActions.contains(token) || reserved.contains(token))
+        variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
         return {};
     return token;
 }
@@ -153,7 +154,7 @@ static void help(QTextStream &out) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'name' sto   'name' rcl   'name' purg   vars\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n";
+    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n";
 }
 
 int main(int argc, char **argv) {
@@ -172,18 +173,28 @@ int main(int argc, char **argv) {
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
     const bool interactive = !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
-    bool listVariables = false;
+    QString report;
     auto snapshot = [&] {
         auto display = engine.display();
         display.insert("variables", engine.variables());
+        if (report == "regs") {
+            QVariantMap registers;
+            const auto values = engine.memory();
+            for (int i = 0; i < values.size(); ++i)
+                registers.insert(QString("ABCDEF").at(i), values[i]);
+            display.insert("registers", registers);
+        }
         printJson(output, display);
     };
     auto evaluate = [&](const QString &line) {
         const auto tokens = line.simplified().split(' ', Qt::SkipEmptyParts);
         for (int i = 0; i < tokens.size(); ++i) {
             const auto &token = tokens[i];
-            listVariables = token == "vars" && i == tokens.size() - 1;
-            if (listVariables) continue;
+            report.clear();
+            if (i == tokens.size() - 1 && reports.contains(token)) {
+                report = token;
+                break;
+            }
             if (variableActions.contains(tokens.value(i + 1))) {
                 engine.press(tokens[++i], variableName(token));
             } else if (operations.contains(token) || Backend::statisticsKeys.contains(token) || variableActions.contains(token)) {
@@ -200,16 +211,35 @@ int main(int argc, char **argv) {
         return true;
     };
     auto print = [&] {
-        if (listVariables) {
+        if (report == "status") {
+            const auto display = engine.display();
+            output << QObject::tr("Angle") << " = " << (engine.degrees() ? "DEG" : "RAD") << '\n'
+                   << QObject::tr("Base") << " = " << display.value("base").toString() << '\n'
+                   << QObject::tr("Word size (bits)") << " = " << display.value("wordSize").toInt() << '\n'
+                   << QObject::tr("Significant digits") << " = "
+                   << (full ? QString("--full") : engine.options().value("significant").toString()) << '\n'
+                   << QObject::tr("Stack depth") << " = " << display.value("depth").toInt() << '\n'
+                   << QObject::tr("Observations") << " = " << display.value("observations").toInt() << '\n';
+            return;
+        }
+        if (report == "regs") {
+            const auto values = engine.memory(full);
+            for (int i = 0; i < values.size(); ++i)
+                output << QString("ABCDEF").at(i) << " = " << values[i] << '\n';
+            return;
+        }
+        if (report == "vars") {
             const auto vars = engine.variables(full);
             for (auto it = vars.cbegin(); it != vars.cend(); ++it)
                 output << it.key() << " = " << it.value().toString() << '\n';
             return;
         }
-        auto rows = engine.rows();
-        if (rows.isEmpty()) return;
-        if (full) rows.last() = engine.press("copy").copyText;
-        if (interactive) {
+        const auto rows = engine.rows(full);
+        if (rows.isEmpty()) {
+            if (report == "stack") output << QObject::tr("Empty stack") << '\n';
+            return;
+        }
+        if (interactive || report == "stack") {
             for (int i = 0; i < rows.size(); ++i)
                 output << rows.size() - i << "  " << rows[i] << '\n';
         } else {

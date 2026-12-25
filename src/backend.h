@@ -19,8 +19,8 @@ public:
     // Host configuration, inspection and session persistence.
     QVariantMap options() const { return preferences; }
     void configure(const QString &name, const QVariant &value);
-    QStringList rows() const;
-    QStringList memory() const;
+    QStringList rows(bool full = false) const;
+    QStringList memory(bool full = false) const;
     static const QStringList statisticsKeys;
     QVariantMap variables(bool full = false) const;
     QString error() const { return message; }
@@ -67,7 +67,7 @@ private:
             return in;
         }
     };
-    QStringList numbers(const QList<Value> &values, const QString &entry, QStringList rows = {}) const;
+    QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows = {}) const;
     struct State {
         QList<Value> stack;
         QString input;

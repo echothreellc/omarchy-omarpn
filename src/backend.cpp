@@ -51,11 +51,12 @@ static Decimal::Result parseEntry(const QString &part, int base) {
     return Decimal::parse(part.mid(1, part.size() - 1 - bool(suffix)), suffix ? suffix : base, true);
 }
 
-QStringList Backend::numbers(const QList<Value> &values, const QString &entry, QStringList rows) const {
+QStringList Backend::numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows) const {
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
-        if (!value.fraction.isEmpty()) rows << value.fraction;
+        if (full && value.real) rows << value.operand();
+        else if (!value.fraction.isEmpty()) rows << value.fraction;
         else rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
                             : wordText(value.text, state.base, state.wordSize));
         rows.last() += value.suffix();
@@ -64,19 +65,19 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, Q
     return rows;
 }
 
-QStringList Backend::rows() const {
-    return numbers(state.stack, state.input);
+QStringList Backend::rows(bool full) const {
+    return numbers(state.stack, state.input, full);
 }
 
-QStringList Backend::memory() const {
-    return numbers(state.registers, {});
+QStringList Backend::memory(bool full) const {
+    return numbers(state.registers, {}, full);
 }
 
 QVariantMap Backend::variables(bool full) const {
     QVariantMap result;
     for (auto it = state.variables.cbegin(); it != state.variables.cend(); ++it) {
         const auto &value = it.value();
-        result.insert(it.key(), full && value.real ? value.operand() + value.suffix() : numbers({value}, {}).first());
+        result.insert(it.key(), numbers({value}, {}, full).first());
     }
     return result;
 }

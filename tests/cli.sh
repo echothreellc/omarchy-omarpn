@@ -8,7 +8,7 @@ history_file=$XDG_STATE_HOME/omarpn-cli/history
 [[ $("$cli" "5 'radius' sto 'radius' rcl square pi *") == 78.53981634 ]]
 [[ $("$cli" 5 radius sto vars) == 'radius = 5' ]]
 [[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
-for name in pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in stack regs status pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -36,6 +36,15 @@ if error=$("$cli" --json 2_m 1_s convert); then exit 1; fi
 [[ $("$cli" 10 20 2 pick) == 10 ]]
 if error=$("$cli" --json 10 2 pick); then exit 1; fi
 [[ $error == *'"rows":["10","2"]'* && $error == *'Invalid stack level'* ]]
+[[ $("$cli" stack) == 'Empty stack' ]]
+[[ $("$cli" 10 20 30 stack) == $'3  10\n2  20\n1  30' ]]
+[[ $("$cli" --full 1.234567890123456 2 stack) == $'2  1.234567890123456\n1  2' ]]
+[[ $("$cli" 7 stoA 1/3_m stoF regs) == $'A = 7\nB = 0\nC = 0\nD = 0\nE = 0\nF = 1/3_m' ]]
+[[ $("$cli" --full 1.234567890123456 stoB regs) == *'B = 1.234567890123456'* ]]
+[[ $("$cli" --json 42 stoA regs) == *'"registers":{"A":"42"'* ]]
+[[ $("$cli" 17 mem sto mem rcl) == 17 ]]
+[[ $("$cli" 8 stws rad hex 7 sig+ 1 status) == $'Angle = RAD\nBase = HEX\nWord size (bits) = 8\nSignificant digits = 10\nStack depth = 1\nObservations = 1' ]]
+[[ $(printf '5 stoC\nregs\n' | "$cli") == *'C = 5'* ]]
 [[ $("$cli" 12 5 -) == 7 ]]
 [[ $("$cli" '12 3 /') == 4 ]]
 [[ $("$cli" 2 3 ^) == 8 ]]
@@ -86,6 +95,10 @@ if command -v script >/dev/null; then
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'5  44\r\n4  42\r\n3  8\r\n2  -1\r\n1  #FFh\r\n'* ]]
     [[ $(stat -c %a "$history_file") == 600 ]]
+    session=$(printf '3 stoA\n4\n+\nstack\nregs\nstatus\nundo\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *$'stack\r\n1  7\r\n'* && $session == *$'regs\r\nA = 3\r\n'* ]]
+    [[ $session == *$'status\r\nAngle = DEG\r\n'* && $session == *$'undo\r\n2  3\r\n1  4\r\n'* ]]
     # Load a legacy file, exceed the limit, then restart with raw commands.
     { echo "#omarpn-history 50"; seq 100; } > "$history_file"
     session=$(printf '101\nhistory\nquit\n' |

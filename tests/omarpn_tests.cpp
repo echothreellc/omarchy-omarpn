@@ -958,6 +958,23 @@ private slots:
         }
     }
 
+    void inspectStackAndRegisters() {
+        Backend b;
+        b.press("paste", "1.234567890123456_m");
+        b.press("stoA");
+        b.press("paste", "1/3");
+        b.press("stoF");
+        b.press("undo");
+        const auto saved = b.save();
+        QCOMPARE(b.rows(true), QStringList({"1.234567890123456_m", "1/3"}));
+        QCOMPARE(b.memory(true).first(), QString("1.234567890123456_m"));
+        QCOMPARE(b.memory().first(), QString("1.23456789_m"));
+        QCOMPARE(b.save(), saved);
+        QVERIFY(b.canRedo());
+        b.press("redo");
+        QCOMPARE(b.memory(true).last(), QString("1/3"));
+    }
+
     void pickCopiesStoredValue() {
         Backend b;
         b.press("paste", "1/3_m");

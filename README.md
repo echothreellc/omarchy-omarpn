@@ -116,6 +116,22 @@ Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
 Type `help` for operations, `undo` to reverse a step, or `quit` to exit.
 
+To inspect the calculator, enter a command at the prompt or put it at the end
+of an expression. These commands leave stack values, registers and undo history intact.
+
+| Command | Output |
+| --- | --- |
+| `stack` | Every level, numbered with x at level 1 |
+| `regs` | All six registers, A through F |
+| `status` | Angle unit, base, word size, precision, stack depth and observation count |
+| `vars` | Named variables and their values |
+
+For example, `42 stoA` stores 42 in A and leaves it on the stack. Use `A` to
+recall it or `regs` to see `A = 42` alongside the other registers. The same
+pattern applies through `stoF` and `F`. With `--full`, all listed levels and
+registers use stored precision. With `--json`, `regs` adds a `registers` object
+to the snapshot.
+
 Use `n pick` to copy level n to the top or `n roll` to move it there.
 Both consume the depth before counting from x (level 1). For example,
 `10 20 30 3 pick` leaves `10 20 30 10` on the stack. `1 pick` duplicates x
