@@ -138,7 +138,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 6E. Validation and source diagnostics
   - [x] 6F. Run copy and test stack
   - [x] 6G. Recovery, integration and documentation
-- [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
+- [x] **Multiline arrays.** Continue open vectors and matrices in both interactive editors.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [x] **TUI phase 7.** [Program debugging](docs/proposals/TUI.md#phase-7-milestones)
   - [x] 7A. Observe RPN and algebraic execution on a copy

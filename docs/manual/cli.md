@@ -323,6 +323,16 @@ omarpn> 3 4 hypotenuse
 X 1  5
 ```
 
+In both the CLI and TUI, Enter also continues an open vector, matrix or
+list. Finish the last row and close the outer bracket to submit the whole
+array. For example, the following matrix has determinant −2.
+
+```text
+omarpn> [[1 2]
+...> [3 4]] det
+X 1  -2
+```
+
 End any calculation line with a backslash (`\`) to keep writing. For
 example, enter `3 square \` and then `4 square + sqrt` to get 5.
 

@@ -500,6 +500,11 @@ int main(int argc, char **argv) try {
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
     const auto match = Terminal::complete(engine, "/help cub", false);
     CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));
+    CHECK(Terminal::incomplete("[1 2"));
+    CHECK(Terminal::incomplete("[1 2] [[3 4] [5"));
+    CHECK(!Terminal::incomplete("[[1 2] [3 4]] det"));
+    CHECK(!Terminal::incomplete(R"("[" 2)"));
+    CHECK(!Terminal::incomplete("[1 2]]"));
     CHECK(Terminal::incomplete("« 1") && !Terminal::incomplete("« 1 »"));
     const auto spans = Terminal::classify(engine, "α  3_m 4_badunit");
     CHECK(spans.size() == 5 && spans[2].start == 4 && spans[2].role == Terminal::Role::Unit);

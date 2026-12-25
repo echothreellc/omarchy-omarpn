@@ -60,6 +60,10 @@ and filter by action name.
 
 ## Editing and completion
 
+Press Enter after each row of an [open matrix](cli.md#multiline-editing).
+The editor keeps the draft until you close the outer bracket. Vectors
+work the same way.
+
 Left and Right move the cursor.
 Shift+Left and Shift+Right select text. Ctrl+Left and Ctrl+Right move
 by word. Ctrl+A and Ctrl+E move to the start and end of the line.

@@ -1018,6 +1018,11 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect("3 4 *  →  12".encode())
         t.send(b"undo\rredo\r7 0 /\r")
         t.expect(b"Completed: 7 0")
+        t.send(b"clear\r[[1 2]\r")
+        t.expect(b"Line 2")
+        t.send(b"[3 4]] det\r\x0c")
+        t.expect(b"OmaRPN")
+        t.expect(b"-2")
         t.send(b"clear\r<< 2\r")
         t.expect(b"Line 2")
         t.send(b"/show\r")
@@ -1043,7 +1048,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\033[6~\r/quit\r")
     lines = (state / "sessions/workspace/history").read_bytes().splitlines()
     assert lines[:4] == [b"3 4 +", b"3 4 *", b"undo", b"redo"]
-    assert lines[6] == b"<< 3 * >> triple sto" and len(lines) == 11
+    assert lines[6:9] == [b"[[1 2] [3 4]] det", b"clear", b"<< 3 * >> triple sto"]
+    assert len(lines) == 13
 
     examples = Path(__file__).resolve().parents[1] / "docs/examples"
     game = b"/run " + os.fsencode(examples / "echohunt.rpn")

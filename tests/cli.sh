@@ -1116,6 +1116,9 @@ EOF
     session=$(printf '{ 3\n4 } 2 ge\t\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'...> '*'X 1  4'* ]]
+    session=$(printf '[[1 2]\n[3 4]] det\n[7\n/cancel\n[3\n4] abs\nstack\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'...> '*'Y 2  -2'*'X 1  5'* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x

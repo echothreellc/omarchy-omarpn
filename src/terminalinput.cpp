@@ -126,8 +126,11 @@ Completion complete(const Backend &engine, const QString &left, bool continuing)
 bool incomplete(const QString &line) {
     static const QRegularExpression strings(R"(\x22(?:[^\x22\\]|\\.)*+\x22)");
     if (QString(line).remove(strings).count('\'') % 2) return true;
-    if (line.contains('{')) {
+    if (line.contains('{') || line.contains('[')) {
         const auto raw = Backend::tokenize(line, false);
+        // The tokenizer groups each array and leaves quoted brackets alone.
+        for (const auto &token : raw)
+            if (token.startsWith('[') && token.count('[') > token.count(']')) return true;
         if (raw.count("{") > raw.count("}")) return true;
     }
     if (!line.contains("<<") && !line.contains("«")) return false;
