@@ -113,6 +113,14 @@ for bad in '%%HP: T(2)A(D)F(.);' '« DUP' '%%HP: T(3)A(D)F(.);\999'; do
     echo "$bad" > "$transfer"
     if "$cli" --import-hp48 "$transfer" 2>/dev/null; then exit 1; fi
 done
+# Rock, Paper, Scissors, Lizard, Spock. Check all ordered pairs.
+sed '$d' "$examples/rps.rpn" > "$XDG_STATE_HOME/rps.rpn"
+cp "$XDG_STATE_HOME/rps.rpn" "$XDG_STATE_HOME/pairs.rpn"
+cp "$XDG_STATE_HOME/rps.rpn" "$XDG_STATE_HOME/rule.rpn"
+echo '3 4 rpRule' >> "$XDG_STATE_HOME/rule.rpn"
+[[ $("$cli" -f "$XDG_STATE_HOME/rule.rpn") == '"Scissors behead Lizard"' ]]
+echo '« 1 5 for human 1 5 for rival human rival rpResult next next » eval 25 →list' >> "$XDG_STATE_HOME/pairs.rpn"
+[[ $("$cli" -f "$XDG_STATE_HOME/pairs.rpn") == '{ 0 -1 1 1 -1 1 0 -1 -1 1 -1 1 0 1 -1 -1 1 -1 0 1 1 -1 1 -1 0 }' ]]
 # Exercise scoring independent of the randomly dealt hands.
 sed '$d' "$examples/blackjack.rpn" > "$XDG_STATE_HOME/deal.rpn"
 printf '%s\n' '11 1 bjTotal 12 1 bjTotal -' >> "$XDG_STATE_HOME/deal.rpn"
@@ -447,6 +455,12 @@ EOF
     play_example() {
         printf '%s' "$2" | OMARPN_CLI="$cli" RPN_FILE="$1" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null
     }
+    [[ $(play_example "$examples/rps.rpn" q) == *'Game closed'* ]]
+    # Force the computer to choose Rock. Changing modes resets all scores.
+    echo '« drop 1 » rpDraw sto rps' >> "$XDG_STATE_HOME/rps.rpn"
+    session=$(play_example "$XDG_STATE_HOME/rps.rpn" 1412302455q)
+    [[ $session == *'Use 1-3'*'Both chose Rock'*'Paper covers Rock'*'You 1  CPU 1  Tie 1'*'Rock crushes Scissors'* ]]
+    [[ $session == *'You 0  CPU 0  Tie 0'*'5 Spock'*'Rock crushes Lizard'*'Spock vaporizes Rock'*'You 2  CPU 1  Tie 0'*'You win the match!'* ]]
     session=$(play_example "$examples/tictactoe.rpn" 1114253)
     [[ $session == *'O  Retry '*'X | X | X'*'X wins!'* ]]
     [[ $(play_example "$examples/tictactoe.rpn" 1142586) == *'O wins!'* ]]

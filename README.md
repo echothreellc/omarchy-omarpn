@@ -153,7 +153,7 @@ For example, `pos` searches a list or string, while `POS` and `Pos` are
 distinct variable names. Conversion commands accept both ASCII and Unicode
 arrows (`->str` or `→str`, `str->` or `str→`, `->list` or `→list`, `list->` or `list→`).
 Programs also accept `<< >>` for `« »`, `->` for `→`, and `!=`, `<=`, `>=`
-for `≠`, `≤`, `≥`. All six [games](docs/examples/README.md) use the Unicode spellings.
+for `≠`, `≤`, `≥`. All seven [games](docs/examples/README.md) use the Unicode spellings.
 
 Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
@@ -777,6 +777,7 @@ during startup, in a pipe, with redirected input or output, or in
 Try [Lunar Descent](docs/examples/lunar.rpn),
 [Echo Hunt](docs/examples/echohunt.rpn), [Fleet Command](docs/examples/fleet.rpn),
 [Signal Lock](docs/examples/signallock.rpn),
+[Rock Paper Scissors](docs/examples/rps.rpn),
 [Tic-tac-toe](docs/examples/tictactoe.rpn) or [Blackjack](docs/examples/blackjack.rpn).
 See the [example guide](docs/examples/README.md) for controls and replay.
 
@@ -785,6 +786,7 @@ build/omarpn-cli --file docs/examples/lunar.rpn
 build/omarpn-cli --file docs/examples/echohunt.rpn
 build/omarpn-cli --file docs/examples/fleet.rpn
 build/omarpn-cli --file docs/examples/signallock.rpn
+build/omarpn-cli --file docs/examples/rps.rpn
 build/omarpn-cli --file docs/examples/tictactoe.rpn
 build/omarpn-cli --file docs/examples/blackjack.rpn
 ```

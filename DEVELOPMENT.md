@@ -161,8 +161,9 @@ calculator's parser and runtime separately from the transfer link.
 
 The initial x48ng checks used **11** in Fleet Command, **1** then **Enter**
 in Blackjack, **11** in Tic-tac-toe, **1234** in Signal Lock and **0** in
-Echo Hunt and Lunar Descent. Check the next display after input. Run each
-game in a clean directory because it stores its helper programs there.
+Echo Hunt and Lunar Descent. For Rock Paper Scissors, use **11** for
+Classic and **25** for Spock in the five-move game. Check the next display
+after input. Use a clean directory for each game to isolate its helpers.
 
 ### Programmer and stack keys
 

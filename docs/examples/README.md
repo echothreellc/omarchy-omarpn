@@ -7,6 +7,7 @@ build/omarpn-cli --file docs/examples/lunar.rpn
 build/omarpn-cli --file docs/examples/echohunt.rpn
 build/omarpn-cli --file docs/examples/fleet.rpn
 build/omarpn-cli --file docs/examples/signallock.rpn
+build/omarpn-cli --file docs/examples/rps.rpn
 build/omarpn-cli --file docs/examples/tictactoe.rpn
 build/omarpn-cli --file docs/examples/blackjack.rpn
 ```
@@ -91,6 +92,24 @@ Find the glasswing
   example, a scan pointing to rooms 1–6 narrows the target to 2 or 6.
 - Each move or missed shot costs one light. Hit the glasswing to win.
   Running out of light or bolts ends the hunt. **Q** quits.
+
+## [Rock Paper Scissors](rps.rpn)
+
+Press **1** for Classic or **2** to add Lizard and Spock. The computer
+picks a random move each round. Press one key to play.
+
+| Key | Move | Beats |
+| --- | --- | --- |
+| **1** | Rock | Scissors and Lizard |
+| **2** | Paper | Rock and Spock |
+| **3** | Scissors | Paper and Lizard |
+| **4** | Lizard | Paper and Spock |
+| **5** | Spock | Rock and Scissors |
+
+Classic uses only the first three moves. The display shows the winning
+rule after each round. Ties are counted separately. Press **Q** to finish
+and see who won the most rounds, or **0** to reset scores and choose a
+mode again. To replay from the calculator prompt, type `rps`.
 
 ## [Signal Lock](signallock.rpn)
 

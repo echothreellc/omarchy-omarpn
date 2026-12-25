@@ -84,7 +84,7 @@ objects. Nested calls share execution limits. An unhandled error rolls
 back the invocation.
 
 The CLI [imports and exports a subset of HP 48 User RPL](README.md#hp-48-user-rpl-files).
-All six [games](docs/examples/README.md) passed a first-turn check on an
+All seven [games](docs/examples/README.md) passed a first-turn check on an
 [emulated HP 48GX revision R](DEVELOPMENT.md#hp-48-transfer-checks).
 Physical file transfer and hardware execution remain unverified.
 
