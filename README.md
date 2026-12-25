@@ -22,7 +22,9 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 
 **Upgrading from RPN Calc?** Close it before installing OmaRPN. If pacman asks to remove `rpncalc`, accept the replacement. On first launch, OmaRPN imports your session and settings. The original settings file stays intact. Update any custom shortcuts that launch `rpncalc` to use `omarpn`.
 
-Choose the **v0.6.0** package matching the output of `uname -m`.
+The development branch bundles `omarpn` and `omarpn-cli` in one Arch package
+on both architectures. The published **v0.6.0** packages below include only
+the desktop app. Choose the package matching the output of `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
@@ -64,7 +66,8 @@ cd omarchy-omarpn
 bin/build
 ```
 
-Run `./build/omarpn` to try it. To install it for your account, run the following from the project directory.
+Try `./build/omarpn` for the desktop or `./build/omarpn-cli '3 4 +'` for
+the terminal. Install both for your account from the project directory.
 
 ```sh
 cmake --install build --prefix "$HOME/.local"
@@ -83,7 +86,10 @@ The running calculator follows the palette automatically. The standalone launche
 
 ## Command-line calculator
 
-Build and install just `omarpn-cli` with CMake, a C++17 compiler, pkg-config,
+With the combined package or a standard source install, run `omarpn-cli`
+to open the interactive calculator. Desktop and CLI sessions stay separate.
+
+For a CLI-only source install, use CMake, a C++17 compiler, pkg-config,
 Qt 6 Core, libedit, GMP and MPFR 4.2 or later. The CLI runs without a graphical session.
 
 ```sh

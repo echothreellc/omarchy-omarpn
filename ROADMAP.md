@@ -65,6 +65,7 @@ Start multivariable statistics once array storage and row and column access are 
 
 ### Interactive CLI
 
+- [x] Bundle `omarpn-cli` with the desktop app in both native Arch packages and retain the CLI-only source install.
 - [x] Provide [human-readable output](README.md#command-line-calculator) with optional `--json` and `--full` output.
 - [x] Label X and Y and right-align stack level numbers to the maximum stack depth.
 - [x] Support line editing, arrow-key recall and **Ctrl+R** reverse history search.

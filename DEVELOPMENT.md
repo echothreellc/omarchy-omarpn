@@ -6,7 +6,7 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR
 
 | Command | Purpose |
 | --- | --- |
-| `bin/build` | Build the release executable at `build/omarpn` |
+| `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
 | `bin/test` | Rebuild and run the Qt tests offscreen |
 | `bin/numeric-test` | Compare 10,000 calculations against independent references |
 | `bin/coverage` | Check line coverage with GCC and gcov |
@@ -178,6 +178,10 @@ Try an 8-bit rotate followed by a population count in the headless frontend. The
 
 ## Packaging and releases
 
+The standard install and the `omarpn` Arch package include both executables.
+Keep libedit in the package runtime dependencies. The
+[headless build](#building-another-frontend) installs only `omarpn-cli`.
+
 Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
 
 On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.6.0` with the version in `CMakeLists.txt`.
@@ -192,7 +196,7 @@ bin/package v0.6.0
 
 **Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.6.0 from the current commit, run `git tag v0.6.0` followed by `git push origin v0.6.0`.
 
-GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and launches the calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
+GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks both executables. It runs a CLI calculation without a display and launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
 Keep GitHub release immutability enabled. Before tagging, point the README at the new version and use `gh release verify-asset` with the exact tag and repository to gate installation. Package hashes are available only after the tagged builds finish.
 

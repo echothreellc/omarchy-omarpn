@@ -103,6 +103,9 @@ jobs:
         run: |
           pacman -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
           pacman -Qk omarpn
+          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli
+          result=$(su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY /usr/bin/omarpn-cli 3 4 +')
+          test "$result" = 7
           desktop-file-validate /usr/share/applications/omarpn.desktop
           su tester -c 'QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_KEYS="3 Return 4 +" \
             OMARCHY_LOOK_SCREENSHOT="$PWD/build/installed.png" timeout 30 /usr/bin/omarpn'
