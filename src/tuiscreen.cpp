@@ -845,9 +845,15 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             const auto marker = selected ? (wcwidth(L'›') == 1 ? L"› " : L"> ") : L"  ";
             put(row, 2, marker, 2, style);
             const auto &candidate = view.candidates[first + i];
-            put(row, 4, printable(candidate), view.palette == View::Commands ? width - 14 : width - 4, style);
-            if (view.palette == View::Commands) put(row, 15, printable(commandLabel(candidate)), width - 16,
-                                  selected ? style : A_DIM);
+            const auto name = printable(candidate);
+            const bool help = view.palette == View::HelpTopics;
+            const bool describe = help || view.palette == View::Commands;
+            const int column = qMax(15, 6 + cells(name));
+            put(row, 4, name, width - 4, style);
+            if (describe && column < width - 1) {
+                const auto summary = help ? topicSummary(engine, candidate) : commandLabel(candidate);
+                put(row, column, printable(summary), width - column - 1, selected ? style : A_DIM);
+            }
         }
         const auto count = QString("%1/%2").arg(view.candidate + 1).arg(view.candidates.size());
         if (view.palette && boxed) right(top - choices - 1, width - 11, 11, " " + count + " ");

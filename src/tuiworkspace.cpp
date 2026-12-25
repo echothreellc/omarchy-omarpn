@@ -221,11 +221,31 @@ bool Workspace::paletteReady() {
     return view.palette || !view.message.isEmpty();
 }
 
+// Keep the original order within each tier and insert the canonical spelling.
+static QStringList paletteMatches(const Backend &engine, View::Palette palette,
+                                  const QStringList &choices, const QString &query) {
+    if (query.isEmpty()) return choices;
+    QStringList exact, prefixes, names, descriptions;
+    for (const auto &choice : choices) {
+        const auto name = palette == View::Commands ? choice.mid(1) : choice;
+        const auto pos = name.indexOf(query, 0, Qt::CaseInsensitive);
+        if (name == query) exact.prepend(choice);
+        else if (pos == 0 && name.size() == query.size()) exact.append(choice);
+        else if (pos == 0) prefixes.append(choice);
+        else if (pos > 0) names.append(choice);
+        else if (palette == View::HelpTopics && helpContains(engine, choice, query))
+            descriptions.append(choice);
+    }
+    return exact + prefixes + names + descriptions;
+}
+
 static View::Palette argumentPalette(const QString &line, bool fresh) {
     const auto space = line.lastIndexOf(' ');
     if (space < 0) return View::NoPalette;
     const auto before = line.left(space).simplified();
-    if (before == "/help") return View::HelpTopics;
+    const auto command = before.section(' ', 0, 0);
+    if (command == "/help") return View::HelpTopics;
+    if (command == "/run") return View::Files;
     if (before == "/full" && (space + 1 == line.size() || !line.at(space + 1).isDigit()))
         return View::FullTargets;
     if (before == "/session") return View::SessionCommands;
@@ -239,22 +259,19 @@ void Workspace::updatePalette(bool immediate) {
     const auto slash = draft.text.find_first_not_of(L" \t", start);
     if (slash == draft.text.npos || draft.text[slash] != L'/') return;
     const auto space = draft.text.find_first_of(L" \t", slash);
-    const bool files = !start && space == slash + 4 && draft.text.compare(slash, 4, L"/run") == 0;
-    const bool arguments = !start && space != draft.text.npos &&
-                           argumentPalette(QString::fromStdWString(draft.text), fresh);
-    if (space != draft.text.npos && !files && !arguments) return;
+    const bool arguments = space != draft.text.npos;
+    if (arguments && (start || !argumentPalette(QString::fromStdWString(draft.text), fresh))) return;
     if (!immediate) {
         paletteDelay.start();
         return;
     }
-    if (files || arguments) {
+    if (arguments) {
         complete();
         return;
     }
     const auto prefix = QString::fromStdWString(draft.text.substr(slash));
     if (prefix == "/") view.candidates.append("/");
-    for (const auto &command : Terminal::slashCommands(start != 0))
-        if (command.startsWith(prefix)) view.candidates.append(command);
+    view.candidates += paletteMatches(engine, View::Commands, Terminal::slashCommands(start != 0), prefix.mid(1));
     if (view.candidates.isEmpty()) return;
     view.palette = View::Commands;
     view.submitPalette = view.candidates.first() == prefix;
@@ -271,7 +288,25 @@ void Workspace::complete() {
     // command, however, starts at the beginning of its physical line.
     auto context = current.trimmed().startsWith('/') ? current : left;
     context.replace('\n', ' ');
-    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh);
+    const auto palette = continuing ? View::NoPalette : argumentPalette(context, fresh);
+    Terminal::Completion result;
+    if (palette) {
+        // Ask for all candidates in this context. Keep parent directories and
+        // the leading dot of a hidden file, but search the entire basename.
+        auto start = context.lastIndexOf(' ') + 1;
+        if (palette == View::HelpTopics) start = context.indexOf("/help") + 6;
+        if (palette == View::Files) {
+            start = context.indexOf("/run") + 5;
+            while (start < context.size() && context.at(start).isSpace()) ++start;
+            start = qMax(start, context.lastIndexOf('/') + 1);
+        }
+        const auto query = context.mid(start);
+        const bool hidden = palette == View::Files && query.startsWith('.');
+        const auto choices = Terminal::completeInteractive(engine, context.left(start + hidden), false, fresh);
+        result = {start, query.size(), paletteMatches(engine, palette, choices.candidates, query), choices.files};
+    } else {
+        result = Terminal::completeInteractive(engine, context, continuing, fresh);
+    }
     if (result.candidates.isEmpty()) {
         view.message = QObject::tr("No matches");
         return;
@@ -283,8 +318,9 @@ void Workspace::complete() {
         const auto end = draft.text.find_first_of(L"/\n", draft.cursor);
         prefixEnd = end == draft.text.npos ? draft.text.size() : end;
         view.palette = View::Files;
-    } else if (!continuing) {
-        view.palette = argumentPalette(context, fresh);
+    } else {
+        view.palette = palette;
+        if (palette == View::HelpTopics) prefixEnd = draft.text.size();
     }
     if (view.palette) {
         view.submitPalette = result.candidates.first() == context.mid(result.start) && draft.cursor == draft.text.size();
@@ -314,7 +350,8 @@ void Workspace::acceptCompletion() {
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
-    const bool filtering = view.palette && (view.palette == View::Files || event.key != Key::Text || event.character != L' ');
+    const bool filtering = view.palette && (view.palette == View::Files || view.palette == View::HelpTopics ||
+                                            event.key != Key::Text || event.character != L' ');
     const bool pending = paletteDelay.isValid();
     paletteDelay.invalidate();
     const bool browsing = view.inspector && !view.inspector->expanded && view.inspector->plain.isEmpty();

@@ -66,7 +66,13 @@ After these commands, type a space and pause for 500 ms or press Tab.
 | `/session` | Session commands. Only `help` is available with `--fresh`. |
 | `/session use`, `/session delete` | Existing session names, except with `--fresh`. Deletion still requires confirmation. |
 | `/full` | `regs`, `results`, `stack` and `vars`. Type a level number to inspect it directly. |
-| `/help` | Calculator operations, slash commands and saved programs. |
+| `/help` | Calculator operations and slash commands with short descriptions or usage syntax. Saved programs and functions are labeled. |
+
+Palette, shortcut and action searches ignore case. Exact names appear
+first, then names starting with the query, then names containing it.
+The `/help` palette also searches descriptions, usage and examples after
+name matches. Try `/help square root`. File suggestions preserve the
+directory path and insert the filename with its original spelling.
 
 Type to filter. Enter accepts a suggestion for review. If you've typed
 an exact match, Enter runs it directly.

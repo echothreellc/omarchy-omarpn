@@ -1,6 +1,7 @@
 #include "tuimenu.h"
 #include "tuiscreen.h"
 #include "terminal.h"
+#include <QRegularExpression>
 
 namespace Tui {
 QString Binding::hint() const {
@@ -85,6 +86,29 @@ QStringList hints(bool editing, bool report) {
     return labels;
 }
 
+static CommandHelp paletteHelp(const Backend &engine, const QString &topic) {
+    const auto source = engine.program(topic);
+    if (!source.isEmpty())
+        return {topic, {}, source.startsWith('\'') ? QObject::tr("Saved function") : QObject::tr("Saved program")};
+    if (topic == "/session") return {topic, {}, QObject::tr("Manage sessions")};
+    return commandHelp(topic);
+}
+
+QString topicSummary(const Backend &engine, const QString &topic) {
+    const auto entry = paletteHelp(engine, topic);
+    if (entry.note.isEmpty()) return entry.usage;
+    static const QRegularExpression sentenceEnd(R"([.!?](?=\s))");
+    const auto end = sentenceEnd.match(entry.note);
+    return end.hasMatch() ? entry.note.left(end.capturedEnd()) : entry.note;
+}
+
+bool helpContains(const Backend &engine, const QString &topic, const QString &query) {
+    const auto entry = paletteHelp(engine, topic);
+    return entry.note.contains(query, Qt::CaseInsensitive) ||
+           entry.usage.contains(query, Qt::CaseInsensitive) ||
+           entry.example.contains(query, Qt::CaseInsensitive);
+}
+
 QStringList helpText(const Backend &engine, const QString &topic) {
     if (topic == "/session") {
         QString text;
@@ -120,12 +144,21 @@ void Menu::search() {
     if (page == Page::Topic || page == Page::None) return;
     auto query = filter.trimmed();
     if (query.startsWith('^')) query.replace(0, 1, "Ctrl+");
+    QList<Binding> prefixes, substrings;
     for (const auto &item : bindings(report, page == Page::Actions)) {
         if (page == Page::Actions && (item.action == Action::None || item.action == Action::Actions ||
             item.action == Action::Help))
             continue;
-        if ((item.hint() + "  " + item.context).contains(query, Qt::CaseInsensitive)) items.append(item);
+        if (query.isEmpty() || !item.key.compare(query, Qt::CaseInsensitive) ||
+            !item.label.compare(query, Qt::CaseInsensitive))
+            items.append(item);
+        else if (item.key.startsWith(query, Qt::CaseInsensitive) || item.label.startsWith(query, Qt::CaseInsensitive))
+            prefixes.append(item);
+        else if ((item.hint() + "  " + item.context).contains(query, Qt::CaseInsensitive))
+            substrings.append(item);
     }
+    items += prefixes;
+    items += substrings;
 }
 
 void Menu::navigate(Key key, int height) {
