@@ -1,7 +1,34 @@
 #include "tuipanel.h"
+#include "decimal.h"
 #include "tuiworkspace.h"
 
 namespace Tui {
+static QMap<QString, QString> unitLabels() {
+    static const QMap<QString, QString> aliases{
+        {"deg", "°"}, {"degC", "°C"}, {"degF", "°F"}, {"arcmin", "′"}, {"arcsec", "″"}
+    };
+    const QList<QPair<QString, QString>> groups{
+        {QObject::tr("Length"), "nm um mm cm m km in ft yd mi nmi"},
+        {QObject::tr("Area"), "mm^2 cm^2 m^2 km^2 in^2 ft^2 yd^2 mi^2 ha acre"},
+        {QObject::tr("Volume"), "cm^3 m^3 in^3 ft^3 mL L tsp tbsp floz cup pt qt gal galUK"},
+        {QObject::tr("Mass"), "ug mg g kg t oz lb st"},
+        {QObject::tr("Time"), "ns us ms s min hr d wk"},
+        {QObject::tr("Speed"), "m/s km/hr ft/s mph knot"},
+        {QObject::tr("Temperature"), "degC degF K degR"},
+        {QObject::tr("Angle"), "deg rad grad arcmin arcsec"},
+        {QObject::tr("Force and pressure"), "N kN lbf Pa kPa MPa bar atm psi torr"},
+        {QObject::tr("Energy and power"), "J kJ cal kcal Wh kWh W kW MW hp"},
+        {QObject::tr("Frequency"), "Hz kHz MHz GHz"},
+        {QObject::tr("Electrical units"), "A mA V mV kV ohm kohm F uF C H"},
+        {QObject::tr("Other SI base units"), "mol cd"},
+    };
+    QMap<QString, QString> labels;
+    for (const auto &[category, symbols] : groups)
+        for (const auto &symbol : symbols.split(' '))
+            labels.insert(symbol, aliases.contains(symbol) ? aliases.value(symbol) + "  ·  " + category : category);
+    return labels;
+}
+
 void Panel::open(const QString &name, const Backend &engine) {
     *this = {};
     id = name;
@@ -34,6 +61,14 @@ void Panel::open(const QString &name, const Backend &engine) {
         title = QObject::tr("Memory");
         searchable = true;
         memory(engine);
+    }
+    if (id == "F5") {
+        title = QObject::tr("Units");
+        searchable = true;
+        status = "X  " + (engine.hasX() ? engine.rows().last() : QString("—"));
+        const auto labels = unitLabels();
+        for (const auto &symbol : Decimal::unitSymbols())
+            choices.append({symbol, labels.value(symbol, title), "unit:" + symbol});
     }
     filterChoices();
     updatePreview(engine);
