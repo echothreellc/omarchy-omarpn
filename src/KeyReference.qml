@@ -44,7 +44,7 @@ Popup {
             ["MOD · 2nd C", qsTr("Find the remainder of y divided by x."), "17 ENTER 5 2nd C  ⇒  2"],
             ["x! · 2nd D", qsTr("Calculate the factorial of x."), "5 2nd D  ⇒  120"],
             ["LOGₓ · 2nd E", qsTr("Find the logarithm of y to base x."), "8 ENTER 2 2nd E  ⇒  3"],
-            ["RND · 2nd F", qsTr("Push a random number from 0 up to but excluding 1."), "2nd F  ⇒  0 ≤ x < 1"]
+            ["RND · 2nd F", qsTr("Push a random number strictly between 0 and 1."), "2nd F  ⇒  0 < x < 1"]
         ]],
         [qsTr("Bases and conversions"), [
             ["BASE · BIN OCT DEC HEX", qsTr("Choose how words are displayed. Ordinary numbers stay decimal."), "#255d ENTER BASE HEX  ⇒  #FFh"],

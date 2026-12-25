@@ -130,7 +130,7 @@
   "Find the remainder of y divided by x.": "Find the remainder of y divided by x.",
   "Calculate the factorial of x.": "Calculate the factorial of x.",
   "Find the logarithm of y to base x.": "Find the logarithm of y to base x.",
-  "Push a random number from 0 up to but excluding 1.": "Push a random number from 0 up to but excluding 1.",
+  "Push a random number strictly between 0 and 1.": "Push a random number strictly between 0 and 1.",
   "Bases and conversions": "Bases and conversions",
   "Choose how words are displayed. Ordinary numbers stay decimal.": "Choose how words are displayed. Ordinary numbers stay decimal.",
   "Start a word. Type a lowercase suffix or choose BASE after # for one number.": "Start a word. Type a lowercase suffix or choose BASE after # for one number.",

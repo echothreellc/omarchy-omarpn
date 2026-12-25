@@ -130,7 +130,7 @@
   "Find the remainder of y divided by x.": "Rest der Division von y durch x.",
   "Calculate the factorial of x.": "Fakultät von x berechnen.",
   "Find the logarithm of y to base x.": "Logarithmus von y zur Basis x.",
-  "Push a random number from 0 up to but excluding 1.": "Zufallszahl von 0 bis unter 1 ablegen.",
+  "Push a random number strictly between 0 and 1.": "Eine Zufallszahl größer als 0 und kleiner als 1 ablegen.",
   "Bases and conversions": "Zahlensysteme und Umrechnung",
   "Choose how words are displayed. Ordinary numbers stay decimal.": "Anzeige für Binärzahlen wählen. Normale Zahlen bleiben dezimal.",
   "Start a word. Type a lowercase suffix or choose BASE after # for one number.": "Binärzahl beginnen. Kleines Suffix tippen oder nach # die Basis mit BASE für eine Zahl wählen.",

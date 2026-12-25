@@ -21,7 +21,7 @@ target_include_directories(omarpn_core PUBLIC src)
 target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE PkgConfig::MPFR PkgConfig::GMPXX)
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
 
-add_executable(omarpn-cli src/cli.cpp src/clieditor.cpp src/clisessions.cpp)
+add_executable(omarpn-cli src/cli.cpp src/hp48.cpp src/clieditor.cpp src/clisessions.cpp)
 target_link_libraries(omarpn-cli PRIVATE omarpn_core PkgConfig::LIBEDIT)
 add_executable(omarpn_numeric EXCLUDE_FROM_ALL tests/numeric_driver.cpp)
 target_link_libraries(omarpn_numeric PRIVATE omarpn_core)

@@ -78,9 +78,15 @@ those definitions to the desktop interface.
 
 ### User RPL compatibility
 
-All nine planned compatibility items are implemented. Control words are
-lowercase and case-sensitive. Nested calls share execution limits, and an
-unhandled error rolls back the entire invocation.
+OmaRPN supports lowercase, case-sensitive commands, automatic evaluation
+of stored names, quoted assignment, local bindings and nested program
+objects. Nested calls share execution limits. An unhandled error rolls
+back the invocation.
+
+The CLI [imports and exports a subset of HP 48 User RPL](README.md#hp-48-user-rpl-files).
+All six [games](docs/examples/README.md) passed a first-turn check on an
+[emulated HP 48GX revision R](DEVELOPMENT.md#hp-48-transfer-checks).
+Physical file transfer and hardware execution remain unverified.
 
 ## Optional MCP server
 

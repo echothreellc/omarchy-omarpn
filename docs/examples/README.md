@@ -20,6 +20,14 @@ with `:run docs/examples/lunar.rpn`, substituting the filename you want.
 After a game ends, type its filename without `.rpn` to play again.
 Use an empty stack to leave room for Blackjack's deck.
 
+For HP 48 ASCII transfer, use the [User RPL translator](../../README.md#hp-48-user-rpl-files).
+For example, `build/omarpn-cli --export-hp48 docs/examples/lunar.rpn > build/lunar.asc`
+produces a single program. Evaluate it in an empty calculator directory.
+Letter shortcuts use the HP alpha keyboard plane. For example, to quit
+Fleet Command on the calculator, press **Alpha** then **Q**. The games
+use the built-in display and keyboard commands. The CLI draws the border
+around the display.
+
 ## [Lunar Descent](lunar.rpn)
 
 Land at **3 m/s or slower**. You start 300 m up, descending at 18 m/s

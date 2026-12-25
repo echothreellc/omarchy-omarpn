@@ -130,7 +130,7 @@
   "Find the remainder of y divided by x.": "Calcule le reste de la division de y par x.",
   "Calculate the factorial of x.": "Calcule la factorielle de x.",
   "Find the logarithm of y to base x.": "Calcule le logarithme de y en base x.",
-  "Push a random number from 0 up to but excluding 1.": "Ajoute un nombre aléatoire entre 0 inclus et 1 exclu.",
+  "Push a random number strictly between 0 and 1.": "Ajoute un nombre aléatoire strictement compris entre 0 et 1.",
   "Bases and conversions": "Bases et conversions",
   "Choose how words are displayed. Ordinary numbers stay decimal.": "Choisissez la base des mots. Les nombres ordinaires restent décimaux.",
   "Start a word. Type a lowercase suffix or choose BASE after # for one number.": "Commence un mot. Tapez un suffixe minuscule ou choisissez BASE après # pour un seul nombre.",

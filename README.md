@@ -125,7 +125,11 @@ Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
 the circumference of a circle with radius 3. In `--keys` mode, `e` still
 starts an exponent.
 
-Each number pushes one operand. Use `enter` to duplicate the top value.
+Each number pushes one operand. Use `dup` to copy the top object,
+`sq` to square x and `rand` to push a random number strictly between 0 and 1.
+`enter`, `square` and `random` are also accepted. On an empty stack `dup`
+reports a missing operand and `enter` does nothing. Random sequences use
+Qt’s random generator and do not reproduce the HP seed sequence.
 Use `neg` to negate x and `sign` to get −1, 0 or 1 according to its sign.
 For example, `-7 neg` gives `7` and `-7 sign` gives `-1`. The keypad’s
 **±** key still changes the sign, including during exponent entry.
@@ -148,6 +152,8 @@ commands keep their uppercase letters (`A` through `F` and `stoA` through
 For example, `pos` searches a list or string, while `POS` and `Pos` are
 distinct variable names. Conversion commands accept both ASCII and Unicode
 arrows (`->str` or `→str`, `str->` or `str→`, `->list` or `→list`, `list->` or `list→`).
+Programs also accept `<< >>` for `« »`, `->` for `→`, and `!=`, `<=`, `>=`
+for `≠`, `≤`, `≥`. All six [games](docs/examples/README.md) use the Unicode spellings.
 
 Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
@@ -373,13 +379,14 @@ calculator with built-in defaults. Batch expressions, pipes, `--file`,
 
 At the interactive prompt, press **Enter** inside a program or an open
 single-quoted expression to continue at `...>`. Nested programs work with
-either `<< >>` or `« »`. Finish the outer program with its name and `sto`.
+either `<< >>` or `« »`. Closing the outer program pushes a program object.
+To store it immediately, include its quoted name and `sto` on the closing line.
 
 ```text
-omarpn> << -> a b
-...>   << a square
-...>      b square + sqrt >>
-...> >> hypotenuse sto
+omarpn> « → a b
+...>   « a sq
+...>     b sq + sqrt »
+...> » 'hypotenuse' sto
 omarpn> 3 4 hypotenuse
 X 1  5
 ```
@@ -807,6 +814,72 @@ Timed waits work in ordinary CLI runs, including pipes. The CLI rounds delays
 up to milliseconds, with a maximum of 2,147,483,647 ms. Startup scripts,
 `--json` and `--keys` disable all waits and report no pending key.
 
+### HP 48 User RPL files
+
+The CLI can translate a portable subset of User RPL without executing it.
+Use lowercase commands in OmaRPN and the HP spellings in calculator files.
+Both translation commands read one file and write to standard output. Run
+these commands from the repository root after `bin/build`.
+
+```sh
+build/omarpn-cli --export-hp48 docs/examples/fleet.rpn > build/fleet.asc
+build/omarpn-cli --import-hp48 build/fleet.asc > build/fleet-import.rpn
+```
+
+Export produces one HP 48 ASCII transfer object with the
+`%%HP: T(3)A(D)F(.);` header and decimal character escapes. Use ASCII
+transfer mode. A single program stays a program. A script becomes an outer
+program that creates its named definitions and runs the script when evaluated.
+The games store helper programs in the current calculator directory, so use
+a fresh directory to avoid overwriting existing names.
+
+Import reads that transfer format or a UTF-8 program with HP commands.
+It writes an unevaluated program to stdout. Inspect the result before using
+`eval` on trusted code. Neither translation opens a calculator session.
+To play the imported copy of Fleet Command in your terminal, run
+
+```sh
+build/omarpn-cli "$(cat build/fleet-import.rpn)" eval
+```
+
+#### Command spellings
+
+The two OmaRPN columns below produce the same exported commands. The
+HP column shows the characters after decoding the ASCII transfer escapes.
+
+| OmaRPN | ASCII alternative or alias | HP 48 |
+| --- | --- | --- |
+| `«` and `»` | `<<` and `>>` | `«` and `»` |
+| `→` | `->` | `→` |
+| `→str` and `str→` | `->str` and `str->` | `→STR` and `STR→` |
+| `→list` and `list→` | `->list` and `list->` | `→LIST` and `LIST→` |
+| `≠`, `≤`, `≥` | `!=`, `<=`, `>=` | `≠`, `≤`, `≥` |
+| `dup` | `enter` | `DUP` |
+| `rand` | `random` | `RAND` |
+| `sq` | `square` | `SQ` |
+
+Most other supported commands change case only. The exporter also maps
+`sqrt` to `√`, `pi` to `π` and `purg` to `PURGE`. It strips script comments
+and the shebang. Import normalizes spacing between tokens and uses the
+first column above. For instance, `<< -> n << n square >> >>` comes back
+as `« → n « n sq » »`.
+
+#### Transfer limits
+
+The translator supports the examples' arithmetic, stack, lists, strings,
+control flow, name operations and display commands. Use spaces between
+tokens and ASCII letters and digits in names, starting with a letter.
+It preserves name case and string contents. Use quoted targets for `sto`,
+`rcl` and `purg`. Avoid names that match HP commands. For example, `POS`
+is a valid OmaRPN variable but conflicts with the HP command, so export
+rejects it. Use a name such as `cursorPos` instead.
+
+Unsupported objects include units, exact fraction
+literals, quoted algebraic expressions and strings with embedded escapes.
+Binary objects, serial communication and arbitrary HP libraries are outside
+the translator's scope. Names can refer to external definitions, so a
+successful conversion alone cannot guarantee that a program will run.
+
 ### Named variables
 
 Use `sto` to move the top value into a named variable, `rcl` to push a copy,
@@ -814,21 +887,22 @@ and `purg` to delete the variable. Type `vars` to list names and values in
 alphabetical order. Try these lines at the interactive prompt.
 
 ```text
-5 radius sto
+5 'radius' sto
 vars
-'radius' rcl square pi *
-radius purg
+radius sq pi *
+'radius' purg
 ```
 
 The calculation gives `78.53981634`. To run it from a shell, use
-`omarpn-cli '5 radius sto radius rcl square pi *'`. In JSON mode the
+`omarpn-cli "5 'radius' sto radius sq pi *"`. In JSON mode the
 `variables` field lists the formatted values.
 
 Names are case-sensitive. Start with an ASCII letter and use letters,
-digits or underscores after it. Single quotes around a name are optional.
+digits or underscores after it. For `sto`, `rcl` and `purg`,
+OmaRPN also accepts an unquoted target name.
 With or without quotes, names cannot be CLI commands, constants, `e`, or
-registers `A` through `F`. A name must immediately precede its operation
-on the same line.
+registers `A` through `F`. Put the target immediately before `sto`, `rcl` or
+`purg` in the same submission.
 
 Storing again replaces the previous value. Named `sto` consumes the top
 value, while `stoA` through `stoF` leave it on the stack. Variables retain
@@ -847,8 +921,9 @@ X 1  43
 You can also write `« 3 ^ » 'cube' sto`. HP’s `«`, `»` and `→` are
 interchangeable with `<<`, `>>` and `->`, including in scripts. Keep spaces
 around these symbols. Use [multiline editing](#multiline-editing) at the
-prompt or keep each definition on one line in a script. The calculator
-stores the ASCII form, which is what `rcl`, `vars` and `help cube` display.
+prompt. Script files can span multiple lines inside a program too.
+The calculator displays program delimiters and local bindings as `<<`,
+`>>` and `->` in `rcl`, `vars` and `help cube`.
 
 From a shell, quote the whole expression to protect the delimiters from redirection:
 
@@ -859,8 +934,20 @@ omarpn-cli '<< 3 ^ >> cube sto 3 cube 4 square +'
 Programs use the current stack, modes and memory. Try `<< + 2 / >> avg sto`
 followed by `10 20 avg` to get 15. A program can call another by name.
 For example, `<< cube 2 * >> twiceCube sto` makes `3 twiceCube` return 54.
-Calls look up the current definition at execution time. Use `name rcl` to
-read a numeric variable in a program.
+Calls look up the current definition at execution time. A bare name
+evaluates its stored object. Numbers, strings and lists return their values,
+programs run and expressions evaluate. A quoted name stays on the stack
+until consumed. Use `rcl` to fetch an object without executing it.
+
+```text
+42 'score' sto
+score 1 + 'score' sto
+'score' eval
+```
+
+The last line returns 43. You can also evaluate an anonymous program with
+`4 « dup * » eval` to get 16. Nested program objects stay unevaluated until
+called, so `« « sq » 'power' sto 5 power » eval` returns 25.
 
 | Command | Effect |
 | --- | --- |
@@ -891,7 +978,7 @@ and execute up to 10,000 instructions before returning or accepting a key
 through a blocking `0 wait` or `-1 wait`. Each such key starts a fresh
 10,000-instruction allowance. Polling and timed delays do not reset it.
 Each definition can contain
-up to 10,000 tokens. Program bodies exclude nested definitions, reports,
+up to 10,000 tokens. Program bodies exclude reports,
 interactive commands, `undo` and `redo`.
 
 #### Local variables and parameters
@@ -915,8 +1002,8 @@ the input and binds the result to `area` for the inner block.
 
 - Use distinct, unquoted names in each parameter list. The usual variable
   naming rules apply. Put spaces around `->`, `<<` and `>>`.
-- Within a block, `a` and `a rcl` recall the local value. `7 a sto` updates
-  that local value. `a purg` is invalid while `a` is local.
+- Within a block, `a` and `'a' rcl` recall the local value. `7 'a' sto` updates
+  that local value. `'a' purg` is invalid while `a` is local.
 - An inner block can see outer locals and temporarily reuse their names.
   A called program has its own scopes. Locals disappear at the closing
   `>>`, leaving any same-named global variable or program intact.
@@ -1149,7 +1236,7 @@ omarpn-cli "'2+3*4' eval"
   `+`, `-`, `*`, `/`, `^`. Write multiplication explicitly as `2*x`.
   Powers associate right to left, so `2^3^2` gives 512 and `-2^2` gives -4.
 - Constants are `pi`, `tau`, `phi` and `euler`. Functions include `sqrt`,
-  `square`, `inv`, `neg`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
+  `sq`, `square`, `inv`, `neg`, `sign`, `fact`, `ln`, `log`, `exp`, `ten`, the trig and
   hyperbolic functions and their inverses, `root(y,x)`, `logx(y,x)` and
   `mod(y,x)`. Argument order follows the corresponding stack command.
 - Parameters are local. Other names refer to stored values at call time.
@@ -1346,7 +1433,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | MOD | y modulo x |
 | x! | Factorial |
 | LOGₓ | Logarithm of y in base x |
-| RND | Random number from 0 inclusive to 1 exclusive |
+| RND | Random number strictly between 0 and 1 |
 
 ### Number bases
 

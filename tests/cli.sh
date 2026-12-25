@@ -68,6 +68,51 @@ printf '%s\n' '« → n «' '  n 3 - # ignored »' '» » diff sto' '10 diff' > 
 printf '%s\n' '# comment' '<< 5' '4 +' > "$XDG_STATE_HOME/program.rpn"
 if error=$("$cli" --file "$XDG_STATE_HOME/program.rpn" 2>&1); then exit 1; fi
 [[ $error == *'program.rpn:2: <<: Invalid program'* ]]
+# HP 48G Advanced User's Reference 3-97, 3-256, 3-261, 3-316.
+[[ $("$cli" "42 'score' sto score 1 + 'score' sto score") == 43 ]]
+[[ $("$cli" "3 « dup * » eval") == 9 ]]
+[[ $("$cli" "2 'sq(5)' eval +") == 27 ]]
+[[ $("$cli" "« 7 » 'fn' sto 'fn' rcl") == '<< 7 >>' ]]
+[[ $("$cli" "« 7 » 'fn' sto 'fn' eval") == 7 ]]
+[[ $("$cli" "{1 2 3} 'items' sto items 2 get") == 2 ]]
+for name in sq rand dup; do
+    "$cli" help "$name" >/dev/null
+    if "$cli" "2 '$name' sto" 2>/dev/null; then exit 1; fi
+done
+# HP 48 Handbook pp. 46–47. Round-trip T(3) without executing the source.
+transfer="$XDG_STATE_HOME/program.asc"
+native="$XDG_STATE_HOME/portable.rpn"
+printf '%s\n' '<< -> n << n square >> >> power sto 7 power' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == '%%HP: T(3)A(D)F(.);'*'\171'*'\141 n'*'n SQ'*"'power' STO"* ]]
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == 49 ]]
+ascii='<< -> n << n 1 ->list list-> drop ->str str-> 1 != 1 <= 0 >= >> >>'
+unicode='« → n « n 1 →list list→ drop →str str→ 1 ≠ 1 ≤ 0 ≥ » »'
+[[ $("$cli" "2 $ascii eval") == 1 && $("$cli" "2 $unicode eval") == 1 ]]
+echo "$ascii" > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+echo "$unicode" > "$native"
+[[ $("$cli" --export-hp48 "$native") == "$(cat "$transfer")" ]]
+[[ $("$cli" --import-hp48 "$transfer") == "$unicode" ]]
+printf '%s\n' '%%HP: T(3)A(D)F(.);' '\<< "DUP  #  SQ" DUP + \>>' > "$transfer"
+[[ $("$cli" --import-hp48 "$transfer") == '« "DUP  #  SQ" dup + »' ]]
+printf '%s\n' '« pi 4 sqrt + »' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == *'\171 \135 4 \131 + \187' ]]
+[[ $("$cli" --import-hp48 "$transfer") == '« pi 4 sqrt + »' ]]
+for game in "$examples"/*.rpn; do
+    "$cli" --export-hp48 "$game" > "$transfer"
+    "$cli" --import-hp48 "$transfer" > "$native"
+    [[ $("$cli" --export-hp48 "$native") == "$(cat "$transfer")" ]]
+done
+for bad in '1 undo' '« 1' '« results »' '« "😀" »' '« 1/2 »'; do
+    echo "$bad" > "$native"
+    if "$cli" --export-hp48 "$native" 2>/dev/null; then exit 1; fi
+done
+for bad in '%%HP: T(2)A(D)F(.);' '« DUP' '%%HP: T(3)A(D)F(.);\999'; do
+    echo "$bad" > "$transfer"
+    if "$cli" --import-hp48 "$transfer" 2>/dev/null; then exit 1; fi
+done
 # Exercise scoring independent of the randomly dealt hands.
 sed '$d' "$examples/blackjack.rpn" > "$XDG_STATE_HOME/deal.rpn"
 printf '%s\n' '11 1 bjTotal 12 1 bjTotal -' >> "$XDG_STATE_HOME/deal.rpn"
@@ -227,7 +272,7 @@ if "$cli" '3_m 4_s <' 2>/dev/null; then exit 1; fi
 if "$cli" '#1 1 ==' 2>/dev/null; then exit 1; fi
 [[ $("$cli" "« 3 ^ » 'cube' sto 3 cube") == 27 ]]
 [[ $("$cli" '« → a b « a b - » » diff sto 10 4 diff') == 6 ]]
-[[ $("$cli" '<< → a « a square » >> sq sto 4 sq rcl eval') == 16 ]]
+[[ $("$cli" '<< → a « a square » >> sqTest sto 4 sqTest rcl eval') == 16 ]]
 if "$cli" '« → a « a » bad sto' 2>/dev/null; then exit 1; fi
 [[ $("$cli" "<< 3 ^ >> 'cube' sto 3 cube 4 square +") == 43 ]]
 [[ $("$cli" "<< -> a b << a square b square + sqrt >> >> 'hypot' sto 3 4 hypot") == 5 ]]
@@ -237,13 +282,13 @@ if "$cli" '« → a « a » bad sto' 2>/dev/null; then exit 1; fi
 if error=$("$cli" '<< -> a b << a b + >> >> sum2 sto 1 sum2' 2>&1); then exit 1; fi
 [[ $error == *'Not enough arguments'* ]]
 [[ $("$cli" "<< 3 ^ >> cube sto 3 'cube' rcl eval") == 27 ]]
-[[ $("$cli" '<< square >> sq sto << sq rcl eval 1 + >> f sto 4 f') == 17 ]]
+[[ $("$cli" '<< square >> sqTest sto << sqTest rcl eval 1 + >> f sto 4 f') == 17 ]]
 [[ $("$cli" help eval) == *'1/8 eval → 0.125'*'cube rcl eval → 27'* ]]
 [[ $("$cli" '<< 3 ^ >> cube sto cube rcl') == '<< 3 ^ >>' ]]
 [[ $("$cli" '<< + 2 / >> avg sto 10 20 avg') == 15 ]]
 [[ $("$cli" '<< scale rcl * >> times sto 3 scale sto 4 times') == 12 ]]
 [[ $("$cli" '<< 2 * >> twice sto vars') == 'twice = << 2 * >>' ]]
-for bad in '<< 2' '<< 2 >>' '<< 2 >> pi sto' "<< 2 >> 'sqrt' sto" '<< 2 >> A sto' '<< 2 >> history sto'; do
+for bad in '<< 2' '<< 2 >> >>' '<< 2 >> pi sto' "<< 2 >> 'sqrt' sto" '<< 2 >> A sto' '<< 2 >> history sto'; do
     if "$cli" "$bad" 2>/dev/null; then exit 1; fi
 done
 if error=$("$cli" --json '<< 1 0 / >> bad sto 9 bad'); then exit 1; fi
@@ -517,9 +562,7 @@ inv
 :back
 :show
 square »
->>
-power2
-sto
+>> power2 sto
 3 power2
 'double(x) =
 x * 2' define
@@ -534,7 +577,7 @@ history
 quit
 EOF
     )
-    [[ $session == *'...> :show'$'\r\n<< -> x\r\n« x\r\n'*'...> sto'*'X 1  9'*'X 1  8'* ]]
+    [[ $session == *'...> :show'$'\r\n<< -> x\r\n« x\r\n'*'...> >> power2 sto'*'X 1  9'*'X 1  8'* ]]
     [[ $session == *'omarpn> stack'$'\r\nY 2  9\r\nX 1  8'*'X 1  3'*'omarpn> !!'$'\r\n1 2 +'* ]]
     [[ $session == *'1  << -> x « x square » >> power2 sto'*'2  3 power2'*"3  'double(x) = x * 2' define"*'6  1 2 +'* ]]
     session=$(printf '<<\n2 *\n>> twice sto\n4 twice\nquit\n' |

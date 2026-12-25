@@ -146,6 +146,24 @@ function. Use `press("call", "cube")` to invoke it or paste a quoted
 expression and send `press("eval")`. Use `Backend::tokenize()` for CLI lines
 so quoted expressions containing spaces remain one operand.
 
+### HP 48 transfer checks
+
+[The translator](src/hp48.cpp) targets the ASCII transfer format in
+[The HP 48 Handbook, pp. 46–47](https://literature.hpcalc.org/community/hp48-handbook-ed1.pdf#page=46).
+Add a round trip in `tests/cli.sh` for each new spelling. Check the encoded
+bytes independently, since two matching translation errors can cancel out.
+
+For a ROM check, use an isolated HP 48GX with
+[revision R](https://www.hpcalc.org/details/4368). Export a game, decode
+its T(3) escapes to HP character bytes, and load the body without the
+header as a string. Run `OBJ→` followed by `EVAL`. This exercises the
+calculator's parser and runtime separately from the transfer link.
+
+The initial x48ng checks used **11** in Fleet Command, **1** then **Enter**
+in Blackjack, **11** in Tic-tac-toe, **1234** in Signal Lock and **0** in
+Echo Hunt and Lunar Descent. Check the next display after input. Run each
+game in a clean directory because it stores its helper programs there.
+
 ### Programmer and stack keys
 
 Send the physical key ID after `left` or `right`. The table lists the resolved actions in [keypad.cpp](src/keypad.cpp). For example, **#B** is `right` followed by `shl`.

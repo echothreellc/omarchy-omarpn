@@ -9,10 +9,10 @@ const QStringList Backend::listCommands{
     "get", "put", "size", "pos", "→list", "->list", "list→", "list->"
 };
 const QStringList Backend::operations = QString(
-    "+ - * / ^ % mod root sqrt square inv neg sign fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi random "
+    "+ - * / ^ % mod root sqrt sq square inv neg sign fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi rand random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
-    "enter swap over drop pick roll lastx lastarg result clear undo redo "
+    "dup enter swap over drop pick roll lastx lastarg result clear undo redo "
     "stoA stoB stoC stoD stoE stoF A B C D E F "
     "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
@@ -75,8 +75,12 @@ Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) con
             if (tokens[end] == "<<" || tokens[end] == "«") ++depth;
             if ((tokens[end] == ">>" || tokens[end] == "»") && --depth == 0) break;
         }
-        if (end == tokens.size() || tokens.value(end + 2) != "sto") return {"program", {}};
+        if (end == tokens.size()) return {"program", {}};
         const auto source = tokens.mid(i, end - i + 1).join(' ');
+        if (tokens.value(end + 2) != "sto") {
+            i = end;
+            return {"paste", source};
+        }
         i = end + 2;
         return {"program", tokens[end + 1] + " " + source};
     }
@@ -92,7 +96,7 @@ Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) con
     }
     if (operations.contains(token) || statisticsKeys.contains(token) || variableActions.contains(token))
         return {token, {}};
-    if (!program(token).isEmpty()) return {"call", token};
+    if (state.variables.contains(token)) return {"call", token};
     return {"paste", token};
 }
 
@@ -101,7 +105,7 @@ bool Backend::validProgram(const QString &source) {
     const auto words = tokenize(source);
     if (words.size() < 3 || words.size() > instructionLimit + 2 ||
         words.last() != ">>" || words.join(' ') != source) return false;
-    enum class Block { Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
+    enum class Block { Literal, Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
@@ -117,8 +121,13 @@ bool Backend::validProgram(const QString &source) {
             blocks.append(Block::Local);
             if (names.isEmpty() || names.size() > 100 || i >= words.size() - 2 ||
                 words[i + 1] == ">>") return false;
+        } else if (word == "<<") {
+            if (words[i + 1] == ">>") return false;
+            blocks.append(Block::Literal);
         } else if (word == ">>") {
-            if (blocks.isEmpty() || blocks.takeLast() != Block::Local) return false;
+            if (blocks.isEmpty()) return false;
+            const auto open = blocks.takeLast();
+            if (open != Block::Local && open != Block::Literal) return false;
         } else if (word == "for" || word == "start") {
             if (word == "for") {
                 const auto &counter = words[++i];
@@ -157,7 +166,7 @@ bool Backend::validProgram(const QString &source) {
                 blocks.last() != Block::DoTest && blocks.last() != Block::CaseBody &&
                 blocks.last() != Block::CaseTest)) return false;
             blocks.removeLast();
-        } else if (word == "<<" || word == "undo" || word == "redo" ||
+        } else if (word == "undo" || word == "redo" ||
             word.startsWith(':') || reports.contains(word) || word == "quit" ||
             word == "history" || word == "help" || word == "results") return false;
         if (blocks.size() > 32) return false;
@@ -175,7 +184,22 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     if (depth >= 32) return limitExceeded();
     // Each invocation owns its local scopes. Called programs get their own list.
     QList<QMap<QString, Value>> scopes;
-    const auto tokens = tokenize(source.mid(3, source.size() - 6));
+    // Local bodies execute inline. Other nested programs are single data
+    // objects, including while scanning skipped branches and IFERR handlers.
+    auto tokens = tokenize(source.mid(3, source.size() - 6));
+    for (int i = 0; i < tokens.size(); ++i) {
+        if (tokens[i] == "->") i = tokens.indexOf("<<", i + 1);
+        else if (tokens[i] == "<<") {
+            int end = i, nesting = 1;
+            while (nesting) {
+                ++end;
+                if (tokens[end] == "<<") ++nesting;
+                if (tokens[end] == ">>") --nesting;
+            }
+            tokens[i] = tokens.mid(i, end - i + 1).join(' ');
+            tokens.remove(i + 1, end - i);
+        }
+    }
     struct Counter {
         int bodyStart;
         Value finish;
@@ -354,8 +378,6 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             }
             return {};
         }
-        if (step.action == "eval" && !state.stack.isEmpty() && state.stack.last().isAlgebraic())
-            return evaluateAlgebraic(state.stack.takeLast().text, depth + 1, remaining, -1, scopes);
         // Only the outer execute() takes an undo snapshot and emits changed().
         return apply(step.action, step.payload, depth + 1, remaining, &scopes);
     };

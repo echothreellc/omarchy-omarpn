@@ -130,7 +130,7 @@
   "Find the remainder of y divided by x.": "Find resten af y divideret med x.",
   "Calculate the factorial of x.": "Beregn fakultetet af x.",
   "Find the logarithm of y to base x.": "Find logaritmen af y med grundtal x.",
-  "Push a random number from 0 up to but excluding 1.": "Tilføj et tilfældigt tal fra 0 til under 1.",
+  "Push a random number strictly between 0 and 1.": "Tilføj et tilfældigt tal mellem 0 og 1, begge udelukket.",
   "Bases and conversions": "Talsystemer og konvertering",
   "Choose how words are displayed. Ordinary numbers stay decimal.": "Vælg visning af heltalsord. Almindelige tal forbliver decimale.",
   "Start a word. Type a lowercase suffix or choose BASE after # for one number.": "Start et heltalsord. Skriv et lille slutbogstav eller vælg BASE efter # for ét tal.",

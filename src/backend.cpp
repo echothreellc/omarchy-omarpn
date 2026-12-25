@@ -540,6 +540,12 @@ QString Backend::displayCommand(const QString &key, int depth) {
 // Parse objects without executing their contents or borrowing stack capacity.
 QString Backend::parseLiteral(const QString &source, Value &value, int depth) const {
     auto text = source;
+    if (text.startsWith("<< ") || text.startsWith("« ")) {
+        const auto program = programSource(tokenize(text));
+        if (!validProgram(program)) return tr("Invalid program");
+        value = Value(program);
+        return {};
+    }
     if (text.startsWith('{')) {
         if (depth >= listDepth || !text.endsWith('}')) return tr("Invalid list");
         const auto words = tokenize(text.sliced(1, text.size() - 2));
@@ -803,6 +809,12 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.base = target;
         return {};
     }
+    if (key == "sq") key = "square";
+    if (key == "rand") key = "random";
+    if (key == "dup") {
+        if (s.isEmpty()) return tr("Need X value");
+        key = "enter";
+    }
     if (key == "key") return waitCommand(true, remaining);
     if (key == "wait") return waitCommand(false, remaining);
     if (listCommands.contains(key)) return listCommand(key, scopes);
@@ -845,9 +857,32 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList())) return {};
     if (key == "call" || (key == "eval" && !s.isEmpty() && s.last().isSymbolic())) {
-        const auto source = key == "call" ? program(payload) : s.takeLast().text;
-        if (source.startsWith("'")) return evaluateAlgebraic(source, depth, remaining);
-        return runProgram(source, depth, remaining);
+        Value object = key == "call" ? state.variables.value(payload) : s.takeLast();
+        // Evaluating a quoted name resolves the same object as a bare name.
+        // RCL always returns the object itself, including a stored program.
+        while (object.isAlgebraic() && validName(variableName(object.text))) {
+            if (++depth >= 32) {
+                remaining = -1;
+                return tr("Program limit exceeded");
+            }
+            const auto name = variableName(object.text);
+            if (scopes) {
+                for (auto it = scopes->crbegin(); it != scopes->crend(); ++it) {
+                    if (it->contains(name)) {
+                        s.append(it->value(name));
+                        return {};
+                    }
+                }
+            }
+            object = state.variables.value(name);
+        }
+        if (object.text.isEmpty()) return tr("Unknown variable");
+        if (object.isProgram()) return runProgram(object.text, depth, remaining);
+        if (object.isAlgebraic())
+            return evaluateAlgebraic(object.text, depth, remaining, -1, scopes ? *scopes : Scopes{});
+        if (s.size() >= 100) return full;
+        s.append(object);
+        return {};
     }
     if (statisticsKeys.contains(key)) {
         auto &data = state.observations;
@@ -962,7 +997,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         else if (key == "phi") s.append(Decimal::phi());
         else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", 0).value);
         else if (key == "random") {
-            const int n = QRandomGenerator::global()->bounded(1000000000);
+            const int n = QRandomGenerator::global()->bounded(1, 1000000000);
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
         } else if (key == "paste") {
             Value value;

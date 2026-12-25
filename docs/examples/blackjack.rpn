@@ -5,32 +5,32 @@
 # The remaining deck lives on the stack. Each draw moves a random card
 # to the top and consumes it, shuffling as we go. Only ranks affect play.
 
-<< random * enter 1 mod - 1 + roll 13 mod 1 + >> bjDraw sto
+« rand * dup 1 mod - 1 + roll 13 mod 1 + » 'bjDraw' sto
 
-<< -> rank <<
+« → rank «
     case
         rank 1 == then "A" end
         rank 10 == then "T" end
         rank 11 == then "J" end
         rank 12 == then "Q" end
         rank 13 == then "K" end
-        rank ->str
+        rank →str
     end
->> >> bjRank sto
+» » 'bjRank' sto
 
 # Add a rank to a hand. Return its label, hard total and ace flag.
-<< -> rank hand hard ace <<
+« → rank hand hard ace «
     hand rank bjRank + " " +
     hard if rank 10 > then 10 else rank end +
     ace rank 1 == or
->> >> bjAdd sto
+» » 'bjAdd' sto
 
 # At most one ace can be worth eleven.
-<< -> hard ace <<
-    hard if ace hard 11 <= and then 10 + end
->> >> bjTotal sto
+« → hard ace «
+    hard if ace hard 11 ≤ and then 10 + end
+» » 'bjTotal' sto
 
-<< -> dealer dealerScore player score message caption <<
+« → dealer dealerScore player score message caption «
     cllcd
     caption 1 disp
     "Dealer   " dealerScore + 2 disp
@@ -39,19 +39,19 @@
     "You      " score + 5 disp
     player 6 disp
     message 7 disp
->> >> bjTable sto
+» » 'bjTable' sto
 
 # Uppercase and lowercase H and S have different alpha planes.
-<< 0 wait -> code <<
+« 0 wait → code «
     case
         code 22.4 == code 22.5 == or then 1 end
         code 41.4 == code 41.5 == or then 2 end
         0
     end
->> >> bjChoice sto
+» » 'bjChoice' sto
 
 # Return the net profit per chip followed by the result message.
-<< -> score dealerScore natural dealerNatural <<
+« → score dealerScore natural dealerNatural «
     case
         natural dealerNatural and then 0 "Push: two blackjacks" end
         dealerNatural then -1 "Dealer blackjack" end
@@ -62,10 +62,10 @@
         score dealerScore == then 0 "Push" end
         -1 "Dealer wins"
     end
->> >> bjResult sto
+» » 'bjResult' sto
 
 # Read digits directly so a bet never executes as RPN code.
-<< -> code <<
+« → code «
     case
         code 92.1 == then 0 end
         code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
@@ -73,88 +73,88 @@
         code 62.1 == then 7 end  code 63.1 == then 8 end  code 64.1 == then 9 end
         -1
     end
->> >> bjDigit sto
+» » 'bjDigit' sto
 
 # The last hand remains visible until the first keystroke of the next bet.
-<< 0 0 0 0 -> bank stake code digit done <<
+« 0 0 0 0 → bank stake code digit done «
     do
-        0 wait code sto
+        0 wait 'code' sto
         cllcd
         case
-            code 35.4 == code 35.5 == or then 0 stake sto 1 done sto end
-            code 11.4 == code 11.5 == or then bank stake sto 1 done sto end
+            code 35.4 == code 35.5 == or then 0 'stake' sto 1 'done' sto end
+            code 11.4 == code 11.5 == or then bank 'stake' sto 1 'done' sto end
             code 51.1 == then
-                if stake 0 > stake bank <= and then 1 done sto
+                if stake 0 > stake bank ≤ and then 1 'done' sto
                 else
-                    0 stake sto
+                    0 'stake' sto
                     "Bank " bank + 1 disp
                     "Retry bet or A / Q" 2 disp
                 end
             end
             code 55.1 == then
-                if stake 0 < then 0 else stake enter 10 mod - 10 / end stake sto
+                if stake 0 < then 0 else stake dup 10 mod - 10 / end 'stake' sto
                 "Bet: " stake + 1 disp
             end
-            code bjDigit digit sto
-            if digit 0 >= stake 0 >= and then
-                if stake bank <= then stake 10 * digit + stake sto end
+            code bjDigit 'digit' sto
+            if digit 0 ≥ stake 0 ≥ and then
+                if stake bank ≤ then stake 10 * digit + 'stake' sto end
                 "Bet: " stake + 1 disp
                 if stake bank > then "Over balance" 2 disp end
-            else -1 stake sto "Invalid. Enter: retry" 1 disp end
+            else -1 'stake' sto "Invalid. Enter: retry" 1 disp end
         end
     until done end
     stake
->> >> bjBet sto
+» » 'bjBet' sto
 
 # The deck sits above the caller's stack, below the hand's temporary values.
-<< -> bank stake <<
+« → bank stake «
     0 51 for card card next
     "Bank " bank + "  Bet " + stake +
     52 "" 0 0 "" 0 0 "" 0 0 0 0 0
-    -> caption leftCount player hard ace dealer dhard dace shown score dealerScore natural dealerNatural choice <<
+    → caption leftCount player hard ace dealer dhard dace shown score dealerScore natural dealerNatural choice «
         1 2 for roundNo
-            leftCount bjDraw player hard ace bjAdd ace sto hard sto player sto
-            leftCount 1 - leftCount sto
-            leftCount bjDraw dealer dhard dace bjAdd dace sto dhard sto dealer sto
-            leftCount 1 - leftCount sto
-            if roundNo 1 == then dealer "?" + shown sto end
+            leftCount bjDraw player hard ace bjAdd 'ace' sto 'hard' sto 'player' sto
+            leftCount 1 - 'leftCount' sto
+            leftCount bjDraw dealer dhard dace bjAdd 'dace' sto 'dhard' sto 'dealer' sto
+            leftCount 1 - 'leftCount' sto
+            if roundNo 1 == then dealer "?" + 'shown' sto end
         next
-        hard ace bjTotal score sto
-        dhard dace bjTotal dealerScore sto
-        score 21 == natural sto
-        dealerScore 21 == dealerNatural sto
+        hard ace bjTotal 'score' sto
+        dhard dace bjTotal 'dealerScore' sto
+        score 21 == 'natural' sto
+        dealerScore 21 == 'dealerNatural' sto
 
-        while score 21 < dealerNatural not and choice 2 != and repeat
+        while score 21 < dealerNatural not and choice 2 ≠ and repeat
             shown "?" player score "H Hit     S Stand" caption bjTable
-            bjChoice choice sto
+            bjChoice 'choice' sto
             if choice 1 == then
-                leftCount bjDraw player hard ace bjAdd ace sto hard sto player sto
-                leftCount 1 - leftCount sto
-                hard ace bjTotal score sto
+                leftCount bjDraw player hard ace bjAdd 'ace' sto 'hard' sto 'player' sto
+                leftCount 1 - 'leftCount' sto
+                hard ace bjTotal 'score' sto
             end
         end
 
-        while score 21 <= natural not and dealerScore 17 < and repeat
+        while score 21 ≤ natural not and dealerScore 17 < and repeat
             dealer dealerScore player score "Dealer hits..." caption bjTable 0.35 wait
-            leftCount bjDraw dealer dhard dace bjAdd dace sto dhard sto dealer sto
-            leftCount 1 - leftCount sto
-            dhard dace bjTotal dealerScore sto
+            leftCount bjDraw dealer dhard dace bjAdd 'dace' sto 'dhard' sto 'dealer' sto
+            leftCount 1 - 'leftCount' sto
+            dhard dace bjTotal 'dealerScore' sto
         end
         1 leftCount start drop next
         score dealerScore natural dealerNatural bjResult
-        -> rate message <<
-            stake rate * -> gain <<
-                bank gain + bank sto
+        → rate message «
+            stake rate * → gain «
+                bank gain + 'bank' sto
                 dealer dealerScore player score message
                 "Bank " bank + "  " + if gain 0 > then "+" + end gain + bjTable
                 bank
-            >>
-        >>
-    >>
->> >> bjRound sto
+            »
+        »
+    »
+» » 'bjRound' sto
 
 # Play until cash-out or bankruptcy. Return the final balance as x.
-<< 0 0 -> bank stake hands <<
+« 0 0 → bank stake hands «
     cllcd
     "     BLACKJACK" 1 disp
     "Bank " bank + 2 disp
@@ -163,10 +163,10 @@
     "Blackjack pays 3:2" 6 disp
     do
         "Bet?  A all-in  Q quit" 4 disp
-        bank bjBet stake sto
+        bank bjBet 'stake' sto
         if stake then
-            bank stake bjRound bank sto
-            hands 1 + hands sto
+            bank stake bjRound 'bank' sto
+            hands 1 + 'hands' sto
         end
     until bank 0 == stake 0 == or end
     if bank then
@@ -178,8 +178,8 @@
         "Bankrupt | Hands: " hands + 4 disp
     end
     bank 7 freeze
->> >> bjSession sto
+» » 'bjSession' sto
 
-<< 100 bjSession >> blackjack sto
+« 100 bjSession » 'blackjack' sto
 
 blackjack

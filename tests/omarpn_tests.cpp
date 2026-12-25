@@ -1183,6 +1183,54 @@ private slots:
         QCOMPARE(b.saveWithHistory(), before);
     }
 
+    // HP 48G Advanced User's Reference 3-97 DUP, 3-256 RAND, 3-261 RCL,
+    // 3-316 SQ. The PRNG is native to OmaRPN, independent of the HP seed.
+    void userRplObjects() {
+        Backend b;
+        auto run = [&](const QString &source) {
+            const auto words = Backend::tokenize(source);
+            for (int i = 0; i < words.size(); ++i) {
+                const auto step = b.instruction(words, i);
+                b.press(step.action, step.payload);
+                if (!b.error().isEmpty()) break;
+            }
+        };
+        run("dup");
+        QCOMPARE(b.error(), "Need X value");
+        run("rand");
+        const auto x = b.rows().last().toDouble();
+        QVERIFY(x > 0 && x < 1);
+        run("clear 1/3 dup sq");
+        QCOMPARE(b.rows(), QStringList({"1/3", "1/9"}));
+        run("clear 10 'score' sto score 1 + 'score' sto 'score' eval");
+        QCOMPARE(b.rows(), QStringList{"11"});
+        run("clear 'score' 'alias' sto alias 'alias' rcl");
+        QCOMPARE(b.rows(), QStringList({"11", "'score'"}));
+        run("clear 5 « → score « 6 'score' sto 'score' eval » » eval score");
+        QCOMPARE(b.rows(), QStringList({"6", "11"}));
+        run("clear « « → x « x sq » » 'power' sto 5 power » eval");
+        QCOMPARE(b.rows(), QStringList{"25"});
+        run("clear « if 0 then « if 1 then 3 end » else 7 end » eval");
+        QCOMPARE(b.rows(), QStringList{"7"});
+        run("clear « 2 » 'number' sto 'number' eval");
+        QCOMPARE(b.rows(), QStringList{"2"});
+        run("clear 'cycle' 'cycle' sto");
+        auto before = b.saveWithHistory();
+        run("cycle");
+        QCOMPARE(b.error(), "Program limit exceeded");
+        QCOMPARE(b.saveWithHistory(), before);
+        run("« if »");
+        QCOMPARE(b.error(), "Invalid program");
+        QCOMPARE(b.saveWithHistory(), before);
+        run("« 1 >> >>");
+        QVERIFY(!b.error().isEmpty());
+        run("clear 42 « 1 100 start score next »");
+        before = b.saveWithHistory();
+        run("eval");
+        QCOMPARE(b.error(), "Stack full");
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
     void namedPrograms() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");
@@ -1819,7 +1867,7 @@ private slots:
             QVERIFY(!b.error().isEmpty());
             QCOMPARE(b.saveWithHistory(), before);
         }
-        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << :run >>", "a << << 3 >> >>"}) {
+        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << :run >>", "a << << >> >>"}) {
             b.press("program", definition);
             QVERIFY(!b.error().isEmpty());
             QCOMPARE(b.saveWithHistory(), before);

@@ -3,6 +3,7 @@
 #include "clisessions.h"
 #include "clieditor.h"
 #include "decimal.h"
+#include "hp48.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -277,8 +278,6 @@ static bool incomplete(const QString &line) {
         if (word == "<<" || word == "«") ++depth;
         if (word == ">>" || word == "»") {
             if (--depth < 0) return false;
-            // A top-level program needs its name and STO before it can run.
-            if (!depth && i + 2 >= words.size()) return true;
         }
     }
     return depth > 0;
@@ -336,11 +335,12 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
     }
     out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
            "omarpn-cli [--full | --json] (--file | -f) PATH\n"
+           "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
            "omarpn-cli [--full | --json] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
-           "omarpn-cli '3 square 4 square + sqrt'  →  5\n\n";
+           "omarpn-cli '3 sq 4 sq + sqrt'  →  5\n\n";
     int width = 0;
     for (const auto &op : Backend::operations + Backend::statisticsKeys) {
         if (width + op.size() > 72) {
@@ -350,7 +350,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if enter 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\n<< ... >> name sto   ...> :show :back :cancel\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\n<< ... >> name sto   ...> :show :back :cancel\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -360,6 +360,13 @@ int main(int argc, char **argv) {
     Backend engine;
     QTextStream input(stdin), output(stdout), errors(stderr);
     auto args = app.arguments().mid(1);
+    if (args.value(0) == "--export-hp48" || args.value(0) == "--import-hp48") {
+        if (args.size() != 2) {
+            errors << "omarpn-cli " << args.first() << " PATH" << Qt::endl;
+            return 1;
+        }
+        return translateHp48(args.last(), args.first() == "--import-hp48", output, errors);
+    }
     if (args.value(0) == "--keys")
         return keySession(engine, args.mid(1), input, output);
     const bool noConfig = args.removeAll("--no-config") > 0;
@@ -518,7 +525,7 @@ int main(int argc, char **argv) {
             // Reports may follow a calculation. Only record the expression itself.
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
-                "msgbox disp cllcd freeze undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
+                "msgbox disp cllcd freeze undo redo clear drop dup enter swap over pick roll result lastx lastarg sto purg define "
                 "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))
