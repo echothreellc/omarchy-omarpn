@@ -105,6 +105,19 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"\033[?1049l")
     assert not state.exists()
 
+    # Phase 4B
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"8\r\033ORs\x0c")
+        t.expect(b"STWS")
+        t.expect(b"8 bit")
+        t.send(b"\r\033ORh\r\x0c")
+        t.expect(b"HEX")
+        t.expect(b"8 bit")
+        t.send(b"\033ORr\r\x0c")
+        t.expect(b"Stack")
+        t.send(b"\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

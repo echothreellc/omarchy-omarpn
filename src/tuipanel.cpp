@@ -5,6 +5,14 @@ namespace Tui {
 void Panel::open(const QString &name, const Backend &engine) {
     *this = {};
     id = name;
+    if (id == "F3") {
+        title = QObject::tr("Base");
+        const auto mode = engine.display();
+        status = mode.value("base").toString() + "  ·  " + mode.value("wordSize").toString() + " bit";
+        choices = {{"B", "BIN  ·  2", "bin"}, {"O", "OCT  ·  8", "oct"},
+                   {"D", "DEC  ·  10", "dec"}, {"H", "HEX  ·  16", "hex"},
+                   {"S", "X → STWS  (1–64 bit)", "stws"}, {"R", "RCWS → X", "rcws"}};
+    }
     filterChoices();
     updatePreview(engine);
 }
@@ -69,6 +77,11 @@ void Panel::updatePreview(const Backend &engine) {
     apply(copy, item);
     invalid = !copy.error().isEmpty();
     if (invalid) preview = copy.error();
+    else if (id == "F3") {
+        const auto mode = copy.display();
+        preview = mode.value("base").toString() + "  ·  " + mode.value("wordSize").toString() + " bit";
+        if (copy.hasX()) preview += "   X  " + copy.rows().last();
+    }
     else if (copy.hasX()) preview = "X  " + copy.rows().last();
 }
 
