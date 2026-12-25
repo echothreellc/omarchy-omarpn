@@ -65,7 +65,8 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm-max-tokens` | `4096` | Maximum generated tokens per solver response. |
 | `llm-timeout` | `120` | Seconds for the entire submission, including optional calls and retry. |
 | `llm-temperature` | `auto` | Provider default. Allow 0 for models supporting low-temperature sampling. |
-| `llm-thinking` | `auto` | Later, allow on/off for adapters with explicit support. |
+| `llm-thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
+| `llm-decision-thinking` | `auto` | Independent reasoning request for the optional decision model. Same choices. |
 | `llm-retries` | `0` | Allow at most one repair request when explicitly set to 1. |
 | `llm-decision-model` | unset | Optional classifier on the configured server. |
 | `llm-embedding-model` | unset | Optional retrieval model on the configured server. |
@@ -84,6 +85,31 @@ No network activity on startup, preference changes, completion or help. Respect 
 - Append `/api/chat` to the native Ollama base. Use [format, stream and options](https://docs.ollama.com/api/chat) with streaming off, a response schema, `num_predict` and an explicit `num_ctx` when configured. Omit optional sampling and thinking controls in auto mode.
 - [Ollama's OpenAI-compatible endpoint](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size) leaves context allocation to the server. An explicit budget there only limits what OmaRPN sends. Check the actual allocation with [ollama ps](https://docs.ollama.com/context-length).
 - In auto mode leave allocation to the server. Use known model limits when available and a compact prompt otherwise. Label estimates as estimates. Reserve output and message overhead before adding examples. For 8,192 tokens with 4,096 reserved for generation, fewer than 4,096 remain for instructions, question, examples and clarification. Drop optional examples first. Never silently truncate the question or rules. Reject impossible budgets and explain context overflow or truncated output. Keep independent byte limits even when token counts are unknown.
+
+### Reasoning controls and status
+
+Both terminal clients share these preferences. For example, request reasoning for the solver and disable it for a short classification task when both models support those choices.
+
+```text
+/config set llm-thinking on
+/config set llm-decision-thinking off
+/llm status
+```
+
+Set either preference to `auto` to omit that role's reasoning parameter and preserve the provider default. A disabled decision model keeps its preference inactive. Embeddings never receive a reasoning parameter.
+
+Use [Ollama's thinking controls](https://docs.ollama.com/capabilities/thinking) with boolean `think` where supported. Some models accept effort levels only. For [OpenAI-compatible chat](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), map `off` to `reasoning_effort=none` only where supported. Map `on` to a documented enabled level for the model and report the exact value. Low effort does not establish that reasoning is disabled. Reject known unsupported explicit settings for the active role and suggest `auto`. Surface provider rejections without silently retrying with different settings.
+
+Example local status before any request:
+
+```text
+Role       Model            Requested   Sent       Effective
+Solver     granite4.2:3b    auto        omitted    Provider default (unknown)
+Decision   tev1:0.8b        auto        omitted    Provider default (unknown)
+Context    16384            Max output  4096
+```
+
+Show the last sent parameter and effective mode only for the current configuration. Distinguish requested settings from provider-confirmed behavior. Mark unconfirmed behavior unknown even when the server accepted the request. Never display, persist or feed reasoning traces to the evaluator. Parse only the final answer. Keep aggregate token counts where available. Apply response limits to the whole reply and report truncation separately from invalid RPN.
 
 ## Optional small models
 
@@ -407,6 +433,64 @@ Run the solver baseline and every shipped configuration with `--all`. The first 
 Block sign-off for missing required runs, provider failures, safety violations or unresolved regressions. Return a nonzero exit status for incomplete runs, failed safety checks or incompatible comparisons. Review newly failing cases and accuracy, latency and resource deltas. Repeat surprising results under the same conditions to check variability. Record fixes or explicitly reviewed trade-offs before sign-off. Never waive a safety failure. Ordinary contributors and calculator users need no local models.
 
 Write a summary and machine-readable JSON under `build/llm-evaluation/`. Record the problem set, prompt and catalog revisions, model versions, actual backend, context and sampling settings. Report accuracy by category, clarification quality, invalid RPN, retrieval relevance, token use, cold and warm latency and available memory or VRAM measurements. Mark unavailable metrics and separate failed requests from incorrect answers. Exclude credentials and raw conversations. Compare like configurations across releases. Fixture success establishes client behavior only. Use live results to judge mathematical reasoning and semantic retrieval.
+
+### Reasoning and retrieval experiment
+
+Use the proposed flags for one run without changing preferences. `--thinking` and `--decision-thinking` accept `auto`, `on` or `off`. Include both roles' requested, sent and confirmed settings in JSON reports and baseline compatibility checks.
+
+```bash
+bin/llm-test --thinking on
+bin/llm-test --thinking off
+bin/llm-test --with-decision --thinking on --decision-thinking off
+bin/llm-test --compare-thinking --model granite4.2:3b
+```
+
+`--compare-thinking` runs the following paired experiment. Keep the decision model disabled and remove optional keyword examples from every arm. Use the same compact instructions and operation list throughout. The retrieval arms add only the selected references.
+
+| Arm | Solver reasoning | Embedding retrieval |
+| --- | --- | --- |
+| A | Off | Off |
+| B | On | Off |
+| C | Off | On |
+| D | On | On |
+
+The main question is whether C matches or improves on B while responding faster. Compare A with B and C with D to isolate reasoning effects. Compare A with C and B with D to isolate retrieval effects. Test decision reasoning separately with the solver and retrieval fixed. Record unsupported arms, unconfirmed modes and retrieval fallbacks separately. Never count them as evidence of the requested configuration.
+
+Run identical cases at least three times per arm, rotating order. Hold hardware, model revisions, prompt template, context, output cap, retrieval budget and sampling settings constant. Separate cold starts from warm runs. Record per-case correctness, clarification quality, invalid RPN, timeouts, median and p95 end-to-end latency, prompt and generated tokens, reasoning tokens when available, context utilization and peak memory. Include embedding and model loading costs. Report paired differences and uncertainty across problems.
+
+#### Configuration recommendation
+
+Choose on a tuning set and verify on separate held-out cases. Before running, declare acceptable accuracy and clarification loss, invalid RPN and timeout limits, and the machine's memory budget. Exclude safety failures, incomplete runs and configurations outside those limits. Among candidates that meet the quality constraints relative to the best-performing safe arm, prefer lower warm p95 latency, then lower token use. Show cold-start cost separately for occasional CLI use. If uncertainty prevents a reliable choice, report the trade-offs and collect more cases.
+
+Report the recommended settings as copyable `/config set` commands alongside hardware, provider, model versions, sample sizes and measured differences from the baseline. Keep recommendations specific to the tested setup. Never apply them automatically. Run this experiment before publishing or revising a recommendation. Keep the required `--all` release comparison independent of optional model capabilities.
+
+In CI, verify role isolation, omitted auto parameters, unsupported settings, trace exclusion and status output with mock providers. Use synthetic benchmark reports to test recommendation logic, including ties, fallback, safety failures and insufficient evidence. Document flags, status and interpretation in the shared terminal manual.
+
+### Automated configuration search
+
+Extend `bin/llm-test` with an optional local optimizer. Run `bin/llm-test --optimize` for the balanced profile or name a profile explicitly. All profiles enforce the same safety, reliability, quality and resource constraints from the [configuration recommendation](#configuration-recommendation). The profile changes how eligible candidates are ranked.
+
+| Invocation | Primary objective | Tie-breaker |
+| --- | --- | --- |
+| `bin/llm-test --optimize balanced` | Lowest warm p95 latency within the declared accuracy and clarification tolerances | Fewer tokens, then simpler configuration |
+| `bin/llm-test --optimize accuracy` | Highest correct-answer rate with appropriate clarification on ambiguous cases | Lower p95 latency |
+| `bin/llm-test --optimize speed` | Lowest median end-to-end latency within the declared p95 ceiling | Lower p95 latency |
+| `bin/llm-test --optimize low-memory` | Lowest peak VRAM on GPU or peak RAM on CPU, within both memory budgets | Lower p95 latency |
+
+#### Staged search
+
+1. **Plan and baseline.** Record the current effective settings, hardware, model revisions and supported controls. Default to the configured solver. Allow repeated `--model` arguments for explicitly selected alternatives. Show the estimated requests, token ceiling, time budget and destination before starting. Require approval for the bounded run. Never discover and benchmark unrelated models, download models or change preferences. Stop at the approved limits and label partial runs incomplete.
+2. **Screen model choices.** On a representative tuning subset, compare solver-only results with the reasoning and retrieval experiment above. Include provider defaults. Then test the decision model off and on with supported reasoning choices (`auto`, `on`, `off`). Keep promising combinations per model, including the baseline and close contenders. Avoid eliminating candidates on a single noisy timing.
+3. **Tune surviving combinations.** Try supported context budgets of 4,096, 8,192, 16,384 and 32,768 tokens and temperatures of 0, 0.1 and provider default. Respect output reservations and model limits. Distinguish a local prompt budget from actual server allocation. With embeddings enabled, test retrieval counts of 2, 4, 6 and 8 and budgets of 512, 1,024, 2,048 and 4,096 tokens. Compare C++ in memory, C++ with SQLite and `sqlite-vec` with SQLite where available. Skip duplicate effective configurations and record unsupported or unverified settings.
+4. **Confirm the recommendation.** Retest finalists with repeated paired runs on the full tuning set. Select one candidate before comparing it with the baseline on untouched validation cases. Keep release benchmarks separate from tuning. If validation fails, retain the baseline or report insufficient evidence. Never tune against the validation results. Describe the winner as the best tested configuration for this workload and machine.
+
+#### Recommendation report
+
+Save JSON and a readable summary under `build/llm-evaluation/`. Include the profile, budgets, tested and skipped choices, hardware, versions, case counts and uncertainty. Compare baseline and candidate accuracy, clarification quality, invalid RPN, median and p95 latency, cold starts, token consumption, peak RAM and peak VRAM. Identify measured versus unavailable metrics. Withhold a low-memory recommendation when the required peak measurements are unavailable.
+
+Explain each proposed change using paired results where possible. Highlight diminishing returns such as a larger context consuming more VRAM without improving accuracy. Identify settings whose effects could not be isolated. Prefer the existing configuration when gains are negligible. Print copyable `/config set` and `/config unset` commands for the reviewed changes only. Omit credentials and never apply changes automatically.
+
+Test the optimizer in CI with fixed synthetic reports covering each profile, noisy ties, missing metrics, unavailable models, budget exhaustion, fallback and validation regressions. Add a worked example to the shared terminal manual that explains how to review and reproduce a recommendation. Optimization remains separate from the mandatory `--all` release run.
 
 ## Delivery and verification
 
