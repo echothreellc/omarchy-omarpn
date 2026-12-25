@@ -15,6 +15,8 @@ public:
 
 private:
     void panelInput(Event event, Screen &screen, QTextStream &output, QString &messages);
+    QElapsedTimer browserRefresh;
+    void sessionPreview(bool refresh);
     void openPanel(const QString &name);
     void help();
     Binding browse(Event event, int height);

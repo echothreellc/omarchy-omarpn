@@ -474,5 +474,10 @@
   "Lower limits can discard older entries on save.": "Kleinere Grenzen können beim Speichern ältere Einträge entfernen.",
   "Manage terminal preferences.": "Terminaleinstellungen verwalten.",
   "Preferences": "Einstellungen",
-  "Restore %1? [y/N]": "%1 zurücksetzen? [y/N]"
+  "Restore %1? [y/N]": "%1 zurücksetzen? [y/N]",
+  "Active": "Aktiv",
+  "Default": "Standard",
+  "Locked": "Gesperrt",
+  "Incomplete session": "Unvollständige Sitzung",
+  "Invalid or unsupported session": "Ungültige oder nicht unterstützte Sitzung"
 }

@@ -756,6 +756,14 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         assert not (state / "sessions/scratch").exists()
         t.send(b"\x04")
 
+    with launch("--session", "work", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033sWoRk\x0c")
+        t.expect(b"Sessions")
+        t.expect(b"Active")
+        t.expect(b"Variables")
+        t.send(b"\033\x04")
+
     # Cross the actual CLI/TUI boundary in both directions. A hidden digit,
     # saved observations and undo state must survive process changes.
     def cli_session(data):

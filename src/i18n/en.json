@@ -474,5 +474,10 @@
   "Lower limits can discard older entries on save.": "Lower limits can discard older entries on save.",
   "Manage terminal preferences.": "Manage terminal preferences.",
   "Preferences": "Preferences",
-  "Restore %1? [y/N]": "Restore %1? [y/N]"
+  "Restore %1? [y/N]": "Restore %1? [y/N]",
+  "Active": "Active",
+  "Default": "Default",
+  "Locked": "Locked",
+  "Incomplete session": "Incomplete session",
+  "Invalid or unsupported session": "Invalid or unsupported session"
 }

@@ -6,6 +6,9 @@
 #include <QSaveFile>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 QByteArray History::lookup(const QByteArray &query) const {
     if (query == "!") return lines.value(lines.size() - 1);
@@ -52,7 +55,64 @@ QString label(const QString &name) {
     return name.isEmpty() ? QObject::tr("(unnamed)") : name;
 }
 
+// Walk from the user-selected state root without following links inside it.
+struct SessionDir {
+    int fd = -1;
+    explicit SessionDir(const QString &name) {
+        if (!name.isEmpty() && !CliSessions::validName(name)) return;
+        const int flags = O_DIRECTORY | O_RDONLY | O_CLOEXEC | O_NOFOLLOW;
+        fd = ::open(QFile::encodeName(stateDirectory()).constData(), flags);
+        if (name.isEmpty()) return;
+        for (const auto &part : {QByteArray("sessions"), name.toLatin1()}) {
+            if (fd < 0) return;
+            const int next = ::openat(fd, part.constData(), flags);
+            ::close(fd);
+            fd = next;
+        }
+    }
+    SessionDir(const SessionDir &) = delete;
+    ~SessionDir() { if (fd >= 0) ::close(fd); }
+
+    QByteArray stamp(const char *file = nullptr) const {
+        struct stat s{};
+        if (fd < 0) return {};
+        if (file) {
+            if (::fstatat(fd, file, &s, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? "-" : QByteArray();
+            if (!S_ISREG(s.st_mode)) return {};
+        } else if (::fstat(fd, &s)) return {};
+        auto token = QByteArray::number(qulonglong(s.st_dev)) + ':' + QByteArray::number(qulonglong(s.st_ino));
+        if (file) {
+            token += ':' + QByteArray::number(qlonglong(s.st_size)) + ':' + QByteArray::number(qlonglong(s.st_ctime));
+#ifdef Q_OS_LINUX
+            token += ':' + QByteArray::number(qlonglong(s.st_ctim.tv_nsec));
+#endif
+        }
+        return token;
+    }
+
+    QByteArray identity() const {
+        const auto dir = stamp(), state = stamp("session"), history = stamp("history");
+        if (dir.isEmpty() || state.isEmpty() || history.isEmpty()) return {};
+        return dir + '/' + state + '/' + history;
+    }
+
+    bool read(const char *file, QByteArray &bytes) const {
+        const int handle = ::openat(fd, file, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+        if (handle < 0) return false;
+        QFile input;
+        if (!input.open(handle, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)) {
+            ::close(handle);
+            return false;
+        }
+        struct stat info{};
+        if (::fstat(handle, &info) || !S_ISREG(info.st_mode)) return false;
+        bytes = input.readAll();
+        return input.error() == QFileDevice::NoError;
+    }
+};
+
 bool safe(const QString &name) {
+    if ((!name.isEmpty() && !CliSessions::validName(name)) || QFileInfo(stateDirectory()).isSymLink()) return false;
     const auto dir = directory(name);
     if (!name.isEmpty() && (QFileInfo(root()).isSymLink() || QFileInfo(dir).isSymLink())) return false;
     for (const auto &file : {"/session", "/history"}) {
@@ -101,10 +161,62 @@ CliSessions::CliSessions(Backend &engine, const Backend::SessionDefaults &defaul
 
 QStringList CliSessions::names() {
     QStringList result;
-    if (QFileInfo(root()).isSymLink()) return result;
+    if (QFileInfo(stateDirectory()).isSymLink() || QFileInfo(root()).isSymLink()) return result;
     const auto entries = QDir(root()).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name);
     for (const auto &name : entries)
         if (validName(name)) result.append(name);
+    return result;
+}
+
+CliSessions::Preview CliSessions::preview(const QString &name, bool details) const {
+    Preview result;
+    if (!safe(name)) {
+        result.error = QObject::tr("Session unavailable");
+        return result;
+    }
+    const bool current = lock && active == name;
+    QStringList flags;
+    if (current) flags << QObject::tr("Active");
+    if (name == defaultName) flags << QObject::tr("Default");
+    if (!current && QFileInfo::exists(stateDirectory() + "/.session-" + name + ".lock"))
+        flags << QObject::tr("Locked");
+    result.flags = flags.join("  ");
+    SessionDir dir(name);
+    result.identity = dir.identity();
+    if (!details) return result;
+    Backend copy;
+    const Backend &source = current ? engine : copy;
+    int count = commands.lines.size();
+    if (!current) {
+        QByteArray data, lines;
+        const bool missing = dir.stamp("session") == "-";
+        if (result.identity.isEmpty()) result.error = QObject::tr("Session unavailable");
+        else if (missing && (!name.isEmpty() || dir.stamp("history") != "-"))
+            result.error = QObject::tr("Incomplete session");
+        else if (!missing && !dir.read("session", data)) result.error = QObject::tr("Cannot read session");
+        else if (!missing && !copy.restore(data)) result.error = QObject::tr("Invalid or unsupported session");
+        else if (dir.stamp("history") != "-" && !dir.read("history", lines))
+            result.error = QObject::tr("Cannot read session");
+        else if (result.identity != SessionDir(name).identity()) result.error = QObject::tr("Session unavailable");
+        count = qMin(commands.limit, lines.count('\n'));
+    }
+    if (!result.error.isEmpty()) return result;
+    int programs = 0, functions = 0;
+    const auto vars = source.variables();
+    for (auto it = vars.cbegin(); it != vars.cend(); ++it) {
+        const auto code = source.program(it.key());
+        if (code.startsWith("<<")) ++programs;
+        if (code.startsWith('\'')) ++functions;
+    }
+    const auto rows = source.rows();
+    result.details = QStringList{
+        QObject::tr("Stack") + QString(" [%1]  X  ").arg(rows.size()) + rows.value(rows.size()-1, "—"),
+        QObject::tr("Variables") + " " + QString::number(vars.size() - programs - functions) +
+            "   " + QObject::tr("Programs") + " " + QString::number(programs) +
+            "   " + QObject::tr("Functions") + " " + QString::number(functions),
+        QObject::tr("History") + " " + QString::number(count) + "   " + QObject::tr("Results") +
+            " " + QString::number(source.results().size()) + "   " + QObject::tr("Undo") + " " + QString::number(source.undoDepth()),
+        "A–F  " + source.memory().join("  ")}.join('\n');
     return result;
 }
 
@@ -115,6 +227,10 @@ bool CliSessions::fail(const QString &message) {
 
 CliSessions::Lock CliSessions::acquire(const QString &name) {
     lockBusy = false;
+    if ((!name.isEmpty() && !validName(name)) || QFileInfo(stateDirectory()).isSymLink()) {
+        fail(QObject::tr("Invalid session name"));
+        return {};
+    }
     // Keep locks outside the directories that can move or disappear.
     auto guard = std::make_unique<QLockFile>(stateDirectory() + "/.session-" + name + ".lock");
     guard->setStaleLockTime(0);
@@ -141,7 +257,7 @@ bool CliSessions::load(const QString &name, Backend &candidate, History &history
 }
 
 bool CliSessions::open(const QString &name) {
-    if (!QDir().mkpath(stateDirectory())) return fail(QObject::tr("Session unavailable") + ": " + stateDirectory());
+    if (!safe(name) || !QDir().mkpath(stateDirectory())) return fail(QObject::tr("Session unavailable") + ": " + stateDirectory());
     lock = acquire(name);
     if (!lock) return false;
     if (!safe(name) || !QDir().mkpath(directory(name)))

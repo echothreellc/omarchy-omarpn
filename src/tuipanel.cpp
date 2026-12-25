@@ -276,6 +276,7 @@ void Panel::updatePreview(const Backend &engine) {
     preview.clear();
     if (matches.isEmpty()) return;
     const auto &item = current();
+    if (item.action == "session") return;
     if (item.action == "result") {
         preview = engine.inspectResult(item.key.toULongLong()).value("literal").toString();
         return;
@@ -333,8 +334,60 @@ void Panel::updatePreview(const Backend &engine) {
     } else if (copy.hasX()) preview = "X  " + copy.rows().last();
 }
 
+void Workspace::sessionPreview(bool refreshList) {
+    auto &p = view.panel;
+    if (refreshList && p.invalid && p.matches.isEmpty()) {
+        browserRefresh.restart();
+        return;
+    }
+    if (refreshList) {
+        const auto selected = p.matches.isEmpty() ? QString() : p.current().key;
+        p.choices.clear();
+        auto names = CliSessions::names();
+        names.prepend(QString());
+        if (!config.session.isEmpty() && !names.contains(config.session)) names.append(config.session);
+        for (const auto &name : names) {
+            const auto info = commands.sessions.preview(name, false);
+            const auto label = name.isEmpty() ? QObject::tr("(unnamed)") : name;
+            p.choices.append({label, info.flags, "session", name});
+        }
+        p.filterChoices();
+        if (!selected.isEmpty()) {
+            const auto found = std::find_if(p.matches.cbegin(), p.matches.cend(),
+                [&](const auto &item) { return item.key == selected; });
+            if (found == p.matches.cend()) {
+                p.matches.clear();
+                p.preview = QObject::tr("Session unavailable") + "  " + selected;
+                p.invalid = true;
+                browserRefresh.restart();
+                return;
+            }
+            p.selected = found - p.matches.cbegin();
+        }
+    }
+    browserRefresh.restart();
+    if (p.matches.isEmpty()) return;
+    const auto info = commands.sessions.preview(p.current().payload);
+    p.identity = info.identity;
+    p.invalid = !info.error.isEmpty();
+    p.preview = p.invalid ? info.error : info.details;
+}
+
 void Workspace::openPanel(const QString &name) {
     auto &p = view.panel;
+    if (name == "Alt+S") {
+        if (fresh) {
+            view.message = QObject::tr("Session management unavailable with --fresh");
+            return;
+        }
+        p = {};
+        p.id = name;
+        p.title = QObject::tr("Sessions");
+        p.status = view.session;
+        p.searchable = true;
+        sessionPreview(true);
+        return;
+    }
     if (name != "Alt+H" && name != "Alt+R") {
         p.open(name, engine, config);
         return;
@@ -372,6 +425,15 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     const auto key = event.key;
     if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) {
         p = {};
+        return;
+    }
+    if (p.id == "Alt+S") {
+        if (p.invalid && p.matches.isEmpty()) {
+            p.invalid = false;
+            sessionPreview(true);
+        }
+        p.navigate(event, screen.panelHeight(), engine);
+        sessionPreview(false);
         return;
     }
     if ((p.id == "Alt+H" || p.id == "Alt+R") && key == Key::Tab) {

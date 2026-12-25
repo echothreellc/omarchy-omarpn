@@ -163,7 +163,11 @@ int main(int argc, char **argv) try {
         CHECK(Terminal::classify(engine, command).first().role == Terminal::Role::Command);
     CHECK(!workspace.submit("/full 99").evaluation.ok());
     CHECK(workspace.sessions.open("work"));
+    CHECK(!workspace.sessions.preview("../outside").error.isEmpty());
+    CHECK(!workspace.sessions.preview("missing").error.isEmpty());
+    CHECK(!CliSessions::names().contains("missing"));
     workspace.submit("/session copy other");
+    CHECK(workspace.sessions.preview("other").details.contains("Stack"));
     CHECK(Terminal::complete(engine, "/session use ot", false).candidates.isEmpty());
     CHECK(Terminal::completeInteractive(engine, "/session use ot", false, false).candidates.contains("other"));
     CHECK(CliSessions::names().contains("other"));

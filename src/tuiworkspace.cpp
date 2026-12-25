@@ -215,6 +215,10 @@ void Workspace::search(Event event) {
 }
 
 bool Workspace::paletteReady() {
+    if (view.panel.id == "Alt+S" && browserRefresh.elapsed() >= 1000) {
+        sessionPreview(true);
+        return true;
+    }
     if (!paletteDelay.isValid() || paletteDelay.elapsed() < 500) return false;
     paletteDelay.invalidate();
     updatePalette(true);

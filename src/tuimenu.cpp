@@ -57,6 +57,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::Command, "status", QObject::tr("Status"), prompt, "status"},
         {Action::Panel, "Alt+R", QObject::tr("Results"), prompt},
         {Action::None, "/results", QObject::tr("Results"), prompt},
+        {Action::Panel, "Alt+S", QObject::tr("Sessions"), prompt},
         {Action::Panel, "Alt+H", QObject::tr("History"), prompt},
         {Action::None, "/history", QObject::tr("History"), prompt},
         {Action::Command, "regs", QObject::tr("Memory"), prompt, "regs"},

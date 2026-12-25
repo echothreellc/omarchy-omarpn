@@ -89,8 +89,8 @@ bool Screen::open(bool color, bool highlight) {
     define_key("\033r", KEY_MAX + 9);
     define_key("\033h", KEY_MAX + 8);
     define_key("\033m", KEY_MAX + 7);
-    for (const char *sequence : {"\033p", "\033s"})
-        define_key(sequence, KEY_MAX + 3);
+    define_key("\033p", KEY_MAX + 3);
+    define_key("\033s", KEY_MAX + 10);
     define_key("\033[1;5D", KEY_MAX + 4);
     define_key("\033[1;5C", KEY_MAX + 5);
     define_key("\033[1;2D", KEY_SLEFT);
@@ -203,6 +203,7 @@ Event Screen::next(int timeout) {
         }
         if (pasting) return {Key::Idle};
         switch (c) {
+        case KEY_MAX + 10: return {Key::Panel, 'S'};
         case KEY_MAX + 9: return {Key::Panel, 'R'};
         case KEY_MAX + 8: return {Key::Panel, 'H'};
         case KEY_MAX + 7: return {Key::Panel, 'M'};
@@ -643,6 +644,8 @@ static void calculatorPanel(const Panel &panel, int height) {
     curs_set(0);
     const int width = COLS - 4;
     put(0, 2, printable(panel.status), width, COLOR_PAIR(3) | A_BOLD);
+    const int extra = panel.id == "Alt+S" ? qMin(3, height - 1) : 0;
+    height -= extra;
     frame(1, 0, height + 2, COLS, panel.title);
     const int first = qMax(0, panel.selected - height + 1);
     if (panel.matches.isEmpty()) put(2, 2, printable(QObject::tr("No matches")), width);
@@ -658,11 +661,14 @@ static void calculatorPanel(const Panel &panel, int height) {
         put(row, 2, printable(item.key), column - 1, active ? A_REVERSE : COLOR_PAIR(3));
         put(row, 2 + column, printable(item.label), width - column, active ? A_REVERSE : A_NORMAL);
     }
-    frame(LINES - 5, 0, LINES - 2, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
+    frame(LINES - 5 - extra, 0, LINES - 2, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
     const auto line = panel.searchable ? "/ " + panel.filter :
                       panel.matches.isEmpty() ? QString() : panel.current().label;
-    put(LINES - 4, 2, printable(line), width);
-    put(LINES - 3, 2, printable(panel.preview), width, COLOR_PAIR(panel.invalid ? 4 : 2) | A_BOLD);
+    put(LINES - 4 - extra, 2, printable(line), width);
+    const auto details = panel.preview.split('\n');
+    for (int i = 0; i <= extra; ++i)
+        put(LINES - 3 - extra + i, 2, printable(details.value(i)), width,
+            i ? A_NORMAL : COLOR_PAIR(panel.invalid ? 4 : 2) | A_BOLD);
     QStringList hints{QObject::tr("Esc  Back")};
     if (!panel.matches.isEmpty() && !panel.invalid && !panel.current().action.isEmpty() &&
         panel.current().action != "info")

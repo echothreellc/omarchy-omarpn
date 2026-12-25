@@ -474,5 +474,10 @@
   "Lower limits can discard older entries on save.": "Lavere grænser kan fjerne ældre poster ved lagring.",
   "Manage terminal preferences.": "Administrer terminalindstillinger.",
   "Preferences": "Indstillinger",
-  "Restore %1? [y/N]": "Gendan %1? [y/N]"
+  "Restore %1? [y/N]": "Gendan %1? [y/N]",
+  "Active": "Aktiv",
+  "Default": "Standard",
+  "Locked": "Låst",
+  "Incomplete session": "Ufuldstændig session",
+  "Invalid or unsupported session": "Ugyldig eller ikke understøttet session"
 }

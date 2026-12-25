@@ -11,6 +11,7 @@ struct Choice {
 };
 
 struct Panel {
+    QByteArray identity;
     QString id, title, status, filter, preview;
     QList<Choice> choices, matches;
     int selected = 0, tab = 0;

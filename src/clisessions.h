@@ -24,6 +24,11 @@ public:
                 const QString &defaultName, QTextStream &output, QTextStream &errors);
     static bool validName(const QString &name);
     static QStringList names();
+    struct Preview {
+        QString flags, details, error;
+        QByteArray identity;
+    };
+    Preview preview(const QString &name, bool details = true) const;
     static void help(QTextStream &out);
     static QStringList completions(const QString &before, bool fresh);
 
