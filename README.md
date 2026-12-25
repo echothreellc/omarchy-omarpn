@@ -1958,6 +1958,7 @@ The menu shows the current observation count beside **NΣ**.
 | `rclsig` | — | Push an independent matrix copy, even for a single column |
 | `clsig` | CLΣ | Clear the dataset and leave the stack intact |
 | `mean` | MEAN | Arithmetic mean |
+| `median` | — | Middle value or mean of the two central values |
 | `tot` | TOT | Sum of the observations |
 | `minsig` | MINΣ | Smallest observation |
 | `maxsig` | MAXΣ | Largest observation |
@@ -1984,7 +1985,24 @@ limit can still be reduced with `sig-` before recall. When copying scalar
 observations into a matrix, `rclsig` uses the stored decimal value for
 symbolic π fractions and approximate labels. Ordinary fractions stay exact.
 
-Descriptive statistics (`mean` through `pvar`) currently require one column.
+Each descriptive statistic from `mean` through `pvar` works on every column
+independently. One column gives a scalar. Multiple columns give one vector
+in column order. For example, enter hours studied and exam scores.
+
+```text
+omarpn> [[1 65][2 70][3 75][4 85][5 90]] stosig
+omarpn> mean
+X 1  [3 77]
+omarpn> median
+Y 2  [3 77]
+X 1  [3 75]
+```
+
+`median` is an OmaRPN extension. It sorts a copy of each column, preserving
+the original rows. With an even number of rows it averages the two central
+values. For example, `[[3 10][1 30]] stosig median` returns `[2 20]`.
+If a calculation fails in any column, the stack and dataset stay unchanged.
+
 Try `omarpn-cli '10 sig+ 20 sig+ 30 sig+ mean'` to get **20**. At the
 interactive prompt, enter the same expression, then type `sdev` to push
 **10** above the mean. Calculating a statistic leaves the observations

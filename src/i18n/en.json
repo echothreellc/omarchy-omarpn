@@ -197,6 +197,7 @@
   "Convert y to the unit of x.": "Convert y to the unit of x.",
   "Show registers A–F.": "Show registers A–F.",
   "Rotate y left by x bits.": "Rotate y left by x bits.",
+  "OmaRPN extension. Take the middle value per column or average the middle pair. One column returns a scalar, several return a vector.": "OmaRPN extension. Take the middle value per column or average the middle pair. One column returns a scalar, several return a vector.",
   "Append a scalar, a vector row or all matrix rows. Use a vector for multiple columns, never separate stack levels.": "Append a scalar, a vector row or all matrix rows. Use a vector for multiple columns, never separate stack levels.",
   "Replace the dataset with the matrix in x.": "Replace the dataset with the matrix in x.",
   "Push a copy of the statistics matrix.": "Push a copy of the statistics matrix.",

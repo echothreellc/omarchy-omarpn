@@ -592,7 +592,7 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" '10 4 / lastarg -') == 6 ]]
 [[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
 [[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
-for name in for start next step while repeat do until if iferr case same define then else end result results stack regs status lastx lastarg pick mean var nsig clsig stosig rclsig "'stosig'" "'rclsig'" minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in for start next step while repeat do until if iferr case same define then else end result results stack regs status lastx lastarg pick mean median "'median'" var nsig clsig stosig rclsig "'stosig'" "'rclsig'" minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -694,6 +694,17 @@ if error=$("$cli" --json '<< 1 0 / >> bad sto 9 bad'); then exit 1; fi
 [[ $("$cli" 1/8 eval) == 0.125 ]]
 if error=$("$cli" --json 3/4 1/0); then exit 1; fi
 [[ $error == *'"rows":["3/4"]'* && $error == *'Division by zero'* ]]
+# HP 48G User's Guide H-13. Median is an OmaRPN extension.
+[[ $("$cli" '[[1 65][3 75]] stosig mean') == '[2 70]' ]]
+[[ $("$cli" '[[3 10][1 30]] stosig median') == '[2 20]' ]]
+[[ $("$cli" '3 sig+ 1 sig+ 7 sig+ median') == 3 ]]
+[[ $("$cli" '[[3 10][1 30]] stosig << median >> eval drop sig-') == '[1 30]' ]]
+# At 64 significant digits the exact median lies halfway between integers.
+# The lower even neighbor wins for 0.5 and the upper even neighbor for 1.5.
+prefix=1$(printf '%062d' 0)
+[[ $("$cli" "[[${prefix}0][${prefix}1]] stosig median ${prefix}0 -") == 0 ]]
+[[ $("$cli" "[[${prefix}1][${prefix}2]] stosig median ${prefix}2 -") == 0 ]]
+[[ $("$cli" help median) == *'OmaRPN extension'* ]]
 # HP 48G User's Guide G-36, G-46 and H-39.
 [[ $("$cli" '[[1 65][2 70]] stosig [3 75] sig+ rclsig') == '[[1 65][2 70][3 75]]' ]]
 [[ $("$cli" '[[1 2]] stosig [[1 2]] stosig nsig') == 1 ]]
@@ -1038,10 +1049,10 @@ EOF
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/eigen" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $session == *$'\033[36mschur\033[0m'*'{ 2 2 }'*$'\033[36megv\033[0m'*'{ 2 }'*$'\033[36megvl\033[0m'*'{ 2 }'* ]]
     [[ $(cat "$XDG_STATE_HOME/eigen/omarpn-cli/history") == $'2 idn schur size\n2 idn egv size\n2 idn egvl size' ]]
-    session=$(printf '[[1 2]] stosi\t\n[[1][2 3]] sig+\nrclsi\t\nquit\n' |
+    session=$(printf '[[1 2]] stosi\t\nmedi\t\n[[1][2 3]] median\nrclsi\t\nquit\n' |
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/stats" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
-    [[ $session == *$'\033[36mstosig\033[0m'*$'\033[31m[[1][2 3]]\033[0m'*$'\033[36mrclsig\033[0m'*'[[1 2]]'* ]]
-    [[ $(cat "$XDG_STATE_HOME/stats/omarpn-cli/history") == $'[[1 2]] stosig\n[[1][2 3]] sig+\nrclsig' ]]
+    [[ $session == *$'\033[36mstosig\033[0m'*$'\033[36mmedian\033[0m'*'[1 2]'*$'\033[31m[[1][2 3]]\033[0m'*$'\033[36mrclsig\033[0m'*'[[1 2]]'* ]]
+    [[ $(cat "$XDG_STATE_HOME/stats/omarpn-cli/history") == $'[[1 2]] stosig\nmedian\n[[1][2 3]] median\nrclsig' ]]
     # Exercise the live editor, including the last repaint before Return.
     session=$(printf '%s\n' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
         '[[1][2 3]]' '[1 dup]' '[1_m]' '(2,-3e4)' '(1,)' 'π/2' '1/0' '1/2_m' \
@@ -1057,10 +1068,10 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
-    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
-    [[ $session == *'[[7 8]] stosig rclsig'*'[[7 8]]'* && $session != *$'\033[36mstosig'* ]]
+    [[ $session == *'[[7 8]] stosig rclsig median'*'[7 8]'* && $session != *$'\033[36mstosig'* && $session != *$'\033[36mmedian'* ]]
     [[ $session == *'schur egv drop egvl'*'[1 1]'* && $session != *$'\033[36megv'* ]]
     : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     # The editor must account for invisible prompt bytes during completion and search.

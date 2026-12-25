@@ -197,6 +197,7 @@
   "Convert y to the unit of x.": "Convertir y dans l’unité de x.",
   "Show registers A–F.": "Afficher les registres A–F.",
   "Rotate y left by x bits.": "Faire pivoter y de x bits vers la gauche.",
+  "OmaRPN extension. Take the middle value per column or average the middle pair. One column returns a scalar, several return a vector.": "Extension OmaRPN. Prendre la valeur centrale de chaque colonne ou la moyenne des deux valeurs centrales. Une colonne donne un scalaire, plusieurs donnent un vecteur.",
   "Append a scalar, a vector row or all matrix rows. Use a vector for multiple columns, never separate stack levels.": "Ajouter un scalaire, un vecteur ligne ou toutes les lignes d’une matrice. Pour plusieurs colonnes, utiliser un vecteur et non plusieurs niveaux de la pile.",
   "Replace the dataset with the matrix in x.": "Remplacer les données par la matrice en x.",
   "Push a copy of the statistics matrix.": "Empiler une copie de la matrice statistique.",

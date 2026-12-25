@@ -611,7 +611,9 @@ private slots:
         b.press("paste", "[[2 8][3 9]]");
         b.press("sig+");
         QCOMPARE(b.display()["observations"].toInt(), 3);
-        fails("mean");
+        b.press("mean");
+        QCOMPARE(b.error(), QString());
+        b.press("drop");
         b.press("paste", "5");
         fails("sig+");
         b.press("drop");
@@ -656,6 +658,55 @@ private slots:
         b.press("rclsig");
         QCOMPARE(b.error(), QString());
         QCOMPARE(b.display()["observations"].toInt(), 1024);
+    }
+
+    // HP 48G User's Guide H-13, MEAN and MINΣ return one result in
+    // column order. MEDIAN is an OmaRPN extension with the same shape.
+    void columnStatistics() {
+        Backend b;
+        auto check = [&](QString op, QString expected) {
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+            QCOMPARE(b.save(), before);
+        };
+        auto fails = [&](QString op, QString error) {
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("median", "No observations");
+        b.press("paste", "[[5 90][1 65][4 85][3 75][2 70]]");
+        b.press("stosig");
+        check("mean", "[3 77]");
+        check("tot", "[15 385]");
+        check("minsig", "[1 65]");
+        check("maxsig", "[5 90]");
+        check("var", "[2.5 107.5]");
+        check("pvar", "[2 86]");
+        check("median", "[3 75]");
+        b.press("paste", "[[4 10][2 18][6 14]]");
+        b.press("stosig");
+        check("sdev", "[2 4]");
+        check("median", "[4 14]");
+        b.press("paste", "[[1/3 9 -1][2/3 3 -1]]");
+        b.press("stosig");
+        check("median", "[0.5 6 -1]");
+        check("psdev", "[0.1666666666666666666666666666666666666666666666666666666666666667 3 0]");
+        b.press("sig-");
+        fails("var", "Need at least two observations");
+        fails("sdev", "Need at least two observations");
+        check("psdev", "[0 0 0]");
+        b.press("paste", "[[1 1e10000][2 -1e10000]]");
+        b.press("stosig");
+        fails("pvar", "Numeric overflow");
+        check("median", "[1.5 0]");
+        b.press("paste", "[[10000000000000000000003][10000000000000000000000]]");
+        b.press("stosig");
+        check("median", "10000000000000000000001.5");
     }
 
     void statisticsErrors() {

@@ -197,6 +197,7 @@
   "Convert y to the unit of x.": "Konvertér y til enheden for x.",
   "Show registers A–F.": "Vis registrene A–F.",
   "Rotate y left by x bits.": "Rotér y x bit til venstre.",
+  "OmaRPN extension. Take the middle value per column or average the middle pair. One column returns a scalar, several return a vector.": "OmaRPN-udvidelse. Brug den midterste værdi i hver kolonne eller gennemsnittet af de to midterste. Én kolonne giver en skalar, flere en vektor.",
   "Append a scalar, a vector row or all matrix rows. Use a vector for multiple columns, never separate stack levels.": "Tilføj en skalar, en vektorrække eller alle matrixrækker. Brug en vektor til flere kolonner, aldrig separate stakniveauer.",
   "Replace the dataset with the matrix in x.": "Erstat datasættet med matricen i x.",
   "Push a copy of the statistics matrix.": "Læg en kopi af statistikmatricen på stakken.",

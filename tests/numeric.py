@@ -8,6 +8,7 @@ import operator
 from pathlib import Path
 import random
 import secrets
+import statistics
 import subprocess
 import sys
 import time
@@ -164,10 +165,11 @@ def calculate(group, rng):
         data = [offset + integer(-999, 999) for _ in range(integer(2, 12))]
         n = len(data)
         mean = D(sum(data)) / n
-        op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev"))
+        op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev", "median", "minsig", "maxsig"))
         # Two-pass centered variance, independent of the engine's raw moments.
         variance = sum((D(x) - mean)**2 for x in data) / (n - int(op in ("var", "sdev")))
-        result = {"mean": mean, "tot": D(sum(data))}.get(op, variance)
+        result = {"mean": mean, "tot": D(sum(data)), "median": statistics.median(map(D, data)),
+                  "minsig": D(min(data)), "maxsig": D(max(data))}.get(op, variance)
         if op.endswith("sdev"):
             result = result.sqrt()
         return " ".join(f"{x} sig+" for x in data) + " " + op, result

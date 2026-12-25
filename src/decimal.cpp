@@ -1600,6 +1600,18 @@ Decimal::Fraction Decimal::determinant2(const QString &a, const QString &b, cons
 // The backend checks the dataset and sample size before calling. Accumulate
 // exactly so subtracting two large, nearly equal terms cannot erase the variance.
 Decimal::Result Decimal::statistic(const QString &key, const QStringList &values) {
+    if (key == "median") {
+        std::vector<mpq_class> sorted;
+        sorted.reserve(values.size());
+        for (const auto &value : values) sorted.push_back(coefficient(value));
+        std::sort(sorted.begin(), sorted.end());
+        const auto mid = sorted.size() / 2;
+        mpq_class median = sorted[mid];
+        if (sorted.size() % 2 == 0) median = (sorted[mid - 1] + median) / 2;
+        Number number;
+        mpfr_set_q(number.v, median.get_mpq_t(), nearest);
+        return number.format(decimalRounding(number.v, [&] { return median; }));
+    }
     const bool extreme = key == "minsig" || key == "maxsig";
     const bool spread = !extreme && key != "mean" && key != "tot";
     mpq_class sum, squares, result;

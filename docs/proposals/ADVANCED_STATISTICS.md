@@ -1,7 +1,7 @@
 # Advanced statistics
 
-**Phase 1 is implemented. Column-wise calculations and later phases are proposed.**
-OmaRPN already supports [12 single-variable commands](../../README.md#statistics).
+**Phases 1 and 2 are implemented. Column selection and later phases are proposed.**
+OmaRPN supports [matrix datasets and column-wise statistics](../../README.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
 [statistics roadmap](../../ROADMAP.md#statistics).

@@ -10,7 +10,7 @@
 #include <QRandomGenerator>
 
 const QStringList Backend::statisticsKeys{
-    "sig+", "sig-", "nsig", "clsig", "stosig", "rclsig", "mean", "tot",
+    "sig+", "sig-", "nsig", "clsig", "stosig", "rclsig", "mean", "median", "tot",
     "minsig", "maxsig", "sdev", "psdev", "var", "pvar"
 };
 
@@ -1758,16 +1758,21 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
                 data.items.resize(start);
                 if (!start) data.columns = 0;
             } else {
-                if (data.columns != 1) return tr("Invalid array dimensions");
-                if ((key == "sdev" || key == "var") && data.items.size() < 2)
+                const int rows = data.rowCount();
+                if ((key == "sdev" || key == "var") && rows < 2)
                     return tr("Need at least two observations");
-                QStringList values;
-                values.reserve(data.items.size());
-                for (const auto &v : std::as_const(data.items))
-                    values.append(v.magnitude());
-                const auto result = Decimal::statistic(key, values);
-                if (result.error != Decimal::Error::None) return mathMessage(result.error);
-                s.append(Value::real(result.value));
+                auto results = Value::array(false);
+                results.columns = data.columns;
+                for (int column = 0; column < data.columns; ++column) {
+                    QStringList values;
+                    values.reserve(rows);
+                    for (int row = 0; row < rows; ++row)
+                        values.append(data.items.at(row * data.columns + column).magnitude());
+                    const auto result = Decimal::statistic(key, values);
+                    if (result.error != Decimal::Error::None) return mathMessage(result.error);
+                    results.items.append(Value::real(result.value));
+                }
+                s.append(data.columns == 1 ? results.items.first() : results);
             }
         }
         return {};
