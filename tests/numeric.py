@@ -166,8 +166,8 @@ def calculate(group, rng):
         n = len(data)
         mean = D(sum(data)) / n
         op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev", "median", "minsig", "maxsig",
-                   "corr", "cov"))
-        if op in ("corr", "cov"):
+                   "corr", "cov", "lr", "lr drop", "predx", "predy"))
+        if op in ("corr", "cov", "lr", "lr drop", "predx", "predy"):
             other = [integer(-999, 999) - offset for _ in data]
             rows = "".join(f"[{a} 0 {b}]" for a, b in zip(data, other))
             line = f"[{rows}] stosig 3 1 colsig {op}"
@@ -177,8 +177,26 @@ def calculate(group, rng):
             xy = D(sum(a*b for a, b in pairs))
             if op == "cov":
                 return line, xy / (n * (n - 1))
-            scale = D(sum(a*a for a, b in pairs) * sum(b*b for a, b in pairs))
-            return line, xy / scale.sqrt() if scale else "Undefined result"
+            xx = sum(b*b for a, b in pairs)  # Independent column 3.
+            if op == "corr":
+                scale = D(sum(a*a for a, b in pairs) * xx)
+                return line, xy / scale.sqrt() if scale else "Undefined result"
+            query = integer(-999, 999)
+            if op in ("predx", "predy"):
+                line = f"[{rows}] stosig 3 1 colsig {query} {op}"
+            if not xx:
+                return line, "Singular fit"
+            slope = Fraction(int(xy), xx)
+            intercept = (sum(data) - slope * sum(other)) / n
+            if op == "predx":
+                if not slope:
+                    return line, "Division by zero"
+                result = (query - intercept) / slope
+            elif op == "predy":
+                result = intercept + slope * query
+            else:
+                result = slope if op == "lr" else intercept
+            return line, D(result.numerator) / result.denominator
         # Two-pass centered variance, independent of the engine's raw moments.
         variance = sum((D(x) - mean)**2 for x in data) / (n - int(op in ("var", "sdev")))
         result = {"mean": mean, "tot": D(sum(data)), "median": statistics.median(map(D, data)),

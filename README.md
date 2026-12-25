@@ -1971,6 +1971,10 @@ The menu shows the current observation count beside **NΣ**.
 | `j ycol` | — | Change only the dependent column |
 | `corr` | — | Pearson correlation of the selected columns |
 | `cov` | — | Sample covariance of the selected columns |
+| `linfit` | — | Select the linear model (default) |
+| `lr` | — | Push the intercept followed by the slope |
+| `x predy` | — | Replace x with the fitted y value |
+| `y predx` | — | Solve the fitted line for x given y |
 
 For example, store two observations, append a third and recall the matrix.
 
@@ -2052,6 +2056,37 @@ each column’s mean, multiply the deviations in each row, then divide the
 sum of those products by n − 1. A constant column makes
 covariance zero and correlation undefined. OmaRPN reports
 `Undefined result` for that correlation and leaves the stack intact.
+
+### Linear regression and prediction
+
+`lr` fits **y = b + m × x** by least squares using the selected columns.
+The intercept b goes to level 2 and the slope m to level 1. Leave two free
+stack levels for the result. Linear is the only model currently available,
+so `linfit` is optional.
+
+```text
+omarpn> [[1 65][2 70][3 75][4 85][5 90]] stosig
+omarpn> clear 1 2 colsig linfit lr
+Y 2  57.5
+X 1  6.5
+omarpn> clear 6 predy
+X 1  96.5
+omarpn> clear 77 predx
+X 1  3
+```
+
+The fitted score rises by 6.5 points per hour. The estimate for six hours
+is an extrapolation beyond the observed range of one to five hours.
+`predx` solves the same equation in reverse. A score of 77 corresponds to
+three hours on this line.
+
+OmaRPN recomputes the fit from the current rows and selected columns on
+every prediction. You can use `predx` or `predy` without running `lr` first.
+Predictions use unrounded coefficients and save the original input in LAST X.
+
+The fit requires at least two rows with distinct independent values.
+A constant independent column gives `Singular fit`. For a horizontal line,
+`predy` returns the intercept and `predx` reports `Division by zero`.
 
 ## Fractions
 

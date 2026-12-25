@@ -12,7 +12,7 @@
 const QStringList Backend::statisticsKeys{
     "sig+", "sig-", "nsig", "clsig", "stosig", "rclsig", "mean", "median", "tot",
     "minsig", "maxsig", "sdev", "psdev", "var", "pvar",
-    "colsig", "xcol", "ycol", "corr", "cov"
+    "colsig", "xcol", "ycol", "corr", "cov", "linfit", "lr", "predx", "predy"
 };
 
 void Backend::configure(const QString &name, const QVariant &value) {
@@ -576,6 +576,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
 static QString mathMessage(Decimal::Error error) {
     using Decimal::Error;
     switch (error) {
+    case Error::SingularFit: return Backend::tr("Singular fit");
     case Error::InvalidUnit: return Backend::tr("Invalid unit");
     case Error::IncompatibleUnits: return Backend::tr("Incompatible units");
     case Error::IntegerRequired: return Backend::tr("Integers required");
@@ -1727,6 +1728,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (statisticsKeys.contains(key)) {
+        // Linear is the only model currently available.
+        if (key == "linfit") return {};
         auto &data = state.observations;
         if (key == "colsig" || key == "xcol" || key == "ycol") {
             const int count = key == "colsig" ? 2 : 1;
@@ -1762,10 +1765,14 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         } else if (key == "clsig") {
             data = Value::array(true);
         } else {
-            if (s.size() >= 100) return full;
+            const bool predict = key == "predx" || key == "predy";
+            if (predict) {
+                if (s.isEmpty()) return tr("Need X value");
+                if (!s.constLast().isUnitlessReal()) return tr("Invalid number");
+            } else if (s.size() + (key == "lr" ? 2 : 1) > 100) return full;
             if (key == "nsig") s.append(Value::real(QString::number(state.observationCount())));
             else if (data.items.isEmpty()) return tr("No observations");
-            else if (key == "corr" || key == "cov") {
+            else if (key == "corr" || key == "cov" || key == "lr" || predict) {
                 if (state.xColumn > data.columns || state.yColumn > data.columns)
                     return tr("Invalid array index");
                 if (data.rowCount() < 2) return tr("Need at least two observations");
@@ -1774,9 +1781,11 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
                     x.append(data.items.at(offset + state.xColumn - 1).magnitude());
                     y.append(data.items.at(offset + state.yColumn - 1).magnitude());
                 }
-                const auto result = Decimal::pairedStatistic(key, x, y);
-                if (result.error != Decimal::Error::None) return mathMessage(result.error);
-                s.append(Value::real(result.value));
+                const auto results = Decimal::pairedStatistics(key, x, y, predict ? s.constLast().magnitude() : QString());
+                for (const auto &result : results)
+                    if (result.error != Decimal::Error::None) return mathMessage(result.error);
+                if (predict) state.takeArgs(1);
+                for (const auto &result : results) s.append(Value::real(result.value));
             } else if (key == "rclsig") {
                 if (data.items.size() > arrayLimit) return tr("Array storage limit exceeded");
                 auto copy = data;

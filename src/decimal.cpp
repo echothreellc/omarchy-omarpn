@@ -1597,7 +1597,8 @@ Decimal::Fraction Decimal::determinant2(const QString &a, const QString &b, cons
                          a.contains('/') || b.contains('/') || c.contains('/') || d.contains('/'));
 }
 
-Decimal::Result Decimal::pairedStatistic(const QString &key, const QStringList &x, const QStringList &y) {
+QList<Decimal::Result> Decimal::pairedStatistics(const QString &key, const QStringList &x,
+                                                const QStringList &y, const QString &input) {
     Q_ASSERT(x.size() == y.size() && x.size() >= 2);
     const long n = x.size();
     mpq_class sx, sy, xx, yy, xy;
@@ -1607,27 +1608,37 @@ Decimal::Result Decimal::pairedStatistic(const QString &key, const QStringList &
         sx += a;
         sy += b;
         xy += a * b;
-        if (key == "corr") {
-            xx += a * a;
-            yy += b * b;
-        }
+        if (key != "cov") xx += a * a;
+        if (key == "corr") yy += b * b;
     }
     // Center exactly before conversion, even for offsets far larger than the spread.
     xy -= sx * sy / n;
-    Number result;
-    if (key == "cov") {
-        xy /= n - 1;
-        mpfr_set_q(result.v, xy.get_mpq_t(), nearest);
-        return result.format(decimalRounding(result.v, [&] { return xy; }));
-    }
+    const auto rounded = [](const mpq_class &value) {
+        Number number;
+        mpfr_set_q(number.v, value.get_mpq_t(), nearest);
+        return number.format(decimalRounding(number.v, [&] { return value; }));
+    };
+    if (key == "cov") return {rounded(xy / (n - 1))};
     xx -= sx * sx / n;
+    if (key != "corr") {
+        if (xx == 0) return {Result{{}, Error::SingularFit}};
+        const mpq_class slope = xy / xx;
+        const mpq_class intercept = (sy - slope * sx) / n;
+        if (key == "lr") return {rounded(intercept), rounded(slope)};
+        // Predict with the unrounded line, including for inverse prediction.
+        const auto value = coefficient(input);
+        if (key == "predy") return {rounded(intercept + slope * value)};
+        if (slope == 0) return {Result{{}, Error::DivisionByZero}};
+        return {rounded((value - intercept) / slope)};
+    }
     yy -= sy * sy / n;
-    if (xx == 0 || yy == 0) return {{}, Error::Undefined};
+    if (xx == 0 || yy == 0) return {Result{{}, Error::Undefined}};
+    Number result;
     const mpq_class squared = xy * xy / (xx * yy);
     mpfr_set_q(result.v, squared.get_mpq_t(), nearest);
     mpfr_sqrt(result.v, result.v, nearest);
     if (xy < 0) mpfr_neg(result.v, result.v, nearest);
-    return result.format();
+    return {result.format()};
 }
 
 // The backend checks the dataset and sample size before calling. Accumulate

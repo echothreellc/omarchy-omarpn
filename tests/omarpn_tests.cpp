@@ -807,6 +807,104 @@ private slots:
         check("cov", "-6");
     }
 
+    // HP 48G User's Guide H-12 (LR) and H-18 (PREDX, PREDY).
+    // OmaRPN refits on every prediction instead of reading cached coefficients.
+    void linearRegression() {
+        Backend b;
+        auto push = [&](QString literal) {
+            b.press("paste", literal);
+            QCOMPARE(b.error(), QString());
+        };
+        auto load = [&](QString matrix) {
+            b.press("clear");
+            push(matrix);
+            b.press("stosig");
+            QCOMPARE(b.error(), QString());
+        };
+        auto check = [&](QString op, QString expected) {
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+        };
+        auto fails = [&](QString op, QString error) {
+            const auto saved = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), saved);
+        };
+        b.press("linfit");
+        QCOMPARE(b.error(), QString());
+        fails("lr", "No observations");
+        fails("predx", "Need X value");
+        load("[[1 2]]");
+        fails("lr", "Need at least two observations");
+        load("[[1 65][2 70][3 75][4 85][5 90]]");
+        const auto data = b.save();
+        b.press("lr");
+        QCOMPARE(b.rows(), QStringList({"57.5", "6.5"}));
+        b.press("undo");
+        QCOMPARE(b.save(), data);
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList({"57.5", "6.5"}));
+        push("6");
+        check("predy", "96.5");
+        push("77");
+        check("predx", "3");
+        check("lastx", "77");
+        push("[2]");
+        fails("predy", "Invalid number");
+        load("[[1 2][1 3]]");
+        fails("lr", "Singular fit");
+        push("3");
+        fails("predy", "Singular fit");
+        fails("predx", "Singular fit");
+        load("[[1 7][2 7]]");
+        b.press("lr");
+        QCOMPARE(b.rows(), QStringList({"7", "0"}));
+        push("1/3");
+        check("predy", "7");
+        check("lastx", "1/3");
+        push("7");
+        fails("predx", "Division by zero");
+        check("lastx", "1/3");
+        load("[[0 0 5][3 1 2]]");
+        push("3");
+        check("predy", "1");
+        push("3");
+        b.press("ycol");
+        push("3");
+        check("predy", "2");
+        push("[6 2 5]");
+        b.press("sig+");
+        push("20");
+        check("predy", "4");
+        b.press("sig-");
+        b.press("drop");
+        push("4");
+        check("predx", "1");
+        push("2");
+        b.press("ycol");
+        // A rounded slope or intercept would erase this small difference.
+        load("[[10000000000000000000000000000000000000001 0][10000000000000000000000000000000000000004 1]]");
+        push("10000000000000000000000000000000000000002");
+        check("predy", "0." + QString(64, '3'));
+        load("[[0 0][1e-10000 1e10000]]");
+        fails("lr", "Numeric overflow");
+        push("1e-10000");
+        check("predy", "1e10000");
+        load("[[0 1][1 3]]");
+        push("4");
+        for (int i = 1; i < 99; ++i) b.press("enter");
+        fails("lr", "Stack full");
+        b.press("enter");
+        check("predy", "9");
+        b.press("drop");
+        b.press("lr");
+        QCOMPARE(b.rows().size(), 100);
+        QCOMPARE(b.rows().last(), "2");
+    }
+
     void statisticsErrors() {
         Backend b;
         auto fails = [&](QString command, QString message) {
