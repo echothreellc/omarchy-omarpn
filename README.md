@@ -700,12 +700,23 @@ Use unitless integers for line and mask. Add 1 for status (lines 1–2), 2 for s
 output. Masks outside 0–7 select all areas. Each line fits 22 Unicode
 characters. Longer lines show the first 21 followed by an ellipsis.
 
-OmaRPN prints plain text at prompts and when a submission finishes, leaving terminal scrollback
-intact. Direct `disp` and `cllcd` automatically hold the display. Inside
-a program, use `freeze` before returning. A frozen stack area replaces
-normal result output. Explicit reports such as `stack` still work. The next
-interactive submission starts with a fresh display. Files and pipes produce
-one final display. Sessions and undo history store calculator values only.
+On a terminal, programs that use `disp` get a seven-line panel at `wait`,
+`input` and `msgbox`. Each turn redraws the panel in place. Try
+`omarpn-cli --file docs/examples/echohunt.rpn` and press **0** to scan.
+Earlier shell output stays above the panel. The border uses the CLI label
+color and remains visible with `--no-color` or `NO_COLOR`.
+
+The panel needs at least 27 columns and 10 rows. On a narrow or dumb
+terminal, or when the window size is unknown, updates print as plain text
+with a blank line between turns. If the window changes size or a prompt
+wraps, the next update starts below the previous one.
+
+Direct `disp` and `cllcd` automatically hold the display. Inside a program,
+use `freeze` before returning to show the final frame. A frozen stack area
+replaces normal result output. Explicit reports such as `stack` still work.
+The next interactive submission starts with a fresh display. Redirected
+output contains only the final display. Sessions and undo history store
+calculator values only.
 
 With display output, `--json` and `--keys` snapshots keep `rows` for the
 calculator stack and add `freeze` for the mask and `lcd` for the seven lines

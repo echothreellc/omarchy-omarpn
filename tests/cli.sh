@@ -367,13 +367,38 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'ask: Program cancelled'*'X 1  8'*'X 1  10'* ]]
     printf '%s\n' '<< "Board" 1 disp "Move?" "" input str-> 2 * >> turn sto turn' > "$XDG_STATE_HOME/turn.rpn"
-    session=$(printf '4\n' | OMARPN_CLI="$cli" RPN_FILE="$XDG_STATE_HOME/turn.rpn" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null)
+    session=$(printf '4\n' | OMARPN_CLI="$cli" RPN_FILE="$XDG_STATE_HOME/turn.rpn" TERM=dumb timeout 5 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null)
     [[ $session == *$'Board\r\nMove?\r\n> 4\r\n8\r' ]]
     session=$(printf '1hS' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" "0 wait key -1 wait stack"' /dev/null)
     [[ $session == *$'4  82.1\r\n  3  22\r\nY 2  1\r\nX 1  41.4'* ]]
     session=$(printf '0 wait\n\0073 4 +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
+    # A real window size enables inline LCD updates, including for --file.
+    lcd_session() {
+        printf '%s' "$1" | OMARPN_CLI="$cli" TERM="$2" LCD_COLS="$3" RPN_FILE="$XDG_STATE_HOME/lcd.rpn" \
+            timeout 5 script -qec 'stty rows 24 cols "$LCD_COLS"; "$OMARPN_CLI" -f "$RPN_FILE"' /dev/null
+    }
+    cat > "$XDG_STATE_HOME/lcd.rpn" <<'EOF'
+<< "First turn" 1 disp 0 wait drop
+   cllcd "Next" 2 disp 0.01 wait
+   cllcd "Done" 1 disp 7 freeze >> play sto play
+EOF
+    session=$(lcd_session x xterm 80)
+    [[ $session == *'┌────────────────────────┐'*'│ First turn             │'*$'\033[9A\r┌'*'│ Next                   │'*$'\033[9A\r┌'*'│ Done                   │'* ]]
+    [[ $session != *$'\033[36m'* && $session != *$'\033[2J'* ]]
+    session=$(NO_COLOR='' lcd_session x xterm 80)
+    [[ $session == *$'\033[36m┌'*$'\033[0m'* ]]
+    for terminal in 'dumb 80' 'xterm 25'; do
+        session=$(lcd_session x $terminal)
+        [[ $session == *$'First turn\r\n\r\n\r\nNext\r\n\r\nDone'* && $session != *$'\033'* ]]
+    done
+    cat > "$XDG_STATE_HOME/lcd.rpn" <<'EOF'
+<< "Board" 1 disp "Move?" "" input 2 disp
+   "OK" msgbox "Done" 3 disp 7 freeze >> play sto play
+EOF
+    session=$(lcd_session $'4\n\n' xterm 80)
+    [[ $session == *'Move?'*'> 4'*$'\033[1A\r\033[2K\033[1A\r\033[2K\033[9A'*'│ 4 '*'Press Enter to continue'*$'\033[9A'*'│ Done '* ]]
     play_example() {
         printf '%s' "$2" | OMARPN_CLI="$cli" RPN_FILE="$1" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null
     }

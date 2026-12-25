@@ -12,6 +12,8 @@
 #include <QTextStream>
 #include <QThread>
 
+#include <cwchar>
+#include <sys/ioctl.h>
 #include <unistd.h>
 
 namespace {
@@ -184,6 +186,77 @@ struct Palette {
 private:
     QString style(const QString &text, const char *code) const {
         return enabled ? QString::fromLatin1(code) + text + "\033[0m" : text;
+    }
+};
+
+// Only move over rows printed by this submission. After a resize or a
+// possibly wrapped response, start a new frame below the old one.
+struct ProgramScreen {
+    QTextStream &out;
+    Palette border;
+    bool ansi;
+    bool shown = false;
+    int columns = 0;
+    int rows = 0;
+    int frameRows = 0;
+    int promptRows = 0;
+
+    static int cells(const QString &text) {
+        const auto chars = text.toStdWString();
+        return wcswidth(chars.data(), chars.size());
+    }
+
+    void reset() {
+        shown = false;
+        columns = 0;
+        promptRows = 0;
+    }
+
+    void draw(QStringList lines, bool final = false) {
+        constexpr int width = 22;
+        const int height = lines.size() + 2;
+        winsize size{};
+        bool framed = ansi && (!final || shown) && ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0
+                   && size.ws_col > width + 4 && size.ws_row > height;
+        QStringList padded;
+        if (framed) {
+            for (const auto &line : lines) {
+                const int n = cells(line);
+                if (n < 0 || n > width) {
+                    framed = false;
+                    break;
+                }
+                padded.append(line + QString(width - n, ' '));
+            }
+        }
+        if (framed && columns == size.ws_col && rows == size.ws_row && height == frameRows) {
+            for (int i = 0; i < promptRows; ++i) out << "\033[1A\r\033[2K";
+            out << "\033[" << height << "A\r";
+        } else if (shown) out << '\n';
+
+        shown = true;
+        promptRows = 0;
+        columns = framed ? size.ws_col : 0;
+        rows = size.ws_row;
+        frameRows = height;
+        if (!framed) {
+            while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
+            if (!lines.isEmpty()) out << lines.join('\n') << '\n';
+            return;
+        }
+        const QString bar(width + 2, QChar(0x2500));
+        const auto edge = border.label("│");
+        out << border.label("┌" + bar + "┐") << '\n';
+        for (const auto &line : padded)
+            out << edge << ' ' << line << ' ' << edge << '\n';
+        out << border.label("└" + bar + "┘") << '\n';
+    }
+
+    void promptLine(const QString &text, int prefix = 0) {
+        if (!columns) return;
+        const int n = cells(text);
+        ++promptRows;
+        if (n < 0 || n + prefix >= columns || frameRows + promptRows >= rows) columns = 0;
     }
 };
 
@@ -385,25 +458,33 @@ int main(int argc, char **argv) {
         }
         printJson(output, display);
     };
-    auto printLines = [&](QStringList lines) {
-        while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
-        if (!lines.isEmpty()) output << lines.join('\n') << '\n';
-    };
+    const bool ansi = terminal && !term.isEmpty() && term != "dumb" && term != "unknown";
+    ProgramScreen screen{output, {ansi && !noColor && qgetenv("NO_COLOR").isEmpty()
+                                  && config.color != "never"}, ansi};
     auto prompt = [&](const QString &message, QString *answer) {
-        if (engine.programDisplay().active) printLines(engine.programDisplay().lines);
-        if (!message.isEmpty()) output << message << '\n';
-        if (!answer) output << QObject::tr("Press Enter to continue") << '\n';
+        if (engine.programDisplay().active) screen.draw(engine.programDisplay().lines);
+        auto promptLine = [&](const QString &text) {
+            screen.promptLine(text);
+            output << text << '\n';
+        };
+        if (!message.isEmpty()) promptLine(message);
+        if (!answer) promptLine(QObject::tr("Press Enter to continue"));
         output.flush();
         QString acknowledgement;
-        const bool submitted = CliEditor::readResponse(answer ? *answer : acknowledgement);
-        if (!submitted) output << Qt::endl;
+        auto &reply = answer ? *answer : acknowledgement;
+        const bool submitted = CliEditor::readResponse(reply);
+        if (submitted) screen.promptLine(reply, 2); // libedit's "> " prompt
+        else {
+            screen.reset();
+            output << Qt::endl;
+        }
         return submitted;
     };
     auto attachProgramIO = [&] {
         if (terminal) engine.setProgramPrompt(prompt);
         engine.setProgramWait([&](int timeout) {
             if (terminal && timeout && engine.programDisplay().active) {
-                printLines(engine.programDisplay().lines);
+                screen.draw(engine.programDisplay().lines);
                 output.flush();
             }
             if (timeout <= 0) return terminal ? CliEditor::readKey(timeout < 0) : 0;
@@ -426,6 +507,7 @@ int main(int argc, char **argv) {
             const auto step = target.instruction(tokens, i);
             target.press(step.action, step.payload);
             if (!target.error().isEmpty()) {
+                screen.reset();
                 if (json) snapshot();
                 if (!path.isEmpty()) errors << path << ':' << lineNumber << ": ";
                 if (!json || !path.isEmpty()) errors << diagnostics.error(token + ": " + target.error()) << Qt::endl;
@@ -506,7 +588,7 @@ int main(int argc, char **argv) {
             const auto &lcd = engine.programDisplay();
             auto visible = lcd.visibleLines();
             if (!visible.isEmpty()) {
-                printLines(visible);
+                screen.draw(visible, true);
                 if (lcd.mask & 2) return;
             }
         }
@@ -580,7 +662,10 @@ int main(int argc, char **argv) {
             }
             line = line.trimmed();
             if (line.isEmpty()) continue;
-            if (interactive) engine.resetProgramDisplay();
+            if (interactive) {
+                screen.reset();
+                engine.resetProgramDisplay();
+            }
             if (interactive && line.startsWith('!') && line.size() > 1 && !line[1].isSpace()) {
                 const auto match = commands.lookup(line.mid(1).toUtf8());
                 if (match.isEmpty()) {

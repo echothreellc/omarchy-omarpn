@@ -259,6 +259,29 @@ startup defaults. Changing display precision never rounds stored values.
 Keep the CLI config file user-managed. Show which setting controls each
 default and avoid silently rewriting comments or unrelated settings.
 
+### Running interactive programs
+
+Give a running program a seven-line, 22-character LCD in the workspace.
+Use the CLI's cyan border and keep a plain border when color is disabled.
+Read `Backend::ProgramDisplay` directly. The CLI moves its cursor within
+scrollback, while the TUI owns a curses window for the same display.
+
+- Buffer `cllcd` and `disp` changes until a pause. At `wait`, `input` or
+  `msgbox`, refresh the panel and clear any rows left from the previous turn.
+  Repaint on resize without repeating a command or consuming a key.
+- Give the program keyboard focus. Route `key` and `wait` through the same
+  HP key mapping as the CLI. Keep poll, timed delay and blocking reads
+  distinct. Keep the screen responsive during delays.
+- Put prompts and acknowledgements below the LCD. Keep responses out of
+  shell history. On cancellation or failure, restore workspace focus and
+  show the diagnostic. On success, honor the `freeze` mask until the next
+  submission. One game invocation produces at most one history entry.
+
+Test with [Echo Hunt](../examples/echohunt.rpn) and
+[Blackjack](../examples/blackjack.rpn). Scan twice, resize during a wait,
+then quit. Verify the final frame stays visible and the command editor
+receives the next key. Also test a cancelled text prompt and a timed redraw.
+
 ### Program editor and debugger
 
 F4 shows named RPN programs and algebraic functions in the active session.
@@ -347,7 +370,7 @@ never reaches the history or persistence path.
 
 ### Frontend boundaries
 
-- **`omarpn-cli`** owns libedit, line-oriented rendering, ANSI escapes,
+- **`omarpn-cli`** owns libedit, inline LCD redraws, ANSI escapes,
   the prompt, pipes, positional expressions, `--file`, `--json` and `--keys`.
   Preserve the current output and exit codes for scripts.
 - **`omarpn-tui`** owns ncursesw, keyboard focus, the draft buffer, terminal
@@ -431,7 +454,7 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 
 | Phase | Scope | Acceptance check |
 | --- | --- | --- |
-| 1 | Separate `omarpn-tui` executable, shared terminal library, screen lifecycle, live stack, input, help and resize | Compute `3 4 +`, resize and quit with shell state restored |
+| 1 | Separate `omarpn-tui` executable, shared terminal library, screen lifecycle, live stack, input, [program display](#running-interactive-programs), help and resize | Compute `3 4 +`, run Echo Hunt, resize and quit with shell state restored |
 | 2 | Editing, completion, highlighting, multiline drafts and reverse search | Define and recall a multiline program as one history entry |
 | 3 | Stack browser, full precision, copy and indexed operations | Pick, roll and undo without changing hidden digits |
 | 4 | Memory, statistics, units and settings | Preview conversions and statistics without touching live state |
