@@ -4947,10 +4947,17 @@ private slots:
         };
         auto *coordinates = item(window->contentItem(), "complexIndicator");
         QVERIFY(coordinates && !coordinates->isVisible());
+        QTRY_COMPARE(indicator->width(), qRound(54 * window->property("uiScale").toReal()));
+        QCOMPARE(unit->width(), indicator->width());
+        const auto rectBaseX = indicator->x(), rectAngleX = unit->x();
         backend.press("paste", "(3,4)");
         backend.press("paste", "7");
         QTRY_VERIFY(coordinates->isVisible() && coordinates->width() > 0);
         QCOMPARE(coordinates->property("text").toString(), QString("RECT"));
+        QCOMPARE(coordinates->width(), indicator->width());
+        QCOMPARE(unit->width(), indicator->width());
+        QCOMPARE(indicator->x(), rectBaseX);
+        QCOMPARE(unit->x(), rectAngleX);
         const auto beforeCoordinates = backend.saveWithHistory();
         clickKey("complexIndicator");
         QTRY_VERIFY(item(window->contentItem(), "rect"));
@@ -5156,6 +5163,8 @@ private slots:
             QCOMPARE(backend.rows().last(), QString("(0,1)"));
             QTRY_VERIFY(coordinates->isVisible() && coordinates->width() > 0);
             coordinates->parentItem()->ensurePolished();
+            QCOMPARE(coordinates->width(), indicator->width());
+            QCOMPARE(coordinates->width(), item(window->contentItem(), "angleIndicator")->width());
             point = coordinates->mapToScene(coordinates->boundingRect().center()).toPoint();
             QTest::touchEvent(window, screen).press(0, point, window);
             QTest::touchEvent(window, screen).release(0, point, window);

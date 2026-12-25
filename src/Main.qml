@@ -384,7 +384,7 @@ ApplicationWindow {
         id: modeButton
         required property bool expanded
         focusPolicy: Qt.NoFocus
-        Layout.preferredWidth: win.scaled(win.showComplexMode ? 42 : 46)
+        Layout.preferredWidth: win.scaled(54)
         Layout.preferredHeight: win.scaled(17)
         contentItem: Label {
             text: modeButton.text + (modeButton.expanded ? " ▴" : " ▾")
@@ -422,7 +422,7 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
-            spacing: win.showComplexMode ? win.scaled(2) : 5
+            spacing: win.scaled(2)
             Item {
                 id: stackIcon
                 // Keep every bar the same number of physical pixels at fractional display scales.
@@ -472,7 +472,6 @@ ApplicationWindow {
             ModeButton {
                 objectName: "complexIndicator"
                 visible: win.showComplexMode
-                Layout.preferredWidth: win.scaled(54)
                 text: win.complexMode
                 expanded: win.complexMenu
                 onClicked: win.run("coordinates")
