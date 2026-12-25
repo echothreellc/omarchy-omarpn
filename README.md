@@ -209,6 +209,28 @@ with exit status 1. In the prompt, the operands remain available for correction.
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
 protocol. See [the command-line examples](DEVELOPMENT.md) for details.
 
+### Named sessions
+
+Start or resume a named session from the shell:
+
+```sh
+omarpn-cli --session work
+omarpn-cli --session lab
+omarpn-cli --list-sessions
+```
+
+The prompt shows the active name, for example `omarpn[work]>`. Each name
+has its own stack, registers, variables, statistics, modes, last operands,
+undo/redo, saved results and command history. Type `quit` and reopen the same
+name to continue. Run `omarpn-cli` without a name for the original default
+session. `--list-sessions` prints only named sessions, one per line.
+
+Names are case-sensitive and contain 1–64 ASCII letters, digits, hyphens or
+underscores. Start with a letter or digit. Named sessions live under
+`$XDG_STATE_HOME/omarpn-cli/sessions/NAME/`. Use `--session` only at an
+interactive terminal. You can combine it with `--full` or `--no-color`.
+Use `--fresh` on its own for a temporary session.
+
 ### Calculation results
 
 At the interactive prompt, use `results` to list saved calculations,

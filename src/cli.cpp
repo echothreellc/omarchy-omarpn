@@ -3,6 +3,7 @@
 #include "decimal.h"
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QLockFile>
 #include <QSaveFile>
@@ -21,6 +22,11 @@ QString stateDirectory() {
     QString root = qEnvironmentVariable("XDG_STATE_HOME");
     if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.local/state";
     return root + "/omarpn-cli";
+}
+
+bool validSessionName(const QString &name) {
+    static const QRegularExpression pattern(R"(\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z)");
+    return pattern.match(name).hasMatch();
 }
 
 struct History {
@@ -192,9 +198,12 @@ struct Palette {
     QString result(const QString &text) const { return style(text, "\033[1;32m"); }
     QString error(const QString &text) const { return style(text, "\033[31m"); }
 
-    const char *prompt() const {
+    QByteArray prompt(const QString &session) const {
+        QByteArray text = "omarpn";
+        if (!session.isEmpty()) text += "[" + session.toLatin1() + "]";
+        text += ">";
         // libedit must exclude the escape sequences from its cursor offsets.
-        return enabled ? "\001\033[1;36m\002omarpn>\001\033[0m\002 " : "omarpn> ";
+        return enabled ? "\001\033[1;36m\002" + text + "\001\033[0m\002 " : text + " ";
     }
 
 private:
@@ -215,7 +224,9 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         if (!entry.example.isEmpty()) out << QObject::tr("Example") << "  " << entry.example << '\n';
         return true;
     }
-    out << "omarpn-cli [--fresh] [--no-color] [--full | --json] [12 3 / ...]\n"
+    out << "omarpn-cli [--fresh | --session NAME] [--no-color] [--full]\n"
+           "omarpn-cli --list-sessions\n"
+           "omarpn-cli [--full | --json] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
            "omarpn-cli '3 square 4 square + sqrt'  →  5\n\n";
@@ -240,6 +251,27 @@ int main(int argc, char **argv) {
     auto args = app.arguments().mid(1);
     if (args.value(0) == "--keys")
         return keySession(engine, args.mid(1), input, output);
+    const QString sessionsRoot = stateDirectory() + "/sessions";
+    if (args.value(0) == "--list-sessions") {
+        if (args.size() != 1) {
+            errors << "omarpn-cli --list-sessions" << Qt::endl;
+            return 1;
+        }
+        const QDir dir(sessionsRoot);
+        for (const auto &name : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name))
+            if (validSessionName(name)) output << name << '\n';
+        return 0;
+    }
+    QString sessionName;
+    const auto sessionOption = args.indexOf("--session");
+    if (sessionOption >= 0) {
+        sessionName = args.value(sessionOption + 1);
+        if (!validSessionName(sessionName)) {
+            errors << QObject::tr("Invalid session name") << ": --session NAME" << Qt::endl;
+            return 1;
+        }
+        args.remove(sessionOption, 2);
+    }
     const bool fresh = args.removeAll("--fresh") > 0;
     const bool noColor = args.removeAll("--no-color") > 0;
     const auto first = args.value(0).simplified().section(' ', 0, 0);
@@ -249,6 +281,10 @@ int main(int argc, char **argv) {
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
     const bool interactive = !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    if (!sessionName.isEmpty() && (fresh || !interactive)) {
+        errors << QObject::tr("Named sessions require an interactive terminal without --fresh.") << Qt::endl;
+        return 1;
+    }
     const auto term = qgetenv("TERM");
     const Palette colors{interactive && !noColor && qgetenv("NO_COLOR").isEmpty()
                          && !term.isEmpty() && term != "dumb"};
@@ -354,16 +390,25 @@ int main(int argc, char **argv) {
         History commands;
         QByteArray lastState;
         if (interactive && !fresh) {
-            const auto dir = stateDirectory();
+            const auto dir = sessionName.isEmpty() ? stateDirectory() : sessionsRoot + "/" + sessionName;
+            if (!sessionName.isEmpty() && (QFileInfo(sessionsRoot).isSymLink() || QFileInfo(dir).isSymLink())) {
+                errors << QObject::tr("Invalid session name") << ": " << sessionName << Qt::endl;
+                return 1;
+            }
             if (QDir().mkpath(dir)) {
                 history = dir + "/history";
                 session = dir + "/session";
                 QFile saved(session);
                 if (saved.open(QIODevice::ReadOnly)) engine.restore(saved.readAll());
+                else if (!sessionName.isEmpty() && saved.exists()) {
+                    errors << session << ": " << saved.errorString() << Qt::endl;
+                    return 1;
+                }
                 lastState = engine.saveWithHistory();
                 print();
             } else {
                 qWarning().noquote() << dir << qt_error_string();
+                if (!sessionName.isEmpty()) return 1;
             }
         }
         if (interactive) {
@@ -377,12 +422,13 @@ int main(int argc, char **argv) {
             if (!history.isEmpty()) commands = recentCommands(history);
             for (const auto &command : commands.lines) add_history(command.constData());
         }
+        const auto prompt = colors.prompt(sessionName);
         QString line;
         while (true) {
             if (interactive) {
                 output.flush();
                 variableNames = engine.variables(true).keys();
-                char *entry = readline(colors.prompt());
+                char *entry = readline(prompt.constData());
                 if (!entry) break;
                 line = QString::fromUtf8(entry);
                 std::free(entry);

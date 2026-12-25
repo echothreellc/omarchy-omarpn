@@ -183,5 +183,7 @@
   "No matching results": "Ingen matchende resultater",
   "List recent results or search expressions.": "Vis seneste resultater eller søg i udtryk.",
   "Push saved result N without repeating the calculation.": "Læg gemt resultat N på stakken uden at gentage beregningen.",
-  "Recall the operands of the last calculation in their original order.": "Hent operanderne fra den seneste beregning i deres oprindelige rækkefølge."
+  "Recall the operands of the last calculation in their original order.": "Hent operanderne fra den seneste beregning i deres oprindelige rækkefølge.",
+  "Invalid session name": "Ugyldigt sessionsnavn",
+  "Named sessions require an interactive terminal without --fresh.": "Navngivne sessioner kræver en interaktiv terminal uden --fresh."
 }

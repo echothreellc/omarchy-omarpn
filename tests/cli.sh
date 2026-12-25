@@ -5,6 +5,13 @@ export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+[[ -z $("$cli" --list-sessions) ]]
+for name in '' .. ../outside /tmp/escape 'two words' --fresh; do
+    if "$cli" --session "$name" </dev/null 2>/dev/null; then exit 1; fi
+done
+if "$cli" --session work 10 </dev/null 2>/dev/null; then exit 1; fi
+if "$cli" --session work </dev/null 2>/dev/null; then exit 1; fi
+[[ ! -e $XDG_STATE_HOME/omarpn-cli/sessions ]]
 [[ $("$cli" help) == *'help [command]'* ]]
 [[ $("$cli" help sqrt) == *'49 sqrt → 7'* ]]
 [[ $("$cli" --help root) == *'y x root'*'27 3 root → 3'* ]]
@@ -202,5 +209,20 @@ if command -v script >/dev/null; then
     session=$(printf 'results\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'No matching results'* ]]
+    # Each name owns a stack, undo steps, results and command history.
+    printf '42 stoA\n49 sqrt\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session work-1' /dev/null >/dev/null
+    session=$(printf 'stack\nhistory\nresults\n99\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session lab' /dev/null)
+    [[ $session == *'omarpn[lab]>'*'Empty stack'*'No matching results'* && $session != *'49 sqrt'* ]]
+    session=$(printf 'history\nresults\nundo\nA\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session work-1 --no-color' /dev/null)
+    [[ $session == *'X 1  7'*'omarpn[work-1]>'*'2  49 sqrt'*'49 sqrt  →  7'*'X 1  49'*'X 1  42'* ]]
+    [[ $("$cli" --list-sessions) == $'lab\nwork-1' ]]
+    [[ $(stat -c %a "$XDG_STATE_HOME/omarpn-cli/sessions/work-1/session") == 600 ]]
+    if OMARPN_CLI="$cli" timeout 5 script -qec '"$OMARPN_CLI" --fresh --session work-1' /dev/null </dev/null >/dev/null; then exit 1; fi
+    session=$(printf 'stack\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
+    [[ $session == *'omarpn> stack'*'X 1  5'* && $session != *'X 1  42'* ]]
     XDG_STATE_HOME=$original_state_home
 fi

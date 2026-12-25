@@ -183,5 +183,7 @@
   "No matching results": "Keine passenden Ergebnisse",
   "List recent results or search expressions.": "Letzte Ergebnisse anzeigen oder Ausdrücke durchsuchen.",
   "Push saved result N without repeating the calculation.": "Gespeichertes Ergebnis N ohne erneute Berechnung auf den Stapel legen.",
-  "Recall the operands of the last calculation in their original order.": "Die Operanden der letzten Berechnung in der ursprünglichen Reihenfolge abrufen."
+  "Recall the operands of the last calculation in their original order.": "Die Operanden der letzten Berechnung in der ursprünglichen Reihenfolge abrufen.",
+  "Invalid session name": "Ungültiger Sitzungsname",
+  "Named sessions require an interactive terminal without --fresh.": "Benannte Sitzungen erfordern ein interaktives Terminal ohne --fresh."
 }
