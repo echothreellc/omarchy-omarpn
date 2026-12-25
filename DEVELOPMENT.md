@@ -18,7 +18,7 @@ See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation is
 
 ## Numerical differential testing
 
-See the [design proposal](proposals/NUMERICAL_TESTING.md) for the comparison rules, case selection and the first rounding defect found.
+See the [design proposal](docs/proposals/NUMERICAL_TESTING.md) for the comparison rules, case selection and the first rounding defect found.
 
 Install `python-mpmath` for this test only. Alternatively, use
 `uv pip install --target build/numeric-deps mpmath` from the repository root.
@@ -57,7 +57,7 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 ## Building another frontend
 
-The [design proposals](proposals/README.md) cover [local MCP access](proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](proposals/CROSS_PLATFORM.md).
+The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
 
 The desktop app and the command-line calculator share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
 

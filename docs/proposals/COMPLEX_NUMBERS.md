@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phase 1 complete. Complex values are planned.** Track progress in the [roadmap](../ROADMAP.md#complex-numbers).
+**Design proposal · Phase 1 complete. Complex values are planned.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its

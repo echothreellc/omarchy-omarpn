@@ -1,7 +1,7 @@
 # Full-screen terminal calculator
 
 **Design proposal · Not implemented.** Track progress in the
-[terminal roadmap](../ROADMAP.md#terminal-proposals). Build **`omarpn-tui` as a separate executable from phase 1**.
+[terminal roadmap](../../ROADMAP.md#terminal-proposals). Build **`omarpn-tui` as a separate executable from phase 1**.
 Keep `omarpn-cli` as the interactive shell and batch calculator. Both
 terminal programs use the same calculator engine, commands and sessions.
 
@@ -15,7 +15,7 @@ error that needs attention.
 
 ### 100 × 24 · Catppuccin
 
-![Dark terminal with eight stack levels, memory, three recent results and a pending calculation](tui-workspace.svg)
+![Dark terminal with eight stack levels, memory, three recent results and a pending calculation](../mockups/tui-workspace.svg)
 
 The `work` session has 3 in Y and 4 in X. The last three results explain
 how the values arrived. The pending command `square swap square + sqrt`
@@ -25,7 +25,7 @@ appends one expression. The command line clears and retains focus.
 
 ### 60 × 16 · Catppuccin Latte
 
-![Light terminal inspecting level 3 with a reverse-video selection and all 64 digits of one third](tui-inspect.svg)
+![Light terminal inspecting level 3 with a reverse-video selection and all 64 digits of one third](../mockups/tui-inspect.svg)
 
 Starting from the same eight levels, press **F2**, **↑**, **↑** instead
 of submitting the command. The inspector shows the third at its stored
@@ -330,13 +330,13 @@ or desktop session. Neither libedit nor ncursesw belongs in this library.
 
 | Responsibility | Existing source | Shared behavior |
 | --- | --- | --- |
-| Calculator semantics | [Backend](../src/backend.h) and [program evaluator](../src/program.cpp) | Keep arithmetic, types, program execution, rollback, undo grouping and serialization in `omarpn_core` for all three frontends. |
-| Configuration | [Config in cli.cpp](../src/cli.cpp) | Share parsing, validation, defaults and command-line precedence. The shell handles prompt formatting and automatic output depth. The TUI uses its viewport. |
-| Command execution | [CLI evaluation and reports](../src/cli.cpp) | Evaluate one submitted command, identify requested reports and update history and results once. Return structured values and diagnostics to the caller. |
-| Automation | [Script and startup handling](../src/cli.cpp) | Share file and line diagnostics, startup order, `:run` rollback and script evaluation limits. |
-| Sessions and history | [CliSessions and History](../src/clisessions.cpp) | Share session names, storage paths, locks, switching, retention limits, history expansion and persistence. |
-| Input assistance | [Completion and draft handling](../src/cli.cpp), [token colors](../src/clieditor.cpp) | Return completion candidates, replacement ranges, token roles and continuation state. Keep escape codes and screen coordinates in the renderer. |
-| Help | [Command descriptions](../src/clihelp.h) | Return usage, examples, notes and saved definitions to both the shell and the help browser. |
+| Calculator semantics | [Backend](../../src/backend.h) and [program evaluator](../../src/program.cpp) | Keep arithmetic, types, program execution, rollback, undo grouping and serialization in `omarpn_core` for all three frontends. |
+| Configuration | [Config in cli.cpp](../../src/cli.cpp) | Share parsing, validation, defaults and command-line precedence. The shell handles prompt formatting and automatic output depth. The TUI uses its viewport. |
+| Command execution | [CLI evaluation and reports](../../src/cli.cpp) | Evaluate one submitted command, identify requested reports and update history and results once. Return structured values and diagnostics to the caller. |
+| Automation | [Script and startup handling](../../src/cli.cpp) | Share file and line diagnostics, startup order, `:run` rollback and script evaluation limits. |
+| Sessions and history | [CliSessions and History](../../src/clisessions.cpp) | Share session names, storage paths, locks, switching, retention limits, history expansion and persistence. |
+| Input assistance | [Completion and draft handling](../../src/cli.cpp), [token colors](../../src/clieditor.cpp) | Return completion candidates, replacement ranges, token roles and continuation state. Keep escape codes and screen coordinates in the renderer. |
+| Help | [Command descriptions](../../src/clihelp.h) | Return usage, examples, notes and saved definitions to both the shell and the help browser. |
 
 For example, when a user enters `65_mph 1_m/s convert`, both frontends submit
 the same text. The command handler asks the engine to convert the value,
@@ -421,7 +421,7 @@ CLI-only build. Discover ncursesw only when the TUI is enabled.
 | Desktop without curses | `-DOMARPN_BUILD_TUI=OFF` | Desktop and CLI |
 
 Define both terminal targets before the current GUI-disabled early return
-in [CMakeLists.txt](../CMakeLists.txt). Test each build in a clean directory.
+in [CMakeLists.txt](../../CMakeLists.txt). Test each build in a clean directory.
 Verify the installed TUI in a pseudo-terminal and keep the CLI smoke test
 without a display server.
 

@@ -1,6 +1,6 @@
 # Vectors and matrices
 
-**Design proposal · Not implemented.** Track progress in the [roadmap](../ROADMAP.md#vectors-and-matrices).
+**Design proposal · Not implemented.** Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -176,7 +176,7 @@ answer. Defer operations requiring complex output until complex values exist.
   and decimal strings, for example
   `{"type":"matrix","shape":[2,2],"values":[["1","2"],["3","4"]]}`.
   Specify an exact fraction representation before enabling rational arrays.
-- Coordinate multiline bracket input with the [terminal editing work](../ROADMAP.md#terminal-proposals).
+- Coordinate multiline bracket input with the [terminal editing work](../../ROADMAP.md#terminal-proposals).
   Continuation prompts should recognize incomplete input and allow cancellation.
   Single-line arrays must already work in scripts and at the prompt.
 - Share one CSV/TSV reader and writer between matrices and statistics.
@@ -186,7 +186,7 @@ answer. Defer operations requiring complex output until complex values exist.
 
 ## Numerical and release checks
 
-Follow the existing [precision contract](../README.md#precision). Use at
+Follow the existing [precision contract](../../README.md#precision). Use at
 least 512-bit MPFR working precision and retain 64 significant decimal digits
 for stored real results. Accumulate dot products before rounding. Use GMP
 rationals for supported exact operations. Keep math out of QML.

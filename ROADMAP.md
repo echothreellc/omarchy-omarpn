@@ -25,7 +25,7 @@ Checked items below describe the current development branch. The [release histor
 
 ## Complex numbers
 
-Follow the [complex numbers proposal](proposals/COMPLEX_NUMBERS.md).
+Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
 
 - [x] Move negation to `neg` and implement real `sign`.
 - [ ] Add rectangular complex values, arithmetic, storage and recall.
@@ -35,8 +35,8 @@ Follow the [complex numbers proposal](proposals/COMPLEX_NUMBERS.md).
 
 ## Vectors and matrices
 
-Follow the [seven-phase array proposal](proposals/VECTORS_AND_MATRICES.md)
-and the [suggested delivery order](proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
+Follow the [seven-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
+and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
 
 - [ ] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
 - [ ] Add vector arithmetic, magnitude, dot and cross products.
@@ -48,7 +48,7 @@ and the [suggested delivery order](proposals/README.md#suggested-delivery-order-
 
 ## Statistics
 
-Follow the [advanced statistics proposal](proposals/ADVANCED_STATISTICS.md).
+Follow the [advanced statistics proposal](docs/proposals/ADVANCED_STATISTICS.md).
 Start multivariable statistics once array storage and row and column access are ready.
 
 - [x] Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
@@ -86,7 +86,7 @@ Start multivariable statistics once array storage and row and column access are 
 - [x] Preserve undo and redo history across interactive CLI restarts.
 - [x] Search [calculation results](README.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
 - [x] Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
-- [x] [Manage sessions at the prompt](proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
+- [x] [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
 - [x] Execute [script files](README.md#script-files) with `--file` or `-f` and report the failing line.
 - [x] Run a script in an [existing session](README.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
 - [x] Load [startup configuration](README.md#startup-configuration) for display, session defaults and history limits.
@@ -94,7 +94,7 @@ Start multivariable statistics once array storage and row and column access are 
 
 ### Terminal proposals
 
-- [ ] Add an [Omarchy-style full-screen terminal calculator](proposals/TUI.md) as `omarpn-tui`. Share the calculator engine and terminal command handling with `omarpn-cli`.
+- [ ] Add an [Omarchy-style full-screen terminal calculator](docs/proposals/TUI.md) as `omarpn-tui`. Share the calculator engine and terminal command handling with `omarpn-cli`.
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
@@ -145,7 +145,7 @@ unhandled error rolls back the entire invocation.
 
 ## Optional MCP server
 
-See the [MCP design proposal](proposals/MCP.md) for the architecture, tool interface, and transaction model.
+See the [MCP design proposal](docs/proposals/MCP.md) for the architecture, tool interface, and transaction model.
 
 Let an AI assistant use the running calculator through the Model Context Protocol (MCP). In shared mode, users can follow the calculation on screen, undo it, or continue by hand.
 
@@ -159,11 +159,11 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 ## Accuracy and reliability
 
 - [x] [Save desktop calculator state incrementally](README.md#desktop-autosave) so it can be recovered after a crash.
-- [x] [Compare randomized calculations](proposals/NUMERICAL_TESTING.md) with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
+- [x] [Compare randomized calculations](docs/proposals/NUMERICAL_TESTING.md) with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
 
 ## Cross-platform support
 
-See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
+See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.

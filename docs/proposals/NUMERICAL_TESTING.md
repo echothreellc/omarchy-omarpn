@@ -1,8 +1,8 @@
 # Randomized numerical differential testing
 
 **Design proposal · Implemented in the development branch.** See the
-[roadmap](../ROADMAP.md#accuracy-and-reliability) and
-[developer instructions](../DEVELOPMENT.md#numerical-differential-testing).
+[roadmap](../../ROADMAP.md#accuracy-and-reliability) and
+[developer instructions](../../DEVELOPMENT.md#numerical-differential-testing).
 
 OmaRPN stores up to 64 significant decimal digits. A calculation can look
 correct at the default 10-digit display precision and still change the
@@ -35,7 +35,7 @@ Round-to-nearest with ties to even selects the one ending in 2. The binary
 approximation fell just below the midpoint, so decimal conversion chose 1.
 Increasing binary precision alone cannot reliably resolve an exact decimal tie.
 
-The [decimal engine](../src/decimal.cpp) now checks the first discarded digit
+The [decimal engine](../../src/decimal.cpp) now checks the first discarded digit
 for addition, subtraction, multiplication and division. If that digit could
 be 5, it reconstructs the exact rational result from the stored operands
 and compares its magnitude with the decimal midpoint. Below the midpoint
@@ -43,11 +43,11 @@ it rounds toward zero, above it away from zero, and at equality it chooses
 the even final digit. Other cases retain the ordinary MPFR rounding path.
 
 The permanent `decimalMidpointsRoundToEven` regression in the
-[Qt suite](../tests/omarpn_tests.cpp) covers the original calculation,
+[Qt suite](../../tests/omarpn_tests.cpp) covers the original calculation,
 positive and negative ties, all four operations and values on either side
 of a midpoint. Replaying the 79 failures reproduced every discrepancy on
 the original build and matched every reference on the corrected build.
-The correction preserves the existing [storage precision](../README.md#precision)
+The correction preserves the existing [storage precision](../../README.md#precision)
 and session format.
 
 ## Design and independence
@@ -56,13 +56,13 @@ Line coverage tells us which code ran. Differential testing checks the
 answers for a much larger set of inputs than hand-written examples can
 practically cover. Keep both checks, along with targeted regression tests.
 
-1. [The launcher](../bin/numeric-test) builds the test-only
+1. [The launcher](../../bin/numeric-test) builds the test-only
    `omarpn_numeric` target. It requests the pure-Python mpmath backend.
    The runner checks the backend and stops if the selection failed.
-2. [The Python runner](../tests/numeric.py) generates RPN expressions
+2. [The Python runner](../../tests/numeric.py) generates RPN expressions
    and independent expected answers from decimal strings and integers.
    It avoids native binary floating-point conversions for test operands.
-3. [The C++ driver](../tests/numeric_driver.cpp) receives up to 1,000
+3. [The C++ driver](../../tests/numeric_driver.cpp) receives up to 1,000
    expressions per process. Each line starts with a fresh backend and
    passes through the shared tokenizer, instruction decoder and engine.
    The driver returns the full copy value or an error prefixed with `!`.
@@ -119,7 +119,7 @@ one-based case number, so a single replay can skip all preceding cases.
 ## Running and investigating a test
 
 Install `python-mpmath` on Arch or follow the
-[local installation instructions](../DEVELOPMENT.md#numerical-differential-testing).
+[local installation instructions](../../DEVELOPMENT.md#numerical-differential-testing).
 Run the launcher from the repository root.
 
 | Command | Cases | Intended use |
@@ -130,7 +130,7 @@ Run the launcher from the repository root.
 | `bin/numeric-test --count 2000 --seed 73` | 2,000 | Custom run |
 | `bin/numeric-test --seed 4829107 --case 15186` | 1 | Reproduce a discrepancy |
 
-The [CI workflow](../.github/workflows/test.yml) schedules the extended
+The [CI workflow](https://github.com/echothreellc/omarchy-omarpn/blob/main/.github/workflows/test.yml) schedules the extended
 check on x86-64 and ARM64 and uploads failure reports by architecture.
 A fixed CI seed makes changes comparable across architectures. Use fresh
 seeds locally to explore other inputs.

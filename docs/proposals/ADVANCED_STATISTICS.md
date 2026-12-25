@@ -1,10 +1,10 @@
 # Advanced statistics
 
 **Design proposal · Multivariable features are not implemented.**
-OmaRPN already supports [12 single-variable commands](../README.md#statistics).
+OmaRPN already supports [12 single-variable commands](../../README.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
-[statistics roadmap](../ROADMAP.md#statistics).
+[statistics roadmap](../../ROADMAP.md#statistics).
 
 ## A statistics-class example
 
@@ -197,7 +197,7 @@ decompositions. The desktop editor depends on the Matrix Writer. The
 [shared interchange plan](VECTORS_AND_MATRICES.md#shared-presentation-and-interchange)
 covers multiline entry, CSV/TSV, JSON and full-precision inspection once.
 
-Keep calculations in the shared engine at [OmaRPN precision](../README.md#precision).
+Keep calculations in the shared engine at [OmaRPN precision](../../README.md#precision).
 Use exact rational accumulation where feasible, stable centered sums and
 high-precision evaluation of roots and transforms. Test components before
 display rounding against independent reference values. Exercise scalar

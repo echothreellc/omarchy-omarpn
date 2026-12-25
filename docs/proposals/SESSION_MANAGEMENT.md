@@ -1,8 +1,8 @@
 # Managing OmaRPN sessions from the calculator prompt
 
 **Design proposal · Implemented in the development branch.** See the
-[roadmap](../ROADMAP.md#sessions-results-and-automation) and
-[CLI reference](../README.md#managing-sessions-at-the-prompt).
+[roadmap](../../ROADMAP.md#sessions-results-and-automation) and
+[CLI reference](../../README.md#managing-sessions-at-the-prompt).
 
 A session is an independent calculator workspace. A user can keep a work
 calculation open, try an alternative in a copy, and go back to the original

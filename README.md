@@ -9,8 +9,8 @@ OmaRPN by **Echo Three, LLC** is a compact scientific calculator for [Omarchy](h
 **[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Install](#install-on-omarchy) · [CLI](#command-line-calculator) · [Bar widget](#omarchy-bar-widget) · [First calculation](#first-calculation) · [Keypad](#keypad) · [Keyboard](#keyboard) · [Development](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 <p align="center">
-  <img src="preview-dark.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
-  <img src="preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
+  <img src="docs/screenshots/preview-dark.png" width="320" alt="OmaRPN in Catppuccin with 35 highlighted below π, √2 and ⅓">
+  <img src="docs/screenshots/preview-light.png" width="320" alt="The same stack and shifted key legends in Catppuccin Latte">
 </p>
 
 - **Keyboard and touch** — use shortcuts, tap the colored shift keys, or swipe to undo a whole number.
@@ -540,7 +540,7 @@ to cancel. **Deletion cannot be undone.** If you rename or delete your
 configured default, update `default_session` to avoid recreating the old
 name on the next launch.
 
-See the [session management proposal](proposals/SESSION_MANAGEMENT.md)
+See the [session management proposal](docs/proposals/SESSION_MANAGEMENT.md)
 for locking, storage, failure handling and the three implementation phases.
 
 ### Calculation results
@@ -1127,7 +1127,7 @@ Ordinary numbers use decimal digits. Calculations between two ordinary numbers r
 To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← 0 ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
 
 <p align="center">
-  <img src="preview-dark-hex.png" width="320" alt="OmaRPN in HEX showing decimal 16 and 255 alongside their hexadecimal equivalents #10h and #FFh">
+  <img src="docs/screenshots/preview-dark-hex.png" width="320" alt="OmaRPN in HEX showing decimal 16 and 255 alongside their hexadecimal equivalents #10h and #FFh">
 </p>
 
 To enter one word in a different base, type a lowercase suffix on the keyboard. In HEX, `#1010b` gives `#Ah`, `#377o` gives `#FFh`, and `#255d` also gives `#FFh`. In DEC, `#FFh` gives `#255d`. Use uppercase **B** and **D** for hexadecimal digits to distinguish them from **b** and **d**. The calculator checks typed digits against the suffix or, if omitted, the selected base when you finish the number.

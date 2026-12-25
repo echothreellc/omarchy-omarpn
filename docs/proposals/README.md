@@ -1,6 +1,6 @@
 # OmaRPN design proposals
 
-These documents describe proposed changes and the decisions behind implemented features. The [roadmap](../ROADMAP.md) tracks priorities and completed work.
+These documents describe proposed changes and the decisions behind implemented features. The [roadmap](../../ROADMAP.md) tracks priorities and completed work.
 
 | Proposal | Scope |
 | --- | --- |
@@ -24,4 +24,4 @@ These documents describe proposed changes and the decisions behind implemented f
 7. Extend the desktop statistics interface and add advanced analysis.
 
 The phase numbers in each proposal track its own work. Multiline array input and
-CSV/TSV support are shared [terminal proposals](../ROADMAP.md#terminal-proposals).
+CSV/TSV support are shared [terminal proposals](../../ROADMAP.md#terminal-proposals).
