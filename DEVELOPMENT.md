@@ -200,6 +200,6 @@ bin/package v0.6.0
 
 GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks both executables. It runs a CLI calculation without a display and launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
-Keep GitHub release immutability enabled. Before tagging, point the README at the new version and use `gh release verify-asset` with the exact tag and repository to gate installation. Package hashes are available only after the tagged builds finish.
+Keep GitHub release immutability enabled. Before tagging, update the README package links, filenames, verification command and `SHA256SUMS` link together. The workflow publishes the hashes in the release notes and checksum file.
 
-After publication, verify both packages with `gh release verify-asset` and compare their SHA-256 hashes with the CI artifacts. Pin those hashes in the README and the release notes before recommending installation. Test that a mismatched digest prevents the privileged command. Never replace a published package or reuse a tag.
+After publication, verify both packages with `gh release verify-asset` and compare them with the CI artifacts. Test that a missing or mismatched checksum prevents installation. Never replace a published package or reuse a tag.

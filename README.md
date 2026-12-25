@@ -31,22 +31,37 @@ the desktop app. Choose the package matching the output of `uname -m`.
 | `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-x86_64.pkg.tar.zst) |
 | `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/omarpn-0.6.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package in `~/Downloads` and leave it compressed. Run the entire block. It checks the package against the SHA-256 digest pinned here and only requests administrator privileges if the check succeeds. If verification fails, stop and discard the download.
+Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.6.0/SHA256SUMS)
+in `~/Downloads`. Keep the original filenames and leave the package compressed.
+
+For additional verification before installing, use the
+[GitHub CLI](https://cli.github.com/manual/gh_release_verify-asset) from
+`~/Downloads` to confirm the package belongs to the release. If this
+optional check fails, stop.
+
+```sh
+gh release verify-asset v0.6.0 "omarpn-0.6.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
+```
+
+Run the entire block. It checks only the package for your architecture and
+requests administrator privileges only if verification succeeds.
 
 ```sh
 (
   cd "$HOME/Downloads" || exit 1
   arch=$(uname -m)
   case "$arch" in
-    x86_64)  digest=ddef3ae54fc956bd9f57df15933a2e6f2658fc43351b83402b40dd9c1e317faf ;;
-    aarch64) digest=3794989e479378fbecb2574a16a4b0b6c6bed0725d4aa907a4d4c4c3f7ea928e ;;
+    x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
   package="omarpn-0.6.0-1-$arch.pkg.tar.zst"
-  printf '%s  %s\n' "$digest" "$package" | sha256sum --check - &&
+  digest=$(awk -v file="$package" '$2 == file { print $1 }' SHA256SUMS) || exit 1
+  printf '%s  %s\n' "$digest" "$package" | sha256sum --check --strict - &&
     sudo pacman -U "./$package"
 )
 ```
+
+If checksum verification fails, stop and download both files again from the same release.
 
 Press **Super+Space** and search for **OmaRPN**. Installation leaves Omacalc and your key bindings unchanged.
 

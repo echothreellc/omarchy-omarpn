@@ -44,11 +44,9 @@ awk -v tag="$tag" '
 ```
 
 - [ ] Update [README.md](../README.md#install-on-omarchy) with both package
-  links, filenames and bundled executables. Remove outdated version caveats.
-  Until tagged builds supply hashes, gate the install command on successful
-  verification. Use literal values for the release tag and repository in
-  the README. With `package` set to the downloaded file for the host, use
-  `gh release verify-asset "$tag" "$package" --repo "$repo" && sudo pacman -U "./$package"`.
+  links, filenames, bundled executables and the matching `SHA256SUMS` link.
+  Update the tag and package filename in the optional GitHub CLI verification
+  command. Remove outdated version caveats. CI supplies the hashes at publication.
 
 ## 2. Run local checks
 
@@ -155,14 +153,12 @@ gh release view "$tag" --repo "$repo"
 ```
 
 - [ ] Confirm the release notes contain the intended changes and the same
-  three hashes. CI appends them automatically. Check both README download links.
-- [ ] Submit a follow-up PR against `main` pinning the verified SHA-256
-  digest for each architecture in the README. Test the install block with
-  `sudo pacman` replaced by a harmless print command. The correct digest
-  must reach the print command and a deliberately changed digest must stop
-  before it. Merge after CI passes before recommending installation.
-- [ ] Carry the README update into the next development branch and check
-  that the roadmap still lists outstanding work.
+  three hashes. CI appends them automatically. Check both README package
+  links and the `SHA256SUMS` link against the published assets.
+- [ ] Test the README install block with `sudo pacman` replaced by a harmless
+  print command. The matching package and checksum must reach the print
+  command. A missing entry or changed digest must stop before it.
+- [ ] Check that the roadmap still lists outstanding work.
 
 If publication fails, inspect the failed job with
 `gh run view "$tag_run" --log-failed` and check whether a release exists.
