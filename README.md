@@ -297,7 +297,8 @@ array. Use [matrix calculations and indexing](#matrix-calculations-and-indexing)
 to work with individual elements.
 
 Arrays work in RPN programs, named variables, registers A–F, saved results
-and sessions. Above 12 elements, the stack shows a dimension summary.
+and sessions. Above 12 elements, the stack shows a dimension summary. The desktop also
+shows dimensions when an array would crowd the stack level label.
 Use `:full`, `--full` or the desktop Stack Inspector to see every element.
 Copy preserves full precision and exact fractions. In JSON, `typed.rows`
 uses zero-based keys. Each array has a type, shape and string values in
@@ -1636,6 +1637,38 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+## Matrix Writer
+
+Press **F9** or choose **Settings → Matrix**. The menu also runs common
+array commands on the stack, including transpose, determinant and least squares.
+
+| Shortcut | Action |
+| --- | --- |
+| F9 then M | Start a new matrix with one zero cell |
+| F9 then V | Start a new vector with one zero cell |
+| F9 then E | Edit the vector or matrix in x when the entry line is idle |
+| Arrow keys | Move between cells |
+| Enter or Tab / Shift+Tab | Confirm the cell and move forward / backward in row order |
+| Ctrl+V | Paste a spreadsheet block starting at the selected cell |
+| Ctrl+Enter / Esc | Save the draft / cancel |
+
+Tap a cell to see its full stored value in the field below the grid.
+Use the keyboard or the on-screen keys for decimal numbers, exponents
+and fractions such as `1/3`. **Keypad** shows or hides the touch keys.
+**+ Row** and **+ Col** insert after the
+selection. **− Row** and **− Col** remove the selected row or column.
+Vectors use only the column controls.
+
+Copy a rectangle from a spreadsheet and choose **Paste**. Use tabs between
+cells and newlines between rows. Both decimal points and decimal commas
+work. The grid expands as needed and fills any gaps with zeros. Vectors
+accept one row. Blank or invalid cells, uneven rows and blocks that would
+exceed 1,024 cells leave the draft unchanged.
+
+**OK** pushes a new array or replaces x in one undoable step. If you start
+a new array during number entry, OK also finishes that entry. **Cancel**
+leaves the calculator and its undo history untouched.
+
 ## Stack Inspector
 
 Press **F8** to inspect **x** or tap any occupied stack row to inspect that
@@ -1971,6 +2004,7 @@ stay temporary even if the first window closes. CLI sessions are separate.
 | F7 then E | Enter real and imaginary parts |
 | F7 then I | Push the imaginary unit `(0,1)` |
 | F8 | Open the Stack Inspector for x |
+| F9 | Open the [Matrix menu and writer](#matrix-writer) |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
 | b, o, d, h | Specify the input base of the current word |

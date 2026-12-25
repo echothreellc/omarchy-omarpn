@@ -87,7 +87,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F5"
-        enabled: !settings.editingPair && !help.visible
+        enabled: !settings.editingDraft && !help.visible
         onActivated: {
             settings.page = "statistics"
             settings.open()
@@ -95,7 +95,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F6"
-        enabled: !settings.editingPair && !help.visible
+        enabled: !settings.editingDraft && !help.visible
         onActivated: {
             settings.page = "units"
             settings.open()
@@ -103,7 +103,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F7"
-        enabled: !settings.editingPair && !help.visible
+        enabled: !settings.editingDraft && !help.visible
         onActivated: {
             settings.page = "complex"
             settings.open()
@@ -114,9 +114,17 @@ ApplicationWindow {
         enabled: !help.visible && !settings.visible
         onActivated: inspector.inspect(1)
     }
-    Shortcut { sequence: "F1"; enabled: !settings.editingPair && !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
+    Shortcut {
+        sequence: "F9"
+        enabled: !settings.editingDraft && !help.visible
+        onActivated: {
+            settings.page = "matrix"
+            win.run("menu")
+        }
+    }
+    Shortcut { sequence: "F1"; enabled: !settings.editingDraft && !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
     Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !settings.editingPair && !help.visible; onActivated: Qt.quit() }
+    Shortcut { sequence: "Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
@@ -124,11 +132,11 @@ ApplicationWindow {
         "X":"swap","N":"neg","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
-    Shortcut { sequence: "B"; enabled: win.baseMenu; onActivated: win.run("bin") }
-    Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
-    Shortcut { sequence: "D"; enabled: win.baseMenu || win.angleMenu; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
-    Shortcut { sequence: "G"; enabled: win.angleMenu; onActivated: win.run("grad") }
-    Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
+    Shortcut { sequence: "B"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("bin") }
+    Shortcut { sequence: "O"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("oct") }
+    Shortcut { sequence: "D"; enabled: !settings.visible && (win.baseMenu || win.angleMenu); onActivated: win.run(win.baseMenu ? "dec" : "deg") }
+    Shortcut { sequence: "G"; enabled: !settings.visible && win.angleMenu; onActivated: win.run("grad") }
+    Shortcut { sequence: "H"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("hex") }
     readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
                                        && !settings.visible && !help.visible
     property string shortcutKey: ""
@@ -587,10 +595,19 @@ ApplicationWindow {
                 readonly property int levels: capacity - (stackStatus.visible ? 1 : 0)
                 anchors.topMargin: win.scaled(5) + (stackStatus.visible ? rowHeight : 0)
                 model: Math.max(levels, win.screenData.rows.length)
+                // A restored model can precede the first layout. Align the
+                // bottom row after the delegates have their final heights.
+                function alignX() {
+                    forceLayout()
+                    positionViewAtBeginning()
+                }
+                onHeightChanged: Qt.callLater(alignX)
 
                 component StackText: Label {
                     Layout.fillHeight: true
                     Layout.minimumWidth: 0
+                    textFormat: Text.PlainText
+                    clip: true
                     verticalAlignment: Text.AlignVCenter
                     font.family: stack.typeface
                     font.pixelSize: win.scaled(17)
@@ -620,6 +637,7 @@ ApplicationWindow {
                             objectName: "stack-label-" + level.index
                             readonly property int number: level.index + (win.screenData.editing ? 0 : 1)
                             text: level.entering ? "›" : number === 1 ? "X 1" : number === 2 ? "Y 2" : String(number)
+                            Layout.minimumWidth: win.scaled(28)
                             Layout.preferredWidth: win.scaled(28)
                             rightPadding: win.scaled(3)
                             horizontalAlignment: Text.AlignRight
@@ -650,7 +668,12 @@ ApplicationWindow {
                                 font.pixelSize: win.scaled(13)
                             }
                             text: {
-                                if (!variants) return (win.screenData.rows[rowIndex] ?? "") + (level.entering ? "_" : "")
+                                if (!variants) {
+                                    const value = win.screenData.rows[rowIndex] ?? ""
+                                    const summary = win.screenData.arraySummaries[rowIndex]
+                                    if (summary && readable.advanceWidth(value) > width) return summary
+                                    return value + (level.entering ? "_" : "")
+                                }
                                 for (const value of variants)
                                     if (readable.advanceWidth(value) <= width) return value
                                 return variants[variants.length - 1]
@@ -678,7 +701,7 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
+        height: Math.min(win.scaled(page === "writer" ? 660 : page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
                          win.height - win.scaled(16),
                          inspecting ? inspectionFields.implicitHeight + win.scaled(inspector.values.literal ? 156 : 110) : win.height)
         modal: true
@@ -688,6 +711,15 @@ ApplicationWindow {
         property string page: ""
         readonly property bool inspecting: page === "inspect"
         readonly property bool editingPair: page === "pair"
+        readonly property bool editingDraft: editingPair || page === "writer"
+        function beginArray(mode: string, touch: bool) {
+            const kind = calculator.beginArray(mode)
+            if (!kind) return
+            writer.showKeypad = touch
+            writer.vector = kind === "vector"
+            page = "writer"
+            writer.selectCell(0, 0)
+        }
         onClosed: {
             editor.current.focus = false
             page = ""
@@ -703,6 +735,7 @@ ApplicationWindow {
             ["statistics", qsTr("Statistics"), "F5"],
             ["units", qsTr("Units"), "F6"],
             ["complex", qsTr("Complex"), "F7"],
+            ["matrix", qsTr("Matrix"), "F9"],
             ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
@@ -712,7 +745,7 @@ ApplicationWindow {
         }
         function choose(name: string) {
             if (name === "help") { close(); help.open(); return }
-            if (["tips","about","statistics","units","complex"].includes(name)) { page = name; return }
+            if (["tips","about","statistics","units","complex","matrix"].includes(name)) { page = name; return }
             win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
@@ -723,6 +756,7 @@ ApplicationWindow {
             RowLayout {
                 Label {
                     text: settings.inspecting ? qsTr("Stack Inspector")
+                        : settings.page === "writer" ? qsTr("Matrix Writer") + " · " + writer.dimensions
                         : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
                         : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
                     font.bold: true
@@ -730,8 +764,8 @@ ApplicationWindow {
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.editingPair ? qsTr("Cancel") : settings.page && !settings.inspecting ? qsTr("All settings") : qsTr("Close")
-                    onClicked: settings.page && !settings.editingPair && !settings.inspecting ? settings.page = "" : settings.close()
+                    text: settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting ? qsTr("All settings") : qsTr("Close")
+                    onClicked: settings.page && !settings.editingDraft && !settings.inspecting ? settings.page = "" : settings.close()
                 }
             }
             Repeater {
@@ -1158,6 +1192,81 @@ ApplicationWindow {
                             onClicked: settings.complexAction(modelData)
                         }
                     }
+                }
+            }
+            GridLayout {
+                id: matrixMenu
+                visible: settings.page === "matrix"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                columns: 3
+                columnSpacing: win.scaled(5)
+                rowSpacing: win.scaled(5)
+                readonly property bool canEdit: {
+                    if (!visible || win.screenData.editing) return false
+                    const x = calculator.inspectLevel(1)
+                    return !!(x.matrix || x.vector)
+                }
+                Shortcut {
+                    sequence: "E"
+                    enabled: matrixMenu.visible && matrixMenu.canEdit
+                    onActivated: settings.beginArray("edit", false)
+                }
+                Shortcut {
+                    sequence: "M"
+                    enabled: matrixMenu.visible
+                    onActivated: settings.beginArray("matrix", false)
+                }
+                Shortcut {
+                    sequence: "V"
+                    enabled: matrixMenu.visible
+                    onActivated: settings.beginArray("vector", false)
+                }
+                Repeater {
+                    model: [["edit", qsTr("Edit x"), "E"], ["matrix", qsTr("New matrix"), "M"],
+                            ["vector", qsTr("New vector"), "V"]]
+                    delegate: MenuKey {
+                        required property var modelData
+                        objectName: "matrix-" + modelData[0]
+                        Layout.columnSpan: 3
+                        enabled: modelData[0] !== "edit" || matrixMenu.canEdit
+                        opacity: enabled ? 1 : 0.4
+                        operation: true
+                        text: modelData[1] + "   ·   " + modelData[2]
+                        onClicked: settings.beginArray(modelData[0], true)
+                    }
+                }
+                Repeater {
+                    model: ["size", "trn", "idn", "det", "trace", "inv", "dot", "cross", "lsq",
+                            "row+", "row-", "rswp", "col+", "col-", "cswp"]
+                    delegate: MenuKey {
+                        required property string modelData
+                        objectName: "matrix-" + modelData
+                        text: modelData.toUpperCase()
+                        onClicked: {
+                            settings.close()
+                            win.run(modelData)
+                        }
+                    }
+                }
+            }
+            MatrixWriter {
+                id: writer
+                objectName: "matrixWriter"
+                visible: settings.page === "writer"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                draft: calculator.draft
+                unit: win.uiScale
+                accent: win.accent
+                ink: win.ink
+                panel: win.panel
+                comma: win.screenData.decimalComma
+                onSubmitted: {
+                    error = calculator.submitArray()
+                    if (error) return
+                    settings.close()
+                    stack.positionViewAtBeginning()
                 }
             }
             GridLayout {

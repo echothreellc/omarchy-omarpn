@@ -69,7 +69,15 @@ QVariantMap Backend::display(bool desktop) const {
     snapshot.insert("base", state.base == 2 ? "BIN" : state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");
     QVariantMap complexRows;
     snapshot.insert("rows", numbers(state.stack, state.input, false, desktop ? &complexRows : nullptr));
-    if (desktop) snapshot.insert("complexRows", complexRows);
+    if (desktop) {
+        snapshot.insert("complexRows", complexRows);
+        QVariantMap summaries;
+        for (int i = 0; i < state.stack.size(); ++i) {
+            const auto &value = state.stack.at(i);
+            if (value.isArray()) summaries.insert(QString::number(i), value.arraySummary());
+        }
+        snapshot.insert("arraySummaries", summaries);
+    }
     if (lcd.active) {
         snapshot.insert("lcd", lcd.visibleLines());
         snapshot.insert("freeze", lcd.mask);

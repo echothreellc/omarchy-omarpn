@@ -1,6 +1,6 @@
 # Vectors and matrices
 
-**Phases 1–5 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+**Phases 1–6 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
 [vector calculations](../../README.md#vector-calculations),
 [matrix calculations](../../README.md#matrix-calculations-and-indexing),
 [row and column operations](../../README.md#rows-columns-and-submatrices) and
@@ -163,27 +163,16 @@ and p right-hand sides, the other operations charge
 
 ### 6. Desktop Matrix Writer
 
-Keep the main keypad compact. Offer a Matrix menu and a dedicated editor
-accessible by keyboard and touch. Keep F5 Statistics, F6 Units,
-F7 Complex and F8 Stack Inspector. Review any new shortcut and keypad
-legends before assigning a key.
+The [Matrix Writer](../../README.md#matrix-writer) opens from the desktop
+Matrix menu (F9). F5 through F8 retain their assignments. Start a matrix
+with M, a vector with V or edit x with E. Keyboard and touch input share
+a scrollable table and a full-precision field. The writer accepts
+rectangular spreadsheet paste and supports row and column changes.
 
-```text
-Matrix Writer                              2 × 3
-            1          2          3
-    1       1          2          3
-    2       4         [5]         6
-
-Selected cell (2, 2)                       5
-+ Row    − Row    + Col    − Col    OK    Cancel
-```
-
-Use arrows for navigation, Enter to confirm and advance, Tab to move across
-columns and Escape to cancel. Display the full stored value when editing.
-Support row and column changes and rectangular spreadsheet paste. Work on a
-draft. OK commits one undoable edit and Cancel leaves state untouched.
-Reuse the editor for ΣDAT. Test minimum, default and tall windows, both
-theme variants, scrolling and translated labels.
+The table model owns a draft. OK pushes or replaces an array in one
+undoable step. Cancel discards the draft. The writer and table model can
+be reused for ΣDAT when the [statistics interface](ADVANCED_STATISTICS.md#6-desktop-statistics-interface)
+supports multivariable data.
 
 ### 7. Advanced linear algebra
 

@@ -59,6 +59,9 @@ public:
     // Read one instruction, advancing i over any additional tokens it consumes.
     struct Instruction { QString action, payload; };
     Instruction instruction(const QStringList &tokens, int &i) const;
+    static constexpr int arrayLimit = 1024;
+    static bool validCell(const QString &token);
+    bool readArray(QList<QStringList> &rows, bool &vector) const;
     QVariantMap inspectLevel(int level) const;
     QVariantMap typedValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;
@@ -97,7 +100,6 @@ signals:
 private:
     QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     static constexpr int listDepth = 16;
-    static constexpr int arrayLimit = 1024;
     static constexpr int snapshotCellLimit = 10000;
     static constexpr int listLimit = 10000;
     class Value {
@@ -135,6 +137,9 @@ private:
             int count = 0;
             for (const auto &item : items) count += item.arrayCells();
             return count;
+        }
+        QString arraySummary() const {
+            return isMatrix() ? "[[" + dimensions() + "]]" : "[" + dimensions() + " …]";
         }
         QString dimensions() const {
             return isMatrix() ? QString("%1 × %2").arg(rowCount()).arg(columns)

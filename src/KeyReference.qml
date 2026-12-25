@@ -91,6 +91,7 @@ Popup {
             ["F7  E",qsTr("Enter complex number")],
             ["F7  I",qsTr("Imaginary unit")],
             ["F8",qsTr("Stack Inspector")],
+            ["F9",qsTr("Matrix")],
             ["RECT / POLAR", "R / P"],
             ["0–9 . , E N",qsTr("Number, exponent, sign")],
             ["+ − * / ^ %",qsTr("Arithmetic")],

@@ -39,7 +39,7 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 - [x] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
 - [x] Support row, column and submatrix operations.
 - [x] Add determinants, trace, inverses, square solves and minimum-norm least squares.
-- [ ] Build a desktop Matrix Writer shared with Statistics.
+- [x] Build a reusable desktop Matrix Writer for vectors and matrices.
 - [ ] Add advanced linear algebra, decompositions and eigenvalue operations.
 - [ ] Extend vectors and matrices to complex values, including complex inner products, conjugate transpose and complex eigenpairs.
 

@@ -82,7 +82,7 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
     for (const auto &value : values) {
         if (value.isArray()) {
             if (!full && value.items.size() > 12) {
-                rows << (value.isMatrix() ? "[[" + value.dimensions() + "]]" : "[" + value.dimensions() + " …]");
+                rows << value.arraySummary();
                 continue;
             }
             const auto cells = numbers(value.items, {}, full, nullptr, wordBits);
@@ -784,6 +784,23 @@ QString Backend::displayCommand(const QString &key, int depth) {
     return {};
 }
 
+bool Backend::validCell(const QString &token) {
+    Value cell;
+    return parseCell(token, cell);
+}
+
+bool Backend::readArray(QList<QStringList> &rows, bool &vector) const {
+    if (editing() || state.stack.isEmpty() || !state.stack.constLast().isArray()) return false;
+    rows.clear();
+    const auto &x = state.stack.constLast();
+    vector = x.isVector();
+    for (const auto &cell : x.items) {
+        if (rows.isEmpty() || rows.constLast().size() == x.columns) rows.append(QStringList{});
+        rows.last().append(cell.operand());
+    }
+    return true;
+}
+
 bool Backend::parseCell(const QString &token, Value &cell) {
     cell = Value::real({});
     if (token.contains('/') && !token.contains("π")) {
@@ -1474,6 +1491,14 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         if (current != "#" && parseEntry(current + key, state.base).error != Decimal::Error::None)
             return tr("Invalid number");
         input += key;
+        return {};
+    }
+    if (key == "replaceArray") {
+        Value replacement;
+        if (editing() || s.isEmpty() || !s.constLast().isArray() || !payload.startsWith('[') ||
+            !parseArray(payload, replacement) || replacement.isVector() != s.constLast().isVector())
+            return tr("Invalid array");
+        s.last() = replacement;
         return {};
     }
     if (target == state.base) return {};
