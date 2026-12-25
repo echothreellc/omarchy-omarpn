@@ -54,6 +54,8 @@ int main(int argc, char **argv) try {
         CHECK(calculator.saveWithHistory() == empty);
         CHECK(prompt.submit("1/3_m").evaluation.ok());
         const auto count = calculator.results(true).size();
+        CHECK(calculator.inspectResult(1).value("literal").toString() == "1/3_m");
+        CHECK(calculator.inspectResult(2).isEmpty());
         prompt.submit("  ");
         CHECK(prompt.idle(Terminal::IdleKey::Enter).action == Terminal::Action::Display);
         CHECK(calculator.rows(true) == QStringList({"1/3_m", "1/3_m"}));

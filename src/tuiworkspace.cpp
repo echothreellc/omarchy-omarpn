@@ -375,20 +375,21 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         else if (key == Key::Down || key == Key::PageDown)
             offset += key == Key::Down ? 1 : pageSize;
     };
-    if (!view.panel.id.isEmpty()) {
+    if (!view.inspector && !view.panel.id.isEmpty()) {
         panelInput(event, screen, output, messages);
         return true;
     }
     if (view.inspector) {
         auto &selection = *view.inspector;
-        const int depth = view.stack.size();
+        const bool result = !selection.result.isEmpty();
+        const int depth = result ? 1 : view.stack.size();
         if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Inspect) {
             if (!selection.plain.isEmpty()) {
                 selection.plain.clear();
                 selection.scroll = 0;
                 return true;
             }
-            if (key == Key::Escape && !selection.array.isEmpty()) {
+            if (!result && key == Key::Escape && !selection.array.isEmpty()) {
                 selection.expanded = false;
                 selection.array.clear();
                 selection.scroll = 0;
@@ -401,7 +402,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         const auto ch = key == Key::Text ? std::towlower(event.character) : 0;
         if (selection.plain.isEmpty() && (ch == L'y' || (!selection.array.isEmpty() && (ch == L'a' || ch == L't')))) {
             const auto &array = selection.array;
-            const auto text = array.isEmpty() ? engine.inspectLevel(selection.level).value("literal").toString()
+            const auto text = array.isEmpty() ? (result ? selection.result : engine.inspectLevel(selection.level)).value("literal").toString()
                             : ch == L'y' ? selection.cell().value("literal").toString()
                             : array.value(ch == L't' ? "table" : "literal").toString();
             if (!screen.copyText(text)) {
@@ -417,6 +418,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             if (key == Key::PageUp) selection.scroll = qMax(0, selection.scroll - 1);
             else if (key == Key::PageDown) ++selection.scroll;
             else if (key == Key::Text && event.character == L' ') {
+                if (result) { view.inspector.reset(); return true; }
                 selection.expanded = false;
                 selection.array.clear();
             } else {
@@ -434,7 +436,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             scroll(selection.scroll);
             return true;
         }
-        if (!selection.plain.isEmpty()) return true;
+        if (result || !selection.plain.isEmpty()) return true;
         selection.error.clear();
         if (key == Key::Text && event.character == L' ') {
             selection.expanded = !selection.expanded;

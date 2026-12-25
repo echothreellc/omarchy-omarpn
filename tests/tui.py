@@ -250,6 +250,22 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Submit")
         t.send(b"\x15\x04")
 
+    # Phase 5F
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"1/3_m\r[[1 2][3 4]]\rclear\r\033r\x0c")
+        t.expect(b"Results [2]")
+        t.send(b" \x0c")
+        t.expect(b"Cell [1,1]")
+        t.send(b"\033\x0c")
+        t.expect(b"Results [2]")
+        t.send(b"\t\x0c")
+        t.expect(b"History [3]")
+        t.send(b"\t1/3\r\x0c")
+        t.expect(b"Stack [1]")
+        t.expect(b"1/3_m")
+        t.send(b"\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

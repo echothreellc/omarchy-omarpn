@@ -276,6 +276,10 @@ void Panel::updatePreview(const Backend &engine) {
     preview.clear();
     if (matches.isEmpty()) return;
     const auto &item = current();
+    if (item.action == "result") {
+        preview = engine.inspectResult(item.key.toULongLong()).value("literal").toString();
+        return;
+    }
     if (item.action == "edit") { preview = item.label; return; }
     if (item.action == "preference") { preview = item.payload; return; }
     if (item.action == "open" || item.action == "info") {
@@ -331,7 +335,7 @@ void Panel::updatePreview(const Backend &engine) {
 
 void Workspace::openPanel(const QString &name) {
     auto &p = view.panel;
-    if (name != "Alt+H") {
+    if (name != "Alt+H" && name != "Alt+R") {
         p.open(name, engine, config);
         return;
     }
@@ -340,6 +344,20 @@ void Workspace::openPanel(const QString &name) {
     p.searchable = true;
     const auto &history = commands.sessions.history();
     p.title = QObject::tr("History") + QString(" [%1]").arg(history.lines.size());
+    if (name == "Alt+R") {
+        const auto rows = engine.results(true);
+        p.title = QObject::tr("Results") + QString(" [%1]  ·  Tab  ").arg(rows.size()) + QObject::tr("History");
+        p.status = QObject::tr("Space  Inspect") + "   → " + QObject::tr("Enter  Review") +
+                   "   Ctrl+Y " + QObject::tr("Copy") + "   Ctrl+G " + QObject::tr("Expression");
+        for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
+            const auto number = QString::number(it->number);
+            p.choices.append({number, it->expression + "  →  " + it->value, "result", number});
+        }
+        p.filterChoices();
+        p.updatePreview(engine);
+        return;
+    }
+    p.title += "  ·  Tab  " + QObject::tr("Results");
     p.status = QObject::tr("Enter  Review");
     for (int i = history.lines.size() - 1; i >= 0; --i) {
         const auto text = QString::fromUtf8(history.lines.at(i));
@@ -354,6 +372,38 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     const auto key = event.key;
     if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) {
         p = {};
+        return;
+    }
+    if ((p.id == "Alt+H" || p.id == "Alt+R") && key == Key::Tab) {
+        openPanel(p.id == "Alt+H" ? "Alt+R" : "Alt+H");
+        return;
+    }
+    if (p.id == "Alt+R" && !p.matches.isEmpty() &&
+        (key == Key::Right || key == Key::Yank || key == Key::External ||
+         (key == Key::Text && event.character == ' '))) {
+        const auto number = p.current().key.toULongLong();
+        const auto rows = engine.results(true);
+        if (rows.isEmpty() || number < rows.first().number || number > rows.last().number) return;
+        const auto expression = rows.at(number - rows.first().number).expression;
+        if (key == Key::Right) {
+            draft.replace(0, draft.text.size(), expression.toStdWString());
+            historyIndex = -1;
+            view.review = true;
+            p = {};
+            return;
+        }
+        const auto fields = engine.inspectResult(number);
+        if (fields.isEmpty()) return;
+        const auto text = key == Key::External ? expression : fields.value("literal").toString();
+        if (key != Key::Text && screen.copyText(text)) return;
+        auto &inspection = view.inspector.emplace();
+        inspection.result = fields;
+        inspection.expression = expression;
+        inspection.expanded = true;
+        if (key != Key::Text) {
+            screen.nativeSelection();
+            inspection.plain = text;
+        } else if (fields.contains("cells")) inspection.array = fields;
         return;
     }
     if (p.id == "F12" && key == Key::Tab) {

@@ -68,6 +68,7 @@ public:
     enum class StackAction { Pick, Roll, Delete };
     bool changeLevel(StackAction action, int level);
     QVariantMap inspectLevel(int level) const;
+    QVariantMap inspectResult(quint64 number) const;
     QVariantMap typedValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;
     struct ResultRow {
@@ -312,6 +313,7 @@ private:
     unsigned long turnSize() const {
         return degrees() ? 360 : state.angle == Angle::Grads ? 400 : 0;
     }
+    QVariantMap inspectValue(const Value &value) const;
     struct SavedResult {
         QString expression;
         Value value;

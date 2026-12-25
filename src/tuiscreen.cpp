@@ -86,6 +86,7 @@ bool Screen::open(bool color, bool highlight) {
     }
     // Reserve Alt shortcuts without interpreting their Escape prefix as a
     // request to discard the draft. Do not override terminfo function keys.
+    define_key("\033r", KEY_MAX + 9);
     define_key("\033h", KEY_MAX + 8);
     define_key("\033m", KEY_MAX + 7);
     for (const char *sequence : {"\033p", "\033s"})
@@ -202,6 +203,7 @@ Event Screen::next(int timeout) {
         }
         if (pasting) return {Key::Idle};
         switch (c) {
+        case KEY_MAX + 9: return {Key::Panel, 'R'};
         case KEY_MAX + 8: return {Key::Panel, 'H'};
         case KEY_MAX + 7: return {Key::Panel, 'M'};
         case KEY_MAX + 6: return {Key::Newline};
@@ -776,7 +778,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
         return finish();
     }
-    if (!view.panel.id.isEmpty()) {
+    if (!view.inspector && !view.panel.id.isEmpty()) {
         calculatorPanel(view.panel, panelHeight());
         return finish();
     }
@@ -810,17 +812,21 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             return finish();
         }
         if (selection.expanded) {
-            const auto fields = engine.inspectLevel(selection.level);
+            const bool result = !selection.result.isEmpty();
+            const auto fields = result ? selection.result : engine.inspectLevel(selection.level);
             QStringList lines{valueType(fields, view)};
             if (fields.contains("unit")) lines << QObject::tr("Unit") + "  " + fields.value("unit").toString();
-            lines << "" << QObject::tr("Displayed") << view.stack.at(view.stack.size() - selection.level)
-                  << "" << QObject::tr("Stored") << fields.value("literal").toString();
+            if (result) lines << "" << selection.expression;
+            else lines << "" << QObject::tr("Displayed") << view.stack.at(view.stack.size() - selection.level);
+            lines << "" << QObject::tr("Stored") << fields.value("literal").toString();
             if (fields.contains("fraction"))
                 lines << "" << QObject::tr("Decimal value") << fields.value("decimal").toString();
-            report(lines, selection.scroll, pageSize(Page::None), QObject::tr("Level %1").arg(selection.level));
+            report(lines, selection.scroll, pageSize(Page::None),
+                   result ? QObject::tr("Results") : QObject::tr("Level %1").arg(selection.level));
         } else stackPanel(view, view.stack.isEmpty() ? pageSize(Page::None) : stackPageSize(), engine);
         if (!selection.error.isEmpty())
             put(LINES - 1, 1, printable(selection.error), width, COLOR_PAIR(4));
+        else if (!selection.result.isEmpty()) drawHints({QObject::tr("Esc  Back"), "Y  " + QObject::tr("Copy")});
         else if (view.stack.isEmpty()) drawHints({QObject::tr("Esc  Back")});
         else drawHints({QObject::tr("Esc  Back"), selection.expanded ? QObject::tr("Space  Stack") : QObject::tr("Space  Inspect"),
                         "Y  " + QObject::tr("Copy"), "Enter  pick", "R  roll", "D  " + QObject::tr("Delete")});

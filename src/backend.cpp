@@ -659,7 +659,15 @@ static QString mathMessage(Decimal::Error error) {
 
 QVariantMap Backend::inspectLevel(int level) const {
     if (level < 1 || level > state.stack.size()) return {};
-    const auto &value = state.stack.at(state.stack.size() - level);
+    return inspectValue(state.stack.at(state.stack.size() - level));
+}
+
+QVariantMap Backend::inspectResult(quint64 number) const {
+    if (number < firstResult || number - firstResult >= quint64(savedResults.size())) return {};
+    return inspectValue(savedResults.at(number - firstResult).value);
+}
+
+QVariantMap Backend::inspectValue(const Value &value) const {
     // Inspection includes bits hidden by STWS, even in nested lists.
     QVariantMap fields{{"literal", numbers({value}, {}, true, nullptr, Decimal::maxBits).first()}};
     if (value.isArray()) {
