@@ -77,6 +77,13 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 
 ## Terminal behavior
 
+- For every new command, literal type, or syntax change, audit live CLI highlighting,
+  Tab completion, command help, README examples, and raw history preservation.
+  Reuse the shared tokenizer, literal parser, and command registries where possible.
+  Add interactive `script` regressions in `tests/cli.sh` for valid and malformed
+  input, completion where applicable, and history free of ANSI escape sequences.
+  Verify that disabling highlighting leaves input and execution unchanged.
+
 - Keep interactive state separate from the desktop session. Use `--fresh` for
   manual experiments or a temporary absolute `XDG_STATE_HOME` to test persistence.
   One-shot arguments, pipes, `--json` and `--keys` must stay isolated.
