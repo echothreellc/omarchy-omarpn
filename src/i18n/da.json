@@ -194,6 +194,7 @@
   "Not enough arguments": "For få argumenter",
   "Cannot purge a local variable": "Kan ikke slette en lokal variabel",
   "Run the first branch with a nonzero test. If none matches, run the optional default.": "Kør den første gren med en testværdi forskellig fra nul. Hvis ingen passer, køres den valgfrie standardgren.",
+  "Return 1 if both objects have the same type and stored contents, otherwise 0.": "Returnér 1, hvis begge objekter har samme type og lagrede indhold, ellers 0.",
   "Run then on error or the optional else on success. The failed command leaves its arguments on the stack.": "Kør then ved fejl eller den valgfrie else ved succes. Den mislykkede kommando efterlader sine argumenter på stakken.",
   "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then fjerner x. En værdi forskellig fra nul udfører første gren, nul udfører den valgfrie else-gren.",
   "Loop increment cannot be zero": "Trinstørrelsen må ikke være nul",

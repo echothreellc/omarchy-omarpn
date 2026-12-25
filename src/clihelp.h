@@ -30,6 +30,8 @@ inline CommandHelp commandHelp(const QString &topic) {
                    QObject::tr("Run then on error or the optional else on success. The failed command leaves its arguments on the stack.")}},
         {"if", {"if … then … [else …] end", "<< if 1 then 7 else 9 end >> choose sto choose → 7",
                 QObject::tr("then removes x. A nonzero value runs the first branch, zero runs the optional else branch.")}},
+        {"same", {"y x same → 0 | 1", "1/2 0.5 same → 0",
+                  QObject::tr("Return 1 if both objects have the same type and stored contents, otherwise 0.")}},
         {"==", {"y x == → 0 | 1", "1/2 0.5 == → 1"}},
         {"≠", {"y x ≠  (y x !=)", "3 4 ≠ → 1"}},
         {"≤", {"y x ≤  (y x <=)", "3 3 ≤ → 1"}},

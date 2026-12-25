@@ -194,6 +194,7 @@
   "Not enough arguments": "Not enough arguments",
   "Cannot purge a local variable": "Cannot purge a local variable",
   "Run the first branch with a nonzero test. If none matches, run the optional default.": "Run the first branch with a nonzero test. If none matches, run the optional default.",
+  "Return 1 if both objects have the same type and stored contents, otherwise 0.": "Return 1 if both objects have the same type and stored contents, otherwise 0.",
   "Run then on error or the optional else on success. The failed command leaves its arguments on the stack.": "Run then on error or the optional else on success. The failed command leaves its arguments on the stack.",
   "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.": "then removes x. A nonzero value runs the first branch, zero runs the optional else branch.",
   "Loop increment cannot be zero": "Loop increment cannot be zero",

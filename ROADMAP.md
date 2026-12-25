@@ -53,7 +53,7 @@ across nested calls and roll back the call on unhandled errors.
 - [x] **`do … until … end`.** Run the body at least once and stop when the test returns a nonzero value.
 - [x] **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
 - [x] **`case … end`.** Run the first matching branch and support a default action when no test succeeds.
-- [ ] **`same`.** Compare object types and contents for identity. Keep `==` for value equality.
+- [x] **`same`.** Compare object types and contents for identity. Keep `==` for value equality.
 
 ## Optional MCP server
 

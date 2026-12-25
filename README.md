@@ -555,6 +555,20 @@ first and use `b2r` for binary words. Comparisons use stored values, including
 exact rational fractions. In the shell, quote the whole expression to protect
 `<` and `>` from redirection.
 
+Use `same` to check whether two objects have the same type and stored
+contents. It accepts any two stack objects and returns 1 for a match or 0
+otherwise. It compares recalled programs by their stored definitions
+without executing them. The lowercase command name `same` is reserved.
+
+| Expression | Result | Reason |
+| --- | --- | --- |
+| `1/2 0.5 ==` | 1 | Equal numeric values |
+| `1/2 0.5 same` | 0 | Fraction and decimal |
+| `1/2 2/4 same` | 1 | Both fractions reduce to 1/2 |
+| `#10d 10 same` | 0 | Binary word and real number |
+| `1_m 100_cm same` | 0 | Different stored units |
+| `cube rcl cube rcl same` | 1 | Identical program definitions |
+
 The names `if`, `then`, `else` and `end` are reserved. Conditional blocks
 can nest inside each other and local blocks. Close each block before
 leaving the surrounding scope. The calculator rejects mismatched keywords

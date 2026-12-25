@@ -28,13 +28,17 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" '10 4 / lastarg -') == 6 ]]
 [[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
 [[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
-for name in for start next step while repeat do until if iferr case then else end result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in for start next step while repeat do until if iferr case same then else end result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
 [[ $("$cli" '<< -> a b << if a b > then a else b end >> >> larger sto 9 3 larger') == 9 ]]
 [[ $("$cli" '<< if 0 then 1 0 / else 4 end >> choose sto choose') == 4 ]]
 [[ $("$cli" '1/2 0.5 ==') == 1 ]]
+[[ $("$cli" '1/2 0.5 same') == 0 ]]
+[[ $("$cli" '<< 0 inv >> bad sto « 0 inv » other sto bad rcl other rcl same') == 1 ]]
+[[ $("$cli" '<< if same then 7 else 8 end >> compareIt sto 3 3 compareIt') == 7 ]]
+[[ $("$cli" help same) == *'1/2 0.5 same → 0'* ]]
 [[ $("$cli" '0.3333333333333333333333333333333333333333333333333333333333333333 1/3 <') == 1 ]]
 [[ $("$cli" '1_m 2_m !=') == 1 ]]
 [[ $("$cli" '1 1 ≠') == 0 ]]

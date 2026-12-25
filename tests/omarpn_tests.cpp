@@ -1061,6 +1061,49 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"42"});
     }
 
+    void objectIdentity() {
+        Backend b;
+        auto check = [&](QString y, QString x, QString expected) {
+            b.press("clear");
+            b.press("paste", y);
+            QVERIFY(b.error().isEmpty());
+            b.press("paste", x);
+            QVERIFY(b.error().isEmpty());
+            b.press("same");
+            QCOMPARE(b.rows(), QStringList{expected});
+        };
+        check("1.00", "1", "1");
+        check("1/2", "2/4", "1");
+        check("1/2", "0.5", "0");
+        check("1_m", "1_s", "0");
+        check("1_m", "1_m", "1");
+        check("1_°", "1_deg", "1");
+        check("#Ah", "#10d", "1");
+        check("#10d", "10", "0");
+        b.press("clear");
+        b.press("program", "one << 1 >>");
+        b.press("program", "two << 2 >>");
+        b.press("rcl", "one");
+        const auto single = b.saveWithHistory();
+        b.press("same");
+        QCOMPARE(b.error(), "Need Y value");
+        QCOMPARE(b.saveWithHistory(), single);
+        b.press("rcl", "two");
+        const auto before = b.save();
+        b.press("same");
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        Backend restored;
+        restored.restore(b.save());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"0", "<< 1 >>", "<< 2 >>"}));
+        restored.press("drop");
+        restored.press("same");
+        QCOMPARE(restored.rows(), QStringList{"0"});
+    }
+
     void conditionalPrograms() {
         Backend b;
         b.press("program", "classify << -> n << if n 0 < then -1 else if n then 1 else 0 end end >> >>");

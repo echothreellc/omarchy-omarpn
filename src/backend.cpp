@@ -646,7 +646,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (s.isEmpty()) return tr("Need X value");
     // Capture the original operand before conversions. press() rolls back failed operations.
     if (key != "swap") {
-        if (s.last().isProgram() || (binary && s.at(s.size() - 2).isProgram())) return tr("Invalid number");
+        if (key != "same" && (s.last().isProgram() || (binary && s.at(s.size() - 2).isProgram())))
+            return tr("Invalid number");
         state.lastX = s.last();
         state.lastY = binary ? s.at(s.size() - 2) : Value{};
     }
@@ -689,6 +690,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    if (key == "same") {
+        s.append(Value(y == x ? "1" : "0"));
+        return {};
+    }
     if (comparison) {
         if (!x.real || !y.real) return tr("Invalid number");
         if (x.unit != y.unit) return tr("Incompatible units");
