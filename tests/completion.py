@@ -65,3 +65,22 @@ else:
     assert set(complete("--list-sessions", "")) == {"--json", "--no-config"}
     assert "--json" not in complete("--full", "--")
     assert "--full" not in complete("--json", "--")
+
+if not tui:
+    words = complete("49", "sq")
+    assert words[0] == "sq" and {"square", "sqrt"} <= set(words)
+    assert "49 sqrt" in complete("49 sq")
+    assert "sqrt" in complete("49", "SQ", suffix="rt")
+    assert "sqrt" in complete("qrt")
+    assert "100_km" in complete("100_k") and "100_kg" in complete("100_k")
+    assert "-2e3_km" in complete("-2e3_k")
+    assert "1_mi" in complete("-f", "file", "1_m")
+    assert not complete("-f", "file", "sq")
+    assert not complete("bad_k")
+    assert {"A", "stoF", "mean", "egvl", "pi", "stack"} <= set(complete("3", ""))
+    assert "/quit" not in complete("3", "")
+    for flag in ("help", "--help", "-h", "/help"):
+        assert "sqrt" in complete(flag, "sq")
+        assert not complete(flag, "sqrt", "")
+    assert "sqrt" in complete("help", "square root")
+    assert not complete("--session", "engineering", "sq")

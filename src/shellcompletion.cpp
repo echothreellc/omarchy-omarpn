@@ -1,5 +1,8 @@
 #include "shellcompletion.h"
 #include "clisessions.h"
+#include "clihelp.h"
+#include "decimal.h"
+#include "terminalinput.h"
 #include <algorithm>
 #include <QByteArray>
 #include <QStringList>
@@ -47,10 +50,54 @@ bool matches(const Request &r, const QString &word) {
         && word.endsWith(r.suffix, Qt::CaseInsensitive);
 }
 
+// Rank the editable token, preserving earlier operands in a quoted expression.
+QList<Candidate> vocabulary(const Request &r, bool topic, bool literalOnly = false) {
+    const auto start = topic ? 0 : r.prefix.lastIndexOf(' ') + 1;
+    const auto lead = r.prefix.left(start);
+    const auto prefix = r.prefix.mid(start);
+    if (literalOnly && start) return {};
+    QStringList words;
+    QString unit;
+    const auto split = prefix.indexOf('_');
+    if (!topic && split > 0) {
+        if (Decimal::parse(prefix.left(split)).error != Decimal::Error::None) return {};
+        unit = prefix.left(split + 1);
+        words = Decimal::unitSymbols();
+    } else {
+        if (literalOnly || prefix.startsWith("--")) return {};
+        const Backend empty;
+        words = complete(empty, topic ? "/help " : "0 ", false).candidates;
+    }
+
+    const auto filter = prefix.mid(unit.size());
+    QList<Candidate> groups[8];
+    for (const auto &word : words) {
+        if (!word.endsWith(r.suffix, Qt::CaseInsensitive)) continue;
+        const auto help = unit.isEmpty() ? commandHelp(word) : CommandHelp{};
+        if (topic && help.usage.isEmpty() && word != "/session") continue;
+        const auto summary = help.note.isEmpty() ? help.usage : help.note.section(". ", 0, 0);
+        const auto pos = word.indexOf(filter, 0, Qt::CaseInsensitive);
+        int rank;
+        if (pos == 0) rank = filter.size() == word.size() ? 0 : 2;
+        else if (pos > 0) rank = 4;
+        else if (topic && (help.note.contains(filter, Qt::CaseInsensitive)
+                           || help.usage.contains(filter, Qt::CaseInsensitive))) rank = 6;
+        else continue;
+        if (pos >= 0 && word.mid(pos, filter.size()) != filter) ++rank;
+        groups[rank].append({topic ? "topic" : unit.isEmpty() ? "command" : "unit",
+                             lead + unit + word, summary});
+    }
+    QList<Candidate> result;
+    for (const auto &group : groups) result += group;
+    return result;
+}
+
 QList<Candidate> candidates(const Request &r) {
     const bool cli = r.client == ShellClient::Cli;
     const auto previous = r.before.value(r.before.size() - 1);
     const auto first = r.before.value(0);
+    if (cli && (first == "help" || first == "/help" || first == "--help" || first == "-h"))
+        return r.before.size() == 1 && r.after.isEmpty() ? vocabulary(r, true) : QList<Candidate>{};
     if (cli && (first == "--import-hp48" || first == "--export-hp48"))
         return r.before.size() == 1 ? QList<Candidate>{{"path", {}, {}}} : QList<Candidate>{};
     if (cli && first == "--keys") return {};
@@ -89,22 +136,26 @@ QList<Candidate> candidates(const Request &r) {
         used.append(word);
         if (word == "-f" || word == "--file") script = true;
     }
-    if (!modes || expression) return {};
+    if (!modes) return {};
     const bool fileArgs = r.before.contains("-f") || r.before.contains("--file");
-    if (fileArgs && !r.prefix.startsWith("--")) return {};
-    for (const auto &option : options) {
-        const QString name = option.name;
-        if (!(modes & option.modes) || used.contains(name) || !matches(r, name)) continue;
-        if ((option.modes & Exclusive) && !words.isEmpty()) continue;
-        if (script && (name == "-f" || name == "--file")) continue;
-        if ((name == "--fresh" && used.contains("--session")) ||
-            (name == "--session" && used.contains("--fresh")) ||
-            (name == "--no-startup" && used.contains("--no-config")) ||
-            (name == "--no-config" && used.contains("--no-startup")) ||
-            (name == "--full" && used.contains("--json")) ||
-            (name == "--json" && used.contains("--full"))) continue;
-        result.append({"option", name, QObject::tr(option.description)});
+    if (fileArgs && !r.prefix.startsWith("--")) return vocabulary(r, false, true);
+    if (!expression) {
+        for (const auto &option : options) {
+            const QString name = option.name;
+            if (!(modes & option.modes) || used.contains(name) || !matches(r, name)) continue;
+            if ((option.modes & Exclusive) && !words.isEmpty()) continue;
+            if (script && (name == "-f" || name == "--file")) continue;
+            if ((name == "--fresh" && used.contains("--session")) ||
+                (name == "--session" && used.contains("--fresh")) ||
+                (name == "--no-startup" && used.contains("--no-config")) ||
+                (name == "--no-config" && used.contains("--no-startup")) ||
+                (name == "--full" && used.contains("--json")) ||
+                (name == "--json" && used.contains("--full"))) continue;
+            result.append({"option", name, QObject::tr(option.description)});
+        }
     }
+    if ((modes & Expression) && !script && !r.prefix.startsWith("--"))
+        result += vocabulary(r, false);
     return result;
 }
 }
