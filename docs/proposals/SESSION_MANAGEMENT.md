@@ -4,9 +4,9 @@
 [roadmap](../../ROADMAP.md#v070) and
 [CLI reference](../manual/sessions.md#managing-sessions-at-the-prompt).
 
-The behavior below describes the existing clients. The proposed
+The
 [Phase 5 validation and recovery rules](TERMINAL_PREFERENCES.md#session-validation-and-recovery)
-change how missing sessions are handled at launch. They require an explicit
+require an explicit
 decision before recreating a missing default or initializing an incomplete
 workspace. Rename and delete still leave the configuration unchanged.
 
@@ -51,8 +51,8 @@ Copying alone leaves the source active.
 
 Session names are case-sensitive. Use 1–64 ASCII letters, digits, underscores
 or hyphens, starting with a letter or digit. The unnamed session has no name
-and uses the prompt `omarpn>`. Opening `--session NAME` from the shell still
-creates a missing name.
+and uses the prompt `omarpn>`. Opening `--session NAME` from the shell
+asks before creating a missing name.
 
 ### What travels with a session
 
@@ -167,7 +167,7 @@ deletion of the current session, locked sessions, symbolic links and
 directories with unexpected files. Delete only the calculator and history
 files and the empty directory. A deleted previous session clears the shortcut.
 When renaming or deleting the configured default, warn that the old name
-will be recreated on a later launch unless the user updates `default_session`.
+will trigger a recovery prompt on a later launch unless the user updates `default_session`.
 Leave the configuration file unchanged.
 
 ## Phase 3 — Completion, help and presentation

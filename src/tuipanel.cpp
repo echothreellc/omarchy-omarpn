@@ -457,6 +457,8 @@ void Workspace::sessionInput(Event event, Screen &screen, QTextStream &output, Q
     const QString target = p.current().payload;
     const QString op = actions ? p.current().key : "use";
     if (op == "use" && target == active) { p = {}; return; }
+    const bool switching = op == "use" || op == "new" || op == "-";
+    if (switching && !draft.text.empty() && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return;
     if (op == "use" || op == "delete" || op == "default") {
         const auto now = commands.sessions.preview(target);
         if (now.identity.isEmpty() || now.identity != p.identity || !now.error.isEmpty()) {
@@ -465,8 +467,6 @@ void Workspace::sessionInput(Event event, Screen &screen, QTextStream &output, Q
             return;
         }
     }
-    const bool switching = op == "use" || op == "new" || op == "-";
-    if (switching && !draft.text.empty() && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return;
     QString command = "/session " + op;
     if (op == "default") command = target.isEmpty() ? "/config unset default_session" :
                                                      "/config set default_session " + target;

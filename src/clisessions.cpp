@@ -1,10 +1,12 @@
 #include "clisessions.h"
 #include <QDateTime>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <algorithm>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -111,6 +113,27 @@ struct SessionDir {
     }
 };
 
+// Use the same parent descriptor for both names. RENAME_NOREPLACE
+// also rejects an empty directory created after the destination check.
+bool moveSession(const QString &source, const QString &destination) {
+#ifdef Q_OS_LINUX
+    SessionDir state(QString{});
+    const int parent = ::openat(state.fd, "sessions", O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (parent < 0) return false;
+    const bool moved = ::renameat2(parent, source.toLatin1().constData(),
+                                   parent, destination.toLatin1().constData(), RENAME_NOREPLACE) == 0;
+    ::close(parent);
+    return moved;
+#else
+    return QDir(root()).rename(source, destination);
+#endif
+}
+
+bool owned(QLockFile &lock) {
+    qint64 pid = 0;
+    return lock.isLocked() && lock.getLockInfo(&pid, nullptr, nullptr) && pid == QCoreApplication::applicationPid();
+}
+
 bool safe(const QString &name) {
     if ((!name.isEmpty() && !CliSessions::validName(name)) || QFileInfo(stateDirectory()).isSymLink()) return false;
     const auto dir = directory(name);
@@ -122,20 +145,48 @@ bool safe(const QString &name) {
     return true;
 }
 
-bool recentCommands(const QString &path, History &history) {
-    QFile file(path);
-    if (!file.exists()) return true;
-    if (file.open(QIODevice::ReadOnly)) {
-        while (!file.atEnd()) {
-            const auto line = file.readLine().trimmed();
-            // Ignore the numbering header written by the previous CLI.
-            if (history.lines.isEmpty() && line.startsWith("#omarpn-history ") &&
-                line.mid(16).toULongLong()) continue;
-            if (!line.isEmpty()) history.append(line);
-        }
+bool recentCommands(const SessionDir &dir, History &history, QByteArray &bytes) {
+    bytes.clear();
+    if (dir.stamp("history") == "-") return true;
+    if (!dir.read("history", bytes)) return false;
+    for (const auto &raw : bytes.split('\n')) {
+        const auto line = raw.trimmed();
+        if (history.lines.isEmpty() && line.startsWith("#omarpn-history ") &&
+            line.mid(16).toULongLong()) continue;
+        if (!line.isEmpty()) history.append(line);
     }
     history.first = 1;
-    return file.isOpen() && file.error() == QFileDevice::NoError;
+    return true;
+}
+
+// Stage in the opened directory. Never follow a replacement directory or
+// overwrite a file that appeared while preparing a first save.
+bool publish(const QString &name, QByteArray &expected, const char *file, const QByteArray &data) {
+    SessionDir dir(name);
+    if (expected.isEmpty() || dir.identity() != expected) return false;
+#ifdef Q_OS_LINUX
+    QTemporaryFile temp("/proc/self/fd/" + QString::number(dir.fd) + "/.save-XXXXXX");
+#else
+    QTemporaryFile temp(directory(name) + "/.save-XXXXXX");
+#endif
+    if (!temp.open() || temp.write(data) != data.size() || !temp.flush()) return false;
+    const auto source = QFile::encodeName(QFileInfo(temp.fileName()).fileName());
+    const auto stamp = dir.stamp(source.constData());
+    const auto prior = dir.stamp(file);
+    if (stamp.isEmpty() || stamp == "-" || SessionDir(name).identity() != expected) return false;
+    if (prior == "-") {
+        if (::linkat(dir.fd, source.constData(), dir.fd, file, 0)) return false;
+        temp.remove();
+    } else {
+        if (::renameat(dir.fd, source.constData(), dir.fd, file)) return false;
+        temp.setAutoRemove(false);
+    }
+    auto parts = expected.split('/');
+    const auto written = dir.stamp(file);
+    if (written.split(':').mid(0, 2) != stamp.split(':').mid(0, 2)) return false;
+    parts[qstrcmp(file, "session") == 0 ? 1 : 2] = written;
+    expected = parts.join('/');
+    return expected == SessionDir(name).identity();
 }
 
 bool savePrivate(const QString &path, const QByteArray &data) {
@@ -183,6 +234,10 @@ CliSessions::Preview CliSessions::preview(const QString &name, bool details) con
     result.flags = flags.join("  ");
     SessionDir dir(name);
     result.identity = dir.identity();
+    if (current && (result.identity.isEmpty() || result.identity != openedIdentity)) {
+        result.error = QObject::tr("Session unavailable");
+        return result;
+    }
     if (!details) return result;
     Backend copy;
     const Backend &source = current ? engine : copy;
@@ -232,7 +287,13 @@ CliSessions::Lock CliSessions::acquire(const QString &name) {
         return {};
     }
     // Keep locks outside the directories that can move or disappear.
-    auto guard = std::make_unique<QLockFile>(stateDirectory() + "/.session-" + name + ".lock");
+    const auto path = stateDirectory() + "/.session-" + name + ".lock";
+    const QFileInfo info(path);
+    if (info.isSymLink() || (info.exists() && !info.isFile())) {
+        fail(QObject::tr("Cannot lock session"));
+        return {};
+    }
+    auto guard = std::make_unique<QLockFile>(path);
     guard->setStaleLockTime(0);
     if (!guard->tryLock()) {
         lockBusy = guard->error() == QLockFile::LockFailedError;
@@ -243,18 +304,23 @@ CliSessions::Lock CliSessions::acquire(const QString &name) {
     return guard;
 }
 
-bool CliSessions::load(const QString &name, Backend &candidate, History &history) {
-    const auto dir = directory(name);
-    if (!safe(name) || !QFileInfo(dir).isDir()) return fail(QObject::tr("Session unavailable") + ": " + label(name));
-    candidate.startSession(defaults);
-    QFile file(dir + "/session");
-    if (!file.exists() && (!name.isEmpty() || QFileInfo::exists(dir + "/history")))
+bool CliSessions::load(const QString &name, Backend &candidate, History &history, QByteArray &identity, QByteArray &bytes) {
+    SessionDir dir(name);
+    identity = dir.identity();
+    if (identity.isEmpty()) return fail(QObject::tr("Session unavailable") + ": " + label(name));
+    const bool missing = dir.stamp("session") == "-";
+    if (missing && (!name.isEmpty() || dir.stamp("history") != "-"))
         return fail(QObject::tr("Incomplete session") + ": " + label(name));
-    if (file.exists() && (!file.open(QIODevice::ReadOnly) || !candidate.restore(file.readAll()) ||
-                          file.error() != QFileDevice::NoError))
-        return fail(QObject::tr("Cannot read session") + ": " + file.fileName());
-    if (!recentCommands(dir + "/history", history))
-        return fail(QObject::tr("Cannot read session") + ": " + dir + "/history");
+    QByteArray data;
+    if (!recentCommands(dir, history, bytes) || (!missing && !dir.read("session", data)) ||
+        identity != SessionDir(name).identity())
+        return fail(QObject::tr("Cannot read session") + ": " + directory(name));
+    candidate.startSession(defaults);
+    if (!missing && !candidate.restore(data))
+        return fail(QObject::tr("Cannot read session") + ": " + directory(name) + "/session  " +
+                    QObject::tr("Invalid or unsupported session"));
+    if (dir.stamp("history") == "-" && !candidate.results().isEmpty())
+        errors << label(name) << ": " << QObject::tr("Command history missing") << Qt::endl;
     return true;
 }
 
@@ -289,7 +355,7 @@ bool CliSessions::open(const QString &name, const Ask &createPrompt) {
     if (!safe(name)) return fail(QObject::tr("Session unavailable") + ": " + label(name));
     const auto dir = directory(name);
     const bool missing = !QFileInfo::exists(dir);
-    const auto before = SessionDir(name).identity();
+    auto before = SessionDir(name).identity();
     const bool incomplete = !missing && !QFileInfo::exists(dir + "/session") &&
                             (!name.isEmpty() || QFileInfo::exists(dir + "/history"));
     if (missing || incomplete) {
@@ -300,20 +366,20 @@ bool CliSessions::open(const QString &name, const Ask &createPrompt) {
             if (!createPrompt(reason + "  " + label(name) + "   " +
                     QObject::tr("+ Create / - Unnamed / NAME / --fresh / Enter quit"), answer)) return false;
         }
-        if (!safe(name) || !lock->isLocked()) return fail(QObject::tr("Session unavailable"));
+        if (!safe(name) || !owned(*lock)) return fail(QObject::tr("Session unavailable"));
         Backend initial;
         initial.startSession(defaults);
         if (missing) {
             if (!create(name, initial.saveWithHistory(), {})) return false;
         } else {
             if (before.isEmpty() || before != SessionDir(name).identity()) return fail(QObject::tr("Session unavailable"));
-            QFile file(dir + "/session");
-            const auto bytes = initial.saveWithHistory();
-            if (!file.open(QIODevice::NewOnly | QIODevice::WriteOnly, QFile::ReadOwner | QFile::WriteOwner) ||
-                file.write(bytes) != bytes.size() || !file.flush()) return fail(QObject::tr("Cannot save session"));
+            if (!publish(name, before, "session", initial.saveWithHistory()))
+                return fail(QObject::tr("Cannot save session"));
         }
     }
-    if (!load(name, engine, commands)) return false;
+    History next(commands.limit);
+    if (!load(name, engine, next, openedIdentity, historyBytes)) return false;
+    commands = std::move(next);
     active = name;
     lastState = engine.saveWithHistory();
     if (onReset) onReset(commands);
@@ -323,24 +389,64 @@ bool CliSessions::open(const QString &name, const Ask &createPrompt) {
 bool CliSessions::persist() {
     if (!lock) return true;
     const auto dir = directory(active);
-    if (!safe(active)) return fail(QObject::tr("Session unavailable") + ": " + label(active));
+    SessionDir target(active);
+    if (!owned(*lock) || openedIdentity.isEmpty() || target.identity().isEmpty())
+        return fail(QObject::tr("Session unavailable") + ": " + label(active));
+    // Merge an older client's append only if the original bytes and inode
+    // survived. A replacement, truncation or edit needs explicit recovery.
+    if (openedIdentity != target.identity()) {
+        auto parts = openedIdentity.split('/');
+        const auto current = target.identity();
+        const auto history = target.stamp("history");
+        const auto original = parts.at(2);
+        parts[2] = history;
+        QByteArray bytes;
+        if (original == "-" || original.split(':').mid(0, 2) != history.split(':').mid(0, 2) ||
+            parts.join('/') != current || !target.read("history", bytes) ||
+            bytes.size() <= historyBytes.size() || !bytes.startsWith(historyBytes))
+            return fail(QObject::tr("Session unavailable") + ": " + label(active));
+        historyBytes = bytes;
+        openedIdentity = current;
+    }
     const auto data = engine.saveWithHistory();
-    if (data != lastState || (!pending.isEmpty() && !QFileInfo::exists(dir + "/session"))) {
-        if (!savePrivate(dir + "/session", data)) return fail(QObject::tr("Cannot save session") + ": " + dir);
+    if (data != lastState || (!pending.isEmpty() && target.stamp("session") == "-")) {
+        if (!publish(active, openedIdentity, "session", data)) return fail(QObject::tr("Cannot save session") + ": " + dir);
         lastState = data;
     }
     if (!pending.isEmpty()) {
-        // Older CLI versions can still append history under the file lock.
         const auto path = dir + "/history";
         QLockFile guard(path + ".lock");
         History saved(commands.limit);
-        if (!guard.tryLock(100) || !recentCommands(path, saved))
-            return fail(QObject::tr("Cannot save session") + ": " + path);
+        QByteArray bytes;
+        const auto failed = [&] {
+            return fail(QObject::tr("Cannot save session") + ": " + path + "  " +
+                        QObject::tr("Snapshot saved, history pending"));
+        };
+        if (target.stamp("history.lock").isEmpty() || !guard.tryLock(100) ||
+            !recentCommands(target, saved, bytes)) return failed();
         for (const auto &line : pending)
             if (saved.lines.isEmpty() || saved.lines.last() != line) saved.append(line);
-        if (!savePrivate(path, saved.lines.join('\n') + '\n'))
-            return fail(QObject::tr("Cannot save session") + ": " + path);
+        bytes = saved.lines.join('\n') + '\n';
+        if (!publish(active, openedIdentity, "history", bytes)) return failed();
+        historyBytes = bytes;
         pending.clear();
+    }
+    return true;
+}
+
+bool CliSessions::finish(const Ask &ask) {
+    while (!persist()) {
+        QString answer;
+        if (!ask(QObject::tr("Save failed. + retry / NAME save a full copy / ! discard"), answer)) return false;
+        answer = answer.trimmed();
+        if (answer == "!") return false;
+        if (answer == "+") continue;
+        if (!validName(answer)) {
+            fail(QObject::tr("Invalid session name"));
+            continue;
+        }
+        auto guard = acquire(answer);
+        if (guard && create(answer, engine.saveWithHistory(), commands.lines)) return true;
     }
     return true;
 }
@@ -357,11 +463,11 @@ void CliSessions::remember(const QByteArray &command) {
 
 bool CliSessions::create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines) {
     // Publish a complete snapshot with a single directory rename.
-    if (!QDir().mkpath(root())) return fail(QObject::tr("Cannot save session") + ": " + name);
+    if (!validName(name) || !safe(name) || !QDir().mkpath(root())) return fail(QObject::tr("Cannot save session") + ": " + name);
     QTemporaryDir staging(root() + "/.new-XXXXXX");
     if (!staging.isValid() || !savePrivate(staging.filePath("session"), data) ||
         (!lines.isEmpty() && !savePrivate(staging.filePath("history"), lines.join('\n') + '\n')) ||
-        !QDir().rename(staging.path(), directory(name)))
+        !moveSession(QFileInfo(staging.path()).fileName(), name))
         return fail(QObject::tr("Cannot save session") + ": " + name);
     staging.setAutoRemove(false);
     return true;
@@ -370,19 +476,24 @@ bool CliSessions::create(const QString &name, const QByteArray &data, const QLis
 bool CliSessions::change(const QString &name, bool createNew, const Startup &startup) {
     if (active == name) return fail(QObject::tr("Session already active"));
     auto destination = acquire(name);
-    if (!destination || !persist()) return false;
+    if (!destination || !persist() || !owned(*destination)) return false;
     Backend candidate;
     History next(commands.limit);
+    QByteArray identity, bytes;
     if (createNew) {
         if (QFileInfo::exists(directory(name))) return fail(QObject::tr("Session already exists") + ": " + name);
         candidate.startSession(defaults);
         if (!startup(candidate) || !create(name, candidate.saveWithHistory(), {})) return false;
-    } else if (!load(name, candidate, next)) return false;
+        identity = SessionDir(name).identity();
+    } else if (!load(name, candidate, next, identity, bytes)) return false;
+    if (identity.isEmpty() || identity != SessionDir(name).identity()) return fail(QObject::tr("Session unavailable"));
 
     const auto data = candidate.saveWithHistory();
     if (!engine.restore(data)) return fail(QObject::tr("Cannot read session") + ": " + label(name));
     lastState = data;
     commands = std::move(next);
+    openedIdentity = identity;
+    historyBytes = bytes;
     previous = active;
     active = name;
     lock = std::move(destination);
@@ -402,6 +513,8 @@ void CliSessions::remove(const QString &name) {
     if (!guard) return;
     QDir dir(directory(name));
     const auto filters = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System;
+    SessionDir target(name);
+    const auto identity = target.identity();
     const auto files = dir.entryList(filters);
     if (!dir.exists() || !safe(name) || !dir.isReadable() ||
         std::any_of(files.cbegin(), files.cend(), [](const QString &f) { return f != "session" && f != "history"; })) {
@@ -412,18 +525,18 @@ void CliSessions::remove(const QString &name) {
     // Keep the target locked during confirmation and revalidate before removing files.
     if (!confirmDelete || !confirmDelete(name)) return;
     dir.refresh();
-    if (!guard->isLocked() || active == name || !safe(name) || !dir.exists() ||
+    if (identity.isEmpty() || identity != SessionDir(name).identity() || !owned(*guard) || active == name || !safe(name) || !dir.exists() ||
         !dir.isReadable() || dir.entryList(filters) != files) {
         fail(QObject::tr("Session unavailable") + ": " + name);
         return;
     }
     for (const auto &file : files) {
-        if (!dir.remove(file)) {
+        if (::unlinkat(target.fd, file.toLatin1().constData(), 0)) {
             fail(QObject::tr("Cannot delete session") + ": " + name);
             return;
         }
     }
-    if (!QDir().rmdir(dir.path())) {
+    if (target.stamp() != SessionDir(name).stamp() || !QDir().rmdir(dir.path())) {
         fail(QObject::tr("Cannot delete session") + ": " + name);
         return;
     }
@@ -472,8 +585,10 @@ void CliSessions::list() {
         const auto &source = current ? engine : saved;
         out << (current ? "* " : "  ") << label(name).leftJustified(width) << "  ";
         QFile file(dir + "/session");
-        if (!safe(name) || (!current && file.exists() &&
-            (!file.open(QIODevice::ReadOnly) || !saved.restore(file.readAll())))) {
+        SessionDir target(name);
+        QByteArray data;
+        if (target.identity().isEmpty() || (!current && (file.exists() || !name.isEmpty()) &&
+            (!target.read("session", data) || !saved.restore(data)))) {
             out << QObject::tr("Session unavailable") << '\n';
             continue;
         }
@@ -530,14 +645,15 @@ bool CliSessions::manage(const QString &arguments, const Startup &startup) {
         if (name == active || QFileInfo::exists(directory(name)))
             return fail(QObject::tr("Session already exists") + ": " + name);
         auto guard = acquire(name);
-        if (!guard || !persist()) return false;
+        if (!guard || !persist() || !owned(*guard)) return false;
         if (action == "copy") {
             const bool full = words.size() == 3;
             if (create(name, full ? lastState : engine.save(), full ? commands.lines : QList<QByteArray>{}))
                 out << QObject::tr("Created session") << " " << name << '\n';
         } else {
             warnDefault(active);
-            if (!QDir().rename(directory(active), directory(name)))
+            if (!safe(name) || openedIdentity != SessionDir(active).identity() ||
+                !moveSession(active, name))
                 return fail(QObject::tr("Cannot rename session") + ": " + active);
             active = name;
             lock = std::move(guard);

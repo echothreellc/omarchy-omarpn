@@ -517,7 +517,7 @@ void Screen::repaint() {
     clearok(stdscr, true);
 }
 
-bool Screen::ask(const QString &message, QString &answer) {
+bool Screen::ask(const QString &message, QString &answer, bool cancellable) {
     Draft response;
     bool redraw = true;
     while (true) {
@@ -528,7 +528,11 @@ bool Screen::ask(const QString &message, QString &answer) {
             stopping = 1;
             return false;
         }
-        if (event.key == Key::Escape || event.key == Key::Interrupt || event.key == Key::External || event.key == Key::Quit) return false;
+        if (event.key == Key::Escape || event.key == Key::Interrupt || event.key == Key::External || event.key == Key::Quit) {
+            if (cancellable) return false;
+            response = {};
+            continue;
+        }
         if (small()) continue;
         if (event.key == Key::Enter) {
             answer = QString::fromStdWString(response.text).trimmed();

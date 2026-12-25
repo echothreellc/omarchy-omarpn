@@ -163,6 +163,27 @@ TUI check the format version and SHA-256 digest before loading a new-format
 session. If either check fails, they leave the file untouched. Use
 `--fresh` to work without it. Command history remains plain text.
 
+### Recovering unsaved work
+
+If an active snapshot or history file disappears or changes unexpectedly,
+OmaRPN keeps the calculator in memory and blocks switching. When you quit,
+type one of the following responses and press Enter.
+
+| Response | Effect |
+| --- | --- |
+| `+` | Retry after resolving a temporary problem such as a busy history lock. |
+| A new session name | Save a full copy including pending commands, results and undo history. Open that name on the next launch. |
+| `!` | Exit with a failure status and abandon pending changes. |
+
+Saving a copy leaves the configured default alone. Snapshot and history
+updates are atomic per file. If only history failed, retrying retains the
+saved snapshot and merges pending commands once. A closed terminal cannot
+show a recovery prompt. Keep it open until the save completes.
+
+Session locks coordinate cooperating clients. Identity checks catch changed
+paths between operations. They cannot guarantee protection against a process
+with the same filesystem permissions racing the final replacement.
+
 `--list-sessions` always prints `(unnamed)` first. It marks a configured
 `default_session` with `(default)`. For example, with two saved names and
 `work` configured as the default, the output is

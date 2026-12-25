@@ -482,5 +482,8 @@
   "Invalid or unsupported session": "Ungültige oder nicht unterstützte Sitzung",
   "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Erstellen / - Unbenannt / NAME / --fresh / Enter Ende",
   "Set as default": "Als Standard festlegen",
-  "Session name": "Sitzungsname"
+  "Session name": "Sitzungsname",
+  "Save failed. + retry / NAME save a full copy / ! discard": "Speichern fehlgeschlagen. + erneut / NAME vollständige Kopie / ! verwerfen",
+  "Snapshot saved, history pending": "Zustand gespeichert, Verlauf ausstehend",
+  "Command history missing": "Befehlsverlauf fehlt"
 }

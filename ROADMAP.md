@@ -120,16 +120,16 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 4F. Statistics, fits and distributions
   - [x] 4G. Display preferences and startup defaults
   - [x] 4H. Integration tests and documentation
-- [ ] **TUI phase 5.** [Shared configuration, history, results and sessions](docs/proposals/TUI.md#phase-5-milestones)
-  - [ ] 5A. [Settings registry and safe persistence](docs/proposals/TERMINAL_PREFERENCES.md)
-  - [ ] 5B. CLI and TUI `/config` commands
-  - [ ] 5C. Completion, highlighting and contextual help
-  - [ ] 5D. F12 persistent preferences
-  - [ ] 5E. Command history browser
-  - [ ] 5F. Results browser
-  - [ ] 5G. Session browser, path validation and safe previews
-  - [ ] 5H. Session management, Set as default and missing-session recovery
-  - [ ] 5I. [Session safety and recovery tests](docs/proposals/TERMINAL_PREFERENCES.md#session-failure-tests), integration and documentation
+- [x] **TUI phase 5.** [Shared configuration, history, results and sessions](docs/proposals/TUI.md#phase-5-milestones)
+  - [x] 5A. [Settings registry and safe persistence](docs/proposals/TERMINAL_PREFERENCES.md)
+  - [x] 5B. CLI and TUI `/config` commands
+  - [x] 5C. Completion, highlighting and contextual help
+  - [x] 5D. F12 persistent preferences
+  - [x] 5E. Command history browser
+  - [x] 5F. Results browser
+  - [x] 5G. Session browser, path validation and safe previews
+  - [x] 5H. Session management, Set as default and missing-session recovery
+  - [x] 5I. [Session safety and recovery tests](docs/proposals/TERMINAL_PREFERENCES.md#session-failure-tests), integration and documentation
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.

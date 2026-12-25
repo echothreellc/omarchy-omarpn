@@ -10,6 +10,7 @@
 #include <QThread>
 
 #include <cwchar>
+#include <poll.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -560,7 +561,17 @@ int main(int argc, char **argv) {
                     output << colors.label(QString::number(commands.first + i).rightJustified(5)) << "  " << commands.lines[i] << '\n';
             }
         }
-        if (!sessions.persist()) return 1;
+        if (!sessions.finish([&](const QString &message, QString &answer) {
+                // Ctrl+D and Ctrl+G cancel a libedit response. A live
+                // terminal still needs an explicit discard decision.
+                pollfd input{STDIN_FILENO, POLLIN, 0};
+                do {
+                    output << message << Qt::endl;
+                    if (CliEditor::readResponse(answer, -1, false)) return true;
+                } while (isatty(STDIN_FILENO) && poll(&input, 1, 0) >= 0 &&
+                         !(input.revents & (POLLHUP | POLLERR | POLLNVAL)));
+                return false;
+            })) return 1;
     }
     if (json) snapshot();
     else if (!interactive) print(report, full);

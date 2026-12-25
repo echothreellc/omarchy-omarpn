@@ -1,8 +1,8 @@
 # Terminal preferences, history and sessions
 
-**Proposed for [TUI Phase 5](TUI.md#phase-5-milestones).** The CLI and TUI
+**Implemented in [TUI Phase 5](TUI.md#phase-5-milestones).** The CLI and TUI
 already share [startup configuration](../manual/sessions.md#startup-configuration)
-and [session management](SESSION_MANAGEMENT.md). This proposal adds interactive
+and [session management](SESSION_MANAGEMENT.md). Phase 5 adds interactive
 `/config` commands to both clients and connects the TUI browsers to the same
 services. The desktop profile remains independent.
 
@@ -25,8 +25,8 @@ requires a new session or restart.
 | `angle`, `base`, `word_size` | `deg/rad/grad`, `bin/oct/dec/hex`, 1–64 | Initialize new sessions. Preserve restored and current modes. |
 | `default_session` | Valid session name | Select on a subsequent launch. Unset for the unnamed session. Respect explicit `--session` and `--fresh`. |
 | `precision` | 1–20 significant digits | Apply immediately in automatic notation. Preserve stored digits. |
-| `notation`, `places` (new) | Proposed `auto/fixed/scientific/engineering`, 0–15 decimal places | Apply immediately. Use places for nonautomatic formats. |
-| `separator`, `group` (new) | Proposed `auto/comma/point`, `on/off` | Apply immediately to displayed numbers. Preserve machine output and input syntax. |
+| `notation`, `places` | `auto/fixed/scientific/engineering`, 0–15 decimal places | Apply immediately. Use places for nonautomatic formats. |
+| `separator`, `group` | `auto/comma/point`, `on/off` | Apply immediately to displayed numbers. Preserve machine output and input syntax. |
 | `history_size`, `undo_size`, `results_size` | 1–10000, 1–255, 1–255 | Apply on next launch. Warn that lower limits can discard older entries on save. |
 | `stack_depth`, `prompt` | 1–100, existing [prompt syntax](../manual/sessions.md#configurable-prompt) | CLI presentation. Keep the TUI responsive to tile size. |
 | `color`, `highlight` | `auto/never/always`, `on/off` | Terminal presentation. Respect command-line and environment overrides. |
@@ -102,7 +102,7 @@ overrides, default values and change timing. Enter edits a setting, Esc
 cancels, and a distinct restore-default action unsets one override. Expose
 the same validation and errors as `/config`.
 
-**History and Results** share a tabbed browser. Proposed shortcuts are
+**History and Results** share a tabbed browser. The shortcuts are
 Alt+H and Alt+R, with Ctrl+O equivalents. Keep Ctrl+R for reverse command
 search and Ctrl+P/N for draft history. Filter without renumbering entries.
 Esc restores the draft, selection and cursor. Enter loads a command for
@@ -125,11 +125,9 @@ alone unless the user explicitly changes it.
 
 ## Session validation and recovery
 
-**Proposed change for 5G–5I.** Today, opening a missing name at launch can
-create its directory, and a missing snapshot can load as an empty calculator.
-Phase 5 must avoid silently discarding, overwriting or recreating data when
-its condition is uncertain. Apply these rules in the shared terminal session
-service so typed commands, configuration, completion and the TUI agree.
+At startup both clients distinguish creation from resuming a saved session.
+See [session recovery](../manual/sessions.md#recovering-unsaved-work) for
+the prompts and the limits of filesystem protection.
 
 ### 5G — Validate names and inspect safely
 

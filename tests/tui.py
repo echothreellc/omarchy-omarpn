@@ -87,9 +87,11 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"\033[?1049h")
         startup = t.expect(b"Ctrl+D")
         assert b"(fresh)" in startup and not re.search(rb"\033\[[0-9;]*3[0-7]m", startup)
-        t.send(b"12")
+        # Synchronize on a redraw after both digits. A bare 2 can also
+        # match a cursor position before the second key is processed.
+        t.send(b"12\x0c")
+        t.expect(b"OmaRPN")
         t.expect(b"Clear")
-        t.expect(b"2")
         t.resize(30, 8)
         t.expect(b"40 x 10")
         t.resize(60, 16)
@@ -783,9 +785,34 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"scratch")
         t.send(b"\x04")
     assert b"default_session = scratch" in (state / "config").read_bytes()
-    with launch("--no-startup") as t:
-        t.expect(b"scratch")
-        t.send(b"/config unset default_session\r\x04")
+    def cli_default(data):
+        cli = str(Path(binary).with_name("omarpn-cli"))
+        return subprocess.run(["script", "-qec", '"$OMARPN_CLI" --no-startup --no-color',
+                               "/dev/null"], env=dict(os.environ, OMARPN_CLI=cli, TERM="xterm"),
+                              input=data + b"/quit\n", capture_output=True, timeout=5, check=True).stdout
+
+    assert b"omarpn[scratch]>" in cli_default(b"/config unset default_session\n")
+    assert b"default_session" not in (state / "config").read_bytes()
+    assert b"omarpn>" in cli_default(b"")
+
+    with launch("--session", "vanished", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"9876\r")
+        t.expect(b"9876")
+        t.send(b"\x0c")
+        t.expect(b"OmaRPN")
+        snapshot = state / "sessions/vanished/session"
+        snapshot.unlink()
+        t.send(b"\x04")
+        t.expect(b"Save failed")
+        t.send(b"\033")
+        time.sleep(.12)
+        assert t.process.poll() is None
+        t.send(b"recovered\r")
+    assert not snapshot.exists()
+    with launch("--session", "recovered", "--no-config") as t:
+        t.expect(b"9876")
+        t.send(b"\x04")
 
     # Cross the actual CLI/TUI boundary in both directions. A hidden digit,
     # saved observations and undo state must survive process changes.

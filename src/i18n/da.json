@@ -482,5 +482,8 @@
   "Invalid or unsupported session": "Ugyldig eller ikke understøttet session",
   "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Opret / - Uden navn / NAVN / --fresh / Enter afslut",
   "Set as default": "Angiv som standard",
-  "Session name": "Sessionsnavn"
+  "Session name": "Sessionsnavn",
+  "Save failed. + retry / NAME save a full copy / ! discard": "Gemning mislykkedes. + prøv igen / NAVN gem fuld kopi / ! kassér",
+  "Snapshot saved, history pending": "Tilstand gemt, historik afventer",
+  "Command history missing": "Kommandohistorik mangler"
 }

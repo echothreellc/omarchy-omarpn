@@ -1,13 +1,14 @@
 # Full-screen terminal calculator
 
-**Phases 1–4 complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
+**Phases 1–5 complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
 The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
 stack, reports, interactive programs, searchable F1 help and Ctrl+O actions.
 The multiline editor supports highlighting, completion, reverse history
 search and external editing. F11 opens the stack inspector for full-precision
-copying and indexed operations. The CLI remains the shell and batch
+copying and indexed operations. F12 includes saved preferences. Alt+H,
+Alt+R and Alt+S open history, results and sessions. The CLI remains the shell and batch
 calculator. Track later phases in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
 
 Statistics are available through typed commands and the
@@ -646,9 +647,8 @@ to level 2 and the slope to X. A failed action leaves both levels intact.
 
 See the [shared terminal preferences and browser proposal](TERMINAL_PREFERENCES.md)
 for the command reference, persistence rules and verification plan.
-Apply the [session validation and recovery rules](TERMINAL_PREFERENCES.md#session-validation-and-recovery)
-to both clients in 5G–5I. Implement
-and commit each milestone separately.
+Both clients use the [session validation and recovery rules](TERMINAL_PREFERENCES.md#session-validation-and-recovery)
+from 5G–5I.
 
 | Milestone | Scope | Acceptance check |
 | --- | --- | --- |

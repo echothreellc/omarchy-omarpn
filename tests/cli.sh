@@ -1435,7 +1435,7 @@ PYTHON
     # A blocked history lock must report failure and leave the old file intact.
     mkdir -p "$managed/retry/history.lock"
     printf '17\n' > "$managed/retry/history"
-    if session=$(printf '+\n23\n/quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec \
+    if session=$(printf '+\n23\n/quit\n!\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec \
         '"$OMARPN_CLI" --no-config --session retry' /dev/null); then exit 1; fi
     [[ $session == *'Cannot save session'*'/retry/history'* && $(cat "$managed/retry/history") == 17 ]]
     rmdir "$managed/retry/history.lock"

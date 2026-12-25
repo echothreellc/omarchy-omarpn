@@ -177,9 +177,11 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
         live = name == "angle" ? engine.angleUnit().toLower() :
            engine.display().value(name == "base" ? "base" : "wordSize").toString().toLower();
     } else if (name == "default_session") live = sessions.name();
-    if (live != preferences.value(name))
-        scope += " ≠ " + QObject::tr("This launch") + " " + (live.isEmpty() ? "—" : live);
-    else if (changesOnly && !preferences.saved.contains(name)) return {};
+    if (live != preferences.value(name)) {
+        if (!spec.option.isEmpty()) scope.clear();
+        else scope += " ≠ ";
+        scope += QObject::tr("This launch") + " " + (live.isEmpty() ? "—" : live);
+    } else if (changesOnly && !preferences.saved.contains(name)) return {};
     return scope;
 }
 
@@ -199,7 +201,7 @@ bool Workspace::configure(const QString &args) {
     if (args == "help") {
         output << "/config [list|get NAME|set NAME VALUE|unset NAME|reset|reload|path|help]\n";
         for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
-            output << it.key() << "  " << it->range << '\n';
+            output << it.key() << "  " << it->range << "  ·  " << settingDetails(it.key()) << '\n';
         return true;
     }
     if (!preferences.enabled) {

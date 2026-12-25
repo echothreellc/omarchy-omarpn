@@ -39,6 +39,10 @@ int main(int argc, char **argv) try {
         Backend preview;
         prefs.displayOptions(preview);
         CHECK(preview.options()["notation"].toInt() == 1 && preview.options()["places"].toInt() == 0);
+        QLockFile guard(prefs.path() + ".lock");
+        CHECK(guard.tryLock());
+        CHECK(!prefs.write("angle", "grad", out) && prefs.value("angle") == "rad");
+        guard.unlock();
         CHECK(prefs.write({}, {}, out) && prefs.saved.isEmpty());
         CHECK(file.remove());
         messages.clear();
@@ -118,7 +122,7 @@ int main(int argc, char **argv) try {
 
     // Drive the real CLI with the same submissions and reopen its saved session.
     if (!QStandardPaths::findExecutable("script").isEmpty()) {
-        qputenv("OMARPN_CLI", app.arguments().at(1).toUtf8());
+        qputenv("OMARPN_CLI", app.arguments().value(1, app.applicationDirPath() + "/omarpn-cli").toUtf8());
         qputenv("TERM", "xterm");
         QProcess shell;
         shell.start("script", {"-qec", "\"$OMARPN_CLI\" --no-config --no-color --session parity", "/dev/null"});
@@ -183,6 +187,23 @@ int main(int argc, char **argv) try {
     CHECK(CliSessions::names().contains("other"));
     CHECK(QFile::exists(root.filePath("omarpn-cli/sessions/other/session")));
 
+    const auto base = root.filePath("omarpn-cli/sessions/");
+    CHECK(QFile::remove(base + "other/extra"));
+    workspace.sessions.confirmDelete = [&](const QString &) {
+        CHECK(QFile::rename(base + "other/session", base + "original"));
+        CHECK(QFile::copy(base + "original", base + "other/session"));
+        return true;
+    };
+    workspace.submit("/session delete other");
+    CHECK(QFile::exists(base + "other/session"));
+    CHECK(QFile::link(base + "original", base + "other/history"));
+    CHECK(!workspace.sessions.preview("other").error.isEmpty());
+    workspace.submit("/session use other");
+    CHECK(workspace.sessions.name() == "work");
+    for (const QString bad : {"../work", "./work", "/work", "a\\b", "a/b", "~", "a..b"})
+        CHECK(!CliSessions::validName(bad));
+    CHECK(!CliSessions::validName(QString(300, 'a')));
+
     QFile file(root.filePath("broken script.rpn"));
     CHECK(file.open(QIODevice::WriteOnly));
     file.write("# comment\n42\n0 /\n");
@@ -209,6 +230,59 @@ int main(int argc, char **argv) try {
     const auto spans = Terminal::classify(engine, "α  3_m 4_badunit");
     CHECK(spans.size() == 5 && spans[2].start == 4 && spans[2].role == Terminal::Role::Unit);
     CHECK(spans.last().role == Terminal::Role::Invalid);
+    CHECK(QDir().mkdir(base + "work/history.lock"));
+    workspace.submit("314");
+    CHECK(!workspace.sessions.persist());
+    CHECK(workspace.sessions.finish([&](const QString &, QString &answer) {
+        answer = "+";
+        return QDir().rmdir(base + "work/history.lock");
+    }));
+    QFile history(base + "work/history");
+    CHECK(history.open(QIODevice::ReadOnly));
+    CHECK(history.readAll().split('\n').count("314") == 1);
+    history.close();
+    CHECK(history.open(QIODevice::Append));
+    CHECK(history.write("external\n") == 9);
+    history.close();
+    workspace.submit("123");
+    CHECK(history.open(QIODevice::ReadOnly));
+    CHECK(history.readAll().endsWith("external\n123\n"));
+    history.close();
+    CHECK(history.remove());
+    CHECK(!workspace.sessions.persist() && !history.exists());
+    CHECK(QFile::rename(base + "work/session", base + "backup"));
+    CHECK(QFile::link(base + "original", base + "work/session"));
+    workspace.submit("2718");
+    CHECK(!workspace.sessions.persist());
+    CHECK(QFileInfo(base + "work/session").isSymLink());
+    CHECK(!workspace.sessions.finish([](const QString &, QString &) { return false; }));
+    QStringList choices{"../work", "other", "rescue"};
+    CHECK(workspace.sessions.finish([&](const QString &, QString &answer) {
+        if (choices.isEmpty()) return false;
+        answer = choices.takeFirst();
+        return true;
+    }));
+    Backend rescued;
+    Terminal::Workspace recovery(rescued, config, out, out, false);
+    CHECK(recovery.sessions.open("rescue"));
+    CHECK(rescued.rows(true) == engine.rows(true));
+    CHECK(recovery.sessions.history().lines == workspace.sessions.history().lines);
+    for (const QString response : {"", "-", "--fresh", "unused"}) {
+        Backend initial;
+        Terminal::Workspace fallback(initial, config, out, out, false);
+        QString selected = "gone";
+        bool fresh = false;
+        int calls = 0;
+        const bool started = fallback.sessions.start(selected, fresh, [&](const QString &, QString &answer) {
+            answer = calls++ == 0 ? response : "+";
+            return !response.isEmpty() && calls <= 2;
+        });
+        CHECK(started == !response.isEmpty());
+        CHECK(!QFile::exists(base + "gone"));
+        CHECK(fresh == (response == "--fresh"));
+        if (response == "unused") CHECK(fallback.sessions.name() == "unused");
+        if (response == "-") CHECK(fallback.sessions.name().isEmpty());
+    }
 } catch (const Failure &failure) {
     fprintf(stderr, "Line %d: %s\n", failure.line, failure.condition);
     return 1;

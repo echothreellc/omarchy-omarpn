@@ -482,5 +482,8 @@
   "Invalid or unsupported session": "Invalid or unsupported session",
   "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Create / - Unnamed / NAME / --fresh / Enter quit",
   "Set as default": "Set as default",
-  "Session name": "Session name"
+  "Session name": "Session name",
+  "Save failed. + retry / NAME save a full copy / ! discard": "Save failed. + retry / NAME save a full copy / ! discard",
+  "Snapshot saved, history pending": "Snapshot saved, history pending",
+  "Command history missing": "Command history missing"
 }

@@ -86,7 +86,7 @@ int run(Options options, Translator &translator, QString &failure) {
         if (event.key == Tui::Key::Interrupt) event.key = Tui::Key::Cancel;
         using Tui::Key;
         if (event.key == Key::Error) return 1;
-        if (event.key == Key::Close) break;
+        if (event.key == Key::Close) return sessions.persist() ? 0 : 1;
         redraw = event.key != Key::Idle;
         if (!redraw) {
             redraw = !screen.small() && app.paletteReady();
@@ -103,7 +103,10 @@ int run(Options options, Translator &translator, QString &failure) {
         }
         if (!app.input(event, screen, output, messages)) break;
     }
-    if (sessions.persist()) return 0;
+    if (sessions.finish([&](const QString &message, QString &answer) {
+            output.flush();
+            return screen.ask(message + "  " + messages.simplified(), answer, false);
+        })) return 0;
     failure = messages.trimmed();
     return 1;
 }

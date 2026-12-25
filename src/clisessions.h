@@ -43,6 +43,7 @@ public:
     bool open(const QString &name, const Ask &createPrompt = {});
     bool busy() const { return lockBusy; }
     bool persist();
+    bool finish(const Ask &ask);
     void remember(const QByteArray &command);
     // True when the caller should display the newly loaded stack.
     bool manage(const QString &arguments, const Startup &startup);
@@ -56,7 +57,7 @@ public:
 private:
     using Lock = std::unique_ptr<QLockFile>;
     Lock acquire(const QString &name);
-    bool load(const QString &name, Backend &candidate, History &history);
+    bool load(const QString &name, Backend &candidate, History &history, QByteArray &identity, QByteArray &bytes);
     bool create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines);
     bool change(const QString &name, bool createNew, const Startup &startup);
     void list();
@@ -72,7 +73,7 @@ private:
     std::optional<QString> previous;
     Lock lock;
     bool lockBusy = false;
-    QByteArray lastState;
+    QByteArray lastState, openedIdentity, historyBytes;
     QList<QByteArray> pending;
     QTextStream &out, &errors;
 };

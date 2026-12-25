@@ -196,6 +196,8 @@ inactive session. The same browsers are available from Ctrl+O.
 
 If a requested session is missing at launch, choose `+` to create,
 `-` for unnamed, another session name, or `--fresh`. Enter alone exits.
+If a save fails at exit, use `+` to retry, a new name to save a full copy,
+or `!` to discard pending changes. See [recovery](docs/manual/sessions.md#recovering-unsaved-work).
 
 Without `--fresh`, the TUI shares the CLI's saved sessions and history.
 Close a named session in one before opening it in the other with

@@ -78,7 +78,7 @@ public:
     int draftWidth() const;
     void repaint();
     bool runEditor(const QString &executable, const QStringList &arguments);
-    bool ask(const QString &message, QString &answer);
+    bool ask(const QString &message, QString &answer, bool cancellable = true);
     bool confirm(const QString &message);
 
 private:

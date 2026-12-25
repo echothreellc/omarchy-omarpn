@@ -482,5 +482,8 @@
   "Invalid or unsupported session": "Sesión no válida o incompatible",
   "+ Create / - Unnamed / NAME / --fresh / Enter quit": "+ Crear / - Sin nombre / NOMBRE / --fresh / Intro salir",
   "Set as default": "Establecer como predeterminada",
-  "Session name": "Nombre de sesión"
+  "Session name": "Nombre de sesión",
+  "Save failed. + retry / NAME save a full copy / ! discard": "Error al guardar. + reintentar / NOMBRE copia completa / ! descartar",
+  "Snapshot saved, history pending": "Estado guardado, historial pendiente",
+  "Command history missing": "Falta el historial de comandos"
 }
