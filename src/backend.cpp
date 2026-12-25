@@ -83,7 +83,7 @@ QVariantMap Backend::variables(bool full) const {
     return result;
 }
 
-static bool validName(const QString &name) {
+bool Backend::validName(const QString &name) {
     static const QRegularExpression pattern(R"(\A[A-Za-z][A-Za-z0-9_]*\z)");
     return pattern.match(name).hasMatch() && !(name.size() == 1 && QString("ABCDEF").contains(name));
 }

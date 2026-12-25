@@ -190,5 +190,7 @@
   "Invalid setting": "Invalid setting",
   "Show stored precision once. Without an argument, show x.": "Show stored precision once. Without an argument, show x.",
   "Invalid program": "Invalid program",
-  "Program limit exceeded": "Program limit exceeded"
+  "Program limit exceeded": "Program limit exceeded",
+  "Not enough arguments": "Not enough arguments",
+  "Cannot purge a local variable": "Cannot purge a local variable"
 }

@@ -33,6 +33,12 @@ for name in result results stack regs status lastx lastarg pick mean var nsig cl
     [[ $error == *'Invalid variable name'* ]]
 done
 [[ $("$cli" "<< 3 ^ >> 'cube' sto 3 cube 4 square +") == 43 ]]
+[[ $("$cli" "<< -> a b << a square b square + sqrt >> >> 'hypot' sto 3 4 hypot") == 5 ]]
+[[ $("$cli" '<< -> a b << a b - >> >> diff sto 10 4 diff') == 6 ]]
+[[ $("$cli" '<< -> a << a 2 * >> >> twice sto 10 twice') == 20 ]]
+[[ $("$cli" '<< -> a << a >> >> id sto id rcl') == '<< -> a << a >> >>' ]]
+if error=$("$cli" '<< -> a b << a b + >> >> sum2 sto 1 sum2' 2>&1); then exit 1; fi
+[[ $error == *'Not enough arguments'* ]]
 [[ $("$cli" '<< 3 ^ >> cube sto cube rcl') == '<< 3 ^ >>' ]]
 [[ $("$cli" '<< + 2 / >> avg sto 10 20 avg') == 15 ]]
 [[ $("$cli" '<< scale rcl * >> times sto 3 scale sto 4 times') == 12 ]]

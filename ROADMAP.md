@@ -33,7 +33,7 @@ definitions. Start with stack operations and add mathematical functions later.
   - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
   - Persist definitions per session. Support CLI Tab completion, `help cube`, script files and `startup.rpn`.
   - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.
-- [ ] **2. Local variables and parameters.** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
+- [x] **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
 - [ ] **3. Conditionals.** Support `IF … THEN … ELSE … END` with an optional `ELSE` branch.
 - [ ] **4. Loops.** Add `FOR … NEXT` and `WHILE … REPEAT … END` with safeguards against runaway execution.
 - [ ] **5. Algebraic functions.** Support equation-based definitions such as `'cube(x)=x^3' DEFINE`.

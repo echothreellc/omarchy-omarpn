@@ -477,6 +477,35 @@ and execute up to 10,000 instructions in total. Each definition can contain
 up to 10,000 tokens. Program bodies exclude nested definitions, reports,
 interactive commands, `undo` and `redo`.
 
+#### Local variables and parameters
+
+Use `->` followed by parameter names and a delimited body. For example:
+
+```text
+omarpn> << -> a b << a square b square + sqrt >> >> 'hypot' sto
+omarpn> 3 4 hypot
+X 1  5
+```
+
+Binding removes one value per name from the stack. The rightmost name
+receives x, so here `a` is 3 and `b` is 4. Each use of a local name pushes
+a copy of its value. For a subtraction example, define
+`<< -> a b << a b - >> >> diff sto`. Then `10 4 diff` returns 6.
+
+Use a binding anywhere in a program to name intermediate values. For
+example, `<< square -> area << area 2 * >> >> doubleArea sto` squares
+the input and binds the result to `area` for the inner block.
+
+- Use distinct, unquoted names in each parameter list. The usual variable
+  naming rules apply. Put spaces around `->`, `<<` and `>>`.
+- Within a block, `a` and `a rcl` recall the local value. `7 a sto` updates
+  that local value. `a purg` is invalid while `a` is local.
+- An inner block can see outer locals and temporarily reuse their names.
+  A called program has its own scopes. Locals disappear at the closing
+  `>>`, leaving any same-named global variable or program intact.
+- Up to 32 local blocks can nest per program. Missing operands or an error
+  inside any block roll back the entire call.
+
 ## Omarchy bar widget
 
 The optional [OmaRPN launcher](https://github.com/echothreellc/omarchy-omarpn-plugin#installation) adds a button to the Omarchy bar. Install the desktop calculator first. The launcher has its own repository and updates independently of the calculator.

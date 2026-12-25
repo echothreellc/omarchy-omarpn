@@ -190,5 +190,7 @@
   "Invalid setting": "Ugyldig indstilling",
   "Show stored precision once. Without an argument, show x.": "Vis den gemte præcision én gang. Uden argument vises x.",
   "Invalid program": "Ugyldigt program",
-  "Program limit exceeded": "Programgrænse overskredet"
+  "Program limit exceeded": "Programgrænse overskredet",
+  "Not enough arguments": "For få argumenter",
+  "Cannot purge a local variable": "Kan ikke slette en lokal variabel"
 }

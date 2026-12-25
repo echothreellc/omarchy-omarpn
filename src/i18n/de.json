@@ -190,5 +190,7 @@
   "Invalid setting": "Ungültige Einstellung",
   "Show stored precision once. Without an argument, show x.": "Einmal mit gespeicherter Genauigkeit anzeigen. Ohne Argument wird x angezeigt.",
   "Invalid program": "Ungültiges Programm",
-  "Program limit exceeded": "Programmlimit überschritten"
+  "Program limit exceeded": "Programmlimit überschritten",
+  "Not enough arguments": "Zu wenige Argumente",
+  "Cannot purge a local variable": "Lokale Variable kann nicht gelöscht werden"
 }

@@ -759,6 +759,71 @@ private slots:
         }
     }
 
+    void localProgramParameters() {
+        Backend b;
+        b.press("paste", "99");
+        b.press("sto", "a");
+        b.press("program", "diff << -> a b << a b - >> >>");
+        b.press("program", "adjust << -> a << a 1 + 'a' sto a rcl >> >>");
+        b.press("program", "nested << -> a << 5 -> a << a >> a diff >> >>");
+        b.press("program", "identity << -> value << value >> >>");
+        b.press("paste", "12");
+        b.press("paste", "4");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        const auto before = restored.save();
+        restored.press("call", "diff");
+        QCOMPARE(restored.rows(), QStringList{"8"});
+        restored.press("undo");
+        QCOMPARE(restored.save(), before);
+        restored.press("redo");
+        restored.press("call", "adjust");
+        QCOMPARE(restored.rows(), QStringList{"9"});
+        restored.press("call", "nested");
+        QCOMPARE(restored.rows(), QStringList{"-4"});
+        QCOMPARE(restored.variables(), b.variables());
+        for (const auto &value : {"#FFh", "1/3_m", "1.23456789012345678901234567890123456789"}) {
+            restored.press("paste", value);
+            const auto exact = restored.press("copy").copyText;
+            restored.press("call", "identity");
+            QVERIFY(restored.error().isEmpty());
+            QCOMPARE(restored.press("copy").copyText, exact);
+            restored.press("drop");
+        }
+    }
+
+    void invalidProgramBindings() {
+        Backend b;
+        b.press("program", "test << -> a b << a b / >> >>");
+        b.press("program", "erase << -> a << a purg >> >>");
+        b.press("program", "empty << -> a << a sto >> >>");
+        b.press("program", "duplicate << -> a << a a >> >>");
+        b.press("paste", "7");
+        const auto before = b.saveWithHistory();
+        for (const auto &body : {"<< -> << 1 >> >>", "<< -> a a << a >> >>", "<< -> pi << pi >> >>",
+                                 "<< -> A << A >> >>", "<< -> a << >> >>", "<< -> a << a >>",
+                                 "<< -> a >>", "<< 1 >> >>", "<< -> 4 << 4 >> >>"}) {
+            b.press("program", QString("test ") + body);
+            QCOMPARE(b.error(), QString("Invalid program"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        for (const auto &name : {"test", "erase", "empty"}) {
+            b.press("call", name);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("paste", "0");
+        const auto zero = b.saveWithHistory();
+        b.press("call", "test");
+        QCOMPARE(b.error(), QString("Division by zero"));
+        QCOMPARE(b.saveWithHistory(), zero);
+        for (int i = 2; i < 100; ++i) b.press("enter");
+        const auto full = b.saveWithHistory();
+        b.press("call", "duplicate");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+    }
+
     void failedProgramsAreAtomic() {
         Backend b;
         b.press("paste", "9");
