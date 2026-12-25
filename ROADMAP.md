@@ -5,29 +5,84 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 ## Next up
 
-- [x] Add LAST X (`lastx` in the CLI) to recall the value of x before the last successful calculation.
-- [ ] Let users tap a stack level to duplicate its value and long-press to copy, move, or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
-- [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
-- [ ] Compare randomized calculations with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
+1. Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
+2. Add [session management and multiline editing](#terminal-proposals) to the interactive CLI.
+
+Checked items below describe the current development branch. The [release history](#completed) lists features by published version.
+
+## Calculator features
+
+- [x] Calculate factorials with `fact` and use the named constants `pi`, `tau`, `euler` and `phi`. Keep `e` for exponent entry and `!` for history expansion.
+- [x] Copy a stack level with `pick` or move it to the top with `roll`.
+- [x] Store values in registers A–F and [named variables](README.md#named-variables). Support `sto`, `rcl`, `purg` and `vars` in the CLI.
+- [x] Recall the previous x value with `lastx` or all operands in their original order with `lastarg`.
+- [x] Support [exact rational arithmetic and fraction display](README.md#fractions) in the GUI and CLI, including `toq`, `toqpi` and `eval`.
+- [x] Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
+- [x] Support [angular units](README.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
+- [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
+- [ ] Add complex numbers.
+- [ ] Add financial functions.
 
 ## Statistics
 
 - [x] Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
-- [ ] Add matrix values and extend the dataset to HP-style `ΣDAT` with multiple observations and variables. Compute statistics by column.
+- [ ] Add matrix values to the shared calculator engine.
+- [ ] Extend the dataset to HP-style `ΣDAT` with multiple observations and variables. Compute statistics by column.
 - [ ] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
 - [ ] Add `median` as an extension based on the HP 48G example program. Cover odd and even sample sizes.
 
-## Other high priorities
+## Terminal experience
 
-- [x] Add searchable [CLI calculation results](README.md#calculation-results) with full-precision recall.
+### Interactive CLI
+
+- [x] Provide [human-readable output](README.md#command-line-calculator) with optional `--json` and `--full` output.
+- [x] Label X and Y and right-align stack level numbers to the maximum stack depth.
+- [x] Support line editing, arrow-key recall and **Ctrl+R** reverse history search.
+- [x] Persist a bounded command history. Number entries in Bash style, continuing past the limit and restarting from 1 on the next launch.
+- [x] Support `history`, `history N` and history expansion by number, offset, prefix or substring, including `!!` and `!42`.
+- [x] Inspect the stack, registers and calculator modes with `stack`, `regs` and `status`.
+- [x] Complete commands, constants, variables, programs, functions and units with **Tab**.
+- [x] Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
+- [x] Provide context-sensitive `help` with command examples and saved definitions.
+- [x] Inspect stored precision once with `:full` for stack levels, registers, variables or results.
+
+### Sessions, results and automation
+
+- [x] Save the interactive CLI stack, memory, statistics and modes after changes. Keep desktop and CLI state separate.
+- [x] Preserve undo and redo history across interactive CLI restarts.
+- [x] Search [calculation results](README.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
+- [x] Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` and use `--fresh` for a temporary session.
+- [x] Execute [script files](README.md#script-files) with `--file` or `-f` and report the failing line.
+- [x] Run a script in an [existing session](README.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
+- [x] Load [startup configuration](README.md#startup-configuration) for display, session defaults and history limits.
+- [x] Run an optional [startup script](README.md#automatic-startup-script) after restoring the interactive session.
+
+### Terminal proposals
+
+- [ ] **Session management.** Switch, rename, duplicate and delete named sessions from the running calculator.
+- [ ] **Multiline editing.** Write and edit a program across several prompt lines before submitting the definition.
+- [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines.
+- [ ] **Syntax highlighting.** Distinguish numbers, commands, names, units and errors while typing.
+- [ ] **Configurable prompt.** Optionally show the angle mode, number base and stack depth alongside the session name.
+- [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
+- [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
+- [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.
+
+## Desktop experience
+
+- [ ] Let users tap a stack level to duplicate its value and long-press to copy, move or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
+- [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
 - [ ] Add searchable calculation history and full-precision result recall to the desktop app.
-- [ ] Let users view, rename, and clear individual memory registers while keeping the A–F shortcuts.
+- [ ] Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
+- [ ] Remember the previous window size.
+- [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
+- [ ] Add subtle visual feedback when values move between stack levels.
 
 ## User-defined programs and functions
 
-Follow HP User RPL conventions in the shared calculator engine. Named RPN
-programs replace the proposed CLI aliases so both frontends can use the same
-definitions. Start with stack operations and add mathematical functions later.
+The shared engine and CLI support Phases 1–5. Named programs and algebraic
+functions cover the original **user-defined aliases** proposal. Phase 6 brings
+those definitions to the desktop interface.
 
 - [x] **1. [Named RPN programs](README.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
   - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
@@ -41,9 +96,9 @@ definitions. Start with stack operations and add mathematical functions later.
 
 ### HP User RPL compatibility
 
-Prioritize program execution, native syntax and the remaining loop forms before
-Phase 5. Keep each invocation undoable as a single step, share execution limits
-across nested calls and roll back the call on unhandled errors.
+All nine planned compatibility items are implemented. Control words are
+lowercase and case-sensitive. Nested calls share execution limits, and an
+unhandled error rolls back the entire invocation.
 
 - [x] **Program execution.** Let `eval` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
 - [x] **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
@@ -70,15 +125,8 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 
 ## Accuracy and reliability
 
-- [ ] Save calculator state incrementally so it can be recovered after a crash.
-- [x] Preserve undo and redo history across interactive CLI restarts.
-- [ ] Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
-
-## Everyday use
-
-- [ ] Remember the previous window size.
-- [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
-- [ ] Add subtle visual feedback when values move between stack levels.
+- [ ] Save desktop calculator state incrementally so it can be recovered after a crash.
+- [ ] Compare randomized calculations with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
 
 ## Cross-platform support
 
@@ -86,13 +134,6 @@ See the [cross-platform proposal](proposals/CROSS_PLATFORM.md) for the architect
 
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.
-
-## Longer-term ideas
-
-- [ ] Support exact rational arithmetic and fraction display.
-- [ ] Add complex numbers.
-- [x] Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
-- [ ] Add financial functions.
 
 ## Completed
 
