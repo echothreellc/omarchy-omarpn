@@ -694,6 +694,19 @@ if error=$("$cli" --json '<< 1 0 / >> bad sto 9 bad'); then exit 1; fi
 [[ $("$cli" 1/8 eval) == 0.125 ]]
 if error=$("$cli" --json 3/4 1/0); then exit 1; fi
 [[ $error == *'"rows":["3/4"]'* && $error == *'Division by zero'* ]]
+# HP 48G User's Guide H-4. Select columns before entry or after STOΣ.
+for op in colsig xcol ycol corr cov; do
+    "$cli" help "$op" >/dev/null
+    for name in "$op" "'$op'"; do
+        if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
+    done
+done
+[[ $("$cli" '3 1 colsig [[1 2 3][2 4 7]] stosig cov') == 2 ]]
+[[ $("$cli" '[[1 2 3][2 4 7]] stosig 3 xcol cov') == 4 ]]
+[[ $("$cli" '[[1 2 3][2 4 7]] stosig 3 ycol cov') == 2 ]]
+[[ $("$cli" '[[1 4][2 2][3 0]] stosig corr') == -1 ]]
+[[ $("$cli" '[[1 4][2 2][3 0]] stosig cov') == -2 ]]
+[[ $("$cli" '[[1 2][2 4]] stosig << iferr 0 xcol then cov end >> eval') == 1 ]]
 # HP 48G User's Guide H-13. Median is an OmaRPN extension.
 [[ $("$cli" '[[1 65][3 75]] stosig mean') == '[2 70]' ]]
 [[ $("$cli" '[[3 10][1 30]] stosig median') == '[2 20]' ]]
@@ -702,6 +715,7 @@ if error=$("$cli" --json 3/4 1/0); then exit 1; fi
 # At 64 significant digits the exact median lies halfway between integers.
 # The lower even neighbor wins for 0.5 and the upper even neighbor for 1.5.
 prefix=1$(printf '%062d' 0)
+[[ $("$cli" "[[0 0][1 2${prefix:1}1]] stosig cov ${prefix}0 -") == 0 ]]
 [[ $("$cli" "[[${prefix}0][${prefix}1]] stosig median ${prefix}0 -") == 0 ]]
 [[ $("$cli" "[[${prefix}1][${prefix}2]] stosig median ${prefix}2 -") == 0 ]]
 [[ $("$cli" help median) == *'OmaRPN extension'* ]]
@@ -1053,6 +1067,13 @@ EOF
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/stats" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $session == *$'\033[36mstosig\033[0m'*$'\033[36mmedian\033[0m'*'[1 2]'*$'\033[31m[[1][2 3]]\033[0m'*$'\033[36mrclsig\033[0m'*'[[1 2]]'* ]]
     [[ $(cat "$XDG_STATE_HOME/stats/omarpn-cli/history") == $'[[1 2]] stosig\nmedian\n[[1][2 3]] median\nrclsig' ]]
+    session=$(printf '[[1 2 3][2 4 7]] stosig\n3 1 colsi\t\ncor\t\n0 xc\t\ncov\nquit\n' |
+        NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/pairs" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *$'\033[36mcolsig\033[0m'*$'\033[36mcorr\033[0m'*$'\033[36mxcol\033[0m'*'Invalid array index'*$'\033[36mcov\033[0m'* ]]
+    [[ $(cat "$XDG_STATE_HOME/pairs/omarpn-cli/history") == $'[[1 2 3][2 4 7]] stosig\n3 1 colsig\ncorr\n0 xcol\ncov' ]]
+    session=$(printf 'cov\n2 yc\t\ncov\nquit\n' |
+        NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/pairs" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *$'\033[1;32m2\033[0m'*$'\033[36mycol\033[0m'*$'\033[1;32m4\033[0m'* ]]
     # Exercise the live editor, including the last repaint before Return.
     session=$(printf '%s\n' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
         '[[1][2 3]]' '[1 dup]' '[1_m]' '(2,-3e4)' '(1,)' 'π/2' '1/0' '1/2_m' \
@@ -1068,9 +1089,10 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
-    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
+    [[ $session == *'1 2 colsig cov'*$'\033[1;32m-1\033[0m'* && $session != *$'\033[36mcolsig'* ]]
     [[ $session == *'[[7 8]] stosig rclsig median'*'[7 8]'* && $session != *$'\033[36mstosig'* && $session != *$'\033[36mmedian'* ]]
     [[ $session == *'schur egv drop egvl'*'[1 1]'* && $session != *$'\033[36megv'* ]]
     : > "$XDG_CONFIG_HOME/omarpn-cli/config"

@@ -1597,6 +1597,39 @@ Decimal::Fraction Decimal::determinant2(const QString &a, const QString &b, cons
                          a.contains('/') || b.contains('/') || c.contains('/') || d.contains('/'));
 }
 
+Decimal::Result Decimal::pairedStatistic(const QString &key, const QStringList &x, const QStringList &y) {
+    Q_ASSERT(x.size() == y.size() && x.size() >= 2);
+    const long n = x.size();
+    mpq_class sx, sy, xx, yy, xy;
+    for (int i = 0; i < n; ++i) {
+        const auto a = coefficient(x[i]);
+        const auto b = coefficient(y[i]);
+        sx += a;
+        sy += b;
+        xy += a * b;
+        if (key == "corr") {
+            xx += a * a;
+            yy += b * b;
+        }
+    }
+    // Center exactly before conversion, even for offsets far larger than the spread.
+    xy -= sx * sy / n;
+    Number result;
+    if (key == "cov") {
+        xy /= n - 1;
+        mpfr_set_q(result.v, xy.get_mpq_t(), nearest);
+        return result.format(decimalRounding(result.v, [&] { return xy; }));
+    }
+    xx -= sx * sx / n;
+    yy -= sy * sy / n;
+    if (xx == 0 || yy == 0) return {{}, Error::Undefined};
+    const mpq_class squared = xy * xy / (xx * yy);
+    mpfr_set_q(result.v, squared.get_mpq_t(), nearest);
+    mpfr_sqrt(result.v, result.v, nearest);
+    if (xy < 0) mpfr_neg(result.v, result.v, nearest);
+    return result.format();
+}
+
 // The backend checks the dataset and sample size before calling. Accumulate
 // exactly so subtracting two large, nearly equal terms cannot erase the variance.
 Decimal::Result Decimal::statistic(const QString &key, const QStringList &values) {

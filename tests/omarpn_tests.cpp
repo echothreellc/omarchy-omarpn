@@ -709,6 +709,104 @@ private slots:
         check("median", "10000000000000000000001.5");
     }
 
+    // HP 48G User's Guide H-4. HP 48GX ROM R retains ΣPAR across
+    // CLΣ and STOΣ, rounds indices and checks width at calculation time.
+    void pairedStatistics() {
+        Backend b;
+        auto push = [&](QString literal) {
+            b.press("paste", literal);
+            QCOMPARE(b.error(), QString());
+        };
+        auto load = [&](QString matrix) {
+            push(matrix);
+            b.press("stosig");
+            QCOMPARE(b.error(), QString());
+        };
+        auto check = [&](QString op, QString expected) {
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+            QCOMPARE(b.save(), before);
+        };
+        auto fails = [&](QString op, QString error) {
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("corr", "No observations");
+        fails("xcol", "Need X value");
+        fails("colsig", "Need X and Y values");
+        load("[[1 65][2 70][3 75][4 85][5 90]]");
+        check("cov", "16.25");
+        // 65 / sqrt(10 * 430), evaluated at 150 decimal digits.
+        check("corr", "0.9912407071619303311682956973170700135238437460289449652122207136");
+        load("[[1 2]]");
+        fails("cov", "Need at least two observations");
+        fails("corr", "Need at least two observations");
+        load("[[1 2][1 3]]");
+        check("cov", "0");
+        // OmaRPN treats a constant column as undefined, even for a perfect tie.
+        fails("corr", "Undefined result");
+        load("[[1 2][2 2]]");
+        fails("corr", "Undefined result");
+        load("[[1 1][2 0][3 1]]");
+        check("corr", "0");
+        load("[[1/3 3][2/3 0]]");
+        check("cov", "-0.5");
+        check("corr", "-1");
+        load("[[0 0][1e10000 1e10000]]");
+        fails("cov", "Numeric overflow");
+        check("corr", "1");
+        load("[[100000000000000000000001 9][100000000000000000000002 5]]");
+        check("cov", "-2");
+        check("corr", "-1");
+        for (auto invalid : {"0", "-1", "1025", "#2d", "1_m", "[1]"}) {
+            push(invalid);
+            fails("xcol", "Invalid array index");
+            b.press("drop");
+        }
+        push("2");
+        push("0");
+        fails("colsig", "Invalid array index");
+        b.press("clear");
+        b.press("clsig");
+        push("2.5");
+        push("1");
+        b.press("colsig");
+        QVERIFY(b.rows().isEmpty());
+        const auto selected = b.save();
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList({"2.5", "1"}));
+        b.press("redo");
+        QCOMPARE(b.save(), selected);
+        load("[[1 2][2 4]]");
+        fails("cov", "Invalid array index");
+        b.press("clsig");
+        load("[[1 10 6][2 12 3][3 14 0]]");
+        check("cov", "-3");
+        check("mean", "[2 12 3]");
+        check("corr", "-1");
+        const auto saved = b.saveWithHistory();
+        push("2");
+        b.press("xcol");
+        check("cov", "2");
+        push("2");
+        b.press("ycol");
+        check("cov", "4");
+        QVERIFY(b.restore(saved));
+        check("cov", "-3");
+        auto corrupt = selected;
+        corrupt[5] = 0;
+        QVERIFY(!b.restore(corrupt));
+        check("cov", "-3");
+        push("2");
+        b.press("ycol");
+        check("cov", "-6");
+    }
+
     void statisticsErrors() {
         Backend b;
         auto fails = [&](QString command, QString message) {

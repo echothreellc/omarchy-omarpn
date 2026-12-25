@@ -63,7 +63,7 @@ Array storage and row and column access are ready for multivariable statistics.
 - [x] Compute statistics by column.
 - [x] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
 - [x] Add `median` as an extension. Cover odd and even sample sizes.
-- [ ] Add column selection, correlation and covariance.
+- [x] Add column selection, correlation and covariance.
 - [ ] Add linear regression and prediction.
 - [ ] Add nonlinear fitting and model selection.
 - [ ] Expand F5 Statistics with a dataset editor and analysis controls.

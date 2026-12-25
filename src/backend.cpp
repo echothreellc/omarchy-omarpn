@@ -11,7 +11,8 @@
 
 const QStringList Backend::statisticsKeys{
     "sig+", "sig-", "nsig", "clsig", "stosig", "rclsig", "mean", "median", "tot",
-    "minsig", "maxsig", "sdev", "psdev", "var", "pvar"
+    "minsig", "maxsig", "sdev", "psdev", "var", "pvar",
+    "colsig", "xcol", "ycol", "corr", "cov"
 };
 
 void Backend::configure(const QString &name, const QVariant &value) {
@@ -233,6 +234,8 @@ QByteArray Backend::save() const {
 static constexpr quint32 polarHeader = 0x52504e42;
 // RPNC stores 3–100 operands in original stack order.
 static constexpr quint32 manyArgsHeader = 0x52504e43;
+// RPND prefixes snapshots with non-default statistics columns.
+static constexpr quint32 columnsHeader = 0x52504e44;
 static constexpr quint32 argumentsHeader = 0x52504e41;
 
 QByteArray Backend::encodeState(const State &state) {
@@ -244,6 +247,8 @@ QByteArray Backend::encodeState(const State &state) {
         : !state.lastArgs.isEmpty() ? 0x52504e37
         : !state.observations.items.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
+    if (state.xColumn != 1 || state.yColumn != 2)
+        out << columnsHeader << quint16(state.xColumn) << quint16(state.yColumn);
     if (state.polar) out << polarHeader;
     out << header << state.stack << state.input << state.registers << state.angle
         << quint8(state.wordSize) << quint8(state.base);
@@ -349,6 +354,13 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     in.setVersion(QDataStream::Qt_6_0);
     quint32 header = 0;
     in >> header;
+    if (header == columnsHeader) {
+        quint16 x = 0, y = 0;
+        in >> x >> y >> header;
+        if (!x || !y || x > arrayLimit || y > arrayLimit || header < 0x52504e34) return false;
+        s.xColumn = x;
+        s.yColumn = y;
+    }
     if (header == polarHeader) {
         s.polar = true;
         in >> header;
@@ -544,6 +556,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         } else if (state.input != before.input || state.stack != before.stack ||
                    state.lastArgs != before.lastArgs ||
                    state.variables != before.variables || state.registers != before.registers ||
+                   state.xColumn != before.xColumn || state.yColumn != before.yColumn ||
                    !(state.observations == before.observations) || state.angle != before.angle || state.polar != before.polar ||
                    state.base != before.base || state.wordSize != before.wordSize) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
@@ -1715,6 +1728,20 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (statisticsKeys.contains(key)) {
         auto &data = state.observations;
+        if (key == "colsig" || key == "xcol" || key == "ycol") {
+            const int count = key == "colsig" ? 2 : 1;
+            if (s.size() < count) return count == 2 ? tr("Need X and Y values") : tr("Need X value");
+            const auto column = [](const Value &v) {
+                return v.isUnitlessReal() ? Decimal::roundedSize(v.text, arrayLimit) : 0;
+            };
+            const int x = key == "ycol" ? state.xColumn : column(s.at(s.size() - count));
+            const int y = key == "xcol" ? state.yColumn : column(s.constLast());
+            if (!x || !y) return tr("Invalid array index");
+            state.xColumn = x;
+            state.yColumn = y;
+            s.resize(s.size() - count);
+            return {};
+        }
         if (key == "sig+" || key == "stosig") {
             if (s.isEmpty()) return tr("Need X value");
             const auto &x = s.constLast();
@@ -1738,7 +1765,19 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             if (s.size() >= 100) return full;
             if (key == "nsig") s.append(Value::real(QString::number(state.observationCount())));
             else if (data.items.isEmpty()) return tr("No observations");
-            else if (key == "rclsig") {
+            else if (key == "corr" || key == "cov") {
+                if (state.xColumn > data.columns || state.yColumn > data.columns)
+                    return tr("Invalid array index");
+                if (data.rowCount() < 2) return tr("Need at least two observations");
+                QStringList x, y;
+                for (int offset = 0; offset < data.items.size(); offset += data.columns) {
+                    x.append(data.items.at(offset + state.xColumn - 1).magnitude());
+                    y.append(data.items.at(offset + state.yColumn - 1).magnitude());
+                }
+                const auto result = Decimal::pairedStatistic(key, x, y);
+                if (result.error != Decimal::Error::None) return mathMessage(result.error);
+                s.append(Value::real(result.value));
+            } else if (key == "rclsig") {
                 if (data.items.size() > arrayLimit) return tr("Array storage limit exceeded");
                 auto copy = data;
                 // Scalar sessions can contain symbolic π or approximate labels.

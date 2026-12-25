@@ -293,6 +293,7 @@ private:
         QList<Value> registers = QList<Value>(6, Value::real("0"));
         QMap<QString, Value> variables;
         Value observations = Value::array(true);
+        int xColumn = 1, yColumn = 2;
         int observationCount() const {
             return observations.items.isEmpty() ? 0 : observations.rowCount();
         }

@@ -165,7 +165,20 @@ def calculate(group, rng):
         data = [offset + integer(-999, 999) for _ in range(integer(2, 12))]
         n = len(data)
         mean = D(sum(data)) / n
-        op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev", "median", "minsig", "maxsig"))
+        op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev", "median", "minsig", "maxsig",
+                   "corr", "cov"))
+        if op in ("corr", "cov"):
+            other = [integer(-999, 999) - offset for _ in data]
+            rows = "".join(f"[{a} 0 {b}]" for a, b in zip(data, other))
+            line = f"[{rows}] stosig 3 1 colsig {op}"
+            # Pairwise differences avoid subtracting raw moments or rounding means.
+            pairs = [(a - data[j], b - other[j]) for i, (a, b) in enumerate(zip(data, other))
+                     for j in range(i)]
+            xy = D(sum(a*b for a, b in pairs))
+            if op == "cov":
+                return line, xy / (n * (n - 1))
+            scale = D(sum(a*a for a, b in pairs) * sum(b*b for a, b in pairs))
+            return line, xy / scale.sqrt() if scale else "Undefined result"
         # Two-pass centered variance, independent of the engine's raw moments.
         variance = sum((D(x) - mean)**2 for x in data) / (n - int(op in ("var", "sdev")))
         result = {"mean": mean, "tot": D(sum(data)), "median": statistics.median(map(D, data)),

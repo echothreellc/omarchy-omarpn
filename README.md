@@ -1966,6 +1966,11 @@ The menu shows the current observation count beside **NΣ**.
 | `psdev` | PSDEV | Population standard deviation |
 | `var` | VAR | Sample variance |
 | `pvar` | PVAR | Population variance |
+| `i j colsig` | — | Select independent column i and dependent column j |
+| `i xcol` | — | Change only the independent column |
+| `j ycol` | — | Change only the dependent column |
+| `corr` | — | Pearson correlation of the selected columns |
+| `cov` | — | Sample covariance of the selected columns |
 
 For example, store two observations, append a third and recall the matrix.
 
@@ -2016,6 +2021,37 @@ numbers or fractions. Convert binary words with `b2r` before adding them.
 Clearing the stack keeps the data. Undo and redo include dataset changes.
 The desktop and interactive CLI each save their own observations across
 launches. Batch commands and `--fresh` sessions start empty.
+
+### Correlation and covariance
+
+For the exam data above, select hours studied first and exam score second.
+The two selectors are consumed. Each calculation pushes one scalar.
+
+```text
+omarpn> clear 1 2 colsig corr
+X 1  0.9912407072
+omarpn> cov
+Y 2  0.9912407072
+X 1  16.25
+```
+
+Columns start at 1. The default pair is 1 and 2. To change just the
+dependent column in a three-column dataset, use `3 ycol`. Selecting the
+same column twice gives its sample variance with `cov`. Descriptive
+statistics such as `mean` continue to use all columns.
+
+You can choose columns before entering data. OmaRPN rounds each index to
+the nearest integer (ties away from zero) and requires a result from 1 to
+1,024. Clearing or replacing the data keeps the selected columns. Undo, redo and
+session restore include the selection.
+If either column is missing when you run `corr` or `cov`, select a valid pair
+or load a wider dataset.
+
+Both commands require at least two rows. For sample covariance, subtract
+each column’s mean, multiply the deviations in each row, then divide the
+sum of those products by n − 1. A constant column makes
+covariance zero and correlation undefined. OmaRPN reports
+`Undefined result` for that correlation and leaves the stack intact.
 
 ## Fractions
 

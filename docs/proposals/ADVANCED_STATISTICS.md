@@ -1,7 +1,7 @@
 # Advanced statistics
 
-**Phases 1 and 2 are implemented. Column selection and later phases are proposed.**
-OmaRPN supports [matrix datasets and column-wise statistics](../../README.md#statistics).
+**Phases 1–3 are implemented. Regression and later phases are proposed.**
+OmaRPN supports [matrix datasets, column-wise statistics, correlation and covariance](../../README.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
 [statistics roadmap](../../ROADMAP.md#statistics).
