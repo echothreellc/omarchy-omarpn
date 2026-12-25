@@ -20,7 +20,7 @@ struct View {
     Menu menu;
     QStringList candidates;
     int candidate = 0;
-    QString session, modes, wordSize, message;
+    QString session, angle, base, wordSize, message;
     QStringList stack, memory, results;
     QStringList report, frozen;
     int mask = 0;

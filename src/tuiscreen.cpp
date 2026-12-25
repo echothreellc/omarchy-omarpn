@@ -271,43 +271,62 @@ void panel(const QStringList &lines, int top, bool border, int count = 7) {
     }
 }
 
-void workspace(const View &view, int extra) {
-    const int width = COLS - 2;
-    const int divider = !view.hideMemory && COLS >= 96 && LINES >= 20 ? COLS * 3 / 5 : 0;
-    const int stackWidth = divider ? divider - 2 : width;
-    const int recent = COLS >= 80 && LINES >= 24 ? qMin(8, 3 + (LINES - 24) / 5) : 0;
-    const int bottom = LINES - 5 - extra - (recent ? recent + 2 : 0);
-    const int heading = A_BOLD | COLOR_PAIR(1);
-    const int first = view.frozen.isEmpty() ? 3 : 4;
-    if (first == 3) put(2, 1, printable(QObject::tr("Stack").toUpper()), stackWidth, heading);
+void frame(int top, int left, int bottom, int width, const QString &title = {}) {
+    const bool rounded = wcwidth(L'╭') == 1 && wcwidth(L'─') == 1;
+    const int style = title.isEmpty() ? COLOR_PAIR(3) : A_DIM;
+    const std::wstring rule(width - 2, rounded ? L'─' : L'-');
+    put(top, left, (rounded ? L"╭" : L"+") + rule + (rounded ? L"╮" : L"+"), width, style);
+    put(bottom, left, (rounded ? L"╰" : L"+") + rule + (rounded ? L"╯" : L"+"), width, style);
+    for (int row = top + 1; row < bottom; ++row) {
+        const auto side = rounded ? L"│" : L"|";
+        put(row, left, side, 1, style);
+        put(row, left + width - 1, side, 1, style);
+    }
+    if (!title.isEmpty()) put(top, left + 2, printable(" " + title + " "), width - 4, A_BOLD);
+}
+
+void indicators(const View &view, int row, int width) {
+    // The longest fields are GRAD, DEC and 64 bit.
+    const auto text = printable(QString(" %1  %2  %3 ")
+                                    .arg(view.angle, -4).arg(view.base, -3)
+                                    .arg(view.wordSize, 6));
+    put(row, width - 2 - cells(text), text, cells(text), A_BOLD | COLOR_PAIR(3));
+}
+
+void workspace(const View &view, int last) {
+    const int gap = LINES >= 24 ? 1 : 0;
+    const int top = view.frozen.isEmpty() ? 1 + gap : 4;
+    const int recent = COLS >= 80 && LINES >= 24 && last - top >= 9 ? qMin(8, 3 + (LINES - 24) / 5) : 0;
+    const int bottom = last - (recent ? recent + 2 + gap : 0);
+    const int divider = !view.hideMemory && COLS >= 96 && LINES >= 20 &&
+                        bottom - top > view.memory.size() ? COLS * 3 / 5 : 0;
+    const int width = divider ? divider - 2 : COLS;
     const int depth = view.stack.size();
-    int visible = bottom - first + 1;
+    frame(top, 0, bottom, width, QObject::tr("Stack") + QString(" [%1]").arg(depth));
+    indicators(view, top, width);
+    int visible = bottom - top - 1;
     if (depth > visible && visible > 2) {
         --visible;
-        put(first, 1, printable(QObject::tr("%1 more").arg(depth - visible)), stackWidth);
+        put(top + 1, 2, printable(QObject::tr("%1 more").arg(depth - visible)), width - 4, A_DIM);
     }
-    if (!depth) right(bottom, 1, stackWidth, QObject::tr("Empty stack"));
+    if (!depth) right(bottom - 1, 2, width - 4, QObject::tr("Empty stack"), A_DIM);
     for (int level = 1; level <= qMin(depth, visible); ++level) {
         const auto label = level == 1 ? L"X 1" : level == 2 ? L"Y 2" : std::to_wstring(level);
         const int style = level == 1 ? A_BOLD | COLOR_PAIR(2) : level == 2 ? COLOR_PAIR(3) : A_NORMAL;
-        const int row = bottom + 1 - level;
-        put(row, 4 - cells(label), label, 3, style);
-        right(row, 6, stackWidth - 5, view.stack[depth - level], style);
+        put(bottom - level, 5 - cells(label), label, 3, style);
+        right(bottom - level, 7, width - 9, view.stack[depth - level], style);
     }
     if (divider) {
-        mvvline(2, divider, '|', bottom - 1);
-        const int width = COLS - divider - 3;
-        put(2, divider + 2, printable(QObject::tr("Memory").toUpper()), width, heading);
+        frame(top, divider, bottom, COLS - divider, QObject::tr("Memory"));
         for (int i = 0; i < view.memory.size(); ++i) {
-            put(4 + i, divider + 2, std::wstring(1, L'A' + i), 1, COLOR_PAIR(3));
-            right(4 + i, divider + 5, width - 3, view.memory[i]);
+            put(top + 1 + i, divider + 2, std::wstring(1, L'A' + i), 1, COLOR_PAIR(3));
+            right(top + 1 + i, divider + 5, COLS - divider - 7, view.memory[i]);
         }
     }
     if (recent) {
-        mvhline(bottom + 1, 1, '-', width);
-        put(bottom + 2, 1, printable(QObject::tr("Results").toUpper()), width, heading);
+        frame(last - recent - 1, 0, last, COLS, QObject::tr("Results"));
         for (int i = 0; i < qMin<qsizetype>(recent, view.results.size()); ++i)
-            put(bottom + 2 + recent - i, 1, printable(view.results[view.results.size() - 1 - i]), width);
+            put(last - 1 - i, 2, printable(view.results[view.results.size() - 1 - i]), COLS - 4);
     }
 }
 
@@ -512,38 +531,34 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     }
     const int width = COLS - 2;
     put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
-    auto modes = view.modes;
-    if (COLS >= 55) modes += "   " + view.wordSize;
-    if (COLS >= 60) modes += QString("   %1x%2").arg(COLS).arg(LINES);
-    const auto info = printable(modes);
-    put(0, 9, printable(view.session), width - 9 - cells(info), A_BOLD);
-    put(0, COLS - 1 - cells(info), info, cells(info), COLOR_PAIR(3));
-    mvhline(1, 1, '-', width);
+    put(0, 9, printable(view.session), width - 8, A_BOLD);
+    const bool boxed = !view.search && view.report.isEmpty() && (view.frozen.isEmpty() || LINES >= 14);
+    if (!view.report.isEmpty()) mvhline(1, 1, '-', width);
     const auto layout = draft.layout(draftWidth());
     const int height = view.search || !view.report.isEmpty() || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
-    const int top = LINES - height - 1;
+    const int top = LINES - height - 1 - int(boxed);
     const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, 5));
-    const int extra = view.search ? qMin(3, LINES - 10) : qMax(0, choices - 1);
+    const int extra = view.search ? qMin(3, LINES - 10) : 0;
+    const int last = top - 2 - (view.search ? extra : choices) - int(LINES >= 24);
     if (!view.report.isEmpty()) {
         curs_set(0);
         report(view.report, view.scroll, pageSize());
     } else {
         curs_set(1);
-        if (view.frozen.isEmpty()) workspace(view, height - 1 + extra);
+        if (view.frozen.isEmpty()) workspace(view, last);
         else if (view.mask & 2) {
             // A frozen stack area replaces normal output until the next submission.
-            if (LINES < 13) erase();
-            panel(view.frozen, qMax(0, (LINES - 10) / 2), LINES >= 14);
+            if (last < 7) erase();
+            panel(view.frozen, qMax(0, (last - 5) / 2), last >= 9);
         } else {
-            workspace(view, height - 1 + extra);
+            workspace(view, last);
             panel(view.frozen, 2, false, 2);
         }
     }
     int col = 1;
     if (view.search) {
         const auto &search = *view.search;
-        mvhline(top - 2 - extra, 1, '-', width);
         const auto line = search.index < 0 ? QObject::tr("No matches") : search.match;
         auto text = printable(line);
         for (int row = top - 1 - extra; row < top; ++row) {
@@ -569,21 +584,24 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         put(LINES - 1, col, label, cells(label), A_BOLD);
         col += cells(label) + 3;
     }
-    if (view.frozen.isEmpty() || LINES >= 13) mvhline(top - 2 - extra, 1, '-', width);
+    if (boxed) frame(top - 1, 0, top + height, COLS);
+    else if (!view.report.isEmpty()) mvhline(top - 2, 1, '-', width);
     if (choices) {
         const int first = qMin(view.candidate, int(view.candidates.size()) - choices);
         for (int i = 0; i < choices; ++i) {
-            const int row = top - choices + i;
+            const int row = top - int(boxed) - choices + i;
             const bool selected = view.candidate == first + i;
             mvhline(row, 1, ' ', width);
             put(row, 1, printable((selected ? "> " : "  ") + view.candidates[first + i]), width - 10,
                 selected ? A_REVERSE : A_NORMAL);
         }
-        right(top - 1, width - 8, 9, QString("%1/%2").arg(view.candidate + 1).arg(view.candidates.size()));
-    } else put(top - 1, 1, printable(view.message), width, COLOR_PAIR(4));
+        right(top - 1 - int(boxed), width - 8, 9, QString("%1/%2").arg(view.candidate + 1).arg(view.candidates.size()));
+    } else if (!view.message.isEmpty()) {
+        put(top - 1, 2, printable(" " + view.message + " "), width - 2, COLOR_PAIR(4));
+    }
     if (view.report.isEmpty()) {
         if (!choices && layout.rows.back().line > 1 && view.message.isEmpty())
-            right(top - 1, 1, width, QObject::tr("Line %1").arg(layout.rows[layout.current].line));
+            right(top - 1, 2, width - 2, " " + QObject::tr("Line %1").arg(layout.rows[layout.current].line) + " ");
         const auto styles = highlightInput ? draftStyles(draft, engine) : std::vector<int>{};
         const int first = qMax(0, layout.current - height + 1);
         for (int i = 0; i < height; ++i) {

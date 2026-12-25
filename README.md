@@ -41,6 +41,10 @@ Current source builds include `omarpn-tui`. Try it in a terminal at least
 ./build/omarpn-tui --fresh --no-config
 ```
 
+The boxed editor grows to five rows as you type. At 80 × 24, recent
+results appear below the stack. At 96 × 20 or larger, registers A–F
+appear alongside it. When space gets tight, the stack takes priority.
+
 Type `3 4 +` and press Enter to see 7 in X. Left and Right move the cursor,
 Shift+Left and Shift+Right select text. Ctrl+Left and Ctrl+Right move
 by word. Ctrl+A and Ctrl+E move to the start and end of the line.

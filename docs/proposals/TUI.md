@@ -84,16 +84,18 @@ reference layouts, independent of the user's actual font and cell size.
 ## Omarchy visual language
 
 Use the existing terminal as the frame. Let Hyprland provide placement,
-gaps, borders and focus indication for the window. Inside it, use a
-single thin rule between regions, one column of breathing room at the
-edges, short headings and a quiet footer. Leave unused stack rows empty
+gaps, borders and focus indication for the window. Give Stack, Memory and Results rounded
+borders with short headings inset into the top edge, following the
+[omarchy-vpn dashboard](https://github.com/limehawk/omarchy-vpn).
+Separate the editor with a cyan box that expands around the draft.
+Keep a quiet footer below the editor. Leave unused stack rows empty
 above the values so the bottom of the stack stays put. Avoid a second
 outer frame, a splash screen, a permanent keypad or decorative graphics.
 
 | Element | Terminal treatment | Cue without color |
 | --- | --- | --- |
 | Surface and ordinary values | Default background and foreground | Right-aligned values |
-| Application name and pane headings | Blue, bold for active focus | Active pane label and a visible cursor or selection |
+| Application name and pane headings | Bold blue name, bold default-color headings | Inset titles and a visible cursor or selection |
 | X and Y | Bold green X, cyan Y, as in the CLI | Fixed `X 1` and `Y 2` labels |
 | Secondary metadata | Normal text with subdued rules | Stable placement and whitespace |
 | Selected item | Reverse video on the terminal's own colors | Leading `›` and reverse video |
@@ -163,10 +165,9 @@ rules. Keep X and Y visible during ordinary calculation whenever present.
 Use roughly 60% of a wide window for the stack, with at least 32 columns
 for the side pane. A user can hide it to inspect long values.
 
-- **Header.** Show the active session, angle, base, word size and total
-  stack depth. On narrow screens drop word size first, then shorten the
-  session label. Keep `(fresh)` distinct from `(unnamed)`.
-- **Stack.** Preserve the CLI's three-column level labels and descending
+- **Header.** Show the active session beside the application name. Keep `(fresh)` distinct from `(unnamed)`.
+- **Stack.** Show total depth beside the title. Reserve fixed positions for
+  angle, base and word size on the right, even at 40 columns. Preserve the CLI's three-column level labels and descending
   order. Use all available rows up to 100 levels. The prompt's `stack_depth`
   controls scrolling output only. Reserve a row for `⋮  N more` when
   necessary, counting hidden levels after reserving the row. In a scrolled

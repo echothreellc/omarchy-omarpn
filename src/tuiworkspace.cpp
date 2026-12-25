@@ -15,8 +15,8 @@ void Workspace::refresh() {
     view.stack = engine.rows(full);
     view.frozen = engine.programDisplay().visibleLines();
     view.mask = engine.programDisplay().mask;
-    view.modes = QString("%1  %2  [%3]").arg(engine.angleUnit(), display.value("base").toString())
-                                         .arg(view.stack.size());
+    view.angle = engine.angleUnit();
+    view.base = display.value("base").toString();
     view.wordSize = display.value("wordSize").toString() + " bit";
     view.memory = engine.memory(full);
     view.results.clear();
@@ -113,7 +113,7 @@ void Workspace::present(const Terminal::Reply &reply, QTextStream &output) {
             view.report << it.key() + " = " + it.value().toString();
     } else if (result.report == "status") {
         const auto display = engine.display();
-        view.report = {view.modes + "  " + view.wordSize,
+        view.report = {QString("%1  %2  [%3]  %4").arg(view.angle, view.base).arg(view.stack.size()).arg(view.wordSize),
                        QObject::tr("Significant digits") + " = " + engine.options().value("significant").toString(),
                        QObject::tr("Observations") + " = " + display.value("observations").toString(),
                        QObject::tr("Fit model") + " = " + display.value("fitModel").toString()};
