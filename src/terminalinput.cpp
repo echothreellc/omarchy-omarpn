@@ -23,7 +23,49 @@ qsizetype fileArgument(const QString &line) {
     return pattern.match(line).capturedEnd();
 }
 
-static Completion runFiles(const QString &left, qsizetype pathStart) {
+CommandHelp paletteHelp(const Backend &engine, const QString &topic) {
+    const auto source = engine.program(topic);
+    if (!source.isEmpty())
+        return {topic, {}, source.startsWith('\'') ? QObject::tr("Saved function") : QObject::tr("Saved program")};
+    if (topic == "/session") return {topic, {}, QObject::tr("Manage sessions")};
+    return commandHelp(topic);
+}
+
+static bool helpContains(const Backend &engine, const QString &topic, const QString &query) {
+    const auto entry = paletteHelp(engine, topic);
+    return entry.note.contains(query, Qt::CaseInsensitive) ||
+           entry.usage.contains(query, Qt::CaseInsensitive) ||
+           entry.example.contains(query, Qt::CaseInsensitive);
+}
+
+// Keep the original order within each tier and insert the canonical spelling.
+static QStringList ranked(const Backend &engine,
+                          const QStringList &choices, const QString &query, bool help = false) {
+    if (query.isEmpty()) return choices;
+    QStringList exact, prefixes, names, descriptions;
+    for (const auto &name : choices) {
+        const auto pos = name.indexOf(query, 0, Qt::CaseInsensitive);
+        if (name == query) exact.prepend(name);
+        else if (pos == 0 && name.size() == query.size()) exact.append(name);
+        else if (pos == 0) prefixes.append(name);
+        else if (pos > 0) names.append(name);
+        else if (help && helpContains(engine, name, query))
+            descriptions.append(name);
+    }
+    return exact + prefixes + names + descriptions;
+}
+
+QStringList commandMatches(const Backend &engine, const QString &prefix, bool continuing) {
+    const auto commands = slashCommands(continuing);
+    if (prefix.size() <= 1) return commands;
+    QStringList names;
+    for (const auto &command : commands) names.append(command.mid(1));
+    auto matches = ranked(engine, names, prefix.mid(1));
+    for (auto &name : matches) name.prepend('/');
+    return matches;
+}
+
+static Completion runFiles(const Backend &engine, const QString &left, qsizetype pathStart) {
     // File commands take the rest of the line verbatim, including spaces in names.
     const auto start = qMax(pathStart, left.lastIndexOf('/') + 1);
     auto directory = left.mid(pathStart, start - pathStart);
@@ -36,33 +78,42 @@ static Completion runFiles(const QString &left, qsizetype pathStart) {
     static const QRegularExpression controls(R"([\p{Cc}\p{Cf}])");
     for (const auto &entry : entries) {
         auto name = entry.fileName();
-        if (!name.startsWith(prefix) || name.trimmed() != name) continue;
+        if (name.trimmed() != name) continue;
         // Names are also printed directly by libedit. Never emit terminal controls.
         if (name.contains(controls)) continue;
         if (entry.isDir()) name += '/';
-        if (name == prefix) matches.prepend(name);
-        else matches.append(name);
+        matches.append(name);
     }
-    return {start, prefix.size(), matches, true};
+    return {start, prefix.size(), ranked(engine, matches, prefix), true};
 }
 
 Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
     if (!continuing) {
         const auto path = fileArgument(left);
-        if (path >= 0) return runFiles(left, path);
+        if (path >= 0) return runFiles(engine, left, path);
+        static const QRegularExpression help(R"(^[ \t]*/help[ \t]+)");
+        const auto topic = help.match(left).capturedEnd();
+        if (topic >= 0) {
+            const auto query = left.mid(topic);
+            const auto words = complete(engine, "/help ", false).candidates;
+            return {topic, query.size(), ranked(engine, words, query, true)};
+        }
     }
     const auto start = left.lastIndexOf(' ') + 1;
     const auto before = left.left(start).simplified();
+    const auto query = left.mid(start);
+    if (before.isEmpty() && query.startsWith('/'))
+        return {start, query.size(), commandMatches(engine, query, continuing)};
+    if (!continuing && before == "/full")
+        return {start, query.size(), ranked(engine, complete(engine, "/full ", false).candidates, query)};
     if (!continuing && (before == "/import" || before == "/export" || before == "/export object")) {
         QStringList words{"matrix", "vector", "stats", "object", "session"};
         if (before == "/export object") words = engine.variables().keys();
         if (freshSession && before == "/import") words.removeAll("session");
-        const auto prefix = left.mid(start);
-        return {start, prefix.size(), words.filter(prefix, Qt::CaseInsensitive)};
+        return {start, query.size(), ranked(engine, words, query)};
     }
     if (!continuing && before.section(' ', 0, 0) == "/config") {
-        const auto prefix = left.mid(start);
-        QStringList words, exact, starts, parts;
+        QStringList words;
         if (before == "/config") words = {"get", "set", "unset", "list", "reset", "reload", "path", "help"};
         else if (before == "/config get" || before == "/config set" || before == "/config unset")
             words = Config::registry().keys();
@@ -70,21 +121,11 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
             const auto key = before.section(' ', 2);
             words = key == "default_session" && !freshSession ? CliSessions::names() : Config::registry().value(key).values();
         }
-        for (const auto &word : words) {
-            if (word == prefix) exact.prepend(word);
-            else if (!word.compare(prefix, Qt::CaseInsensitive)) exact.append(word);
-            else if (word.startsWith(prefix, Qt::CaseInsensitive)) starts.append(word);
-            else if (word.contains(prefix, Qt::CaseInsensitive)) parts.append(word);
-        }
-        return {start, prefix.size(), exact + starts + parts};
+        return {start, query.size(), ranked(engine, words, query)};
     }
-    if (before.section(' ', 0, 0) == "/session") {
-        const auto prefix = left.mid(start);
-        QStringList matches;
-        for (const auto &word : CliSessions::completions(before, freshSession))
-            if (word.startsWith(prefix)) matches.append(word);
-        return {start, prefix.size(), matches};
-    }
+    if (before.section(' ', 0, 0) == "/session")
+        return {start, query.size(), ranked(engine, CliSessions::completions(before, freshSession), query)};
+    if (isSlashCommand(before)) return {start, query.size(), {}};
     return complete(engine, left, continuing);
 }
 

@@ -389,6 +389,12 @@ int main(int argc, char **argv) try {
     const auto partial = "/run " + root.filePath("broken s");
     CHECK(Terminal::complete(engine, partial, false).candidates.isEmpty());
     CHECK(!Terminal::completeInteractive(engine, partial, true, false).files);
+    CHECK(Terminal::completeInteractive(engine, "/session use THE", false, false).candidates.contains("other"));
+    CHECK(Terminal::completeInteractive(engine, "/full ACK", false, false).candidates == QStringList{"stack"});
+    CHECK(Terminal::completeInteractive(engine, "/help square root", false, false).candidates.contains("sqrt"));
+    CHECK(Terminal::completeInteractive(engine, "/help SIN", false, false).candidates.first() == "sin");
+    CHECK(Terminal::completeInteractive(engine, "/run " + root.filePath("KEN S"), false, false).candidates.contains("broken script.rpn"));
+    CHECK(Terminal::completeInteractive(engine, "/import session ", false, false).candidates.isEmpty());
     const auto paths = Terminal::completeInteractive(engine, partial, false, false);
     CHECK(paths.files && paths.candidates == QStringList{"broken script.rpn"});
     CHECK(partial.mid(paths.start, paths.length) == "broken s");

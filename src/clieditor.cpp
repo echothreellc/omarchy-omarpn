@@ -51,19 +51,27 @@ unsigned char backspaceKey(EditLine *el, int) {
 unsigned char completeWord(EditLine *el, int) {
     const auto *info = el_line(el);
     const auto left = QString::fromUtf8(info->buffer, info->cursor - info->buffer);
-    const auto [start, length, matches, files] = Terminal::completeInteractive(*editor().engine, left, editor().continuing, editor().fresh);
+    auto [start, length, matches, files] = Terminal::completeInteractive(*editor().engine, left, editor().continuing, editor().fresh);
     const bool repeated = editor().pendingCompletion == left;
     editor().pendingCompletion.clear();
     if (matches.isEmpty()) return CC_REFRESH_BEEP;
+    // Keep one-Tab prefix completion even when the palette also has matches
+    // inside names and descriptions. Never change the case of RPN input.
+    const bool slash = left.trimmed().startsWith('/');
+    if (slash && length > 0) {
+        const auto prefix = left.mid(start);
+        QStringList starts;
+        for (const auto &choice : matches)
+            if (choice.startsWith(prefix, Qt::CaseInsensitive)) starts.append(choice);
+        if (!starts.isEmpty()) matches = starts;
+    }
     auto common = matches.first();
     for (const auto &match : matches)
         while (!match.startsWith(common)) common.chop(1);
     if (matches.size() == 1) {
         if (!files) common += ' ';
     } else editor().pendingCompletion = common.startsWith(left.mid(start)) ? left.left(start) + common : left;
-    if (!files && matches.size() == 1 && length > 0 &&
-        (left.trimmed().startsWith("/config ") || left.trimmed().startsWith("/export ") ||
-         left.trimmed().startsWith("/import "))) {
+    if (slash && matches.size() == 1 && length > 0) {
         el_deletestr(el, int(left.mid(start).toUcs4().size()));
         el_insertstr(el, common.toUtf8().constData());
         return CC_REFRESH;

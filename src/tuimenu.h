@@ -35,6 +35,5 @@ struct Menu {
 
 QStringList hints(bool editing, bool report);
 QString topicSummary(const Backend &engine, const QString &topic);
-bool helpContains(const Backend &engine, const QString &topic, const QString &query);
 QStringList helpText(const Backend &engine, const QString &topic);
 }

@@ -1252,6 +1252,9 @@ EOF
     session=$(printf '3 4 +\n/quit\n' |
         NO_COLOR= OMARPN_CLI="$cli" TERM=dumb timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session != *$'\033['* && $session == *'X 1  7'* ]]
+    session=$(printf '9 square\n/full ACK\t\n/help SQR\t\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null)
+    [[ $session == *'X 1  81'*'principal square root'* ]]
     session=$(printf '9 square\n/help sqr\t\n/help bogus\nundo\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'49 sqrt → 7'*'Unknown help topic: bogus'*$'X 1  9\r\n'* ]]

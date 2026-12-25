@@ -129,27 +129,12 @@ QStringList hints(bool editing, bool report) {
     return labels;
 }
 
-static CommandHelp paletteHelp(const Backend &engine, const QString &topic) {
-    const auto source = engine.program(topic);
-    if (!source.isEmpty())
-        return {topic, {}, source.startsWith('\'') ? QObject::tr("Saved function") : QObject::tr("Saved program")};
-    if (topic == "/session") return {topic, {}, QObject::tr("Manage sessions")};
-    return commandHelp(topic);
-}
-
 QString topicSummary(const Backend &engine, const QString &topic) {
-    const auto entry = paletteHelp(engine, topic);
+    const auto entry = Terminal::paletteHelp(engine, topic);
     if (entry.note.isEmpty()) return entry.usage;
     static const QRegularExpression sentenceEnd(R"([.!?](?=\s))");
     const auto end = sentenceEnd.match(entry.note);
     return end.hasMatch() ? entry.note.left(end.capturedEnd()) : entry.note;
-}
-
-bool helpContains(const Backend &engine, const QString &topic, const QString &query) {
-    const auto entry = paletteHelp(engine, topic);
-    return entry.note.contains(query, Qt::CaseInsensitive) ||
-           entry.usage.contains(query, Qt::CaseInsensitive) ||
-           entry.example.contains(query, Qt::CaseInsensitive);
 }
 
 QStringList helpText(const Backend &engine, const QString &topic) {

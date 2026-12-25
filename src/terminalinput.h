@@ -40,6 +40,7 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
 const QStringList &slashCommands(bool continuing);
 // Start of the final verbatim path operand, or -1 before that operand.
 qsizetype fileArgument(const QString &line);
+QStringList commandMatches(const Backend &engine, const QString &prefix, bool continuing);
 bool isSlashCommand(const QString &line);
 bool incomplete(const QString &line);
 int keyCode(unsigned char c);

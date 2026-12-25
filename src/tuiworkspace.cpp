@@ -229,24 +229,6 @@ bool Workspace::paletteReady() {
     return view.palette || !view.message.isEmpty();
 }
 
-// Keep the original order within each tier and insert the canonical spelling.
-static QStringList paletteMatches(const Backend &engine, View::Palette palette,
-                                  const QStringList &choices, const QString &query) {
-    if (query.isEmpty()) return choices;
-    QStringList exact, prefixes, names, descriptions;
-    for (const auto &choice : choices) {
-        const auto name = palette == View::Commands ? choice.mid(1) : choice;
-        const auto pos = name.indexOf(query, 0, Qt::CaseInsensitive);
-        if (name == query) exact.prepend(choice);
-        else if (pos == 0 && name.size() == query.size()) exact.append(choice);
-        else if (pos == 0) prefixes.append(choice);
-        else if (pos > 0) names.append(choice);
-        else if (palette == View::HelpTopics && helpContains(engine, choice, query))
-            descriptions.append(choice);
-    }
-    return exact + prefixes + names + descriptions;
-}
-
 static View::Palette argumentPalette(const QString &line, bool fresh) {
     const auto space = line.lastIndexOf(' ');
     if (space < 0) return View::NoPalette;
@@ -288,7 +270,7 @@ void Workspace::updatePalette(bool immediate) {
     }
     const auto prefix = QString::fromStdWString(draft.text.substr(slash));
     if (prefix == "/") view.candidates.append("/");
-    view.candidates += paletteMatches(engine, View::Commands, Terminal::slashCommands(start != 0), prefix.mid(1));
+    view.candidates += Terminal::commandMatches(engine, prefix, start != 0);
     if (view.candidates.isEmpty()) return;
     view.palette = View::Commands;
     view.submitPalette = view.candidates.first() == prefix;
@@ -306,23 +288,7 @@ void Workspace::complete() {
     auto context = current.trimmed().startsWith('/') ? current : left;
     context.replace('\n', ' ');
     const auto palette = continuing ? View::NoPalette : argumentPalette(context, fresh);
-    Terminal::Completion result;
-    if (palette) {
-        // Ask for all candidates in this context. Keep parent directories and
-        // the leading dot of a hidden file, but search the entire basename.
-        auto start = context.lastIndexOf(' ') + 1;
-        if (palette == View::HelpTopics) start = context.indexOf("/help") + 6;
-        if (palette == View::Files) {
-            start = Terminal::fileArgument(context);
-            start = qMax(start, context.lastIndexOf('/') + 1);
-        }
-        const auto query = context.mid(start);
-        const bool hidden = palette == View::Files && query.startsWith('.');
-        const auto choices = Terminal::completeInteractive(engine, context.left(start + hidden), false, fresh);
-        result = {start, query.size(), paletteMatches(engine, palette, choices.candidates, query), choices.files};
-    } else {
-        result = Terminal::completeInteractive(engine, context, continuing, fresh);
-    }
+    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh);
     if (result.candidates.isEmpty()) {
         view.message = QObject::tr("No matches");
         return;
