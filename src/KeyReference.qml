@@ -98,7 +98,7 @@ Popup {
             ["F6  I",qsTr("Imaginary unit")],
             ["F7",qsTr("Matrix")],
             ["F8",qsTr("Statistics")],
-            ["F9",qsTr("Stack Inspector")],
+            ["F11",qsTr("Stack Inspector")],
             ["F12", qsTr("Settings")],
             ["RECT / POLAR", "R / P"],
             ["0–9 . , E N",qsTr("Number, exponent, sign")],

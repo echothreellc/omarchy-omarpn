@@ -16,7 +16,7 @@ transpose, determinant, least squares,
 A matrix in **X** can use up to four display lines while occupying one
 stack level. Other matrices show one line. Starting a number temporarily
 collapses the preview to make room for the entry. An ellipsis marks
-omitted rows or values. Press **F9** to inspect the complete matrix in X.
+omitted rows or values. Press **F11** to inspect the complete matrix in X.
 
 Turn off **F7 → Multiline matrices** to keep every level on one line.
 OmaRPN remembers this setting across desktop sessions.

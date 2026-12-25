@@ -12,7 +12,7 @@ Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view
 
 ## Calculator features
 
-- [x] Inspect any occupied desktop stack level by tapping it, or press F9 for x.
+- [x] Inspect any occupied desktop stack level by tapping it, or press F11 for x.
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
 
@@ -105,7 +105,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 2E. Reverse history search
   - [x] 2F. External editor and end-to-end verification
 - [x] **TUI phase 3.** [Stack and precision](docs/proposals/TUI.md#phase-3-milestones)
-  - [x] 3A. F9 stack browser
+  - [x] 3A. F11 stack browser
   - [x] 3B. Precision inspector
   - [x] 3C. Indexed stack operations
   - [x] 3D. Full-value clipboard and fallback

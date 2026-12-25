@@ -6,7 +6,7 @@ The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
 stack, reports, interactive programs, searchable F1 help and Ctrl+O actions.
 The multiline editor supports highlighting, completion, reverse history
-search and external editing. F9 opens the stack inspector for full-precision
+search and external editing. F11 opens the stack inspector for full-precision
 copying and indexed operations. The CLI remains the shell and batch
 calculator. Track later phases in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
 
@@ -42,7 +42,7 @@ draft or inspecting a value. The first release targets phases 1–3.
 
 | Task | Current CLI | Proposed TUI |
 | --- | --- | --- |
-| Check a previous result | Scroll back through printed output or request a stack report | Browse the live stack with F9 and expand a level in place |
+| Check a previous result | Scroll back through printed output or request a stack report | Browse the live stack with F11 and expand a level in place |
 | Revise a multiline command | Edit the current continuation line and use `/back` to replace earlier lines | Move directly to any line, undo individual edits or open the draft in an external editor |
 | Browse history | ↑ / ↓ or default Emacs-style Ctrl+P / Ctrl+N | Ctrl+P / Ctrl+N always browse history at the prompt. Arrows move within multiline drafts first |
 | Find a shortcut | Editing keys depend on libedit and user bindings | Search [F1 keyboard shortcuts](#keyboard-shortcuts-and-action-menu) by key or action. Ctrl+O opens the action menu |
@@ -73,7 +73,7 @@ appends one expression. The command line clears and retains focus.
 
 ![Light terminal inspecting level 3 with a reverse-video selection and all 64 digits of one third](../mockups/tui-inspect.svg)
 
-Starting from the same eight levels, press **F9**, **↑**, **↑** instead
+Starting from the same eight levels, press **F11**, **↑**, **↑** instead
 of submitting the command. The inspector shows the third at its stored
 precision. Four older levels are above the visible area. Narrowing the
 window hides the auxiliary panes and preserves the selection and draft.
@@ -317,8 +317,8 @@ commands and libedit bindings. A program reading keys owns its input.
 | F6 | Complex | Enter components with E, insert i with I or select the coordinate display | 4 |
 | F7 | Matrix | Open matrix operations and the Matrix Writer | 8 |
 | F8 | Statistics | Inspect ΣDAT, select columns and a model, and run analyses | 4 |
-| F9 | Stack Inspector | Browse levels starting at x and inspect the stored value | 3 |
-| F10, F11 | Reserved | Leave open for future views | — |
+| F9, F10 | Reserved | Leave open for future views | — |
+| F11 | Stack Inspector | Browse levels starting at x and inspect the stored value | 3 |
 | F12 | Settings | Inspect display preferences and calculator modes | 4 |
 
 ### Slash command palette
@@ -422,14 +422,14 @@ and provide a tappable way to turn the mode off.
 
 | Milestone | Deliverable | Acceptance check |
 | --- | --- | --- |
-| 3A | F9 stack browser and action menu entry | Navigate a full stack, resize and return to the original draft and cursor |
+| 3A | F11 stack browser and action menu entry | Navigate a full stack, resize and return to the original draft and cursor |
 | 3B | Expandable precision inspector | Distinguish rounded and stored text, including fractions, units and words |
 | 3C | Atomic pick, roll and confirmed delete | Preserve typed operands and LAST X, undo once, handle a full stack |
 | 3D | Y copies stored text | Verify clipboard success, failure and selectable fallback without changing the stack |
 | 3E | Mouse selection and native mode | Check visible text, numbers, lines, cancellation, SSH and terminal restoration |
 | 3F | [Structured array inspection](#phase-3f-structured-array-inspection) | Inspect a cell across all three frontends and copy its stored value without changing the stack |
 
-F9 selects X initially. **↑** moves to the next deeper level. Home and
+F11 selects X initially. **↑** moves to the next deeper level. Home and
 End select the deepest level and X respectively. Space expands the
 inspector. Show type, displayed value and wrapped stored text. Include
 fraction labels, unit suffixes, word base and width where applicable.
@@ -461,7 +461,7 @@ with a single element index and preserve their vector type on copy.
 Inspection, navigation and copying leave the draft, stack, LAST X and
 undo/redo history untouched.
 
-**TUI.** F9 shows a compact grid preview for the selected array. Space
+**TUI.** F11 shows a compact grid preview for the selected array. Space
 opens the grid at the first cell. Use the existing rounded frames and
 reverse video for the selection. Brackets below mark the selected cell.
 

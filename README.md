@@ -57,7 +57,7 @@ Both terminal clients accept `/help`, `/history`, `/results`, `/full`, `/run`,
 `/session` and `/quit`. See [slash commands](docs/manual/cli.md#slash-commands)
 for examples.
 
-Press **F9** or choose **Stack Inspector** from Ctrl+O. Up moves deeper,
+Press **F11** or choose **Stack Inspector** from Ctrl+O. Up moves deeper,
 Down moves toward X, and Page Up and Page Down move a screen at a time.
 Home selects the deepest level and End selects X. Esc returns to the
 original draft and cursor.

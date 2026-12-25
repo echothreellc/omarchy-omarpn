@@ -6634,6 +6634,8 @@ private slots:
             QTRY_VERIFY(!menu->property("visible").toBool());
         };
         QTest::keyClick(window, Qt::Key_F9);
+        QVERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F11);
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(menu->property("page").toString(), QString("inspect"));
         QTRY_COMPARE(inspected("decimal"), QString("9"));
@@ -6650,6 +6652,11 @@ private slots:
             QVERIFY(row->y() > previousY);
             previousY = row->y();
         }
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_COMPARE(menu->property("page").toString(), QString("inspect"));
+        closeInspector();
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("opened").toBool());
         option("inspect");
         QTRY_COMPARE(menu->property("page").toString(), QString("inspect"));
         QTRY_COMPARE(inspected("decimal"), QString("9"));
@@ -6674,7 +6681,7 @@ private slots:
         QGuiApplication::clipboard()->setText(matrix);
         QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
         QCOMPARE(backend.rows(true), QStringList{matrix});
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F11);
         QTRY_VERIFY(menu->property("opened").toBool());
         QTRY_COMPARE(inspected("coordinate"), "Cell [1,1]");
         QCOMPARE(inspected("stored"), QString(exact).replace('.', ','));
@@ -6710,7 +6717,7 @@ private slots:
         closeInspector();
         QCOMPARE(backend.saveWithHistory(), matrixHistory);
         backend.press("paste", "[1/3 2 3 4 5]");
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F11);
         QTRY_VERIFY(menu->property("opened").toBool());
         for (int i = 0; i < 5; ++i) QTest::keyClick(window, Qt::Key_Right);
         QTRY_COMPARE(inspected("coordinate"), "Cell [5]");
@@ -6720,7 +6727,7 @@ private slots:
         closeInspector();
         backend.press("clear");
         backend.press("paste", "1/4_m");
-        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F11);
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(inspected("decimal"), QString("0,25"));
         QCOMPARE(inspected("fraction"), QString("1/4"));

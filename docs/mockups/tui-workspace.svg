@@ -9,7 +9,7 @@
     <path stroke="#585b70" d="M600 31V304"/>
     <text x="20" y="58" fill="#89b4fa" font-weight="bold">STACK</text>
     <text x="630" y="58" fill="#89b4fa" font-weight="bold">MEMORY</text>
-    <text x="510" y="58" fill="#94e2d5">F9</text>
+    <text x="510" y="58" fill="#94e2d5">F11</text>
     <text x="920" y="58" fill="#94e2d5">Alt+M</text>
     <text x="40" y="142" font-weight="bold">  8</text>
     <text x="480" y="142">299792458</text>
@@ -63,8 +63,8 @@
     <path stroke="#585b70" d="M10 451H990"/>
     <text x="20" y="478" fill="#94e2d5" font-weight="bold">F1</text>
     <text x="50" y="478">Help</text>
-    <text x="120" y="478" fill="#94e2d5" font-weight="bold">F9</text>
-    <text x="150" y="478">Stack</text>
+    <text x="120" y="478" fill="#94e2d5" font-weight="bold">F11</text>
+    <text x="160" y="478">Stack</text>
     <text x="230" y="478" fill="#94e2d5" font-weight="bold">Alt+M</text>
     <text x="290" y="478">Memory</text>
     <text x="380" y="478" fill="#94e2d5" font-weight="bold">Alt+P</text>

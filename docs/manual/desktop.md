@@ -64,7 +64,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | F6 then I | Push the imaginary unit `(0,1)` |
 | F7 | Open the [Matrix menu and writer](matrices.md#matrix-writer) |
 | F8 | Open statistics |
-| F9 | Open the Stack Inspector for x |
+| F11 | Open the Stack Inspector for x |
 | F12 | Open or close settings |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |
@@ -98,8 +98,8 @@ Swipes still follow number boundaries after reopening.
 
 ## Stack Inspector
 
-Press **F9** or choose **☰ → Stack Inspector** to inspect **x**. Tap any
-occupied stack row to inspect that level. The entry line stays separate. If you're typing a new number, F9
+Press **F11** or choose **☰ → Stack Inspector** to inspect **x**. Tap any
+occupied stack row to inspect that level. The entry line stays separate. If you're typing a new number, F11
 shows the stored value beneath it. **Esc** or **Close** returns to the
 calculator without changing entry, stack, or undo history.
 

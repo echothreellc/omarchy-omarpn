@@ -112,7 +112,7 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequence: "F9"
+        sequence: "F11"
         enabled: !help.visible && !settings.visible
         onActivated: inspector.inspect(1)
     }
@@ -787,7 +787,7 @@ ApplicationWindow {
             ["complex", qsTr("Complex"), "F6"],
             ["matrix", qsTr("Matrix"), "F7"],
             ["statistics", qsTr("Statistics"), "F8"],
-            ["inspect", qsTr("Stack Inspector"), "F9"],
+            ["inspect", qsTr("Stack Inspector"), "F11"],
             ["group", qsTr("Group thousands")], ["separator", qsTr("Decimal separator"), separators[win.prefs.separator]],
             ["notation", qsTr("Number format"), formats[win.prefs.notation]],
             win.prefs.notation === 0
@@ -839,7 +839,7 @@ ApplicationWindow {
                     readonly property var modelData: settings.actions[index]
                     objectName: "option-" + modelData[0]
                     Shortcut {
-                        sequence: /^F[1-9]$/.test(option.modelData[2]) ? option.modelData[2] : ""
+                        sequence: /^F[0-9]+$/.test(option.modelData[2]) ? option.modelData[2] : ""
                         enabled: option.visible && settings.opened
                         onActivated: settings.choose(option.modelData[0])
                     }

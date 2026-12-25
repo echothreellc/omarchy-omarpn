@@ -646,10 +646,10 @@ else:
             t.send(b"/quit\r")
         assert not Path(Path(root, "path").read_text()).parent.exists()
 
-    f9 = b"\033[20~"
+    f11 = b"\033[23~"
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(b"32 idn\r" + f9 + b" \x0c")
+        t.send(b"32 idn\r" + f11 + b" \x0c")
         t.expect(b"Cell [1,1]")
         t.resize(40, 10)
         t.send(b"\033OB" * 32 + b"\033OC" * 32 + b"\x0c")
@@ -657,7 +657,7 @@ else:
         t.resize(100, 30)
         t.send(b"\x0c")
         t.expect(b"Cell [32,32]")
-        t.send(b"\033\033[1/3 2 3]\r" + f9 + b" \033OC\x0c")
+        t.send(b"\033\033[1/3 2 3]\r" + f11 + b" \033OC\x0c")
         t.expect(b"Cell [2]")
         t.send(b"\033\033undo\r\x0c")
         t.expect(b"Stack [1]")
@@ -666,7 +666,7 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(b"[[1 2][3 1/3]]\r42" + f9 + b"\x0c")
+        t.send(b"[[1 2][3 1/3]]\r42" + f11 + b"\x0c")
         t.expect(b"Matrix (2")
         t.send(b" \033OB\033OCrd\r\x0c")
         t.expect(b"Cell [2,2]")
@@ -690,10 +690,13 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(f9 + b"\x0c")
+        t.expect(b"Ctrl+D")
+        t.send(b"\033[20~\x0c")  # F9 is reserved.
+        t.expect(b"Ctrl+D")
+        t.send(f11 + b"\x0c")
         t.expect(b"Stack Inspector")
         t.expect(b"Empty stack")
-        t.send(b"\033" + b"1 " * 29 + b"30\r42\033OD" + f9 + b"\x0c")
+        t.send(b"\033" + b"1 " * 29 + b"30\r42\033OD" + f11 + b"\x0c")
         t.expect(b"1/30")
         t.send(b"\033OA\x0c")
         t.expect(b"2/30")
@@ -710,7 +713,7 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(b"1/3_m 1 3 /\r" + f9 + b"\x0c")
+        t.send(b"1/3_m 1 3 /\r" + f11 + b"\x0c")
         t.expect(b"Stack Inspector")
         t.expect(b"0.3333333333")
         t.expect(b"Stored")
@@ -726,7 +729,7 @@ else:
         t.expect(b"Fraction")
         t.expect(b"Unit  m")
         t.expect(b"1/3_m")
-        t.send(b"\033hex #FFh 4 stws\r" + f9 + b" \x0c")
+        t.send(b"\033hex #FFh 4 stws\r" + f11 + b" \x0c")
         t.expect(b"Word  HEX  4 bit")
         t.expect(b"Stored")
         t.expect(b"#FF")
@@ -734,15 +737,15 @@ else:
 
     with launch("--session", "indexed", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(b"1/3_m 9\r" + f9 + b"\033OA\r\x0c")
+        t.send(b"1/3_m 9\r" + f11 + b"\033OA\r\x0c")
         t.expect(b"Stack [3]")
         t.expect(b"X 1")
         t.expect(b"1/3_m")
-        t.send(b"undo\r" + f9 + b"\033OAr\x0c")
+        t.send(b"undo\r" + f11 + b"\033OAr\x0c")
         t.expect(b"Stack [2]")
         t.expect(b"X 1")
         t.expect(b"1/3_m")
-        t.send(f9 + b"d")
+        t.send(f11 + b"d")
         t.expect(b"Delete level 1?")
         t.send(b"n\r\x0c")
         t.expect(b"Stack Inspector")
@@ -750,7 +753,7 @@ else:
         t.expect(b"Stack [1]")
         t.send(b"undo\r\x0c")
         t.expect(b"Stack [2]")
-        t.send(b"clear\r" + b"1 " * 100 + b"\r" + f9 + b"\r")
+        t.send(b"clear\r" + b"1 " * 100 + b"\r" + f11 + b"\r")
         t.expect(b"Stack full")
         t.send(b"\033\x04")
     assert (state / "sessions/indexed/history").read_bytes().splitlines()[:3] == [b"1/3_m 9", b"undo", b"clear"]
@@ -765,7 +768,7 @@ else:
     os.environ.update(WAYLAND_DISPLAY=str(writer), PATH=root + os.pathsep + os.environ["PATH"])
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(b"1 3 / 2\r" + f9 + b"\033OAy")
+        t.send(b"1 3 / 2\r" + f11 + b"\033OAy")
         t.expect(b"Copied")
         assert clipboard.read_bytes() == b"0." + b"3" * 64
         t.send(b"\033\x04")
@@ -788,7 +791,7 @@ else:
     with launch("--fresh", "--no-config") as t:
         t.expect(b"\033[?1002h")
         matrix = b"[[1.234567890123456789 1/3][4 5]]"
-        t.send(matrix + b"\r" + f9 + b" \033OCy")
+        t.send(matrix + b"\r" + f11 + b" \033OCy")
         copied(b"1/3")
         t.send(b"a")
         copied(matrix)
@@ -838,13 +841,13 @@ else:
     os.environ["SSH_CONNECTION"] = "remote"
     with launch("--fresh", "--no-config") as t:
         assert b"\033[?1002h" not in t.expect(b"OmaRPN")
-        t.send(b"[[1 2][3 4]]\r" + f9 + b" t\x0c")
+        t.send(b"[[1 2][3 4]]\r" + f11 + b" t\x0c")
         t.expect(b"1 2")
         t.expect(b"3 4")
         t.expect(b"Clipboard unavailable")
         t.send(b"\033\x0c")
         t.expect(b"Cell [1,1]")
-        t.send(b"\033\03342\r" + f9 + b"y")
+        t.send(b"\033\03342\r" + f11 + b"y")
         t.expect(b"Clipboard unavailable")
         assert clipboard.read_bytes() == "界x".encode()
         t.send(b"\033\033\x04")
@@ -852,7 +855,7 @@ else:
     writer.write_text("#!/bin/sh\nexit 1\n")
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(b"1/3_m\r" + f9 + b"y\x0c")
+        t.send(b"1/3_m\r" + f11 + b"y\x0c")
         t.expect(b"OmaRPN")
         t.expect(b"1/3_m")
         assert b"Copied" not in t.expect(b"Clipboard unavailable")
