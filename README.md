@@ -1460,6 +1460,16 @@ to push the imaginary unit `(0,1)`. The shortcut is active only in this menu.
 | **SIGN** | Return the unit direction, or `(0,0)` at the origin |
 | **RECT** / **POLAR** | Select the display format. A check mark shows the current selection. |
 
+The **RECT** indicator appears beside the angle unit when the stack contains
+a complex number. **POLAR** stays visible even on an empty stack. Tap the
+indicator and choose either format with the soft keys or **R** and **P**.
+
+Narrow windows reduce the font size and then the displayed digits to keep
+both components on one line. Widen the window to show more digits. With a
+decimal comma, the stack shows pairs like `(1,25;-2,75)`. Copy still uses
+full-precision rectangular coordinates like `(1.25,-2.75)`. Errors and
+gesture or shift hints temporarily occupy the top stack row.
+
 The existing **±** key negates both components. Try **F7 I** followed
 by the lavender shift and **√x** to square i and get `(-1,0)`.
 See [Complex numbers](#complex-numbers) for arithmetic and precision.
@@ -1726,6 +1736,7 @@ stay temporary even if the first window closes. CLI sessions are separate.
 | F5 | Open statistics |
 | F6 | Open units |
 | F7 | Open the Complex menu |
+| R / P with the coordinate selector open | Choose RECT / POLAR |
 | F7 then I | Push the imaginary unit `(0,1)` |
 | # | Start a word in the selected base |
 | A–F | Enter hexadecimal digits in a word |

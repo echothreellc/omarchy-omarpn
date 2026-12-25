@@ -75,7 +75,8 @@ static Decimal::Result parseEntry(const QString &part, int base) {
     return Decimal::parse(part.mid(1, part.size() - 1 - bool(suffix)), suffix ? suffix : base, true);
 }
 
-QStringList Backend::numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows) const {
+QStringList Backend::numbers(const QList<Value> &values, const QString &entry, bool full, QVariantMap *complexRows) const {
+    QStringList rows;
     const int mode = preferences["notation"].toInt();
     const int precision = preferences[mode == 0 ? "significant" : "places"].toInt();
     for (const auto &value : values) {
@@ -83,25 +84,48 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
             const auto items = numbers(value.items, {}, full);
             rows << (items.isEmpty() ? "{ }" : "{ " + items.join(' ') + " }");
         } else if (value.isComplex()) {
-            auto component = [&](const QString &part) {
-                return full ? part : Decimal::display(part, mode, precision, false, false);
-            };
+            QString first = value.text, second = value.imaginary, suffix;
             if (state.polar && !full) {
-                const auto radius = Decimal::magnitude(value.text, value.imaginary);
-                const auto angle = Decimal::argument(value.text, value.imaginary, turnSize());
+                const auto radius = Decimal::magnitude(first, second);
+                const auto angle = Decimal::argument(first, second, turnSize());
+                // Keep the rectangular fallback for out-of-range polar results.
                 if (radius.value == "0") {
                     rows << "0 ∠ —";
+                    if (complexRows) complexRows->insert(QString::number(rows.size() - 1), QStringList{rows.last()});
                     continue;
                 }
-                // A valid pair can have an out-of-range radius or tiny angle.
-                // Fall back to its coordinates if the polar view cannot fit.
                 if (radius.error == Decimal::Error::None && angle.error == Decimal::Error::None) {
-                    const auto suffix = degrees() ? "°" : state.angle == Angle::Grads ? " grad" : " rad";
-                    rows << component(radius.value) + " ∠ " + component(angle.value) + suffix;
-                    continue;
+                    first = radius.value;
+                    second = angle.value;
+                    suffix = degrees() ? "°" : state.angle == Angle::Grads ? " grad" : " rad";
                 }
             }
-            rows << "(" + component(value.text) + "," + component(value.imaginary) + ")";
+            const bool comma = complexRows && decimalComma();
+            auto pair = [&](int notation, int digits) {
+                auto component = [&](const QString &part) {
+                    return full ? part : Decimal::display(part, notation, digits, false, comma);
+                };
+                if (!suffix.isEmpty()) return component(first) + " ∠ " + component(second) + suffix;
+                return "(" + component(first) + (comma ? ";" : ",") + component(second) + ")";
+            };
+            rows << pair(mode, precision);
+            if (complexRows) {
+                // Format from stored coordinates, never from rounded display text.
+                // The desktop selects the first variant that fits its actual font.
+                QStringList variants{rows.last()};
+                for (int digits = precision - 1; digits >= (mode ? 0 : 1); --digits) {
+                    const auto shorter = pair(mode, digits);
+                    if (shorter.size() < variants.last().size()) variants.append(shorter);
+                }
+                // Fixed notation can still have two long integer parts.
+                if (mode == 1) {
+                    for (int digits : {8, 6, 4, 2}) {
+                        const auto shorter = pair(0, digits);
+                        if (shorter.size() < variants.last().size()) variants.append(shorter);
+                    }
+                }
+                complexRows->insert(QString::number(rows.size() - 1), variants);
+            }
         } else if (!value.isScalar()) rows << value.text;
         else if (full && value.isReal()) rows << value.operand();
         else if (!value.fraction.isEmpty()) rows << value.fraction;

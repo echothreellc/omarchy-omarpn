@@ -16,7 +16,7 @@ public:
         QString copyText;
     };
     KeyResult press(const QString &key, const QString &payload = {});
-    QVariantMap display() const;
+    QVariantMap display(bool desktop = false) const;
 
     // A display lasts for one submission, independent of session and undo history.
     struct ProgramDisplay {
@@ -221,7 +221,7 @@ private:
             return in;
         }
     };
-    QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows = {}) const;
+    QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QVariantMap *complexRows = nullptr) const;
     ProgramDisplay lcd;
     ProgramPrompt promptHandler;
     ProgramWait waitHandler;

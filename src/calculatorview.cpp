@@ -2,9 +2,9 @@
 #include <QClipboard>
 #include <QGuiApplication>
 
-CalculatorView::CalculatorView(Backend &backend) : engine(backend), snapshot(engine.display()) {
+CalculatorView::CalculatorView(Backend &backend) : engine(backend), snapshot(engine.display(true)) {
     connect(&engine, &Backend::changed, this, [this] {
-        snapshot = engine.display();
+        snapshot = engine.display(true);
         emit displayChanged();
     });
 }

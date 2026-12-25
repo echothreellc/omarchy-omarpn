@@ -12,6 +12,7 @@ const QVariantMap rightKeys{{"swap","roll"}, {"#","b2r"}, {"base","maskr"}, {"an
                             {"neg","euler"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
                           {"4","hexD"}, {"5","hexE"}, {"6","hexF"}};
+const QVariantMap coordinateKeys{{"A","rect"}, {"B","polar"}};
 const QVariantMap angleKeys{{"A","deg"}, {"B","rad"}, {"C","grad"}, {"D",""}, {"E",""}, {"F",""}};
 const QVariantMap baseKeys{{"A","bin"}, {"B","oct"}, {"C","dec"}, {"D","hex"}, {"E","stws"}, {"F","rcws"}};
 const QVariantMap secondKeys{{"A","copy"}, {"B","paste"}, {"C","mod"},
@@ -27,7 +28,8 @@ QString trig(QString action, bool hyperbolic) {
 
 QString Backend::actionFor(const QString &key) const {
     if (!activeMenu.isEmpty() && baseKeys.contains(key))
-        return (activeMenu == "base" ? baseKeys : angleKeys).value(key).toString();
+        return (activeMenu == "base" ? baseKeys : activeMenu == "angles" ? angleKeys : coordinateKeys)
+            .value(key).toString();
     if (entryBase() == 16 && shift == "left" && hexKeys.contains(key)) return hexKeys.value(key).toString();
     if (second && secondKeys.contains(key)) return secondKeys.value(key).toString();
     if (shift == "left" && secondKeys.contains(key)) return "sto" + key;
@@ -41,7 +43,7 @@ bool Backend::disabledDigit(const QString &key) const {
         || (enteringWord() && (key == "." || key == "e"));
 }
 
-QVariantMap Backend::display() const {
+QVariantMap Backend::display(bool desktop) const {
     QVariantMap commands, left = leftKeys;
     if (entryBase() == 16) left.insert(hexKeys);
     // Include only keys whose action can differ from their physical identity.
@@ -65,7 +67,9 @@ QVariantMap Backend::display() const {
     snapshot.insert("disabled", disabled);
     snapshot.insert("wordSize", state.wordSize);
     snapshot.insert("base", state.base == 2 ? "BIN" : state.base == 8 ? "OCT" : state.base == 16 ? "HEX" : "DEC");
-    snapshot.insert("rows", rows());
+    QVariantMap complexRows;
+    snapshot.insert("rows", numbers(state.stack, state.input, false, desktop ? &complexRows : nullptr));
+    if (desktop) snapshot.insert("complexRows", complexRows);
     if (lcd.active) {
         snapshot.insert("lcd", lcd.visibleLines());
         snapshot.insert("freeze", lcd.mask);
@@ -84,6 +88,7 @@ QVariantMap Backend::display() const {
     snapshot.insert("shift", shift);
     snapshot.insert("baseMenu", activeMenu == "base");
     snapshot.insert("angleMenu", activeMenu == "angles");
+    if (desktop || activeMenu == "coordinates") snapshot.insert("complexMenu", activeMenu == "coordinates");
     snapshot.insert("second", second);
     snapshot.insert("hyperbolic", hyperbolic);
     snapshot.insert("commands", commands);
@@ -118,7 +123,7 @@ Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
         (action == "bin" || action == "oct" || action == "dec" || action == "hex"))
         action = action.left(1);
     if (!activeMenu.isEmpty() && action.isEmpty()) return {};
-    if (action == "base" || action == "angles") {
+    if (action == "base" || action == "angles" || action == "coordinates") {
         const bool open = activeMenu != action;
         resetModes();
         if (open) activeMenu = action;

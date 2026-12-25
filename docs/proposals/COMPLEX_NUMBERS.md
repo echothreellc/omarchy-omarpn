@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phases 1–5A complete. Desktop display, editing and inspection remain open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–5B complete. Desktop editing and inspection remain open.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -156,6 +156,12 @@ Open **☰ → Complex** or press **F7**. Combine two real levels with R→C
 or press **I** in the menu to push the imaginary unit. The menu includes
 component access, conjugation, magnitude, angle, direction and the
 rectangular/polar selector. The keypad and shifted legends stay in place.
+
+#### 5B. Stack display (complete)
+
+Show RECT when the stack contains complex numbers and POLAR whenever
+selected. Tap the indicator to switch formats. Fit both components to
+the row width without changing stored values or clipboard precision.
 
 #### Remaining desktop work
 

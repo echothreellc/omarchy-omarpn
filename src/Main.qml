@@ -47,7 +47,10 @@ ApplicationWindow {
     readonly property string shift: screenData.shift
     readonly property bool baseMenu: screenData.baseMenu
     readonly property bool angleMenu: screenData.angleMenu
-    readonly property bool choosingMode: baseMenu || angleMenu
+    readonly property bool complexMenu: screenData.complexMenu
+    readonly property string complexMode: screenData.complexMode
+    readonly property bool showComplexMode: complexMode === "POLAR" || Object.keys(screenData.complexRows).length > 0
+    readonly property bool choosingMode: baseMenu || angleMenu || complexMenu
     readonly property string angleUnit: screenData.angleUnit
     readonly property bool second: screenData.second
     readonly property bool hyperbolic: screenData.hyperbolic
@@ -118,7 +121,7 @@ ApplicationWindow {
     })
     Shortcut { sequence: "B"; enabled: win.baseMenu; onActivated: win.run("bin") }
     Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
-    Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
+    Shortcut { sequence: "D"; enabled: win.baseMenu || win.angleMenu; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
     Shortcut { sequence: "G"; enabled: win.angleMenu; onActivated: win.run("grad") }
     Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
     readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
@@ -137,7 +140,9 @@ ApplicationWindow {
             enabled: !help.visible && !settings.visible
                      && !(win.typingWord && /^[0-9A-F]$/.test(modelData))
             onActivated: {
-                const key = win.angleMenu && modelData === "R" ? "rad"
+                const key = win.complexMenu && modelData === "R" ? "A"
+                          : win.complexMenu && modelData === "P" ? "B"
+                          : win.angleMenu && modelData === "R" ? "rad"
                           : win.baseMenu && modelData === "S" ? "E"
                           : win.baseMenu && modelData === "R" ? "F"
                           : win.bindings[modelData] || modelData
@@ -186,7 +191,7 @@ ApplicationWindow {
                 readonly property color tint: modelData === "left" ? win.lavender : win.cyan
                 readonly property bool selected: arrow && win.shift === modelData
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
-                                                || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleUnit))
+                                                || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleMenu ? win.angleUnit : win.complexMode))
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
                 readonly property bool shifted: win.shift !== ""
                                                 && !!win.screenData[win.shift][modelData]
@@ -379,7 +384,7 @@ ApplicationWindow {
         id: modeButton
         required property bool expanded
         focusPolicy: Qt.NoFocus
-        Layout.preferredWidth: win.scaled(46)
+        Layout.preferredWidth: win.scaled(win.showComplexMode ? 42 : 46)
         Layout.preferredHeight: win.scaled(17)
         contentItem: Label {
             text: modeButton.text + (modeButton.expanded ? " ▴" : " ▾")
@@ -417,6 +422,7 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
+            spacing: win.showComplexMode ? win.scaled(2) : 5
             Item {
                 id: stackIcon
                 // Keep every bar the same number of physical pixels at fractional display scales.
@@ -463,6 +469,14 @@ ApplicationWindow {
                 expanded: win.angleMenu
                 onClicked: win.run("angles")
             }
+            ModeButton {
+                objectName: "complexIndicator"
+                visible: win.showComplexMode
+                Layout.preferredWidth: win.scaled(54)
+                text: win.complexMode
+                expanded: win.complexMenu
+                onClicked: win.run("coordinates")
+            }
             Label {
                 objectName: "shiftIndicator"
                 visible: win.second || win.shift !== ""
@@ -499,13 +513,10 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
-                objectName: "stackStatus"
-                Layout.minimumWidth: 0
+                text: win.screenData.editing && !stackStatus.visible ? qsTr("Entry") : ""
                 fontSizeMode: Text.HorizontalFit
-                textFormat: Text.PlainText
-                readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
-                opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : win.screenData.editing ? qsTr("Entry") : "")
+                minimumPixelSize: win.scaled(10)
+                Layout.minimumWidth: 0
             }
         }
         Rectangle {
@@ -534,6 +545,27 @@ ApplicationWindow {
                     }
                 }
             }
+            Label {
+                id: stackStatus
+                objectName: "stackStatus"
+                anchors.top: parent.top
+                anchors.topMargin: win.scaled(5)
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: stack.width
+                height: stack.rowHeight
+                visible: text.length > 0
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                color: win.ink
+                font.pixelSize: win.scaled(14)
+                minimumPixelSize: win.scaled(10)
+                fontSizeMode: Text.HorizontalFit
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
+                opacity: dragging && !swipe.ready ? 0.6 : 1
+                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
+            }
             ListView {
                 id: stack
                 readonly property int labelSize: win.scaled(12)
@@ -545,7 +577,11 @@ ApplicationWindow {
                 clip: true
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
-                readonly property int levels: Math.max(1, Math.floor(height / (18.5 * win.uiScale)))
+                readonly property real availableHeight: parent.height - 2 * win.scaled(5)
+                readonly property int capacity: Math.max(2, Math.floor(availableHeight / (18.5 * win.uiScale)))
+                readonly property real rowHeight: availableHeight / capacity
+                readonly property int levels: capacity - (stackStatus.visible ? 1 : 0)
+                anchors.topMargin: win.scaled(5) + (stackStatus.visible ? rowHeight : 0)
                 model: Math.max(levels, win.screenData.rows.length)
 
                 component StackText: Label {
@@ -594,8 +630,23 @@ ApplicationWindow {
                             horizontalAlignment: Text.AlignRight
                             font.bold: level.index === 0
                             color: level.index || win.light ? win.ink : win.accent
-                            text: (win.screenData.rows[win.screenData.rows.length-1-level.index] ?? "")
-                                  + (level.entering ? "_" : "")
+                            id: stackValue
+                            Layout.preferredWidth: 1
+                            readonly property int rowIndex: win.screenData.rows.length - 1 - level.index
+                            readonly property var variants: win.screenData.complexRows[rowIndex]
+                            FontMetrics {
+                                id: readable
+                                font.family: stack.typeface
+                                font.bold: stackValue.font.bold
+                                font.letterSpacing: stack.tracking
+                                font.pixelSize: win.scaled(13)
+                            }
+                            text: {
+                                if (!variants) return (win.screenData.rows[rowIndex] ?? "") + (level.entering ? "_" : "")
+                                for (const value of variants)
+                                    if (readable.advanceWidth(value) <= width) return value
+                                return variants[variants.length - 1]
+                            }
                         }
                     }
                 }
