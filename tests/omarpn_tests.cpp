@@ -13,6 +13,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -1049,6 +1050,81 @@ private slots:
 
     // HP 48G Advanced User's Reference 3-128, 3-169, 3-234, 3-245,
     // 3-310 and 3-395. ASCII arrows and Unicode strings are OmaRPN extensions.
+    void generatedProgramRoundTrips() {
+        QRandomGenerator random(4829107);
+        for (int trial = 0; trial < 96; ++trial) {
+            int value = random.bounded(100);
+            QString expression = QString::number(value), program = expression;
+            const int steps = random.bounded(2, 8);
+            for (int step = 0; step < steps; ++step) {
+                const int operand = random.bounded(10);
+                const auto op = QString("+-*").at(random.bounded(3));
+                if (op == '+') value += operand;
+                else if (op == '-') value -= operand;
+                else value *= operand;
+                expression = QString("(%1%2%3)").arg(expression).arg(op).arg(operand);
+                program = QString("<< %1 >> eval %2 %3").arg(program).arg(operand).arg(op);
+            }
+            expression = "'" + expression + "'";
+            program = "<< " + program + " >>";
+            const auto expected = QString::number(value);
+            const int depth = 1 + trial % 16;
+            const auto list = QString("{ ").repeated(depth) + "1/3 2_m \"two  words\" " + expression
+                + " " + program + QString(" }").repeated(depth);
+            Backend engine;
+            engine.press("paste", list);
+            QVERIFY2(engine.error().isEmpty(), qPrintable(list));
+            const auto original = engine.save();
+            engine.press("size");
+            QCOMPARE(engine.rows(), QStringList{depth == 1 ? "5" : "1"});
+            const auto sized = engine.save();
+            engine.press("undo");
+            QCOMPARE(engine.save(), original);
+            const auto history = engine.saveWithHistory();
+            Backend restored;
+            QVERIFY(restored.restore(history));
+            QCOMPARE(restored.saveWithHistory(), history);
+            for (const auto &invalid : {list.chopped(1), program.chopped(1), expression.chopped(2) + "*'"}) {
+                restored.press("paste", invalid);
+                QVERIFY2(!restored.error().isEmpty(), qPrintable(invalid));
+                QCOMPARE(restored.saveWithHistory(), history);
+            }
+            restored.press("redo");
+            QCOMPARE(restored.save(), sized);
+            for (int index : {4, 5}) {
+                Backend copy;
+                QVERIFY(copy.restore(original));
+                for (int level = 1; level <= depth; ++level) {
+                    copy.press("paste", QString::number(level == depth ? index : 1));
+                    copy.press("get");
+                }
+                copy.press("eval");
+                QCOMPARE(copy.error(), QString());
+                QCOMPARE(copy.rows(), QStringList{expected});
+            }
+        }
+    }
+
+    void nestedFailurePreservesRedo() {
+        Backend b;
+        b.press("program", "outer << rad 42 marker sto << 1 0 / >> eval >>");
+        b.press("program", "again << 42 marker sto again >>");
+        b.press("paste", "{ 1/3 2_m }");
+        b.press("size");
+        const auto after = b.save();
+        b.press("undo");
+        const auto before = b.saveWithHistory();
+        for (const QString name : {"outer", "again"}) {
+            b.press("call", name);
+            QCOMPARE(b.error(), QString(name == "outer" ? "Division by zero" : "Program limit exceeded"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        QVERIFY(!b.restore(before.chopped(1)));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("redo");
+        QCOMPARE(b.save(), after);
+    }
+
     void listObjects() {
         Backend b;
         b.configure("significant", 3);

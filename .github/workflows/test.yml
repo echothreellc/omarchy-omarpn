@@ -94,6 +94,17 @@ jobs:
       - name: Check calculator coverage
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/coverage'
 
+      - name: Save line and branch coverage
+        if: always() && hashFiles('build/coverage/coverage.txt') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.arch }}
+          path: build/coverage/coverage.txt
+
+      - name: Check address and undefined behavior sanitizers
+        if: matrix.arch == 'x86_64'
+        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/sanitize'
+
       - name: Package and test the archived sources
         run: |
           pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation

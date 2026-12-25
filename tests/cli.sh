@@ -100,6 +100,26 @@ printf '%s\n' '« pi 4 sqrt + »' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'\171 \135 4 \131 + \187' ]]
 [[ $("$cli" --import-hp48 "$transfer") == '« pi 4 sqrt + »' ]]
+# Generate nested portable objects with a repeatable mix of escaped characters.
+seed=4829107
+symbols=('π' '√' '≤' '≥' '≠' '→' 'é' 'ÿ')
+for depth in {1..16}; do
+    body='1 "'
+    for ((j=0; j<depth; j++)); do
+        seed=$(((1664525 * seed + 1013904223) % 4294967296))
+        body+=${symbols[seed >> 29]}
+    done
+    body+='"'
+    for ((j=0; j<depth; j++)); do body="{ $body }"; done
+    printf '« %s »\n' "$body" > "$native"
+    "$cli" --export-hp48 "$native" > "$transfer"
+    [[ $("$cli" --import-hp48 "$transfer") == "« $body »" ]]
+done
+for escape in '\\' '\031' '\127' '\160' '\256' '\0x1' '\01'; do
+    printf '%s\n' '%%HP: T(3)A(D)F(.);' "« \"$escape\" »" > "$transfer"
+    if "$cli" --import-hp48 "$transfer" > "$native" 2>/dev/null; then exit 1; fi
+    [[ ! -s $native ]]
+done
 for game in "$examples"/*.rpn; do
     "$cli" --export-hp48 "$game" > "$transfer"
     "$cli" --import-hp48 "$transfer" > "$native"
@@ -109,7 +129,7 @@ for bad in '1 undo' '« 1' '« results »' '« "😀" »' '« 1/2 »'; do
     echo "$bad" > "$native"
     if "$cli" --export-hp48 "$native" 2>/dev/null; then exit 1; fi
 done
-for bad in '%%HP: T(2)A(D)F(.);' '« DUP' '%%HP: T(3)A(D)F(.);\999'; do
+for bad in "« 'dup' STO »" "« 'DUP' STO »" "« 'A' STO »" '%%HP: T(2)A(D)F(.);' '« DUP' '%%HP: T(3)A(D)F(.);\999'; do
     echo "$bad" > "$transfer"
     if "$cli" --import-hp48 "$transfer" 2>/dev/null; then exit 1; fi
 done
@@ -424,6 +444,13 @@ EOF
     [[ $session == *$'Board\r\nMove?\r\n> 4\r\n8\r' ]]
     session=$(printf '1hS' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" "0 wait key -1 wait stack"' /dev/null)
     [[ $session == *$'4  82.1\r\n  3  22\r\nY 2  1\r\nX 1  41.4'* ]]
+    # HP 48G/GX Pocket Guide pp. 38–39. Ignore CSI, SS3 and unsupported
+    # input without treating the final arrow byte as an alpha key.
+    session=$(printf '\033[A\033OB@/*. +' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '
+        before=$(stty -g)
+        "$OMARPN_CLI" "0 wait 0 wait 0 wait 0 wait 0 wait stack" &&
+            test "$(stty -g)" = "$before"' /dev/null)
+    [[ $session == *$'5  65.1\r\n  4  75.1\r\n  3  93.1\r\nY 2  94.1\r\nX 1  95.1'* ]]
     session=$(printf '0 wait\n\0073 4 +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
@@ -461,6 +488,8 @@ EOF
     session=$(play_example "$XDG_STATE_HOME/rps.rpn" 1412302455q)
     [[ $session == *'Use 1-3'*'Both chose Rock'*'Paper covers Rock'*'You 1  CPU 1  Tie 1'*'Rock crushes Scissors'* ]]
     [[ $session == *'You 0  CPU 0  Tie 0'*'5 Spock'*'Rock crushes Lizard'*'Spock vaporizes Rock'*'You 2  CPU 1  Tie 0'*'You win the match!'* ]]
+    [[ $(play_example "$XDG_STATE_HOME/rps.rpn" 11q) == *'You 0  CPU 0  Tie 1'*'Even match'* ]]
+    [[ $(play_example "$XDG_STATE_HOME/rps.rpn" 13q) == *'You 0  CPU 1  Tie 0'*'CPU wins the match'* ]]
     session=$(play_example "$examples/tictactoe.rpn" 1114253)
     [[ $session == *'O  Retry '*'X | X | X'*'X wins!'* ]]
     [[ $(play_example "$examples/tictactoe.rpn" 1142586) == *'O wins!'* ]]
@@ -806,6 +835,16 @@ EOF
     session=$(printf ':session\n:session list\n:session new hidden\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
     [[ $session == *'Session = --fresh'*'unavailable with --fresh'* && ! -d $managed/hidden ]]
+    # A blocked history lock must report failure and leave the old file intact.
+    mkdir -p "$managed/retry/history.lock"
+    printf '17\n' > "$managed/retry/history"
+    if session=$(printf '23\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec \
+        '"$OMARPN_CLI" --no-config --session retry' /dev/null); then exit 1; fi
+    [[ $session == *'Cannot save session'*'/retry/history'* && $(cat "$managed/retry/history") == 17 ]]
+    rmdir "$managed/retry/history.lock"
+    session=$(printf ':session use retry\nstack\n19 +\nquit\n' | run_session)
+    [[ $session == *'Switched to session retry'*'X 1  23'*'X 1  42'* ]]
+    [[ $(cat "$managed/retry/history") == $'17\nstack\n19 +' ]]
     # Hold a live prompt while another terminal tries to open or delete it.
     coproc BUSY { OMARPN_CLI="$cli" TERM=xterm timeout 12 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null; }
     read -r -d '>' -t 4 -u "${BUSY[0]}" prompt

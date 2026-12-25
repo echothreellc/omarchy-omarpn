@@ -7,12 +7,17 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR
 | Command | Purpose |
 | --- | --- |
 | `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
-| `bin/test` | Rebuild and run the Qt tests offscreen |
+| `bin/test` | Rebuild and run the CLI, headless and offscreen Qt tests |
 | `bin/numeric-test` | Compare 10,000 calculations against independent references |
-| `bin/coverage` | Check line coverage with GCC and gcov |
+| `bin/coverage` | Check line coverage and report branch coverage with GCC and gcov |
+| `bin/sanitize` | Run the same suites under AddressSanitizer and UndefinedBehaviorSanitizer |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. The CLI minimums are 95% for `cli.cpp` and `hp48.cpp` and 90% for `clieditor.cpp` and `clisessions.cpp`. Inspect `build/coverage/coverage.txt` for per-file line and branch results and the adjacent `*.cpp.gcov` files for individual branches. Branch counts include compiler-generated paths and can vary across toolchains, so CI reports them without a threshold.
+
+The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and HP 48 transfer cases. They run as part of `bin/test`. The Hyprland event tests need permission to bind temporary Unix sockets.
+
+`bin/sanitize` builds separately under `build/sanitize/` and accepts CTest arguments such as `-R cli`. CI runs this extra pass on x86_64. Leak detection is disabled by default. Set `ASAN_OPTIONS=detect_leaks=1` to include it locally.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
