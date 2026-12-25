@@ -48,7 +48,14 @@ done
 [[ $("$cli" "[5 11] b sto [[1 2][3 4]] a sto 'lsq(b,a)' eval") == '[1 2]' ]]
 [[ $("$cli" "[[1 2][3 4]] a sto 'trace(a)+det(a)' eval") == 3 ]]
 [[ $("$cli" '[[1 2][2 4]] inv' 2>&1 || true) == *'Singular matrix'* ]]
-for op in det trace lsq trn idn con rdm ranm; do
+# HP 48G User's Guide 14-9 and 14-20. Include rank-deficient RREF.
+[[ $("$cli" '[[1 2 3][2 4 6]] rank') == 1 ]]
+[[ $("$cli" '[[1 2][3 4]] cond') == 21 ]]
+[[ $("$cli" '[[0 1 2][1 0 3]] rref') == '[[1 0 3][0 1 2]]' ]]
+[[ $("$cli" '[[0 1 2][0 2 4]] rref dup rref same') == 1 ]]
+[[ $("$cli" "[[1 2][3 4]] mat sto 'rank(rref(mat))+cond(mat)' eval") == 23 ]]
+[[ $("$cli" '[[1 2][2 4]] cond' 2>&1 || true) == *'Infinite result'* ]]
+for op in rank cond rref det trace lsq trn idn con rdm ranm; do
     "$cli" help "$op" >/dev/null
     for name in "$op" "'$op'"; do
         if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
@@ -309,6 +316,10 @@ echo '<< [5 11] [[1 2][3 4]] dup det drop dup trace drop lsq >>' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'DUP DET DROP DUP TRACE DROP LSQ'* ]]
 [[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[1 2]' ]]
+echo '<< [[1 2][3 4]] dup cond drop rref rank >>' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == *'DUP COND DROP RREF RANK'* ]]
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == 2 ]]
 for literal in '[1/3]' '[[1][2 3]]'; do
     echo "<< $literal >>" > "$native"
     if "$cli" --export-hp48 "$native" 2>/dev/null; then exit 1; fi
@@ -932,6 +943,9 @@ EOF
     session=$(printf '2 idn tra\t\n3 idn det\t\n[3 3] [[1 0 1][0 1 1]] lsq\t\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  2'*'X 1  1'*'X 1  [1 1 2]'* ]]
+    session=$(printf '2 idn rre\tcond\n2 idn rank\t\n[[1 2][3 4]] cond\t\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'X 1  1'*'X 1  2'*'X 1  21'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

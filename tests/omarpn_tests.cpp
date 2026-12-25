@@ -912,6 +912,30 @@ private slots:
             copy.press("lastarg");
             QCOMPARE(copy.rows(true), QStringList{expected} + args);
         };
+        // HP 48G User's Guide 14-9 and 14-20. The 48GX ROM (x48ng)
+        // discards equality at the default flag −54 cutoff in both commands.
+        check("", "[[1 2 3][2 4 6]]", "rank", "1");
+        check("", "[[1 2][2 4][0 1]]", "rank", "2");
+        check("", "[[0 0][0 0]]", "rank", "0");
+        check("", "[[1 0][0 1e-14]]", "rank", "1");
+        check("", "[[1 0][0 1.01e-14]]", "rank", "2");
+        check("", "[[1e-9985 0][0 1e-9999]]", "rank", "1");
+        check("", "[[1e9999 0][0 1e9985]]", "rank", "1");
+        check("", "[[1 1][1 1.00000000000001]]", "rank", "1");
+        check("", "[[1 1][1 1.0000000000001]]", "rank", "2");
+        check("", "[[1 2][3 4]]", "cond", "21");
+        // 9 × 49 in the column norm. The row norm would give 11 × 47.
+        check("", "[[1 2 3][0 1 4][5 6 0]]", "cond", "441");
+        check("", "[[1/2 0][0 1/3]]", "cond", "3/2");
+        check("", "[[1e-9999 0][0 2e-9999]]", "cond", "2");
+        check("", "[[1 0][0 1e-15]]", "cond", "1000000000000000");
+        check("", "[[1 0][0 1e-15]]", "rref", "[[1 0][0 1]]");
+        check("", "[[0 1 2][1 0 3]]", "rref", "[[1 0 3][0 1 2]]");
+        check("", "[[0 2 4][0 1 2][0 0 0]]", "rref", "[[0 1 2][0 0 0][0 0 0]]");
+        check("", "[[1 2][2 4][0 1]]", "rref", "[[1 0][0 1][0 0]]");
+        check("", "[[1 0 1][0 1 1e-14]]", "rref", "[[1 0 1][0 1 0]]");
+        check("", "[[1 1 0][0 1e-15 1]]", "rref", "[[1 1 0][0 0 1]]");
+        check("", "[[3 1/2]]", "rref", "[[1/1 1/6]]");
         // HP 48G User's Guide 14-10–12 and 14-15 (LSQ).
         // GX ROM on x48ng confirms b A / and b A LSQ, including wide A.
         check("", "[[1 2][3 4]]", "det", "-2");
@@ -1040,6 +1064,15 @@ private slots:
             b.press("redo");
             QCOMPARE(b.rows().last(), "8");
         };
+        for (auto op : {"rank", "cond", "rref"}) {
+            fail({"[1 2]"}, op, "Invalid array");
+            fail({"3"}, op, "Invalid array");
+            fail({QString("<< 32 idn %1 >>").arg(op)}, "eval", "Program limit exceeded");
+        }
+        fail({"[[1 2]]"}, "cond", "Invalid array dimensions");
+        fail({"[[1 2][2 4]]"}, "cond", "Infinite result");
+        fail({"[[1e10000 0][0 1e-9999]]"}, "cond", "Numeric overflow");
+        fail({"[[1e-9999 1e10000]]"}, "rref", "Numeric overflow");
         fail({"[1]"}, "det", "Invalid array");
         fail({"[[1 2]]"}, "trace", "Invalid array dimensions");
         fail({"[[1 2]]"}, "inv", "Invalid array dimensions");
@@ -5214,6 +5247,15 @@ private slots:
         QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
         QTest::keyClick(window, Qt::Key_F9);
         QTRY_VERIFY(menu->property("opened").toBool());
+        for (auto op : {"rank", "cond", "rref"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            const QString expected = QString(op) == "rank" ? "2" : QString(op) == "cond" ? "21" : "[[1 0][0 1]]";
+            QCOMPARE(b.rows(true), QStringList{expected});
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F9);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
         click("matrix-det");
         QTRY_COMPARE(b.rows(true), QStringList{"-2"});
         QTRY_VERIFY(!menu->property("visible").toBool());

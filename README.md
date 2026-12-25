@@ -462,6 +462,34 @@ To check a solution, multiply by A and subtract b. For example,
 In algebraic expressions use `det(a)`, `trace(a)`, `inv(a)`, `b/a`
 or `lsq(b,a)` with arrays stored as `a` and `b`.
 
+#### Rank, conditioning and row reduction
+
+Each command replaces the matrix in x with one result. The same commands
+are available under **F9** and in expressions such as `'rank(a)'`.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| Numerical rank | `[[1 2 3][2 4 6]] rank` | `1` |
+| Condition number | `[[1 2][3 4]] cond` | `21` |
+| Reduced row echelon form | `[[0 1 2][1 0 3]] rref` | `[[1 0 3][0 1 2]]` |
+
+`rank` counts singular values greater than 10⁻¹⁴ times the largest singular
+value. A zero matrix has rank zero. `rref` accepts rectangular and augmented
+matrices and keeps the original shape. It treats entries at or below
+10⁻¹⁴ of the largest absolute value in their **own column** as zero
+before and after reduction. Both commands use the HP 48GX default
+for flag −54. OmaRPN has no switch for that flag.
+
+For example, `[[1 0][0 1e-15]] rank` returns `1`, while
+`[[1 0][0 1e-15]] rref` returns `[[1 0][0 1]]`. The small entry is the
+only nonzero value in its column. The direct solvers and `lsq` still use
+exact rank decisions on the stored inputs.
+
+`cond` requires a square matrix. It multiplies the maximum absolute
+column sum of the matrix by that of its inverse. A large result warns
+that small input changes may significantly affect the solution. A singular
+matrix reports `Infinite result` and leaves the stack unchanged.
+
 ### Complex numbers
 
 Enter `(real,imaginary)` as one RPN token with no spaces. Use decimal points

@@ -1,6 +1,7 @@
 #include "decimal.h"
 #include <QRegularExpression>
 #include <QMap>
+#include <algorithm>
 #include <array>
 #include <numeric>
 #include <vector>
@@ -952,6 +953,127 @@ Matrix leastSquares(const Matrix &a, const Matrix &b) {
     return x;
 }
 
+// The GX defines COND using the induced 1-norm (maximum column sum).
+mpq_class columnNorm(const Matrix &a) {
+    Row sums(a.front().size());
+    for (const auto &row : a)
+        for (size_t j = 0; j < row.size(); ++j) sums[j] += abs(row[j]);
+    return *std::max_element(sums.begin(), sums.end());
+}
+
+// One-sided Jacobi SVD. Rotate pairs of columns until orthogonal, then
+// their lengths are the singular values. Transpose wide inputs so there
+// are at most 32 columns under the 1,024-cell limit.
+std::vector<Number> singularValues(const Matrix &a) {
+    const auto m = std::max(a.size(), a.front().size());
+    const auto n = std::min(a.size(), a.front().size());
+    std::vector<Number> columns(m * n), values(n);
+    for (size_t j = 0; j < n; ++j)
+        for (size_t i = 0; i < m; ++i) {
+            const auto &cell = m == a.size() ? a[i][j] : a[j][i];
+            mpfr_set_q(columns[j * m + i].v, cell.get_mpq_t(), nearest);
+        }
+
+    auto dot = [&](Number &sum, size_t p, size_t q) {
+        mpfr_set_zero(sum.v, 1);
+        for (size_t i = 0; i < m; ++i)
+            mpfr_fma(sum.v, columns[p * m + i].v, columns[q * m + i].v, sum.v, nearest);
+    };
+    Number aa, bb, ab, delta, t, cosine, sine, tmp;
+    for (int sweep = 0; sweep < 64; ++sweep) {
+        bool changed = false;
+        for (size_t p = 0; p < n; ++p) {
+            for (size_t q = p + 1; q < n; ++q) {
+                dot(ab, p, q);
+                if (mpfr_zero_p(ab.v)) continue;
+                dot(aa, p, p);
+                dot(bb, q, q);
+                // Skip pairs whose normalized inner product is below 2^-448.
+                mpfr_mul(tmp.v, aa.v, bb.v, nearest);
+                mpfr_sqrt(tmp.v, tmp.v, nearest);
+                mpfr_div_2ui(tmp.v, tmp.v, 448, nearest);
+                if (mpfr_cmpabs(ab.v, tmp.v) <= 0) continue;
+                changed = true;
+                // Use the smaller rotation, avoiding cancellation in t.
+                mpfr_sub(delta.v, bb.v, aa.v, nearest);
+                mpfr_mul_2ui(ab.v, ab.v, 1, nearest);
+                mpfr_hypot(tmp.v, delta.v, ab.v, nearest);
+                mpfr_copysign(tmp.v, tmp.v, delta.v, nearest);
+                mpfr_add(tmp.v, tmp.v, delta.v, nearest);
+                mpfr_div(t.v, ab.v, tmp.v, nearest);
+                mpfr_set_ui(tmp.v, 1, nearest);
+                mpfr_hypot(tmp.v, tmp.v, t.v, nearest);
+                mpfr_ui_div(cosine.v, 1, tmp.v, nearest);
+                mpfr_mul(sine.v, cosine.v, t.v, nearest);
+                for (size_t i = 0; i < m; ++i) {
+                    auto &x = columns[p * m + i];
+                    auto &y = columns[q * m + i];
+                    mpfr_fmms(tmp.v, cosine.v, x.v, sine.v, y.v, nearest);
+                    mpfr_fmma(y.v, sine.v, x.v, cosine.v, y.v, nearest);
+                    mpfr_swap(tmp.v, x.v);
+                }
+            }
+        }
+        if (!changed) break;
+    }
+    for (size_t j = 0; j < n; ++j) {
+        dot(aa, j, j);
+        mpfr_sqrt(values[j].v, aa.v, nearest);
+    }
+    return values;
+}
+
+int numericalRank(const Matrix &a) {
+    const auto values = singularValues(a);
+    const auto &largest = *std::max_element(values.begin(), values.end(), [](const Number &x, const Number &y) {
+        return mpfr_less_p(x.v, y.v);
+    });
+    // Default HP flag −54. Compare after scaling up to avoid rounding
+    // the decimal cutoff itself to a binary fraction.
+    // Keep a boundary tie from changing sides under uniform rescaling.
+    // This guard is far below the 64 stored decimal digits.
+    Number scale("1e14"), scaled, boundary;
+    mpfr_div_2ui(boundary.v, largest.v, 400, nearest);
+    mpfr_add(boundary.v, largest.v, boundary.v, nearest);
+    int rank = 0;
+    for (const auto &value : values) {
+        mpfr_mul(scaled.v, value.v, scale.v, nearest);
+        if (mpfr_greater_p(scaled.v, boundary.v)) ++rank;
+    }
+    return rank;
+}
+
+// RREF uses a separate scale for each column, unlike the global cutoff
+// on singular values in RANK. Retain a small column if it stands alone.
+void cleanColumns(Matrix &a) {
+    static const mpq_class scale("100000000000000");
+    for (size_t j = 0; j < a.front().size(); ++j) {
+        mpq_class largest;
+        for (const auto &row : a)
+            if (abs(row[j]) > largest) largest = abs(row[j]);
+        for (auto &row : a)
+            if (abs(row[j]) * scale <= largest) row[j] = 0;
+    }
+}
+
+void rowReduce(Matrix &a) {
+    cleanColumns(a);
+    size_t r = 0;
+    for (size_t j = 0; j < a.front().size() && r < a.size(); ++j) {
+        size_t pivot = r;
+        for (size_t i = r + 1; i < a.size(); ++i)
+            if (abs(a[i][j]) > abs(a[pivot][j])) pivot = i;
+        if (a[pivot][j] == 0) continue;
+        a[r].swap(a[pivot]);
+        const mpq_class divisor = a[r][j];
+        for (auto &cell : a[r]) cell /= divisor;
+        for (size_t i = 0; i < a.size(); ++i)
+            if (i != r && a[i][j] != 0) addMultiple(a[i], a[r], -a[i][j]);
+        ++r;
+    }
+    cleanColumns(a);
+}
+
 // Partial pivoting. Apply elimination to all right-hand sides together.
 // With no right-hand sides only the determinant is needed.
 mpq_class eliminate(Matrix &a, Matrix &b) {
@@ -989,7 +1111,7 @@ mpq_class eliminate(Matrix &a, Matrix &b) {
 QList<Decimal::Fraction> Decimal::linearSystem(const QString &key, const QStringList &cells,
                                               int n, const QStringList &rhs) {
     const int m = cells.size() / n;
-    const int p = key == "inv" ? n : rhs.size() / m;
+    const int p = (key == "inv" || key == "cond") ? n : rhs.size() / m;
     bool exact = false;
     Matrix a(m, Row(n)), b(m, Row(p));
     for (int i = 0; i < cells.size(); ++i) {
@@ -1005,14 +1127,20 @@ QList<Decimal::Fraction> Decimal::linearSystem(const QString &key, const QString
         for (int i = 0; i < n; ++i) sum += a[i][i];
         return {productResult(sum, exact)};
     }
-    if (key == "lsq") {
+    if (key == "rank") return {{QString::number(numericalRank(a)), {}}};
+    if (key == "rref") {
+        rowReduce(a);
+        b = std::move(a);
+    } else if (key == "lsq") {
         b = leastSquares(a, b);
     } else {
-        if (key == "inv")
+        if (key == "inv" || key == "cond")
             for (int i = 0; i < n; ++i) b[i][i] = 1;
+        const mpq_class norm = key == "cond" ? columnNorm(a) : 0;
         const auto det = eliminate(a, b);
         if (key == "det") return {productResult(det, exact)};
         if (det == 0) return {};
+        if (key == "cond") return {productResult(norm * columnNorm(b), exact)};
     }
     QList<Fraction> result;
     for (const auto &row : b)

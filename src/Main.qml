@@ -1289,7 +1289,7 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: ["size", "trn", "idn", "det", "trace", "inv", "dot", "cross", "lsq",
-                            "row+", "row-", "rswp", "col+", "col-", "cswp"]
+                            "rank", "cond", "rref", "row+", "row-", "rswp", "col+", "col-", "cswp"]
                     delegate: MenuKey {
                         required property string modelData
                         objectName: "matrix-" + modelData

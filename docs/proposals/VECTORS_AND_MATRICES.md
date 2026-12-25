@@ -1,6 +1,6 @@
 # Vectors and matrices
 
-**Phases 1–6 implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+**Phases 1–6 and stage 7A implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
 [vector calculations](../../README.md#vector-calculations),
 [matrix calculations](../../README.md#matrix-calculations-and-indexing),
 [row and column operations](../../README.md#rows-columns-and-submatrices) and
@@ -189,15 +189,19 @@ preserve inputs, LAST X, LASTARG and undo history.
 
 #### 7A. Rank, conditioning and row reduction
 
-Commands include `RANK`, `COND` and `RREF`.
+[RANK, COND and RREF](../../README.md#rank-conditioning-and-row-reduction)
+are implemented for real matrices. See the HP 48G User’s Guide on
+[norms and rank](https://www.hp.com/ctg/Manual/c00442262.pdf#page=173)
+and [row reduction](https://www.hp.com/ctg/Manual/c00442262.pdf#page=184).
+The GX ROM drops values equal to the default flag −54 cutoff in both
+RANK and RREF. The flag is fixed at its default.
 
-Verify the norm used by COND and how RANK and RREF treat small pivots.
-Document any differences from the exact rank decisions in Phase 5.
-Test rectangular, singular and nearly dependent matrices at different
-scales. Check pivot positions and that applying RREF twice gives the
-same result. Verify the condition number against independent references.
-If an operation needs singular values, share the internal calculation
-with 7C.
+RANK uses one-sided Jacobi rotations at 512-bit precision to find singular
+values. Reuse this calculation in 7C. RREF uses exact rational elimination
+with partial pivoting and column-relative cleanup. COND uses the induced
+1-norm and the Phase 5 inverse solve. The Phase 5 solvers retain their
+exact rank decisions. Program work charges are the same as DET for RANK
+and RREF, generalized to rectangular matrices, and INV for COND.
 
 #### 7B. LU, LQ and QR decompositions
 

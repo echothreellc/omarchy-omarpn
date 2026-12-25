@@ -7,22 +7,22 @@
 
 « rand * dup 1 mod - 1 + roll 13 mod 1 + » 'bjDraw' sto
 
-« → rank «
+« → cardRank «
     case
-        rank 1 == then "A" end
-        rank 10 == then "T" end
-        rank 11 == then "J" end
-        rank 12 == then "Q" end
-        rank 13 == then "K" end
-        rank →str
+        cardRank 1 == then "A" end
+        cardRank 10 == then "T" end
+        cardRank 11 == then "J" end
+        cardRank 12 == then "Q" end
+        cardRank 13 == then "K" end
+        cardRank →str
     end
 » » 'bjRank' sto
 
 # Add a rank to a hand. Return its label, hard total and ace flag.
-« → rank hand hard ace «
-    hand rank bjRank + " " +
-    hard if rank 10 > then 10 else rank end +
-    ace rank 1 == or
+« → cardRank hand hard ace «
+    hand cardRank bjRank + " " +
+    hard if cardRank 10 > then 10 else cardRank end +
+    ace cardRank 1 == or
 » » 'bjAdd' sto
 
 # At most one ace can be worth eleven.
