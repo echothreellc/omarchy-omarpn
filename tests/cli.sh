@@ -1400,6 +1400,25 @@ EOF
     session=$(printf '/session rename fail\n/session new ../bad\n/session use missing\n/session new draft\n/session copy draft\n/session use draft\n/session rename archive\n/session delete draft\n/session delete archive\n\n/session list\n/session delete archive\ny\n/quit\n' | run_session)
     [[ $session == *'Cannot rename the unnamed session'*'Invalid session name'*'Session unavailable'*'Session already exists'*'Session already active'* ]]
     [[ $session == *'Delete session'*'Last modified'*'archive'*'Deleted session archive'* && ! -e $managed/archive ]]
+    # Migrate only on a changed save. Future formats remain untouched.
+    fixtures="$(dirname "${BASH_SOURCE[0]}")/fixtures"
+    mkdir "$managed/legacy" "$managed/future"
+    cp "$fixtures/legacy-session.bin" "$managed/legacy/session"
+    printf '/session use legacy\n/quit\n' | run_session >/dev/null
+    cmp "$managed/legacy/session" "$fixtures/legacy-session.bin"
+    session=$(printf '/session use legacy\nredo\n/quit\n' | run_session)
+    [[ $session == *'X 1  9'* ]]
+    [[ $(head -c 8 "$managed/legacy/session") == $'OMARPN\x01H' ]]
+    python3 - "$fixtures/session-v1.bin" "$managed/future/session" <<'PYTHON'
+import hashlib, pathlib, sys
+data = bytearray(pathlib.Path(sys.argv[1]).read_bytes()[:-32])
+data[6] = 2
+pathlib.Path(sys.argv[2]).write_bytes(data + hashlib.sha256(data).digest())
+PYTHON
+    future=$(sha256sum "$managed/future/session")
+    session=$(printf '/session use future\nstack\n/quit\n' | run_session)
+    [[ $session == *'Cannot read session'*'X 1  42'* ]]
+    [[ $(sha256sum "$managed/future/session") == "$future" ]]
     mkdir "$managed/broken"
     printf 'invalid' > "$managed/broken/session"
     ln -s "$managed/draft" "$managed/link"

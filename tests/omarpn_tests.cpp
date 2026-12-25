@@ -1,4 +1,5 @@
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -2771,7 +2772,7 @@ private slots:
             "vtKtslOc+MUdWnyuTtJ7D7jihgvOjqB8AQfyoeM="));
         Backend b;
         QVERIFY(b.restore(fixture));
-        QCOMPARE(b.saveWithHistory(), fixture);
+        QCOMPARE(legacyPayload(b.saveWithHistory()), fixture);
         const QString list = "{ #15d 1/3_m \"\" { } '2+3' << 2 * >> }";
         QCOMPARE(b.rows(true), QStringList({list, "5"}));
         b.press("redo");
@@ -5210,6 +5211,83 @@ private slots:
         QCOMPARE(legacy.value("session").toByteArray(), original.save());
     }
 
+    void versionedSessionIntegrity() {
+        QFile file(QFINDTESTDATA("fixtures/session-v1.bin"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto session = file.readAll();
+        Backend source;
+        QVERIFY(source.restore(session));
+        QCOMPARE(source.saveWithHistory(), session);
+        const auto state = source.save();
+        QCOMPARE(state.first(8), QByteArray("OMARPN\x01S"));
+        Backend target;
+        QVERIFY(target.restore(state));
+        QCOMPARE(target.save(), state);
+        QVERIFY(!target.canUndo());
+        QVERIFY(target.results().isEmpty());
+        target.press("paste", "17");
+        const auto before = target.saveWithHistory();
+        for (const auto &record : {state, session}) {
+            // Damage every byte in turn, including history, results and digest.
+            for (qsizetype i = 0; i < record.size(); ++i) {
+                auto bad = record;
+                bad[i] ^= 1;
+                QVERIFY(!target.restore(bad));
+            }
+            // Valid hashes must not bypass version, kind or payload validation.
+            for (int index : {6, 7, 8}) {
+                auto body = record.chopped(32);
+                body[index] = index == 6 ? 2 : index == 7 ? (body[7] == 'S' ? 'H' : 'S') : 'X';
+                QVERIFY(!target.restore(body + QCryptographicHash::hash(body, QCryptographicHash::Sha256)));
+            }
+            QCOMPARE(target.saveWithHistory(), before);
+        }
+    }
+
+    void desktopProfileVersions() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings settings(home.filePath("session.conf"), QSettings::IniFormat);
+        QFile legacy(QFINDTESTDATA("fixtures/legacy-session.bin"));
+        QVERIFY(legacy.open(QIODevice::ReadOnly));
+        const auto original = legacy.readAll();
+        settings.setValue("session", original);
+        settings.setValue("swap", true);
+        {
+            Backend b;
+            DesktopSession profile(b, settings);
+            QVERIFY(!profile.temporary());
+            QCOMPARE(b.options()["separator"].toInt(), 1);
+            QCOMPARE(settings.value("session").toByteArray(), original);
+            b.configure("group", true);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("preferencesVersion").toInt(), 1, 5000);
+            QVERIFY(!settings.contains("swap"));
+            QCOMPARE(settings.value("session").toByteArray(), b.saveWithHistory());
+        }
+        {
+            Backend b;
+            DesktopSession profile(b, settings);
+            QVERIFY(!profile.temporary());
+            QCOMPARE(b.options()["separator"].toInt(), 1);
+            QVERIFY(b.options()["group"].toBool());
+            QVERIFY(b.canRedo());
+        }
+        const auto saved = settings.value("session").toByteArray();
+        for (const auto &version : {"2", "bad", "1"}) {
+            const auto bytes = QString(version) == "1" ? saved.chopped(1) : saved;
+            settings.setValue("preferencesVersion", version);
+            settings.setValue("session", bytes);
+            Backend b;
+            DesktopSession profile(b, settings);
+            QVERIFY(profile.temporary());
+            QVERIFY(b.rows().isEmpty());
+            b.press("paste", "99");
+            settings.sync();
+            QCOMPARE(settings.value("session").toByteArray(), bytes);
+            QCOMPARE(settings.value("preferencesVersion").toString(), QString(version));
+        }
+    }
+
     void legacySessionFixture() {
         QFile file(QFINDTESTDATA("fixtures/legacy-session.bin"));
         QVERIFY(file.open(QIODevice::ReadOnly));
@@ -5218,6 +5296,9 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"42"});
         QCOMPARE(b.results().size(), 1);
         QCOMPARE(b.results().first().expression, "6 7 *");
+        QFile migrated(QFINDTESTDATA("fixtures/session-v1.bin"));
+        QVERIFY(migrated.open(QIODevice::ReadOnly));
+        QCOMPARE(b.saveWithHistory(), migrated.readAll());
         QVERIFY(b.canUndo());
         b.press("redo");
         QCOMPARE(b.rows(), QStringList({"42", "9"}));

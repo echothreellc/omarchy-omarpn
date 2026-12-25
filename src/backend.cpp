@@ -240,7 +240,8 @@ static QByteArray wrapRecord(char kind, const QByteArray &payload) {
     record += formatVersion;
     record += kind;
     record += payload;
-    record += QCryptographicHash::hash(record, QCryptographicHash::Sha256);
+    const auto digest = QCryptographicHash::hash(record, QCryptographicHash::Sha256);
+    record += digest;
     return record;
 }
 

@@ -135,6 +135,13 @@ undo/redo, saved results and command history. Type `/quit` and reopen the same
 name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
 when a default name is configured.
 
+OmaRPN reads older sessions and upgrades them when it next saves a change.
+Back up your sessions before upgrading if you plan to return to an older
+release. Older releases may be unable to read the new format. The CLI and
+TUI check the format version and SHA-256 digest before loading a new-format
+session. If either check fails, they leave the file untouched. Use
+`--fresh` to work without it. Command history remains plain text.
+
 `--list-sessions` always prints `(unnamed)` first. It marks a configured
 `default_session` with `(default)`. For example, with two saved names and
 `work` configured as the default, the output is
