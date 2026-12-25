@@ -447,5 +447,6 @@
   "Division": "Division",
   "Duplicate X": "X duplizieren",
   "Empty prompt": "Leere Eingabe",
-  "Drop X": "X entfernen"
+  "Drop X": "X entfernen",
+  "Cell %1": "Zelle %1"
 }

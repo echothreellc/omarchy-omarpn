@@ -21,6 +21,12 @@ struct Inspector {
     QString error;
     QString plain;
     bool expanded = false;
+    QVariantMap array;
+    int row = 0, column = 0;
+    int firstRow = 0, firstColumn = 0;
+    QVariantMap cell() const {
+        return array.value("cells").toList().at(row * array.value("columns").toInt() + column).toMap();
+    }
     int scroll = 0;
 };
 

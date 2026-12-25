@@ -303,10 +303,32 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
                 selection.scroll = 0;
                 return true;
             }
+            if (key == Key::Escape && !selection.array.isEmpty()) {
+                selection.expanded = false;
+                selection.array.clear();
+                selection.scroll = 0;
+                return true;
+            }
             view.inspector.reset();
             return true;
         }
         if (!depth) return true;
+        if (selection.plain.isEmpty() && !selection.array.isEmpty()) {
+            const auto &array = selection.array;
+            if (key == Key::PageUp || key == Key::PageDown) scroll(selection.scroll);
+            else if (key == Key::Text && event.character == L' ') {
+                selection.expanded = false;
+                selection.array.clear();
+            } else {
+                const int dr = (key == Key::Down) - (key == Key::Up);
+                const int dc = (key == Key::Right) - (key == Key::Left);
+                if (!dr && !dc) return true;
+                selection.row = qBound(0, selection.row + dr, array.value("rows").toInt() - 1);
+                selection.column = qBound(0, selection.column + dc, array.value("columns").toInt() - 1);
+                selection.scroll = 0;
+            }
+            return true;
+        }
         if ((!selection.plain.isEmpty() || selection.expanded) &&
             (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown)) {
             scroll(selection.scroll);
@@ -316,6 +338,13 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         selection.error.clear();
         if (key == Key::Text && event.character == L' ') {
             selection.expanded = !selection.expanded;
+            if (selection.expanded) {
+                const auto fields = engine.inspectLevel(selection.level);
+                if (fields.contains("cells")) {
+                    selection.array = fields;
+                    selection.row = selection.column = selection.firstRow = selection.firstColumn = 0;
+                }
+            }
             selection.scroll = 0;
             return true;
         }

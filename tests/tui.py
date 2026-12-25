@@ -649,6 +649,24 @@ else:
     f9 = b"\033[20~"
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
+        t.send(b"[[1 2][3 1/3]]\r42" + f9 + b"\x0c")
+        t.expect(b"Matrix (2")
+        t.send(b" \033OB\033OCrd\r\x0c")
+        t.expect(b"Cell [2,2]")
+        t.expect(b"Fraction")
+        t.expect(b"0.333333333333")
+        t.resize(40, 10)
+        t.send(b"\x0c")
+        t.expect(b"Cell [2,2]")
+        t.send(b"\033\x0c")
+        t.expect(b"Stack Inspector")
+        t.send(b"\033\r\x0c")
+        t.expect(b"Stack [2]")
+        t.expect(b"42")
+        t.send(b"\x04")
+
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
         t.send(f9 + b"\x0c")
         t.expect(b"Stack Inspector")
         t.expect(b"Empty stack")

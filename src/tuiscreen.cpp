@@ -544,6 +544,48 @@ static QString valueType(const QVariantMap &fields, const View &view) {
     return QObject::tr("Value");
 }
 
+// The header and row labels stay fixed while the viewport follows the active cell.
+static void arrayPanel(const QVariantMap &array, const View &view, Inspector &cursor, int top, int bottom) {
+    const int rows = array.value("rows").toInt(), columns = array.value("columns").toInt();
+    const auto data = array.value("cells").toList();
+    const int height = bottom - top - 2;
+    const int available = COLS - 9;
+    QList<int> widths(columns, 5);
+    QStringList values;
+    for (int i = 0; i < data.size(); ++i) {
+        const auto text = data.at(i).toMap().value("display").toString();
+        values << text;
+        auto &width = widths[i % columns];
+        width = qBound(width, cells(printable(text)) + 2, qMin(24, available));
+    }
+    cursor.firstRow = qBound(qMax(0, cursor.row - height + 1), cursor.firstRow,
+                             qMin(cursor.row, qMax(0, rows - height)));
+    int first = cursor.column, used = widths[first];
+    while (first && used + widths[first - 1] <= available) used += widths[--first];
+    cursor.firstColumn = qBound(first, cursor.firstColumn, cursor.column);
+    const int end = qMin(rows, cursor.firstRow + height);
+    const auto title = valueType(array, view) + " · " + QObject::tr("Level %1").arg(cursor.level);
+    frame(top, 0, bottom, COLS, title);
+    const int accent = A_BOLD | COLOR_PAIR(3);
+    for (int r = cursor.firstRow; r < end; ++r)
+        right(top + 2 + r - cursor.firstRow, 2, 4, QString::number(r + 1), r == cursor.row ? accent : A_DIM);
+    int x = 7, c = cursor.firstColumn;
+    for (; c < columns && x + widths[c] <= COLS - 2; ++c) {
+        const int width = widths[c] - 1;
+        right(top + 1, x, width, QString::number(c + 1), c == cursor.column ? accent : A_DIM);
+        for (int r = cursor.firstRow; r < end; ++r) {
+            const int y = top + 2 + r - cursor.firstRow;
+            const bool active = r == cursor.row && c == cursor.column;
+            if (active) mvhline(y, x, ' ' | A_REVERSE, width);
+            right(y, x, width, values.at(r * columns + c), active ? A_REVERSE : A_NORMAL);
+        }
+        x += widths[c];
+    }
+    if (end < rows || c < columns || cursor.firstRow || cursor.firstColumn)
+        right(bottom, 2, COLS - 4, QString(" %1–%2/%3 × %4–%5/%6 ").arg(cursor.firstRow + 1)
+              .arg(end).arg(rows).arg(cursor.firstColumn + 1).arg(c).arg(columns), accent);
+}
+
 static void stackPanel(View &view, int height, const Backend &engine) {
     auto &selection = *view.inspector;
     const int depth = view.stack.size();
@@ -553,7 +595,11 @@ static void stackPanel(View &view, int height, const Backend &engine) {
         const auto fields = engine.inspectLevel(selection.level);
         const auto title = QObject::tr("Stored") + " · " + valueType(fields, view);
         int offset = 0;
-        report({fields.value("literal").toString()}, offset, 2, title, true);
+        if (fields.contains("cells")) {
+            Inspector preview;
+            preview.level = selection.level;
+            arrayPanel(fields, view, preview, bottom + 1, LINES - 2);
+        } else report({fields.value("literal").toString()}, offset, 2, title, true);
     }
     frame(top, 0, bottom, COLS, QObject::tr("Stack Inspector"));
     if (!depth) {
@@ -696,6 +742,18 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         if (!selection.plain.isEmpty()) {
             report({selection.plain}, selection.scroll, pageSize(Page::None), {});
             drawHints({QObject::tr("Esc  Back"), QObject::tr("Clipboard unavailable")});
+            return finish();
+        }
+        if (!selection.array.isEmpty()) {
+            const int detail = qMin(5, LINES - 8);
+            arrayPanel(selection.array, view, selection, 1, LINES - detail - 4);
+            const auto cell = selection.cell();
+            const auto fraction = cell.value("fraction").toString();
+            QStringList lines;
+            if (!fraction.isEmpty()) lines << QObject::tr("Fraction") + "  " + fraction;
+            lines << cell.value("decimal").toString();
+            report(lines, selection.scroll, detail, QObject::tr("Cell %1").arg(cell.value("coordinate").toString()));
+            drawHints({QObject::tr("Esc  Back"), "↑↓←→", "PgUp/PgDn"});
             return finish();
         }
         if (selection.expanded) {
