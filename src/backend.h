@@ -59,6 +59,7 @@ public:
     // Read one instruction, advancing i over any additional tokens it consumes.
     struct Instruction { QString action, payload; };
     Instruction instruction(const QStringList &tokens, int &i) const;
+    QVariantMap complexValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;
     struct ResultRow {
         quint64 number;
@@ -98,7 +99,7 @@ private:
     static constexpr int listLimit = 10000;
     class Value {
         // Session tags have their own numbering, including retired encodings.
-        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, InputFlag };
+        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, Complex, InputFlag };
         Kind kind = Kind::Missing;
         Value(Kind kind, const QString &text) : kind(kind), text(text) {}
 
@@ -114,6 +115,13 @@ private:
         static Value list() { return Value(Kind::List, {}); }
 
         QString text;
+        QString imaginary;
+        static Value complex(const QString &real, const QString &imaginary) {
+            Value pair(Kind::Complex, real);
+            pair.imaginary = imaginary;
+            return pair;
+        }
+        bool isComplex() const { return kind == Kind::Complex; }
         QString fraction;
         QString unit;
         QList<Value> items;
@@ -132,7 +140,7 @@ private:
         bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
         QString operand() const { return exact() ? fraction : text; }
         bool operator==(const Value &v) const {
-            return kind == v.kind && text == v.text && fraction == v.fraction && unit == v.unit && items == v.items;
+            return kind == v.kind && text == v.text && imaginary == v.imaginary && fraction == v.fraction && unit == v.unit && items == v.items;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
             Q_ASSERT(!v.isMissing());
@@ -141,6 +149,7 @@ private:
                 for (const auto &item : v.items) out << item;
                 return out;
             }
+            if (v.isComplex()) return out << v.text << quint8(13) << v.imaginary;
             if (v.isInputFlag()) return out << v.text << quint8(12);
             if (v.isString()) return out << v.text << quint8(10);
             if (v.isAlgebraic()) return out << v.text << quint8(9);
@@ -177,7 +186,10 @@ private:
                 return in;
             }
             // Tags 8 and 9 distinguish SIGN from legacy negation.
-            if (type == 12) v = inputFlag(text);
+            if (type == 13) {
+                v = complex(text, {});
+                in >> v.imaginary;
+            } else if (type == 12) v = inputFlag(text);
             else if (type == 10) v = string(text);
             else if (type == 9 || type == 7) {
                 if (type == 7) {

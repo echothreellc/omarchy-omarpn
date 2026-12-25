@@ -71,6 +71,8 @@ QByteArray paint(const QString &line) {
         if (token.front().isSpace()) result += token.toUtf8();
         else if (commands.contains(token)) result += colored(token, "36");
         else if (token == "α" || token.startsWith('"') || token.startsWith("'") || name.match(token).hasMatch()) result += colored(token, "33");
+        else if (token.startsWith('('))
+            result += colored(token, Decimal::parseComplex(token).error == Decimal::Error::None ? "32" : "31");
         else if (word.match(token).hasMatch() || token.startsWith('!')) result += colored(token, "32");
         else {
             const auto split = token.indexOf('_');

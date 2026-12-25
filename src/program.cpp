@@ -9,7 +9,7 @@ const QStringList Backend::listCommands{
     "get", "put", "size", "pos", "→list", "->list", "list→", "list->"
 };
 const QStringList Backend::operations = QString(
-    "+ - * / ^ % mod root sqrt sq square inv neg sign fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi rand random "
+    "+ - * / ^ % mod root sqrt sq square r->c r→c c->r c→r re im conj inv neg sign fact convert ubase toq toqpi cllcd disp freeze input msgbox key wait →str str→ ->str str-> eval define pi euler tau phi rand random "
     "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "dup enter swap over drop pick roll lastx lastarg result clear undo redo "

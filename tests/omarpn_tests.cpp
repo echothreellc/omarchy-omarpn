@@ -741,6 +741,89 @@ private slots:
         QCOMPARE(b.error(), QString("Numeric underflow"));
     }
 
+    // HP 48G User's Guide 12-13–14, MTH CMPL. ASCII arrows are OmaRPN aliases.
+    void rectangularComplex() {
+        Backend b;
+        b.configure("significant", 2);
+        b.press("paste", "(1.23456,1e-80)");
+        QCOMPARE(b.rows().last(), QString("(1.2,1e-80)"));
+        QCOMPARE(b.press("copy").copyText, QString("(1.23456,1e-80)"));
+        b.press("stoA");
+        b.recordResult("pair");
+        b.press("sto", "pair");
+        b.press("A");
+        b.press("paste", "(1,0)");
+        b.press("*");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(true).last(), QString("(1,0)"));
+        restored.press("drop");
+        restored.press("im");
+        QCOMPARE(restored.rows(true).last(), QString("1e-80"));
+        restored.press("lastx");
+        restored.press("c->r");
+        QCOMPARE(restored.rows(true).mid(2), QStringList({"1.23456", "1e-80"}));
+        restored.press("undo");
+        QCOMPARE(restored.rows(true).last(), QString("(1.23456,1e-80)"));
+        restored.press("redo");
+        restored.press("r→c");
+        restored.press("result", "1");
+        restored.press("same");
+        QCOMPARE(restored.rows().last(), QString("1"));
+        restored.press("call", "pair");
+        restored.press("A");
+        restored.press("same");
+        QCOMPARE(restored.rows().last(), QString("1"));
+    }
+
+    void complexRecovery() {
+        Backend b;
+        auto fails = [&](QString key, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(key, payload);
+            QVERIFY2(!b.error().isEmpty(), qPrintable(key + payload));
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        for (auto literal : {"(,1)", "(1,)", "(1,2,3)", "((1,2),3)", "(1,2_m)", "(#1,2)", "(1,2", "(1e99999,0)"})
+            fails("paste", literal);
+        b.press("paste", "2");
+        fails("re");
+        b.press("paste", "(7,9)");
+        auto corrupt = b.save();
+        const int pos = corrupt.indexOf(QByteArray::fromHex("00370d000000020039"));
+        QVERIFY(pos > 0);
+        corrupt[pos + 8] = 'x';
+        const auto saved = b.save();
+        QVERIFY(!b.restore(corrupt));
+        QCOMPARE(b.save(), saved);
+        for (auto op : {"<", "sign", "sig+", "r->c", "sqrt", "r2b"}) fails(op);
+        b.press("program", "bad << stoA (0,0) / >>");
+        fails("call", "bad");
+        b.press("0");
+        fails("/");
+        b.press("enter");
+        fails("/");
+        b.press("drop");
+        b.press("paste", "(0,0)");
+        fails("/");
+        fails("inv");
+        b.press("drop");
+        b.press("paste", "#1d");
+        fails("+");
+        b.press("drop");
+        b.press("paste", "(1e9000,1e9000)");
+        fails("square");
+        b.press("paste", "(1e-9000,0)");
+        fails("square");
+        for (int i = b.rows().size(); i < 100; ++i) b.press("enter");
+        fails("c→r");
+        b.press("drop");
+        b.press("c→r");
+        QCOMPARE(b.rows().size(), 100);
+    }
+
     // HP 48G User's Guide 29-2 and Advanced User's Reference 3-333–334, 3-395.
     void stringObjects() {
         Backend b;

@@ -63,23 +63,31 @@ mpq_class coefficient(QString text);
 
 // A binary approximation can land on either side of an exact decimal
 // midpoint. Only check the rational operands if the guard digit could be 5.
-mpfr_rnd_t arithmeticRounding(const QString &key, const QString &y, const QString &x, mpfr_srcptr result) {
+template<typename Exact>
+mpfr_rnd_t decimalRounding(mpfr_srcptr result, Exact exactValue) {
     char buffer[digits + 3];
     mpfr_exp_t exponent;
     mpfr_get_str(buffer, &exponent, 10, digits + 1, result, nearest);
     const char *mantissa = buffer + (buffer[0] == '-');
     if (mantissa[digits] != '5') return nearest;
 
-    mpq_class exact = coefficient(y);
-    const auto operand = coefficient(x);
-    if (key == "+") exact += operand;
-    else if (key == "-") exact -= operand;
-    else if (key == "*") exact *= operand;
-    else exact /= operand;
+    const auto exact = exactValue();
     const auto midpoint = coefficient(QString::fromLatin1(mantissa) + "e" + QString::number(exponent - digits - 1));
     const int side = cmp(abs(exact), midpoint);
     const bool odd = (mantissa[digits - 1] - '0') % 2;
     return side > 0 || (side == 0 && odd) ? MPFR_RNDA : MPFR_RNDZ;
+}
+
+mpfr_rnd_t arithmeticRounding(const QString &key, const QString &y, const QString &x, mpfr_srcptr result) {
+    return decimalRounding(result, [&] {
+        mpq_class exact = coefficient(y);
+        const auto operand = coefficient(x);
+        if (key == "+") exact += operand;
+        else if (key == "-") exact -= operand;
+        else if (key == "*") exact *= operand;
+        else exact /= operand;
+        return exact;
+    });
 }
 }
 
@@ -115,6 +123,14 @@ Decimal::Result Decimal::parse(const QString &text, int base, bool integer) {
         "\\A[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]{1,5})?\\z");
     if (text.size() > 100 || !syntax.match(text).hasMatch()) return {{}, Error::InvalidNumber};
     return Number(text).format();
+}
+
+Decimal::ComplexResult Decimal::parseComplex(const QString &text) {
+    const auto comma = text.indexOf(',');
+    if (comma < 2 || !text.startsWith('(') || !text.endsWith(')')) return {{}, {}, Error::InvalidNumber};
+    const auto r = parse(text.sliced(1, comma - 1));
+    const auto i = parse(text.sliced(comma + 1, text.size() - comma - 2));
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
 }
 
 static bool isInteger(const QString &value) {
@@ -460,6 +476,44 @@ mpq_class coefficient(QString text) {
     else q *= scale;
     return q;
 }
+}
+
+Decimal::ComplexResult Decimal::complexArithmetic(const QString &key, const QString &yr, const QString &yi,
+                                                   const QString &xr, const QString &xi) {
+    // Keep decimal products and exact fractions rational through cancellation.
+    // Only the final coordinates pass through MPFR and the storage range checks.
+    const auto c = coefficient(xr), d = coefficient(xi);
+    const mpq_class a = key == "square" ? c : coefficient(yr);
+    const mpq_class b = key == "square" ? d : coefficient(yi);
+    mpq_class real, imag;
+    if (key == "+") {
+        real = a + c;
+        imag = b + d;
+    } else if (key == "-") {
+        real = a - c;
+        imag = b - d;
+    } else if (key == "*" || key == "square") {
+        real = a*c - b*d;
+        imag = a*d + b*c;
+    } else if (key == "/" || key == "inv") {
+        const mpq_class scale = std::max(abs(c), abs(d));
+        if (scale == 0) return {{}, {}, Error::DivisionByZero};
+        const mpq_class u = c / scale, v = d / scale;
+        const mpq_class denominator = c*u + d*v;
+        real = (a*u + b*v) / denominator;
+        imag = (b*u - a*v) / denominator;
+    } else if (key == "neg" || key == "conj") {
+        real = key == "neg" ? -c : c;
+        imag = -d;
+    } else return {{}, {}, Error::InvalidNumber};
+
+    auto store = [](const mpq_class &coordinate) {
+        Number n;
+        mpfr_set_q(n.v, coordinate.get_mpq_t(), nearest);
+        return n.format(decimalRounding(n.v, [&] { return coordinate; }));
+    };
+    const auto r = store(real), i = store(imag);
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
 }
 
 Decimal::Fraction Decimal::parseFraction(const QString &text) {

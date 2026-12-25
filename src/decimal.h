@@ -15,6 +15,14 @@ struct Result {
     Error error = Error::None;
 };
 
+struct ComplexResult {
+    QString real, imaginary;
+    Error error = Error::None;
+};
+ComplexResult parseComplex(const QString &text);
+ComplexResult complexArithmetic(const QString &key, const QString &yr, const QString &yi,
+                                const QString &xr, const QString &xi);
+
 struct Quantity {
     Result number;
     QString unit;

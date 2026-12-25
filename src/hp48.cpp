@@ -1,5 +1,6 @@
 #include "hp48.h"
 #include "backend.h"
+#include "decimal.h"
 #include <QFile>
 #include <QRegularExpression>
 #include <QTextStream>
@@ -57,7 +58,7 @@ QString decode(const QString &source) {
 // Only map commands with a known spelling on the 48. Names are case sensitive.
 bool isCommand(const QString &word) {
     static const auto commands = Backend::controlWords + QString(
-        "dup drop over swap roll pick clear lastarg rand sq inv neg sign mod ln log exp "
+        "dup drop over swap roll pick clear lastarg rand sq inv neg sign re im conj r→c c→r mod ln log exp "
         "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh and or xor not "
         "sto rcl eval same get put size pos →list list→ →str str→ disp cllcd freeze "
         "input msgbox key wait").split(' ');
@@ -67,7 +68,7 @@ bool isCommand(const QString &word) {
 const QMap<QString, QString> aliases{
     {"<<", "«"}, {">>", "»"}, {"->", "→"}, {"->str", "→str"}, {"str->", "str→"},
     {"->list", "→list"}, {"list->", "list→"}, {"!=", "≠"}, {"<=", "≤"}, {">=", "≥"},
-    {"square", "sq"}, {"enter", "dup"}, {"random", "rand"}
+    {"r->c", "r→c"}, {"c->r", "c→r"}, {"square", "sq"}, {"enter", "dup"}, {"random", "rand"}
 };
 const QMap<QString, QString> symbols{{"sqrt", "√"}, {"pi", "π"}, {"purg", "PURGE"}};
 
@@ -84,6 +85,8 @@ QString translate(QString word, bool importing, bool inList = false) {
         if (!word.endsWith('"') || word.contains('\\') || word.contains(QChar::ReplacementCharacter)) return {};
         return word;
     }
+    if (word.startsWith('(') && Decimal::parseComplex(word).error == Decimal::Error::None)
+        return importing ? word.toLower() : word.toUpper();
     if (number.match(word).hasMatch()) return importing ? word.toLower() : word.toUpper();
     if (!importing) word = aliases.value(word, word);
     if (punctuation.contains(word)) return word;

@@ -82,6 +82,11 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
         if (value.isList()) {
             const auto items = numbers(value.items, {}, full);
             rows << (items.isEmpty() ? "{ }" : "{ " + items.join(' ') + " }");
+        } else if (value.isComplex()) {
+            auto component = [&](const QString &part) {
+                return full ? part : Decimal::display(part, mode, precision, false, false);
+            };
+            rows << "(" + component(value.text) + "," + component(value.imaginary) + ")";
         } else if (!value.isScalar()) rows << value.text;
         else if (full && value.isReal()) rows << value.operand();
         else if (!value.fraction.isEmpty()) rows << value.fraction;
@@ -99,6 +104,33 @@ QStringList Backend::rows(bool full) const {
 
 QStringList Backend::memory(bool full) const {
     return numbers(state.registers, {}, full);
+}
+
+// Sparse companions to the existing JSON display fields, indexed like rows.
+QVariantMap Backend::complexValues(bool includeRegisters) const {
+    QVariantMap result;
+    auto collect = [](auto &self, const Value &value, QVariantMap &map, const QString &name) -> void {
+        if (value.isComplex()) {
+            map.insert(name, QVariantMap{{"type", "complex"}, {"real", value.text}, {"imaginary", value.imaginary}});
+        } else if (value.isList()) {
+            QVariantMap items;
+            for (int i = 0; i < value.items.size(); ++i)
+                self(self, value.items.at(i), items, QString::number(i));
+            if (!items.isEmpty()) map.insert(name, QVariantMap{{"type", "list"}, {"items", items}});
+        }
+    };
+    QVariantMap rows, variables, registers;
+    for (int i = 0; i < state.stack.size(); ++i)
+        collect(collect, state.stack.at(i), rows, QString::number(i));
+    for (auto it = state.variables.cbegin(); it != state.variables.cend(); ++it)
+        collect(collect, it.value(), variables, it.key());
+    if (includeRegisters)
+        for (int i = 0; i < state.registers.size(); ++i)
+            collect(collect, state.registers.at(i), registers, QString("ABCDEF").at(i));
+    if (!rows.isEmpty()) result.insert("rows", rows);
+    if (!variables.isEmpty()) result.insert("variables", variables);
+    if (!registers.isEmpty()) result.insert("registers", registers);
+    return result;
 }
 
 QVariantMap Backend::variables(bool full) const {
@@ -156,6 +188,11 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
         for (auto &item : value.items)
             if (!validateValue(item, header, base)) return false;
         return true;
+    }
+    if (value.isComplex()) {
+        value.text = Decimal::parse(value.text).value;
+        value.imaginary = Decimal::parse(value.imaginary).value;
+        return !value.text.isEmpty() && !value.imaginary.isEmpty();
     }
     if (value.isInputFlag()) return inputFlags.contains(value.text);
     if (value.isString()) return validString(value.text);
@@ -272,7 +309,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     for (auto &value : s.observations)
         if (!value.isUnitlessReal() || !validate(value)) return false;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
-        if (!validName(it.key()) || !validate(it.value())) return false;
+        if (!validName(it.key()) || variableName(it.key()).isEmpty() || !validate(it.value())) return false;
     return true;
 }
 
@@ -655,6 +692,12 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
         value = Value::algebraic(text);
         return {};
     }
+    if (text.startsWith('(')) {
+        const auto pair = Decimal::parseComplex(text);
+        if (pair.error != Decimal::Error::None) return mathMessage(pair.error);
+        value = Value::complex(pair.real, pair.imaginary);
+        return {};
+    }
     if (text.startsWith("DEC ")) text.remove(0, 4);
     QString unit;
     const auto separator = text.indexOf('_');
@@ -1033,7 +1076,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     const int bitArity = Decimal::bitArity(key);
     const bool comparison = comparisons.contains(key);
-    const bool binary = comparison || bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
+    const bool combine = key == "r->c" || key == "r→c";
+    const bool binary = combine || comparison || bitArity == 2 || key == "convert" || key == "swap" || key == "root" || key == "mod" || key == "logx"
         || (key.size() == 1 && QString("+-*/^%").contains(key));
     const bool indexed = key == "roll" || key == "pick";
     if ((binary || indexed || key == "over") && s.size() < 2)
@@ -1111,6 +1155,38 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         const auto literal = '"' + text + '"';
         if (!validString(literal)) return tr("Invalid string");
         s.append(Value::string(literal));
+        return {};
+    }
+    const bool split = key == "c->r" || key == "c→r";
+    if (key != "swap" && key != "same" &&
+        (combine || split || key == "re" || key == "im" || key == "conj" ||
+         s.last().isComplex() || (binary && s.at(s.size() - 2).isComplex()))) {
+        const auto x = s.takeLast();
+        const auto y = binary ? s.takeLast() : Value::real(key == "inv" ? "1" : "0");
+        state.lastX = x;
+        state.lastY = binary ? y : Value{};
+        if (combine) {
+            if (!x.isUnitlessReal() || !y.isUnitlessReal()) return tr("Invalid number");
+            s.append(Value::complex(y.text, x.text));
+        } else if (split || key == "re" || key == "im") {
+            if (!x.isComplex()) return tr("Invalid number");
+            if (split && s.size() >= 99) return full;
+            if (key != "im") s.append(Value::real(x.text));
+            if (key != "re") s.append(Value::real(x.imaginary));
+        } else {
+            if ((!x.isComplex() && !x.isUnitlessReal()) || (!y.isComplex() && !y.isUnitlessReal()) ||
+                (key == "conj" && !x.isComplex())) return tr("Invalid number");
+            const QString xi = x.isComplex() ? x.imaginary : "0";
+            const QString yi = y.isComplex() ? y.imaginary : "0";
+            if (key == "==" || key == "!=" || key == "≠") {
+                const bool equal = xi == yi && Decimal::compare("==", y.magnitude(), x.magnitude());
+                s.append(Value::real(equal == (key == "==") ? "1" : "0"));
+            } else {
+                const auto z = Decimal::complexArithmetic(key, y.magnitude(), yi, x.magnitude(), xi);
+                if (z.error != Decimal::Error::None) return mathMessage(z.error);
+                s.append(Value::complex(z.real, z.imaginary));
+            }
+        }
         return {};
     }
     if (key != "swap") {

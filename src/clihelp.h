@@ -77,6 +77,13 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"%", {"y x % → y (y × x / 100)", "80 25 % → 80 20", QObject::tr("Calculate x percent of y and keep y.")}},
         {"mod", {"y x mod → y mod x", "17 5 mod → 2", QObject::tr("Find the remainder of y divided by x.")}},
         {"root", {"y x root → y^(1/x)", "27 3 root → 3", QObject::tr("Take the xth root of y.")}},
+        {"r→c", {"y x r→c → (y,x)", "3 4 r→c → (3,4)",
+                 QObject::tr("Combine two unitless reals. r->c is an OmaRPN alias. Use (0,1) for i.")}},
+        {"c→r", {"(a,b) c→r → a b", "(3,4) c→r → 3 4",
+                 QObject::tr("Split a complex number with its imaginary part on top. c->r is an OmaRPN alias.")}},
+        {"re", {"(a,b) re → a", "(3,4) re → 3"}},
+        {"im", {"(a,b) im → b", "(3,4) im → 4"}},
+        {"conj", {"(a,b) conj → (a,-b)", "(3,4) conj → (3,-4)"}},
         {"sqrt", {"x sqrt → √x", "49 sqrt → 7", QObject::tr("Take the square root of x (x ≥ 0).")}},
         {"sq", {"x sq → x²", "7 sq → 49"}},
         {"square", {"x square → x²", "7 square → 49"}},
@@ -184,6 +191,8 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
+    if (topic == "r->c") return topics.value("r→c");
+    if (topic == "c->r") return topics.value("c→r");
     if (topic == "->list") return topics.value("→list");
     if (topic == "list->") return topics.value("list→");
     if (topic == "->str") return topics.value("→str");

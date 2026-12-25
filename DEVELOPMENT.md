@@ -41,7 +41,7 @@ bin/numeric-test --seed 4829107 --case 15186
 Every run starts with fixed boundary checks. Subsequent cases cycle through
 arithmetic, extreme exponents, cancellation, chained operations, exact
 fractions, statistics, roots, powers, logs, exponentials, trigonometry,
-hyperbolic functions, factorials and domain errors. Each case gets its own
+hyperbolic functions, factorials, domain errors and rectangular complex arithmetic. Each case gets its own
 random generator derived from the seed and one-based case number. The
 driver starts a clean calculator for each expression.
 

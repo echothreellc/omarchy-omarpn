@@ -24,7 +24,7 @@ STORAGE = Context(prec=64, rounding=ROUND_HALF_EVEN)
 BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
-          "factorial", "domain")
+          "factorial", "domain", "complex")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -44,6 +44,8 @@ BOUNDARIES = {
 
 
 def stored(value):
+    if isinstance(value, tuple):
+        return tuple(stored(part) for part in value)
     if isinstance(value, str):
         return "!" + value
     if isinstance(value, Fraction):
@@ -69,6 +71,19 @@ def calculate(group, rng):
     def decimal(scale=20):
         return D(sign() * integer(1, 10**18 - 1)).scaleb(integer(-scale, scale) - 17)
 
+    if group == "complex":
+        a, b, c, d = (decimal() for _ in range(4))
+        op = pick(tuple(BINARY))
+        if op == "+":
+            pair = a + c, b + d
+        elif op == "-":
+            pair = a - c, b - d
+        elif op == "*":
+            pair = a*c - b*d, a*d + b*c
+        else:
+            norm = c*c + d*d
+            pair = (a*c + b*d) / norm, (b*c - a*d) / norm
+        return f"({a},{b}) ({c},{d}) {op}", pair
     if group in ("arithmetic", "extreme"):
         scale = 9970 if group == "extreme" else 20
         y, x = decimal(scale), decimal(scale)
@@ -162,6 +177,11 @@ def reference(seed, index, digits=250):
 
 
 def compare(expected, actual):
+    if isinstance(expected, tuple):
+        parts = actual[1:-1].split(",")
+        if not actual.startswith("(") or not actual.endswith(")") or len(parts) != 2:
+            return "missing complex pair"
+        return compare(expected[0], parts[0]) or compare(expected[1], parts[1])
     if isinstance(expected, str):
         return None if expected == actual else "error or fraction mismatch"
     try:

@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phase 1 complete. Complex values are planned.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1 and 2 complete. Magnitude, direction and polar display are next.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -66,7 +66,7 @@ before running them again.
 Phase 3 extends `sign` to return z / |z| for nonzero complex inputs.
 Define `(0,0) sign` as `(0,0)` without dividing by zero.
 
-### 2. Rectangular values and arithmetic
+### 2. Rectangular values and arithmetic (complete)
 
 Store a tagged pair of real decimals. Keep the tag when the imaginary part
 is zero. This lets the caller explicitly choose the complex domain.
@@ -82,7 +82,8 @@ quantities and nested pairs as components.
   negation, `+`, `-`, `*`, `/`, `square` and `inv`. Check stack capacity
   before splitting a value. Preserve both operands on division by zero.
 - Keep calculations in the math engine. Use MPFR at 512 bits or higher
-  for each component. Round each final component once to 64 significant
+  for each component. Keep rational intermediates exact with GMP through
+  cancellation. Round each final component once to 64 significant
   digits. Apply the existing exponent bounds to each stored result.
   Use scaled division and magnitude calculations to avoid range errors
   from intermediate squares.

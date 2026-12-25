@@ -7,6 +7,50 @@ XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+# HP 48G User's Guide 12-13–14. Portable decimal-point pairs and ASCII aliases.
+[[ $("$cli" '3 4 r->c') == '(3,4)' ]]
+[[ $("$cli" '(3,4) c→r -') == -1 ]]
+[[ $("$cli" '(3,4) c->r r→c') == '(3,4)' ]]
+[[ $("$cli" '(3,4) re') == 3 ]]
+[[ $("$cli" '(3,4) im') == 4 ]]
+[[ $("$cli" '(3,4) conj') == '(3,-4)' ]]
+[[ $("$cli" '(3,4) neg') == '(-3,-4)' ]]
+[[ $("$cli" '(3,4) (1,-2) -') == '(2,6)' ]]
+[[ $("$cli" '(3,4) (1,-2) /') == '(-1,2)' ]]
+[[ $("$cli" '(3,4) inv') == '(0.12,-0.16)' ]]
+# Both components land exactly halfway between stored decimals. Round to even.
+[[ $("$cli" '(1e63,1e63) (0.5,1.5) + 1e63 - (0,1e63) -') == '(0,2)' ]]
+[[ $("$cli" '(3,4) sq') == '(-7,24)' ]]
+[[ $("$cli" '(3,4) enter conj *') == '(25,0)' ]]
+[[ $("$cli" '2 (0,1) /') == '(0,-2)' ]]
+[[ $("$cli" '(1e9000,1e9000) enter /') == '(1,0)' ]]
+[[ $("$cli" '(+.5,-2E+1) 1/2 +') == '(1,-20)' ]]
+[[ $("$cli" '(3,6) 1/3 *') == '(1,2)' ]]
+[[ $("$cli" '(2,0) 2 ==') == 1 ]]
+[[ $("$cli" '(2,0) 2 same') == 0 ]]
+[[ $("$cli" '(2,1) 2 !=') == 1 ]]
+[[ $("$cli" '<< 1 4 for i (0,1) * next >> spin sto (3,4) spin') == '(3,4)' ]]
+[[ $("$cli" "'diff(a,b)=a-b' define (3,4) (1,-2) diff") == '(2,6)' ]]
+[[ $("$cli" "(3,4) z sto 'im(conj(z))' eval") == -4 ]]
+"$cli" --json '(1.234567890123,4) stoA z sto z { (3,4) } regs' | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+t = d["typed"]
+assert t["rows"]["0"] == t["variables"]["z"] == t["registers"]["A"] == dict(type="complex", real="1.234567890123", imaginary="4")
+assert t["rows"]["1"]["items"]["0"]["imaginary"] == "4"
+assert d["rows"][0] == "(1.23456789,4)"
+'
+for op in 'r->c' 'c->r' r→c c→r re im conj; do
+    "$cli" help "$op" >/dev/null
+    if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
+done
+for name in re im conj; do
+    for expr in "1 $name sto" "<< 1 >> '$name' sto" "'$name(x)=x' define" "'f($name)=1' define" \
+                "<< 1 2 for $name 1 next >>" "<< -> $name << 1 >> >>"; do
+        if "$cli" "$expr" 2>/dev/null; then exit 1; fi
+    done
+done
+[[ $("$cli" '1 Re sto 2 IM sto Re IM +') == 3 ]]
 # HP 48G Advanced User's Reference 3-333–334, 3-395. ASCII arrows are OmaRPN aliases.
 [[ $("$cli" '"Score: " 12 +') == '"Score: 12"' ]]
 [[ $("$cli" '12 " points" +') == '"12 points"' ]]
@@ -82,6 +126,10 @@ done
 # HP 48 Handbook pp. 46–47. Round-trip T(3) without executing the source.
 transfer="$XDG_STATE_HOME/program.asc"
 native="$XDG_STATE_HOME/portable.rpn"
+echo '<< (3,4) conj c->r r->c dup re swap im - >>' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $("$cli" --import-hp48 "$transfer") == '« (3,4) conj c→r r→c dup re swap im - »' ]]
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == 7 ]]
 printf '%s\n' '<< -> n << n square >> >> power sto 7 power' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == '%%HP: T(3)A(D)F(.);'*'\171'*'\141 n'*'n SQ'*"'power' STO"* ]]

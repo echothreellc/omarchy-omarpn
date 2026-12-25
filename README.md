@@ -271,6 +271,51 @@ with exit status 1. In the prompt, the operands remain available for correction.
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
 protocol. See [the command-line examples](DEVELOPMENT.md) for details.
 
+### Complex numbers
+
+Enter `(real,imaginary)` as one RPN token with no spaces. Use decimal points
+inside the pair, even with a decimal-comma display. Signs and exponents work
+in either coordinate, as in `(-.5,2e-3)`. Each pair takes one stack level.
+Use `(0,1)` for the imaginary unit. The name `i` remains available for variables
+and loops. Quote the whole calculation in a shell.
+
+```sh
+omarpn-cli '(3,4) (1,-2) /'      # (-1,2)
+omarpn-cli '(3,4) dup conj *'     # (25,0)
+omarpn-cli '2 (0,1) /'           # (0,-2)
+```
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| Combine y and x | `3 4 r->c` | `(3,4)` |
+| Split into y and x | `(3,4) c->r` | `3 4` with 4 on top |
+| Real part | `(3,4) re` | `3` |
+| Imaginary part | `(3,4) im` | `4` |
+| Conjugate | `(3,4) conj` | `(3,-4)` |
+| Negate | `(3,4) neg` | `(-3,-4)` |
+| Square | `(3,4) sq` | `(-7,24)` |
+| Reciprocal | `(3,4) inv` | `(0.12,-0.16)` |
+
+The Unicode commands `r→c` and `c→r` work too. Combine two unitless reals,
+including fractions. Split, component access and conjugation require a pair.
+Use `re(z)`, `im(z)` and `conj(z)` in quoted expressions with a complex variable
+or parameter. The lowercase names `re`, `im` and `conj` are reserved.
+
+For `+`, `-`, `*` and `/`, a unitless real paired with a complex number has
+imaginary part zero. Results stay complex even when that part is zero.
+Numeric equality compares both coordinates, so `(2,0) 2 ==` returns 1 and
+`(2,0) 2 same` returns 0. Ordered comparisons, real-only functions and
+statistics reject complex inputs. A failed operation preserves the stack.
+
+Each component keeps up to 64 significant decimal digits. Use `:full` or
+`--full` for the stored pair. JSON keeps the formatted fields and adds
+`typed` when complex values are present. Its `rows` map uses zero-based
+indices into the displayed rows. For example, `omarpn-cli --json '(3,4)'`
+includes `{"type":"complex","real":"3","imaginary":"4"}` at `typed.rows["0"]`.
+Named values and reported registers use `typed.variables` and `typed.registers`.
+Lists containing pairs include a zero-based `items` map. Only entries that
+contain complex numbers appear in these maps.
+
 ### Script files
 
 Save the following as `triangle.rpn`:
@@ -873,6 +918,7 @@ HP column shows the characters after decoding the ASCII transfer escapes.
 | --- | --- | --- |
 | `«` and `»` | `<<` and `>>` | `«` and `»` |
 | `→` | `->` | `→` |
+| `r→c` and `c→r` | `r->c` and `c->r` | `R→C` and `C→R` |
 | `→str` and `str→` | `->str` and `str->` | `→STR` and `STR→` |
 | `→list` and `list→` | `->list` and `list->` | `→LIST` and `LIST→` |
 | `≠`, `≤`, `≥` | `!=`, `<=`, `>=` | `≠`, `≤`, `≥` |
