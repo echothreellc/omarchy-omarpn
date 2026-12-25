@@ -292,7 +292,10 @@ private:
         QString input;
         QList<Value> registers = QList<Value>(6, Value::real("0"));
         QMap<QString, Value> variables;
-        QList<Value> observations;
+        Value observations = Value::array(true);
+        int observationCount() const {
+            return observations.items.isEmpty() ? 0 : observations.rowCount();
+        }
         int wordSize = 64;
         Angle angle = Angle::Degrees;
         int base = 10;

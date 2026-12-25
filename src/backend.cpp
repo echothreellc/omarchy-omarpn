@@ -10,7 +10,7 @@
 #include <QRandomGenerator>
 
 const QStringList Backend::statisticsKeys{
-    "sig+", "sig-", "nsig", "clsig", "mean", "tot",
+    "sig+", "sig-", "nsig", "clsig", "stosig", "rclsig", "mean", "tot",
     "minsig", "maxsig", "sdev", "psdev", "var", "pvar"
 };
 
@@ -242,13 +242,17 @@ QByteArray Backend::encodeState(const State &state) {
     const quint32 header = state.lastArgs.size() > 2 ? manyArgsHeader
         : state.lastArgs.size() == 2 ? argumentsHeader
         : !state.lastArgs.isEmpty() ? 0x52504e37
-        : !state.observations.isEmpty() ? 0x52504e36
+        : !state.observations.items.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
     if (state.polar) out << polarHeader;
     out << header << state.stack << state.input << state.registers << state.angle
         << quint8(state.wordSize) << quint8(state.base);
     if (header >= 0x52504e35) out << state.variables;
-    if (header >= 0x52504e36) out << state.observations;
+    // Keep the original scalar list encoding for one-column sessions.
+    if (header >= 0x52504e36) {
+        if (state.observations.columns > 1) out << QList<Value>{state.observations};
+        else out << state.observations.items;
+    }
     if (header == manyArgsHeader) out << state.lastArgs;
     else if (header >= 0x52504e37) {
         out << state.lastArgs.last();
@@ -329,7 +333,7 @@ QList<Backend::ResultRow> Backend::results(bool full) const {
 
 // Snapshots share arrays in memory but encode every occurrence on disk.
 bool Backend::State::fitsArrays() const {
-    int remaining = snapshotCellLimit;
+    int remaining = snapshotCellLimit - observations.arrayCells();
     for (const auto &value : lastArgs) remaining -= value.arrayCells();
     for (const auto &value : stack) remaining -= value.arrayCells();
     for (const auto &value : registers) remaining -= value.arrayCells();
@@ -369,7 +373,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
             if (base != 2 && base != 8 && base != 10 && base != 16) return false;
             s.base = base;
             if (header >= 0x52504e35) in >> s.variables;
-            if (header >= 0x52504e36) in >> s.observations;
+            if (header >= 0x52504e36) in >> s.observations.items;
             if (header == manyArgsHeader) {
                 quint32 count = 0;
                 in >> count;
@@ -416,8 +420,15 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
             if (!validate(value)) return false;
     for (auto &arg : s.lastArgs)
         if (!validate(arg)) return false;
-    for (auto &value : s.observations)
-        if (!value.isUnitlessReal() || !validate(value)) return false;
+    auto &dataSet = s.observations;
+    if (dataSet.items.size() == 1 && dataSet.items.first().isMatrix()) {
+        dataSet = dataSet.items.takeFirst();
+        if (dataSet.columns < 2 || !validate(dataSet)) return false;
+    } else if (!dataSet.items.isEmpty()) {
+        dataSet.columns = 1;
+        for (auto &value : dataSet.items)
+            if (!value.isUnitlessReal() || !validate(value)) return false;
+    }
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
         if (!validName(it.key()) || variableName(it.key()).isEmpty() || !validate(it.value())) return false;
     return s.fitsArrays();
@@ -533,7 +544,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         } else if (state.input != before.input || state.stack != before.stack ||
                    state.lastArgs != before.lastArgs ||
                    state.variables != before.variables || state.registers != before.registers ||
-                   state.observations != before.observations || state.angle != before.angle || state.polar != before.polar ||
+                   !(state.observations == before.observations) || state.angle != before.angle || state.polar != before.polar ||
                    state.base != before.base || state.wordSize != before.wordSize) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";
@@ -1704,23 +1715,55 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (statisticsKeys.contains(key)) {
         auto &data = state.observations;
-        if (key == "sig+") {
+        if (key == "sig+" || key == "stosig") {
             if (s.isEmpty()) return tr("Need X value");
-            if (!s.last().isUnitlessReal()) return tr("Invalid number");
-            data.append(s.takeLast());
+            const auto &x = s.constLast();
+            if (key == "stosig" && !x.isMatrix()) return tr("Invalid array");
+            if (!x.isArray() && !x.isUnitlessReal()) return tr("Invalid number");
+            const int width = x.isArray() ? x.columns : 1;
+            if (key == "stosig") data = Value::array(true);
+            if (data.columns && data.columns != width) return tr("Invalid array dimensions");
+            if (data.items.size() + (x.isArray() ? x.items.size() : 1) > arrayLimit)
+                return tr("Array storage limit exceeded");
+            data.columns = width;
+            if (!x.isArray()) data.items.append(x);
+            else if (width == 1) {
+                // Keep exact integers in scalar form in legacy one-column records.
+                for (int i = 0; i < x.items.size(); ++i) x.appendElement(data.items, i);
+            } else data.items.append(x.items);
+            s.removeLast();
         } else if (key == "clsig") {
-            data.clear();
+            data = Value::array(true);
         } else {
             if (s.size() >= 100) return full;
-            if (key == "nsig") s.append(Value::real(QString::number(data.size())));
-            else if (data.isEmpty()) return tr("No observations");
-            else if (key == "sig-") s.append(data.takeLast());
-            else {
-                if ((key == "sdev" || key == "var") && data.size() < 2)
+            if (key == "nsig") s.append(Value::real(QString::number(state.observationCount())));
+            else if (data.items.isEmpty()) return tr("No observations");
+            else if (key == "rclsig") {
+                if (data.items.size() > arrayLimit) return tr("Array storage limit exceeded");
+                auto copy = data;
+                // Scalar sessions can contain symbolic π or approximate labels.
+                if (copy.columns == 1)
+                    for (auto &cell : copy.items)
+                        if (!cell.prepareCell()) cell.fraction.clear();
+                s.append(copy);
+            } else if (key == "sig-") {
+                const int start = data.items.size() - data.columns;
+                if (data.columns == 1) s.append(data.items.at(start));
+                else {
+                    auto row = Value::array(false);
+                    row.columns = data.columns;
+                    row.items = data.items.mid(start);
+                    s.append(row);
+                }
+                data.items.resize(start);
+                if (!start) data.columns = 0;
+            } else {
+                if (data.columns != 1) return tr("Invalid array dimensions");
+                if ((key == "sdev" || key == "var") && data.items.size() < 2)
                     return tr("Need at least two observations");
                 QStringList values;
-                values.reserve(data.size());
-                for (const auto &v : std::as_const(data))
+                values.reserve(data.items.size());
+                for (const auto &v : std::as_const(data.items))
                     values.append(v.magnitude());
                 const auto result = Decimal::statistic(key, values);
                 if (result.error != Decimal::Error::None) return mathMessage(result.error);

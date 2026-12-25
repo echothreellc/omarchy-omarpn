@@ -595,6 +595,69 @@ private slots:
         check("nsig", "2");
     }
 
+    // HP 48G User's Guide G-36 (RCLΣ), G-46 (STOΣ), H-39 (Σ+, Σ−).
+    void statisticsMatrix() {
+        Backend b;
+        auto fails = [&](QString key) {
+            const auto saved = b.saveWithHistory();
+            b.press(key);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), saved);
+        };
+        fails("rclsig");
+        b.press("paste", "[1/3 7]");
+        fails("stosig");
+        b.press("sig+");
+        b.press("paste", "[[2 8][3 9]]");
+        b.press("sig+");
+        QCOMPARE(b.display()["observations"].toInt(), 3);
+        fails("mean");
+        b.press("paste", "5");
+        fails("sig+");
+        b.press("drop");
+        b.press("sig-");
+        QCOMPARE(b.press("copy").copyText, "[3 9]");
+        Backend copy;
+        QVERIFY(copy.restore(b.saveWithHistory()));
+        copy.press("undo");
+        copy.press("rclsig");
+        QCOMPARE(copy.press("copy").copyText, "[[1/3 7][2 8][3 9]]");
+        b.press("sig-");
+        b.press("sig-");
+        QCOMPARE(b.press("copy").copyText, "[1/3 7]");
+        b.press("paste", "[[4/2][3]]");
+        b.press("stosig");
+        QVERIFY(copy.restore(b.save()));
+        copy.press("rclsig");
+        QCOMPARE(copy.press("copy").copyText, "[[2/1][3]]");
+        b.press("paste", "π/2");
+        b.press("sig+");
+        b.press("rclsig");
+        QVERIFY(copy.restore(b.save()));
+        b.press("clear");
+        b.press("paste", "32");
+        b.press("idn");
+        b.press("stosig");
+        b.press("paste", "32");
+        b.press("idn");
+        fails("sig+");
+
+        // Older scalar sessions could exceed the array literal limit.
+        QByteArray legacy;
+        QDataStream out(&legacy, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << quint32(0x52504e36) << quint32(0) << QString() << quint32(6);
+        for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+        out << true << quint8(64) << quint8(10) << quint32(0) << quint32(1025);
+        for (int i = 0; i < 1025; ++i) out << QString("7") << quint8(1);
+        QVERIFY(b.restore(legacy));
+        fails("rclsig");
+        b.press("sig-");
+        b.press("rclsig");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.display()["observations"].toInt(), 1024);
+    }
+
     void statisticsErrors() {
         Backend b;
         auto fails = [&](QString command, QString message) {

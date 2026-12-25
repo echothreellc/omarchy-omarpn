@@ -294,7 +294,7 @@ between them. Each row must contain the same positive number of elements.
 Arrays accept up to 1,024 real numbers in decimal or scientific notation
 and exact fractions such as `1/3`. Cells count toward the 10,000-item limit
 in a containing list. Each snapshot can hold 10,000 array cells across the
-stack, registers, variables and last operands, counting copies. In programs,
+stack, registers, variables, statistics and last operands, counting copies. In programs,
 each cell parsed from a literal costs one additional instruction. Reduced
 integer fractions keep `/1` so they retain their exact type on copy.
 Commands, units, binary words and complex pairs are invalid inside an
@@ -1944,14 +1944,18 @@ For example, `1_° 0_arcmin convert` returns `60_arcmin`, and
 ## Statistics
 
 Press **F5** or choose **☰ → Statistics** to open the statistics menu.
-Each command uses a single dataset independent of the stack and A–F registers.
+The active dataset (ΣDAT) is a real matrix with one observation per row
+and one variable per column. It is independent of the stack, named variables
+and A–F registers.
 The menu shows the current observation count beside **NΣ**.
 
 | CLI | GUI | Effect |
 | --- | --- | --- |
-| `sig+` | Σ+ | Move x from the stack into the dataset |
+| `sig+` | Σ+ | Append a scalar, one vector row or all rows of a matrix |
 | `sig-` | Σ− | Remove the newest observation and push it onto the stack |
-| `nsig` | NΣ | Push the observation count |
+| `nsig` | NΣ | Push the row count |
+| `stosig` | — | Consume a matrix and replace the entire dataset |
+| `rclsig` | — | Push an independent matrix copy, even for a single column |
 | `clsig` | CLΣ | Clear the dataset and leave the stack intact |
 | `mean` | MEAN | Arithmetic mean |
 | `tot` | TOT | Sum of the observations |
@@ -1962,6 +1966,25 @@ The menu shows the current observation count beside **NΣ**.
 | `var` | VAR | Sample variance |
 | `pvar` | PVAR | Population variance |
 
+For example, store two observations, append a third and recall the matrix.
+
+```text
+omarpn-cli '[[1 65][2 70]] stosig [3 75] sig+ rclsig'
+[[1 65][2 70][3 75]]
+```
+
+The first observation sets the width. For multiple columns, use an explicit
+vector such as `[3 75]`. Unlike the HP 48G, OmaRPN never takes several
+stack levels for `sig+`. A width mismatch leaves the stack and data intact.
+`sig-` returns the newest row as a vector or a scalar for one column.
+Removing the last row or running `clsig` resets the width.
+
+The matrix holds up to 1,024 cells. Older one-column datasets above that
+limit can still be reduced with `sig-` before recall. When copying scalar
+observations into a matrix, `rclsig` uses the stored decimal value for
+symbolic π fractions and approximate labels. Ordinary fractions stay exact.
+
+Descriptive statistics (`mean` through `pvar`) currently require one column.
 Try `omarpn-cli '10 sig+ 20 sig+ 30 sig+ mean'` to get **20**. At the
 interactive prompt, enter the same expression, then type `sdev` to push
 **10** above the mean. Calculating a statistic leaves the observations

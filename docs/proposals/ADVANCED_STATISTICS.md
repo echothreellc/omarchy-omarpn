@@ -1,6 +1,6 @@
 # Advanced statistics
 
-**Design proposal · Multivariable features are not implemented.**
+**Phase 1 is implemented. Column-wise calculations and later phases are proposed.**
 OmaRPN already supports [12 single-variable commands](../../README.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the

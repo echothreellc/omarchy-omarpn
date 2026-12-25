@@ -59,8 +59,9 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 Follow the [advanced statistics proposal](docs/proposals/ADVANCED_STATISTICS.md).
 Array storage and row and column access are ready for multivariable statistics.
 
-- [ ] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables. Compute statistics by column.
-- [ ] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
+- [x] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables, including `stosig` replacement.
+- [ ] Compute statistics by column.
+- [x] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
 - [ ] Add `median` as an extension. Cover odd and even sample sizes.
 - [ ] Add column selection, correlation and covariance.
 - [ ] Add linear regression and prediction.
