@@ -1,4 +1,5 @@
 #include "clisessions.h"
+#include "terminalfiles.h"
 #include <QDateTime>
 #include <QCoreApplication>
 #include <QDir>
@@ -99,17 +100,7 @@ struct SessionDir {
     }
 
     bool read(const char *file, QByteArray &bytes) const {
-        const int handle = ::openat(fd, file, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-        if (handle < 0) return false;
-        QFile input;
-        if (!input.open(handle, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)) {
-            ::close(handle);
-            return false;
-        }
-        struct stat info{};
-        if (::fstat(handle, &info) || !S_ISREG(info.st_mode)) return false;
-        bytes = input.readAll();
-        return input.error() == QFileDevice::NoError;
+        return Terminal::readRegular(fd, file, bytes);
     }
 };
 

@@ -1,4 +1,5 @@
 #include "terminal.h"
+#include "terminalfiles.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
@@ -74,10 +75,7 @@ static bool contents(QByteArray &data, bool &exists) {
     exists = info.exists();
     if (info.isSymLink() || QFileInfo(configDirectory()).isSymLink()) return false;
     if (!exists) return true;
-    QFile file(info.filePath());
-    if (!info.isFile() || !file.open(QIODevice::ReadOnly)) return false;
-    data = file.readAll();
-    return file.error() == QFileDevice::NoError;
+    return readRegular(AT_FDCWD, QFile::encodeName(info.filePath()), data);
 }
 
 static Config parse(const QByteArray &bytes, QTextStream &errors) {

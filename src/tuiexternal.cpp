@@ -1,4 +1,5 @@
 #include "tuiworkspace.h"
+#include "terminalfiles.h"
 #include <QDir>
 #include <QFile>
 #include <QProcess>
@@ -38,13 +39,8 @@ void Workspace::externalEditor(Screen &screen) {
         return;
     }
 
-    const QFileInfo edited(path);
-    if (!edited.isFile() || edited.isSymLink() || !file.open(QIODevice::ReadOnly)) {
-        view.message = QObject::tr("Cannot read edited draft.");
-        return;
-    }
-    const auto bytes = file.readAll();
-    if (file.error() != QFileDevice::NoError || !bytes.isValidUtf8()) {
+    QByteArray bytes;
+    if (!Terminal::readRegular(AT_FDCWD, QFile::encodeName(path), bytes) || !bytes.isValidUtf8()) {
         view.message = QObject::tr("Cannot read edited draft.");
         return;
     }

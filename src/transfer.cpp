@@ -1,4 +1,5 @@
 #include "terminal.h"
+#include "terminalfiles.h"
 #include "terminalinput.h"
 #include "arraygrid.h"
 #include "arraytable.h"
@@ -6,9 +7,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QTemporaryFile>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include <QScopeGuard>
 
 namespace Terminal {
 namespace {
@@ -44,47 +43,44 @@ bool unpack(QByteArray data, QByteArray &state, QList<QByteArray> &history) {
     return true;
 }
 
-bool readFile(const QString &path, QByteArray &data) {
-    const int fd = ::open(QFile::encodeName(path), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) return false;
-    QFile file;
-    if (!file.open(fd, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle)) {
-        ::close(fd);
-        return false;
-    }
-    struct stat info{};
-    if (::fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_size > fileLimit) return false;
-    data = file.read(fileLimit + 1);
-    return file.error() == QFileDevice::NoError && data.size() == info.st_size;
-}
-
-bool unchanged(const struct stat &a, const struct stat &b) {
-    return a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_size == b.st_size
-#ifdef Q_OS_LINUX
-        && a.st_ctim.tv_nsec == b.st_ctim.tv_nsec
-#endif
-        && a.st_ctime == b.st_ctime;
-}
-
 // Stage with private permissions alongside the destination. Never follow a
 // final symlink or replace a file that appeared during a first export.
 QString writeFile(const QString &path, const QByteArray &data, Workspace &workspace) {
     const auto failure = QObject::tr("Cannot export file");
     if (data.size() > fileLimit) return failure;
-    const auto target = QFile::encodeName(path);
-    struct stat before{}, now{};
-    const bool exists = ::lstat(target, &before) == 0;
+    const QFileInfo info(path);
+    const auto parent = QFile::encodeName(info.path());
+    const auto target = QFile::encodeName(info.fileName());
+    if (target.isEmpty()) return failure;
+#ifdef Q_OS_LINUX
+    const int dir = ::open(parent, O_DIRECTORY | O_CLOEXEC | O_PATH);
+#else
+    const int dir = ::open(parent, O_DIRECTORY | O_CLOEXEC | O_RDONLY);
+#endif
+    if (dir < 0) return failure;
+    const auto closeDir = qScopeGuard([dir] { ::close(dir); });
+    struct stat original{}, current{}, before{}, now{};
+    if (::fstat(dir, &original)) return failure;
+    const bool exists = ::fstatat(dir, target, &before, AT_SYMLINK_NOFOLLOW) == 0;
     if (exists ? !S_ISREG(before.st_mode) : errno != ENOENT) return failure;
     if (exists && (!workspace.confirm || !workspace.confirm(QObject::tr("Replace %1? [y/N]").arg(path))))
         return {};
-    QTemporaryFile temp(QFileInfo(path).absolutePath() + "/.omarpn-XXXXXX");
+    // Pin staging and publication to the directory chosen before confirmation.
+#ifdef Q_OS_LINUX
+    QTemporaryFile temp("/proc/self/fd/" + QString::number(dir) + "/.omarpn-XXXXXX");
+#else
+    QTemporaryFile temp(info.path() + "/.omarpn-XXXXXX");
+#endif
     if (!temp.open() || temp.write(data) != data.size() || !temp.flush()) return failure;
-    const auto staged = QFile::encodeName(temp.fileName());
+    const auto staged = QFile::encodeName(QFileInfo(temp.fileName()).fileName());
+    if (::stat(parent, &current) || original.st_dev != current.st_dev || original.st_ino != current.st_ino)
+        return QObject::tr("File changed. Try again.");
     if (exists) {
-        if (::lstat(target, &now) || !unchanged(before, now)) return QObject::tr("File changed. Try again.");
-        if (::rename(staged, target)) return failure;
+        if (::fstatat(dir, target, &now, AT_SYMLINK_NOFOLLOW) || !sameFile(before, now))
+            return QObject::tr("File changed. Try again.");
+        if (::renameat(dir, staged, dir, target)) return failure;
         temp.setAutoRemove(false);
-    } else if (::link(staged, target)) return failure;
+    } else if (::linkat(dir, staged, dir, target, 0)) return failure;
     workspace.output << QObject::tr("Saved") << " " << path << Qt::endl;
     return {};
 }
@@ -136,7 +132,7 @@ Reply Workspace::transfer(const QString &line) {
         return reply;
     }
 
-    if (!readFile(path, data)) {
+    if (!readRegular(AT_FDCWD, QFile::encodeName(path), data, fileLimit)) {
         error = QObject::tr("Cannot import file");
         return reply;
     }

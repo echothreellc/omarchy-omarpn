@@ -1422,6 +1422,12 @@ if mode == 'program':
     path.write_bytes(b'<<\n3 *\n>> triple sto\n')
 elif mode == 'missing':
     path.unlink()
+elif mode == 'link':
+    path.unlink()
+    path.symlink_to(pathlib.Path(os.environ['HOME'], 'path'))
+elif mode == 'fifo':
+    path.unlink()
+    os.mkfifo(path)
 elif mode == 'invalid':
     path.write_bytes(b'\xff')
 else:
@@ -1455,7 +1461,7 @@ else:
         b"<< 3 * >> triple sto", b"17 triple"]
 
     del os.environ["VISUAL"]
-    for mode in ("ok", "fail", "missing", "invalid", "absent", "unset"):
+    for mode in ("ok", "fail", "missing", "invalid", "link", "fifo", "absent", "unset"):
         os.environ["EDITOR"] = tool + " " + mode
         if mode == "absent":
             os.environ["EDITOR"] = str(Path(root, "no-such-editor"))
@@ -1469,7 +1475,7 @@ else:
                 t.send(b"\x1f")
             elif mode == "unset":
                 t.expect(b"Set VISUAL")
-            elif mode in ("missing", "invalid"):
+            elif mode in ("missing", "invalid", "link", "fifo"):
                 t.expect(b"Cannot read edited draft")
             else:
                 t.expect(b"Editor failed")

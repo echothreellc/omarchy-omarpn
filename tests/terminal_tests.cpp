@@ -113,6 +113,18 @@ int main(int argc, char **argv) try {
         CHECK(bytes(table) == original);
         writer.confirm = [&](const QString &) { put(table, "changed"); return true; };
         CHECK(!writer.submit("/export vector " + table).evaluation.ok() && bytes(table) == "changed");
+        const auto folder = root.filePath("exports");
+        const auto moved = root.filePath("previous");
+        CHECK(QDir().mkdir(folder));
+        put(folder + "/data.csv", original);
+        writer.confirm = [&](const QString &) {
+            CHECK(QDir().rename(folder, moved) && QDir().mkdir(folder));
+            put(folder + "/data.csv", "other");
+            return true;
+        };
+        CHECK(!writer.submit("/export vector " + folder + "/data.csv").evaluation.ok());
+        CHECK(bytes(folder + "/data.csv") == "other" && bytes(moved + "/data.csv") == original);
+        CHECK(QDir(moved).entryList(QDir::Files | QDir::Hidden) == QStringList{"data.csv"});
         writer.confirm = [](const QString &) { return true; };
         CHECK(writer.submit("/export vector " + table).evaluation.ok() && bytes(table) == "5,6\n");
         CHECK(reader.submit("/import vector " + table).evaluation.ok());
