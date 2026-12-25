@@ -94,6 +94,7 @@ Start multivariable statistics once array storage and row and column access are 
 
 ### Terminal proposals
 
+- [ ] Add an [Omarchy-style full-screen terminal calculator](proposals/TUI.md) as `omarpn-tui`. Share the calculator engine and terminal command handling with `omarpn-cli`.
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
