@@ -182,5 +182,6 @@
   "Result not found": "Resultado no encontrado",
   "No matching results": "No hay resultados coincidentes",
   "List recent results or search expressions.": "Muestra los últimos resultados o busca expresiones.",
-  "Push saved result N without repeating the calculation.": "Coloca el resultado guardado N en la pila sin repetir el cálculo."
+  "Push saved result N without repeating the calculation.": "Coloca el resultado guardado N en la pila sin repetir el cálculo.",
+  "Recall the operands of the last calculation in their original order.": "Recupera los operandos del último cálculo en su orden original."
 }

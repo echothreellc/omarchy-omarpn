@@ -17,7 +17,10 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
 [[ $("$cli" '10 4 / lastx *') == 10 ]]
 [[ $("$cli" help lastx) == *'10 4 / lastx → 2.5 4'* ]]
-for name in result results stack regs status lastx pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+[[ $("$cli" '10 4 / lastarg -') == 6 ]]
+[[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
+[[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
+for name in result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done

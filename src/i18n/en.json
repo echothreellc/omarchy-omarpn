@@ -182,5 +182,6 @@
   "Result not found": "Result not found",
   "No matching results": "No matching results",
   "List recent results or search expressions.": "List recent results or search expressions.",
-  "Push saved result N without repeating the calculation.": "Push saved result N without repeating the calculation."
+  "Push saved result N without repeating the calculation.": "Push saved result N without repeating the calculation.",
+  "Recall the operands of the last calculation in their original order.": "Recall the operands of the last calculation in their original order."
 }

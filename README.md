@@ -163,7 +163,15 @@ memory commands, mode changes and failed calculations leave LAST X intact.
 Undo and redo restore it along with the stack. Before the first calculation,
 `lastx` reports that no previous X value is available.
 
-The interactive CLI saves the stack, LAST X, six registers, named variables, angle unit, number base,
+Use `lastarg` to recall all operands of that calculation in their original
+order. For example, `10 4 / lastarg` leaves `2.5 10 4`. A following `-`
+computes 10 − 4 and leaves `2.5 6`. For a unary operation such as `sqrt`,
+`lastarg` and `lastx` both recall x. For `%`, `lastarg` recalls y and x even
+though the calculation also keeps y. Recall is one undoable step and requires
+room for every operand. Older sessions that saved only x recall just that
+value until the next calculation.
+
+The interactive CLI saves the stack, last operands, six registers, named variables, angle unit, number base,
 and word size after each change. It keeps the last 100 command lines, skipping
 consecutive duplicates. Type `history` for a numbered list or `history 10` for
 the last ten commands. Numbers keep increasing during a session. After command

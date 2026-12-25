@@ -61,6 +61,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"drop", {"y x drop → y", "2 7 drop → 2", QObject::tr("Discard the entry or remove x.")}},
         {"pick", {"… n pick → … xₙ", "10 20 30 3 pick → 10 20 30 10", QObject::tr("Copy level n to the top. Level 1 is x.")}},
         {"roll", {"… xₙ … x₁ n roll → … x₁ xₙ", "10 20 30 3 roll → 20 30 10", QObject::tr("Enter a depth to move that level to the top.")}},
+        {"lastarg", {"lastarg → x | y x", "10 4 / lastarg → 2.5 10 4", QObject::tr("Recall the operands of the last calculation in their original order.")}},
         {"lastx", {"lastx → x", "10 4 / lastx → 2.5 4", QObject::tr("Recall x from before the last calculation.")}},
         {"clear", {"… clear → ∅", "2 7 clear → ∅", QObject::tr("Clear stack")}},
         {"undo", {"undo", "5 square undo → 5", QObject::tr("Undo / redo")}},

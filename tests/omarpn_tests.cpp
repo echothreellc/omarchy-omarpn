@@ -1108,6 +1108,52 @@ private slots:
         QCOMPARE(b.rows(), QStringList({"7", "12"}));
     }
 
+    void lastArgRecallsStoredOperands() {
+        Backend b;
+        b.press("lastarg");
+        QVERIFY(!b.error().isEmpty());
+        b.press("paste", "10");
+        b.press("paste", "4");
+        b.press("/");
+        b.press("square");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"6.25", "2.5"}));
+        restored.press("undo");
+        restored.press("undo");
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"2.5", "10", "4"}));
+        restored.press("undo");
+        QCOMPARE(restored.rows(), QStringList{"2.5"});
+        restored.press("redo");
+        restored.press("swap");
+        restored.press("lastx");
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"2.5", "4", "10", "4", "10", "4"}));
+
+        b.press("clear");
+        b.press("paste", "1/3_m");
+        b.press("paste", "1_cm");
+        b.press("convert");
+        QVERIFY(b.error().isEmpty());
+        restored.restore(b.save());
+        restored.press("clear");
+        restored.press("paste", "0");
+        restored.press("inv");
+        QVERIFY(!restored.error().isEmpty());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(), QStringList({"0", "1/3_m", "1_cm"}));
+        for (int i = 3; i < 99; ++i) restored.press("enter");
+        const auto before = restored.saveWithHistory();
+        restored.press("lastarg");
+        QCOMPARE(restored.error(), QString("Stack full"));
+        QCOMPARE(restored.saveWithHistory(), before);
+        restored.press("drop");
+        restored.press("lastarg");
+        QCOMPARE(restored.rows().size(), 100);
+    }
+
     void lastXRecallsOriginalOperand() {
         Backend b;
         b.press("1");

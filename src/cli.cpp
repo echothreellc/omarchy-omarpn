@@ -105,7 +105,7 @@ static const QStringList operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
     "ln log logx exp ten deg rad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
-    "enter swap over drop pick roll lastx result clear undo redo "
+    "enter swap over drop pick roll lastx lastarg result clear undo redo "
     "stoA stoB stoC stoD stoE stoF A B C D E F "
     "bin oct dec hex stws rcws r2b b2r and or xor not nand nor "
     "shl shr asr rol ror maskl maskr bset bclr btst popcount tsec tmsc"
@@ -298,7 +298,7 @@ int main(int argc, char **argv) {
             // Reports may follow a calculation. Only record the expression itself.
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
-                "undo redo clear drop enter swap over pick roll result lastx sto purg "
+                "undo redo clear drop enter swap over pick roll result lastx lastarg sto purg "
                 "stoA stoB stoC stoD stoE stoF deg rad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))
