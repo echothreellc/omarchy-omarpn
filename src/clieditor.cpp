@@ -6,6 +6,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include <cwchar>
+#include <memory>
 
 namespace {
 struct Editor {
@@ -144,6 +145,29 @@ void CliEditor::resetHistory(int limit, const QList<QByteArray> &lines) {
     history(editor().history, &event, H_CLEAR);
     history(editor().history, &event, H_SETSIZE, limit);
     for (const auto &line : lines) remember(line);
+}
+
+bool CliEditor::readResponse(QString &text) {
+    // Separate editor so responses never use command history or completion.
+    static std::unique_ptr<EditLine, decltype(&el_end)> response([] {
+        EditLine *line = el_init("omarpn-input", stdin, stdout, stderr);
+        if (!line) return line;
+        el_set(line, EL_EDITOR, "emacs");
+        el_set(line, EL_SIGNAL, 1);
+        el_set(line, EL_PROMPT, +[](EditLine *) -> const char * { return "> "; });
+        el_set(line, EL_ADDFN, "cancel-input", "Cancel input",
+               +[](EditLine *, int) -> unsigned char { return CC_EOF; });
+        el_set(line, EL_BIND, "^G", "cancel-input", nullptr);
+        return line;
+    }(), el_end);
+    auto *line = response.get();
+    if (!line) return false;
+    if (!text.isEmpty()) el_wpush(line, text.toStdWString().c_str());
+    int count = 0;
+    const auto *reply = el_wgets(line, &count);
+    const bool submitted = reply && count > 0 && reply[count - 1] == '\n';
+    if (submitted) text = QString::fromWCharArray(reply, count - 1);
+    return submitted;
 }
 
 bool CliEditor::read(const QByteArray &prompt, QString &line) {

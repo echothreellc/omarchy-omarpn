@@ -6,5 +6,6 @@ using Complete = QStringList (*)(const QString &before, const QString &prefix);
 void setup(Complete complete, bool highlight);
 void resetHistory(int limit, const QList<QByteArray> &lines);
 void remember(const QByteArray &command);
+bool readResponse(QString &text);
 bool read(const QByteArray &prompt, QString &line);
 }

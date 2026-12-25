@@ -404,6 +404,39 @@ static QString stringContents(const QString &literal) {
     return literal.sliced(1, literal.size() - 2).replace(escape, "\\1");
 }
 
+static QString escapeString(QString text) {
+    return text.replace("\\", "\\\\").replace("\"", "\\\"");
+}
+
+QString Backend::promptCommand(bool input, int &remaining) {
+    auto &s = state.stack;
+    if (s.isEmpty()) return input ? tr("Need X and Y values") : tr("Need X value");
+    if (input && s.size() < 2) return tr("Need Y value");
+    const auto &prompt = s.at(s.size() - (input ? 2 : 1));
+    if (!prompt.isString() || !s.last().isString()) return tr("Invalid string");
+    if (!promptHandler) return tr("Program prompts require an interactive terminal");
+
+    auto text = stringContents(prompt.text);
+    QString answer;
+    if (input) answer = stringContents(s.last().text);
+    else {
+        const auto chars = text.toStdU32String();
+        if (chars.size() > 75) text = QString::fromUcs4(chars.data(), 75);
+    }
+    if (!promptHandler(text, input ? &answer : nullptr)) {
+        remaining = -1; // An explicit cancellation must also escape IFERR loops.
+        return tr("Program cancelled");
+    }
+    s.removeLast();
+    if (input) {
+        const auto literal = '"' + escapeString(answer) + '"';
+        if (!validString(literal)) return tr("Invalid string");
+        s.last() = Value(literal);
+        resetProgramDisplay();
+    }
+    return {};
+}
+
 QStringList Backend::ProgramDisplay::visibleLines() const {
     if (!active || !(mask & 3)) return {};
     auto visible = lines;
@@ -538,6 +571,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.base = target;
         return {};
     }
+    if (key == "input" || key == "INPUT") return promptCommand(true, remaining);
+    if (key == "msgbox" || key == "MSGBOX") return promptCommand(false, remaining);
     if (key == "DISP" || key == "CLLCD" || key == "FREEZE") key = key.toLower();
     if (key == "disp" || key == "cllcd" || key == "freeze") return displayCommand(key, depth);
     if (key == "program") {
@@ -740,8 +775,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (concatenate || key == "→STR" || key == "->str") {
         auto contents = [&](const Value &v) {
             if (v.isString()) return v.text.sliced(1, v.text.size() - 2);
-            auto text = numbers({v}, {}, false).first();
-            return text.replace("\\", "\\\\").replace("\"", "\\\"");
+            return escapeString(numbers({v}, {}, false).first());
         };
         state.lastX = s.takeLast();
         state.lastY = concatenate ? s.takeLast() : Value{};

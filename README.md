@@ -655,7 +655,7 @@ integers for line and mask. Add 1 for status (lines 1–2), 2 for stack
 output. Masks outside 0–7 select all areas. Each line fits 22 Unicode
 characters. Longer lines show the first 21 followed by an ellipsis.
 
-OmaRPN prints plain text once per submission, leaving terminal scrollback
+OmaRPN prints plain text at prompts and when a submission finishes, leaving terminal scrollback
 intact. Direct `disp` and `cllcd` automatically hold the display. Inside
 a program, use `freeze` before returning. A frozen stack area replaces
 normal result output. Explicit reports such as `stack` still work. The next
@@ -665,6 +665,49 @@ one final display. Sessions and undo history store calculator values only.
 With display output, `--json` and `--keys` snapshots keep `rows` for the
 calculator stack and add `freeze` for the mask and `lcd` for the seven lines
 (blank for hidden areas, or an empty list when no text area is frozen).
+
+### Interactive programs
+
+`input` and `msgbox` pause a running program for a terminal response.
+The HP spellings `INPUT` and `MSGBOX` also work. Try these at the prompt.
+
+```text
+"Move (1–9)?" "5" input
+"X wins" msgbox
+```
+
+- `"prompt" "initial" input` consumes both strings. Edit the initial
+  text or press Enter to accept it. The cursor starts at the end.
+  The result is one string, including any leading and trailing spaces.
+  Use `""` for a blank starting value. OmaRPN implements the HP
+  two-string form. List options for cursor position, entry mode and
+  syntax checking are unavailable.
+- `"message" msgbox` consumes one string, displays up to 75 characters
+  in the terminal and waits for Enter. It returns no value.
+
+For example, this program draws a board, asks for a move and echoes it.
+Press Enter after each line. Pressing Enter at the move prompt accepts 5.
+
+```text
+<< cllcd "1 2 3" 1 disp "4 5 6" 2 disp "7 8 9" 3 disp
+"Move?" "5" input "You chose " swap + msgbox >> askMove sto
+askMove
+```
+
+The CLI prints pending display lines before prompting, even without
+`freeze`. Accepting input clears the program display. Responses are
+literal text. A reply like `2 3 +` stays a string unless you explicitly
+execute it with `str->`. Only execute trusted replies.
+
+**Ctrl+G** cancels a prompt and rolls back the enclosing program, even
+inside `iferr`. Undo and redo never repeat prompts. Replies stay out of
+command history but can appear in saved stack values and results.
+
+Prompts work at the CLI, in `:run` scripts, and with command-line
+expressions or `--file` when both input and output are terminals.
+Startup scripts may define interactive programs. Calling either prompt
+during startup, in a pipe, with redirected input or output, or in
+`--keys` or `--json` mode returns an error without reading a response.
 
 ### Named variables
 

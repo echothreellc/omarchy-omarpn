@@ -40,6 +40,10 @@ inline CommandHelp commandHelp(const QString &topic) {
         {">", {"y x > → 0 | 1", "3 4 > → 0"}},
         {"+", {"y x + → y + x", "7 3 + → 10     \"X\" 2 + → \"X2\"",
                QObject::tr("If either operand is a string, join y then x using display formatting.")}},
+        {"input", {"\"prompt\" \"initial\" input → \"reply\"     INPUT", "\"Move?\" \"5\" input",
+                   QObject::tr("Edit the initial text and press Enter to return a string. Ctrl+G cancels. Only the two-string form is supported.")}},
+        {"msgbox", {"\"message\" msgbox     MSGBOX", "\"X wins\" msgbox",
+                    QObject::tr("Show up to 75 characters in the terminal and wait for Enter.")}},
         {"disp", {"y x disp     y x DISP", "\"Hello\" 1 disp → Hello",
                   QObject::tr("Display y on line x (1–7). OmaRPN shows direct output automatically. Use freeze in programs.")}},
         {"cllcd", {"cllcd     CLLCD", "42 cllcd stack → X 1  42",
@@ -161,6 +165,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
+    if (topic == "INPUT" || topic == "MSGBOX") return topics.value(topic.toLower());
     if (topic == "DISP" || topic == "CLLCD" || topic == "FREEZE") return topics.value(topic.toLower());
     if (topic == "->str") return topics.value("→STR");
     if (topic == "str->") return topics.value("STR→");

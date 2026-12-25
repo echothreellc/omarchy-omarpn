@@ -349,7 +349,8 @@ int main(int argc, char **argv) {
     const bool full = args.value(0) == "--full";
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
-    const bool interactive = scriptPath.isEmpty() && !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    const bool terminal = !json && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    const bool interactive = terminal && scriptPath.isEmpty() && args.isEmpty();
     if (!sessionName.isEmpty() && (fresh || !interactive)) {
         errors << QObject::tr("Named sessions require an interactive terminal without --fresh.") << Qt::endl;
         return 1;
@@ -379,6 +380,22 @@ int main(int argc, char **argv) {
         }
         printJson(output, display);
     };
+    auto printLines = [&](QStringList lines) {
+        while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
+        if (!lines.isEmpty()) output << lines.join('\n') << '\n';
+    };
+    auto prompt = [&](const QString &message, QString *answer) {
+        if (engine.programDisplay().active) printLines(engine.programDisplay().lines);
+        if (!message.isEmpty()) output << message << '\n';
+        if (!answer) output << QObject::tr("Press Enter to continue") << '\n';
+        output.flush();
+        QString acknowledgement;
+        const bool submitted = CliEditor::readResponse(answer ? *answer : acknowledgement);
+        if (!submitted) output << Qt::endl;
+        return submitted;
+    };
+    // Attach only to user-initiated runs, never startup scripts or machine output.
+    if (terminal && !interactive) engine.setProgramPrompt(prompt);
     bool startingUp = false;
     auto evaluate = [&](Backend &target, const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
         const auto tokens = Backend::tokenize(line);
@@ -402,7 +419,7 @@ int main(int argc, char **argv) {
             // Reports may follow a calculation. Only record the expression itself.
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
-                "disp cllcd freeze DISP CLLCD FREEZE undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
+                "msgbox MSGBOX disp cllcd freeze DISP CLLCD FREEZE undo redo clear drop enter swap over pick roll result lastx lastarg sto purg define "
                 "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))
@@ -463,8 +480,7 @@ int main(int argc, char **argv) {
             const auto &lcd = engine.programDisplay();
             auto visible = lcd.visibleLines();
             if (!visible.isEmpty()) {
-                while (!visible.isEmpty() && visible.last().isEmpty()) visible.removeLast();
-                if (!visible.isEmpty()) output << visible.join('\n') << '\n';
+                printLines(visible);
                 if (lcd.mask & 2) return;
             }
         }
@@ -517,6 +533,7 @@ int main(int argc, char **argv) {
             freshSession = fresh;
             if (!fresh && !sessions.open(sessionName)) return 1;
             startup(engine);
+            engine.setProgramPrompt(prompt);
             sessions.persist();
             print(report, full);
             CliEditor::setup(complete, colors.enabled && config.highlight);

@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <functional>
 #include <QRegularExpression>
 #include <QDataStream>
 #include <QStringList>
@@ -26,6 +27,11 @@ public:
     };
     const ProgramDisplay &programDisplay() const { return lcd; }
     void resetProgramDisplay() { lcd = {}; }
+
+    // INPUT edits the supplied text. MSGBOX passes nullptr for acknowledgement.
+    // Returning false cancels execution, including enclosing programs.
+    using ProgramPrompt = std::function<bool(const QString &, QString *)>;
+    void setProgramPrompt(ProgramPrompt handler) { promptHandler = std::move(handler); }
 
     // Host configuration, inspection and session persistence.
     QVariantMap options() const { return preferences; }
@@ -136,6 +142,7 @@ private:
     };
     QStringList numbers(const QList<Value> &values, const QString &entry, bool full, QStringList rows = {}) const;
     ProgramDisplay lcd;
+    ProgramPrompt promptHandler;
     struct State {
         QList<Value> stack;
         Value lastX, lastY;
@@ -185,6 +192,7 @@ private:
     static bool validString(const QString &text);
     static bool validProgram(const QString &source);
     QString runProgram(const QString &source, int depth, int &remaining);
+    QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);
     QString apply(const QString &key, const QString &payload, int depth, int &remaining);
 };

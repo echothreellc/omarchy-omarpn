@@ -876,6 +876,75 @@ private slots:
         QCOMPARE(b.programDisplay().visibleLines().first(), QString("kept"));
     }
 
+    // HP 48G Advanced User's Reference 3-154–156 (two-string INPUT), 3-196 (MSGBOX).
+    void interactivePrograms() {
+        Backend b;
+        QStringList prompts, defaults;
+        b.setProgramPrompt([&](const QString &message, QString *answer) {
+            prompts << message;
+            if (answer) {
+                defaults << *answer;
+                *answer = "  2 \"hi\" \\ λ  ";
+            }
+            return true;
+        });
+        b.press("paste", "5");
+        b.press("square");
+        b.press("program", R"(ask << "Name?" "Guest" INPUT "Thanks" MSGBOX >>)");
+        const auto before = b.save();
+        b.press("call", "ask");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(prompts, QStringList({"Name?", "Thanks"}));
+        QCOMPARE(defaults, QStringList{"Guest"});
+        QCOMPARE(b.rows(), QStringList({"25", "\"  2 \\\"hi\\\" \\\\ λ  \""}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(prompts.size(), 2);
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("5"));
+        const auto prefix = QString(74, 'a') + "😀";
+        b.press("paste", '"' + prefix + "extra\"");
+        b.press("msgbox");
+        QCOMPARE(prompts.last(), prefix);
+        QCOMPARE(b.rows().last(), QString("5"));
+    }
+
+    void promptErrors() {
+        Backend b;
+        auto fail = [&](QString key, QString error, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(key, payload);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail("input", "Need X and Y values");
+        fail("msgbox", "Need X value");
+        b.press("paste", "5");
+        fail("input", "Need Y value");
+        fail("msgbox", "Invalid string");
+        b.press("paste", "\"text\"");
+        fail("input", "Invalid string");
+        fail("msgbox", "Program prompts require an interactive terminal");
+        b.press("swap");
+        fail("input", "Invalid string");
+        b.press("drop");
+        b.press("paste", "\"\"");
+        fail("input", "Program prompts require an interactive terminal");
+        b.setProgramPrompt([](const QString &, QString *reply) {
+            *reply = "\n";
+            return true;
+        });
+        fail("input", "Invalid string");
+        b.setProgramPrompt([](const QString &, QString *) { return false; });
+        b.press("program", "ask << rad 3 temp sto iferr input then 2 end >>");
+        fail("call", "Program cancelled", "ask");
+        b.setProgramPrompt([](const QString &, QString *) { return true; });
+        b.press("input");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(b.rows(), QStringList{"\"\""});
+    }
+
     void namedPrograms() {
         Backend b;
         b.press("program", "cube << 3 ^ >>");

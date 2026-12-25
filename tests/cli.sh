@@ -44,6 +44,16 @@ for op in disp cllcd freeze DISP CLLCD FREEZE; do
     "$cli" help "$op" >/dev/null
     if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
 done
+# HP 48G Advanced User's Reference 3-154–156, 3-196. No prompts in machine output.
+for op in input INPUT msgbox MSGBOX; do
+    "$cli" help "$op" >/dev/null
+    if "$cli" "1 '$op' sto" 2>/dev/null; then exit 1; fi
+done
+if snapshot=$("$cli" --json '"Move?" "1" input'); then exit 1; fi
+[[ $snapshot == *'"error":"Program prompts require an interactive terminal"'*'"rows":["\"Move?\"","\"1\""]'* ]]
+if snapshot=$("$cli" --keys 'paste "Hello"' msgbox); then exit 1; fi
+[[ $snapshot == *'"error":"Program prompts require an interactive terminal"'* ]]
+if printf '%s\n' '"Prompt" "" input' '99' | "$cli" 2>/dev/null; then exit 1; fi
 # Compare complete output, including the final line ending.
 "$cli" --list-sessions | diff -u <(printf '(unnamed)\n') -
 [[ $("$cli" --list-sessions --json) == '{"default_session":null,"sessions":[null]}' ]]
@@ -270,6 +280,27 @@ if command -v script >/dev/null; then
     session=$(printf '%s\n' '9 << "Ready" 1 disp 7 freeze >> show sto show' '1 +' 'quit' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *$'\r\nReady\r\nomarpn> 1 +\r\nX 1  10'* ]]
+    session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null <<'EOF'
+"Move?" "5" input
+
+"X wins" msgbox
+
+"Name?" "A" INPUT
+da
+"Literal?" "" input
+!1
+history
+quit
+EOF
+    )
+    [[ $session == *$'Move?\r\n> 5\r\nX 1  "5"'*$'X wins\r\nPress Enter to continue\r\n> '* ]]
+    [[ $session == *'X 1  "Ada"'*'X 1  "!1"'*'4  "Literal?" "" input'* ]]
+    session=$(printf '8 << rad "Move?" "" input >> ask sto ask\n\0072 +\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'ask: Program cancelled'*'X 1  8'*'X 1  10'* ]]
+    printf '%s\n' '<< "Board" 1 disp "Move?" "" input str-> 2 * >> turn sto turn' > "$XDG_STATE_HOME/turn.rpn"
+    session=$(printf '4\n' | OMARPN_CLI="$cli" RPN_FILE="$XDG_STATE_HOME/turn.rpn" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" -f "$RPN_FILE"' /dev/null)
+    [[ $session == *$'Board\r\nMove?\r\n> 4\r\n8\r' ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x
