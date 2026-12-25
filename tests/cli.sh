@@ -1346,6 +1346,9 @@ EOF
     run_file="$XDG_STATE_HOME/add two.rpn"
     printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\nstoA\n' > "$run_file"
     printf 'clear\n77 stoA\n0 /\n' > "$XDG_STATE_HOME/bad.rpn"
+    session=$(printf '5\n/run %s/add t\t\n/quit\n' "$XDG_STATE_HOME" |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
+    [[ $session == *'X 1  7'* ]]
     session=$(printf '5\n/run %s\n/run %s/bad.rpn\nA +\n/quit\n' "$run_file" "$XDG_STATE_HOME" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session scripts' /dev/null)
     [[ $session == *'X 1  7'*'bad.rpn:3: /: Division by zero'*'X 1  14'* ]]

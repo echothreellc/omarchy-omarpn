@@ -116,6 +116,9 @@ on `omarpn_core` and works without a terminal editor or display server.
 - [terminalinput.h](src/terminalinput.h) provides completion, continuation
   detection, semantic highlighting and program key codes. Convert QString
   offsets to display columns in the frontend.
+  Use `completeInteractive()` only for local terminal editors. It may read
+  directory entries for `/run` and session names for `/session`. Ordinary `complete()` and highlighting do
+  not enumerate paths.
 - [terminal_tests.cpp](tests/terminal_tests.cpp) exercises the library directly
   and compares a saved CLI session when `script` is installed. Run it with
   `bin/test -R '^terminal$'`.

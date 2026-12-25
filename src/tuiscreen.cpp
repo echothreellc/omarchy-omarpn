@@ -827,7 +827,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
     drawHints(footer);
     if (boxed) {
-        const auto title = view.palette ? QObject::tr("Commands") : choices ? QObject::tr("Complete word") : QString();
+        const auto title = view.files ? QObject::tr("Files") : view.palette ? QObject::tr("Commands") : choices ? QObject::tr("Complete word") : QString();
         frame(top - 1 - choices, 0, top + height, COLS, title);
     }
     if (choices) {
@@ -839,8 +839,8 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             const auto marker = selected ? (wcwidth(L'›') == 1 ? L"› " : L"> ") : L"  ";
             put(row, 2, marker, 2, style);
             const auto &candidate = view.candidates[first + i];
-            put(row, 4, printable(candidate), width - 14, style);
-            if (view.palette) put(row, 15, printable(commandLabel(candidate)), width - 16,
+            put(row, 4, printable(candidate), view.files ? width - 4 : width - 14, style);
+            if (view.palette && !view.files) put(row, 15, printable(commandLabel(candidate)), width - 16,
                                   selected ? style : A_DIM);
         }
         const auto count = QString("%1/%2").arg(view.candidate + 1).arg(view.candidates.size());

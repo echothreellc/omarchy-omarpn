@@ -333,8 +333,13 @@ the user selects another item. A complete typed command runs on Enter.
 Choosing a suggestion inserts it for review. Require a separate Enter
 to run the inserted command. Esc dismisses the palette without changing
 the draft. Keep the palette closed for inline division, fractions, units,
-paths and bracketed paste. On continuation lines offer division and the
-three draft controls.
+ordinary paths and bracketed paste. On continuation lines offer division
+and the three draft controls.
+
+After `/run `, the same delay opens a file palette. Tab requests immediate
+completion. Show directories with a trailing slash and keep the parent
+path intact. Selecting a file fills the draft. A separate Enter runs it.
+An exact typed path runs on Enter even if the palette is visible.
 
 ### Keyboard shortcuts and action menu
 

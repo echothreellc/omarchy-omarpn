@@ -93,9 +93,9 @@ int main(int argc, char **argv) {
     CHECK(workspace.submit("/quit").action == Terminal::Action::Quit);
     CHECK(engine.saveWithHistory() == prior);
     CHECK(workspace.sessions.history().lines == previousLines);
-    CHECK(Terminal::complete(engine, "/q", false, false).candidates == QStringList{"/quit"});
-    CHECK(Terminal::complete(engine, "/help /q", false, false).candidates == QStringList{"/quit"});
-    CHECK(!Terminal::complete(engine, "qu", false, false).candidates.contains("quit"));
+    CHECK(Terminal::complete(engine, "/q", false).candidates == QStringList{"/quit"});
+    CHECK(Terminal::complete(engine, "/help /q", false).candidates == QStringList{"/quit"});
+    CHECK(!Terminal::complete(engine, "qu", false).candidates.contains("quit"));
     CHECK(Terminal::lookupHelp(engine, "/quit").usage == "/quit");
     CHECK(Terminal::lookupHelp(engine, "quit").usage.isEmpty());
     CHECK(!workspace.submit("/quit extra").evaluation.ok());
@@ -109,14 +109,16 @@ int main(int argc, char **argv) {
     CHECK(!workspace.submit(":quit").evaluation.ok());
     CHECK(!Terminal::isSlashCommand("/") && !Terminal::isSlashCommand("/ 4"));
     CHECK(Terminal::isSlashCommand("/run /tmp/a.rpn"));
-    CHECK(Terminal::complete(engine, "/h", false, true).candidates == QStringList({"/help", "/history"}));
-    CHECK(Terminal::complete(engine, "/s", true, true).candidates == QStringList{"/show"});
-    CHECK(Terminal::complete(engine, "12 3 /", false, true).candidates == QStringList{"/"});
+    CHECK(Terminal::complete(engine, "/h", false).candidates == QStringList({"/help", "/history"}));
+    CHECK(Terminal::complete(engine, "/s", true).candidates == QStringList{"/show"});
+    CHECK(Terminal::complete(engine, "12 3 /", false).candidates == QStringList{"/"});
     for (const auto &command : Terminal::slashCommands(false))
         CHECK(Terminal::classify(engine, command).first().role == Terminal::Role::Command);
     CHECK(!workspace.submit("/full 99").evaluation.ok());
     CHECK(workspace.sessions.open("work"));
     workspace.submit("/session copy other");
+    CHECK(Terminal::complete(engine, "/session use ot", false).candidates.isEmpty());
+    CHECK(Terminal::completeInteractive(engine, "/session use ot", false, false).candidates.contains("other"));
     CHECK(CliSessions::names().contains("other"));
     workspace.sessions.confirmDelete = [](const QString &) { return false; };
     workspace.submit("/session delete other");
@@ -134,6 +136,14 @@ int main(int argc, char **argv) {
     CHECK(file.open(QIODevice::WriteOnly));
     file.write("# comment\n42\n0 /\n");
     file.close();
+    const auto partial = "/run " + root.filePath("broken s");
+    CHECK(Terminal::complete(engine, partial, false).candidates.isEmpty());
+    CHECK(!Terminal::completeInteractive(engine, partial, true, false).files);
+    const auto paths = Terminal::completeInteractive(engine, partial, false, false);
+    CHECK(paths.files && paths.candidates == QStringList{"broken script.rpn"});
+    CHECK(partial.mid(paths.start, paths.length) == "broken s");
+    const auto colored = Terminal::classify(engine, partial);
+    CHECK(colored.size() == 2 && colored.last().role == Terminal::Role::Name);
     const auto checkpoint = engine.saveWithHistory();
     const auto failed = workspace.submit("/run " + file.fileName());
     CHECK(failed.evaluation.path == file.fileName() && failed.evaluation.line == 3);
@@ -142,7 +152,7 @@ int main(int argc, char **argv) {
 
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
-    const auto match = Terminal::complete(engine, "/help cub", false, true);
+    const auto match = Terminal::complete(engine, "/help cub", false);
     CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));
     CHECK(Terminal::incomplete("« 1") && !Terminal::incomplete("« 1 »"));
     const auto spans = Terminal::classify(engine, "α  3_m 4_badunit");

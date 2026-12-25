@@ -1,6 +1,7 @@
 #include "terminalinput.h"
 #include "clisessions.h"
 #include "decimal.h"
+#include <QDir>
 #include <QRegularExpression>
 
 namespace Terminal {
@@ -14,7 +15,52 @@ bool isSlashCommand(const QString &line) {
     return line.startsWith('/') && line.size() > 1 && line[1].isLetter();
 }
 
-Completion complete(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
+static QRegularExpressionMatch runCommand(const QString &line) {
+    static const QRegularExpression run(R"(^[ \t]*(/run)[ \t]+)");
+    return run.match(line);
+}
+
+static Completion runFiles(const QString &left, qsizetype pathStart) {
+    // /run takes the rest of the line verbatim, including spaces in names.
+    const auto start = qMax(pathStart, left.lastIndexOf('/') + 1);
+    auto directory = left.mid(pathStart, start - pathStart);
+    if (directory.startsWith("~/")) directory.replace(0, 1, QDir::homePath());
+    const auto prefix = left.mid(start);
+    QDir::Filters filters = QDir::Dirs | QDir::Files | QDir::Readable | QDir::NoDotAndDotDot;
+    if (prefix.startsWith('.')) filters |= QDir::Hidden;
+    const auto entries = QDir(directory).entryInfoList(filters, QDir::DirsFirst | QDir::Name);
+    QStringList matches;
+    static const QRegularExpression controls(R"([\p{Cc}\p{Cf}])");
+    for (const auto &entry : entries) {
+        auto name = entry.fileName();
+        if (!name.startsWith(prefix) || name.trimmed() != name) continue;
+        // Names are also printed directly by libedit. Never emit terminal controls.
+        if (name.contains(controls)) continue;
+        if (entry.isDir()) name += '/';
+        if (name == prefix) matches.prepend(name);
+        else matches.append(name);
+    }
+    return {start, prefix.size(), matches, true};
+}
+
+Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
+    if (!continuing) {
+        const auto match = runCommand(left);
+        if (match.hasMatch()) return runFiles(left, match.capturedEnd());
+    }
+    const auto start = left.lastIndexOf(' ') + 1;
+    const auto before = left.left(start).simplified();
+    if (before.section(' ', 0, 0) == "/session") {
+        const auto prefix = left.mid(start);
+        QStringList matches;
+        for (const auto &word : CliSessions::completions(before, freshSession))
+            if (word.startsWith(prefix)) matches.append(word);
+        return {start, prefix.size(), matches};
+    }
+    return complete(engine, left, continuing);
+}
+
+Completion complete(const Backend &engine, const QString &left, bool continuing) {
     const auto start = left.lastIndexOf(' ') + 1;
     const auto before = left.left(start).simplified();
     const auto prefix = left.mid(start);
@@ -26,10 +72,8 @@ Completion complete(const Backend &engine, const QString &left, bool continuing,
         for (const auto &word : slashCommands(true)) offer(word);
         return {start, prefix.size(), matches};
     }
-    if (before.section(' ', 0, 0) == "/session") {
-        for (const auto &word : CliSessions::completions(before, freshSession)) offer(word);
-        return {start, prefix.size(), matches};
-    }
+    if (before.section(' ', 0, 0) == "/session" || before.section(' ', 0, 0) == "/run")
+        return {start, prefix.size(), {}};
     if (before == "/full") {
         for (const auto &target : {"regs", "results", "stack", "vars"}) offer(target);
         return {start, prefix.size(), matches};
@@ -88,6 +132,13 @@ QList<Span> classify(const Backend &engine, const QString &line) {
         slashCommands(false) + slashCommands(true);
     static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
     QList<Span> result;
+    const auto run = runCommand(line);
+    if (run.hasMatch()) {
+        result.append({run.capturedStart(1), run.capturedLength(1), Role::Command});
+        if (run.capturedEnd() < line.size())
+            result.append({run.capturedEnd(), line.size() - run.capturedEnd(), Role::Name});
+        return result;
+    }
     int wordBase = 0;
     QList<int> enclosingBases;
     qsizetype offset = 0;

@@ -87,6 +87,12 @@ Local transport still allows a connected assistant to receive sensitive numbers.
 
 Use strings for all calculator values. Return canonical decimal values at the engine's stored precision separately from localized display text. For example, X may be stored as `"255"` and displayed as `"FF"`. Return `null` for a missing result and `[]` for an empty stack. Never infer a stored value by parsing a rounded display row.
 
+Keep MCP evaluation on the `omarpn_core` API. Pass values and in-memory
+state to the engine. Keep `Terminal::Workspace::submit()`, script loading,
+session management and `completeInteractive()` outside the MCP interface.
+Even suggesting a filename can disclose local directory contents.
+The library boundary does not enforce OS permissions.
+
 For `calculate`, use canonical decimal literals with a point separator regardless of the display base. Use `press_keys` for base-specific entry and shifted functions. Accept only supported calculator tokens. Do not evaluate scripts or expose arbitrary commands, filesystem access, desktop settings, or the system clipboard. Check the resolved action after each shift so aliases cannot bypass restrictions.
 
 ## Shared transactions and recovery

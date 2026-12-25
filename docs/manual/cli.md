@@ -67,7 +67,7 @@ by a command name. A bare `/` divides Y by X. You can still enter `12 3 /`,
 | `/history 10` | List the last ten commands. Omit the count for all retained commands. |
 | `/results sqrt` | Search saved expressions. Omit the query to list results or use a count. |
 | `/full 2` | Inspect level 2 at stored precision. Omit the level for X. |
-| `/run ~/math/example.rpn` | Run a script in this session. |
+| `/run ~/math/example.rpn` | Run a script in this session. Tab completes paths, including names with spaces. |
 | `/session list` | List sessions. Use `/session help` for session management. |
 | `/quit` | Exit the interactive calculator. |
 

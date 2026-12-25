@@ -170,6 +170,33 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\r")
         t.expect(b"\033[?1049l")
 
+    scripts = Path(root, "sample scripts")
+    scripts.mkdir()
+    (scripts / "add two.rpn").write_text("2 +\n")
+    (scripts / "add three.rpn").write_text("3 +\n")
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"40\r/run ~/sam")
+        started = time.monotonic()
+        t.expect(b"Files")
+        assert time.monotonic() - started >= 0.48
+        t.expect(b"sample scripts/")
+        t.send(b"\r")
+        t.expect(b"add three.rpn")
+        t.expect(b"add two.rpn")
+        t.send(b"\033OB\r\x0c")
+        t.expect(b"Stack [1]")
+        t.expect(b"40")
+        t.expect(b"/run ~/sample scripts/add two.rpn")
+        t.send(b"\r\x0c")
+        t.expect(b"X 1")
+        t.expect(b"42")
+        t.send(b"/run ~/sam\tadd t\t")
+        t.expect(b"Files")
+        t.send(b"\033\x0c")
+        t.expect(b"/run ~/sample scripts/add t")
+        t.send(b"\x15\x04")
+
     with launch("--session", "idle", "--no-config") as t:
         t.expect(b"OmaRPN")
         t.send(b"\r1/3_m\r  \r<<\r/cancel\r\r\x0c")

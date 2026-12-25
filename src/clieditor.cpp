@@ -51,15 +51,16 @@ unsigned char backspaceKey(EditLine *el, int) {
 unsigned char completeWord(EditLine *el, int) {
     const auto *info = el_line(el);
     const auto left = QString::fromUtf8(info->buffer, info->cursor - info->buffer);
-    const auto [start, length, matches] = Terminal::complete(*editor().engine, left, editor().continuing, editor().fresh);
+    const auto [start, length, matches, files] = Terminal::completeInteractive(*editor().engine, left, editor().continuing, editor().fresh);
     const bool repeated = editor().pendingCompletion == left;
     editor().pendingCompletion.clear();
     if (matches.isEmpty()) return CC_REFRESH_BEEP;
     auto common = matches.first();
     for (const auto &match : matches)
         while (!match.startsWith(common)) common.chop(1);
-    if (matches.size() == 1) common += ' ';
-    else editor().pendingCompletion = left.left(start) + common;
+    if (matches.size() == 1) {
+        if (!files) common += ' ';
+    } else editor().pendingCompletion = left.left(start) + common;
     if (common.size() > length) {
         el_insertstr(el, common.mid(length).toUtf8().constData());
         return CC_REFRESH;

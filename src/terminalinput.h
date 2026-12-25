@@ -30,10 +30,13 @@ struct Span {
 struct Completion {
     qsizetype start, length;
     QStringList candidates;
+    bool files = false;
 };
 
 QList<Span> classify(const Backend &engine, const QString &line);
-Completion complete(const Backend &engine, const QString &left, bool continuing, bool fresh);
+Completion complete(const Backend &engine, const QString &left, bool continuing);
+// Interactive editors only. May enumerate local paths and session names.
+Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool fresh);
 const QStringList &slashCommands(bool continuing);
 bool isSlashCommand(const QString &line);
 bool incomplete(const QString &line);

@@ -218,19 +218,24 @@ bool Workspace::paletteReady() {
     if (!paletteDelay.isValid() || paletteDelay.elapsed() < 500) return false;
     paletteDelay.invalidate();
     updatePalette(true);
-    return view.palette;
+    return view.palette || !view.message.isEmpty();
 }
 
 void Workspace::updatePalette(bool immediate) {
-    // Only offer a palette for a standalone first token on the current line.
-    // A division operator elsewhere, fractions and paths are ordinary input.
+    // Only /run takes a palette beyond the first token.
     if (draft.cursor != draft.text.size()) return;
     const auto start = draft.text.rfind(L'\n') + 1;
     const auto slash = draft.text.find_first_not_of(L" \t", start);
     if (slash == draft.text.npos || draft.text[slash] != L'/') return;
-    if (draft.text.find_first_of(L" \t", slash) != draft.text.npos) return;
+    const auto space = draft.text.find_first_of(L" \t", slash);
+    const bool files = !start && space == slash + 4 && draft.text.compare(slash, 4, L"/run") == 0;
+    if (space != draft.text.npos && !files) return;
     if (!immediate) {
         paletteDelay.start();
+        return;
+    }
+    if (files) {
+        complete();
         return;
     }
     const auto prefix = QString::fromStdWString(draft.text.substr(slash));
@@ -253,7 +258,7 @@ void Workspace::complete() {
     // command, however, starts at the beginning of its physical line.
     auto context = current.trimmed().startsWith('/') ? current : left;
     context.replace('\n', ' ');
-    const auto result = Terminal::complete(engine, context, continuing, fresh);
+    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh);
     if (result.candidates.isEmpty()) {
         view.message = QObject::tr("No matches");
         return;
@@ -261,25 +266,35 @@ void Workspace::complete() {
     view.message.clear();
     prefixStart = draft.cursor - context.mid(result.start, result.length).toStdWString().size();
     prefixEnd = draft.cursor;
-    while (prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
+    if (result.files) {
+        const auto end = draft.text.find_first_of(L"/\n", draft.cursor);
+        prefixEnd = end == draft.text.npos ? draft.text.size() : end;
+        view.files = view.palette = true;
+        view.submitPalette = result.candidates.first() == context.mid(result.start) && draft.cursor == draft.text.size();
+    }
+    while (!result.files && prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
            draft.text[prefixEnd] != L'{' && draft.text[prefixEnd] != L'}') ++prefixEnd;
     view.candidates = result.candidates;
     view.candidate = 0;
-    if (view.candidates.size() == 1) acceptCompletion();
+    if (!result.files && view.candidates.size() == 1) acceptCompletion();
 }
 
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
-    if ((prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])) &&
+    if (!view.files && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])) &&
         !(view.palette && (word == L"/back" || word == L"/cancel" || word == L"/show" || word == L"/quit")))
         word += L' ';
+    const bool nextDirectory = view.files ? word.back() == L'/' : word == L"/run ";
+    if (view.files && nextDirectory && prefixEnd < draft.text.size() && draft.text[prefixEnd] == L'/')
+        ++prefixEnd;
     draft.replace(prefixStart, prefixEnd, word);
-    view.palette = false;
+    view.files = view.palette = false;
+    if (nextDirectory) updatePalette(false);
     view.candidates.clear();
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
-    const bool filtering = view.palette;
+    const bool filtering = view.palette && (view.files || event.key != Key::Text || event.character != L' ');
     const bool pending = paletteDelay.isValid();
     paletteDelay.invalidate();
     const bool browsing = view.inspector && !view.inspector->expanded && view.inspector->plain.isEmpty();
@@ -409,7 +424,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             return true;
         }
         view.candidates.clear();
-        view.palette = false;
+        view.files = view.palette = false;
         if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) return true;
     }
     if (view.menu.page != Page::None) {
@@ -459,8 +474,8 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (key == Key::Search) { search(event); return true; }
     if (key == Key::Tab) {
         if (pending) updatePalette(true);
-        if (!view.palette) complete();
-        else if (view.candidates.size() == 1) acceptCompletion();
+        else complete();
+        if (view.palette && view.candidates.size() == 1) acceptCompletion();
         return true;
     }
     if (key == Key::Quit) return editing;

@@ -37,6 +37,7 @@ struct View {
     Menu menu;
     QStringList candidates;
     bool palette = false;
+    bool files = false;
     bool submitPalette = false;
     int candidate = 0;
     QString session, angle, base, wordSize, message;

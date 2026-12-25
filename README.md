@@ -55,6 +55,10 @@ palette appears. Type more letters to filter, or press Tab for immediate
 completion. Use ↑ and ↓ to choose a suggestion. Enter fills in the command,
 then a separate Enter runs it. Esc closes the palette and keeps your text.
 
+Type `/run ` and pause for 500 ms to browse files, or press Tab immediately.
+Choose a directory to continue inside it. Choose a file to review the
+path, then press Enter to run it. Paths can contain spaces.
+
 Both terminal clients accept `/help`, `/history`, `/results`, `/full`, `/run`,
 `/session` and `/quit`. See [slash commands](docs/manual/cli.md#slash-commands)
 for examples.
