@@ -13,6 +13,23 @@ void Panel::open(const QString &name, const Backend &engine) {
                    {"D", "DEC  ·  10", "dec"}, {"H", "HEX  ·  16", "hex"},
                    {"S", "X → STWS  (1–64 bit)", "stws"}, {"R", "RCWS → X", "rcws"}};
     }
+    if (id == "F4") {
+        title = QObject::tr("Angle");
+        status = engine.angleUnit();
+        choices = {{"D", "DEG  ·  360°", "deg"}, {"R", "RAD  ·  2π", "rad"},
+                   {"G", "GRAD  ·  400", "grad"}};
+    }
+    if (id == "F6") {
+        title = QObject::tr("Complex");
+        status = engine.display().value("complexMode").toString() + "  ·  " + engine.angleUnit();
+        choices = {{"E", QObject::tr("Enter complex number"), "components"},
+                   {"I", QObject::tr("Imaginary unit"), "imaginaryUnit"},
+                   {"R", "RECT  ·  (a,b)", "rect"}, {"P", "POLAR  ·  r ∠ θ", "polar"},
+                   {"R→C", QObject::tr("Combine"), "r→c"}, {"C→R", QObject::tr("Split"), "c→r"},
+                   {"RE", QObject::tr("Real part"), "re"}, {"IM", QObject::tr("Imaginary part"), "im"},
+                   {"CONJ", QObject::tr("Conjugate"), "conj"}, {"ABS", QObject::tr("Magnitude"), "abs"},
+                   {"ARG", QObject::tr("Angle"), "arg"}, {"SIGN", QObject::tr("Direction"), "sign"}};
+    }
     filterChoices();
     updatePreview(engine);
 }
@@ -66,6 +83,10 @@ void Panel::updatePreview(const Backend &engine) {
     if (matches.isEmpty()) return;
     const auto &item = current();
     if (item.action.isEmpty()) return;
+    if (item.action == "components") {
+        preview = "(a,b)";
+        return;
+    }
     Backend copy;
     const auto options = engine.options();
     for (auto it = options.cbegin(); it != options.cend(); ++it) copy.configure(it.key(), it.value());
@@ -81,8 +102,14 @@ void Panel::updatePreview(const Backend &engine) {
         const auto mode = copy.display();
         preview = mode.value("base").toString() + "  ·  " + mode.value("wordSize").toString() + " bit";
         if (copy.hasX()) preview += "   X  " + copy.rows().last();
-    }
-    else if (copy.hasX()) preview = "X  " + copy.rows().last();
+    } else if (id == "F4") preview = copy.angleUnit();
+    else if (item.action == "polar" || item.action == "rect") {
+        preview = copy.display().value("complexMode").toString();
+        if (copy.hasX()) preview += "   X  " + copy.rows().last();
+    } else if (item.action == "c→r") {
+        const auto rows = copy.rows();
+        preview = "Y  " + rows.at(rows.size() - 2) + "   X  " + rows.last();
+    } else if (copy.hasX()) preview = "X  " + copy.rows().last();
 }
 
 void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
@@ -97,13 +124,20 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         return;
     }
     if (p.matches.isEmpty() || p.invalid) return;
-    const auto item = p.current();
+    auto item = p.current();
+    if (item.action == "components") {
+        QString real, imaginary;
+        if (!screen.ask(QObject::tr("Real part"), real) ||
+            !screen.ask(QObject::tr("Imaginary part"), imaginary)) return;
+        item.action = "paste";
+        item.payload = "(" + real + "," + imaginary + ")";
+    }
     if (item.action.isEmpty()) return;
     if (!item.confirmation.isEmpty() && !screen.confirm(item.confirmation)) return;
     Panel::apply(engine, item);
     if (!engine.error().isEmpty()) {
         p.preview = engine.error();
-        p.invalid = true;
+        p.invalid = p.current().action != "components";
         return;
     }
     p = {};

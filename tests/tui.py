@@ -118,6 +118,20 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Stack")
         t.send(b"\x04")
 
+    # Phase 4C
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"draft\033OSr\r\x0c")
+        t.expect(b"RAD")
+        t.expect(b"draft")
+        t.send(b"\033[17~e\r")
+        t.expect(b"Real part")
+        t.send(b"3\r4\r\x0c")
+        t.expect(b"(3,4)")
+        t.send(b"\033[17~p\r\x0c")
+        t.expect("∠".encode())
+        t.send(b"\x15\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

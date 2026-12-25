@@ -204,6 +204,8 @@ Event Screen::next(int timeout) {
         case KEY_BACKSPACE: return {Key::Backspace};
         case KEY_DC: return {Key::Delete};
         case KEY_F(3): return {Key::Panel, 3};
+        case KEY_F(4): return {Key::Panel, 4};
+        case KEY_F(6): return {Key::Panel, 6};
         case KEY_F(11): return {Key::Inspect};
         case KEY_F(1): return {Key::Help};
         case KEY_UP: return {Key::Up};
