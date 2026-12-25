@@ -259,6 +259,18 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             return true;
         }
         if (!depth) return true;
+        if (key == Key::Text && event.character == L' ') {
+            selection.expanded = !selection.expanded;
+            selection.scroll = 0;
+            return true;
+        }
+        if (selection.expanded) {
+            if (key == Key::Up || key == Key::PageUp)
+                selection.scroll = qMax(0, selection.scroll - (key == Key::Up ? 1 : pageSize));
+            if (key == Key::Down || key == Key::PageDown)
+                selection.scroll += key == Key::Down ? 1 : pageSize;
+            return true;
+        }
         if (key == Key::Home) selection.level = depth;
         if (key == Key::End) selection.level = 1;
         if (key == Key::Up || key == Key::PageUp)

@@ -17,6 +17,8 @@ struct Search {
 struct Inspector {
     int level = 1;
     int bottom = 1;
+    bool expanded = false;
+    int scroll = 0;
 };
 
 struct View {

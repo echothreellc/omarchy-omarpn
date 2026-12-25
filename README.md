@@ -46,6 +46,11 @@ Down moves toward X, and Page Up and Page Down move a screen at a time.
 Home selects the deepest level and End selects X. Esc returns to the
 original draft and cursor.
 
+In the inspector, press **Space** to switch between the list and the
+selected value's type, displayed text and stored literal. Use Up, Down
+or the page keys to scroll long values. Stored words include bits hidden
+by the current word size.
+
 The boxed editor grows to five rows as you type. At 80 × 24, recent
 results appear below the stack. At 96 × 20 or larger, registers A–F
 appear alongside it. When space gets tight, the stack takes priority.

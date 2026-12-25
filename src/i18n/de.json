@@ -423,5 +423,10 @@
   "Set VISUAL or EDITOR to edit the draft.": "Zum Bearbeiten VISUAL oder EDITOR setzen.",
   "Editor failed. Draft unchanged.": "Editorfehler. Entwurf unverändert.",
   "Cannot save draft.": "Entwurf kann nicht gespeichert werden.",
-  "Cannot read edited draft.": "Bearbeiteter Entwurf nicht lesbar."
+  "Cannot read edited draft.": "Bearbeiteter Entwurf nicht lesbar.",
+  "Word": "Binärwort",
+  "Displayed": "Angezeigt",
+  "Stored": "Gespeichert",
+  "Space  Inspect": "Leertaste  Prüfen",
+  "Space  Stack": "Leertaste  Stapel"
 }

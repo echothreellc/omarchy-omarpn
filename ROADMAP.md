@@ -106,7 +106,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 2F. External editor and end-to-end verification
 - [ ] **TUI phase 3.** Add the stack browser, precision inspection, copying and indexed operations.
   - [x] 3A. F9 stack browser
-  - [ ] 3B. Precision inspector
+  - [x] 3B. Precision inspector
   - [ ] 3C. Indexed stack operations
   - [ ] 3D. Full-value clipboard and fallback
   - [ ] 3E. Highlight-to-copy and native selection

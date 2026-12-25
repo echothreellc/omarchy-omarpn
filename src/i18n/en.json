@@ -423,5 +423,10 @@
   "Set VISUAL or EDITOR to edit the draft.": "Set VISUAL or EDITOR to edit the draft.",
   "Editor failed. Draft unchanged.": "Editor failed. Draft unchanged.",
   "Cannot save draft.": "Cannot save draft.",
-  "Cannot read edited draft.": "Cannot read edited draft."
+  "Cannot read edited draft.": "Cannot read edited draft.",
+  "Word": "Word",
+  "Displayed": "Displayed",
+  "Stored": "Stored",
+  "Space  Inspect": "Space  Inspect",
+  "Space  Stack": "Space  Stack"
 }

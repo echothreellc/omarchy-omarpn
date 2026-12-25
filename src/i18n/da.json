@@ -423,5 +423,10 @@
   "Set VISUAL or EDITOR to edit the draft.": "Angiv VISUAL eller EDITOR for at redigere kladden.",
   "Editor failed. Draft unchanged.": "Editorfejl. Kladden er uændret.",
   "Cannot save draft.": "Kan ikke gemme kladde.",
-  "Cannot read edited draft.": "Kan ikke læse den redigerede kladde."
+  "Cannot read edited draft.": "Kan ikke læse den redigerede kladde.",
+  "Word": "Ord",
+  "Displayed": "Vist",
+  "Stored": "Gemt",
+  "Space  Inspect": "Mellemrum  Undersøg",
+  "Space  Stack": "Mellemrum  Stak"
 }

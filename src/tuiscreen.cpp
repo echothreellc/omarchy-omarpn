@@ -471,6 +471,21 @@ bool Screen::confirm(const QString &message) {
     return ask(message, answer) && (answer.toLower() == "y" || answer.toLower() == "yes");
 }
 
+static QString valueType(const QVariantMap &fields, const View &view) {
+    const auto size = fields.value("dimensions").toString();
+    if (fields.contains("matrix")) return QObject::tr("Matrix (%1)").arg(size);
+    if (fields.contains("vector")) return QObject::tr("Vector (%1)").arg(size);
+    if (fields.contains("list")) return QObject::tr("List (%1)").arg(fields.value("count").toInt());
+    if (fields.contains("real")) return QObject::tr("Complex");
+    if (fields.contains("fraction")) return QObject::tr("Fraction");
+    if (fields.contains("decimal")) return QObject::tr("Decimal value");
+    if (fields.contains("16")) return QObject::tr("Word") + "  " + view.base + "  " + view.wordSize;
+    if (fields.contains("string")) return QObject::tr("String");
+    if (fields.contains("program")) return QObject::tr("Program");
+    if (fields.contains("expression")) return QObject::tr("Expression");
+    return QObject::tr("Value");
+}
+
 static void stackPanel(View &view, int height) {
     auto &selection = *view.inspector;
     const int depth = view.stack.size();
@@ -596,8 +611,19 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     put(0, 9, printable(view.session), width - 8, A_BOLD);
     if (view.inspector) {
         curs_set(0);
-        stackPanel(view, pageSize(Page::None));
-        drawHints({QObject::tr("Esc  Back"), QObject::tr("Scroll") + "  ↑ ↓"});
+        auto &selection = *view.inspector;
+        if (selection.expanded) {
+            const auto fields = engine.inspectLevel(selection.level);
+            QStringList lines{valueType(fields, view)};
+            if (fields.contains("unit")) lines << QObject::tr("Unit") + "  " + fields.value("unit").toString();
+            lines << "" << QObject::tr("Displayed") << view.stack.at(view.stack.size() - selection.level)
+                  << "" << QObject::tr("Stored") << fields.value("literal").toString();
+            if (fields.contains("fraction"))
+                lines << "" << QObject::tr("Decimal value") << fields.value("decimal").toString();
+            report(lines, selection.scroll, pageSize(Page::None), QObject::tr("Level %1").arg(selection.level));
+        } else stackPanel(view, pageSize(Page::None));
+        drawHints({QObject::tr("Esc  Back"), selection.expanded ? QObject::tr("Space  Stack") : QObject::tr("Space  Inspect"),
+                   QObject::tr("Scroll") + "  ↑ ↓"});
         return refresh() != ERR;
     }
     if (!view.report.isEmpty()) {

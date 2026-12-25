@@ -423,5 +423,10 @@
   "Set VISUAL or EDITOR to edit the draft.": "Définissez VISUAL ou EDITOR pour modifier le brouillon.",
   "Editor failed. Draft unchanged.": "Échec de l’éditeur. Brouillon inchangé.",
   "Cannot save draft.": "Impossible d’enregistrer le brouillon.",
-  "Cannot read edited draft.": "Impossible de lire le brouillon modifié."
+  "Cannot read edited draft.": "Impossible de lire le brouillon modifié.",
+  "Word": "Mot",
+  "Displayed": "Affichage",
+  "Stored": "Valeur stockée",
+  "Space  Inspect": "Espace  Inspecter",
+  "Space  Stack": "Espace  Pile"
 }

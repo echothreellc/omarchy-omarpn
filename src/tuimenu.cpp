@@ -55,6 +55,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "Ctrl+Q", QObject::tr("Quit"), prompt}
     };
     if (activeOnly) return common + (report ? navigation : input);
+    common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
     const Binding cancel{Action::None, "Ctrl+G", QObject::tr("Cancel"), QObject::tr("Program")};
     return common + (report ? navigation + input : input + navigation) + QList<Binding>{cancel};
 }
