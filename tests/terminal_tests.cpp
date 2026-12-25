@@ -78,6 +78,109 @@ int main(int argc, char **argv) try {
     QString messages;
     QTextStream out(&messages);
     {
+        Terminal::Config settings;
+        Backend origin, destination;
+        Terminal::Workspace writer(origin, settings, out, out, false);
+        Terminal::Workspace reader(destination, settings, out, out, false);
+        const auto table = root.filePath("my  table.csv");
+        const auto object = root.filePath("named object");
+        auto bytes = [](const QString &path) {
+            QFile f(path);
+            CHECK(f.open(QIODevice::ReadOnly));
+            return f.readAll();
+        };
+        auto put = [](const QString &path, const QByteArray &data) {
+            QFile f(path);
+            CHECK(f.open(QIODevice::WriteOnly) && f.write(data) == data.size());
+        };
+        CHECK(!writer.submit("/export matrix " + table).evaluation.ok());
+        CHECK(!writer.submit("/export object absent " + object).evaluation.ok());
+        CHECK(!writer.submit("/import vector").evaluation.ok());
+        CHECK(!writer.submit("/import stats " + object).evaluation.ok());
+        CHECK(!writer.submit("/import matrix " + table).evaluation.ok());
+        CHECK(!writer.submit("/export stats " + table).evaluation.ok());
+        CHECK(writer.submit("[[1/3 2][3 4]]").evaluation.ok());
+        CHECK(writer.submit("/export matrix " + table).evaluation.ok());
+        const auto original = bytes(table);
+        CHECK(original == "1/3,2\n3,4\n");
+        CHECK(!(QFileInfo(table).permissions() & (QFile::ReadGroup | QFile::ReadOther)));
+        CHECK(reader.submit("/import matrix " + table).evaluation.ok());
+        CHECK(destination.rows(true) == origin.rows(true));
+        CHECK(reader.submit("undo").evaluation.ok() && !destination.hasX());
+        CHECK(writer.submit("[5 6]").evaluation.ok());
+        writer.confirm = [](const QString &) { return false; };
+        writer.submit("/export vector " + table);
+        CHECK(bytes(table) == original);
+        writer.confirm = [&](const QString &) { put(table, "changed"); return true; };
+        CHECK(!writer.submit("/export vector " + table).evaluation.ok() && bytes(table) == "changed");
+        writer.confirm = [](const QString &) { return true; };
+        CHECK(writer.submit("/export vector " + table).evaluation.ok() && bytes(table) == "5,6\n");
+        CHECK(reader.submit("/import vector " + table).evaluation.ok());
+        CHECK(destination.rows(true).last() == "[5 6]");
+        const auto linked = root.filePath("linked.csv");
+        CHECK(QFile::link(table, linked));
+        CHECK(!writer.submit("/export vector " + linked).evaluation.ok());
+        CHECK(!reader.submit("/import matrix " + linked).evaluation.ok());
+        CHECK(bytes(table) == "5,6\n");
+        const auto tsv = root.filePath("data.tsv");
+        put(tsv, "1\t2,5\r\n3\t4\r\n");
+        CHECK(reader.submit("/import stats " + tsv).evaluation.ok());
+        CHECK(reader.submit("/export stats " + table).evaluation.ok());
+        CHECK(bytes(table) == "5,6\n"); // No confirmation handler means no overwrite.
+        CHECK(reader.submit("/export stats " + tsv + ".csv").evaluation.ok());
+        CHECK(bytes(tsv + ".csv") == "1,2.5\n3,4\n");
+        const auto safe = destination.saveWithHistory();
+        for (auto bad : {"1\t2\n3", "1\tclear", "", "1\n\n2"}) {
+            put(tsv, bad);
+            CHECK(!reader.submit("/import stats " + tsv).evaluation.ok());
+            CHECK(destination.saveWithHistory() == safe);
+        }
+        CHECK(writer.submit("1/3_m dist sto << 2 * >> twice sto 'cube(x)=x^3' define").evaluation.ok());
+        for (const QString name : {"dist", "twice", "cube"}) {
+            CHECK(writer.submit("/export object " + name + " " + object).evaluation.ok());
+            CHECK(reader.submit("/import object " + object).evaluation.ok());
+            CHECK(destination.saveObject(name) == origin.saveObject(name));
+            const auto checkpoint = destination.saveWithHistory();
+            CHECK(!reader.submit("/import object " + object).evaluation.ok());
+            CHECK(destination.saveWithHistory() == checkpoint);
+        }
+        CHECK(reader.submit("undo").evaluation.ok() && destination.saveObject("cube").isEmpty());
+        CHECK(reader.submit("redo").evaluation.ok());
+        CHECK(reader.submit("3 twice cube").evaluation.ok() && destination.rows(true).last() == "216");
+        auto corrupt = bytes(object);
+        corrupt.back() ^= 1;
+        put(object, corrupt);
+        CHECK(!reader.submit("/import object " + object).evaluation.ok());
+        Backend unrelated;
+        CHECK(Terminal::evaluate(unrelated, "5 foo sto 2").ok());
+        CHECK(!destination.importObject(unrelated.save()).isEmpty());
+        CHECK(!destination.importObject(Backend().save()).isEmpty());
+        CHECK(Terminal::completeInteractive(origin, "/export object tw", false, false).candidates == QStringList{"twice"});
+        CHECK(Terminal::completeInteractive(origin, "/import mat", false, false).candidates == QStringList{"matrix"});
+        CHECK(Terminal::completeInteractive(origin, "/import matrix " + root.filePath("my "), false, false).files);
+        const auto snapshot = root.filePath("portable session");
+        CHECK(writer.submit("2 3 +").evaluation.ok());
+        CHECK(writer.submit("undo").evaluation.ok());
+        const auto before = origin.saveWithHistory();
+        CHECK(writer.submit("/export session " + snapshot).evaluation.ok());
+        CHECK(!reader.submit("/import session restored " + snapshot).evaluation.ok());
+        CHECK(reader.sessions.open("recipient", [](const QString &, QString &) { return true; }));
+        CHECK(!reader.submit("/import session ../outside " + snapshot).evaluation.ok());
+        CHECK(!QFile::exists(root.filePath("omarpn-cli/outside")));
+        reader.submit("/import session restored " + snapshot);
+        CHECK(reader.sessions.name() == "recipient");
+        Backend restored;
+        Terminal::Workspace copy(restored, settings, out, out, false);
+        CHECK(copy.sessions.open("restored"));
+        CHECK(restored.saveWithHistory() == before);
+        CHECK(copy.sessions.history().lines == writer.sessions.history().lines);
+        CHECK(copy.submit("redo").evaluation.ok() && restored.rows().last() == "5");
+        CHECK(reader.submit("/import session restored " + snapshot).evaluation.error == "Session already exists");
+        put(snapshot, bytes(snapshot).chopped(1));
+        CHECK(!reader.submit("/import session damaged " + snapshot).evaluation.ok());
+        CHECK(!CliSessions::names().contains("damaged"));
+    }
+    {
         Terminal::Config prefs;
         CHECK(prefs.read(out) && !QFile::exists(prefs.path()));
         CHECK(QDir().mkpath(Terminal::configDirectory()));

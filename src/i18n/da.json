@@ -1,4 +1,12 @@
 {
+  "Invalid transfer file": "Ugyldig overførselsfil",
+  "Cannot export file": "Kan ikke eksportere filen",
+  "Cannot import file": "Kan ikke importere filen",
+  "File changed. Try again.": "Filen er ændret. Prøv igen.",
+  "Use a .csv or .tsv file": "Brug en .csv- eller .tsv-fil",
+  "Imported": "Importeret",
+  "Import a table, named object or session.": "Importér en tabel, et navngivet objekt eller en session.",
+  "Export a table, named object or session.": "Eksportér en tabel, et navngivet objekt eller en session.",
   "Start without a saved session": "Start uden en gemt session",
   "Open a named session": "Åbn en navngivet session",
   "Ignore configuration and startup script": "Ignorer opsætning og startscript",

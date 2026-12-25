@@ -136,6 +136,11 @@ Use `/config list` to inspect terminal preferences. Try `/config set precision 1
 values. The TUI also opens suggestions after 500 ms. See
 [configuration commands](sessions.md#configuration-commands).
 
+Use [`/import` and `/export`](terminal-transfer.md) to move sessions, named
+objects and numeric tables. Pause after the command and a space to pick
+the type, then complete the filename. Press Enter at a replacement prompt
+to keep the existing file.
+
 Both terminal clients accept `/config`, `/help`, `/history`, `/results`, `/full`, `/run`,
 `/session` and `/quit`. See [slash commands](cli.md#slash-commands)
 for examples.

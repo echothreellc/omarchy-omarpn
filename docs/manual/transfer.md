@@ -4,6 +4,8 @@
 
 [Command spellings](#command-spellings) · [Transfer limits](#transfer-limits)
 
+For native session archives, named objects and CSV or TSV files, see [Moving data between calculators](terminal-transfer.md).
+
 The CLI can translate a portable subset of User RPL without executing it.
 Use lowercase commands in OmaRPN and the HP spellings in calculator files.
 Both translation commands read one file and write to standard output. Run

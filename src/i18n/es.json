@@ -1,4 +1,12 @@
 {
+  "Invalid transfer file": "Archivo de transferencia no válido",
+  "Cannot export file": "No se puede exportar el archivo",
+  "Cannot import file": "No se puede importar el archivo",
+  "File changed. Try again.": "El archivo ha cambiado. Inténtelo de nuevo.",
+  "Use a .csv or .tsv file": "Use un archivo .csv o .tsv",
+  "Imported": "Importado",
+  "Import a table, named object or session.": "Importar una tabla, un objeto con nombre o una sesión.",
+  "Export a table, named object or session.": "Exportar una tabla, un objeto con nombre o una sesión.",
   "Start without a saved session": "Iniciar sin sesión guardada",
   "Open a named session": "Abrir una sesión con nombre",
   "Ignore configuration and startup script": "Ignorar la configuración y el script de inicio",

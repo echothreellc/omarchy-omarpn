@@ -133,6 +133,8 @@ public:
     };
     void startSession(const SessionDefaults &defaults);
     QByteArray save() const;
+    QByteArray saveObject(const QString &name) const;
+    QString importObject(const QByteArray &data);
     QByteArray saveWithHistory() const;
     bool restore(const QByteArray &data);
     int undoDepth() const { return undo.size(); }
@@ -379,7 +381,7 @@ private:
     void resetModes();
     QString execute(const QString &key, const QString &payload,
                     std::optional<StackAction> indexed = {}, int level = 0,
-                    const DefinitionEdit *edit = nullptr);
+                    const DefinitionEdit *edit = nullptr, const Value *imported = nullptr);
     QString applyDefinition(const DefinitionEdit &edit);
     QString applyLevel(StackAction action, int level);
     static constexpr int instructionLimit = 10000;

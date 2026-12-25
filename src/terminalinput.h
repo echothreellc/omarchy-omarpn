@@ -38,6 +38,8 @@ Completion complete(const Backend &engine, const QString &left, bool continuing)
 // Interactive editors only. May enumerate local paths and session names.
 Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool fresh);
 const QStringList &slashCommands(bool continuing);
+// Start of the final verbatim path operand, or -1 before that operand.
+qsizetype fileArgument(const QString &line);
 bool isSlashCommand(const QString &line);
 bool incomplete(const QString &line);
 int keyCode(unsigned char c);

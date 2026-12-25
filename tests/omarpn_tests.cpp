@@ -2766,6 +2766,28 @@ private slots:
         QCOMPARE(b.rows(true).last(), QString("{ 1/3 }"));
     }
 
+    void portableNamedValue() {
+        Backend source, target;
+        source.press("paste", "1/3_m");
+        source.press("sto", "third");
+        const auto data = source.saveObject("third");
+        QVERIFY(!data.isEmpty());
+        source.press("paste", "99");
+        QCOMPARE(source.saveObject("third"), data);
+        target.press("paste", "7");
+        QVERIFY(target.importObject(data).isEmpty());
+        QCOMPARE(target.rows(), QStringList{"7"});
+        const auto before = target.saveWithHistory();
+        QVERIFY(!target.importObject(data).isEmpty());
+        QVERIFY(!target.importObject(data.chopped(1)).isEmpty());
+        QCOMPARE(target.saveWithHistory(), before);
+        target.press("undo");
+        QVERIFY(target.saveObject("third").isEmpty());
+        target.press("redo");
+        target.press("rcl", "third");
+        QCOMPARE(target.rows(true).last(), QString("1/3_m"));
+    }
+
     void valueSessionCompatibility() {
         // Compressed saveWithHistory() from afb417e. Record the mixed list,
         // calculate 7 2 -, square the result and undo the square.

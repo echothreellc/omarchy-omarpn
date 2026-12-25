@@ -293,6 +293,8 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"/config", {"/config [list|get NAME|set NAME VALUE|unset NAME|reset|reload|path|help]",
                      "/config set precision 16", QObject::tr("Manage terminal preferences.")}},
         {"/full", {"/full [N | stack | regs | vars | results]", "/full 2", QObject::tr("Show stored precision once. Without an argument, show x.")}},
+        {"/import", {"/import (matrix|vector|stats|object) PATH  |  /import session NAME PATH", "/import matrix data.csv", QObject::tr("Import a table, named object or session.")}},
+        {"/export", {"/export (matrix|vector|stats|session) PATH  |  /export object NAME PATH", "/export object cube cube.omarpn", QObject::tr("Export a table, named object or session.")}},
         {"/run", {"/run PATH", "/run triangle.rpn", QObject::tr("Run an RPN file on the current stack. A failure restores the previous state.")}},
         {"/history", {"/history [N]", "/history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"/show", {"/show", {}, QObject::tr("Show the multiline draft.")}},

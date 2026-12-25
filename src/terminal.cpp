@@ -220,6 +220,8 @@ Reply Workspace::submit(QString line) {
     const auto argument = line.simplified().section(' ', 1);
     if (line == "/quit") {
         reply.action = Action::Quit;
+    } else if (command == "/import" || command == "/export") {
+        return transfer(line);
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {

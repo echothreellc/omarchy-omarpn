@@ -473,6 +473,19 @@ bool CliSessions::create(const QString &name, const QByteArray &data, const QLis
     return true;
 }
 
+QString CliSessions::importSession(const QString &name, const QByteArray &data, const QList<QByteArray> &lines) {
+    if (!lock) return QObject::tr("Session management unavailable with --fresh");
+    if (!validName(name) || !safe(name)) return QObject::tr("Invalid session name");
+    if (active == name || QFileInfo::exists(directory(name))) return QObject::tr("Session already exists");
+    Backend check;
+    if (!data.startsWith("OMARPN") || data.size() < 8 || data[7] != 'H' || !check.restore(data))
+        return QObject::tr("Invalid or unsupported session");
+    auto guard = acquire(name);
+    if (!guard || !owned(*guard) || !create(name, data, lines)) return QObject::tr("Cannot import file");
+    out << QObject::tr("Created session") << " " << name << Qt::endl;
+    return {};
+}
+
 bool CliSessions::change(const QString &name, bool createNew, const Startup &startup) {
     if (active == name) return fail(QObject::tr("Session already active"));
     auto destination = acquire(name);

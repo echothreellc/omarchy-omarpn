@@ -730,6 +730,22 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\r")
         t.expect(b"\033[?1049l")
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"[3 4]\r/export vector ~/points.tsv\r")
+        t.expect(b"Saved")
+        t.send(b"[5 6]\r/export vector ~/points.tsv\r")
+        t.expect(b"Replace")
+        t.send(b"n\r\x0c")
+        t.expect(b"OmaRPN")
+        assert Path(root, "points.tsv").read_text() == "3\t4\n"
+        t.send(b"/import vec\t")
+        t.expect(b"vector")
+        t.send(b"\r~/points.tsv\rabs\r\x0c")
+        t.expect(b"OmaRPN")
+        t.expect(b"5")
+        t.send(b"/quit\r")
+
     # A quick division must never flash the palette. Idle slash starts with
     # Division, and choosing a command only edits the draft.
     with launch("--fresh", "--no-config", "--no-color") as t:

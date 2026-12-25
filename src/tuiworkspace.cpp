@@ -261,7 +261,8 @@ static View::Palette argumentPalette(const QString &line, bool fresh) {
             return View::ConfigValues;
     }
     if (command == "/help") return View::HelpTopics;
-    if (command == "/run") return View::Files;
+    if (Terminal::fileArgument(line) >= 0) return View::Files;
+    if (before == "/import" || before == "/export" || before == "/export object") return View::Transfer;
     if (before == "/full" && (space + 1 == line.size() || !line.at(space + 1).isDigit()))
         return View::FullTargets;
     if (before == "/session") return View::SessionCommands;
@@ -312,8 +313,7 @@ void Workspace::complete() {
         auto start = context.lastIndexOf(' ') + 1;
         if (palette == View::HelpTopics) start = context.indexOf("/help") + 6;
         if (palette == View::Files) {
-            start = context.indexOf("/run") + 5;
-            while (start < context.size() && context.at(start).isSpace()) ++start;
+            start = Terminal::fileArgument(context);
             start = qMax(start, context.lastIndexOf('/') + 1);
         }
         const auto query = context.mid(start);
@@ -351,9 +351,9 @@ void Workspace::complete() {
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
     const bool takesArgument = (view.palette == View::Commands &&
-        (word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
+        (word == L"/import" || word == L"/export" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
          word == L"/results" || word == L"/history")) ||
-        view.palette == View::ConfigSet ||
+        view.palette == View::Transfer || view.palette == View::ConfigSet ||
         (view.palette == View::ConfigCommands && (word == L"set" || word == L"get" || word == L"unset")) ||
         (view.palette == View::SessionCommands && word != L"list" && word != L"-" && word != L"help");
     if ((takesArgument || !view.palette) && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))

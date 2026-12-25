@@ -6,7 +6,7 @@
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/config", "/full", "/help", "/history", "/quit", "/results", "/run", "/session"};
+    static const QStringList commands{"/config", "/export", "/full", "/help", "/history", "/import", "/quit", "/results", "/run", "/session"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }
@@ -15,13 +15,16 @@ bool isSlashCommand(const QString &line) {
     return line.startsWith('/') && line.size() > 1 && line[1].isLetter();
 }
 
-static QRegularExpressionMatch runCommand(const QString &line) {
-    static const QRegularExpression run(R"(^[ \t]*(/run)[ \t]+)");
-    return run.match(line);
+qsizetype fileArgument(const QString &line) {
+    // The final path may contain spaces. Named exports and session imports
+    // consume one additional word before the path.
+    static const QRegularExpression pattern(
+        R"(^[ \t]*(?:/run|/(?:import|export)\s+(?:matrix|vector|stats)|/import\s+object|/export\s+session|(?:/export\s+object|/import\s+session)\s+\S+)\s+)");
+    return pattern.match(line).capturedEnd();
 }
 
 static Completion runFiles(const QString &left, qsizetype pathStart) {
-    // /run takes the rest of the line verbatim, including spaces in names.
+    // File commands take the rest of the line verbatim, including spaces in names.
     const auto start = qMax(pathStart, left.lastIndexOf('/') + 1);
     auto directory = left.mid(pathStart, start - pathStart);
     if (directory.startsWith("~/")) directory.replace(0, 1, QDir::homePath());
@@ -45,11 +48,18 @@ static Completion runFiles(const QString &left, qsizetype pathStart) {
 
 Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
     if (!continuing) {
-        const auto match = runCommand(left);
-        if (match.hasMatch()) return runFiles(left, match.capturedEnd());
+        const auto path = fileArgument(left);
+        if (path >= 0) return runFiles(left, path);
     }
     const auto start = left.lastIndexOf(' ') + 1;
     const auto before = left.left(start).simplified();
+    if (!continuing && (before == "/import" || before == "/export" || before == "/export object")) {
+        QStringList words{"matrix", "vector", "stats", "object", "session"};
+        if (before == "/export object") words = engine.variables().keys();
+        if (freshSession && before == "/import") words.removeAll("session");
+        const auto prefix = left.mid(start);
+        return {start, prefix.size(), words.filter(prefix, Qt::CaseInsensitive)};
+    }
     if (!continuing && before.section(' ', 0, 0) == "/config") {
         const auto prefix = left.mid(start);
         QStringList words, exact, starts, parts;
@@ -153,11 +163,15 @@ QList<Span> classify(const Backend &engine, const QString &line) {
         slashCommands(false) + slashCommands(true);
     static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
     QList<Span> result;
-    const auto run = runCommand(line);
-    if (run.hasMatch()) {
-        result.append({run.capturedStart(1), run.capturedLength(1), Role::Command});
-        if (run.capturedEnd() < line.size())
-            result.append({run.capturedEnd(), line.size() - run.capturedEnd(), Role::Name});
+    const auto path = fileArgument(line);
+    if (path >= 0) {
+        const auto command = line.indexOf('/');
+        const auto length = line.mid(command).simplified().section(' ', 0, 0).size();
+        result.append({command, length, Role::Command});
+        auto argument = command + length;
+        while (argument < line.size() && line[argument].isSpace()) ++argument;
+        if (argument < line.size())
+            result.append({argument, line.size() - argument, Role::Name});
         return result;
     }
     int wordBase = 0;

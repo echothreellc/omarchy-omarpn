@@ -249,6 +249,27 @@ QByteArray Backend::save() const {
     return wrapRecord('S', encodeState(state));
 }
 
+// A portable object is a snapshot containing only the original named value.
+// Keep exact operands and definitions without evaluating their source text.
+QByteArray Backend::saveObject(const QString &name) const {
+    const auto it = state.variables.constFind(name);
+    if (it == state.variables.cend()) return {};
+    State snapshot;
+    snapshot.variables.insert(name, it.value());
+    return wrapRecord('S', encodeState(snapshot));
+}
+
+QString Backend::importObject(const QByteArray &data) {
+    Backend source;
+    if (!data.startsWith(recordMagic) || !source.restore(data) || source.state.variables.size() != 1)
+        return tr("Invalid transfer file");
+    const auto it = source.state.variables.cbegin();
+    if (source.saveObject(it.key()) != data) return tr("Invalid transfer file");
+    if (state.variables.contains(it.key())) return tr("Name already in use");
+    execute({}, it.key(), {}, 0, nullptr, &it.value());
+    return message;
+}
+
 // RPN8 and RPN9 are session wrappers. RPNA adds the second operand to RPN7.
 // RPNB prefixes a polar snapshot. Rectangular sessions retain their encoding.
 static constexpr quint32 polarHeader = 0x52504e42;
@@ -666,7 +687,7 @@ Backend::Diagnostic Backend::checkDefinition(const DefinitionEdit &edit) {
 }
 
 QString Backend::execute(const QString &key, const QString &payload,
-                         std::optional<StackAction> indexed, int level, const DefinitionEdit *edit) {
+                         std::optional<StackAction> indexed, int level, const DefinitionEdit *edit, const Value *imported) {
     QString copied;
     message.clear();
     const bool grouped = key == "undoEntry" || key == "redoEntry";
@@ -692,7 +713,8 @@ QString Backend::execute(const QString &key, const QString &payload,
         State before = state;
         const auto displayBefore = lcd;
         int remaining = instructionLimit;
-        if (edit) message = applyDefinition(*edit);
+        if (imported) state.variables.insert(payload, *imported);
+        else if (edit) message = applyDefinition(*edit);
         else message = indexed ? applyLevel(*indexed, level) : apply(key, payload, 0, remaining);
         if (message.isEmpty() && !state.fitsArrays()) message = tr("Array storage limit exceeded");
         if (!message.isEmpty()) {

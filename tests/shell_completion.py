@@ -38,7 +38,7 @@ for binary in clients:
 (home / "state/omarpn-cli/sessions/engineering").mkdir(parents=True)
 env = dict(os.environ, HOME=str(home), PATH=str(home) + ":" + os.environ["PATH"],
            XDG_CONFIG_HOME=str(home / "config"), XDG_STATE_HOME=str(home / "state"),
-           TERM="xterm", PS1="READY> ", INPUTRC="/dev/null", HISTFILE="/dev/null")
+           LC_ALL="C.UTF-8", TERM="xterm", PS1="READY> ", INPUTRC="/dev/null", HISTFILE="/dev/null")
 setup = ""
 args = [shell, "--noprofile", "--norc", "-i"]
 if shell == "fish":

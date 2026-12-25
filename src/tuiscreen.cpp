@@ -807,6 +807,7 @@ static QString commandLabel(const QString &command) {
     if (command == "/history") return QObject::tr("Command history");
     if (command == "/quit") return QObject::tr("Quit");
     if (command == "/results") return QObject::tr("Saved results");
+    if (command == "/import" || command == "/export") return commandHelp(command).note;
     if (command == "/run") return QObject::tr("Run a script");
     if (command == "/session") return QObject::tr("Manage sessions");
     if (command == "/show") return QObject::tr("Show the multiline draft.");
@@ -978,7 +979,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     const int height = view.search || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
     const int top = LINES - height - 1 - int(boxed);
-    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette ? 9 : 5));
+    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette == View::Commands ? 11 : view.palette ? 9 : 5));
     const int extra = view.search ? qMin(3, LINES - 10) : 0;
     const int last = top - 2 - (view.search ? extra + int(boxed) : choices) - int(LINES >= 24);
     curs_set(1);
@@ -1028,7 +1029,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
                          : view.palette == View::SessionCommands ? QObject::tr("Session commands")
                          : view.palette == View::FullTargets ? QObject::tr("Full precision")
                          : view.palette == View::HelpTopics ? QObject::tr("Help topics")
-                         : view.palette == View::Files ? QObject::tr("Files")
+                         : view.palette == View::Files || view.palette == View::Transfer ? QObject::tr("Files")
                          : view.palette == View::Commands ? QObject::tr("Commands")
                          : choices ? QObject::tr("Complete word") : QString();
         frame(top - 1 - choices, 0, top + height, COLS, title);

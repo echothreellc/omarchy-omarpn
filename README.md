@@ -28,6 +28,8 @@ Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
 
 Bash, Zsh and Fish support [shell completion](docs/manual/cli.md#shell-completion) for both terminal clients.
 
+Use [`/import` and `/export`](docs/manual/terminal-transfer.md) to move sessions, named objects and CSV or TSV tables between calculators.
+
 The CLI keeps exact fractions, polar complex numbers, vectors and quantities on the same stack.
 
 <img src="docs/screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">

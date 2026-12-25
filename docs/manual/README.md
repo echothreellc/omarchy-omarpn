@@ -60,6 +60,10 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 [Program display](interactive.md#program-display) · [Single keys and timing](interactive.md#single-keys-and-timing)
 
+**[Moving data between calculators](terminal-transfer.md)**
+
+[Whole sessions](terminal-transfer.md#whole-sessions) · [Named objects](terminal-transfer.md#one-named-object) · [CSV and TSV](terminal-transfer.md#numeric-csv-and-tsv)
+
 **[HP 48 User RPL files](transfer.md)**
 
 [Command spellings](transfer.md#command-spellings) · [Transfer limits](transfer.md#transfer-limits)

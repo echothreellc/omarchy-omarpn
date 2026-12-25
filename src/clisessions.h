@@ -43,6 +43,7 @@ public:
     bool open(const QString &name, const Ask &createPrompt = {});
     bool busy() const { return lockBusy; }
     bool persist();
+    QString importSession(const QString &name, const QByteArray &data, const QList<QByteArray> &lines);
     bool finish(const Ask &ask);
     void remember(const QByteArray &command);
     // True when the caller should display the newly loaded stack.

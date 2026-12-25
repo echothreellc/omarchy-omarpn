@@ -95,6 +95,7 @@ public:
 
 private:
     Backend &engine;
+    Reply transfer(const QString &line);
     bool enableStartup, full;
 };
 }

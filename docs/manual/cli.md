@@ -126,6 +126,8 @@ by a command name. A bare `/` divides Y by X. You can still enter `12 3 /`,
 | `/results sqrt` | Search saved expressions. Omit the query to list results or use a count. |
 | `/full 2` | Inspect level 2 at stored precision. Omit the level for X. |
 | `/run ~/math/example.rpn` | Run a script in this session. Tab completes paths, including names with spaces. |
+| `/export session ~/work.omarpn` | [Export a session, object or table](terminal-transfer.md). Confirm before replacing a file. |
+| `/import session travel ~/work.omarpn` | Create a new saved session. Use `/session use travel` to open it. |
 | `/session list` | List sessions. Use `/session help` for session management. |
 | `/quit` | Exit the interactive calculator. |
 

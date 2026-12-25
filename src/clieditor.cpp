@@ -61,7 +61,9 @@ unsigned char completeWord(EditLine *el, int) {
     if (matches.size() == 1) {
         if (!files) common += ' ';
     } else editor().pendingCompletion = common.startsWith(left.mid(start)) ? left.left(start) + common : left;
-    if (left.trimmed().startsWith("/config ") && matches.size() == 1 && length > 0) {
+    if (!files && matches.size() == 1 && length > 0 &&
+        (left.trimmed().startsWith("/config ") || left.trimmed().startsWith("/export ") ||
+         left.trimmed().startsWith("/import "))) {
         el_deletestr(el, int(left.mid(start).toUcs4().size()));
         el_insertstr(el, common.toUtf8().constData());
         return CC_REFRESH;
