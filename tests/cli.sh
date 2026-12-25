@@ -86,6 +86,13 @@ if command -v script >/dev/null; then
     session=$(printf '\033[A\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'2  40\r\n1  40\r\n'* ]]
+    # Wait for the prompt so the terminal passes Ctrl+R to libedit instead
+    # of consuming it as the line discipline's reprint character.
+    coproc SEARCH { OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null; }
+    read -r -d '>' -t 4 -u "${SEARCH[0]}" prompt
+    printf '\022 /\022\n\022120\007\nstack\nquit\n' >&"${SEARCH[1]}"
+    session=$(cat <&"${SEARCH[0]}")
+    [[ $session == *$'stack\r\n5  7\r\n4  4\r\n3  40\r\n2  40\r\n1  4\r\n'* ]]
     state_file=$XDG_STATE_HOME/omarpn-cli/session
     [[ $(stat -c %a "$state_file") == 600 ]]
     printf 'clear 8 stws rad hex 42 stoA 2 +\nquit\n' |

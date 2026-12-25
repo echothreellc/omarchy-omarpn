@@ -195,7 +195,8 @@ static void help(QTextStream &out) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n";
+    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n"
+        << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
 }
 
 int main(int argc, char **argv) {
@@ -308,6 +309,7 @@ int main(int argc, char **argv) {
         }
         if (interactive) {
             using_history();
+            rl_parse_and_bind("bind ^R em-inc-search-prev");
             static char breaks[] = " \t\n";
             rl_completer_word_break_characters = breaks;
             rl_attempted_completion_function = complete;

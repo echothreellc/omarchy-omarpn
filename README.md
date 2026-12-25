@@ -114,6 +114,11 @@ Quote expressions containing `*` so the shell leaves it intact. Run
 `omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
 Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
+Press **Ctrl+R** and type part of a command to search backward through
+history. Press **Ctrl+R** again for an older match, **Enter** to run the
+match, or **Ctrl+G** to cancel. Search includes saved commands unless you
+started with `--fresh`.
+
 Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
 `60_mp` and press **Tab** to complete `60_mph`. Matching is case-sensitive.
