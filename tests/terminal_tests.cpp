@@ -225,6 +225,24 @@ int main(int argc, char **argv) try {
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     using D = Backend::DefinitionEdit;
     {
+        Backend b;
+        const QString text = "«\n 1 3 for i\n i drop\n next\n»";
+        const auto body = Backend::checkDefinition({D::Create,{},{},"trial",text}).canonical;
+        const Terminal::SourceMap map(body, text, b.debugSites(body));
+        CHECK(!map.firstOnLine.contains(1) && map.firstOnLine.value(3) == 4);
+        CHECK(map.ranges.at(2).end == text.indexOf("\n i drop"));
+        const QString equation = "'fn(x)=x+x'";
+        CHECK(b.debugSites(equation).size() == 3);
+        CHECK(b.debugSites("'fn(x)='").isEmpty() && b.debugSites("<< bad").isEmpty());
+        int stops = 0;
+        auto driver = Terminal::debugger([&](const Backend &, const auto &, const QString &, bool) {
+            ++stops;
+            return Terminal::Resume::Continue;
+        }, [&](const auto &frame) { return frame.instruction == map.firstOnLine[3]; });
+        CHECK(Terminal::runCopy(b, {D::Create,{},{},"trial",text}, {}, driver).error.isEmpty());
+        CHECK(stops == 4);
+    }
+    {
         Backend live;
         CHECK(Terminal::evaluate(live, "'diff(a,b)=a-b' define << 9 4 diff >> subcall sto").ok());
         const auto saved = live.saveWithHistory();

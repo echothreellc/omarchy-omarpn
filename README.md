@@ -195,6 +195,10 @@ Ctrl+R tests the saved source or unsaved draft on a copy of the current calculat
 Esc closes the test stack without applying changes. At 90 columns or wider,
 the test stack appears beside the source.
 
+Ctrl+T starts the debugger on a copy. Ctrl+B toggles a line breakpoint.
+When paused, S steps into a call, N steps over, O steps out, C continues
+and Esc stops. Use ↑ and ↓ to select a line and B to toggle a breakpoint.
+
 E edits a separate draft. Enter inserts an indented line and Tab adds two spaces.
 Ctrl+O saves the definition in one undo step. Invalid drafts stay open
 with the error location selected. In the browser, press Tab

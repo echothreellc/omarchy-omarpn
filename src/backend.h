@@ -72,6 +72,7 @@ public:
     using Observer = std::function<bool(const Backend &, DebugEvent, const QList<DebugFrame> &,
                                         const QString &, bool caught)>;
     void debugCall(const QString &name, Observer observer);
+    QList<SourceRange> debugSites(const QString &canonical) const;
     struct Definition {
         enum Kind { Program, Function } kind = Program;
         QString name, source, declared;
@@ -396,6 +397,7 @@ private:
                               const QList<QMap<QString, Value>> &scopes = {}, const QString &name = {});
     static bool validString(const QString &text);
     static bool validProgram(const QString &source, int *at = nullptr);
+    QStringList programTokens(const QString &source, QList<SourceRange> *positions) const;
     QString runProgram(const QString &source, int depth, int &remaining, const QString &name = {});
     QString waitCommand(bool poll, int &remaining);
     bool validInput(const QString &reply) const;

@@ -74,6 +74,34 @@ TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
     return {copy.error(), copy.rows(true), copy.programDisplay().visibleLines()};
 }
 
+SourceMap::SourceMap(const QString &canonical, const QString &draft, const QList<Backend::SourceRange> &sites) {
+    QMap<qsizetype, qsizetype> offsets;
+    const bool equation = canonical.startsWith('\'');
+    const auto leading = draft.indexOf('\'');
+    if (!equation) {
+        QList<Backend::SourceRange> from, to;
+        Backend::tokenize(canonical, true, &from);
+        Backend::tokenize(draft, true, &to);
+        if (from.size() != to.size()) return;
+        for (int i = 0; i < from.size(); ++i) {
+            offsets.insert(from[i].start, to[i].start);
+            offsets.insert(from[i].end, to[i].end);
+        }
+    }
+    QList<qsizetype> lines{0};
+    for (qsizetype i = 0; i < draft.size(); ++i)
+        if (draft[i] == '\n') lines.append(i + 1);
+    for (const auto &site : sites) {
+        const auto begin = equation ? leading + site.start : offsets.value(site.start, -1);
+        const auto end = equation ? leading + site.end : offsets.value(site.end, -1);
+        if (begin >= 0 && end > begin) {
+            const int line = std::upper_bound(lines.cbegin(), lines.cend(), begin) - lines.cbegin();
+            if (!firstOnLine.contains(line)) firstOnLine.insert(line, ranges.size());
+        }
+        ranges.append({begin, end});
+    }
+}
+
 Backend::Observer debugger(Pause pause, Breakpoint breakpoint) {
     // Every Before event represents a new visit, even on a loop back edge.
     return [pause = std::move(pause), breakpoint = std::move(breakpoint),

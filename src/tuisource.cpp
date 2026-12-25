@@ -77,6 +77,7 @@ std::pair<size_t, size_t> SourceView::delimiters() const {
 
 void SourceView::edit(Event event) {
     status.clear();
+    const auto before = breaks.isEmpty() ? std::wstring{} : buffer.text;
     if (event.key == Key::Tab) buffer.replace(buffer.first(), buffer.last(), L"  ");
     else if (event.key == Key::Enter || event.key == Key::Newline) {
         const auto pos = buffer.first();
@@ -89,6 +90,7 @@ void SourceView::edit(Event event) {
             indent += L"  ";
         buffer.replace(pos, buffer.last(), L"\n" + indent);
     } else buffer.edit(event);
+    if (!breaks.isEmpty() && before != buffer.text) breaks.clear();
 }
 
 bool SourceView::validate() {
@@ -160,6 +162,16 @@ void Workspace::programActions(Event event, Screen &screen) {
     if (!result.persisted) p.status = QObject::tr("Save pending");
 }
 
+void Workspace::toggleBreakpoint(SourceView &source, const Terminal::SourceMap &map, int line) {
+    if (!map.firstOnLine.contains(line)) {
+        source.status = QObject::tr("No instruction on this line");
+        return;
+    }
+    if (!source.breaks.remove(line)) source.breaks.insert(line, map.firstOnLine[line]);
+    source.status = QObject::tr("Breakpoint") + "  " + QString::number(line) +
+                    (source.breaks.contains(line) ? "  ●" : "  ○");
+}
+
 void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
     auto &source = *view.source;
     auto &buffer = source.buffer;
@@ -172,9 +184,18 @@ void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QS
             source.test.clear();
         return;
     }
-    if (key == Key::Search) {
+    if (key == Key::Breakpoint) {
         if (!source.validate()) return;
-        const auto run = Terminal::runCopy(engine, source.change(), [&](Backend &copy) { program.attach(copy); });
+        const auto edit = source.change();
+        const auto canonical = Backend::checkDefinition(edit).canonical;
+        const auto layout = buffer.layout(screen.sourceWidth());
+        toggleBreakpoint(source, {canonical, edit.source, engine.debugSites(canonical)}, layout.rows[layout.current].line);
+        return;
+    }
+    if (key == Key::Search || key == Key::Debug) {
+        if (!source.validate()) return;
+        const auto run = key == Key::Debug ? debug(source, screen) :
+            Terminal::runCopy(engine, source.change(), [&](Backend &copy) { program.attach(copy); });
         source.status.clear();
         source.scroll = 0;
         if (!run.error.isEmpty()) source.test.append(run.error);

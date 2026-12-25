@@ -501,5 +501,13 @@
   "Save pending": "Speichern ausstehend",
   "Run copy": "Kopie testen",
   "Test stack": "Teststapel",
-  "S Save / D Discard / Enter Cancel": "S Speichern / D Verwerfen / Enter Abbrechen"
+  "S Save / D Discard / Enter Cancel": "S Speichern / D Verwerfen / Enter Abbrechen",
+  "Debug": "Debuggen",
+  "Breakpoint": "Haltepunkt",
+  "Step": "Schritt",
+  "Over": "Weiter",
+  "Out": "Raus",
+  "Stop": "Stopp",
+  "Continue": "Fortsetzen",
+  "No instruction on this line": "Keine Anweisung in dieser Zeile"
 }

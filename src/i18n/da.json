@@ -501,5 +501,13 @@
   "Save pending": "Afventer gemning",
   "Run copy": "Kør kopi",
   "Test stack": "Teststak",
-  "S Save / D Discard / Enter Cancel": "S Gem / D Kassér / Enter Annuller"
+  "S Save / D Discard / Enter Cancel": "S Gem / D Kassér / Enter Annuller",
+  "Debug": "Fejlfinding",
+  "Breakpoint": "Stoppunkt",
+  "Step": "Trin",
+  "Over": "Over",
+  "Out": "Ud",
+  "Stop": "Stop",
+  "Continue": "Fortsæt",
+  "No instruction on this line": "Ingen instruktion på denne linje"
 }

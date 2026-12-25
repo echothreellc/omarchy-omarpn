@@ -40,6 +40,9 @@ struct SourceView {
     std::wstring baseline;
     QStringList test;
     int scroll = 0;
+    QMap<int, int> breaks; // source line -> first executable ordinal
+    bool paused = false;
+    size_t pc = std::wstring::npos, pcEnd = std::wstring::npos;
     bool editing = false;
     bool dirty() const { return baseline != buffer.text; }
     std::pair<size_t, size_t> delimiters() const;

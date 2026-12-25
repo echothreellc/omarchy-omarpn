@@ -48,6 +48,12 @@ struct TestRun {
 };
 TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
                 const std::function<void(Backend &)> &attach = {}, Backend::Observer observer = {});
+// Project canonical instruction ranges onto a frozen editor revision.
+struct SourceMap {
+    QList<Backend::SourceRange> ranges;
+    QMap<int, int> firstOnLine;
+    SourceMap(const QString &canonical, const QString &draft, const QList<Backend::SourceRange> &sites);
+};
 enum class Resume { Into, Over, Out, Continue, Stop };
 using Pause = std::function<Resume(const Backend &, const QList<Backend::DebugFrame> &,
                                    const QString &error, bool caught)>;

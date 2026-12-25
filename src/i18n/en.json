@@ -501,5 +501,13 @@
   "Save pending": "Save pending",
   "Run copy": "Run copy",
   "Test stack": "Test stack",
-  "S Save / D Discard / Enter Cancel": "S Save / D Discard / Enter Cancel"
+  "S Save / D Discard / Enter Cancel": "S Save / D Discard / Enter Cancel",
+  "Debug": "Debug",
+  "Breakpoint": "Breakpoint",
+  "Step": "Step",
+  "Over": "Over",
+  "Out": "Out",
+  "Stop": "Stop",
+  "Continue": "Continue",
+  "No instruction on this line": "No instruction on this line"
 }

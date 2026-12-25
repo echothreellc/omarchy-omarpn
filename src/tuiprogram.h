@@ -10,7 +10,7 @@ public:
     void attach(Backend &target);
     Event next() {
         if (closed != Key::Idle) return {closed};
-        return queued.isEmpty() ? screen.next() : queued.takeFirst();
+        return queued.isEmpty() ? read(75) : queued.takeFirst();
     }
 
 private:

@@ -81,6 +81,12 @@ public:
     QStringList parameters;
     QList<Term> terms;
 
+    QList<SourceRange> sites() const {
+        QList<SourceRange> result;
+        for (const auto &term : terms) result.append(offsets.at(term.index));
+        return result;
+    }
+
     SourceRange failure() const {
         return offsets.value(pos, end);
     }
@@ -137,6 +143,16 @@ QList<Backend::Definition> Backend::definitions() const {
     return result;
 }
 
+QList<Backend::SourceRange> Backend::debugSites(const QString &canonical) const {
+    if (canonical.startsWith('\'')) {
+        Algebra parsed;
+        return parsed.parse(canonical, true) ? parsed.sites() : QList<SourceRange>{};
+    }
+    QList<SourceRange> sites;
+    if (validProgram(canonical)) programTokens(canonical, &sites);
+    return sites;
+}
+
 bool Backend::validAlgebraic(const QString &source, SourceRange *at) {
     Algebra algebra;
     const bool valid = algebra.parse(source, at != nullptr);
@@ -152,11 +168,7 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
     }
     Algebra algebra;
     if (!algebra.parse(source, bool(observer))) return tr("Invalid expression");
-    if (observer) {
-        QList<SourceRange> sites;
-        for (const auto &term : algebra.terms) sites.append(algebra.offsets.at(term.index));
-        enterFrame(name, source, std::move(sites));
-    }
+    if (observer) enterFrame(name, source, algebra.sites());
     const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });
     const int count = algebra.parameters.size();
     if (arity >= 0 && arity != count) return instructionError(tr("Wrong number of arguments"), remaining);

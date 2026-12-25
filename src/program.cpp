@@ -241,20 +241,11 @@ QString Backend::instructionError(const QString &error, int &remaining) {
     return error;
 }
 
-QString Backend::runProgram(const QString &source, int depth, int &remaining, const QString &name) {
-    if (source.isEmpty()) return tr("Unknown variable");
-    // Resource limits must propagate through every enclosing iferr.
-    auto limitExceeded = [&] {
-        remaining = -1;
-        return tr("Program limit exceeded");
-    };
-    if (depth >= 32) return limitExceeded();
-    // Each invocation owns its local scopes. Called programs get their own list.
-    QList<QMap<QString, Value>> scopes;
+QStringList Backend::programTokens(const QString &source, QList<SourceRange> *positions) const {
     // Local bodies execute inline. Other nested programs are single data
     // objects, including while scanning skipped branches and IFERR handlers.
     QList<SourceRange> sites;
-    auto tokens = tokenize(source.mid(3, source.size() - 6), true, observer ? &sites : nullptr);
+    auto tokens = tokenize(source.mid(3, source.size() - 6), true, positions ? &sites : nullptr);
     for (int i = 0; i < tokens.size(); ++i) {
         if (tokens[i] == "->") i = tokens.indexOf("<<", i + 1);
         else if (tokens[i] == "<<") {
@@ -266,13 +257,13 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining, co
             }
             tokens[i] = tokens.mid(i, end - i + 1).join(' ');
             tokens.remove(i + 1, end - i);
-            if (observer) {
+            if (positions) {
                 sites[i].end = sites[end].end;
                 sites.remove(i + 1, end - i);
             }
         }
     }
-    if (observer) {
+    if (positions) {
         for (auto &site : sites) { site.start += 3; site.end += 3; }
         for (int i = 0; i < tokens.size(); ++i) {
             int end = i;
@@ -282,6 +273,24 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining, co
             sites[i].end = sites[end].end;
             while (i < end) sites[++i] = {-1, -1};
         }
+        *positions = std::move(sites);
+    }
+    return tokens;
+}
+
+QString Backend::runProgram(const QString &source, int depth, int &remaining, const QString &name) {
+    if (source.isEmpty()) return tr("Unknown variable");
+    // Resource limits must propagate through every enclosing iferr.
+    auto limitExceeded = [&] {
+        remaining = -1;
+        return tr("Program limit exceeded");
+    };
+    if (depth >= 32) return limitExceeded();
+    // Each invocation owns its local scopes. Called programs get their own list.
+    QList<QMap<QString, Value>> scopes;
+    QList<SourceRange> sites;
+    const auto tokens = programTokens(source, observer ? &sites : nullptr);
+    if (observer) {
         enterFrame(name, source, std::move(sites));
     }
     const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });

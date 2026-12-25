@@ -501,5 +501,13 @@
   "Save pending": "Enregistrement en attente",
   "Run copy": "Exécuter la copie",
   "Test stack": "Pile de test",
-  "S Save / D Discard / Enter Cancel": "S Enregistrer / D Abandonner / Entrée Annuler"
+  "S Save / D Discard / Enter Cancel": "S Enregistrer / D Abandonner / Entrée Annuler",
+  "Debug": "Déboguer",
+  "Breakpoint": "Point d’arrêt",
+  "Step": "Pas",
+  "Over": "Suivant",
+  "Out": "Sortir",
+  "Stop": "Arrêter",
+  "Continue": "Continuer",
+  "No instruction on this line": "Aucune instruction sur cette ligne"
 }

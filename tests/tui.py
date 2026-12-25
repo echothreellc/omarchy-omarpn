@@ -424,6 +424,47 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
                             input=b"diff\n/quit\n", capture_output=True, timeout=5, check=True)
     assert b"X 1  5" in result.stdout
 
+    # Phase 7C
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"<< 3 ^ >> cube sto << cube 2 * >> twice sto 3\r\033ptwice\r\x14\x0c")
+        t.expect(b"Debug")
+        t.expect(b"twice")
+        t.expect(b"S Step")
+        t.send(b"s\x0c")
+        t.expect(b"cube")
+        t.send(b"o\x0c")
+        t.expect(b"twice")
+        t.send(b"c")
+        t.expect(b"Test stack")
+        t.expect(b"54")
+        t.send(b"\r\033")
+        t.expect(b"Programs")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"1 +\r")
+        t.expect(b"X 1")
+        t.expect(b"4")
+        t.send(b"\x04")
+    # Phase 7C breakpoints
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"<< 1 2 for i i drop next >> loopTest sto\r\033ploopTest\r\x02")
+        t.expect(b"No instruction")
+        t.send(b"\033OB\033OB\033OB\x02")
+        t.expect(b"Breakpoint")
+        t.send(b"\x14\x0c")
+        t.expect(b"S Step")
+        for _ in range(2):
+            t.send(b"c\x0c")
+            t.expect(b"Line 4")
+        t.send(b"c")
+        t.expect(b"Test stack")
+        t.send(b"\r\033")
+        t.expect(b"Programs")
+        t.send(b"\033")
+        time.sleep(.08)
+        t.send(b"\x04")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

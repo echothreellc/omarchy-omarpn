@@ -501,5 +501,13 @@
   "Save pending": "Guardado pendiente",
   "Run copy": "Probar copia",
   "Test stack": "Pila de prueba",
-  "S Save / D Discard / Enter Cancel": "S Guardar / D Descartar / Enter Cancelar"
+  "S Save / D Discard / Enter Cancel": "S Guardar / D Descartar / Enter Cancelar",
+  "Debug": "Depurar",
+  "Breakpoint": "Punto de interrupción",
+  "Step": "Paso",
+  "Over": "Saltar",
+  "Out": "Salir",
+  "Stop": "Detener",
+  "Continue": "Continuar",
+  "No instruction on this line": "No hay instrucciones en esta línea"
 }

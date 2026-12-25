@@ -15,6 +15,8 @@ public:
     Draft draft;
 
 private:
+    static void toggleBreakpoint(SourceView &source, const Terminal::SourceMap &map, int line);
+    Terminal::TestRun debug(SourceView &source, Screen &screen);
     void programActions(Event event, Screen &screen);
     void selectProgram(const QString &name);
     void sourceInput(Event event, Screen &screen, QTextStream &output, QString &messages);

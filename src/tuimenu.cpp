@@ -72,6 +72,8 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "Backspace", QObject::tr("Drop X"), QObject::tr("Empty prompt")});
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
     const auto programs = QObject::tr("Programs");
+    common.append({Action::None, "Ctrl+T", QObject::tr("Debug"), programs});
+    common.append({Action::None, "Ctrl+B", QObject::tr("Breakpoint"), programs});
     common.append({Action::None, "Tab", QObject::tr("Actions"), programs});
     common.append({Action::None, "R", QObject::tr("Run saved"), programs});
     common.append({Action::None, "E", QObject::tr("Edit"), programs});

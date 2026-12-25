@@ -243,6 +243,8 @@ Event Screen::next(int timeout) {
     if (!pasting) {
         switch (c) {
         case '\n': case '\r': return {Key::Enter};
+        case 20: return {Key::Debug};
+        case 2: return {Key::Breakpoint};
         case 4: return {Key::Quit};
         case 8: case 127: return {Key::Backspace};
         case 12: clearok(stdscr, true); return {Key::Redraw};
@@ -803,13 +805,17 @@ static void drawSource(SourceView &source, const Backend &engine, bool highlight
     const int height = LINES - 4;
     const int first = qMax(0, layout.current - height + 1);
     const auto [open, close] = source.delimiters();
-    frame(0, 0, LINES - 3, width + 10, (source.editing ? QObject::tr("Edit") : QObject::tr("Programs")) +
+    frame(0, 0, LINES - 3, width + 10, (source.paused ? QObject::tr("Debug") : source.editing ? QObject::tr("Edit") : QObject::tr("Programs")) +
           "  ·  " + source.name + (source.dirty() ? " *" : ""));
     for (int i = first; i < int(layout.rows.size()) && i < first + height; ++i) {
         const auto &row = layout.rows[i];
         const int y = i - first + 1;
         if (!i || layout.rows[i-1].line != row.line)
             right(y, 1, 5, QString::number(row.line), i == layout.current ? COLOR_PAIR(3) | A_BOLD : A_DIM);
+        if (source.breaks.contains(row.line) && (!i || layout.rows[i-1].line != row.line))
+            put(y, 1, L"●", 1, COLOR_PAIR(4) | A_BOLD);
+        if (source.pc >= row.begin && source.pc < row.end)
+            put(y, 6, L"›", 1, COLOR_PAIR(3) | A_BOLD);
         int x = 8;
         for (auto j = row.begin; j < row.end; ++j) {
             const int n = wcwidth(buffer.text[j]);
@@ -818,6 +824,7 @@ static void drawSource(SourceView &source, const Backend &engine, bool highlight
                                                  (j-1 == close && buffer.text[close] == '>'))))
                 style |= A_BOLD | A_UNDERLINE;
             if (j >= buffer.first() && j < buffer.last()) style |= A_REVERSE;
+            if (j >= source.pc && j < source.pcEnd) style = COLOR_PAIR(3) | A_REVERSE | A_BOLD;
             put(y, x, buffer.text.substr(j, 1), n, style);
             x += n;
         }
@@ -825,10 +832,13 @@ static void drawSource(SourceView &source, const Backend &engine, bool highlight
     if (testing) return;
     put(LINES - 2, 2, printable(source.status), COLS - 4, A_BOLD);
     curs_set(source.editing);
-    if (source.editing) {
-        drawHints({"Ctrl+O  " + QObject::tr("Save"), "Ctrl+R  " + QObject::tr("Run copy"), "Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
+    if (source.paused) {
+        drawHints({"S " + QObject::tr("Step"), "N " + QObject::tr("Over"), "O " + QObject::tr("Out"),
+                   "C " + QObject::tr("Continue"), "Esc " + QObject::tr("Stop"), "B " + QObject::tr("Breakpoint")});
+    } else if (source.editing) {
+        drawHints({"Ctrl+O  " + QObject::tr("Save"), "Ctrl+R  " + QObject::tr("Run copy"), "Ctrl+T  " + QObject::tr("Debug"), "Ctrl+B  " + QObject::tr("Breakpoint"), "Tab  " + QObject::tr("Indent"), QObject::tr("Esc  Back")});
         move(1 + layout.current - first, 8 + layout.column);
-    } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), "Ctrl+R  " + QObject::tr("Run copy"), QObject::tr("Esc  Back")});
+    } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), "Ctrl+T  " + QObject::tr("Debug"), "Ctrl+R  " + QObject::tr("Run copy"), "Ctrl+B  " + QObject::tr("Breakpoint"), QObject::tr("Esc  Back")});
 }
 
 bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
