@@ -87,30 +87,46 @@ private:
     QVariantMap preferences{{"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     static constexpr int listDepth = 16;
     static constexpr int listLimit = 10000;
-    struct Value {
+    class Value {
+        // Session tags have their own numbering, including retired encodings.
+        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List };
+        Kind kind = Kind::Missing;
+        Value(Kind kind, const QString &text) : kind(kind), text(text) {}
+
+    public:
+        Value() = default;
+        static Value real(const QString &text) { return Value(Kind::Real, text); }
+        static Value word(const QString &text) { return Value(Kind::Word, text); }
+        static Value string(const QString &text) { return Value(Kind::String, text); }
+        static Value algebraic(const QString &text) { return Value(Kind::Algebraic, text); }
+        static Value program(const QString &text) { return Value(Kind::Program, text); }
+        static Value list() { return Value(Kind::List, {}); }
+
         QString text;
-        bool real = true;
         QString fraction;
         QString unit;
         QList<Value> items;
-        bool isList() const { return text == "{"; }
-        bool isAlgebraic() const { return text.startsWith("'"); }
+        bool isMissing() const { return kind == Kind::Missing; }
+        bool isReal() const { return kind == Kind::Real; }
+        bool isUnitlessReal() const { return isReal() && unit.isEmpty(); }
+        bool isWord() const { return kind == Kind::Word; }
+        bool isScalar() const { return isReal() || isWord(); }
+        bool isList() const { return kind == Kind::List; }
+        bool isAlgebraic() const { return kind == Kind::Algebraic; }
         bool isEquation() const { return isAlgebraic() && text.contains('='); }
-        bool isString() const { return text.startsWith('"'); }
-        bool isSymbolic() const { return isList() || isString() || isProgram() || isAlgebraic(); }
-        bool isProgram() const { return text.startsWith("<< "); }
+        bool isString() const { return kind == Kind::String; }
+        bool isProgram() const { return kind == Kind::Program; }
         QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
         QString magnitude() const { return fraction.contains("π") ? text : operand(); }
         bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
         QString operand() const { return exact() ? fraction : text; }
-        Value() = default;
-        Value(const QString &text, bool real = true) : text(text), real(real) {}
         bool operator==(const Value &v) const {
-            return text == v.text && real == v.real && fraction == v.fraction && unit == v.unit && items == v.items;
+            return kind == v.kind && text == v.text && fraction == v.fraction && unit == v.unit && items == v.items;
         }
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
+            Q_ASSERT(!v.isMissing());
             if (v.isList()) {
-                out << v.text << quint8(11) << quint32(v.items.size());
+                out << QString("{") << quint8(11) << quint32(v.items.size());
                 for (const auto &item : v.items) out << item;
                 return out;
             }
@@ -118,7 +134,7 @@ private:
             if (v.isAlgebraic()) return out << v.text << quint8(9);
             if (v.isProgram()) return out << v.text << quint8(8);
             // Tags 0 and 1 match the word/real boolean in older sessions.
-            const quint8 type = v.fraction.isEmpty() ? v.real : 2;
+            const quint8 type = v.fraction.isEmpty() ? v.isReal() : 2;
             out << v.text << quint8(v.unit.isEmpty() ? type : type + 2);
             if (!v.fraction.isEmpty()) out << v.fraction;
             if (!v.unit.isEmpty()) out << v.unit;
@@ -130,8 +146,10 @@ private:
         }
         static QDataStream &read(QDataStream &in, Value &v, int depth, int &budget) {
             quint8 type = 0;
-            in >> v.text >> type;
-            if (type == 11 && v.isList()) {
+            QString text;
+            in >> text >> type;
+            if (type == 11 && text == "{") {
+                v = list();
                 quint32 count = 0;
                 in >> count;
                 if (!depth || count > quint32(budget)) {
@@ -147,29 +165,34 @@ private:
                 return in;
             }
             // Tags 8 and 9 distinguish SIGN from legacy negation.
-            if (type == 10 && v.isString()) return in;
-            if (type == 9 && v.isAlgebraic()) return in;
-            if (type == 8 && v.isProgram()) return in;
-            if (type == 7 && v.isAlgebraic()) {
-                static const QRegularExpression legacySign(R"(\bsign\s*\()");
-                v.text.replace(legacySign, "neg(");
-                return in;
-            }
-            if ((type == 5 || type == 6) && v.isProgram()) {
-                auto words = v.text.split(' ');
-                for (auto &word : words) {
-                    if (word == "sign") word = "neg";
-                    if (type == 5 && word.isUpper() && Backend::controlWords.contains(word.toLower()))
-                        word = word.toLower();
+            if (type == 10) v = string(text);
+            else if (type == 9 || type == 7) {
+                if (type == 7) {
+                    static const QRegularExpression legacySign(R"(\bsign\s*\()");
+                    text.replace(legacySign, "neg(");
                 }
-                v.text = words.join(' ');
-                return in;
+                v = algebraic(text);
+            } else if (type == 5 || type == 6 || type == 8) {
+                if (type != 8) {
+                    auto words = text.split(' ');
+                    for (auto &word : words) {
+                        if (word == "sign") word = "neg";
+                        if (type == 5 && word.isUpper() && Backend::controlWords.contains(word.toLower()))
+                            word = word.toLower();
+                    }
+                    text = words.join(' ');
+                }
+                v = program(text);
+            } else if (type <= 4) {
+                v = type == 0 ? word(text) : real(text);
+                if (type == 2 || type == 4) in >> v.fraction;
+                if (type == 3 || type == 4) {
+                    in >> v.unit;
+                    if (v.unit.isEmpty()) in.setStatus(QDataStream::ReadCorruptData);
+                }
+            } else {
+                in.setStatus(QDataStream::ReadCorruptData);
             }
-            if (v.isSymbolic()) in.setStatus(QDataStream::ReadCorruptData);
-            v.real = type != 0;
-            if (type == 2 || type == 4) in >> v.fraction;
-            if (type == 3 || type == 4) in >> v.unit;
-            if (type > 4 || (type >= 3 && v.unit.isEmpty())) in.setStatus(QDataStream::ReadCorruptData);
             return in;
         }
     };
@@ -181,7 +204,7 @@ private:
         QList<Value> stack;
         Value lastX, lastY;
         QString input;
-        QList<Value> registers = QList<Value>(6, Value("0"));
+        QList<Value> registers = QList<Value>(6, Value::real("0"));
         QMap<QString, Value> variables;
         QList<Value> observations;
         int wordSize = 64;

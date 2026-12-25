@@ -8,6 +8,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | [Local MCP server](MCP.md) | Let an assistant use the running calculator in a shared or isolated session. |
 | [CLI session management](SESSION_MANAGEMENT.md) | Switch, inspect, copy, rename and delete sessions from the prompt. |
 | [Full-screen terminal calculator](TUI.md) | Omarchy terminal layouts, keyboard navigation, stack inspection, program editing and shared CLI sessions. |
+| [Value type review](VALUE_TYPES.md) | Shared value kinds, session compatibility and future numeric types. |
 | [Complex numbers](COMPLEX_NUMBERS.md) | Rectangular arithmetic, polar display, scientific functions and desktop entry. |
 | [Vectors and matrices](VECTORS_AND_MATRICES.md) | Array objects, linear algebra and the shared Matrix Writer. |
 | [Advanced statistics](ADVANCED_STATISTICS.md) | Multivariable ΣDAT, regression, curve fitting, distributions and inference. |

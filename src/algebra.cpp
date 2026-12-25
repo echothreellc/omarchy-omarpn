@@ -146,8 +146,8 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
             break;
         case Term::Variable: {
             const auto value = locals.contains(term.text) ? locals.value(term.text) : state.variables.value(term.text);
-            if (value.text.isEmpty()) return tr("Unknown variable");
-            if (value.isSymbolic()) return tr("Invalid number");
+            if (value.isMissing()) return tr("Unknown variable");
+            if (!value.isScalar()) return tr("Invalid number");
             if (stack.size() >= 100) return tr("Stack full");
             stack.append(value);
             break;

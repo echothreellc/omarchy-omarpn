@@ -237,9 +237,6 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     QList<Trap> traps;
     // Each active end matches the index of its opening keyword.
     QList<int> branches;
-    const auto scalar = [](const Value &v) {
-        return v.real && !v.isSymbolic() && v.unit.isEmpty();
-    };
     int skipping = 0;
     auto executeToken = [&](int &i) -> QString {
         const auto &token = tokens[i];
@@ -275,7 +272,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
         if (token == "then" || token == "repeat" || token == "end") {
             if (state.stack.isEmpty()) return tr("Need X value");
             const auto test = state.stack.takeLast();
-            if (!scalar(test)) return tr("Invalid number");
+            if (!test.isUnitlessReal()) return tr("Invalid number");
             if (token == "end") {
                 const int open = branches.takeLast();
                 if (test.text == "0") i = open - 1;
@@ -293,7 +290,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             if (state.stack.size() < 2) return tr("Not enough arguments");
             const auto finish = state.stack.takeLast();
             const auto start = state.stack.takeLast();
-            if (!scalar(start) || !scalar(finish)) return tr("Invalid number");
+            if (!start.isUnitlessReal() || !finish.isUnitlessReal()) return tr("Invalid number");
             if (token == "for") {
                 ++i;
                 scopes.append(QMap<QString, Value>{{tokens[i], start}});
@@ -304,17 +301,17 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             return {};
         }
         if (token == "next" || token == "step") {
-            Value increment("1");
+            auto increment = Value::real("1");
             if (token == "step") {
                 if (state.stack.isEmpty()) return tr("Need X value");
                 increment = state.stack.takeLast();
-                if (!scalar(increment)) return tr("Invalid number");
+                if (!increment.isUnitlessReal()) return tr("Invalid number");
                 if (increment.text == "0") return tr("Loop increment cannot be zero");
             }
             const bool descending = increment.text.startsWith('-');
             auto &loop = counters.last();
             auto &counter = loop.named ? scopes.last().first() : loop.hidden;
-            if (!scalar(counter)) return tr("Invalid number");
+            if (!counter.isUnitlessReal()) return tr("Invalid number");
             // Increment privately, without consuming a stack level or changing LASTARG.
             if (Decimal::compare(descending ? ">" : "<", counter.magnitude(), loop.finish.magnitude())) {
                 Value next;
@@ -322,13 +319,13 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                     (increment.exact() && !increment.fraction.contains("π"))) {
                     const auto sum = Decimal::fractionOperation("+", increment.magnitude(), counter.magnitude());
                     if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
-                    next.text = sum.decimal;
+                    next = Value::real(sum.decimal);
                     next.fraction = sum.label;
                 } else {
                     const auto sum = Decimal::calculate("+", increment.text, counter.text, 0);
                     if (sum.error == Decimal::Error::Underflow) return tr("Numeric underflow");
                     if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
-                    next.text = sum.value;
+                    next = Value::real(sum.value);
                 }
                 if (next.text == counter.text && !next.exact()) return limitExceeded();
                 if (Decimal::compare(descending ? ">=" : "<=", next.magnitude(), loop.finish.magnitude())) {

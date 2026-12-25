@@ -1050,6 +1050,79 @@ private slots:
 
     // HP 48G Advanced User's Reference 3-128, 3-169, 3-234, 3-245,
     // 3-310 and 3-395. ASCII arrows and Unicode strings are OmaRPN extensions.
+    void valueKindCompatibility() {
+        Backend b;
+        for (const QString other : {"1/1", "#1d"}) {
+            b.press("paste", "1");
+            b.press("paste", other);
+            b.press("same");
+            QCOMPARE(b.rows(), QStringList{"0"});
+            b.press("clear");
+        }
+        b.press("paste", "42");
+        b.press("paste", "#1d");
+        b.press("pick");
+        QCOMPARE(b.rows(), QStringList({"42", "42"}));
+        b.press("clear");
+        b.press("paste", "1_m");
+        b.press("enter");
+        b.press("==");
+        QCOMPARE(b.rows(), QStringList{"1"});
+        b.press("clear");
+        for (const QString literal : {"\"\"", "{ }", "0"}) {
+            b.press("paste", literal);
+            b.press("sto", "obj");
+            b.press("call", "obj");
+            QCOMPARE(b.press("copy").copyText, literal);
+        }
+        QCOMPARE(b.rows(), QStringList({"\"\"", "{ }", "0"}));
+        const auto before = b.saveWithHistory();
+        b.press("call", "absent");
+        QCOMPARE(b.error(), QString("Unknown variable"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    void listsAsPreviousOperands() {
+        Backend b;
+        b.press("paste", "{ }");
+        b.press("paste", "{ 1/3 }");
+        b.press("+");
+        Backend restored;
+        QVERIFY(restored.restore(b.save()));
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(true), QStringList({"{ 1/3 }", "{ }", "{ 1/3 }"}));
+        restored.press("size");
+        QVERIFY(b.restore(restored.save()));
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), QString("{ 1/3 }"));
+    }
+
+    void valueSessionCompatibility() {
+        // Compressed saveWithHistory() from afb417e. Record the mixed list,
+        // calculate 7 2 -, square the result and undo the square.
+        const auto fixture = qUncompress(QByteArray::fromBase64(
+            "AAAHhHic5ZTBCoJAEIb/0S3Kbj2BSCAklFoigUm+gIjPUIcO3oOuvXfNbEtegw067CzDuLPu7u+34/ZdewCo"
+            "6bu2AeBpvy84TNkVMhQc8UCKDXb/bUqryrDljsgctMIIUTCqFgsQI0fCb8Vz7i5RcQs5FWLNXqOe6QkFPdnM"
+            "p3pI6YtApwCjecjfAyUpMjkdj8xzLw82O8hh0MqsRI6cjA0wXzglBphTpVxalbKoodxw893iZv5iG3wTwVcx"
+            "vtKtslOc+MUdWnyuTtJ7D7jihgvOjqB8AQfyoeM="));
+        Backend b;
+        QVERIFY(b.restore(fixture));
+        QCOMPARE(b.saveWithHistory(), fixture);
+        const QString list = "{ #15d 1/3_m \"\" { } '2+3' << 2 * >> }";
+        QCOMPARE(b.rows(true), QStringList({list, "5"}));
+        b.press("redo");
+        QCOMPARE(b.rows(true).last(), QString("25"));
+        b.press("undo");
+        b.press("lastarg");
+        QCOMPARE(b.rows(true), QStringList({list, "5", "7", "2"}));
+        b.press("clear");
+        b.press("result", "1");
+        QCOMPARE(b.press("copy").copyText, list);
+        b.press("enter");
+        b.press("same");
+        QCOMPARE(b.rows(), QStringList{"1"});
+    }
+
     void generatedProgramRoundTrips() {
         QRandomGenerator random(4829107);
         for (int trial = 0; trial < 96; ++trial) {
@@ -1252,6 +1325,11 @@ private slots:
         QVERIFY(!b.restore(session("nan", 11)));
         QVERIFY(!b.restore(session("<<  2 >>", 8)));
         QVERIFY(!b.restore(session("{", 1)));
+        QVERIFY(!b.restore(session("", 1)));
+        QVERIFY(!b.restore(session("1", 8)));
+        QVERIFY(!b.restore(session("\"1\"", 9)));
+        QVERIFY(!b.restore(session("'1'", 10)));
+        QVERIFY(!b.restore(session("1", 255)));
         QByteArray bad;
         QDataStream out(&bad, QIODevice::WriteOnly);
         out << quint32(0x52504e34) << quint32(1) << QString("{") << quint8(11) << quint32(10001);

@@ -82,10 +82,10 @@ QStringList Backend::numbers(const QList<Value> &values, const QString &entry, b
         if (value.isList()) {
             const auto items = numbers(value.items, {}, full);
             rows << (items.isEmpty() ? "{ }" : "{ " + items.join(' ') + " }");
-        } else if (value.isSymbolic()) rows << value.text;
-        else if (full && value.real) rows << value.operand();
+        } else if (!value.isScalar()) rows << value.text;
+        else if (full && value.isReal()) rows << value.operand();
         else if (!value.fraction.isEmpty()) rows << value.fraction;
-        else rows << (value.real ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
+        else rows << (value.isReal() ? Decimal::display(value.text, mode, precision, preferences["group"].toBool(), decimalComma())
                             : wordText(value.text, state.base, state.wordSize));
         rows.last() += value.suffix();
     }
@@ -136,8 +136,8 @@ QByteArray Backend::encodeState(const State &state) {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    const quint32 header = !state.lastY.text.isEmpty() ? argumentsHeader
-        : !state.lastX.text.isEmpty() ? 0x52504e37
+    const quint32 header = !state.lastY.isMissing() ? argumentsHeader
+        : !state.lastX.isMissing() ? 0x52504e37
         : !state.observations.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
     out << header << state.stack << state.input << state.registers << state.angle
@@ -156,7 +156,7 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
         return true;
     }
     if (value.isString()) return validString(value.text);
-    if (value.isAlgebraic()) return value.real && value.unit.isEmpty() && value.fraction.isEmpty() && validAlgebraic(value.text);
+    if (value.isAlgebraic()) return validAlgebraic(value.text);
     if (value.isProgram()) {
         if (validProgram(value.text)) return true;
         // Older saved programs (including ttBest) used newly reserved loop counters.
@@ -181,9 +181,11 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
         return f.label == value.fraction && f.decimal == value.text;
     }
     const bool integer = !Decimal::integerText(value.text, 10, 64).isEmpty();
-    if (header < 0x52504e34)
-        value.real = base == 10 || !integer || (header == 0x52504e33 && value.real);
-    return value.real || integer;
+    if (header < 0x52504e34) {
+        const bool real = base == 10 || !integer || (header == 0x52504e33 && value.isReal());
+        if (real != value.isReal()) value = real ? Value::real(value.text) : Value::word(value.text);
+    }
+    return value.isReal() || integer;
 }
 
 void Backend::recordResult(const QString &expression) {
@@ -217,8 +219,8 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
             QStringList stack, registers;
             in >> stack >> s.input >> registers >> s.angle;
             s.registers.clear();
-            for (const auto &v : stack) s.stack << v;
-            for (const auto &v : registers) s.registers << v;
+            for (const auto &v : stack) s.stack << Value::real(v);
+            for (const auto &v : registers) s.registers << Value::real(v);
         }
         if (header >= 0x52504e32) {
             quint8 base = 0;
@@ -236,8 +238,8 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
         QList<double> stack, registers;
         in >> stack >> s.input >> registers >> s.angle;
         s.registers.clear();
-        for (double v : stack) s.stack << QString::number(v, 'g', QLocale::FloatingPointShortest);
-        for (double v : registers) s.registers << QString::number(v, 'g', QLocale::FloatingPointShortest);
+        for (double v : stack) s.stack << Value::real(QString::number(v, 'g', QLocale::FloatingPointShortest));
+        for (double v : registers) s.registers << Value::real(QString::number(v, 'g', QLocale::FloatingPointShortest));
     } else return false;
     static const QRegularExpression entry("\\A-?[0-9]+(?:\\.[0-9]*)?(?:e-?[0-9]*)?\\z");
     if (header < 0x52504e34 && s.base != 10 && !s.input.isEmpty())
@@ -265,7 +267,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     if (header >= 0x52504e37 && !validate(s.lastX)) return false;
     if (header == argumentsHeader && !validate(s.lastY)) return false;
     for (auto &value : s.observations)
-        if (!value.real || value.isSymbolic() || !value.unit.isEmpty() || !validate(value)) return false;
+        if (!value.isUnitlessReal() || !validate(value)) return false;
     for (auto it = s.variables.begin(); it != s.variables.end(); ++it)
         if (!validName(it.key()) || !validate(it.value())) return false;
     return true;
@@ -366,8 +368,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
     } else if (key == "copy") {
         if (editing()) copied = state.input.trimmed().section(' ', -1);
         else if (!state.stack.isEmpty()) {
-            const auto &x = state.stack.last();
-            copied = x.isList() ? numbers({x}, {}, true).first() : x.real ? x.operand() + x.suffix() : wordText(x.text, state.base, state.wordSize);
+            copied = numbers({state.stack.last()}, {}, true).first();
         }
     } else {
         // Commit an entry and its operation together, including on undo.
@@ -441,7 +442,7 @@ QString Backend::waitCommand(bool poll, int &remaining) {
     } else {
         if (s.isEmpty()) return tr("Need X value");
         const auto &x = s.last();
-        if (!x.real || x.isSymbolic() || !x.unit.isEmpty()) return tr("Invalid number");
+        if (!x.isUnitlessReal()) return tr("Invalid number");
         if (x.text == "0" || x.text == "-1") timeout = -1;
         else {
             if (x.text.startsWith('-')) return tr("Invalid number");
@@ -460,13 +461,13 @@ QString Backend::waitCommand(bool poll, int &remaining) {
     }
     if (poll) {
         if (code && s.size() == 99) return tr("Stack full");
-        if (code) s.append(Value(QString::number(code / 10)));
-        s.append(Value(code ? "1" : "0"));
+        if (code) s.append(Value::real(QString::number(code / 10)));
+        s.append(Value::real(code ? "1" : "0"));
     } else if (timeout < 0) {
         // A successful blocking key wait starts a new interactive turn.
         // Polls and timers cannot extend the unattended instruction budget.
         remaining = instructionLimit;
-        s.append(Value(QString::number(code / 10) + "." + QString::number(code % 10)));
+        s.append(Value::real(QString::number(code / 10) + "." + QString::number(code % 10)));
     }
     return {};
 }
@@ -494,7 +495,7 @@ QString Backend::promptCommand(bool input, int &remaining) {
     if (input) {
         const auto literal = '"' + escapeString(answer) + '"';
         if (!validString(literal)) return tr("Invalid string");
-        s.last() = Value(literal);
+        s.last() = Value::string(literal);
         resetProgramDisplay();
     }
     return {};
@@ -516,7 +517,7 @@ QString Backend::displayCommand(const QString &key, int depth) {
         if (s.isEmpty()) return key == "disp" ? tr("Need X and Y values") : tr("Need X value");
         if (key == "disp" && s.size() < 2) return tr("Need Y value");
         const auto &x = s.last();
-        if (!x.real || x.isSymbolic() || !x.unit.isEmpty() || Decimal::integerText(x.text, 10, 64).isEmpty())
+        if (!x.isUnitlessReal() || Decimal::integerText(x.text, 10, 64).isEmpty())
             return tr("Invalid number");
         const int n = Decimal::compare("<", x.text, "0") ? -1
             : Decimal::compare(">", x.text, "7") ? 8 : x.text.toInt();
@@ -543,14 +544,14 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
     if (text.startsWith("<< ") || text.startsWith("« ")) {
         const auto program = programSource(tokenize(text));
         if (!validProgram(program)) return tr("Invalid program");
-        value = Value(program);
+        value = Value::program(program);
         return {};
     }
     if (text.startsWith('{')) {
         if (depth >= listDepth || !text.endsWith('}')) return tr("Invalid list");
         const auto words = tokenize(text.sliced(1, text.size() - 2));
         if (words.size() > listLimit) return tr("Invalid list");
-        value = Value("{");
+        value = Value::list();
         for (int i = 0; i < words.size(); ++i) {
             Value item;
             if (words[i] == "<<" || words[i] == "«") {
@@ -562,7 +563,7 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
                 }
                 const auto program = programSource(words.mid(start, i - start + 1));
                 if (nesting || !validProgram(program)) return tr("Invalid program");
-                item = Value(program);
+                item = Value::program(program);
             } else {
                 const auto error = parseLiteral(words[i], item, depth + 1);
                 if (!error.isEmpty()) return error;
@@ -576,12 +577,12 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
     if (text == "}") return tr("Invalid list");
     if (text.startsWith('"')) {
         if (!validString(text)) return tr("Invalid string");
-        value = Value(text);
+        value = Value::string(text);
         return {};
     }
     if (text.startsWith("'")) {
         if (!validAlgebraic(text)) return tr("Invalid expression");
-        value = Value(text);
+        value = Value::algebraic(text);
         return {};
     }
     if (text.startsWith("DEC ")) text.remove(0, 4);
@@ -596,12 +597,12 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
     if (text.contains('/') || text.contains("π")) {
         const auto f = Decimal::parseFraction(text);
         if (f.error != Decimal::Error::None) return mathMessage(f.error);
-        value = Value(f.decimal);
+        value = Value::real(f.decimal);
         value.fraction = f.label;
     } else {
         const auto parsed = parseEntry(text, state.base);
         if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
-        value = Value(parsed.value, !text.startsWith('#'));
+        value = text.startsWith('#') ? Value::word(parsed.value) : Value::real(parsed.value);
     }
     value.unit = unit;
     return {};
@@ -623,9 +624,9 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         const auto count = s.takeLast();
         bool ok;
         const int n = count.text.toInt(&ok);
-        if (!ok || !count.real || !count.unit.isEmpty() || n < 0) return tr("Invalid count");
+        if (!ok || !count.isUnitlessReal() || n < 0) return tr("Invalid count");
         if (n > s.size()) return tr("Not enough arguments");
-        Value list("{");
+        auto list = Value::list();
         list.items = s.mid(s.size() - n);
         int budget = listLimit;
         if (!fitsList(list, listDepth, budget)) return tr("Invalid list");
@@ -640,7 +641,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         if (!list.isList()) return tr("Invalid list");
         if (s.size() + list.items.size() >= 100) return tr("Stack full");
         s.append(list.items);
-        s.append(Value(QString::number(list.items.size())));
+        s.append(Value::real(QString::number(list.items.size())));
         state.lastX = list;
         state.lastY = {};
         return {};
@@ -649,7 +650,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         const auto x = s.takeLast();
         if (!x.unit.isEmpty() || x.isAlgebraic()) return tr("Invalid list");
         const auto n = x.isList() ? x.items.size() : x.isString() ? stringContents(x.text).toUcs4().size() : 1;
-        s.append(Value(QString::number(n)));
+        s.append(Value::real(QString::number(n)));
         state.lastX = x;
         state.lastY = {};
         return {};
@@ -665,7 +666,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
             index = text.indexOf(stringContents(x.text));
             if (index >= 0) index = text.left(index).toUcs4().size();
         } else return tr("Invalid list");
-        s.append(Value(QString::number(index + 1)));
+        s.append(Value::real(QString::number(index + 1)));
         state.lastX = x;
         state.lastY = y;
         return {};
@@ -678,7 +679,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     if (position.isList() && position.items.size() == 1) position = position.items.value(0);
     bool ok;
     const int index = position.text.toInt(&ok);
-    if (!ok || !position.real || !position.unit.isEmpty() || index < 1) return tr("Invalid list index");
+    if (!ok || !position.isUnitlessReal() || index < 1) return tr("Invalid list index");
     Value *list = &target;
     if (target.isAlgebraic()) {
         const auto name = variableName(target.text);
@@ -800,7 +801,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         for (const auto &part : input.split(' ', Qt::SkipEmptyParts)) {
             const auto parsed = parseEntry(part, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);
-            s.append(Value(parsed.value, !part.startsWith('#')));
+            s.append(part.startsWith('#') ? Value::word(parsed.value) : Value::real(parsed.value));
         }
         input.clear();
         if (key == "enter") return {};
@@ -827,7 +828,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         if (!validProgram(source)) return tr("Invalid program");
         const auto name = variableName(payload.section(' ', 0, 0));
         if (!validName(name)) return tr("Invalid variable name");
-        state.variables.insert(name, Value(source));
+        state.variables.insert(name, Value::program(source));
         return {};
     }
     if (key == "define") {
@@ -844,7 +845,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         const auto original = s.takeLast();
         const auto words = tokenize(stringContents(original.text));
         const auto source = programSource(words);
-        if (validProgram(source)) s.append(Value(source));
+        if (validProgram(source)) s.append(Value::program(source));
         else if (!words.isEmpty()) {
             const auto program = "<< " + source + " >>";
             if (!validProgram(program)) return tr("Invalid program");
@@ -856,7 +857,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList())) return {};
-    if (key == "call" || (key == "eval" && !s.isEmpty() && s.last().isSymbolic())) {
+    if (key == "call" || (key == "eval" && !s.isEmpty() && (s.last().isProgram() || s.last().isAlgebraic()))) {
         Value object = key == "call" ? state.variables.value(payload) : s.takeLast();
         // Evaluating a quoted name resolves the same object as a bare name.
         // RCL always returns the object itself, including a stored program.
@@ -876,7 +877,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             }
             object = state.variables.value(name);
         }
-        if (object.text.isEmpty()) return tr("Unknown variable");
+        if (object.isMissing()) return tr("Unknown variable");
         if (object.isProgram()) return runProgram(object.text, depth, remaining);
         if (object.isAlgebraic())
             return evaluateAlgebraic(object.text, depth, remaining, -1, scopes ? *scopes : Scopes{});
@@ -888,13 +889,13 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         auto &data = state.observations;
         if (key == "sig+") {
             if (s.isEmpty()) return tr("Need X value");
-            if (s.last().isSymbolic() || !s.last().real || !s.last().unit.isEmpty()) return tr("Invalid number");
+            if (!s.last().isUnitlessReal()) return tr("Invalid number");
             data.append(s.takeLast());
         } else if (key == "clsig") {
             data.clear();
         } else {
             if (s.size() >= 100) return full;
-            if (key == "nsig") s.append(QString::number(data.size()));
+            if (key == "nsig") s.append(Value::real(QString::number(data.size())));
             else if (data.isEmpty()) return tr("No observations");
             else if (key == "sig-") s.append(data.takeLast());
             else {
@@ -906,7 +907,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
                     values.append(v.magnitude());
                 const auto result = Decimal::statistic(key, values);
                 if (result.error != Decimal::Error::None) return mathMessage(result.error);
-                s.append(result.value);
+                s.append(Value::real(result.value));
             }
         }
         return {};
@@ -928,7 +929,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "stws") {
         if (s.isEmpty()) return tr("Need X value");
-        if (s.last().isSymbolic()) return tr("Invalid number");
+        if (!s.last().isScalar()) return tr("Invalid number");
         if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         const int bits = Decimal::wordSize(s.last().text);
         if (!bits) return tr("Word size must be 1–64");
@@ -938,18 +939,18 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "result") {
         if (payload.isEmpty() && s.isEmpty()) return tr("Need X value");
-        const Value index = payload.isEmpty() ? s.takeLast() : Value(payload);
+        const Value index = payload.isEmpty() ? s.takeLast() : Value::real(payload);
         bool ok;
         const auto n = index.text.toULongLong(&ok);
-        if (!ok || !index.real || !index.unit.isEmpty() || n < firstResult ||
+        if (!ok || !index.isUnitlessReal() || n < firstResult ||
             n - firstResult >= quint64(savedResults.size())) return tr("Result not found");
         if (s.size() >= 100) return full;
         s.append(savedResults.at(n - firstResult).value);
         return {};
     }
     if (key == "lastx" || key == "lastarg") {
-        if (state.lastX.text.isEmpty()) return tr("No previous X value");
-        const bool both = key == "lastarg" && !state.lastY.text.isEmpty();
+        if (state.lastX.isMissing()) return tr("No previous X value");
+        const bool both = key == "lastarg" && !state.lastY.isMissing();
         if (s.size() + (both ? 2 : 1) > 100) return full;
         if (both) s.append(state.lastY);
         s.append(state.lastX);
@@ -957,7 +958,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     }
     if (key == "rcws") {
         if (s.size() >= 100) return full;
-        s.append(Value(QString::number(state.wordSize), true));
+        s.append(Value::real(QString::number(state.wordSize)));
         return {};
     }
     const int bitArity = Decimal::bitArity(key);
@@ -969,8 +970,9 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return s.isEmpty() ? tr("Need X and Y values") : tr("Need Y value");
     if (indexed) {
         if (!s.last().unit.isEmpty()) return tr("Incompatible units");
-        bool ok;
-        const int depth = s.takeLast().text.toInt(&ok);
+        bool ok = false;
+        const auto level = s.takeLast();
+        const int depth = level.isScalar() ? level.text.toInt(&ok) : 0;
         if (!ok || depth < 1 || depth > s.size()) return tr("Invalid stack level");
         const auto index = s.size() - depth;
         if (key == "pick") s.append(s.at(index));
@@ -991,14 +993,14 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         else if (timestamp) {
             const auto now = key == "tsec" ? QDateTime::currentSecsSinceEpoch()
                                            : QDateTime::currentMSecsSinceEpoch();
-            s.append(QString::number(now));
-        } else if (key == "pi") s.append(Decimal::pi());
-        else if (key == "tau") s.append(Decimal::tau());
-        else if (key == "phi") s.append(Decimal::phi());
-        else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", 0).value);
+            s.append(Value::real(QString::number(now)));
+        } else if (key == "pi") s.append(Value::real(Decimal::pi()));
+        else if (key == "tau") s.append(Value::real(Decimal::tau()));
+        else if (key == "phi") s.append(Value::real(Decimal::phi()));
+        else if (key == "euler") s.append(Value::real(Decimal::calculate("exp", "1", "0", 0).value));
         else if (key == "random") {
             const int n = QRandomGenerator::global()->bounded(1, 1000000000);
-            s.append(Decimal::parse(QString::number(n) + "e-9").value);
+            s.append(Value::real(Decimal::parse(QString::number(n) + "e-9").value));
         } else if (key == "paste") {
             Value value;
             const auto error = parseLiteral(payload.trimmed(), value);
@@ -1016,7 +1018,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (key == "+" && (s.last().isList() || s.at(s.size() - 2).isList())) {
         state.lastX = s.takeLast();
         state.lastY = s.takeLast();
-        Value list("{");
+        auto list = Value::list();
         for (const auto *v : {&state.lastY, &state.lastX}) {
             if (v->isList()) list.items.append(v->items);
             else list.items.append(*v);
@@ -1038,18 +1040,18 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         if (concatenate) text.prepend(contents(state.lastY));
         const auto literal = '"' + text + '"';
         if (!validString(literal)) return tr("Invalid string");
-        s.append(Value(literal));
+        s.append(Value::string(literal));
         return {};
     }
     if (key != "swap") {
-        if (key != "same" && (s.last().isSymbolic() || (binary && s.at(s.size() - 2).isSymbolic())))
+        if (key != "same" && (!s.last().isScalar() || (binary && !s.at(s.size() - 2).isScalar())))
             return tr("Invalid number");
         state.lastX = s.last();
         state.lastY = binary ? s.at(s.size() - 2) : Value{};
     }
     if (key == "toq" || key == "toqpi" || key == "eval") {
         auto &x = s.last();
-        if (!x.real) return tr("Invalid number");
+        if (!x.isReal()) return tr("Invalid number");
         if (key == "eval") x.fraction.clear();
         else if (x.fraction.isEmpty() || x.fraction.contains("π") != (key == "toqpi")) {
             const auto f = Decimal::approximate(x.text, key == "toqpi");
@@ -1061,12 +1063,12 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (key.startsWith("unit:")) {
         const auto unit = canonicalUnit(key.mid(5));
         auto &x = s.last();
-        if (!x.real || unit.isEmpty() || !Decimal::validUnit(unit)) return tr("Invalid unit");
+        if (!x.isReal() || unit.isEmpty() || !Decimal::validUnit(unit)) return tr("Invalid unit");
         if (x.unit.isEmpty()) x.unit = unit;
         else {
             const auto converted = Decimal::quantity("convert", "1", unit, x.magnitude(), x.unit);
             if (converted.number.error != Decimal::Error::None) return mathMessage(converted.number.error);
-            x = Value(converted.number.value);
+            x = Value::real(converted.number.value);
             x.unit = unit;
         }
         return {};
@@ -1074,10 +1076,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     if (key == "r2b" || key == "b2r") {
         if (!s.last().unit.isEmpty()) return tr("Incompatible units");
         auto &x = s.last();
-        if (key == "r2b" && x.real)
-            x = Value(Decimal::toWord(x.text, state.wordSize), false);
-        else if (key == "b2r" && !x.real)
-            x = Value(Decimal::integerText(x.text, 10, state.wordSize));
+        if (key == "r2b" && x.isReal())
+            x = Value::word(Decimal::toWord(x.text, state.wordSize));
+        else if (key == "b2r" && x.isWord())
+            x = Value::real(Decimal::integerText(x.text, 10, state.wordSize));
         return {};
     }
     auto x = s.takeLast();
@@ -1085,15 +1087,15 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.insert(s.size()-1, x);
         return {};
     }
-    auto y = !binary ? Value("0") : key == "%" ? s.last() : s.takeLast();
+    auto y = !binary ? Value::real("0") : key == "%" ? s.last() : s.takeLast();
     if (key == "same") {
-        s.append(Value(y == x ? "1" : "0"));
+        s.append(Value::real(y == x ? "1" : "0"));
         return {};
     }
     if (comparison) {
-        if (!x.real || !y.real) return tr("Invalid number");
+        if (!x.isReal() || !y.isReal()) return tr("Invalid number");
         if (x.unit != y.unit) return tr("Incompatible units");
-        s.append(Value(Decimal::compare(key, y.magnitude(), x.magnitude()) ? "1" : "0"));
+        s.append(Value::real(Decimal::compare(key, y.magnitude(), x.magnitude()) ? "1" : "0"));
         return {};
     }
     unsigned long turn = degrees() ? 360 : state.angle == Angle::Grads ? 400 : 0;
@@ -1107,44 +1109,44 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         x.unit.clear();
     }
     if (key == "convert" || key == "ubase" || !x.unit.isEmpty() || !y.unit.isEmpty()) {
-        if (!x.real || !y.real) return tr("Incompatible units");
+        if (!x.isReal() || !y.isReal()) return tr("Incompatible units");
         const auto result = Decimal::quantity(key, x.magnitude(), x.unit, y.magnitude(), y.unit);
         if (result.number.error != Decimal::Error::None) return mathMessage(result.number.error);
-        s.append(Value(result.number.value));
+        s.append(Value::real(result.number.value));
         s.last().unit = result.unit;
         return {};
     }
-    if (x.real && y.real && (x.exact() || y.exact())) {
+    if (x.isReal() && y.isReal() && (x.exact() || y.exact())) {
         const auto f = Decimal::fractionOperation(key, x.operand(), y.operand());
         if (f.error != Decimal::Error::None) return mathMessage(f.error);
         if (!f.label.isEmpty()) {
-            s.append(Value(f.decimal));
+            s.append(Value::real(f.decimal));
             s.last().fraction = f.label;
             return {};
         }
     }
-    if (x.real && y.real && (key == "and" || key == "or" || key == "xor" ||
+    if (x.isReal() && y.isReal() && (key == "and" || key == "or" || key == "xor" ||
                              key == "not" || key == "nand" || key == "nor")) {
         // Logical operations on ordinary numbers have one-bit truth tables.
         auto truth = [](const Value &v) { return QString::number(v.text != "0"); };
-        s.append(Decimal::calculateBits(key, truth(x), truth(y), 1).value);
+        s.append(Value::real(Decimal::calculateBits(key, truth(x), truth(y), 1).value));
         return {};
     }
     // HP 48 mixed arithmetic applies R→B before the four basic operations.
-    if (x.real != y.real && key.size() == 1 && QString("+-*/").contains(key)) {
-        auto &operand = x.real ? x : y;
-        operand = Value(Decimal::toWord(operand.text, state.wordSize), false);
+    if (x.isReal() != y.isReal() && key.size() == 1 && QString("+-*/").contains(key)) {
+        auto &operand = x.isReal() ? x : y;
+        operand = Value::word(Decimal::toWord(operand.text, state.wordSize));
     }
-    const bool word = !x.real && (!binary || !y.real);
+    const bool word = x.isWord() && (!binary || y.isWord());
     auto visible = [&](const Value &v) {
-        return v.real ? v.text : Decimal::integerText(v.text, 10, state.wordSize);
+        return v.isReal() ? v.text : Decimal::integerText(v.text, 10, state.wordSize);
     };
     const auto result = bitArity ? Decimal::calculateBits(key, x.text, y.text, state.wordSize)
         : word ? Decimal::calculateWord(key, x.text, y.text, state.wordSize, turn)
                : Decimal::calculate(key, visible(x), visible(y), turn);
     if (result.error == Decimal::Error::None) {
         const bool real = (!bitArity && !word) || Decimal::integerText(result.value, 10, 64).isEmpty();
-        s.append(Value(result.value, real));
+        s.append(real ? Value::real(result.value) : Value::word(result.value));
     }
     return mathMessage(result.error);
 }
