@@ -348,11 +348,13 @@ int main(int argc, char **argv) {
         return 1;
     }
     Terminal::Config config;
+    config.enabled = !noConfig;
     if (interactive && !noConfig) {
         config.load(errors);
         config.apply(engine, sessionName, fresh);
     }
     const auto term = qgetenv("TERM");
+    const int launchDepth = config.stackDepth;
     const Palette colors{interactive && config.colorsEnabled(noColor)};
     const Palette diagnostics{colors.enabled && isatty(fileno(stderr))};
     QString report;
@@ -448,7 +450,7 @@ int main(int argc, char **argv) {
         }
         if (interactive || target == "stack") {
             const auto start = selected ? rows.size() - selected
-                : target == "stack" ? 0 : qMax<qsizetype>(0, rows.size() - config.stackDepth);
+                : target == "stack" ? 0 : qMax<qsizetype>(0, rows.size() - launchDepth);
             if (!selected && start > 0) output << colors.hidden(start) << '\n';
             const auto end = selected ? start + 1 : rows.size();
             const bool inspect = target == "stack";
@@ -521,18 +523,19 @@ int main(int argc, char **argv) {
             CliEditor::resetHistory(history.limit, history.lines);
         };
         sessions.onReset(commands);
-        sessions.confirmDelete = [&](const QString &name) {
-            output << QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name) << ' ' << Qt::flush;
+        workspace.confirm = [&](const QString &message) {
+            output << message << ' ' << Qt::flush;
             QString answer;
-            if (!CliEditor::read({}, answer)) return false;
-            answer = answer.trimmed().toLower();
-            return answer == "y" || answer == "yes";
+            return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
+        };
+        sessions.confirmDelete = [&](const QString &name) {
+            return workspace.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
         };
         workspace.onExpansion = [&](const QString &line) { output << line << Qt::endl; };
         QString line;
         while (true) {
             output.flush();
-            const auto prompt = colors.prompt(config.prompt, sessions.name(), engine, fresh);
+            const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh);
             bool backspace = false;
             if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output)) break;
             screen.reset();

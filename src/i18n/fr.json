@@ -466,5 +466,10 @@
   "This launch": "Ce lancement",
   "Startup defaults": "Valeurs au démarrage",
   "Cannot read configuration": "Lecture de la configuration impossible",
-  "Cannot save configuration": "Enregistrement de la configuration impossible"
+  "Cannot save configuration": "Enregistrement de la configuration impossible",
+  "Reset all preferences? [y/N]": "Réinitialiser toutes les préférences ? [y/N]",
+  "New sessions": "Nouvelles sessions",
+  "Next launch": "Prochain lancement",
+  "Built-in": "Par défaut",
+  "Lower limits can discard older entries on save.": "Des limites réduites peuvent supprimer des entrées anciennes à l’enregistrement."
 }

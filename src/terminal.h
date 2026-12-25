@@ -21,6 +21,7 @@ struct Config {
     QString session;
     QString color = "auto";
     QString prompt;
+    bool enabled = true;
     bool highlight = true;
     int stackDepth = 10;
     int precision = 10;
@@ -59,8 +60,13 @@ enum class IdleKey { Enter, Backspace };
 
 class Workspace {
 public:
-    Workspace(Backend &engine, const Config &config, QTextStream &output, QTextStream &errors,
+    Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
               bool enableStartup, bool full = false);
+    Config &preferences;
+    const Config launch;
+    QTextStream &output, &errors;
+    std::function<bool(const QString &)> confirm;
+    bool configure(const QString &args);
     CliSessions sessions;
     std::function<void(const QString &)> onExpansion;
     Evaluation startup(Backend &target) const;

@@ -466,5 +466,10 @@
   "This launch": "Este inicio",
   "Startup defaults": "Valores iniciales",
   "Cannot read configuration": "No se puede leer la configuración",
-  "Cannot save configuration": "No se puede guardar la configuración"
+  "Cannot save configuration": "No se puede guardar la configuración",
+  "Reset all preferences? [y/N]": "¿Restablecer todas las preferencias? [y/N]",
+  "New sessions": "Sesiones nuevas",
+  "Next launch": "Próximo inicio",
+  "Built-in": "Integrado",
+  "Lower limits can discard older entries on save.": "Límites inferiores pueden descartar entradas antiguas al guardar."
 }

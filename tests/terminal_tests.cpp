@@ -73,6 +73,23 @@ int main(int argc, char **argv) {
         CHECK(calculator.saveWithHistory() == full);
     }
 
+    {
+        Backend calculator;
+        Terminal::Workspace shell(calculator, config, out, out, false);
+        shell.submit("/config set precision 16");
+        CHECK(calculator.options()["significant"].toInt() == 16);
+        shell.submit("/config set angle rad");
+        CHECK(calculator.degrees());
+        shell.submit("/config set prompt a  b");
+        CHECK(config.prompt == "a  b");
+        shell.submit("/config reset");
+        CHECK(config.precision == 16);
+        shell.confirm = [](const QString &) { return true; };
+        shell.submit("/config reset");
+        CHECK(config.saved.isEmpty() && shell.sessions.history().lines.isEmpty());
+        messages.clear();
+        out.seek(0);
+    }
     Backend engine;
     Terminal::Workspace workspace(engine, config, out, out, false);
     QList<QByteArray> appended;

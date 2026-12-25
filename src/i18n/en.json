@@ -466,5 +466,10 @@
   "This launch": "This launch",
   "Startup defaults": "Startup defaults",
   "Cannot read configuration": "Cannot read configuration",
-  "Cannot save configuration": "Cannot save configuration"
+  "Cannot save configuration": "Cannot save configuration",
+  "Reset all preferences? [y/N]": "Reset all preferences? [y/N]",
+  "New sessions": "New sessions",
+  "Next launch": "Next launch",
+  "Built-in": "Built-in",
+  "Lower limits can discard older entries on save.": "Lower limits can discard older entries on save."
 }

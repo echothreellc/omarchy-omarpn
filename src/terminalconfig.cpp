@@ -162,3 +162,73 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
     return true;
 }
 }
+
+namespace Terminal {
+bool Workspace::configure(const QString &args) {
+    static const QRegularExpression syntax(R"(^(\w+)(?:\s+(\w+)(?:\s+(.+))?)?$)");
+    const auto match = syntax.match(args);
+    const auto op = match.captured(1), key = match.captured(2), value = match.captured(3);
+    auto invalid = [&] {
+        errors << QObject::tr("Invalid setting") << "  /config help" << Qt::endl;
+        return false;
+    };
+    if (!args.isEmpty() && !match.hasMatch()) return invalid();
+    if (args == "path") {
+        output << Config::path() << Qt::endl;
+        return true;
+    }
+    if (args == "help") {
+        output << "/config [list|get NAME|set NAME VALUE|unset NAME|reset|reload|path|help]\n";
+        for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
+            output << it.key() << "  " << it->range << '\n';
+        return true;
+    }
+    if (!preferences.enabled) {
+        errors << "/config  --no-config" << Qt::endl;
+        return false;
+    }
+    const bool single = Config::registry().contains(key);
+    if ((op == "set" && single && !value.isEmpty()) || (op == "unset" && single && value.isEmpty()) ||
+        args == "reset" || args == "reload") {
+        if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences? [y/N]")))) return false;
+        const auto previous = preferences;
+        if (op == "reload" ? !preferences.read(errors) : !preferences.write(key, value, errors)) return false;
+        sessions.updateDefaults(preferences.defaults, preferences.session);
+        if (preferences.historySize < previous.historySize ||
+            preferences.defaults.resultLimit < previous.defaults.resultLimit ||
+            preferences.defaults.undoLimit < previous.defaults.undoLimit)
+            output << QObject::tr("Lower limits can discard older entries on save.") << '\n';
+        for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it) {
+            if (it->option.isEmpty() || (!key.isEmpty() && key != it.key() &&
+                previous.value(it.key()) == preferences.value(it.key()))) continue;
+            const auto text = preferences.value(it.key());
+            engine.configure(it->option, it->values().isEmpty() ? text.toInt() : int(it->values().indexOf(text)));
+        }
+    } else if (!args.isEmpty() && args != "list" && !(op == "get" && single && value.isEmpty())) return invalid();
+
+    for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it) {
+        const auto name = it.key();
+        if (!key.isEmpty() && name != key) continue;
+        QString live = launch.value(name);
+        QString scope = QObject::tr("Next launch");
+        if (!it->option.isEmpty()) {
+            scope = QObject::tr("This launch");
+            const auto option = engine.options().value(it->option);
+            live = it->values().isEmpty() ? option.toString() : it->values().value(option.toInt());
+        } else if (name == "angle" || name == "base" || name == "word_size") {
+            scope = QObject::tr("New sessions");
+            live = name == "angle" ? engine.angleUnit().toLower() :
+                   engine.display().value(name == "base" ? "base" : "wordSize").toString().toLower();
+        } else if (name == "default_session") live = sessions.name();
+        if (args.isEmpty() && !preferences.saved.contains(name) && live == preferences.value(name)) continue;
+        const auto shown = [](const QString &v) { return v.isEmpty() ? QString("—") : v; };
+        output << name << " = " << shown(preferences.value(name)) << "  ·  " << scope;
+        if (live != preferences.value(name) || op == "get")
+            output << "  ·  " << QObject::tr("This launch") << " " << shown(live);
+        if (op == "get") output << "  ·  " << QObject::tr("Built-in") << " " << shown(it->initial) << "  " << it->range;
+        output << '\n';
+    }
+    if (args.isEmpty()) output << Config::path() << '\n';
+    return true;
+}
+}

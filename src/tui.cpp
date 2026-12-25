@@ -43,6 +43,7 @@ int run(Options options, Translator &translator, QString &failure) {
     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO) || term.isEmpty() || term == "dumb") return 1;
 
     Terminal::Config config;
+    config.enabled = !options.noConfig;
     QString messages;
     QTextStream output(&messages);
     if (!options.noConfig) config.load(output);
@@ -66,6 +67,7 @@ int run(Options options, Translator &translator, QString &failure) {
         messages.clear();
     }
     failure = QObject::tr("Terminal I/O failed.");
+    workspace.confirm = [&](const QString &message) { return screen.confirm(message); };
     sessions.confirmDelete = [&](const QString &name) {
         return screen.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
     };

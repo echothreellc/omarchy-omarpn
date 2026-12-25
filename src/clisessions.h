@@ -27,6 +27,12 @@ public:
     static void help(QTextStream &out);
     static QStringList completions(const QString &before, bool fresh);
 
+    void updateDefaults(const Backend::SessionDefaults &next, const QString &name) {
+        defaults.angle = next.angle;
+        defaults.base = next.base;
+        defaults.wordSize = next.wordSize;
+        defaultName = name;
+    }
     bool open(const QString &name);
     bool busy() const { return lockBusy; }
     bool persist();

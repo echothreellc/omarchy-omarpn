@@ -100,9 +100,10 @@ Evaluation runScript(Backend &target, const QString &path, bool record) {
     return result;
 }
 
-Workspace::Workspace(Backend &engine, const Config &config, QTextStream &output, QTextStream &errors,
+Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
                      bool enableStartup, bool full)
-    : sessions(engine, config.defaults, config.historySize, config.session, output, errors),
+    : preferences(config), launch(config), output(output), errors(errors),
+      sessions(engine, config.defaults, config.historySize, config.session, output, errors),
       engine(engine), enableStartup(enableStartup), full(full) {}
 
 Evaluation Workspace::startup(Backend &target) const {
@@ -153,6 +154,8 @@ Reply Workspace::submit(QString line) {
     const auto argument = line.simplified().section(' ', 1);
     if (line == "/quit") {
         reply.action = Action::Quit;
+    } else if (command == "/config") {
+        configure(line.mid(7).trimmed());
     } else if (command == "/session") {
         const bool changed = sessions.manage(argument, [&](Backend &target) {
             reply.evaluation = startup(target);

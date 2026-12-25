@@ -466,5 +466,10 @@
   "This launch": "Denne kørsel",
   "Startup defaults": "Standarder ved start",
   "Cannot read configuration": "Kan ikke læse konfiguration",
-  "Cannot save configuration": "Kan ikke gemme konfiguration"
+  "Cannot save configuration": "Kan ikke gemme konfiguration",
+  "Reset all preferences? [y/N]": "Nulstil alle indstillinger? [y/N]",
+  "New sessions": "Nye sessioner",
+  "Next launch": "Næste start",
+  "Built-in": "Indbygget",
+  "Lower limits can discard older entries on save.": "Lavere grænser kan fjerne ældre poster ved lagring."
 }
