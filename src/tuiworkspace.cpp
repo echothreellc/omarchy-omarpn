@@ -40,25 +40,32 @@ void Workspace::recall(int step) {
 }
 
 QString Workspace::submission() {
-    auto line = QString::fromStdWString(draft.text).trimmed();
-    draft.set({});
     historyIndex = -1;
-    if (line.isEmpty()) return {};
-    if (!pending.isEmpty()) {
-        if (line == ":cancel") { pending.clear(); return {}; }
-        if (line == ":back") { draft.set(pending.takeLast()); return {}; }
-        if (line == ":show") { view.report = pending; return {}; }
-    } else {
-        const auto first = line.simplified().section(' ', 0, 0);
-        if (line.startsWith(':') || line.startsWith('!') || first == "help" ||
-            first == "results" || first == "history") return line;
+    auto lines = QString::fromStdWString(draft.text).split('\n');
+    const auto last = lines.last().trimmed();
+    if (lines.size() > 1 && (last == ":show" || last == ":back" || last == ":cancel")) {
+        lines.removeLast();
+        if (last == ":show") view.report = lines;
+        if (last == ":cancel") draft.set({});
+        else {
+            const size_t start = draft.text.rfind(L'\n') + (last == ":show" ? 1 : 0);
+            draft.replace(start, draft.text.size(), {});
+        }
+        return {};
     }
-    const bool extend = line.endsWith('\\');
-    pending.append(extend ? line.chopped(1).trimmed() : line);
-    if (extend) return {};
-    line = pending.join(' ').trimmed();
-    if (Terminal::incomplete(line)) return {};
-    pending.clear();
+    const bool extend = last.endsWith('\\');
+    for (auto &line : lines) {
+        line = line.trimmed();
+        if (line.endsWith('\\')) line = line.chopped(1).trimmed();
+    }
+    const auto line = lines.join(' ').trimmed();
+    const auto first = line.simplified().section(' ', 0, 0);
+    if (!line.startsWith(':') && !line.startsWith('!') && first != "help" &&
+        first != "results" && first != "history" && (extend || Terminal::incomplete(line))) {
+        draft.edit({Key::Newline});
+        return {};
+    }
+    draft.set({});
     return line;
 }
 
@@ -158,7 +165,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     const int pageSize = screen.pageSize();
     auto key = event.key;
     QString line;
-    const bool editing = !pending.isEmpty() || !draft.text.empty();
+    const bool editing = !draft.text.empty();
     if (view.menu.page != Page::None) {
         const auto item = browse(event, pageSize);
         switch (item.action) {
@@ -169,8 +176,9 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         case Action::RedoEdit: draft.edit({Key::RedoEdit}); return true;
         case Action::WordLeft: draft.edit({Key::WordLeft}); return true;
         case Action::WordRight: draft.edit({Key::WordRight}); return true;
-        case Action::Previous: key = Key::Up; break;
-        case Action::Next: key = Key::Down; break;
+        case Action::Newline: draft.edit({Key::Newline}); return true;
+        case Action::Previous: key = Key::Previous; break;
+        case Action::Next: key = Key::Next; break;
         case Action::Run: key = Key::Enter; break;
         case Action::Clear:
         case Action::Back: key = Key::Escape; break;
@@ -201,16 +209,16 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         if (editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;
         key = Key::Cancel;
     }
-    if (key == Key::Up || key == Key::Down) recall(key == Key::Up ? -1 : 1);
+    if (key == Key::Up || key == Key::Down) {
+        const int step = key == Key::Up ? -1 : 1;
+        if (!draft.vertical(screen.draftWidth(), step)) recall(step);
+    } else if (key == Key::Previous || key == Key::Next) recall(key == Key::Previous ? -1 : 1);
     else if (key == Key::Cancel) {
-        pending.clear();
         historyIndex = -1;
         draft.set({});
-        view.continuation = 0;
         view.message.clear();
     } else if (key == Key::Enter) {
         if (line.isEmpty()) line = submission();
-        view.continuation = pending.isEmpty() ? 0 : pending.size() + 1;
         if (line.isEmpty()) return true;
         output.seek(0);
         messages.clear();

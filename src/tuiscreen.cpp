@@ -82,6 +82,8 @@ bool Screen::open(bool color) {
     define_key("\033[1;5C", KEY_MAX + 5);
     define_key("\033[1;2D", KEY_SLEFT);
     define_key("\033[1;2C", KEY_SRIGHT);
+    define_key("\033[13;2u", KEY_MAX + 6);
+    define_key("\033[27;2;13~", KEY_MAX + 6);
     pasteSupported = define_key("\033[200~", pasteBegin) == OK && define_key("\033[201~", pasteEnd) == OK;
     pasteMode(true);
     return resize();
@@ -135,13 +137,17 @@ Event Screen::next(int timeout) {
     }
     if (status == KEY_CODE_YES) {
         if (c == KEY_RESIZE) return {Key::Redraw};
-        if (c == pasteBegin) pasting = true;
-        if (c == pasteEnd) {
+        if (c == pasteBegin && !pasting) { pasted.clear(); pasting = true; }
+        if (c == pasteEnd && pasting) {
             pasting = false;
-            return {Key::Redraw};
+            auto text = QString::fromStdWString(pasted);
+            text.replace("\r\n", "\n").replace('\r', '\n');
+            pasted.clear();
+            return {Key::Paste, 0, text.toStdWString()};
         }
         if (pasting) return {Key::Idle};
         switch (c) {
+        case KEY_MAX + 6: return {Key::Newline};
         case KEY_ENTER: return {Key::Enter};
         case KEY_BACKSPACE: return {Key::Backspace};
         case KEY_DC: return {Key::Delete};
@@ -161,7 +167,11 @@ Event Screen::next(int timeout) {
         default: return {Key::Idle};
         }
     }
-    if (pasting && iswspace(c)) c = ' ';
+    if (pasting) {
+        if (c == '\n' || c == '\r' || iswprint(c)) pasted += wchar_t(c);
+        else if (c == '\t') pasted += L' ';
+        return {Key::Idle};
+    }
     if (!pasting) {
         switch (c) {
         case '\n': case '\r': return {Key::Enter};
@@ -172,8 +182,8 @@ Event Screen::next(int timeout) {
         case 5: return {Key::End};
         case 15: return {Key::Actions};
         case 9: return {Key::Tab};
-        case 16: return {Key::Up};
-        case 14: return {Key::Down};
+        case 16: return {Key::Previous};
+        case 14: return {Key::Next};
         case 27: return {Key::Escape};
         case 7: return {Key::Interrupt};
         case 21: return {small() ? Key::Cancel : Key::CutStart};
@@ -190,6 +200,10 @@ Event Screen::next(int timeout) {
 
 bool Screen::small() const {
     return COLS < 40 || LINES < 10;
+}
+
+int Screen::draftWidth() const {
+    return qMax(2, COLS - 4);
 }
 
 int Screen::pageSize() const {
@@ -251,12 +265,12 @@ void panel(const QStringList &lines, int top, bool border, int count = 7) {
     }
 }
 
-void workspace(const View &view) {
+void workspace(const View &view, int extra) {
     const int width = COLS - 2;
     const int divider = !view.hideMemory && COLS >= 96 && LINES >= 20 ? COLS * 3 / 5 : 0;
     const int stackWidth = divider ? divider - 2 : width;
     const int recent = COLS >= 80 && LINES >= 24 ? qMin(8, 3 + (LINES - 24) / 5) : 0;
-    const int bottom = LINES - 5 - (recent ? recent + 2 : 0);
+    const int bottom = LINES - 5 - extra - (recent ? recent + 2 : 0);
     const int heading = A_BOLD | COLOR_PAIR(1);
     const int first = view.frozen.isEmpty() ? 3 : 4;
     if (first == 3) put(2, 1, printable(QObject::tr("Stack").toUpper()), stackWidth, heading);
@@ -351,7 +365,7 @@ bool Screen::ask(const QString &message, QString &answer) {
     bool redraw = true;
     while (true) {
         if (redraw && !program({}, message, &response, false)) return false;
-        const auto event = next();
+        auto event = next();
         redraw = event.key != Key::Idle;
         if (event.key == Key::Close || event.key == Key::Error) {
             stopping = 1;
@@ -363,6 +377,8 @@ bool Screen::ask(const QString &message, QString &answer) {
             answer = QString::fromStdWString(response.text).trimmed();
             return true;
         }
+        if (event.key == Key::Paste)
+            for (auto &c : event.paste) if (c == L'\n') c = L' ';
         response.edit(event);
     }
 }
@@ -415,7 +431,7 @@ static void menuPanel(Menu &menu, int height) {
 bool Screen::draw(View &view, const Draft &draft) {
     if (pasting) return true;
     erase();
-    const auto edit = printable(draft.text.empty() && !view.continuation ?
+    const auto edit = printable(draft.text.empty() ?
         QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear"));
     if (small()) {
         curs_set(0);
@@ -436,34 +452,50 @@ bool Screen::draw(View &view, const Draft &draft) {
     put(0, 9, printable(view.session), width - 9 - cells(info), A_BOLD);
     put(0, COLS - 1 - cells(info), info, cells(info), COLOR_PAIR(3));
     mvhline(1, 1, '-', width);
+    const auto layout = draft.layout(draftWidth());
+    const int height = !view.report.isEmpty() || !view.frozen.isEmpty() ? 1 :
+        qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
+    const int top = LINES - height - 1;
     if (!view.report.isEmpty()) {
         curs_set(0);
         report(view.report, view.scroll, pageSize());
     } else {
         curs_set(1);
-        if (view.frozen.isEmpty()) workspace(view);
+        if (view.frozen.isEmpty()) workspace(view, height - 1);
         else if (view.mask & 2) {
             // A frozen stack area replaces normal output until the next submission.
             if (LINES < 13) erase();
             panel(view.frozen, qMax(0, (LINES - 10) / 2), LINES >= 14);
         } else {
-            workspace(view);
+            workspace(view, height - 1);
             panel(view.frozen, 2, false, 2);
         }
     }
     int col = 1;
-    for (const auto &hint : hints(!draft.text.empty() || view.continuation, !view.report.isEmpty())) {
+    for (const auto &hint : hints(!draft.text.empty(), !view.report.isEmpty())) {
         const auto label = printable(hint);
         if (col + cells(label) > COLS - 1) break;
         put(LINES - 1, col, label, cells(label), A_BOLD);
         col += cells(label) + 3;
     }
-    if (view.frozen.isEmpty() || LINES >= 13) mvhline(LINES - 4, 1, '-', width);
-    put(LINES - 3, 1, printable(view.message), width, COLOR_PAIR(4));
+    if (view.frozen.isEmpty() || LINES >= 13) mvhline(top - 2, 1, '-', width);
+    put(top - 1, 1, printable(view.message), width, COLOR_PAIR(4));
     if (view.report.isEmpty()) {
-        const auto marker = view.continuation ? printable(QObject::tr("Line %1").arg(view.continuation) + " >")
-                                              : std::wstring(wcwidth(L'›') == 1 ? L"›" : L">");
-        inputLine(LINES - 2, draft, marker);
+        if (layout.rows.back().line > 1 && view.message.isEmpty())
+            right(top - 1, 1, width, QObject::tr("Line %1").arg(layout.rows[layout.current].line));
+        const int first = qMax(0, layout.current - height + 1);
+        for (int i = 0; i < height; ++i) {
+            const auto &row = layout.rows[first + i];
+            if (i + first == 0) put(top + i, 1, wcwidth(L'›') == 1 ? L"›" : L">", 1, A_BOLD | COLOR_PAIR(3));
+            int x = 3;
+            for (size_t j = row.begin; j < row.end; ++j) {
+                const int n = wcwidth(draft.text[j]);
+                put(top + i, x, draft.text.substr(j, 1), n,
+                    j >= draft.first() && j < draft.last() ? A_REVERSE : A_NORMAL);
+                x += n;
+            }
+        }
+        move(top + layout.current - first, 3 + layout.column);
     }
     return refresh() != ERR;
 }

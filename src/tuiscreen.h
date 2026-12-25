@@ -14,7 +14,6 @@ struct View {
     QStringList report, frozen;
     int mask = 0;
     int scroll = 0;
-    int continuation = 0;
     bool hideMemory = false;
 };
 
@@ -34,6 +33,7 @@ public:
     bool small() const;
     bool draw(View &view, const Draft &draft);
     int pageSize() const;
+    int draftWidth() const;
     void repaint();
     bool ask(const QString &message, QString &answer);
     bool confirm(const QString &message);
@@ -42,6 +42,7 @@ private:
     screen *terminal = nullptr;
     bool pasteSupported = false;
     bool pasting = false;
+    std::wstring pasted;
     bool resize();
     void pasteMode(bool enabled);
 };

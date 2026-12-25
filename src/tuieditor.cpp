@@ -13,6 +13,7 @@ void Draft::set(const QString &line) {
 }
 
 void Draft::moveTo(size_t position, bool extend) {
+    goal = -1;
     if (!extend) anchor = text.npos;
     else if (anchor == text.npos) anchor = cursor;
     cursor = std::min(position, text.size());
@@ -34,7 +35,48 @@ void Draft::restore(History &from, History &to) {
     from.pop_back();
 }
 
-void Draft::edit(Event event, bool overwrite) {
+Layout Draft::layout(int width) const {
+    Layout result;
+    size_t start = 0;
+    int line = 1, x = 0;
+    for (size_t i = 0; i <= text.size(); ++i) {
+        const int n = i == text.size() ? 0 : wcwidth(text[i]);
+        if (x == width || x + n > width) {
+            result.rows.push_back({start, i, line});
+            start = i;
+            x = 0;
+        }
+        if (i == cursor) {
+            result.current = result.rows.size();
+            result.column = x;
+        }
+        if (i == text.size() || text[i] == L'\n') {
+            result.rows.push_back({start, i, line++});
+            start = i + 1;
+            x = 0;
+        } else x += n;
+    }
+    return result;
+}
+
+bool Draft::vertical(int width, int step) {
+    const auto display = layout(width);
+    const int index = display.current + step;
+    if (index < 0 || index >= int(display.rows.size())) return false;
+    if (goal < 0) goal = display.column;
+    const auto &row = display.rows[index];
+    cursor = row.begin;
+    anchor = text.npos;
+    int column = 0;
+    while (cursor < row.end && column + wcwidth(text[cursor]) <= goal)
+        column += wcwidth(text[cursor++]);
+    // A soft boundary belongs to the following display row.
+    if (cursor == row.end && cursor < text.size() && text[cursor] != L'\n' && cursor > row.begin) --cursor;
+    return true;
+}
+
+void Draft::edit(const Event &event, bool overwrite) {
+    goal = -1;
     size_t begin = first(), end = last();
     const bool selected = begin != end;
     const auto previousWord = [&] {
@@ -46,6 +88,8 @@ void Draft::edit(Event event, bool overwrite) {
     const auto home = [&] { return cursor ? text.rfind(L'\n', cursor - 1) + 1 : size_t(0); };
     const auto limit = [&] { return std::min(text.find(L'\n', cursor), text.size()); };
     switch (event.key) {
+    case Key::Newline: return replace(begin, end, L"\n");
+    case Key::Paste: return replace(begin, end, event.paste);
     case Key::Text:
         if (overwrite && !selected && end < text.size()) ++end;
         return replace(begin, end, std::wstring(1, event.character));

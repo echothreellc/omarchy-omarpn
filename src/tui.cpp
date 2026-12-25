@@ -93,7 +93,7 @@ int run(Options options, Translator &translator, QString &failure) {
         redraw = event.key != Key::Idle;
         if (!redraw || event.key == Key::Redraw) continue;
         if (screen.small()) {
-            if (event.key == Key::Quit && app.draft.text.empty() && !app.view.continuation) break;
+            if (event.key == Key::Quit && app.draft.text.empty()) break;
             if (event.key != Key::Cancel) continue;
             app.view.menu = {};
             app.view.report.clear();

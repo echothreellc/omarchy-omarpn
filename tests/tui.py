@@ -399,6 +399,24 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"undo\rquit\r")
     assert (state / "sessions/edits/history").read_bytes().splitlines() == [b"2 3 +", b"129 2 *", b"undo"]
 
+    with launch("--session", "multiline", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"42\r7\033[200~8\n99\n\033[201~\x0c")
+        t.expect(b"Line 3")
+        assert (state / "sessions/multiline/history").read_bytes() == b"42\n"
+        # Undo one paste, then edit a prior logical row and browse history.
+        t.send(b"\x1f\033[13;2u2 +\033OA\x10\x0e3\r\x0c")
+        t.expect(b"75")
+        t.send(b"4\x0finsert newline\r5 *\x0c")
+        t.expect(b"Line 2")
+        t.resize(40, 10)
+        t.expect(b"5 *")
+        t.send(b"\r\x0c")
+        t.expect(b"20")
+        t.send(b"1 " * 19 + b"\033OA9\rquit\r")
+    lines = (state / "sessions/multiline/history").read_bytes().splitlines()
+    assert lines == [b"42", b"73 2 +", b"4 5 *", b"1 91 " + b"1 " * 16 + b"1"], lines
+
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)
     language.write_text("de\n")

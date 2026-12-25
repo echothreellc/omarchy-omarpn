@@ -23,6 +23,5 @@ private:
     bool full, fresh;
     int historyIndex = -1;
     Draft saved;
-    QStringList pending;
 };
 }

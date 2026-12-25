@@ -82,7 +82,7 @@ bool Program::prompt(const QString &message, QString *answer, const Backend::Inp
             closed = Key::Error;
             return false;
         }
-        const auto event = queued.isEmpty() ? read(75) : queued.takeFirst();
+        auto event = queued.isEmpty() ? read(75) : queued.takeFirst();
         if (cancelled(event.key)) return false;
         redraw = event.key != Key::Idle;
         if (screen.small()) continue;
@@ -90,6 +90,8 @@ bool Program::prompt(const QString &message, QString *answer, const Backend::Inp
             if (answer) *answer = QString::fromStdWString(response.text);
             return true;
         }
+        if (event.key == Key::Paste)
+            for (auto &c : event.paste) if (c == L'\n') c = L' ';
         if (answer) response.edit(event, options.overwrite);
     }
 }

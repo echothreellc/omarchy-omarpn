@@ -414,5 +414,6 @@
   "Cut word": "Cut word",
   "Cut to start": "Cut to start",
   "Cut to end": "Cut to end",
-  "Yank": "Yank"
+  "Yank": "Yank",
+  "Insert newline": "Insert newline"
 }

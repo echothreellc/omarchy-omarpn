@@ -99,7 +99,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
 - [x] **TUI phase 1.** Add [`omarpn-tui`](docs/proposals/TUI.md) with shared CLI sessions, a responsive stack, interactive programs, searchable help and an action menu.
 - [ ] **TUI phase 2.** [Command editor](docs/proposals/TUI.md#phase-2-milestones)
   - [x] 2A. Draft editing, selection and independent undo/redo
-  - [ ] 2B. Multiline editing, wrapping and bracketed paste
+  - [x] 2B. Multiline editing, wrapping and bracketed paste
   - [ ] 2C. Semantic syntax highlighting
   - [ ] 2D. Contextual Tab completion
   - [ ] 2E. Reverse history search

@@ -47,8 +47,12 @@ by word. Ctrl+A and Ctrl+E move to the start and end of the line.
 Ctrl+W cuts a word, Ctrl+U and Ctrl+K cut to the start or end of the line,
 and Ctrl+Y pastes the last cut. Ctrl+_ undoes an edit. Ctrl+O offers
 **Undo edit** and **Redo edit** separately from calculator undo and redo.
-Esc releases a selection or offers to discard the draft. Ctrl+L repaints. Bracketed paste
-inserts text for review, joining lines with spaces. Type `quit` or press
+Esc releases a selection or offers to discard the draft. Ctrl+L repaints.
+
+Use Shift+Enter to insert a newline. If your terminal sends plain Enter
+for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
+newlines for review and undoes in one step. Enter submits the draft as
+one command, joining physical lines with spaces. Soft wraps are visual only. Type `quit` or press
 Ctrl+D at an empty prompt to exit. Ctrl+Z suspends the calculator and
 `fg` resumes it.
 
@@ -68,8 +72,8 @@ the filter first, then returns to your draft. The menu also lets you hide
 the memory pane to make room for long values.
 
 The stack stays visible while you type. Wider terminals also show recent
-results and memory. Use Up and Down to recall commands, or Ctrl+P and
-Ctrl+N. Open `stack`, `regs`, `vars`, `status`, `results` or `history` and
+results and memory. Up and Down move between display rows, then recall commands at
+the edges. Ctrl+P and Ctrl+N browse history from any row. Open `stack`, `regs`, `vars`, `status`, `results` or `history` and
 scroll with arrows or Page Up and Page Down. Esc returns to the prompt.
 Use `:full 1` to inspect a clipped value at stored precision.
 

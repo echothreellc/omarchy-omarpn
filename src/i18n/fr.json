@@ -414,5 +414,6 @@
   "Cut word": "Couper le mot",
   "Cut to start": "Couper jusqu’au début",
   "Cut to end": "Couper jusqu’à la fin",
-  "Yank": "Coller la coupe"
+  "Yank": "Coller la coupe",
+  "Insert newline": "Insérer un saut de ligne"
 }
