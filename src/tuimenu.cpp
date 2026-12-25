@@ -15,6 +15,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::Help, "F1", QObject::tr("Help"), context},
         {Action::Actions, "Ctrl+O", QObject::tr("Actions"), context},
         {Action::Shortcuts, {}, QObject::tr("Keyboard shortcuts"), context},
+        {Action::Native, {}, QObject::tr("Native selection"), context},
         {Action::Redraw, "Ctrl+L", QObject::tr("Redraw"), context}
     };
     QList<Binding> navigation{

@@ -7,7 +7,7 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up
 
-Start [TUI phase 3](docs/proposals/TUI.md#stack-and-precision) with stack browsing and full-precision inspection.
+Prepare the [first TUI release](docs/proposals/TUI.md#verification) with keyboard and resize checks on both architectures.
 Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
 
 ## Calculator features
@@ -104,12 +104,12 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 2D. Contextual Tab completion
   - [x] 2E. Reverse history search
   - [x] 2F. External editor and end-to-end verification
-- [ ] **TUI phase 3.** Add the stack browser, precision inspection, copying and indexed operations.
+- [x] **TUI phase 3.** [Stack and precision](docs/proposals/TUI.md#phase-3-milestones)
   - [x] 3A. F9 stack browser
   - [x] 3B. Precision inspector
   - [x] 3C. Indexed stack operations
   - [x] 3D. Full-value clipboard and fallback
-  - [ ] 3E. Highlight-to-copy and native selection
+  - [x] 3E. Highlight-to-copy and native selection
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.

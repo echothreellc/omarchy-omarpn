@@ -432,5 +432,6 @@
   "Delete": "Löschen",
   "Delete level %1? [y/N]": "Ebene %1 löschen? [y/N]",
   "Copied": "Kopiert",
-  "Clipboard unavailable": "Zwischenablage nicht verfügbar"
+  "Clipboard unavailable": "Zwischenablage nicht verfügbar",
+  "Native selection": "Terminalauswahl"
 }

@@ -432,5 +432,6 @@
   "Delete": "Slet",
   "Delete level %1? [y/N]": "Slet niveau %1? [y/N]",
   "Copied": "Kopieret",
-  "Clipboard unavailable": "Udklipsholder ikke tilgængelig"
+  "Clipboard unavailable": "Udklipsholder ikke tilgængelig",
+  "Native selection": "Terminalmarkering"
 }

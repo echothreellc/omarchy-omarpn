@@ -1,5 +1,7 @@
 #include "tuiscreen.h"
 #include "terminalinput.h"
+#include <QDir>
+#include <QFileInfo>
 #include <QObject>
 #include <QStandardPaths>
 #include <QProcess>
@@ -51,7 +53,8 @@ void put(int row, int col, const std::wstring &text, int width, int style = A_NO
 
 namespace Tui {
 void Screen::pasteMode(bool enabled) {
-    // ncurses has no bracketed paste mode. Keep native mouse selection.
+    // ncurses has no bracketed paste mode.
+    if (!enabled) track(false);
     if (!pasteSupported) return;
     fputs(enabled ? "\033[?2004h" : "\033[?2004l", stdout);
     fflush(stdout);
@@ -91,7 +94,11 @@ bool Screen::open(bool color, bool highlight) {
     define_key("\033[13;2u", KEY_MAX + 6);
     define_key("\033[27;2;13~", KEY_MAX + 6);
     pasteSupported = define_key("\033[200~", pasteBegin) == OK && define_key("\033[201~", pasteEnd) == OK;
-    if (!qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") &&
+    const auto display = qEnvironmentVariable("WAYLAND_DISPLAY");
+    const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    const bool wayland = !display.isEmpty() && (QDir::isAbsolutePath(display) || !runtime.isEmpty()) &&
+                         QFileInfo::exists(QDir(runtime).filePath(display));
+    if (wayland &&
         qEnvironmentVariableIsEmpty("SSH_CONNECTION") && qEnvironmentVariableIsEmpty("SSH_CLIENT") &&
         qEnvironmentVariableIsEmpty("SSH_TTY"))
         clipboard = QStandardPaths::findExecutable("wl-copy");
@@ -101,6 +108,7 @@ bool Screen::open(bool color, bool highlight) {
 
 bool Screen::copyText(const QString &text) {
     copied.invalidate();
+    copyFailed = false;
     if (clipboard.isEmpty() || text.isEmpty()) return false;
     QProcess writer;
     writer.setStandardOutputFile(QProcess::nullDevice());
@@ -130,6 +138,7 @@ Screen::~Screen() {
 }
 
 bool Screen::resize() {
+    pointer = {};
     winsize size{};
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) < 0) return false;
     if (size.ws_row && size.ws_col && is_term_resized(size.ws_row, size.ws_col))
@@ -142,6 +151,7 @@ Event Screen::next(int timeout) {
     if (stopping) return {Key::Close};
     if (copied.isValid() && copied.elapsed() >= 1200) {
         copied.invalidate();
+        copyFailed = false;
         return {Key::Redraw};
     }
     if (suspending) {
@@ -161,7 +171,9 @@ Event Screen::next(int timeout) {
     if (interrupted) {
         interrupted = 0;
         pasting = false;
-        return {Key::Interrupt};
+        const bool dragging = pointer.down;
+        pointer = {};
+        return {dragging ? Key::Redraw : Key::Interrupt};
     }
     wtimeout(stdscr, timeout);
     wint_t c = 0;
@@ -171,6 +183,10 @@ Event Screen::next(int timeout) {
         if (poll(&fd, 1, 0) > 0 && (fd.revents & (POLLHUP | POLLERR | POLLNVAL))) return {Key::Close};
         return {Key::Idle};
     }
+    if (status == KEY_CODE_YES && c == KEY_MOUSE) return mouseEvent();
+    const bool cancelDrag = pointer.down && (c == 27 || c == 7 || c == 3);
+    pointer = {};
+    if (cancelDrag) return {Key::Redraw};
     if (status == KEY_CODE_YES) {
         if (c == KEY_RESIZE) return {Key::Redraw};
         if (c == pasteBegin && !pasting) { pasted.clear(); pasting = true; }
@@ -242,6 +258,11 @@ bool Screen::small() const {
 
 int Screen::draftWidth() const {
     return qMax(2, COLS - 4);
+}
+
+int Screen::stackPageSize() const {
+    // Leave at least six stack rows when showing the two-line stored preview.
+    return pageSize(Page::None) - (LINES >= 15 ? 5 : 0);
 }
 
 int Screen::pageSize(Page page) const {
@@ -371,7 +392,7 @@ void workspace(const View &view, int last) {
     }
 }
 
-void report(const QStringList &lines, int &scroll, int height, const QString &title) {
+void report(const QStringList &lines, int &scroll, int height, const QString &title, bool preview = false) {
     // Wrap the original strings afresh on resize. Never feed display text back to the engine.
     const int top = LINES - 3 - height;
     const int margin = title.isEmpty() ? 0 : 2;
@@ -386,6 +407,10 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
             size_t end = start;
             while (end < text.size() && used + wcwidth(text[end]) <= width)
                 used += wcwidth(text[end++]);
+            if (preview && int(rows.size()) + 1 == height && end < text.size()) {
+                right(top + height, margin, width, QString::fromStdWString(text.substr(start)), A_DIM);
+                break;
+            }
             rows.push_back(text.substr(start, end - start));
             start = end;
         } while (start < text.size());
@@ -401,6 +426,7 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
                      const Draft *answer, bool overwrite) {
     if (pasting) return true;
     erase();
+    track(false);
     curs_set(answer && !small() ? (overwrite ? 2 : 1) : 0);
     if (small()) {
         resizeNotice();
@@ -518,16 +544,23 @@ static QString valueType(const QVariantMap &fields, const View &view) {
     return QObject::tr("Value");
 }
 
-static void stackPanel(View &view, int height) {
+static void stackPanel(View &view, int height, const Backend &engine) {
     auto &selection = *view.inspector;
     const int depth = view.stack.size();
-    const int bottom = LINES - 2;
-    frame(bottom - height - 1, 0, bottom, COLS, QObject::tr("Stack Inspector"));
+    const int top = LINES >= 24 ? 2 : 1;
+    const int bottom = top + height + 1;
+    if (depth && bottom < LINES - 2) {
+        const auto fields = engine.inspectLevel(selection.level);
+        const auto title = QObject::tr("Stored") + " · " + valueType(fields, view);
+        int offset = 0;
+        report({fields.value("literal").toString()}, offset, 2, title, true);
+    }
+    frame(top, 0, bottom, COLS, QObject::tr("Stack Inspector"));
     if (!depth) {
         right(bottom - 1, 2, COLS - 4, QObject::tr("Empty stack"), A_DIM);
         return;
     }
-    right(bottom - height - 1, COLS - 12, 10,
+    right(top, COLS - 12, 10,
           QString(" %1/%2 ").arg(selection.level).arg(depth), COLOR_PAIR(3));
     selection.bottom = qBound(qMax(1, selection.level - height + 1), selection.bottom,
                               qMin(selection.level, qMax(1, depth - height + 1)));
@@ -627,16 +660,17 @@ static void drawHints(const QStringList &footer) {
 
 bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (pasting) return true;
+    track(!small() && !(view.inspector && !view.inspector->plain.isEmpty()));
     erase();
     if (small()) {
         curs_set(0);
         resizeNotice(printable(draft.text.empty() ?
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
-        return refresh() != ERR;
+        return finish();
     }
     if (view.menu.page != Page::None) {
         menuPanel(view.menu, pageSize(view.menu.page));
-        return refresh() != ERR;
+        return finish();
     }
     const int width = COLS - 2;
     put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
@@ -647,7 +681,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         if (!selection.plain.isEmpty()) {
             report({selection.plain}, selection.scroll, pageSize(Page::None), {});
             drawHints({QObject::tr("Esc  Back"), QObject::tr("Clipboard unavailable")});
-            return refresh() != ERR;
+            return finish();
         }
         if (selection.expanded) {
             const auto fields = engine.inspectLevel(selection.level);
@@ -658,20 +692,19 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             if (fields.contains("fraction"))
                 lines << "" << QObject::tr("Decimal value") << fields.value("decimal").toString();
             report(lines, selection.scroll, pageSize(Page::None), QObject::tr("Level %1").arg(selection.level));
-        } else stackPanel(view, pageSize(Page::None));
+        } else stackPanel(view, view.stack.isEmpty() ? pageSize(Page::None) : stackPageSize(), engine);
         if (!selection.error.isEmpty())
             put(LINES - 1, 1, printable(selection.error), width, COLOR_PAIR(4));
-        else if (copied.isValid()) drawHints({QObject::tr("Copied")});
         else if (view.stack.isEmpty()) drawHints({QObject::tr("Esc  Back")});
         else drawHints({QObject::tr("Esc  Back"), selection.expanded ? QObject::tr("Space  Stack") : QObject::tr("Space  Inspect"),
                         "Y  " + QObject::tr("Copy"), "Enter  pick", "R  roll", "D  " + QObject::tr("Delete")});
-        return refresh() != ERR;
+        return finish();
     }
     if (!view.report.isEmpty()) {
         curs_set(0);
         report(view.report, view.scroll, pageSize(Page::None), view.reportTitle);
         drawHints(hints(false, true));
-        return refresh() != ERR;
+        return finish();
     }
     const bool boxed = view.frozen.isEmpty() || LINES >= 14;
     const auto layout = draft.layout(draftWidth());
@@ -707,7 +740,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         const auto footer = QObject::tr("Enter  Review") + "   " + QObject::tr("Esc  Back");
         put(LINES - 1, 1, printable(footer), width, A_BOLD);
         inputLine(top, search.query, L"Ctrl+R");
-        return refresh() != ERR;
+        return finish();
     }
     auto footer = choices ? QStringList{QObject::tr("Enter  Select"), QObject::tr("Esc  Back")}
                                 : hints(!draft.text.empty(), false);
@@ -748,6 +781,6 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         }
     }
     move(top + layout.current - first, 3 + layout.column);
-    return refresh() != ERR;
+    return finish();
 }
 }

@@ -1,10 +1,11 @@
 # Full-screen terminal calculator
 
-**Phases 1 and 2 complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
+**Phases 1–3 complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
 stack, reports, interactive programs, searchable F1 help and Ctrl+O actions.
 The multiline editor supports highlighting, completion, reverse history
-search and external editing. The CLI remains the shell and batch
+search and external editing. F9 opens the stack inspector for full-precision
+copying and indexed operations. The CLI remains the shell and batch
 calculator. Track later phases in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
 
 From phase 1, expose the statistics commands available in the shared engine
@@ -430,10 +431,10 @@ level deletion needs shared backend support and regression tests.
 
 #### Highlight-to-copy
 
-In phase 3, enable highlight-to-copy by default in local Omarchy sessions
-with mouse tracking and a working Wayland clipboard. Make it independent
-of Touch Mode. Offer **Native selection** in the Ctrl+O menu to release
-mouse capture and return selection to the terminal.
+Highlight-to-copy is enabled in local Wayland sessions when the display
+socket, `wl-copy` and terminal mouse tracking are available. It works
+independently of Touch Mode. **Ctrl+O → Native selection** releases
+capture for the rest of the session. A failed write also releases capture.
 
 | Gesture | What gets copied |
 | --- | --- |

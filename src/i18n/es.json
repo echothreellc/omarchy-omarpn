@@ -432,5 +432,6 @@
   "Delete": "Eliminar",
   "Delete level %1? [y/N]": "¿Eliminar nivel %1? [y/N]",
   "Copied": "Copiado",
-  "Clipboard unavailable": "Portapapeles no disponible"
+  "Clipboard unavailable": "Portapapeles no disponible",
+  "Native selection": "Selección nativa"
 }

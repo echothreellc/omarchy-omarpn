@@ -593,7 +593,12 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
-        t.send(b"1/3_m 1 3 /\r" + f9 + b" \x0c")
+        t.send(b"1/3_m 1 3 /\r" + f9 + b"\x0c")
+        t.expect(b"Stack Inspector")
+        t.expect(b"0.3333333333")
+        t.expect(b"Stored")
+        t.expect(b"0." + b"3" * 64)
+        t.send(b" \x0c")
         t.expect(b"Level 1")
         t.expect(b"Displayed")
         t.expect(b"0.3333333333")
@@ -640,13 +645,74 @@ else:
     writer.chmod(0o700)
     for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
         os.environ.pop(name, None)
-    os.environ.update(WAYLAND_DISPLAY="test", PATH=root + os.pathsep + os.environ["PATH"])
+    os.environ.update(WAYLAND_DISPLAY=str(writer), PATH=root + os.pathsep + os.environ["PATH"])
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
         t.send(b"1 3 / 2\r" + f9 + b"\033OAy")
         t.expect(b"Copied")
         assert clipboard.read_bytes() == b"0." + b"3" * 64
         t.send(b"\033\x04")
+
+    def mouse(x, y=22, button=0, release=False):
+        t.send(f"\033[<{button};{x};{y}".encode() + (b"m" if release else b"M"))
+        # Separate terminal reports so ncurses does not coalesce a burst.
+        time.sleep(0.035)
+
+    def click(x, y=22):
+        mouse(x, y)
+        mouse(x, y, release=True)
+
+    def copied(value):
+        deadline = time.monotonic() + 2
+        while clipboard.read_bytes() != value and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert clipboard.read_bytes() == value, clipboard.read_bytes()
+
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"\033[?1002h")
+        t.send(b"1 3 /\r-2.5e-12 42\x0c")
+        t.expect(b"42")
+        click(72, 12)
+        click(72, 12)
+        t.expect(b"Copied")
+        copied(b"0.3333333333")
+        click(6)
+        click(6)
+        copied(b"-2.5e-12")
+        click(6)
+        copied(b"-2.5e-12 42")
+        mouse(13)
+        mouse(14, button=32)
+        mouse(14, release=True)
+        copied(b"42")
+        mouse(24)
+        mouse(25, release=True)
+        assert clipboard.read_bytes() == b"42"
+        click(7)
+        mouse(8)
+        mouse(4, button=32)
+        t.send(b"\033")
+        time.sleep(0.08)
+        mouse(4, release=True)
+        t.send(b"\x15" + "界x".encode() + b"\x0c")
+        t.expect("界x".encode())
+        assert clipboard.read_bytes() == b"42"
+        mouse(6)
+        mouse(5, button=32)
+        mouse(5, release=True)
+        copied("界x".encode())
+        t.send(b"\x0fnative selection\r")
+        t.expect(b"\033[?1002l")
+        t.send(b"\x15\x04")
+
+    os.environ["SSH_CONNECTION"] = "remote"
+    with launch("--fresh", "--no-config") as t:
+        assert b"\033[?1002h" not in t.expect(b"OmaRPN")
+        t.send(b"42\r" + f9 + b"y")
+        t.expect(b"Clipboard unavailable")
+        assert clipboard.read_bytes() == "界x".encode()
+        t.send(b"\033\033\x04")
+    del os.environ["SSH_CONNECTION"]
     writer.write_text("#!/bin/sh\nexit 1\n")
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -655,6 +721,15 @@ else:
         t.expect(b"1/3_m")
         assert b"Copied" not in t.expect(b"Clipboard unavailable")
         t.send(b"\033\033\x04")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"\033[?1002h")
+        t.send(b"123\x0c")
+        t.expect(b"123")
+        mouse(4)
+        mouse(6, release=True)
+        t.expect(b"\033[?1002l")
+        assert b"Copied" not in t.expect(b"Clipboard unavailable")
+        t.send(b"\x15\x04")
     os.environ.pop("WAYLAND_DISPLAY")
 
     language = Path(root, ".config/omarchy/language")

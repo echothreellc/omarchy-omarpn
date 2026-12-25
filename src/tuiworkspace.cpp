@@ -247,7 +247,8 @@ void Workspace::acceptCompletion() {
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
-    const int pageSize = screen.pageSize(view.menu.page);
+    const bool browsing = view.inspector && !view.inspector->expanded && view.inspector->plain.isEmpty();
+    const int pageSize = browsing ? screen.stackPageSize() : screen.pageSize(view.menu.page);
     auto key = event.key;
     QString line;
     const bool editing = !draft.text.empty();
@@ -286,6 +287,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         if (ch == L'y') {
             const auto text = engine.inspectLevel(selection.level).value("literal").toString();
             if (!screen.copyText(text)) {
+                screen.nativeSelection();
                 selection.plain = text;
                 selection.scroll = 0;
             }
@@ -336,6 +338,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (view.menu.page != Page::None) {
         const auto item = browse(event, pageSize);
         switch (item.action) {
+        case Action::Native: screen.nativeSelection(); return true;
         case Action::Inspect: view.inspector.emplace(); return true;
         case Action::Shortcuts: view.menu.open(Page::Shortcuts, !view.report.isEmpty()); return true;
         case Action::Redraw: screen.repaint(); return true;

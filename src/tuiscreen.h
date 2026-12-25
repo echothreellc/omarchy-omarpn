@@ -53,9 +53,11 @@ public:
     Event next(int timeout = 75);
     bool program(const Backend::ProgramDisplay &lcd, const QString &prompt,
                  const Draft *answer, bool overwrite);
+    void nativeSelection();
     bool copyText(const QString &text);
     bool small() const;
     bool draw(View &view, const Draft &draft, const Backend &engine);
+    int stackPageSize() const;
     int pageSize(Page page) const;
     int draftWidth() const;
     void repaint();
@@ -64,6 +66,18 @@ public:
     bool confirm(const QString &message);
 
 private:
+    struct Pointer {
+        int x = 0, y = 0, endX = 0, endY = 0;
+        int clicks = 0;
+        bool down = false;
+        QElapsedTimer lastClick;
+    } pointer;
+    bool native = false, tracking = false;
+    bool copyFailed = false;
+    void track(bool enable);
+    Event mouseEvent();
+    QString selectedText(bool highlight);
+    bool finish();
     QString clipboard;
     QElapsedTimer copied;
     screen *terminal = nullptr;

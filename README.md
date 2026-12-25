@@ -46,6 +46,7 @@ Down moves toward X, and Page Up and Page Down move a screen at a time.
 Home selects the deepest level and End selects X. Esc returns to the
 original draft and cursor.
 
+At 15 rows or taller, a stored-value preview follows the selection.
 In the inspector, press **Space** to switch between the list and the
 selected value's type, displayed text and stored literal. Use Up, Down
 or the page keys to scroll long values. Stored words include bits hidden
@@ -59,6 +60,12 @@ levels, roll and delete remain available.
 Press **Y** in the inspector to copy the stored literal with `wl-copy`
 on local Wayland. Over SSH or if the clipboard is unavailable, Y opens
 a plain, scrollable value for native terminal selection. Esc goes back.
+
+On local Wayland with `wl-copy` and terminal mouse support, drag over
+text to copy what you see. Double-click a number or triple-click a line.
+Esc cancels a drag. **Ctrl+O → Native selection** returns mouse selection
+to the terminal for the rest of the session. SSH, missing clipboard support
+and failed writes use native selection automatically.
 
 The boxed editor grows to five rows as you type. At 80 × 24, recent
 results appear below the stack. At 96 × 20 or larger, registers A–F

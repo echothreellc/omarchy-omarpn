@@ -8,7 +8,7 @@ namespace Tui {
 enum class Key;
 enum class Page { None, Topic, Shortcuts, Actions };
 enum class Action {
-    None, Inspect, Help, Shortcuts, Actions, Previous, Next, Run, Clear, Redraw, ToggleMemory,
+    None, Native, Inspect, Help, Shortcuts, Actions, Previous, Next, Run, Clear, Redraw, ToggleMemory,
     Quit, Back, Command, UndoEdit, RedoEdit, WordLeft, WordRight, Newline, Complete, Search, External
 };
 
