@@ -187,5 +187,6 @@
   "Invalid session name": "Ungültiger Sitzungsname",
   "Named sessions require an interactive terminal without --fresh.": "Benannte Sitzungen erfordern ein interaktives Terminal ohne --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Eine RPN-Datei mit dem aktuellen Stapel ausführen. Bei einem Fehler wird der vorige Zustand wiederhergestellt.",
-  "Invalid setting": "Ungültige Einstellung"
+  "Invalid setting": "Ungültige Einstellung",
+  "Show stored precision once. Without an argument, show x.": "Einmal mit gespeicherter Genauigkeit anzeigen. Ohne Argument wird x angezeigt."
 }

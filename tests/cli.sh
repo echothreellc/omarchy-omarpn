@@ -227,6 +227,13 @@ if command -v script >/dev/null; then
     session=$(printf 'results\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'No matching results'* ]]
+    # One-time precision inspection must not disturb the next undo or report.
+    precise=$("$cli" --full 1 3 /)
+    session=$(printf ':full\n1 3 /\n:fu\t\nstoA\nenter\nthird sto\n5\n:full 2\n:full sta\t\n:full regs\n:full vars\n:full results\n:full 0\n:full 3\nundo\nresults\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'Empty stack'*"X 1  $precise"*":full 2"$'\r\n'"Y 2  $precise"$'\r\nomarpn>'* ]]
+    [[ $session == *"Y 2  $precise"$'\r\nX 1  5'*"A = $precise"*"third = $precise"*"1  1 3 /  →  $precise"* ]]
+    [[ $session == *'Invalid stack level'*'Invalid stack level'*$'undo\r\nX 1  0.3333333333\r\n'*$'2  5  →  5\r\nomarpn>'* ]]
     # Interactive scripts share the current calculator and roll back on failure.
     run_file="$XDG_STATE_HOME/add two.rpn"
     printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\nstoA\n' > "$run_file"

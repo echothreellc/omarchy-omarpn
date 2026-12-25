@@ -206,6 +206,10 @@ char **complete(const char *text, int start, int) {
     auto offer = [&](const QString &candidate) {
         if (candidate.startsWith(prefix)) matches.append(candidate);
     };
+    if (QString::fromUtf8(rl_line_buffer, start).trimmed() == ":full") {
+        for (const auto &target : {"regs", "results", "stack", "vars"}) offer(target);
+        return rl_completion_matches(text, nextMatch);
+    }
     const auto separator = prefix.indexOf('_');
     // libedit can leave the opening quote outside the replacement span.
     if (start > 0 && rl_line_buffer[start - 1] == '\'') {
@@ -222,7 +226,7 @@ char **complete(const char *text, int start, int) {
         if (!topic)
             for (const auto &name : variableNames) offer(name);
         if (start == 0 || topic) {
-            for (const auto &command : {"help", "history", "results", "quit", ":run"}) offer(command);
+            for (const auto &command : {"help", "history", "results", "quit", ":run", ":full"}) offer(command);
         }
     }
     matches.sort();
@@ -299,7 +303,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -456,38 +460,44 @@ int main(int argc, char **argv) {
         }
         return true;
     };
-    auto print = [&] {
-        if (report == "status") {
+    auto print = [&](const QString &target, bool stored, int selected = 0) {
+        if (target == "status") {
             const auto display = engine.display();
             output << colors.label(QObject::tr("Angle")) << " = " << (engine.degrees() ? "DEG" : "RAD") << '\n'
                    << colors.label(QObject::tr("Base")) << " = " << display.value("base").toString() << '\n'
                    << colors.label(QObject::tr("Word size (bits)")) << " = " << display.value("wordSize").toInt() << '\n'
                    << colors.label(QObject::tr("Significant digits")) << " = "
-                   << (full ? QString("--full") : engine.options().value("significant").toString()) << '\n'
+                   << (stored ? QString("--full") : engine.options().value("significant").toString()) << '\n'
                    << colors.label(QObject::tr("Stack depth")) << " = " << display.value("depth").toInt() << '\n'
                    << colors.label(QObject::tr("Observations")) << " = " << display.value("observations").toInt() << '\n';
             return;
         }
-        if (report == "regs") {
-            const auto values = engine.memory(full);
+        if (target == "regs") {
+            const auto values = engine.memory(stored);
             for (int i = 0; i < values.size(); ++i)
                 output << colors.label(QString("ABCDEF").at(i)) << " = " << values[i] << '\n';
             return;
         }
-        if (report == "vars") {
-            const auto vars = engine.variables(full);
+        if (target == "vars") {
+            const auto vars = engine.variables(stored);
             for (auto it = vars.cbegin(); it != vars.cend(); ++it)
                 output << colors.label(it.key()) << " = " << it.value().toString() << '\n';
             return;
         }
-        const auto rows = engine.rows(full);
+        const auto rows = engine.rows(stored);
         if (rows.isEmpty()) {
-            if (report == "stack") output << QObject::tr("Empty stack") << '\n';
+            if (target == "stack" || selected) output << QObject::tr("Empty stack") << '\n';
             return;
         }
-        if (interactive || report == "stack") {
-            const auto start = report == "stack" ? 0 : qMax<qsizetype>(0, rows.size() - config.stackDepth);
-            for (auto i = start; i < rows.size(); ++i) {
+        if (selected > rows.size()) {
+            errors << diagnostics.error(QObject::tr("Invalid stack level")) << Qt::endl;
+            return;
+        }
+        if (interactive || target == "stack") {
+            const auto start = selected ? rows.size() - selected
+                : target == "stack" ? 0 : qMax<qsizetype>(0, rows.size() - config.stackDepth);
+            const auto end = selected ? start + 1 : rows.size();
+            for (auto i = start; i < end; ++i) {
                 const auto level = rows.size() - i;
                 const QString label = level == 1 ? "X 1" : level == 2 ? "Y 2"
                     : QString::number(level).rightJustified(3);
@@ -548,7 +558,7 @@ int main(int argc, char **argv) {
                 else persist();
                 if (!success) report.clear();
             }
-            print();
+            print(report, full);
             using_history();
             rl_parse_and_bind("bind ^R em-inc-search-prev");
             static char breaks[] = " \t\n";
@@ -585,15 +595,26 @@ int main(int argc, char **argv) {
             }
             if (interactive && line == "quit") break;
             const auto command = line.simplified().section(' ', 0, 0);
-            if (interactive && command == "results") {
-                const auto query = line.simplified().section(' ', 1);
+            const auto argument = line.simplified().section(' ', 1);
+            if (interactive && command == ":full" && argument != "results") {
+                if (argument == "stack" || argument == "regs" || argument == "vars") {
+                    print(argument, true);
+                } else {
+                    const int level = argument.isEmpty() ? 1 : argument.toInt();
+                    if (level < 1) errors << diagnostics.error(QObject::tr("Invalid stack level")) << Qt::endl;
+                    else print("stack", true, level);
+                }
+                continue;
+            }
+            if (interactive && (command == "results" || command == ":full")) {
+                const auto query = command == ":full" ? QString() : argument;
                 bool numeric;
                 const int count = query.toInt(&numeric);
                 if (numeric && count < 0) {
                     errors << diagnostics.error("results [N | text]") << Qt::endl;
                     continue;
                 }
-                const auto rows = engine.results(full);
+                const auto rows = engine.results(full || command == ":full");
                 bool found = false;
                 for (int i = numeric ? qMax(0, int(rows.size()) - count) : 0; i < rows.size(); ++i) {
                     const auto &row = rows[i];
@@ -636,10 +657,10 @@ int main(int argc, char **argv) {
                 }
             } else if (!evaluate(line) && !interactive) return 1;
             persist();
-            if (interactive) print();
+            if (interactive) print(report, full);
         }
     }
     if (json) snapshot();
-    else if (!interactive) print();
+    else if (!interactive) print(report, full);
     return 0;
 }

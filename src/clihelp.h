@@ -115,6 +115,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"help", {"help [command]", "help sqrt"}},
         {"results", {"results [N | text]", "results sqrt", QObject::tr("List recent results or search expressions.")}},
         {"result", {"N result → x", "2 result", QObject::tr("Push saved result N without repeating the calculation.")}},
+        {":full", {":full [N | stack | regs | vars | results]", ":full 2", QObject::tr("Show stored precision once. Without an argument, show x.")}},
         {":run", {":run PATH", ":run triangle.rpn", QObject::tr("Run an RPN file on the current stack. A failure restores the previous state.")}},
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},

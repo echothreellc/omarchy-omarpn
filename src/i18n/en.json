@@ -187,5 +187,6 @@
   "Invalid session name": "Invalid session name",
   "Named sessions require an interactive terminal without --fresh.": "Named sessions require an interactive terminal without --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Run an RPN file on the current stack. A failure restores the previous state.",
-  "Invalid setting": "Invalid setting"
+  "Invalid setting": "Invalid setting",
+  "Show stored precision once. Without an argument, show x.": "Show stored precision once. Without an argument, show x."
 }

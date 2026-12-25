@@ -145,6 +145,22 @@ of an expression. These commands leave stack values, registers and undo history 
 | `status` | Angle unit, base, word size, precision, stack depth and observation count |
 | `vars` | Named variables and their values |
 
+At the interactive prompt, use `:full` for a one-time view at stored precision.
+For example, after `1 3 /`, type `:full` to see all 64 significant digits.
+The next calculation uses your usual display precision.
+
+| Command | Show at stored precision |
+| --- | --- |
+| `:full` | x only |
+| `:full 2` | y, or use any occupied level number |
+| `:full stack` | Every level, regardless of `stack_depth` |
+| `:full regs` | Registers A–F |
+| `:full vars` | Named variables |
+| `:full results` | Saved calculations and their results |
+
+These commands use the same formatting as `--full`. They leave the stack,
+undo and redo, command history and saved results unchanged.
+
 For example, `42 stoA` stores 42 in A and leaves it on the stack. Use `A` to
 recall it or `regs` to see `A = 42` alongside the other registers. The same
 pattern applies through `stoF` and `F`. With `--full`, all listed levels and
