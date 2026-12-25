@@ -13,6 +13,8 @@ struct CommandHelp {
 
 inline CommandHelp commandHelp(const QString &topic) {
     static const QHash<QString, CommandHelp> topics{
+        {"START", {"start finish START … NEXT", "<< 1 1 3 START 2 * NEXT >> tripleDouble sto tripleDouble → 8",
+                   QObject::tr("Run at least once, counting up by 1 without binding a local variable.")}},
         {"FOR", {"start finish FOR i … NEXT", "<< 0 1 5 FOR i i + NEXT >> total sto total → 15",
                  QObject::tr("Run once, then increment the local counter by 1 and repeat while it is at most the finish value.")}},
         {"STEP", {"start finish FOR i … increment STEP", "<< 0 5 1 FOR i i + -2 STEP >> odds sto odds → 9",

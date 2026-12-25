@@ -558,6 +558,19 @@ when storing the definition. An error in a selected branch rolls back the call.
 
 #### Loops
 
+Use `start finish START … NEXT` to repeat a calculation without naming a
+counter. This program doubles 1 three times.
+
+```text
+omarpn> << 1 1 3 START 2 * NEXT >> tripleDouble sto
+omarpn> tripleDouble
+X 1  8
+```
+
+`START` takes the two bounds from the stack. After each pass, `NEXT` adds 1
+to the internal counter and repeats if it is still at or below the finish
+value. The body runs once even when the start exceeds the finish.
+
 Use `start finish FOR name … NEXT` to count upward in a named program.
 This example sums 1 through 5:
 
@@ -605,8 +618,8 @@ Any other unitless real value runs the body, then `END` returns to the test.
 Loops can nest and use local variables and conditionals. Iterations and
 nested calls share the 10,000-instruction limit. If the limit is reached,
 a counter cannot advance at stored precision, or an operation fails,
-the calculator restores the state from before the call. Use `help FOR`, `help STEP`
-or `help WHILE` at the prompt. The uppercase names `FOR`, `NEXT`, `STEP`, `WHILE`
+the calculator restores the state from before the call. Use `help START`, `help FOR`, `help STEP`
+or `help WHILE` at the prompt. The uppercase names `START`, `FOR`, `NEXT`, `STEP`, `WHILE`
 and `REPEAT` are reserved.
 
 ## Omarchy bar widget

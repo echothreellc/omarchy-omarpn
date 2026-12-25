@@ -3,7 +3,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
-const QStringList Backend::controlWords{"IF", "THEN", "ELSE", "END", "FOR", "NEXT", "STEP", "WHILE", "REPEAT"};
+const QStringList Backend::controlWords{"IF", "THEN", "ELSE", "END", "FOR", "START", "NEXT", "STEP", "WHILE", "REPEAT"};
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
@@ -67,7 +67,7 @@ bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
     const auto words = source.split(' ');
     if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
-    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, WhileTest, WhileBody };
+    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, Start, WhileTest, WhileBody };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
@@ -87,8 +87,12 @@ bool Backend::validProgram(const QString &source) {
             const auto &counter = words[++i];
             if (!validName(counter) || variableName(counter).isEmpty()) return false;
             blocks.append(Block::Counter);
+        } else if (word == "START") {
+            blocks.append(Block::Start);
         } else if (word == "NEXT" || word == "STEP") {
-            if (blocks.isEmpty() || blocks.takeLast() != Block::Counter) return false;
+            if (blocks.isEmpty()) return false;
+            const auto block = blocks.takeLast();
+            if (block != Block::Counter && !(block == Block::Start && word == "NEXT")) return false;
         } else if (word == "WHILE") {
             blocks.append(Block::WhileTest);
         } else if (word == "REPEAT") {
@@ -121,8 +125,10 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
     QList<QMap<QString, Value>> scopes;
     const auto tokens = source.mid(3, source.size() - 6).split(' ');
     struct Counter {
-        int nameIndex;
+        int bodyStart;
         Value finish;
+        bool named;
+        Value hidden;
     };
     QList<Counter> counters;
     // Each active END closes an IF (-1) or jumps back to a WHILE test.
@@ -163,14 +169,18 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
             skipping = 1;
             continue;
         }
-        if (token == "FOR") {
+        if (token == "FOR" || token == "START") {
             if (state.stack.size() < 2) return tr("Not enough arguments");
             const auto finish = state.stack.takeLast();
             const auto start = state.stack.takeLast();
             if (!scalar(start) || !scalar(finish)) return tr("Invalid number");
-            ++i;
-            counters.append({i, finish});
-            scopes.append(QMap<QString, Value>{{tokens[i], start}});
+            if (token == "FOR") {
+                ++i;
+                scopes.append(QMap<QString, Value>{{tokens[i], start}});
+                counters.append({i + 1, finish, true, {}});
+            } else {
+                counters.append({i + 1, finish, false, start});
+            }
             continue;
         }
         if (token == "NEXT" || token == "STEP") {
@@ -182,8 +192,8 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                 if (increment.text == "0") return tr("Loop increment cannot be zero");
             }
             const bool descending = increment.text.startsWith('-');
-            const auto &loop = counters.last();
-            auto &counter = scopes.last().first();
+            auto &loop = counters.last();
+            auto &counter = loop.named ? scopes.last().first() : loop.hidden;
             if (!scalar(counter)) return tr("Invalid number");
             // Increment privately, without consuming a stack level or changing LASTARG.
             if (Decimal::compare(descending ? ">" : "<", counter.magnitude(), loop.finish.magnitude())) {
@@ -203,12 +213,12 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                 if (next.text == counter.text && !next.exact()) return tr("Program limit exceeded");
                 if (Decimal::compare(descending ? ">=" : "<=", next.magnitude(), loop.finish.magnitude())) {
                     counter = std::move(next);
-                    i = loop.nameIndex;
+                    i = loop.bodyStart - 1;
                     continue;
                 }
             }
+            if (loop.named) scopes.removeLast();
             counters.removeLast();
-            scopes.removeLast();
             continue;
         }
         if (token == "->") {

@@ -853,6 +853,25 @@ private slots:
         QCOMPARE(restored.rows(), QStringList({"0", "0", "7"}));
     }
 
+    void unnamedLoops() {
+        Backend b;
+        b.press("program", "nested << 1 2 FOR i 1 2 START i + NEXT NEXT >>");
+        b.press("program", "repeatIt << 1/2 3 START 1 2 START 1 + NEXT NEXT >>");
+        b.press("program", "single << 2 2 START 7 NEXT >>");
+        b.press("paste", "10");
+        Backend copy;
+        copy.restore(b.save());
+        const auto before = copy.save();
+        copy.press("call", "nested");
+        QCOMPARE(copy.rows(), QStringList{"16"});
+        copy.press("undo");
+        QCOMPARE(copy.save(), before);
+        copy.press("call", "repeatIt");
+        QCOMPARE(copy.rows(), QStringList{"16"});
+        copy.press("call", "single");
+        QCOMPARE(copy.rows(), QStringList({"16", "7"}));
+    }
+
     void customLoopSteps() {
         Backend b;
         b.press("program", "steps << 1 8 FOR i i i STEP >>");
@@ -877,13 +896,16 @@ private slots:
         b.press("paste", "42");
         const auto initial = b.saveWithHistory();
         for (const auto &body : {"FOR", "FOR pi NEXT", "FOR IF NEXT", "FOR i END", "NEXT", "STEP", "FOR STEP NEXT",
+                                 "START", "START STEP", "START END", "START IF NEXT END",
                                  "WHILE 1 END", "REPEAT END", "WHILE 1 REPEAT", "FOR i IF 1 THEN NEXT END",
                                  "WHILE 1 REPEAT ELSE END", "WHILE FOR i REPEAT NEXT END"}) {
             b.press("program", QString("bad << ") + body + " >>");
             QCOMPARE(b.error(), QString("Invalid program"));
             QCOMPARE(b.saveWithHistory(), initial);
         }
-        for (const auto &body : {"clear 1 2 FOR i STEP", "1 2 FOR i 1_m STEP",
+        for (const auto &body : {"START NEXT", "1 2_m START NEXT",
+                                 "1 20000 START NEXT", "1 2 START 7 stoA 1 0 / NEXT",
+                                 "clear 1 2 FOR i STEP", "1 2 FOR i 1_m STEP",
                                  "1 2 FOR i 7 stoA 0 STEP", "1.1e-10000 0 FOR i -1e-10000 STEP", "9e10000 9.5e10000 FOR i 9e10000 STEP",
                                  "FOR i NEXT", "1_m 2 FOR i NEXT", "1 2 FOR i 1_m i sto NEXT",
                                  "WHILE 1 REPEAT 9 stoA drop rad END", "1 1000 FOR i i NEXT",
