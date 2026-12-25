@@ -8,9 +8,10 @@
 #include <QTemporaryDir>
 
 // Run without a display, libedit or a controlling terminal.
-#define CHECK(condition) do { if (!(condition)) qFatal("Line %d: %s", __LINE__, #condition); } while (false)
+struct Failure { int line; const char *condition; };
+#define CHECK(condition) do { if (!(condition)) throw Failure{__LINE__, #condition}; } while (false)
 
-int main(int argc, char **argv) {
+int main(int argc, char **argv) try {
     QCoreApplication app(argc, argv);
     QTemporaryDir root(QDir::currentPath() + "/terminal-XXXXXX");
     CHECK(root.isValid());
@@ -202,4 +203,7 @@ int main(int argc, char **argv) {
     const auto spans = Terminal::classify(engine, "α  3_m 4_badunit");
     CHECK(spans.size() == 5 && spans[2].start == 4 && spans[2].role == Terminal::Role::Unit);
     CHECK(spans.last().role == Terminal::Role::Invalid);
+} catch (const Failure &failure) {
+    fprintf(stderr, "Line %d: %s\n", failure.line, failure.condition);
+    return 1;
 }
