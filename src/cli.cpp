@@ -181,8 +181,26 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
     return engine.error().isEmpty() ? 0 : 1;
 }
 
+struct Palette {
+    bool enabled;
+
+    QString label(const QString &text) const { return style(text, "\033[36m"); }
+    QString result(const QString &text) const { return style(text, "\033[1;32m"); }
+    QString error(const QString &text) const { return style(text, "\033[31m"); }
+
+    const char *prompt() const {
+        // libedit must exclude the escape sequences from its cursor offsets.
+        return enabled ? "\001\033[1;36m\002omarpn>\001\033[0m\002 " : "omarpn> ";
+    }
+
+private:
+    QString style(const QString &text, const char *code) const {
+        return enabled ? QString::fromLatin1(code) + text + "\033[0m" : text;
+    }
+};
+
 static void help(QTextStream &out) {
-    out << "omarpn-cli [--fresh] [--full | --json] [12 3 / ...]\n"
+    out << "omarpn-cli [--fresh] [--no-color] [--full | --json] [12 3 / ...]\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
            "omarpn-cli '3 square 4 square + sqrt'  →  5\n\n";
@@ -211,10 +229,15 @@ int main(int argc, char **argv) {
         return 0;
     }
     const bool fresh = args.removeAll("--fresh") > 0;
+    const bool noColor = args.removeAll("--no-color") > 0;
     const bool full = args.value(0) == "--full";
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
     const bool interactive = !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    const auto term = qgetenv("TERM");
+    const Palette colors{interactive && !noColor && qgetenv("NO_COLOR").isEmpty()
+                         && !term.isEmpty() && term != "dumb"};
+    const Palette diagnostics{colors.enabled && isatty(fileno(stderr))};
     QString report;
     auto snapshot = [&] {
         auto display = engine.display();
@@ -246,7 +269,7 @@ int main(int argc, char **argv) {
             }
             if (!engine.error().isEmpty()) {
                 if (json) snapshot();
-                else errors << token << ": " << engine.error() << Qt::endl;
+                else errors << diagnostics.error(token + ": " + engine.error()) << Qt::endl;
                 return false;
             }
         }
@@ -255,25 +278,25 @@ int main(int argc, char **argv) {
     auto print = [&] {
         if (report == "status") {
             const auto display = engine.display();
-            output << QObject::tr("Angle") << " = " << (engine.degrees() ? "DEG" : "RAD") << '\n'
-                   << QObject::tr("Base") << " = " << display.value("base").toString() << '\n'
-                   << QObject::tr("Word size (bits)") << " = " << display.value("wordSize").toInt() << '\n'
-                   << QObject::tr("Significant digits") << " = "
+            output << colors.label(QObject::tr("Angle")) << " = " << (engine.degrees() ? "DEG" : "RAD") << '\n'
+                   << colors.label(QObject::tr("Base")) << " = " << display.value("base").toString() << '\n'
+                   << colors.label(QObject::tr("Word size (bits)")) << " = " << display.value("wordSize").toInt() << '\n'
+                   << colors.label(QObject::tr("Significant digits")) << " = "
                    << (full ? QString("--full") : engine.options().value("significant").toString()) << '\n'
-                   << QObject::tr("Stack depth") << " = " << display.value("depth").toInt() << '\n'
-                   << QObject::tr("Observations") << " = " << display.value("observations").toInt() << '\n';
+                   << colors.label(QObject::tr("Stack depth")) << " = " << display.value("depth").toInt() << '\n'
+                   << colors.label(QObject::tr("Observations")) << " = " << display.value("observations").toInt() << '\n';
             return;
         }
         if (report == "regs") {
             const auto values = engine.memory(full);
             for (int i = 0; i < values.size(); ++i)
-                output << QString("ABCDEF").at(i) << " = " << values[i] << '\n';
+                output << colors.label(QString("ABCDEF").at(i)) << " = " << values[i] << '\n';
             return;
         }
         if (report == "vars") {
             const auto vars = engine.variables(full);
             for (auto it = vars.cbegin(); it != vars.cend(); ++it)
-                output << it.key() << " = " << it.value().toString() << '\n';
+                output << colors.label(it.key()) << " = " << it.value().toString() << '\n';
             return;
         }
         const auto rows = engine.rows(full);
@@ -282,8 +305,11 @@ int main(int argc, char **argv) {
             return;
         }
         if (interactive || report == "stack") {
-            for (int i = 0; i < rows.size(); ++i)
-                output << rows.size() - i << "  " << rows[i] << '\n';
+            for (int i = 0; i < rows.size(); ++i) {
+                const auto level = rows.size() - i;
+                output << colors.label(QString::number(level)) << "  "
+                       << (level == 1 ? colors.result(rows[i]) : rows[i]) << '\n';
+            }
         } else {
             output << rows.last() << Qt::endl;
         }
@@ -323,7 +349,7 @@ int main(int argc, char **argv) {
             if (interactive) {
                 output.flush();
                 variableNames = engine.variables(true).keys();
-                char *entry = readline("omarpn> ");
+                char *entry = readline(colors.prompt());
                 if (!entry) break;
                 line = QString::fromUtf8(entry);
                 std::free(entry);
@@ -335,7 +361,7 @@ int main(int argc, char **argv) {
             if (interactive && line.startsWith('!') && line.size() > 1 && !line[1].isSpace()) {
                 const auto match = commands.lookup(line.mid(1).toUtf8());
                 if (match.isEmpty()) {
-                    errors << line << ": " << QObject::tr("History entry not found") << Qt::endl;
+                    errors << diagnostics.error(line + ": " + QObject::tr("History entry not found")) << Qt::endl;
                     continue;
                 }
                 line = QString::fromUtf8(match);
@@ -347,11 +373,11 @@ int main(int argc, char **argv) {
                 const int count = line == "history" ? historyLimit
                     : line.simplified().section(' ', 1).toInt(&ok);
                 if (!ok || count < 0) {
-                    errors << "history [N]" << Qt::endl;
+                    errors << diagnostics.error("history [N]") << Qt::endl;
                     continue;
                 }
                 for (int i = qMax(0, int(commands.lines.size()) - count); i < commands.lines.size(); ++i)
-                    output << QString::number(commands.first + i).rightJustified(5) << "  " << commands.lines[i] << '\n';
+                    output << colors.label(QString::number(commands.first + i).rightJustified(5)) << "  " << commands.lines[i] << '\n';
                 continue;
             }
             if (interactive) remember(history, commands, line.toUtf8());

@@ -75,6 +75,21 @@ snapshots=$(printf 'paste 5\nenter\n+\n' | "$cli" --keys)
 # Recall the newer of two commands and insert a zero to run 120 3 /.
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    # The editor must account for invisible prompt bytes during completion and search.
+    coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }
+    read -r -d '>' -t 4 -u "${COLOR[0]}" prompt
+    [[ $prompt == *$'\033[1;36momarpn' ]]
+    printf '49 sqr\t\n2\n\022sqrt\n0 /\nquit\n' >&"${COLOR[1]}"
+    session=$(cat <&"${COLOR[0]}")
+    [[ $session == *$'\033[36m2\033[0m  2\r\n\033[36m1\033[0m  \033[1;32m7\033[0m'* ]]
+    [[ $session == *$'\033[31m/: Division by zero\033[0m'* ]]
+    session=$(printf '3 4 +\nquit\n' |
+        NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-color --fresh' /dev/null)
+    [[ $session != *$'\033['* && $session == *'1  7'* ]]
+    session=$(printf '3 4 +\nquit\n' |
+        NO_COLOR= OMARPN_CLI="$cli" TERM=dumb timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session != *$'\033['* && $session == *'1  7'* ]]
+    export NO_COLOR=1
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

@@ -125,6 +125,11 @@ For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
 If several choices share a prefix, press **Tab** again to list them.
 Type `help` for operations, `undo` to reverse a step, or `quit` to exit.
 
+Interactive output follows your terminal palette. Cyan marks the prompt,
+stack levels and labels. Bold green highlights x and red marks errors.
+Run `omarpn-cli --no-color` or set `NO_COLOR=1` to disable colors.
+One-shot commands, pipes, JSON, keypad mode and dumb terminals stay plain.
+
 To inspect the calculator, enter a command at the prompt or put it at the end
 of an expression. These commands leave stack values, registers and undo history intact.
 
