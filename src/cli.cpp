@@ -164,7 +164,7 @@ char **complete(const char *text, int start, int) {
         if (!topic)
             for (const auto &name : variableNames) offer(name);
         if (start == 0 || topic) {
-            for (const auto &command : {"help", "history", "results", "quit"}) offer(command);
+            for (const auto &command : {"help", "history", "results", "quit", ":run"}) offer(command);
         }
     }
     matches.sort();
@@ -241,7 +241,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -253,7 +253,7 @@ int main(int argc, char **argv) {
     auto args = app.arguments().mid(1);
     if (args.value(0) == "--keys")
         return keySession(engine, args.mid(1), input, output);
-    QFile script;
+    QString scriptPath;
     const auto fileOption = args.indexOf(QRegularExpression("^(--file|-f)$"));
     if (fileOption >= 0) {
         const auto path = args.value(fileOption + 1);
@@ -268,12 +268,7 @@ int main(int argc, char **argv) {
             errors << "omarpn-cli [--full | --json] --file PATH" << Qt::endl;
             return 1;
         }
-        script.setFileName(path);
-        if (!script.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            errors << path << ": " << script.errorString() << Qt::endl;
-            return 1;
-        }
-        input.setDevice(&script);
+        scriptPath = path;
     }
     const QString sessionsRoot = stateDirectory() + "/sessions";
     if (args.value(0) == "--list-sessions") {
@@ -304,7 +299,7 @@ int main(int argc, char **argv) {
     const bool full = args.value(0) == "--full";
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
-    const bool interactive = !script.isOpen() && !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
+    const bool interactive = scriptPath.isEmpty() && !json && args.isEmpty() && isatty(fileno(stdin)) && isatty(fileno(stdout));
     if (!sessionName.isEmpty() && (fresh || !interactive)) {
         errors << QObject::tr("Named sessions require an interactive terminal without --fresh.") << Qt::endl;
         return 1;
@@ -326,8 +321,7 @@ int main(int argc, char **argv) {
         }
         printJson(output, display);
     };
-    qsizetype lineNumber = 0;
-    auto evaluate = [&](const QString &line) {
+    auto evaluate = [&](const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
         const auto tokens = line.simplified().split(' ', Qt::SkipEmptyParts);
         for (int i = 0; i < tokens.size(); ++i) {
             const auto &token = tokens[i];
@@ -351,8 +345,8 @@ int main(int argc, char **argv) {
             }
             if (!engine.error().isEmpty()) {
                 if (json) snapshot();
-                if (script.isOpen()) errors << script.fileName() << ':' << lineNumber << ": ";
-                if (!json || script.isOpen()) errors << diagnostics.error(token + ": " + engine.error()) << Qt::endl;
+                if (!path.isEmpty()) errors << path << ':' << lineNumber << ": ";
+                if (!json || !path.isEmpty()) errors << diagnostics.error(token + ": " + engine.error()) << Qt::endl;
                 return false;
             }
         }
@@ -365,6 +359,31 @@ int main(int argc, char **argv) {
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))
                 engine.recordResult(expression.join(' '));
+        }
+        return true;
+    };
+    auto runScript = [&](const QString &path) {
+        QFile script(path);
+        if (!script.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            errors << path << ": " << script.errorString() << Qt::endl;
+            return false;
+        }
+        QTextStream lines(&script);
+        qsizetype lineNumber = 0;
+        QString line;
+        report.clear();
+        while (lines.readLineInto(&line)) {
+            ++lineNumber;
+            if (lineNumber == 1 && line.startsWith("#!")) continue;
+            // A bare # starts a comment. #FFh and other word literals are operands.
+            static const QRegularExpression comment(R"((?:^|\s)#(?=\s|$))");
+            const auto start = line.indexOf(comment);
+            if (start >= 0) line.truncate(start);
+            if (!line.trimmed().isEmpty() && !evaluate(line, path, lineNumber)) return false;
+        }
+        if (script.error() != QFileDevice::NoError) {
+            errors << path << ": " << script.errorString() << Qt::endl;
+            return false;
         }
         return true;
     };
@@ -409,7 +428,9 @@ int main(int argc, char **argv) {
             output << rows.last() << Qt::endl;
         }
     };
-    if (!args.isEmpty()) {
+    if (!scriptPath.isEmpty()) {
+        if (!runScript(scriptPath)) return 1;
+    } else if (!args.isEmpty()) {
         if (!evaluate(args.join(' '))) return 1;
     } else {
         QString history, session;
@@ -459,18 +480,7 @@ int main(int argc, char **argv) {
                 line = QString::fromUtf8(entry);
                 std::free(entry);
             } else if (!input.readLineInto(&line)) {
-                if (script.isOpen() && script.error() != QFileDevice::NoError) {
-                    errors << script.fileName() << ": " << script.errorString() << Qt::endl;
-                    return 1;
-                }
                 break;
-            } else if (script.isOpen()) {
-                ++lineNumber;
-                if (lineNumber == 1 && line.startsWith("#!")) continue;
-                // A bare # starts a comment. #FFh and other word literals are operands.
-                static const QRegularExpression comment(R"((?:^|\s)#(?=\s|$))");
-                const auto start = line.indexOf(comment);
-                if (start >= 0) line.truncate(start);
             }
             line = line.trimmed();
             if (line.isEmpty()) continue;
@@ -522,7 +532,19 @@ int main(int argc, char **argv) {
                 help(output, errors, line.mid(4).simplified());
                 continue;
             }
-            if (!evaluate(line) && !interactive) return 1;
+            if (interactive && command == ":run") {
+                auto path = line.mid(4).trimmed();
+                if (path.isEmpty()) {
+                    errors << diagnostics.error(":run PATH") << Qt::endl;
+                    continue;
+                }
+                if (path.startsWith("~/")) path.replace(0, 1, QDir::homePath());
+                const auto before = engine.saveWithHistory();
+                if (!runScript(path)) {
+                    engine.restore(before);
+                    continue;
+                }
+            } else if (!evaluate(line) && !interactive) return 1;
             if (!session.isEmpty()) {
                 const auto state = engine.saveWithHistory();
                 if (state != lastState) {

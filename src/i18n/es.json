@@ -185,5 +185,6 @@
   "Push saved result N without repeating the calculation.": "Coloca el resultado guardado N en la pila sin repetir el cálculo.",
   "Recall the operands of the last calculation in their original order.": "Recupera los operandos del último cálculo en su orden original.",
   "Invalid session name": "Nombre de sesión no válido",
-  "Named sessions require an interactive terminal without --fresh.": "Las sesiones con nombre requieren una terminal interactiva sin --fresh."
+  "Named sessions require an interactive terminal without --fresh.": "Las sesiones con nombre requieren una terminal interactiva sin --fresh.",
+  "Run an RPN file on the current stack. A failure restores the previous state.": "Ejecuta un archivo RPN en la pila actual. Si falla, se restaura el estado anterior."
 }

@@ -185,5 +185,6 @@
   "Push saved result N without repeating the calculation.": "Push saved result N without repeating the calculation.",
   "Recall the operands of the last calculation in their original order.": "Recall the operands of the last calculation in their original order.",
   "Invalid session name": "Invalid session name",
-  "Named sessions require an interactive terminal without --fresh.": "Named sessions require an interactive terminal without --fresh."
+  "Named sessions require an interactive terminal without --fresh.": "Named sessions require an interactive terminal without --fresh.",
+  "Run an RPN file on the current stack. A failure restores the previous state.": "Run an RPN file on the current stack. A failure restores the previous state."
 }

@@ -185,5 +185,6 @@
   "Push saved result N without repeating the calculation.": "Gespeichertes Ergebnis N ohne erneute Berechnung auf den Stapel legen.",
   "Recall the operands of the last calculation in their original order.": "Die Operanden der letzten Berechnung in der ursprünglichen Reihenfolge abrufen.",
   "Invalid session name": "Ungültiger Sitzungsname",
-  "Named sessions require an interactive terminal without --fresh.": "Benannte Sitzungen erfordern ein interaktives Terminal ohne --fresh."
+  "Named sessions require an interactive terminal without --fresh.": "Benannte Sitzungen erfordern ein interaktives Terminal ohne --fresh.",
+  "Run an RPN file on the current stack. A failure restores the previous state.": "Eine RPN-Datei mit dem aktuellen Stapel ausführen. Bei einem Fehler wird der vorige Zustand wiederhergestellt."
 }

@@ -226,6 +226,16 @@ if command -v script >/dev/null; then
     session=$(printf 'results\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'No matching results'* ]]
+    # Interactive scripts share the current calculator and roll back on failure.
+    run_file="$XDG_STATE_HOME/add two.rpn"
+    printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\nstoA\n' > "$run_file"
+    printf 'clear\n77 stoA\n0 /\n' > "$XDG_STATE_HOME/bad.rpn"
+    session=$(printf '5\n:run %s\n:run %s/bad.rpn\nA +\nquit\n' "$run_file" "$XDG_STATE_HOME" |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session scripts' /dev/null)
+    [[ $session == *'X 1  7'*'bad.rpn:3: /: Division by zero'*'X 1  14'* ]]
+    session=$(printf 'undo\nresults\nhistory\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session scripts' /dev/null)
+    [[ $session == *$'Y 2  7\r\nX 1  7'*'2 +  →  7'*'2  :run '* && $session != *'77 stoA'* ]]
     # Each name owns a stack, undo steps, results and command history.
     printf '42 stoA\n49 sqrt\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session work-1' /dev/null >/dev/null
@@ -235,7 +245,7 @@ if command -v script >/dev/null; then
     session=$(printf 'history\nresults\nundo\nA\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session work-1 --no-color' /dev/null)
     [[ $session == *'X 1  7'*'omarpn[work-1]>'*'2  49 sqrt'*'49 sqrt  →  7'*'X 1  49'*'X 1  42'* ]]
-    [[ $("$cli" --list-sessions) == $'lab\nwork-1' ]]
+    [[ $("$cli" --list-sessions) == $'lab\nscripts\nwork-1' ]]
     [[ $(stat -c %a "$XDG_STATE_HOME/omarpn-cli/sessions/work-1/session") == 600 ]]
     if OMARPN_CLI="$cli" timeout 5 script -qec '"$OMARPN_CLI" --fresh --session work-1' /dev/null </dev/null >/dev/null; then exit 1; fi
     session=$(printf 'stack\nquit\n' |
