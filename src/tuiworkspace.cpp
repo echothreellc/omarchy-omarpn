@@ -379,6 +379,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         else if (key == Key::Down || key == Key::PageDown)
             offset += key == Key::Down ? 1 : pageSize;
     };
+    if (view.source) {
+        sourceInput(event, screen, output, messages);
+        return true;
+    }
     if (!view.inspector && !view.panel.id.isEmpty()) {
         panelInput(event, screen, output, messages);
         return true;

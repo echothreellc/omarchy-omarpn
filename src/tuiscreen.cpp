@@ -89,7 +89,6 @@ bool Screen::open(bool color, bool highlight) {
     define_key("\033r", KEY_MAX + 9);
     define_key("\033h", KEY_MAX + 8);
     define_key("\033m", KEY_MAX + 7);
-    define_key("\033p", KEY_MAX + 3);
     define_key("\033p", KEY_MAX + 11);
     define_key("\033s", KEY_MAX + 10);
     define_key("\033[1;5D", KEY_MAX + 4);
@@ -780,6 +779,33 @@ static void drawHints(const QStringList &footer) {
     }
 }
 
+int Screen::sourceWidth() const { return COLS - 10; }
+
+static void drawSource(const SourceView &source, const Backend &engine, bool highlight, int width) {
+    const auto &buffer = source.buffer;
+    const auto layout = buffer.layout(width);
+    const auto styles = highlight ? draftStyles(buffer, engine) : std::vector<int>{};
+    const int height = LINES - 4;
+    const int first = qMax(0, layout.current - height + 1);
+    frame(0, 0, LINES - 3, COLS, QObject::tr("Programs") + "  ·  " + source.name);
+    for (int i = first; i < int(layout.rows.size()) && i < first + height; ++i) {
+        const auto &row = layout.rows[i];
+        const int y = i - first + 1;
+        if (!i || layout.rows[i-1].line != row.line)
+            right(y, 1, 5, QString::number(row.line), i == layout.current ? COLOR_PAIR(3) | A_BOLD : A_DIM);
+        int x = 8;
+        for (auto j = row.begin; j < row.end; ++j) {
+            const int n = wcwidth(buffer.text[j]);
+            int style = styles.empty() ? A_NORMAL : styles[j];
+            if (j >= buffer.first() && j < buffer.last()) style |= A_REVERSE;
+            put(y, x, buffer.text.substr(j, 1), n, style);
+            x += n;
+        }
+    }
+    curs_set(0);
+    drawHints({"R  " + QObject::tr("Run saved"), QObject::tr("Esc  Back")});
+}
+
 bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (pasting) return true;
     track(!small() && !(view.inspector && !view.inspector->plain.isEmpty()));
@@ -788,6 +814,10 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         curs_set(0);
         resizeNotice(printable(draft.text.empty() ?
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
+        return finish();
+    }
+    if (view.source) {
+        drawSource(*view.source, engine, highlightInput, sourceWidth());
         return finish();
     }
     if (!view.inspector && !view.panel.id.isEmpty()) {

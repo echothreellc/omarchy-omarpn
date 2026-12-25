@@ -485,5 +485,6 @@
   "Session name": "Session name",
   "Save failed. + retry / NAME save a full copy / ! discard": "Save failed. + retry / NAME save a full copy / ! discard",
   "Snapshot saved, history pending": "Snapshot saved, history pending",
-  "Command history missing": "Command history missing"
+  "Command history missing": "Command history missing",
+  "Run saved": "Run saved"
 }

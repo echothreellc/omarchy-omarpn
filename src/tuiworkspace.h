@@ -14,6 +14,7 @@ public:
     Draft draft;
 
 private:
+    void sourceInput(Event event, Screen &screen, QTextStream &output, QString &messages);
     void panelInput(Event event, Screen &screen, QTextStream &output, QString &messages);
     QElapsedTimer browserRefresh;
     void sessionInput(Event event, Screen &screen, QTextStream &output, QString &messages);

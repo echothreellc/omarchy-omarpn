@@ -286,7 +286,7 @@ void Panel::updatePreview(const Backend &engine) {
         return;
     }
     if (item.action == "edit") { preview = item.label; return; }
-    if (item.action == "preference") { preview = item.payload; return; }
+    if (item.action == "source" || item.action == "preference") { preview = item.payload; return; }
     if (item.action == "open" || item.action == "info") {
         preview = item.action == "info" ? item.payload : item.label;
         return;
@@ -388,7 +388,7 @@ void Workspace::openPanel(const QString &name) {
         for (const auto &def : engine.definitions()) {
             const auto signature = def.kind == Backend::Definition::Program ? QString("RPN") :
                 def.declared + "(" + def.parameters.join(", ") + ")";
-            p.choices.append({def.name, signature, "info", def.source});
+            p.choices.append({def.name, signature, "source", def.source});
         }
         p.filterChoices();
         p.updatePreview(engine);
@@ -613,6 +613,10 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     }
     if (p.matches.isEmpty() || p.invalid) return;
     auto item = p.current();
+    if (item.action == "source") {
+        view.source.emplace().load(item.key, item.payload);
+        return;
+    }
     if (item.action == "edit") {
         draft.replace(0, draft.text.size(), item.payload.toStdWString());
         historyIndex = -1;

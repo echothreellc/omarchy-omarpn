@@ -485,5 +485,6 @@
   "Session name": "Sessionsnavn",
   "Save failed. + retry / NAME save a full copy / ! discard": "Gemning mislykkedes. + prøv igen / NAVN gem fuld kopi / ! kassér",
   "Snapshot saved, history pending": "Tilstand gemt, historik afventer",
-  "Command history missing": "Kommandohistorik mangler"
+  "Command history missing": "Kommandohistorik mangler",
+  "Run saved": "Kør gemt"
 }

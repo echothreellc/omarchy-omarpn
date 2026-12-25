@@ -33,7 +33,14 @@ struct Inspector {
     int scroll = 0;
 };
 
+struct SourceView {
+    QString name, original;
+    Draft buffer;
+    void load(const QString &key, const QString &source);
+};
+
 struct View {
+    std::optional<SourceView> source;
     std::optional<Inspector> inspector;
     std::optional<Search> search;
     bool review = false;
@@ -76,6 +83,7 @@ public:
     int stackPageSize() const;
     int pageSize(Page page) const;
     int draftWidth() const;
+    int sourceWidth() const;
     void repaint();
     bool runEditor(const QString &executable, const QStringList &arguments);
     bool ask(const QString &message, QString &answer, bool cancellable = true);
