@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "clihelp.h"
 #include "decimal.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -151,8 +152,10 @@ char **complete(const char *text, int start, int) {
     } else {
         static const QStringList commands = operations + Backend::statisticsKeys + variableActions + reports;
         for (const auto &command : commands) offer(command);
-        for (const auto &name : variableNames) offer(name);
-        if (start == 0) {
+        const bool topic = QString::fromUtf8(rl_line_buffer, start).trimmed() == "help";
+        if (!topic)
+            for (const auto &name : variableNames) offer(name);
+        if (start == 0 || topic) {
             for (const auto &command : {"help", "history", "quit"}) offer(command);
         }
     }
@@ -199,7 +202,18 @@ private:
     }
 };
 
-static void help(QTextStream &out) {
+static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
+    if (!topic.isEmpty()) {
+        const auto entry = commandHelp(topic);
+        if (entry.usage.isEmpty()) {
+            errors << QObject::tr("Unknown help topic: %1").arg(topic) << Qt::endl;
+            return false;
+        }
+        out << entry.usage << '\n';
+        if (!entry.note.isEmpty()) out << entry.note << '\n';
+        if (!entry.example.isEmpty()) out << QObject::tr("Example") << "  " << entry.example << '\n';
+        return true;
+    }
     out << "omarpn-cli [--fresh] [--no-color] [--full | --json] [12 3 / ...]\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
@@ -213,8 +227,9 @@ static void help(QTextStream &out) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp history [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
+    return true;
 }
 
 int main(int argc, char **argv) {
@@ -224,12 +239,11 @@ int main(int argc, char **argv) {
     auto args = app.arguments().mid(1);
     if (args.value(0) == "--keys")
         return keySession(engine, args.mid(1), input, output);
-    if (args.value(0) == "--help" || args.value(0) == "-h") {
-        help(output);
-        return 0;
-    }
     const bool fresh = args.removeAll("--fresh") > 0;
     const bool noColor = args.removeAll("--no-color") > 0;
+    const auto first = args.value(0).simplified().section(' ', 0, 0);
+    if (first == "--help" || first == "-h" || first == "help")
+        return help(output, errors, args.join(' ').simplified().section(' ', 1)) ? 0 : 1;
     const bool full = args.value(0) == "--full";
     const bool json = args.value(0) == "--json";
     if (full || json) args.removeFirst();
@@ -381,8 +395,8 @@ int main(int argc, char **argv) {
                 continue;
             }
             if (interactive) remember(history, commands, line.toUtf8());
-            if (interactive && line == "help") {
-                help(output);
+            if (interactive && line.simplified().section(' ', 0, 0) == "help") {
+                help(output, errors, line.mid(4).simplified());
                 continue;
             }
             if (!evaluate(line) && !interactive) return 1;

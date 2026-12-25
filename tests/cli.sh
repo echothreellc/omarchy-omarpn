@@ -5,6 +5,13 @@ export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+[[ $("$cli" help) == *'help [command]'* ]]
+[[ $("$cli" help sqrt) == *'49 sqrt → 7'* ]]
+[[ $("$cli" --help root) == *'y x root'*'27 3 root → 3'* ]]
+[[ $("$cli" -h pick) == *'3 pick → 10 20 30 10'* ]]
+[[ $("$cli" 'help stoF') == *'register F'* ]]
+if error=$("$cli" help bogus 2>&1); then exit 1; fi
+[[ $error == *'Unknown help topic: bogus'* ]]
 [[ $("$cli" "5 'radius' sto 'radius' rcl square pi *") == 78.53981634 ]]
 [[ $("$cli" 5 radius sto vars) == 'radius = 5' ]]
 [[ $("$cli" --json 5 radius sto) == *'"variables":{"radius":"5"}'* ]]
@@ -90,6 +97,9 @@ if command -v script >/dev/null; then
         NO_COLOR= OMARPN_CLI="$cli" TERM=dumb timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session != *$'\033['* && $session == *'1  7'* ]]
     export NO_COLOR=1
+    session=$(printf '9 square\nhelp sqr\t\nhelp bogus\nundo\nquit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'49 sqrt → 7'*'Unknown help topic: bogus'*$'1  9\r\n'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

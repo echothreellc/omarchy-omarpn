@@ -123,7 +123,12 @@ Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
 `60_mp` and press **Tab** to complete `60_mph`. Matching is case-sensitive.
 If several choices share a prefix, press **Tab** again to list them.
-Type `help` for operations, `undo` to reverse a step, or `quit` to exit.
+Type `help` to list commands or `help root` to see operand order and an example.
+For `27 3 root → 3`, the rightmost input is x (3) and the number below it
+is y (27). Results also show the top of the stack on the right.
+Press **Tab** after `help sqr` to complete `sqrt`. From the shell, use
+`omarpn-cli help sqrt` or `omarpn-cli --help sqrt`. Help leaves the stack
+and undo history unchanged. Type `undo` to reverse a step or `quit` to exit.
 
 Interactive output follows your terminal palette. Cyan marks the prompt,
 stack levels and labels. Bold green highlights x and red marks errors.
