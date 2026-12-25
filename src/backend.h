@@ -70,6 +70,12 @@ public:
         QString name, expected, target, source;
     };
     QString editDefinition(const DefinitionEdit &edit);
+    struct Diagnostic {
+        QString error;
+        SourceRange range{};
+        QString canonical;
+    };
+    static Diagnostic checkDefinition(const DefinitionEdit &edit);
     static bool definitionName(const QString &name);
     // Read one instruction, advancing i over any additional tokens it consumes.
     struct Instruction { QString action, payload; };
@@ -364,11 +370,11 @@ private:
     static constexpr int instructionLimit = 10000;
     static bool validName(const QString &name);
     class Algebra;
-    static bool validAlgebraic(const QString &source);
+    static bool validAlgebraic(const QString &source, SourceRange *at = nullptr);
     QString evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity = -1,
                               const QList<QMap<QString, Value>> &scopes = {});
     static bool validString(const QString &text);
-    static bool validProgram(const QString &source);
+    static bool validProgram(const QString &source, int *at = nullptr);
     QString runProgram(const QString &source, int depth, int &remaining);
     QString waitCommand(bool poll, int &remaining);
     bool validInput(const QString &reply) const;

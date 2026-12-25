@@ -42,6 +42,7 @@ struct SourceView {
     bool dirty() const { return baseline != buffer.text; }
     std::pair<size_t, size_t> delimiters() const;
     void edit(Event event);
+    bool validate();
     void load(const QString &key, const QString &source);
 };
 

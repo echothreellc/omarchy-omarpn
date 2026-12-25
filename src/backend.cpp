@@ -610,22 +610,53 @@ QString Backend::applyDefinition(const DefinitionEdit &edit) {
         if (edit.action == Edit::Rename) vars.remove(name);
         return {};
     }
-    const auto text = edit.source.trimmed();
-    if (text.startsWith('\'')) {
-        auto source = text;
-        source.replace('\n', ' ');
-        if (!source.contains('=') || !validAlgebraic(source)) return tr("Invalid expression");
-        const auto declared = source.section('(', 0, 0).mid(1).trimmed();
-        const auto previous = edit.action == Edit::Replace && edit.expected.startsWith('\'')
-            ? edit.expected.section('(', 0, 0).mid(1).trimmed() : target;
-        if (declared != previous) return tr("Function name must be %1").arg(previous);
-        vars.insert(target, Value::algebraic(source));
-    } else {
-        const auto source = programSource(tokenize(text));
-        if (!validProgram(source)) return tr("Invalid program");
-        vars.insert(target, Value::program(source));
-    }
+    const auto checked = checkDefinition(edit);
+    if (!checked.error.isEmpty()) return checked.error;
+    vars.insert(target, checked.canonical.startsWith('\'') ? Value::algebraic(checked.canonical)
+                                                          : Value::program(checked.canonical));
     return {};
+}
+
+Backend::Diagnostic Backend::checkDefinition(const DefinitionEdit &edit) {
+    Diagnostic result;
+    auto text = edit.source.trimmed();
+    const auto start = edit.source.indexOf(text);
+    if (text.startsWith('\'')) {
+        text.replace('\n', ' ');
+        SourceRange at{};
+        if (!validAlgebraic(text, &at) || !text.contains('=')) {
+            result.error = tr("Invalid expression");
+            if (!text.endsWith('\'')) at = {text.size(), text.size()};
+            result.range = {start + at.start, start + at.end};
+        } else {
+            const auto declared = text.section('(', 0, 0).mid(1).trimmed();
+            const auto previous = edit.action == DefinitionEdit::Replace && edit.expected.startsWith('\'')
+                ? edit.expected.section('(', 0, 0).mid(1).trimmed() : edit.target;
+            if (declared != previous) {
+                result.error = tr("Function name must be %1").arg(previous);
+                result.range = {start + text.indexOf(declared), start + text.indexOf(declared) + declared.size()};
+            }
+        }
+        result.canonical = text;
+    } else {
+        QList<SourceRange> ranges;
+        const auto words = tokenize(edit.source, true, &ranges);
+        result.canonical = programSource(words);
+        int at = 0;
+        if (!validProgram(result.canonical, &at)) {
+            result.error = tr("Invalid program");
+            if (result.canonical.startsWith("<< ") && !result.canonical.endsWith(" >>")) {
+                int depth = 0;
+                at = words.size();
+                for (int i = 0; i < words.size(); ++i) {
+                    if (words[i] == "<<" || words[i] == "«") ++depth;
+                    if ((words[i] == ">>" || words[i] == "»") && !--depth) { at = i + 1; break; }
+                }
+            }
+            result.range = ranges.value(at, {edit.source.size(), edit.source.size()});
+        }
+    }
+    return result;
 }
 
 QString Backend::execute(const QString &key, const QString &payload,

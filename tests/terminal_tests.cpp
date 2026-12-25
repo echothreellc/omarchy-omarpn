@@ -223,6 +223,21 @@ int main(int argc, char **argv) try {
     CHECK(engine.saveWithHistory() == checkpoint);
 
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
+    using D = Backend::DefinitionEdit;
+    const auto check = [](const QString &source) {
+        return Backend::checkDefinition({D::Create, {}, {}, "diff", source});
+    };
+    const QString repeated = "<< \"🙂\" if 1 then 3 end\nend >>";
+    CHECK(check(repeated).range.start == repeated.lastIndexOf("end"));
+    CHECK(check("<< 3 >> /quit").range.start == 8);
+    CHECK(check("<< 3").range.start == 4);
+    CHECK(check("'diff(x)=x+)'").range.start == 11);
+    CHECK(check("'diff(x)=x$'").range.start == 10);
+    CHECK(check("'diff(x)=x").range.start == 10);
+    CHECK(check("'diff(x)=x'").error.isEmpty());
+    CHECK(!check("'x'").error.isEmpty());
+    CHECK(check("<< 3 >>").error.isEmpty());
+    CHECK(check("« 3 »").canonical == "<< 3 >>");
     QList<Backend::SourceRange> offsets;
     const QString body = "<< \"🙂\" 3 3 { 1 2 } [1 2] >>";
     const auto tokens = Backend::tokenize(body, true, &offsets);

@@ -122,7 +122,7 @@ Backend::Instruction Backend::instruction(const QStringList &tokens, int &i) con
     return {"paste", token};
 }
 
-bool Backend::validProgram(const QString &source) {
+bool Backend::validProgram(const QString &source, int *at) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>")) return false;
     const auto words = tokenize(source);
     if (words.size() < 3 || words.size() > instructionLimit + 2 ||
@@ -130,6 +130,7 @@ bool Backend::validProgram(const QString &source) {
     enum class Block { Literal, Local, Test, TrueBranch, FalseBranch, FirstCaseTest, CaseTest, CaseBody, Counter, WhileTest, WhileBody, DoBody, DoTest };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
+        if (at) *at = i;
         const auto &word = words[i];
         if (word.startsWith('"') && !validString(word)) return false;
         if (word.startsWith('[')) {
@@ -196,6 +197,7 @@ bool Backend::validProgram(const QString &source) {
             word.startsWith(':') || (word.startsWith('/') && word.size() > 1) || reports.contains(word)) return false;
         if (blocks.size() > 32) return false;
     }
+    if (at) *at = words.size() - 1;
     return blocks.isEmpty();
 }
 

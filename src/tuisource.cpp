@@ -58,6 +58,7 @@ std::pair<size_t, size_t> SourceView::delimiters() const {
 }
 
 void SourceView::edit(Event event) {
+    status.clear();
     if (event.key == Key::Tab) buffer.replace(buffer.first(), buffer.last(), L"  ");
     else if (event.key == Key::Enter || event.key == Key::Newline) {
         const auto pos = buffer.first();
@@ -70,6 +71,17 @@ void SourceView::edit(Event event) {
             indent += L"  ";
         buffer.replace(pos, buffer.last(), L"\n" + indent);
     } else buffer.edit(event);
+}
+
+bool SourceView::validate() {
+    const auto edit = change();
+    const auto result = Backend::checkDefinition(edit);
+    if (result.error.isEmpty()) return true;
+    const auto prefix = edit.source.left(result.range.start);
+    buffer.moveTo(prefix.toStdWString().size());
+    buffer.moveTo(edit.source.left(result.range.end).toStdWString().size(), true);
+    status = QObject::tr("Line %1").arg(1 + prefix.count('\n')) + "  " + result.error;
+    return false;
 }
 
 Backend::DefinitionEdit SourceView::change() const {
@@ -141,6 +153,7 @@ void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QS
         return;
     }
     if (source.editing && key == Key::Actions) {
+        if (!source.validate()) return;
         const auto result = commands.editDefinition(source.session, source.change());
         if (!result.error.isEmpty()) { source.status = result.error; return; }
         source.original = engine.program(source.name);

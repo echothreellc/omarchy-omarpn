@@ -57,7 +57,7 @@ class Backend::Algebra {
         } else if (token == "pi" || token == "tau" || token == "phi" || token == "euler") {
             terms.append({Term::Operation, token});
         } else {
-            if (!name(token)) return false;
+            if (!name(token)) { --pos; return false; }
             terms.append({Term::Variable, token});
         }
         while (pos < tokens.size()) {
@@ -78,7 +78,12 @@ public:
     QStringList parameters;
     QList<Term> terms;
 
-    bool parse(const QString &source) {
+    SourceRange failure() const {
+        return offsets.value(pos, end);
+    }
+    QList<SourceRange> offsets;
+    SourceRange end{};
+    bool parse(const QString &source, bool locate = false) {
         if (source.size() < 3 || source.size() > 65536 || !source.startsWith('\'') || !source.endsWith('\'')) return false;
         static const QRegularExpression lexeme(
             R"([a-zA-Z][a-zA-Z_0-9]*|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+*/^(),=-])");
@@ -89,10 +94,16 @@ public:
             }
             const auto match = lexeme.match(source, offset, QRegularExpression::NormalMatch,
                                             QRegularExpression::AnchorAtOffsetMatchOption);
-            if (!match.hasMatch() || tokens.size() >= instructionLimit) return false;
+            if (!match.hasMatch() || tokens.size() >= instructionLimit) {
+                end = {offset, offset + 1};
+                pos = tokens.size();
+                return false;
+            }
+            if (locate) offsets.append({offset, match.capturedEnd()});
             tokens.append(match.captured());
             offset = match.capturedEnd();
         }
+        end = {source.size() - 1, source.size() - 1};
         if (tokens.contains("=")) {
             function = tokens.value(pos++);
             if (!name(function) || !take("(")) return false;
@@ -123,9 +134,11 @@ QList<Backend::Definition> Backend::definitions() const {
     return result;
 }
 
-bool Backend::validAlgebraic(const QString &source) {
+bool Backend::validAlgebraic(const QString &source, SourceRange *at) {
     Algebra algebra;
-    return algebra.parse(source);
+    const bool valid = algebra.parse(source, at != nullptr);
+    if (!valid && at) *at = algebra.failure();
+    return valid;
 }
 
 QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity,
