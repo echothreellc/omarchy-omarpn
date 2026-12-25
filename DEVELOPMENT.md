@@ -309,3 +309,10 @@ with history). The payload uses the legacy record layout above. Its nested
 states share the outer version. The final 32 bytes are the raw SHA-256
 digest of all preceding bytes. Verify before decoding and still validate
 every field. This detects accidental damage and provides no authentication.
+
+Desktop preferences use the QSettings key `preferencesVersion` (1).
+An absent key identifies legacy settings. Only those profiles interpret
+`swap=true` as a comma separator when `separator` is absent. A changed
+save writes the explicit separator and drops the obsolete key. An unknown
+version opens a temporary window without saving. The binary session has
+its own integrity check even when embedded in the desktop profile.
