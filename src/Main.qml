@@ -1289,11 +1289,12 @@ ApplicationWindow {
                 }
                 Repeater {
                     model: ["size", "trn", "idn", "det", "trace", "inv", "dot", "cross", "lsq",
-                            "rank", "cond", "rref", "lu", "lq", "qr",
+                            "rank", "cond", "rref", "lu", "lq", "qr", "svl", "svd",
                             "row+", "row-", "rswp", "col+", "col-", "cswp"]
                     delegate: MenuKey {
                         required property string modelData
                         objectName: "matrix-" + modelData
+                        Layout.columnSpan: modelData === "svd" ? 2 : 1
                         text: modelData.toUpperCase()
                         onClicked: {
                             settings.close()

@@ -308,6 +308,8 @@
   "Use a nonsingular square matrix. The norm is the largest absolute column sum.": "Utilisez une matrice carrée inversible. La norme est la plus grande somme des valeurs absolues par colonne.",
   "Reduced row echelon form. Clear tiny entries relative to each column using the default HP flag −54 setting.": "Forme échelonnée réduite. Les petites valeurs relatives à chaque colonne sont mises à zéro selon le réglage par défaut de l’indicateur HP −54.",
   "OmaRPN reports a singular matrix if a zero pivot would require division by zero.": "OmaRPN signale une matrice singulière si un pivot nul impose une division par zéro.",
+  "Return singular values in descending order, including zeros.": "Renvoie les valeurs singulières par ordre décroissant, zéros compris.",
+  "Return full orthogonal factors and the SVL vector. Rows of Vᵀ are right singular vectors. Up to 32 rows and 32 columns.": "Renvoie les facteurs orthogonaux complets et le vecteur de SVL. Les lignes de Vᵀ sont les vecteurs singuliers droits. Au plus 32 lignes et 32 colonnes.",
   "Singular matrix": "Matrice singulière",
   "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.": "Renvoie la solution des moindres carrés de norme minimale. Placez la matrice des coefficients en x.",
   "Invalid array dimensions": "Dimensions de tableau non valides",

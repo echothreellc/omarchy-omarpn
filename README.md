@@ -523,6 +523,39 @@ tied pivots can vary between implementations.
 [[3][4]] qr  →  [[-0.6 -0.8][-0.8 0.6]] [[-5][0]] [[1]]
 ```
 
+#### Singular values and SVD
+
+Use `svl` to get the singular values of a real matrix as a vector, largest
+first. For an m × n matrix, the vector has min(m, n) entries, including
+zeros. Unlike `rank`, `svl` keeps small values below the rank cutoff.
+For example, `[[1 0][0 1e-15]] svl` returns `[1 1e-15]`.
+
+Use `svd` when you also need the singular vectors. Both commands return
+the same vector in X. The other two results follow the HP 48 stack order.
+
+| Level | Result | Shape |
+| --- | --- | --- |
+| 3 | U, left singular vectors in columns | m × m |
+| 2 | Vᵀ, right singular vectors in rows | n × n |
+| 1 (X) | Singular values | min(m, n) elements |
+
+For example, run `omarpn-cli '[[0 4 0][0 0 3]] svd stack'`.
+
+```text
+  3  [[1 0][0 1]]
+Y 2  [[0 1 0][0 0 1][1 0 0]]
+X 1  [4 3]
+```
+
+To reconstruct the input, place the values from X on the diagonal of an
+m × n zero matrix. Multiply U by that matrix, then by the matrix at level 2
+as returned. In the example, the diagonal matrix is `[[4 0 0][0 3 0]]`.
+Signs can differ between calculators, and repeated or zero singular values
+can give different orthonormal bases.
+
+`svl` accepts matrices up to the 1,024-cell limit. For `svd`, both dimensions
+must be at most 32 so the full orthogonal matrices fit.
+
 ### Complex numbers
 
 Enter `(real,imaginary)` as one RPN token with no spaces. Use decimal points
@@ -1702,8 +1735,9 @@ Operators finish the current entry automatically. An empty stack shows blank val
 ## Matrix Writer
 
 Press **F9** or choose **Settings → Matrix**. The menu also runs common
-array commands on the stack, including transpose, determinant, least squares and
-[LU, LQ and QR decompositions](#lu-lq-and-qr-decompositions).
+array commands on the stack, including transpose, determinant, least squares,
+[LU, LQ and QR](#lu-lq-and-qr-decompositions), and
+[SVL and SVD](#singular-values-and-svd).
 
 A matrix in **X** can use up to four display lines while occupying one
 stack level. Other matrices show one line. Starting a number temporarily

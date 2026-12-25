@@ -308,6 +308,8 @@
   "Use a nonsingular square matrix. The norm is the largest absolute column sum.": "Use una matriz cuadrada invertible. La norma es la mayor suma de valores absolutos por columna.",
   "Reduced row echelon form. Clear tiny entries relative to each column using the default HP flag −54 setting.": "Forma escalonada reducida por filas. Se anulan los elementos pequeños respecto a cada columna según el ajuste predeterminado del indicador HP −54.",
   "OmaRPN reports a singular matrix if a zero pivot would require division by zero.": "OmaRPN indica que la matriz es singular si un pivote nulo exige dividir por cero.",
+  "Return singular values in descending order, including zeros.": "Devuelve los valores singulares en orden descendente, incluidos los ceros.",
+  "Return full orthogonal factors and the SVL vector. Rows of Vᵀ are right singular vectors. Up to 32 rows and 32 columns.": "Devuelve los factores ortogonales completos y el vector de SVL. Las filas de Vᵀ son vectores singulares derechos. Hasta 32 filas y 32 columnas.",
   "Singular matrix": "Matriz singular",
   "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.": "Devuelve la solución de mínimos cuadrados de norma mínima. Coloque la matriz de coeficientes en x.",
   "Invalid array dimensions": "Dimensiones de arreglo no válidas",

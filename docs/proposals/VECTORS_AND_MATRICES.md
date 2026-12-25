@@ -1,6 +1,6 @@
 # Vectors and matrices
 
-**Phases 1–6 and stages 7A–7B implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
+**Phases 1–6 and stages 7A–7C implemented.** See [array entry and storage](../../README.md#real-vectors-and-matrices),
 [vector calculations](../../README.md#vector-calculations),
 [matrix calculations](../../README.md#matrix-calculations-and-indexing),
 [row and column operations](../../README.md#rows-columns-and-submatrices) and
@@ -197,7 +197,7 @@ The GX ROM drops values equal to the default flag −54 cutoff in both
 RANK and RREF. The flag is fixed at its default.
 
 RANK uses one-sided Jacobi rotations at 512-bit precision to find singular
-values. Reuse this calculation in 7C. RREF uses exact rational elimination
+values. SVL and SVD share this calculation. RREF uses exact rational elimination
 with partial pivoting and column-relative cleanup. COND uses the induced
 1-norm and the Phase 5 inverse solve. The Phase 5 solvers retain their
 exact rank decisions. Program work charges are the same as DET for RANK
@@ -216,13 +216,14 @@ orthogonal factors. The 1,024-cell limit applies to each result.
 
 #### 7C. Singular values and SVD
 
-Commands include `SVL` and `SVD`.
-
-Verify singular value order, factor shapes and the orientation of the
-right singular vectors. Compare SVL with SVD and independent references.
-Check reconstruction and orthogonality for rectangular matrices,
-repeated singular values and zero singular values. Compare subspaces
-when the choice of basis is arbitrary.
+Implemented [SVL and SVD](../../README.md#singular-values-and-svd) using
+the one-sided Jacobi rotations shared with RANK. Following the
+[HP 48G User’s Guide, 14-22](https://www.hp.com/ctg/Manual/c00442262.pdf#page=186),
+SVD returns full U (m × m), Vᵀ (n × n) and a descending vector of
+min(m, n) singular values. SVL returns just the vector. Both retain small
+singular values below the RANK cutoff. The calculation treats cancellation
+residuals below 2⁻⁴⁴⁸ of the weighted input column norms as zero.
+Tests compare reconstruction, orthogonality and repeated-value subspaces.
 
 #### 7D. Schur decomposition and real eigenpairs
 

@@ -964,10 +964,14 @@ mpq_class columnNorm(const Matrix &a) {
 // One-sided Jacobi SVD. Rotate pairs of columns until orthogonal, then
 // their lengths are the singular values. Transpose wide inputs so there
 // are at most 32 columns under the 1,024-cell limit.
-std::vector<Number> singularValues(const Matrix &a) {
+using Numbers = std::vector<Number>;
+
+Numbers singularValues(const Matrix &a, Numbers &columns, Numbers &right) {
     const auto m = std::max(a.size(), a.front().size());
     const auto n = std::min(a.size(), a.front().size());
-    std::vector<Number> columns(m * n), values(n);
+    Numbers values(n);
+    for (size_t i = 0; i < right.size(); ++i)
+        mpfr_set_ui(right[i].v, i / n == i % n, nearest);
     for (size_t j = 0; j < n; ++j)
         for (size_t i = 0; i < m; ++i) {
             const auto &cell = m == a.size() ? a[i][j] : a[j][i];
@@ -979,7 +983,24 @@ std::vector<Number> singularValues(const Matrix &a) {
         for (size_t i = 0; i < m; ++i)
             mpfr_fma(sum.v, columns[p * m + i].v, columns[q * m + i].v, sum.v, nearest);
     };
+    // Bound cancellation by the input columns that actually participate
+    // in each rotation. An isolated tiny diagonal entry keeps its own scale.
+    Numbers norms(right.empty() ? 0 : n);
+    for (size_t j = 0; j < norms.size(); ++j) {
+        dot(norms[j], j, j);
+        mpfr_sqrt(norms[j].v, norms[j].v, nearest);
+    }
     Number aa, bb, ab, delta, t, cosine, sine, tmp;
+    auto rotate = [&](Numbers &data, size_t rows, size_t p, size_t q) {
+        for (size_t i = 0; i < rows; ++i) {
+            auto x = data[p * rows + i].v;
+            auto y = data[q * rows + i].v;
+            mpfr_fmms(tmp.v, cosine.v, x, sine.v, y, nearest);
+            mpfr_fmma(delta.v, sine.v, x, cosine.v, y, nearest);
+            mpfr_swap(x, tmp.v);
+            mpfr_swap(y, delta.v);
+        }
+    };
     for (int sweep = 0; sweep < 64; ++sweep) {
         bool changed = false;
         for (size_t p = 0; p < n; ++p) {
@@ -1005,13 +1026,8 @@ std::vector<Number> singularValues(const Matrix &a) {
                 mpfr_hypot(tmp.v, tmp.v, t.v, nearest);
                 mpfr_ui_div(cosine.v, 1, tmp.v, nearest);
                 mpfr_mul(sine.v, cosine.v, t.v, nearest);
-                for (size_t i = 0; i < m; ++i) {
-                    auto &x = columns[p * m + i];
-                    auto &y = columns[q * m + i];
-                    mpfr_fmms(tmp.v, cosine.v, x.v, sine.v, y.v, nearest);
-                    mpfr_fmma(y.v, sine.v, x.v, cosine.v, y.v, nearest);
-                    mpfr_swap(tmp.v, x.v);
-                }
+                rotate(columns, m, p, q);
+                if (!right.empty()) rotate(right, n, p, q);
             }
         }
         if (!changed) break;
@@ -1019,12 +1035,22 @@ std::vector<Number> singularValues(const Matrix &a) {
     for (size_t j = 0; j < n; ++j) {
         dot(aa, j, j);
         mpfr_sqrt(values[j].v, aa.v, nearest);
+        if (!right.empty()) {
+            mpfr_set_zero(bb.v, 1);
+            for (size_t i = 0; i < n; ++i) {
+                mpfr_abs(tmp.v, right[j * n + i].v, nearest);
+                mpfr_fma(bb.v, tmp.v, norms[i].v, bb.v, nearest);
+            }
+            mpfr_div_2ui(bb.v, bb.v, 448, nearest);
+            if (mpfr_less_p(values[j].v, bb.v)) mpfr_set_zero(values[j].v, 1);
+        }
     }
     return values;
 }
 
 int numericalRank(const Matrix &a) {
-    const auto values = singularValues(a);
+    Numbers columns(a.size() * a.front().size()), right;
+    const auto values = singularValues(a, columns, right);
     const auto &largest = *std::max_element(values.begin(), values.end(), [](const Number &x, const Number &y) {
         return mpfr_less_p(x.v, y.v);
     });
@@ -1151,6 +1177,71 @@ QList<Decimal::Fraction> Decimal::linearSystem(const QString &key, const QString
 namespace {
 using Factor = QList<Decimal::Fraction>;
 
+// Complete the orthonormal columns with projected coordinate axes. A
+// second pass removes cancellation error from nearly dependent projections.
+void completeBasis(Numbers &u, int m, int count) {
+    Number dot;
+    for (int axis = 0; axis < m && count < m; ++axis) {
+        auto col = &u[count * m];
+        for (int i = 0; i < m; ++i) mpfr_set_ui(col[i].v, i == axis, nearest);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int j = 0; j < count; ++j) {
+                auto prev = &u[j * m];
+                mpfr_set_zero(dot.v, 1);
+                for (int i = 0; i < m; ++i)
+                    mpfr_fma(dot.v, prev[i].v, col[i].v, dot.v, nearest);
+                mpfr_neg(dot.v, dot.v, nearest);
+                for (int i = 0; i < m; ++i)
+                    mpfr_fma(col[i].v, dot.v, prev[i].v, col[i].v, nearest);
+            }
+        }
+        mpfr_set_zero(dot.v, 1);
+        for (int i = 0; i < m; ++i)
+            mpfr_fma(dot.v, col[i].v, col[i].v, dot.v, nearest);
+        if (mpfr_cmp_ui_2exp(dot.v, 1, -400) < 0) continue;
+        mpfr_sqrt(dot.v, dot.v, nearest);
+        for (int i = 0; i < m; ++i) mpfr_div(col[i].v, col[i].v, dot.v, nearest);
+        ++count;
+    }
+}
+
+QList<Factor> singularFactors(const Matrix &a, bool full) {
+    const bool wide = a.size() < a.front().size();
+    const int m = std::max(a.size(), a.front().size());
+    const int n = std::min(a.size(), a.front().size());
+    Numbers columns(m * n), right(n * n);
+    const auto values = singularValues(a, columns, right);
+    std::vector<int> order(n);
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(), [&](int i, int j) {
+        return mpfr_greater_p(values[i].v, values[j].v);
+    });
+    auto append = [](Factor &factor, const Number &x) {
+        const auto result = x.format();
+        factor.append({result.value, {}, result.error});
+    };
+    Factor left, rows, spectrum;
+    for (int j : order) append(spectrum, values[j]);
+    if (!full) return {spectrum};
+
+    Numbers u(m * m);
+    int count = 0;
+    for (int j : order) {
+        if (mpfr_zero_p(values[j].v)) break;
+        for (int i = 0; i < m; ++i)
+            mpfr_div(u[count * m + i].v, columns[j * m + i].v, values[j].v, nearest);
+        ++count;
+    }
+    completeBasis(u, m, count);
+    // The HP stack holds V transposed. For a wide input we factored Aᵀ,
+    // so swap the bases and transpose both outputs.
+    for (int i = 0; i < m; ++i)
+        for (int j = 0; j < m; ++j) append(left, u[wide ? i * m + j : j * m + i]);
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) append(rows, right[wide ? order[j] * n + i : order[i] * n + j]);
+    return wide ? QList<Factor>{rows, left, spectrum} : QList<Factor>{left, rows, spectrum};
+}
+
 // Pack Crout factors into A. The diagonal belongs to L, so U has unit
 // diagonal. Swap the entire row, including previously computed L entries.
 bool crout(Matrix &a, std::vector<int> &order) {
@@ -1252,6 +1343,7 @@ QList<QList<Decimal::Fraction>> Decimal::factor(const QString &key, const QStrin
         exact |= cells[i].contains('/');
         a[i / n][i % n] = coefficient(cells[i]);
     }
+    if (key == "svl" || key == "svd") return singularFactors(a, key == "svd");
     Factor first, second, permutation;
     if (key == "lu") {
         if (!crout(a, order)) return {};

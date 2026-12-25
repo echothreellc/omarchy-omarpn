@@ -308,6 +308,8 @@
   "Use a nonsingular square matrix. The norm is the largest absolute column sum.": "Use a nonsingular square matrix. The norm is the largest absolute column sum.",
   "Reduced row echelon form. Clear tiny entries relative to each column using the default HP flag −54 setting.": "Reduced row echelon form. Clear tiny entries relative to each column using the default HP flag −54 setting.",
   "OmaRPN reports a singular matrix if a zero pivot would require division by zero.": "OmaRPN reports a singular matrix if a zero pivot would require division by zero.",
+  "Return singular values in descending order, including zeros.": "Return singular values in descending order, including zeros.",
+  "Return full orthogonal factors and the SVL vector. Rows of Vᵀ are right singular vectors. Up to 32 rows and 32 columns.": "Return full orthogonal factors and the SVL vector. Rows of Vᵀ are right singular vectors. Up to 32 rows and 32 columns.",
   "Singular matrix": "Singular matrix",
   "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.": "Returns the minimum-norm least-squares solution. Put the coefficient matrix in x.",
   "Invalid array dimensions": "Invalid array dimensions",

@@ -1083,16 +1083,31 @@ private slots:
         check("[[3 6][4 8]]", "qr", {reflection, "[[-10 -5][0 0]]", swap});
         check("[[0 2 0][0 0 1][3 0 0]]", "lu",
               {"[[3 0 0][0 2 0][0 0 1]]", "[[1 0 0][0 1 0][0 0 1]]", "[[0 0 1][1 0 0][0 1 0]]"});
+        // HP 48G User’s Guide 14-22, GX revision R. The right vectors
+        // are rows. A three-cycle distinguishes V from its transpose.
+        check("[[0 4 0][0 0 3]]", "svd", {identity, "[[0 1 0][0 0 1][1 0 0]]", "[4 3]"});
+        check("[[1 0][0 2]]", "svd", {swap, swap, "[2 1]"});
+        check("[[1 0][0 1e-200]]", "svl", {"[1 1e-200]"});
+        check("[[3/5 4/5]]", "svl", {"[1]"});
+        check("[[1 2][2 4]]", "svl", {"[5 0]"});
+        check("[[1 2][3 4]]", "svl",
+              {"[5.464985704219042650451188493284182533042584640492784181017488775 "
+               "0.3659661906262578204229643842614005434788136943931877734325179702]"});
         // One input becomes three outputs. A failure preserves all 99 levels.
         Backend full;
         for (int i = 0; i < 99; ++i) full.press("paste", "[[1]]");
         const auto before = full.saveWithHistory();
+        full.press("svd");
+        QCOMPARE(full.error(), "Stack full");
+        QCOMPARE(full.saveWithHistory(), before);
         full.press("qr");
         QCOMPARE(full.error(), "Stack full");
         QCOMPARE(full.saveWithHistory(), before);
         full.press("drop");
         full.press("qr");
         QCOMPARE(full.rows().size(), 100);
+        full.press("svl");
+        QCOMPARE(full.rows().last(), "[1]");
     }
 
     void matrixRecovery() {
@@ -1116,7 +1131,9 @@ private slots:
         fail({"[[9e10000][9e10000]]"}, "qr", "Numeric overflow");
         fail({"<< {1 33} 1 con qr >>"}, "eval", "Invalid array dimensions");
         fail({"<< {33 1} 1 con lq >>"}, "eval", "Invalid array dimensions");
-        for (auto op : {"rank", "cond", "rref", "lu", "lq", "qr"}) {
+        fail({"<< {1 33} 1 con svd >>"}, "eval", "Invalid array dimensions");
+        fail({"[[9e10000 9e10000]]"}, "svd", "Numeric overflow");
+        for (auto op : {"rank", "cond", "rref", "lu", "lq", "qr", "svl", "svd"}) {
             fail({"[1 2]"}, op, "Invalid array");
             fail({"3"}, op, "Invalid array");
             fail({QString("<< 32 idn %1 >>").arg(op)}, "eval", "Program limit exceeded");
@@ -5304,6 +5321,15 @@ private slots:
             QTRY_VERIFY(!menu->property("visible").toBool());
             const QString expected = QString(op) == "rank" ? "2" : QString(op) == "cond" ? "21" : "[[1 0][0 1]]";
             QCOMPARE(b.rows(true), QStringList{expected});
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F9);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
+        for (auto op : {"svl", "svd"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.rows().size(), QString(op) == "svd" ? 3 : 1);
+            QCOMPARE(b.rows().last(), light ? "[5,464985704 0,3659661906]" : "[5.464985704 0.3659661906]");
             QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
             QTest::keyClick(window, Qt::Key_F9);
             QTRY_VERIFY(menu->property("opened").toBool());

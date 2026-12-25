@@ -62,7 +62,52 @@ done
 [[ $("$cli" '[[0 0 3][2 0 0][0 1 0]] dup qr 4 roll swap * 3 roll 3 roll * same') == 1 ]]
 [[ $("$cli" '[[3][4]] qr drop drop dup trn * 2 idn same') == 1 ]]
 [[ $("$cli" '[[3 4]] lq drop dup trn * 2 idn same') == 1 ]]
-for op in lu lq qr rank cond rref det trace lsq trn idn con rdm ranm; do
+# HP 48G User's Guide 14-22. Compare invariant subspaces via their
+# projectors. Individual vectors can differ by signs or rotations.
+[[ $("$cli" '{ 1 1024 } 1 con svl') == '[32]' ]]
+python3 - "$cli" <<'PY'
+from decimal import Decimal as D, getcontext
+import json, subprocess, sys
+getcontext().prec = 90
+def transpose(a):
+    return list(zip(*a))
+def product(a, b):
+    return [[sum(x*y for x,y in zip(row,col,strict=True)) for col in transpose(b)] for row in a]
+def close(a, b):
+    for row, target in zip(a,b,strict=True):
+        for x,y in zip(row,target,strict=True):
+            assert abs(x-y) < D('1e-60'), (x,y)
+def check(a, expected=None):
+    m,n = len(a),len(a[0])
+    literal = '[' + ''.join('['+' '.join(map(str,row))+']' for row in a) + ']'
+    def rows(op):
+        data = json.loads(subprocess.check_output([sys.argv[1], '--json', literal+' '+op]))
+        return data['typed']['rows']
+    result = rows('svd')
+    assert result['2'] == rows('svl')['0']
+    s = list(map(D,result['2']['values']))
+    assert len(s) == min(m,n) and s == sorted(s,reverse=True) and s[-1] >= 0
+    if expected is not None:
+        assert s == expected
+    u,v = [[[D(x) for x in row] for row in result[i]['values']] for i in ('0','1')]
+    for q,k in [(u,m),(v,n)]:
+        assert len(q) == k and all(len(row) == k for row in q)
+        close(product(q,transpose(q)), [[int(i==j) for i in range(k)] for j in range(k)])
+    sigma = [[s[i] if i == j else 0 for j in range(n)] for i in range(m)]
+    close(product(product(u,sigma),v),a)
+    return v
+a = [[3,4,0],[0,0,5]]
+v = check(a,[5,5])
+close(product(transpose(v[:2]),v[:2]), [[D('0.36'),D('0.48'),0],[D('0.48'),D('0.64'),0],[0,0,1]])
+check(transpose(a),[5,5])
+check([[0,0],[0,0]],[0,0])
+check([[1,2,3],[2,4,6],[3,6,9]],[14,0,0])
+check([[1,3,7],[2,-1,6]])
+# Dependent last row used to leave a spurious normalized null column.
+check([[-9,9,7,-1,-3,-9,0],[-2,-4,-7,7,4,-1,1],[-6,0,-5,9,-1,5,-8],
+           [-1,-9,-6,3,-5,-3,-6],[2,-5,-9,-2,-9,1,-2],[-3,0,1,-8,7,0,8],[-18,18,14,-2,-6,-18,0]])
+PY
+for op in svl svd lu lq qr rank cond rref det trace lsq trn idn con rdm ranm; do
     "$cli" help "$op" >/dev/null
     for name in "$op" "'$op'"; do
         if "$cli" "1 $name sto" 2>/dev/null; then exit 1; fi
@@ -331,6 +376,10 @@ echo '<< [[1 2][2 2]] lu drop * lq drop * qr >>' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'LU DROP * LQ DROP * QR'* ]]
 [[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval size") == '{ 2 2 }' ]]
+echo '<< [[1 0][0 2]] dup svl drop svd >>' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $(cat "$transfer") == *'DUP SVL DROP SVD'* ]]
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[2 1]' ]]
 for literal in '[1/3]' '[[1][2 3]]'; do
     echo "<< $literal >>" > "$native"
     if "$cli" --export-hp48 "$native" 2>/dev/null; then exit 1; fi
@@ -921,6 +970,10 @@ EOF
     [[ $session == *$'\033[1;32m123_s\033[0m'*$'\033[33mradius\033[0m'*$'\033[36msto\033[0m'* ]]
     [[ $session == *$'\033[31m_badunit\033[0m'*$'\033[36m*\033[0m'* ]]
     [[ $(cat "$XDG_STATE_HOME/paint/omarpn-cli/history") == $'123_s\nradius sto\n2_badunit\n<< 2 * >> twice sto' ]]
+    session=$(printf '2 idn svl\tsize\n[[3 4]] svd\tsize\nquit\n' |
+        NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/singular" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *$'\033[36msvl\033[0m'*'{ 2 }'*$'\033[36msvd\033[0m'*'{ 1 }'* ]]
+    [[ $(cat "$XDG_STATE_HOME/singular/omarpn-cli/history") == $'2 idn svl size\n[[3 4]] svd size' ]]
     # Exercise the live editor, including the last repaint before Return.
     session=$(printf '%s\n' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
         '[[1][2 3]]' '[1 dup]' '[1_m]' '(2,-3e4)' '(1,)' 'π/2' '1/0' '1/2_m' \
@@ -936,8 +989,9 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
-    session=$(printf '49 sqrt\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\nquit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
+    [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
     : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     # The editor must account for invisible prompt bytes during completion and search.
     coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }
