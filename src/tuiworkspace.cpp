@@ -374,7 +374,11 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
     }
     if (g.editor) {
         if (key != Key::Enter && key != Key::Tab && key != Key::BackTab && key != Key::Actions) {
-            if (key != Key::Newline && key != Key::Paste) g.editor->edit(event);
+            if (key == Key::Paste && event.paste.find_first_of(L"\n\t") != std::wstring::npos) {
+                g.error = QObject::tr("Finish editing the cell before pasting rows");
+                return;
+            }
+            if (key != Key::Newline) g.editor->edit(event);
             return;
         }
         if (!g.store(QString::fromStdWString(g.editor->text))) {
@@ -385,6 +389,7 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
         if (key == Key::Enter) return;
     }
     switch (key) {
+    case Key::Paste: g.error = g.paste(QString::fromStdWString(event.paste)); break;
     case Key::Enter: g.editor.emplace().set(g.cell()); break;
     case Key::Text: {
         const auto ch = event.character;

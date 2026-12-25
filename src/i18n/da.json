@@ -516,5 +516,6 @@
   "Caller": "Kalder",
   "Resize": "Ændr størrelse",
   "Columns": "Kolonner",
-  "Rows × columns": "Rækker × kolonner"
+  "Rows × columns": "Rækker × kolonner",
+  "Finish editing the cell before pasting rows": "Afslut celleredigering før indsættelse af rækker"
 }

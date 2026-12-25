@@ -17,6 +17,7 @@ struct ArrayGrid : GridCursor {
     void advance(int step);
     bool change(bool byRow, bool insert);
     bool resize(int rows, int columns);
+    QString paste(const QString &text);
     bool store(QString text);
     QString literal() const;
 };

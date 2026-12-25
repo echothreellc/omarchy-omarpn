@@ -1,4 +1,5 @@
 #include "tuieditor.h"
+#include <algorithm>
 #include <cwchar>
 #include <cwctype>
 
@@ -89,7 +90,11 @@ void Draft::edit(const Event &event, bool overwrite) {
     const auto limit = [&] { return std::min(text.find(L'\n', cursor), text.size()); };
     switch (event.key) {
     case Key::Newline: return replace(begin, end, L"\n");
-    case Key::Paste: return replace(begin, end, event.paste);
+    case Key::Paste: {
+        auto text = event.paste;
+        std::replace(text.begin(), text.end(), L'\t', L' ');
+        return replace(begin, end, text);
+    }
     case Key::Text:
         if (overwrite && !selected && end < text.size()) ++end;
         return replace(begin, end, std::wstring(1, event.character));

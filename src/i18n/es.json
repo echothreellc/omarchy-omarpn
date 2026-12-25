@@ -516,5 +516,6 @@
   "Caller": "Llamador",
   "Resize": "Redimensionar",
   "Columns": "Columnas",
-  "Rows × columns": "Filas × columnas"
+  "Rows × columns": "Filas × columnas",
+  "Finish editing the cell before pasting rows": "Termina de editar la celda antes de pegar filas"
 }

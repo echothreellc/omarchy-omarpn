@@ -561,6 +561,17 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"RC\x0c")
         t.expect("3 × 4".encode())
         t.send(b"\033\x04")
+    # Phase 8D bracketed paste
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\033[18~matrix\r\033[200~1,2\n3,4\033[201~\x0c")
+        t.expect("2 × 2".encode())
+        t.send(b"\033[200~7\t8\n9\tbad\033[201~\x0c")
+        t.expect(b"Invalid cell (2, 2)")
+        t.send(b"\x0f\033[18~det\r\x0c")
+        t.expect(b"X 1")
+        t.expect(b"-2")
+        t.send(b"\x04")
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")

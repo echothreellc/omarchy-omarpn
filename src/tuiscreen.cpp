@@ -239,7 +239,7 @@ Event Screen::next(int timeout) {
     }
     if (pasting) {
         if (c == '\n' || c == '\r' || iswprint(c)) pasted += wchar_t(c);
-        else if (c == '\t') pasted += L' ';
+        else if (c == '\t') pasted += L'\t';
         return {Key::Idle};
     }
     if (!pasting) {

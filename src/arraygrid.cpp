@@ -1,4 +1,5 @@
 #include "arraygrid.h"
+#include "arraytable.h"
 
 namespace Terminal {
 void ArrayGrid::move(int vertical, int horizontal) {
@@ -40,8 +41,15 @@ bool ArrayGrid::resize(int rows, int columns) {
     return true;
 }
 
+QString ArrayGrid::paste(const QString &text) {
+    QList<QStringList> next;
+    const auto error = ArrayTable::paste(values, next, row, column, vector, !text.contains('\t'), text);
+    if (error.isEmpty()) values = std::move(next);
+    return error;
+}
+
 bool ArrayGrid::store(QString text) {
-    text = text.trimmed().replace(',', '.').replace(QChar(0x2212), '-');
+    text = ArrayTable::normalizedCell(text);
     if (!Backend::validCell(text)) return false;
     values[row][column] = text;
     return true;

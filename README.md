@@ -108,6 +108,9 @@ Try `65_mph`, Enter, **F5**, then type `m/s`. The preview shows
 In the F7 grid, **r** and **c** insert a row or column after the selection.
 **R** and **C** delete the selected row or column. Press **z** to resize
 (\`3x4\` for a matrix, \`4\` for a vector). New cells start at zero.
+Paste numeric CSV or TSV at the selected cell with your terminal’s paste shortcut.
+A tab selects TSV. Otherwise commas separate columns. The whole block must be
+rectangular and valid. To enter a single decimal comma, edit the cell first.
 
 For a fit, enter `[[1 3][2 5]] stosig`, open **F8** and type `lr`.
 Enter pushes the intercept into Y and the slope into X together.

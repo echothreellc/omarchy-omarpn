@@ -43,6 +43,17 @@ int main(int argc, char **argv) try {
         grid.vector = true;
         CHECK(!grid.change(true, true) && !grid.resize(2, 1));
         CHECK(grid.resize(1, 3) && grid.literal() == "[1/3 0 0]");
+        CHECK(!grid.paste("1\n2").isEmpty());
+        grid.vector = false;
+        grid.move(0, 1);
+        CHECK(grid.paste("2,\"3\"\r\n4,5\r\n").isEmpty());
+        CHECK(grid.literal() == "[[1/3 2 3][0 4 5]]");
+        CHECK(grid.paste("0,1\n2,1/0") == "Invalid cell (2, 3)");
+        CHECK(!grid.paste("1\t2\n3").isEmpty());
+        CHECK(!grid.paste(QString("1,").repeated(1024)).isEmpty());
+        CHECK(grid.literal() == "[[1/3 2 3][0 4 5]]");
+        CHECK(grid.paste("−2,5\t3/7").isEmpty());
+        CHECK(grid.literal() == "[[1/3 -2.5 3/7][0 4 5]]");
     }
     QString messages;
     QTextStream out(&messages);

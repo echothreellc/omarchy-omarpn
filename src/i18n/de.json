@@ -516,5 +516,6 @@
   "Caller": "Aufrufer",
   "Resize": "Größe ändern",
   "Columns": "Spalten",
-  "Rows × columns": "Zeilen × Spalten"
+  "Rows × columns": "Zeilen × Spalten",
+  "Finish editing the cell before pasting rows": "Zellenbearbeitung vor dem Einfügen von Zeilen abschließen"
 }

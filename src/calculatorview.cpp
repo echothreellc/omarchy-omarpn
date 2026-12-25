@@ -1,4 +1,5 @@
 #include "calculatorview.h"
+#include "arraytable.h"
 #include <QClipboard>
 #include <QGuiApplication>
 
@@ -85,12 +86,8 @@ QString MatrixDraft::literal(bool vector) const {
     return vector ? rows.first() : "[" + rows.join("") + "]";
 }
 
-static QString normalizedCell(QString text) {
-    return text.trimmed().replace(',', '.').replace(QChar(0x2212), '-');
-}
-
 bool MatrixDraft::store(int row, int column, const QString &text) {
-    const auto value = normalizedCell(text);
+    const auto value = ArrayTable::normalizedCell(text);
     if (!Backend::validCell(value)) return false;
     cells[row][column] = value;
     emit dataChanged(index(row, column), index(row, column));
@@ -122,31 +119,9 @@ void MatrixDraft::copyGrid(bool csv) const {
 }
 
 QString MatrixDraft::paste(int row, int column, bool vector, bool csv) {
-    const QChar delimiter = csv ? ',' : '\t';
-    auto text = QGuiApplication::clipboard()->text().replace("\r\n", "\n").replace('\r', '\n');
-    if (text.endsWith('\n')) text.chop(1);
-    const auto lines = text.split('\n');
-    const int height = qMax(rowCount(), row + int(lines.size()));
-    const int fieldsPerRow = lines.first().count(delimiter) + 1;
-    const int width = qMax(columnCount(), column + fieldsPerRow);
-    if ((vector && height > 1) || height > Backend::arrayLimit / width) return tr("Invalid array dimensions");
-    // Validate the entire spreadsheet block before publishing any changes.
-    auto next = cells;
-    while (next.size() < height) next.append(QStringList{});
-    for (auto &line : next)
-        while (line.size() < width) line.append("0");
-    for (int i = 0; i < lines.size(); ++i) {
-        const auto fields = lines[i].split(delimiter);
-        if (fields.size() != fieldsPerRow) return tr("Invalid array dimensions");
-        for (int j = 0; j < fields.size(); ++j) {
-            auto field = fields[j].trimmed();
-            if (csv && field.size() >= 2 && field.startsWith('"') && field.endsWith('"'))
-                field = field.sliced(1, field.size() - 2);
-            const auto value = normalizedCell(field);
-            if (!Backend::validCell(value)) return tr("Invalid cell (%1, %2)").arg(row + i + 1).arg(column + j + 1);
-            next[row + i][column + j] = value;
-        }
-    }
+    QList<QStringList> next;
+    const auto error = ArrayTable::paste(cells, next, row, column, vector, csv, QGuiApplication::clipboard()->text());
+    if (!error.isEmpty()) return error;
     resetGrid(std::move(next));
     return {};
 }
