@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "decimal.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QJsonDocument>
@@ -7,6 +8,7 @@
 #include <QTextStream>
 
 #include <cstdlib>
+#include <cstring>
 #include <editline/readline.h>
 #include <unistd.h>
 
@@ -118,6 +120,45 @@ static QString variableName(QString token) {
         variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
         return {};
     return token;
+}
+
+namespace {
+// libedit's callbacks have no user-data argument. Refresh names before each prompt.
+QStringList variableNames;
+QStringList matches;
+
+char *nextMatch(const char *, int index) {
+    // libedit takes ownership of each returned C string.
+    return index < matches.size() ? strdup(matches[index].toUtf8().constData()) : nullptr;
+}
+
+char **complete(const char *text, int start, int) {
+    rl_attempted_completion_over = 1;
+    const QString prefix = QString::fromUtf8(text);
+    matches.clear();
+    auto offer = [&](const QString &candidate) {
+        if (candidate.startsWith(prefix)) matches.append(candidate);
+    };
+    const auto separator = prefix.indexOf('_');
+    // libedit can leave the opening quote outside the replacement span.
+    if (start > 0 && rl_line_buffer[start - 1] == '\'') {
+        for (const auto &name : variableNames) offer(name + "'");
+    } else if (separator > 0 && !prefix.front().isLetter() && !prefix.startsWith("'")) {
+        const auto number = prefix.left(separator + 1);
+        for (const auto &symbol : Decimal::unitSymbols()) offer(number + symbol);
+    } else if (prefix.startsWith("'")) {
+        for (const auto &name : variableNames) offer("'" + name + "'");
+    } else {
+        static const QStringList commands = operations + Backend::statisticsKeys + variableActions + reports;
+        for (const auto &command : commands) offer(command);
+        for (const auto &name : variableNames) offer(name);
+        if (start == 0) {
+            for (const auto &command : {"help", "history", "quit"}) offer(command);
+        }
+    }
+    matches.sort();
+    return rl_completion_matches(text, nextMatch);
+}
 }
 
 static int keySession(Backend &engine, const QStringList &keys, QTextStream &input, QTextStream &output) {
@@ -267,6 +308,10 @@ int main(int argc, char **argv) {
         }
         if (interactive) {
             using_history();
+            static char breaks[] = " \t\n";
+            rl_completer_word_break_characters = breaks;
+            rl_attempted_completion_function = complete;
+            rl_completion_query_items = 200;
             stifle_history(historyLimit);
             if (!history.isEmpty()) commands = recentCommands(history);
             for (const auto &command : commands.lines) add_history(command.constData());
@@ -275,6 +320,7 @@ int main(int argc, char **argv) {
         while (true) {
             if (interactive) {
                 output.flush();
+                variableNames = engine.variables(true).keys();
                 char *entry = readline("omarpn> ");
                 if (!entry) break;
                 line = QString::fromUtf8(entry);

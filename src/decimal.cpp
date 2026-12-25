@@ -700,6 +700,14 @@ QString siName(const Dimensions &dimensions) {
 }
 }
 
+const QStringList &Decimal::unitSymbols() {
+    static const QStringList symbols = unitTable().keys() + QStringList{
+        "mm^2", "cm^2", "m^2", "km^2", "in^2", "ft^2", "yd^2", "mi^2",
+        "cm^3", "m^3", "in^3", "ft^3", "m/s", "km/hr", "ft/s"
+    };
+    return symbols;
+}
+
 bool Decimal::validUnit(const QString &unit) {
     Unit ignored;
     Powers terms;

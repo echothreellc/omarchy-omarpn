@@ -75,6 +75,11 @@ snapshots=$(printf 'paste 5\nenter\n+\n' | "$cli" --keys)
 # Recall the newer of two commands and insert a zero to run 120 3 /.
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    # Tab inserts text, with a trailing space for a unique match.
+    session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\nquit\n" |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *$'1  7\r\n'* && $session == *$'1  1\r\n'* && $session == *$'1  26.8224_m/s\r\n'* ]]
+    [[ $session == *$'1  4\r\n'* && $session == *sqrt*square* && $session != *'Invalid '* ]]
     session=$(printf '7\n12 3 /\n\033[A\033[A\033[B\033[D\033[D\033[D\033[D\033[D\033[C0\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'2  4\r\n1  40\r\n'* ]]
@@ -128,7 +133,7 @@ if command -v script >/dev/null; then
     [[ $session == *$'1  15\r\n'* ]]
     printf 'clear 11 radius sto\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
-    session=$(printf 'vars\nradius rcl\nradius purg\nradius rcl\nundo\nradius rcl +\nquit\n' |
+    session=$(printf 'vars\nradi\trcl\nradius purg\nradius rcl\nundo\nradius rcl +\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *'radius = 11'* && $session == *'Unknown variable'* && $session == *$'1  22\r\n'* ]]
 fi

@@ -19,6 +19,7 @@ struct Quantity {
     Result number;
     QString unit;
 };
+const QStringList &unitSymbols();
 bool validUnit(const QString &unit);
 Quantity quantity(const QString &key, const QString &x, const QString &xu,
                   const QString &y, const QString &yu);

@@ -114,6 +114,10 @@ Quote expressions containing `*` so the shell leaves it intact. Run
 `omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
 Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
+Press **Tab** to complete a command, constant, saved variable name or unit.
+For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
+`60_mp` and press **Tab** to complete `60_mph`. Matching is case-sensitive.
+If several choices share a prefix, press **Tab** again to list them.
 Type `help` for operations, `undo` to reverse a step, or `quit` to exit.
 
 To inspect the calculator, enter a command at the prompt or put it at the end
