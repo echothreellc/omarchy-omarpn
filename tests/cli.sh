@@ -289,4 +289,26 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
     [[ $session == *'Angle = DEG'*'Base = DEC'* && $session != *'Invalid setting'* ]]
     [[ $("$cli" pi 2>&1) == 3.141592654 ]]
+    # Startup runs after session restore, including when no config file exists.
+    export XDG_CONFIG_HOME="$XDG_STATE_HOME/startup-config"
+    mkdir -p "$XDG_CONFIG_HOME/omarpn-cli"
+    startup=$XDG_CONFIG_HOME/omarpn-cli/startup.rpn
+    printf '42\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot' /dev/null >/dev/null
+    printf '# initialize\n2 *\n9.80665 gravity sto\n' > "$startup"
+    session=$(printf 'quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot' /dev/null)
+    [[ $session == *'X 1  84'*'omarpn[boot]>'* ]]
+    session=$(printf 'vars\nresults\nhistory\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot --no-startup' /dev/null)
+    [[ $session == *'X 1  84'*'gravity = 9.80665'*'42  →  42'* && $session != *'2 *'* ]]
+    printf 'clear\n77 gravity sto\n1 0 /\n' > "$startup"
+    session=$(printf 'gravity rcl\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot' /dev/null)
+    [[ $session == *'startup.rpn:3: /: Division by zero'*'X 1  84'*'X 1  9.80665'* ]]
+    printf '9.80665 gravity sto\n' > "$startup"
+    printf 'undo\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot' /dev/null >/dev/null
+    session=$(printf 'redo\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot' /dev/null)
+    [[ $session == *'X 1  84'*'X 1  9.80665'* ]]
+    session=$(printf 'vars\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *'gravity = 9.80665'* ]]
+    session=$(printf 'vars\nquit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
+    [[ $session != *'gravity = '* ]]
+    [[ -z $("$cli" vars) ]]
 fi

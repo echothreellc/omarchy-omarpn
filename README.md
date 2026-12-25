@@ -305,6 +305,36 @@ Use `--no-config` to skip this file. Combine it with `--fresh` for an empty
 calculator with built-in defaults. Batch expressions, pipes, `--file`,
 `--json`, `--keys` and the desktop app ignore this file.
 
+### Automatic startup script
+
+To define variables at each interactive launch, save this example as
+`~/.config/omarpn-cli/startup.rpn` (or `$XDG_CONFIG_HOME/omarpn-cli/startup.rpn`):
+
+```text
+# Standard gravity and speed of light
+9.80665 gravity sto
+299792458 light_speed sto
+```
+
+At the prompt, `gravity rcl` now pushes 9.80665. The file is optional and
+uses the same [RPN script syntax](#script-files) as `:run`. It works with or
+without a `config` file.
+
+The script runs once before the first prompt, after settings and any saved
+session have loaded. It runs for every named session and for `--fresh`.
+Changes persist with the session unless you use `--fresh`. A line such as
+`2 *` would double the restored x on every launch. Use `sto` to define
+variables without leaving extra values on the stack.
+
+If any operation fails, the CLI reports the file and line, restores the
+pre-script state and continues to the prompt. Startup lines stay out of
+`history` and `results`. Reapplying definitions that leave the calculator
+unchanged preserves undo and redo history.
+
+Use `--no-startup` to skip only the script or `--no-config` to skip both
+startup files. Batch commands, pipes, `--file`, `--keys`, `--json` and the
+desktop calculator never run the startup script.
+
 ### Named sessions
 
 Start or resume a named session from the shell:

@@ -69,7 +69,8 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   manual experiments or a temporary absolute `XDG_STATE_HOME` to test persistence.
   One-shot arguments, pipes, `--json` and `--keys` must stay isolated.
 - Isolate tests from personal settings with a temporary `XDG_CONFIG_HOME`.
-  `--fresh` still loads interactive defaults. Add `--no-config` to skip them.
+  `--fresh` still loads interactive defaults and runs `startup.rpn`. Use `--no-config`
+  to skip both files or `--no-startup` to skip only the script.
 - Preserve machine output. `--json` emits a final snapshot. `--keys` accepts
   keypad actions and emits one snapshot per input line or one final snapshot
   for command-line arguments. Keep prompts and ANSI escapes out of both.

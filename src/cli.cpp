@@ -29,6 +29,12 @@ bool validSessionName(const QString &name) {
     return pattern.match(name).hasMatch();
 }
 
+QString configDirectory() {
+    QString root = qEnvironmentVariable("XDG_CONFIG_HOME");
+    if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.config";
+    return root + "/omarpn-cli";
+}
+
 struct Config {
     Backend::SessionDefaults defaults;
     QString session;
@@ -59,9 +65,7 @@ struct Config {
     }
 
     void load(QTextStream &errors) {
-        QString root = qEnvironmentVariable("XDG_CONFIG_HOME");
-        if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.config";
-        QFile file(root + "/omarpn-cli/config");
+        QFile file(configDirectory() + "/config");
         if (!file.exists()) return;
         if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             errors << file.fileName() << ": " << file.errorString() << Qt::endl;
@@ -279,7 +283,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         if (!entry.example.isEmpty()) out << QObject::tr("Example") << "  " << entry.example << '\n';
         return true;
     }
-    out << "omarpn-cli [--fresh | --session NAME] [--no-config] [--no-color] [--full]\n"
+    out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
            "omarpn-cli [--full | --json] (--file | -f) PATH\n"
            "omarpn-cli --list-sessions\n"
            "omarpn-cli [--full | --json] 12 3 / ...\n"
@@ -308,6 +312,7 @@ int main(int argc, char **argv) {
     if (args.value(0) == "--keys")
         return keySession(engine, args.mid(1), input, output);
     const bool noConfig = args.removeAll("--no-config") > 0;
+    const bool noStartup = args.removeAll("--no-startup") > 0;
     QString scriptPath;
     const auto fileOption = args.indexOf(QRegularExpression("^(--file|-f)$"));
     if (fileOption >= 0) {
@@ -384,6 +389,7 @@ int main(int argc, char **argv) {
         }
         printJson(output, display);
     };
+    bool startingUp = false;
     auto evaluate = [&](const QString &line, const QString &path = {}, qsizetype lineNumber = 0) {
         const auto tokens = line.simplified().split(' ', Qt::SkipEmptyParts);
         for (int i = 0; i < tokens.size(); ++i) {
@@ -413,7 +419,7 @@ int main(int argc, char **argv) {
                 return false;
             }
         }
-        if (interactive) {
+        if (interactive && !startingUp) {
             // Reports may follow a calculation. Only record the expression itself.
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
@@ -516,13 +522,33 @@ int main(int argc, char **argv) {
                     return 1;
                 }
                 lastState = engine.saveWithHistory();
-                print();
             } else {
                 qWarning().noquote() << dir << qt_error_string();
                 if (!sessionName.isEmpty()) return 1;
             }
         }
+        auto persist = [&] {
+            if (session.isEmpty()) return;
+            const auto state = engine.saveWithHistory();
+            if (state != lastState) {
+                savePrivate(session, state);
+                lastState = state;
+            }
+        };
         if (interactive) {
+            const auto startup = configDirectory() + "/startup.rpn";
+            if (!noConfig && !noStartup && QFileInfo::exists(startup)) {
+                const auto before = engine.save();
+                const auto checkpoint = engine.saveWithHistory();
+                startingUp = true;
+                const bool success = runScript(startup);
+                startingUp = false;
+                // Reapplying identical definitions must not displace undo or erase redo.
+                if (!success || engine.save() == before) engine.restore(checkpoint);
+                else persist();
+                if (!success) report.clear();
+            }
+            print();
             using_history();
             rl_parse_and_bind("bind ^R em-inc-search-prev");
             static char breaks[] = " \t\n";
@@ -609,13 +635,7 @@ int main(int argc, char **argv) {
                     continue;
                 }
             } else if (!evaluate(line) && !interactive) return 1;
-            if (!session.isEmpty()) {
-                const auto state = engine.saveWithHistory();
-                if (state != lastState) {
-                    savePrivate(session, state);
-                    lastState = state;
-                }
-            }
+            persist();
             if (interactive) print();
         }
     }
