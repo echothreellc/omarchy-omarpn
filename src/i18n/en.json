@@ -382,5 +382,10 @@
   "Ctrl+U  Clear": "Ctrl+U  Clear",
   "An interactive terminal is required. Use omarpn-cli for batch input.": "An interactive terminal is required. Use omarpn-cli for batch input.",
   "Use omarpn-cli for this view.": "Use omarpn-cli for this view.",
-  "Terminal I/O failed.": "Terminal I/O failed."
+  "Terminal I/O failed.": "Terminal I/O failed.",
+  "Stack": "Stack",
+  "Memory": "Memory",
+  "Esc  Back": "Esc  Back",
+  "Completed: %1": "Completed: %1",
+  "Line %1": "Line %1"
 }

@@ -52,8 +52,15 @@ Close a named session in one before opening it in the other with
 `--session NAME`. The CLI options `--no-config`, `--no-startup`, `--full`
 and `--no-color` also work here.
 
-This early preview has a single-line prompt and an X readout. Use
-`omarpn-cli` for full reports, interactive programs and automation.
+The stack stays visible while you type. Wider terminals also show recent
+results and memory. Use Up and Down to recall commands, or Ctrl+P and
+Ctrl+N. Open `stack`, `regs`, `vars`, `status`, `results` or `history` and
+scroll with arrows or Page Up and Page Down. Esc returns to the prompt.
+Use `:full 1` to inspect a clipped value at stored precision.
+
+Incomplete programs continue onto another line. Use `:show` to review
+the draft, `:back` to revise the last line or `:cancel` to discard it.
+Use `omarpn-cli` for interactive programs and automation.
 
 ## Install on Omarchy
 

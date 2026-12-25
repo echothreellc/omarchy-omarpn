@@ -87,9 +87,11 @@ Evaluation evaluate(Backend &target, const QString &line, bool record) {
             result.report = token;
             break;
         }
+        const int start = i;
         const auto step = target.instruction(tokens, i);
         target.press(step.action, step.payload);
         if (!target.error().isEmpty()) {
+            result.completed = tokens.mid(0, start).join(' ');
             result.token = token;
             result.error = target.error();
             return result;

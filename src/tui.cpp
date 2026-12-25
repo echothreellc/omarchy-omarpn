@@ -1,6 +1,6 @@
 #include "terminal.h"
 #include "translator.h"
-#include "tuiscreen.h"
+#include "tuiworkspace.h"
 #include <QCoreApplication>
 #include <clocale>
 #include <unistd.h>
@@ -66,70 +66,25 @@ int run(Options options, Translator &translator, QString &failure) {
     if (!result.ok()) output << diagnostic(result);
     sessions.persist();
 
-    std::wstring draft;
-    size_t cursor = 0;
+    Tui::Workspace app(engine, workspace, options.full, options.fresh);
+    output.flush();
+    app.view.message = messages.simplified();
     bool redraw = true;
-    QObject::connect(&translator, &Translator::changed, &engine, [&] { redraw = true; });
-    bool running = true;
-    while (running) {
+    QObject::connect(&translator, &Translator::changed, &engine, [&] {
+        app.refresh();
+        redraw = true;
+    });
+    while (true) {
         QCoreApplication::processEvents();
-        if (redraw) {
-            const auto label = options.fresh ? QObject::tr("(fresh)") :
-                sessions.name().isEmpty() ? QObject::tr("(unnamed)") : sessions.name();
-            const auto values = engine.rows(options.full);
-            const auto x = values.isEmpty() ? QObject::tr("Empty stack") : values.last();
-            output.flush();
-            if (!screen.draw(label, x, messages.simplified(), draft, cursor)) return 1;
-            redraw = false;
-        }
+        if (redraw && !screen.draw(app.view, app.draft)) return 1;
         const auto event = screen.next();
         using Tui::Key;
         if (event.key == Key::Error) return 1;
-        if (event.key == Key::Close || (event.key == Key::Quit && draft.empty())) break;
-        if (event.key == Key::Idle) continue;
-        redraw = true;
-        if (event.key == Key::Cancel) {
-            draft.clear();
-            cursor = 0;
-        }
-        if (screen.small()) continue;
-        switch (event.key) {
-        case Key::Text: draft.insert(cursor++, 1, event.character); break;
-        case Key::Left: if (cursor) --cursor; break;
-        case Key::Right: if (cursor < draft.size()) ++cursor; break;
-        case Key::Home: cursor = 0; break;
-        case Key::End: cursor = draft.size(); break;
-        case Key::Backspace: if (cursor) draft.erase(--cursor, 1); break;
-        case Key::Delete: if (cursor < draft.size()) draft.erase(cursor, 1); break;
-        case Key::Enter: {
-            const auto line = QString::fromStdWString(draft).trimmed();
-            draft.clear();
-            cursor = 0;
-            if (line.isEmpty()) break;
-            output.seek(0);
-            messages.clear();
-            const auto reply = workspace.submit(line);
-            using Terminal::Action;
-            if (reply.action == Action::Quit) running = false;
-            if (!reply.evaluation.ok()) output << diagnostic(reply.evaluation);
-            else if (reply.action == Action::Help) {
-                const auto help = Terminal::lookupHelp(engine, reply.topic);
-                output << (help.usage.isEmpty() ? QObject::tr("Use omarpn-cli for this view.") : help.usage);
-            } else if (reply.action == Action::Results) {
-                for (const auto &row : reply.results) output << row.expression << " = " << row.value << '\n';
-            } else if (reply.action == Action::History) {
-                const auto &history = sessions.history().lines;
-                for (int i = reply.historyStart; i < history.size(); ++i) output << history[i] << '\n';
-            } else if (reply.level) {
-                const auto rows = engine.rows(true);
-                if (!rows.isEmpty()) output << rows.at(rows.size() - reply.level);
-            } else if (!reply.evaluation.report.isEmpty()) {
-                output << QObject::tr("Use omarpn-cli for this view.");
-            }
-            break;
-        }
-        default: break;
-        }
+        if (event.key == Key::Close) break;
+        redraw = event.key != Key::Idle;
+        if (!redraw || event.key == Key::Redraw) continue;
+        if (screen.small() && event.key != Key::Cancel && event.key != Key::Quit) continue;
+        if (!app.input(event, screen.pageSize(), output, messages)) break;
     }
     if (sessions.persist()) return 0;
     failure = messages.trimmed();

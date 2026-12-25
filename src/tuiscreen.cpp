@@ -4,6 +4,7 @@
 #include <cwchar>
 #include <cwctype>
 #include <poll.h>
+#include <vector>
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include <curses.h>
@@ -72,6 +73,7 @@ bool Screen::open(bool color) {
         init_pair(1, COLOR_BLUE, -1);
         init_pair(2, COLOR_GREEN, -1);
         init_pair(3, COLOR_CYAN, -1);
+        init_pair(4, COLOR_RED, -1);
     }
     pasteSupported = define_key("\033[200~", pasteBegin) == OK && define_key("\033[201~", pasteEnd) == OK;
     pasteMode(true);
@@ -135,6 +137,10 @@ Event Screen::next() {
         case KEY_ENTER: return {Key::Enter};
         case KEY_BACKSPACE: return {Key::Backspace};
         case KEY_DC: return {Key::Delete};
+        case KEY_UP: return {Key::Up};
+        case KEY_DOWN: return {Key::Down};
+        case KEY_PPAGE: return {Key::PageUp};
+        case KEY_NPAGE: return {Key::PageDown};
         case KEY_LEFT: return {Key::Left};
         case KEY_RIGHT: return {Key::Right};
         case KEY_HOME: return {Key::Home};
@@ -149,6 +155,11 @@ Event Screen::next() {
         case 4: case 17: return {Key::Quit};
         case 8: case 127: return {Key::Backspace};
         case 12: clearok(stdscr, true); return {Key::Redraw};
+        case 1: return {Key::Home};
+        case 5: return {Key::End};
+        case 16: return {Key::Up};
+        case 14: return {Key::Down};
+        case 27: return {Key::Escape};
         case 21: return {Key::Cancel};
         case 26: suspending = 1; return {Key::Idle};
         }
@@ -161,42 +172,144 @@ bool Screen::small() const {
     return COLS < 40 || LINES < 10;
 }
 
-bool Screen::draw(const QString &session, const QString &value, const QString &message,
-                  const std::wstring &draft, size_t cursor) {
+int Screen::pageSize() const {
+    return qMax(1, LINES - 6);
+}
+
+namespace {
+int cells(const std::wstring &s) {
+    return wcswidth(s.data(), s.size());
+}
+
+void right(int row, int col, int width, const QString &value, int style = A_NORMAL) {
+    const auto text = printable(value);
+    const int length = cells(text);
+    if (length <= width) {
+        put(row, col + width - length, text, length, style);
+        return;
+    }
+    // Keep the sign and the exponent or unit suffix when the middle is clipped.
+    const int tail = (width - 3) / 2;
+    int used = 0;
+    size_t start = text.size();
+    while (start && used + wcwidth(text[start - 1]) <= tail) used += wcwidth(text[--start]);
+    put(row, col, text, width - used - 3, style);
+    put(row, col + width - used - 3, L"...", 3);
+    put(row, col + width - used, text.substr(start), used, style);
+}
+
+void inputLine(int row, const Draft &draft, const std::wstring &marker) {
+    const int col = cells(marker) + 2;
+    const int width = COLS - col - 1;
+    put(row, 1, marker, col - 2, A_BOLD | COLOR_PAIR(3));
+    size_t start = draft.cursor;
+    int left = 0;
+    while (start && left + wcwidth(draft.text[start - 1]) < width)
+        left += wcwidth(draft.text[--start]);
+    put(row, col, draft.text.substr(start, width), width);
+    move(row, col + left);
+}
+
+void workspace(const View &view) {
+    const int width = COLS - 2;
+    const int divider = !view.hideMemory && COLS >= 96 && LINES >= 20 ? COLS * 3 / 5 : 0;
+    const int stackWidth = divider ? divider - 2 : width;
+    const int recent = COLS >= 80 && LINES >= 24 ? qMin(8, 3 + (LINES - 24) / 5) : 0;
+    const int bottom = LINES - 5 - (recent ? recent + 2 : 0);
+    const int heading = A_BOLD | COLOR_PAIR(1);
+    put(2, 1, printable(QObject::tr("Stack").toUpper()), stackWidth, heading);
+    const int depth = view.stack.size();
+    int visible = bottom - 2;
+    if (depth > visible) {
+        --visible;
+        put(3, 1, printable(QObject::tr("%1 more").arg(depth - visible)), stackWidth);
+    }
+    if (!depth) right(bottom, 1, stackWidth, QObject::tr("Empty stack"));
+    for (int level = 1; level <= qMin(depth, visible); ++level) {
+        const auto label = level == 1 ? L"X 1" : level == 2 ? L"Y 2" : std::to_wstring(level);
+        const int style = level == 1 ? A_BOLD | COLOR_PAIR(2) : level == 2 ? COLOR_PAIR(3) : A_NORMAL;
+        const int row = bottom + 1 - level;
+        put(row, 4 - cells(label), label, 3, style);
+        right(row, 6, stackWidth - 5, view.stack[depth - level], style);
+    }
+    if (divider) {
+        mvvline(2, divider, '|', bottom - 1);
+        const int width = COLS - divider - 3;
+        put(2, divider + 2, printable(QObject::tr("Memory").toUpper()), width, heading);
+        for (int i = 0; i < view.memory.size(); ++i) {
+            put(4 + i, divider + 2, std::wstring(1, L'A' + i), 1, COLOR_PAIR(3));
+            right(4 + i, divider + 5, width - 3, view.memory[i]);
+        }
+    }
+    if (recent) {
+        mvhline(bottom + 1, 1, '-', width);
+        put(bottom + 2, 1, printable(QObject::tr("Results").toUpper()), width, heading);
+        for (int i = 0; i < qMin<qsizetype>(recent, view.results.size()); ++i)
+            put(bottom + 2 + recent - i, 1, printable(view.results[view.results.size() - 1 - i]), width);
+    }
+}
+
+void report(View &view, int height) {
+    // Wrap the original strings afresh on resize. Never feed display text back to the engine.
+    const int width = COLS - 2;
+    std::vector<std::wstring> rows;
+    for (const auto &line : view.report) {
+        const auto text = printable(line);
+        size_t start = 0;
+        do {
+            int used = 0;
+            size_t end = start;
+            while (end < text.size() && used + wcwidth(text[end]) <= width)
+                used += wcwidth(text[end++]);
+            rows.push_back(text.substr(start, end - start));
+            start = end;
+        } while (start < text.size());
+    }
+    view.scroll = qBound(0, view.scroll, qMax(0, int(rows.size()) - height));
+    for (int row = 0; row < height && row + view.scroll < int(rows.size()); ++row) {
+        put(row + 2, 1, rows[row + view.scroll], width);
+    }
+}
+}
+
+bool Screen::draw(View &view, const Draft &draft) {
     if (pasting) return true;
     erase();
-    const auto edit = printable(draft.empty() ? QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear"));
+    const auto edit = printable(draft.text.empty() && !view.continuation ?
+        QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear"));
     if (small()) {
         curs_set(0);
         put(0, 0, printable(QObject::tr("Resize to 40 x 10")), COLS, A_BOLD);
         if (LINES > 1) put(1, 0, edit, COLS);
+        return refresh() != ERR;
+    }
+    const int width = COLS - 2;
+    put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
+    auto modes = view.modes;
+    if (COLS >= 55) modes += "   " + view.wordSize;
+    if (COLS >= 60) modes += QString("   %1x%2").arg(COLS).arg(LINES);
+    const auto info = printable(modes);
+    put(0, 9, printable(view.session), width - 9 - cells(info), A_BOLD);
+    put(0, COLS - 1 - cells(info), info, cells(info), COLOR_PAIR(3));
+    mvhline(1, 1, '-', width);
+    if (!view.report.isEmpty()) {
+        curs_set(0);
+        report(view, pageSize());
+        put(LINES - 1, 1, printable(QObject::tr("Esc  Back")), width, A_BOLD);
     } else {
         curs_set(1);
-        const int width = COLS - 2;
-        put(0, 1, L"OmaRPN", width, A_BOLD | COLOR_PAIR(1));
-        put(0, 10, printable(session), width - 16);
-        put(0, COLS - 8, std::to_wstring(COLS) + L"x" + std::to_wstring(LINES), 7);
-        mvhline(1, 1, '-', width);
-        put(LINES - 6, 1, L"X 1", 3, A_BOLD | COLOR_PAIR(2));
-        auto x = printable(value);
-        int cells = wcswidth(x.data(), x.size());
-        if (cells > width - 5) {
-            put(LINES - 6, 6, x, width - 8);
-            put(LINES - 6, COLS - 4, L"...", 3);
-        } else put(LINES - 6, COLS - 1 - cells, x, cells, A_BOLD);
-        mvhline(LINES - 5, 1, '-', width);
-        put(LINES - 4, 1, printable(message), width);
+        workspace(view);
         auto hints = printable(QObject::tr("Enter  Run")) + L"   " + edit;
         auto more = hints + L"   " + printable(QObject::tr("Ctrl+L  Redraw"));
-        if (wcswidth(more.data(), more.size()) <= width) hints = more;
+        if (cells(more) <= width) hints = more;
         put(LINES - 1, 1, hints, width, A_BOLD);
-        put(LINES - 3, 1, L">", 1, A_BOLD | COLOR_PAIR(3));
-        size_t start = cursor;
-        int left = 0;
-        while (start && left + wcwidth(draft[start - 1]) < width - 2)
-            left += wcwidth(draft[--start]);
-        put(LINES - 3, 3, draft.substr(start), width - 2);
-        move(LINES - 3, 3 + left);
+    }
+    mvhline(LINES - 4, 1, '-', width);
+    put(LINES - 3, 1, printable(view.message), width, COLOR_PAIR(4));
+    if (view.report.isEmpty()) {
+        const auto marker = view.continuation ? printable(QObject::tr("Line %1").arg(view.continuation) + " >")
+                                              : std::wstring(wcwidth(L'›') == 1 ? L"›" : L">");
+        inputLine(LINES - 2, draft, marker);
     }
     return refresh() != ERR;
 }

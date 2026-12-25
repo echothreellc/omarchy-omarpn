@@ -1,0 +1,26 @@
+#pragma once
+#include "terminal.h"
+#include "tuiscreen.h"
+
+namespace Tui {
+class Workspace {
+public:
+    Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh);
+    void refresh();
+    bool input(Event event, int pageSize, QTextStream &output, QString &messages);
+    View view;
+    Draft draft;
+
+private:
+    void recall(int step);
+    QString submission();
+    void present(const Terminal::Reply &reply, QTextStream &output);
+
+    Backend &engine;
+    Terminal::Workspace &commands;
+    bool full, fresh;
+    int historyIndex = -1;
+    Draft saved;
+    QStringList pending;
+};
+}

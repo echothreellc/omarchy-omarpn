@@ -23,6 +23,7 @@ struct Config {
 struct Evaluation {
     QString report, token, error, path;
     qsizetype line = 0;
+    QString completed = {};
     bool ok() const { return error.isEmpty(); }
 };
 

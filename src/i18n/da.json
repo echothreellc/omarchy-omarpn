@@ -382,5 +382,10 @@
   "Ctrl+U  Clear": "Ctrl+U  Ryd",
   "An interactive terminal is required. Use omarpn-cli for batch input.": "En interaktiv terminal er nødvendig. Brug omarpn-cli til batchkørsel.",
   "Use omarpn-cli for this view.": "Brug omarpn-cli til denne visning.",
-  "Terminal I/O failed.": "Terminalfejl ved ind- eller udlæsning."
+  "Terminal I/O failed.": "Terminalfejl ved ind- eller udlæsning.",
+  "Stack": "Stak",
+  "Memory": "Hukommelse",
+  "Esc  Back": "Esc  Tilbage",
+  "Completed: %1": "Udført: %1",
+  "Line %1": "Linje %1"
 }

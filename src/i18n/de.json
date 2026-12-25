@@ -382,5 +382,10 @@
   "Ctrl+U  Clear": "Strg+U  Löschen",
   "An interactive terminal is required. Use omarpn-cli for batch input.": "Ein interaktives Terminal ist erforderlich. Für die Stapelverarbeitung omarpn-cli verwenden.",
   "Use omarpn-cli for this view.": "Für diese Ansicht omarpn-cli verwenden.",
-  "Terminal I/O failed.": "Terminal-Ein-/Ausgabe fehlgeschlagen."
+  "Terminal I/O failed.": "Terminal-Ein-/Ausgabe fehlgeschlagen.",
+  "Stack": "Stapel",
+  "Memory": "Speicher",
+  "Esc  Back": "Esc  Zurück",
+  "Completed: %1": "Ausgeführt: %1",
+  "Line %1": "Zeile %1"
 }

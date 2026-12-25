@@ -382,5 +382,10 @@
   "Ctrl+U  Clear": "Ctrl+U  Effacer",
   "An interactive terminal is required. Use omarpn-cli for batch input.": "Un terminal interactif est nécessaire. Utilisez omarpn-cli pour le traitement par lots.",
   "Use omarpn-cli for this view.": "Utilisez omarpn-cli pour cette vue.",
-  "Terminal I/O failed.": "Échec de l’entrée ou de la sortie du terminal."
+  "Terminal I/O failed.": "Échec de l’entrée ou de la sortie du terminal.",
+  "Stack": "Pile",
+  "Memory": "Mémoire",
+  "Esc  Back": "Échap  Retour",
+  "Completed: %1": "Terminé : %1",
+  "Line %1": "Ligne %1"
 }
