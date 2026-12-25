@@ -2661,6 +2661,43 @@ private slots:
         QCOMPARE(b.press("copy").copyText, "42.01");
     }
 
+    void desktopPreservesAllStoredDigits() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const auto file = home.filePath("precision.conf");
+        const QString third = "0." + QString(64, '3');
+        const QString nearOne = "1." + QString(62, '0') + "1";
+        {
+            QSettings settings(file, QSettings::IniFormat);
+            Backend b;
+            settings.setValue("session", b.save());
+            settings.sync();
+            DesktopSession session(b, settings);
+            QVERIFY(!session.temporary());
+            b.configure("significant", 1);
+            for (auto key : {"1", "enter", "3", "/", "stoA"}) b.press(key);
+            b.press("paste", nearOne);
+            b.press("drop");
+            b.press("undo");
+            QCOMPARE(b.rows(true), QStringList({third, nearOne}));
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), b.saveWithHistory(), 5000);
+        }
+        QSettings settings(file, QSettings::IniFormat);
+        Backend b;
+        DesktopSession session(b, settings);
+        QVERIFY(!session.temporary());
+        QCOMPARE(b.rows().last(), "1");
+        QCOMPARE(b.rows(true), QStringList({third, nearOne}));
+        QCOMPARE(b.memory(true).first(), third);
+        b.press("redo");
+        QCOMPARE(b.rows(true), QStringList{third});
+        b.press("undo");
+        QCOMPARE(b.press("copy").copyText, nearOne);
+        b.press("paste", "1");
+        b.press("-");
+        QCOMPARE(b.press("copy").copyText, "1e-63");
+    }
+
     void desktopSavesUnfinishedEntry() {
         QTemporaryDir home;
         QVERIFY(home.isValid());

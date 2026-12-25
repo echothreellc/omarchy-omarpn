@@ -394,12 +394,20 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'No matching results'* ]]
     # One-time precision inspection must not disturb the next undo or report.
-    precise=$("$cli" --full 1 3 /)
+    precise=0.$(printf '3%.0s' {1..64})
     session=$(printf ':full\n1 3 /\n:fu\t\nstoA\nenter\nthird sto\n5\n:full 2\n:full sta\t\n:full regs\n:full vars\n:full results\n:full 0\n:full 3\nundo\nresults\nquit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'Empty stack'*"X 1  $precise"*":full 2"$'\r\n'"Y 2  $precise"$'\r\nomarpn>'* ]]
     [[ $session == *"Y 2  $precise"$'\r\nX 1  5'*"A = $precise"*"third = $precise"*"1  1 3 /  →  $precise"* ]]
     [[ $session == *'Invalid stack level'*'Invalid stack level'*$'undo\r\nX 1  0.3333333333\r\n'*$'2  5  →  5\r\nomarpn>'* ]]
+    # Cross a process boundary with a nonzero 64th digit hidden by display rounding.
+    near_one=$(printf '1.%062d1' 0)
+    printf '1 3 / stoA\n%s\nquit\n' "$near_one" |
+        XDG_STATE_HOME="$XDG_STATE_HOME/precision" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null >/dev/null
+    session=$(printf ':full stack\n1 -\nA\n:full\n:full results\nquit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/precision" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $session == *"Y 2  $precise"$'\r\n'"X 1  $near_one"$'\r\n'*'X 1  1e-63'*"X 1  $precise"* ]]
+    [[ $session == *"$near_one  →  $near_one"* ]]
     # Interactive scripts share the current calculator and roll back on failure.
     run_file="$XDG_STATE_HOME/add two.rpn"
     printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\nstoA\n' > "$run_file"
