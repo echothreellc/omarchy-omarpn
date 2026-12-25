@@ -642,6 +642,26 @@ history. Enter applies the selected command once with its normal stack
 effects. For `lr`, check space for both results before pushing the intercept
 to level 2 and the slope to X. A failed action leaves both levels intact.
 
+### Phase 5 milestones
+
+See the [shared terminal preferences and browser proposal](TERMINAL_PREFERENCES.md)
+for the command reference, persistence rules and verification plan.
+Apply the [session validation and recovery rules](TERMINAL_PREFERENCES.md#session-validation-and-recovery)
+to both clients in 5G–5I. Implement
+and commit each milestone separately.
+
+| Milestone | Scope | Acceptance check |
+| --- | --- | --- |
+| 5A | Shared settings registry, validation and safe persistence | Change one setting while preserving comments and concurrent edits. |
+| 5B | Interactive CLI and TUI `/config` commands | Set, inspect, unset, reload and confirm reset across clients. |
+| 5C | Completion, highlighting and contextual help | Complete keys, values and session names without writing the file. |
+| 5D | F12 persistent preferences | Distinguish live changes from saved defaults and preview before saving. |
+| 5E | Command history browser | Filter by text, preserve numbering and load an editable draft. |
+| 5F | Results browser | Inspect, copy and recall stored values without re-execution. |
+| 5G | Session browser and previews | Reject unsafe paths and refresh stale previews without running startup or changing files. |
+| 5H | Session management and Set as default | Set a default without switching. Recover missing sessions without silent recreation. |
+| 5I | Safety, integration, documentation and regression tests | Recheck locks and paths. Test external changes, failed writes, draft recovery and cross-client round trips. |
+
 ### History, sessions and settings
 
 The History view separates command history from stored results. Ctrl+R
@@ -665,8 +685,8 @@ In F12 Settings, list available shortcut rows in function key order, as
 on the desktop. Group display preferences below them, just above App
 information. Distinguish live calculator modes, per-launch display
 preferences and startup defaults. Changing display precision never rounds stored values.
-Keep the CLI config file user-managed. Show which setting controls each
-default and avoid silently rewriting comments or unrelated settings.
+Keep the CLI config file user-managed. Only explicit preference changes
+may write it. Preserve comments and unrelated settings.
 
 ### Running interactive programs
 
@@ -871,7 +891,7 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 2 | [Command editor](#command-editor), external editing, completion, highlighting and reverse search | Edit a multiline draft externally, review it, submit once and recall one history entry |
 | 3 | Stack browser, [structured array inspection](#phase-3f-structured-array-inspection), full precision, [highlight-to-copy](#highlight-to-copy) and indexed operations | Copy rounded text and full precision separately. Pick, roll and undo without changing hidden digits |
 | 4 | Base, angle, units, complex numbers, statistics, memory and settings | Preview conversions and a fit without changing live state, then commit both `lr` results once |
-| 5 | Result history and session browser | Switch and reopen a named CLI session with the correct histories and locks |
+| 5 | [Shared configuration, history, results and sessions](#phase-5-milestones) | Switch and reopen a named CLI session with the correct histories and locks |
 | 6 | Program browser and editor | Save a valid definition, reject a broken edit and preserve the original |
 | 7 | Debugger | Step through nested calls on an isolated stack with execution limits |
 | 8 | Matrix Writer and dataset grid | Edit a rectangular array, cancel a ΣDAT paste and undo a completed dataset edit |

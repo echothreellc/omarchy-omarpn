@@ -4,6 +4,12 @@
 [roadmap](../../ROADMAP.md#v070) and
 [CLI reference](../manual/sessions.md#managing-sessions-at-the-prompt).
 
+The behavior below describes the existing clients. The proposed
+[Phase 5 validation and recovery rules](TERMINAL_PREFERENCES.md#session-validation-and-recovery)
+change how missing sessions are handled at launch. They require an explicit
+decision before recreating a missing default or initializing an incomplete
+workspace. Rename and delete still leave the configuration unchanged.
+
 A session is an independent calculator workspace. A user can keep a work
 calculation open, try an alternative in a copy, and go back to the original
 without restarting the CLI. The shell options `--session NAME` and
