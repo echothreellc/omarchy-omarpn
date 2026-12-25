@@ -5393,6 +5393,20 @@ private slots:
         click("matrix-dropCol");
         click("matrix-ok");
         QTRY_COMPARE(b.rows(true).last(), "[1/2 3]");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        b.press("paste", "[3 4]");
+        QTest::keyClick(window, Qt::Key_F9);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto *lsq = item(content, "matrix-lsq");
+        auto *svl = item(content, "matrix-svl");
+        auto *svd = item(content, "matrix-svd");
+        QVERIFY(lsq && svl && svd);
+        QCOMPARE(lsq->y(), svl->y());
+        QCOMPARE(svl->y(), svd->y());
+        QVERIFY(lsq->x() < svl->x() && svl->x() < svd->x());
+        QVERIFY(qAbs(svd->width() - svl->width()) <= 1);
+        click("matrix-abs");
+        QTRY_COMPARE(b.rows(true).last(), "5");
         QCOMPARE(warnings.size(), 0);
     }
 

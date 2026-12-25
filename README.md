@@ -1768,7 +1768,8 @@ Operators finish the current entry automatically. An empty stack shows blank val
 ## Matrix Writer
 
 Press **F9** or choose **Settings → Matrix**. The menu also runs common
-array commands on the stack, including transpose, determinant, least squares,
+array commands on the stack, including [vector magnitude (ABS)](#vector-calculations),
+transpose, determinant, least squares,
 [LU, LQ and QR](#lu-lq-and-qr-decompositions),
 [SVL and SVD](#singular-values-and-svd), and
 [SCHUR, EGV and EGVL](#schur-decomposition-and-real-eigenpairs).
