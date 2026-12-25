@@ -139,8 +139,16 @@ void Panel::statistics(const Backend &engine) {
             return;
         }
         title += QString("   ← %1 →").arg(column + 1);
+        QList<int> widths(observations.first().size(), 0);
         for (const auto &row : observations)
-            choices.append(Choice{QString::number(choices.size() + 1), row.mid(column).join("    "), {}});
+            for (int c = column; c < row.size(); ++c)
+                widths[c] = qMax(widths[c], int(row[c].size()));
+        for (const auto &row : observations) {
+            QStringList cells;
+            for (int c = column; c < row.size(); ++c)
+                cells.append(row[c].leftJustified(widths[c]));
+            choices.append(Choice{QString::number(choices.size() + 1), cells.join("   "), {}});
+        }
         return;
     }
     const QMap<QString, QString> labels{
@@ -148,7 +156,9 @@ void Panel::statistics(const Backend &engine) {
         {"minsig", QObject::tr("Minimum")}, {"maxsig", QObject::tr("Maximum")},
         {"stosig", QObject::tr("Replace the dataset with the matrix in x.")},
         {"sig+", QObject::tr("Add x")}, {"sig-", QObject::tr("Remove the latest observation and push it onto the stack.")},
-        {"lr", "Y = b   X = m"}, {"xcol", "← X →"}, {"ycol", "← Y →"}
+        {"lr", QObject::tr("Regression") + "  ·  Y = b   X = m"},
+        {"xcol", "← X →  " + QObject::tr("Independent column")},
+        {"ycol", "← Y →  " + QObject::tr("Dependent column")}
     };
     for (const auto &key : QString("mean median tot minsig maxsig sdev psdev var pvar nsig "
             "corr cov lr predx predy xcol ycol colsig linfit logfit expfit pwrfit bestfit "
@@ -190,16 +200,16 @@ void Panel::memory(const Backend &engine) {
 void Panel::filterChoices() {
     selected = 0;
     matches.clear();
-    QList<Choice> prefixes, parts;
+    QList<Choice> exact, prefixes, parts;
     for (const auto &item : choices) {
-        if (!filter.isEmpty() && item.key == filter && id != "F12") matches.prepend(item);
-        else if (filter.isEmpty() || !item.key.compare(filter, Qt::CaseInsensitive))
-            matches.append(item);
+        if (filter.isEmpty() || item.key == filter) matches.append(item);
+        else if (!item.key.compare(filter, Qt::CaseInsensitive)) exact.append(item);
         else if (item.key.startsWith(filter, Qt::CaseInsensitive))
             prefixes.append(item);
         else if ((item.key + " " + item.label).contains(filter, Qt::CaseInsensitive))
             parts.append(item);
     }
+    matches += exact;
     matches += prefixes;
     matches += parts;
     if (id == "Alt+M" && tab == 1 && !filter.isEmpty() &&

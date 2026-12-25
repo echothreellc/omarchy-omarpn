@@ -111,6 +111,16 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 3D. Full-value clipboard and fallback
   - [x] 3E. Highlight-to-copy and native selection
   - [x] 3F. [Structured array inspection](docs/proposals/TUI.md#phase-3f-structured-array-inspection) (3F.1–3F.6)
+- [x] **TUI phase 4.** [Calculator panels](docs/proposals/TUI.md#phase-4-milestones)
+  - [x] 4A. Selection, isolated previews and confirmation
+  - [x] 4B. Base and word size
+  - [x] 4C. Angle and complex modes
+  - [x] 4D. Memory registers and variables
+  - [x] 4E. Unit search and conversion
+  - [x] 4F. Statistics, fits and distributions
+  - [x] 4G. Display preferences and startup defaults
+  - [x] 4H. Integration tests and documentation
+- [ ] **TUI phase 5.** Results history and session browser
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.

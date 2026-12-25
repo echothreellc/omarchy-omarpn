@@ -81,6 +81,29 @@ Both terminal clients accept `/help`, `/history`, `/results`, `/full`, `/run`,
 `/session` and `/quit`. See [slash commands](docs/manual/cli.md#slash-commands)
 for examples.
 
+Open a calculator panel with its shortcut or **Ctrl+O**. Use ↑ and ↓
+to preview a choice, Enter to apply it once, or Esc to return to your
+draft. Previews use a copy of the calculator. A failed preview shows the
+reason and disables the action. Panel actions use calculator undo and
+leave typed command history alone.
+
+| Shortcut | Panel | Controls |
+| --- | --- | --- |
+| F3 | Base | B, O, D or H selects a base. S uses X as the word size (1–64 bits). R recalls it. |
+| F4 | Angle | D, R or G selects degrees, radians or gradians. |
+| F5 | Units | Filter by symbol, alias or category. Attach a unit to a number or convert a quantity. |
+| F6 | Complex | E prompts for two components. I pushes the imaginary unit. R and P select rectangular and polar display. |
+| F8 | Statistics | Filter by command or description. Tab toggles the observation table. Use ← and → to scroll columns or choose a column on `xcol` and `ycol`. |
+| Alt+M | Memory | Tab cycles through recall, store and purge. Filter by name. Store can create a variable. Replacement and deletion require confirmation. |
+| F12 | Settings | Open a view or use ← and → to preview a display setting. Changes last for this launch. The config rows show startup defaults. |
+
+Try `65_mph`, Enter, **F5**, then type `m/s`. The preview shows
+`29.0576_m/s`. Press Enter to convert or Esc to keep the original.
+For a fit, enter `[[1 3][2 5]] stosig`, open **F8** and type `lr`.
+Enter pushes the intercept into Y and the slope into X together.
+In F8, `sig+` appends X, `sig-` removes the latest row and `rclsig`
+recalls a copy. Replacing or clearing the dataset requires confirmation.
+
 Press **F11** or choose **Stack Inspector** from Ctrl+O. Up moves deeper,
 Down moves toward X, and Page Up and Page Down move a screen at a time.
 Home selects the deepest level and End selects X. Esc returns to the

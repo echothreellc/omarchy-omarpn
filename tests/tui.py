@@ -200,6 +200,22 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Stack")
         t.send(b"\x04")
 
+    # Phase 4H
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"[[1 2][1 3]] stosig\rkeep\x0fstatistics\rLR\r\x0c")
+        t.expect(b"Singular fit")
+        t.resize(40, 10)
+        t.expect(b"X=1 Y=2")
+        t.expect(b"Singular fit")
+        t.send(b"\033")
+        t.expect(b"keep")
+        t.send(b"\x15[[1 3][2 5]] stosig\r" + b"1 " * 99 + b"\r\033[19~lr\r\x0c")
+        t.expect(b"Stack full")
+        t.send(b"\033")
+        t.expect(b"[99]")
+        t.send(b"\x04")
+
     for flow in (False, True):
         with launch("--fresh", flow=flow) as t:
             t.expect(b"OmaRPN")
@@ -700,11 +716,29 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
 
     precision = b"1." + b"0" * 62 + b"1"
     cli_session(b"[[1 65][2 70][3 75][4 85][5 90]] stosig 1 2 colsig linfit\n" + precision + b"\n")
+    shared = state / "sessions/shared/session"
+    before = shared.read_bytes()
+    with launch("--session", "shared", "--no-config") as t:
+        t.expect(b"shared")
+        t.send(b"\033[19~lr\x0c")
+        t.expect(b"Y  57.5   X  6.5")
+        t.send(b"\033")
+        t.expect(b"Stack")
+        t.send(b"\033[19~xcol\033OC\x0c")
+        t.expect(b"X=2 Y=2")
+        t.send(b"\033")
+        t.expect(b"Stack")
+        t.send(b"\033[19~expfit\x0c")
+        t.expect(b"X=1 Y=2  expfit")
+        t.send(b"\033")
+        t.expect(b"Stack")
+        t.send(b"\x04")
+    assert shared.read_bytes() == before
     with launch("--session", "shared", "--no-config") as t:
         t.expect(b"shared")
         t.send(b"1 -\r")
         t.expect(b"1e-63")
-        t.send(b"mean\rlr\r6 predy\r\x0c")
+        t.send(b"mean\r\033[19~lr\r6 predy\r\x0c")
         t.expect(b"OmaRPN")
         t.expect(b"[3 77]")
         t.expect(b"57.5")

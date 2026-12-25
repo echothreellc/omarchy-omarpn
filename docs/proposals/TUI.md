@@ -1,6 +1,6 @@
 # Full-screen terminal calculator
 
-**Phases 1–3 complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
+**Phases 1–4 complete.** [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
 The [terminal preview](../../README.md#full-screen-terminal-preview)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
@@ -10,9 +10,9 @@ search and external editing. F11 opens the stack inspector for full-precision
 copying and indexed operations. The CLI remains the shell and batch
 calculator. Track later phases in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
 
-From phase 1, expose the statistics commands available in the shared engine
-through typed input. Add the [F8 analysis view](#statistics-f8) in phase 4
-and the [dataset grid](#matrix-writer) in phase 8. Complex arrays are
+Statistics are available through typed commands and the
+[F8 analysis view](#statistics-f8). The observation table is read-only.
+The editable [dataset grid](#matrix-writer) is planned for phase 8. Complex arrays are
 independent of this work because ΣDAT contains real observations.
 
 Keep the stack in view while entering calculations, looking up a value or
@@ -876,7 +876,7 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 7 | Debugger | Step through nested calls on an isolated stack with execution limits |
 | 8 | Matrix Writer and dataset grid | Edit a rectangular array, cancel a ΣDAT paste and undo a completed dataset edit |
 
-For the first release, prioritize **phases 1–3**, with the remaining
+For the first release, verify **phases 1–4**, with the remaining
 views accessible through existing typed commands where available. Show
 only implemented actions in the footer and help. Decide the release number
 after keyboard and resize testing on both architectures.

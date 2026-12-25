@@ -205,14 +205,14 @@ Event Screen::next(int timeout) {
         case KEY_ENTER: return {Key::Enter};
         case KEY_BACKSPACE: return {Key::Backspace};
         case KEY_DC: return {Key::Delete};
+        case KEY_F(1): return {Key::Help};
         case KEY_F(3): return {Key::Panel, 3};
         case KEY_F(4): return {Key::Panel, 4};
-        case KEY_F(6): return {Key::Panel, 6};
         case KEY_F(5): return {Key::Panel, 5};
+        case KEY_F(6): return {Key::Panel, 6};
         case KEY_F(8): return {Key::Panel, 8};
-        case KEY_F(12): return {Key::Panel, 12};
         case KEY_F(11): return {Key::Inspect};
-        case KEY_F(1): return {Key::Help};
+        case KEY_F(12): return {Key::Panel, 12};
         case KEY_UP: return {Key::Up};
         case KEY_DOWN: return {Key::Down};
         case KEY_PPAGE: return {Key::PageUp};
@@ -641,11 +641,14 @@ static void calculatorPanel(const Panel &panel, int height) {
     frame(1, 0, height + 2, COLS, panel.title);
     const int first = qMax(0, panel.selected - height + 1);
     if (panel.matches.isEmpty()) put(2, 2, printable(QObject::tr("No matches")), width);
+    int column = 7;
+    for (int i = first; i < first + height && i < panel.matches.size(); ++i)
+        column = qMax(column, cells(printable(panel.matches[i].key)) + 2);
+    column = qMin(column, width / 2);
     for (int i = first; i < first + height && i < panel.matches.size(); ++i) {
         const auto &item = panel.matches[i];
         const int row = i - first + 2;
         const bool active = i == panel.selected;
-        const int column = qBound(7, cells(printable(item.key)) + 2, width / 2);
         if (active) mvhline(row, 2, ' ' | A_REVERSE, width);
         put(row, 2, printable(item.key), column - 1, active ? A_REVERSE : COLOR_PAIR(3));
         put(row, 2 + column, printable(item.label), width - column, active ? A_REVERSE : A_NORMAL);
@@ -655,7 +658,11 @@ static void calculatorPanel(const Panel &panel, int height) {
                       panel.matches.isEmpty() ? QString() : panel.current().label;
     put(LINES - 4, 2, printable(line), width);
     put(LINES - 3, 2, printable(panel.preview), width, COLOR_PAIR(panel.invalid ? 4 : 2) | A_BOLD);
-    drawHints({QObject::tr("Enter  Select"), QObject::tr("Esc  Back")});
+    QStringList hints{QObject::tr("Esc  Back")};
+    if (!panel.matches.isEmpty() && !panel.invalid && !panel.current().action.isEmpty() &&
+        panel.current().action != "info")
+        hints.prepend(QObject::tr("Enter  Select"));
+    drawHints(hints);
 }
 
 static void menuPanel(Menu &menu, int height) {
