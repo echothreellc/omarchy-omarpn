@@ -4,6 +4,8 @@
 
 An assistant could use the running calculator through the Model Context Protocol (MCP). In shared mode, you could watch each step, inspect the answer on the stack, undo the entire calculation, or pick up where the assistant stopped. In isolated mode, you could ask a question without exposing or changing your desktop session.
 
+The [terminal story problem proposal](LLM.md#shared-restricted-calculation-api) shares the restricted evaluator for `calculate`. MCP retains its own session permissions and transaction model. Neither feature requires the other.
+
 ## A calculation from start to finish
 
 Suppose you ask, “Use my calculator to find the hypotenuse of a right triangle with sides 3 and 4.” You have enabled shared access. The assistant reads the display and sees an empty stack, decimal mode, and revision 12. It calls `press_keys` with these arguments.

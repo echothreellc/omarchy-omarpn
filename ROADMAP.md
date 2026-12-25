@@ -165,6 +165,15 @@ All seven [games](docs/examples/README.md) passed a first-turn check on an
 [emulated HP 48GX revision R](DEVELOPMENT.md#hp-48-transfer-checks).
 Physical file transfer and hardware execution remain unverified.
 
+## Optional story problem assistant
+
+See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation.
+
+- [ ] Share a restricted in-memory RPN evaluator with the proposed MCP calculation tool.
+- [ ] Add interactive `/ask` with isolated evaluation, editable previews and one-step acceptance.
+- [ ] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
+- [ ] Compare optional decision and embedding models against a single solver on a fixed problem set.
+
 ## Optional MCP server
 
 See the [MCP design proposal](docs/proposals/MCP.md) for the architecture, tool interface, and transaction model.
