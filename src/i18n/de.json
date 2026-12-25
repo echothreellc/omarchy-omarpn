@@ -509,5 +509,8 @@
   "Out": "Raus",
   "Stop": "Stopp",
   "Continue": "Fortsetzen",
-  "No instruction on this line": "Keine Anweisung in dieser Zeile"
+  "No instruction on this line": "Keine Anweisung in dieser Zeile",
+  "Inspect": "Prüfen",
+  "Locals": "Lokale Variablen",
+  "Call frames": "Aufrufstapel"
 }

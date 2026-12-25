@@ -198,6 +198,8 @@ the test stack appears beside the source.
 Ctrl+T starts the debugger on a copy. Ctrl+B toggles a line breakpoint.
 When paused, S steps into a call, N steps over, O steps out, C continues
 and Esc stops. Use ↑ and ↓ to select a line and B to toggle a breakpoint.
+Tab cycles through the test stack, locals, call frames, LCD and source.
+Enter inspects a value or selects a frame. Esc returns to the previous view.
 
 E edits a separate draft. Enter inserts an indented line and Tab adds two spaces.
 Ctrl+O saves the definition in one undo step. Invalid drafts stay open

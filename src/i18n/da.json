@@ -509,5 +509,8 @@
   "Out": "Ud",
   "Stop": "Stop",
   "Continue": "Fortsæt",
-  "No instruction on this line": "Ingen instruktion på denne linje"
+  "No instruction on this line": "Ingen instruktion på denne linje",
+  "Inspect": "Undersøg",
+  "Locals": "Lokale variable",
+  "Call frames": "Kaldstak"
 }

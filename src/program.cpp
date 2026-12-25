@@ -209,7 +209,26 @@ void Backend::debugCall(const QString &name, Observer callback) {
     press("call", name);
 }
 
-void Backend::enterFrame(const QString &name, const QString &source, QList<SourceRange> sites) {
+// Each binding list lives on the evaluator stack until the matching
+// Leave event. Materialize exact values only when a paused view asks.
+QVariantList Backend::debugLocals(int index) const {
+    QVariantList result;
+    const auto scopes = debugScopes.value(index);
+    if (!scopes) return result;
+    for (int i = scopes->size() - 1; i >= 0; --i) {
+        const auto &scope = scopes->at(i);
+        for (auto it = scope.cbegin(); it != scope.cend(); ++it) {
+            auto value = inspectValue(it.value());
+            value.insert("name", it.key());
+            value.insert("scope", i + 1);
+            result.append(value);
+        }
+    }
+    return result;
+}
+
+void Backend::enterFrame(const QString &name, const QString &source, QList<SourceRange> sites, const Scopes &bindings) {
+    debugScopes.append(&bindings);
     frames.append({++nextFrame, name, source, std::move(sites)});
     observer(*this, DebugEvent::Enter, frames, {}, false);
 }
@@ -217,6 +236,7 @@ void Backend::enterFrame(const QString &name, const QString &source, QList<Sourc
 void Backend::leaveFrame() {
     observer(*this, DebugEvent::Leave, frames, {}, false);
     frames.removeLast();
+    debugScopes.removeLast();
 }
 
 bool Backend::beforeInstruction(int index, bool trapping) {
@@ -269,7 +289,7 @@ QStringList Backend::programTokens(const QString &source, QList<SourceRange> *po
             int end = i;
             if (tokens[i] == "->") end = tokens.indexOf("<<", i + 1);
             else if (tokens[i] == "for") ++end;
-            else if (!controlWords.contains(tokens[i])) instruction(tokens, end);
+            else if (tokens[i] != ">>" && !controlWords.contains(tokens[i])) instruction(tokens, end);
             sites[i].end = sites[end].end;
             while (i < end) sites[++i] = {-1, -1};
         }
@@ -291,7 +311,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining, co
     QList<SourceRange> sites;
     const auto tokens = programTokens(source, observer ? &sites : nullptr);
     if (observer) {
-        enterFrame(name, source, std::move(sites));
+        enterFrame(name, source, std::move(sites), scopes);
     }
     const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });
     struct Counter {

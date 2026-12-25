@@ -17,6 +17,7 @@ struct Search {
 };
 
 struct Inspector {
+    QString caption;
     QVariantMap result;
     QString expression;
     int level = 1;

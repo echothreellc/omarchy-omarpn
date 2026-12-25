@@ -168,7 +168,8 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
     }
     Algebra algebra;
     if (!algebra.parse(source, bool(observer))) return tr("Invalid expression");
-    if (observer) enterFrame(name, source, algebra.sites());
+    Scopes bindings;
+    if (observer) enterFrame(name, source, algebra.sites(), bindings);
     const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });
     const int count = algebra.parameters.size();
     if (arity >= 0 && arity != count) return instructionError(tr("Wrong number of arguments"), remaining);
@@ -181,6 +182,7 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
         for (const auto &scope : scopes)
             locals.insert(scope);
     }
+    if (observer) bindings.append(locals);
     int index = 0;
     for (const auto &term : algebra.terms) {
         if (observer && !beforeInstruction(index++)) {

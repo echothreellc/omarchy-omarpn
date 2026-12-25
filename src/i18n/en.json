@@ -509,5 +509,8 @@
   "Out": "Out",
   "Stop": "Stop",
   "Continue": "Continue",
-  "No instruction on this line": "No instruction on this line"
+  "No instruction on this line": "No instruction on this line",
+  "Inspect": "Inspect",
+  "Locals": "Locals",
+  "Call frames": "Call frames"
 }

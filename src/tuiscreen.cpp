@@ -587,7 +587,7 @@ static void arrayPanel(const QVariantMap &array, const View &view, Inspector &cu
     while (first && used + widths[first - 1] <= available) used += widths[--first];
     cursor.firstColumn = qBound(first, cursor.firstColumn, cursor.column);
     const int end = qMin(rows, cursor.firstRow + height);
-    const auto title = valueType(array, view) + " · " + QObject::tr("Level %1").arg(cursor.level);
+    const auto title = valueType(array, view) + " · " + (cursor.caption.isEmpty() ? QObject::tr("Level %1").arg(cursor.level) : cursor.caption);
     frame(top, 0, bottom, COLS, title);
     const int accent = A_BOLD | COLOR_PAIR(3);
     for (int r = cursor.firstRow; r < end; ++r)
@@ -899,7 +899,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             if (fields.contains("fraction"))
                 lines << "" << QObject::tr("Decimal value") << fields.value("decimal").toString();
             report(lines, selection.scroll, pageSize(Page::None),
-                   result ? QObject::tr("Results") : QObject::tr("Level %1").arg(selection.level));
+                   !selection.caption.isEmpty() ? selection.caption : result ? QObject::tr("Results") : QObject::tr("Level %1").arg(selection.level));
         } else stackPanel(view, view.stack.isEmpty() ? pageSize(Page::None) : stackPageSize(), engine);
         if (!selection.error.isEmpty())
             put(LINES - 1, 1, printable(selection.error), width, COLOR_PAIR(4));

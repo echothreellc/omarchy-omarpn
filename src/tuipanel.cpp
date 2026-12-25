@@ -281,6 +281,10 @@ void Panel::updatePreview(const Backend &engine) {
     if (matches.isEmpty()) return;
     const auto &item = current();
     if (item.action == "session" || item.action == "manage") return;
+    if (id == "debug") {
+        preview = item.payload.isEmpty() ? item.label : item.payload;
+        return;
+    }
     if (item.action == "result") {
         preview = engine.inspectResult(item.key.toULongLong()).value("literal").toString();
         return;

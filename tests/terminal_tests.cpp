@@ -225,6 +225,26 @@ int main(int argc, char **argv) try {
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     using D = Backend::DefinitionEdit;
     {
+        Backend live;
+        CHECK(live.debugLocals(0).isEmpty());
+        CHECK(Terminal::evaluate(live, "'twice(x)=2*x' define 1/3").ok());
+        const D trial{D::Create, {}, {}, "shadow", "<< -> a << [4 5] -> a << 3 twice >> >> >>"};
+        bool inspected = false;
+        auto watch = Terminal::debugger([&](const Backend &copy, const auto &frames, const QString &, bool) {
+            if (frames.size() == 2) {
+                const auto locals = copy.debugLocals(0);
+                CHECK(locals.size() == 2);
+                CHECK(locals[0].toMap()["scope"] == 2 && locals[0].toMap()["columns"] == 2);
+                CHECK(locals[1].toMap()["scope"] == 1 && locals[1].toMap()["literal"] == "1/3");
+                CHECK(copy.debugLocals(1).first().toMap()["literal"] == "3");
+                inspected = true;
+            }
+            return Terminal::Resume::Into;
+        });
+        CHECK(Terminal::runCopy(live, trial, {}, watch).stack == QStringList{"6"});
+        CHECK(inspected);
+    }
+    {
         Backend b;
         const QString text = "«\n 1 3 for i\n i drop\n next\n»";
         const auto body = Backend::checkDefinition({D::Create,{},{},"trial",text}).canonical;

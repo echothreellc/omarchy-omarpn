@@ -72,6 +72,7 @@ public:
     using Observer = std::function<bool(const Backend &, DebugEvent, const QList<DebugFrame> &,
                                         const QString &, bool caught)>;
     void debugCall(const QString &name, Observer observer);
+    QVariantList debugLocals(int index) const;
     QList<SourceRange> debugSites(const QString &canonical) const;
     struct Definition {
         enum Kind { Program, Function } kind = Program;
@@ -387,7 +388,9 @@ private:
     QList<DebugFrame> frames;
     quint64 nextFrame = 0;
     bool unwinding = false;
-    void enterFrame(const QString &name, const QString &source, QList<SourceRange> sites);
+    using Scopes = QList<QMap<QString, Value>>;
+    QList<const Scopes *> debugScopes;
+    void enterFrame(const QString &name, const QString &source, QList<SourceRange> sites, const Scopes &bindings);
     void leaveFrame();
     bool beforeInstruction(int index, bool trapping = false);
     QString instructionError(const QString &error, int &remaining);
@@ -404,7 +407,6 @@ private:
     static bool inputOptions(const Value &list, QString &answer, InputOptions &options);
     QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);
-    using Scopes = QList<QMap<QString, Value>>;
     static const QStringList listCommands, lineCommands;
     QString lineCommand(const QString &key, int &remaining);
     QString blockCommand(bool replace, int &remaining);

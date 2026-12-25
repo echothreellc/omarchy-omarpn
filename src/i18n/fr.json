@@ -509,5 +509,8 @@
   "Out": "Sortir",
   "Stop": "Arrêter",
   "Continue": "Continuer",
-  "No instruction on this line": "Aucune instruction sur cette ligne"
+  "No instruction on this line": "Aucune instruction sur cette ligne",
+  "Inspect": "Inspecter",
+  "Locals": "Variables locales",
+  "Call frames": "Pile des appels"
 }
