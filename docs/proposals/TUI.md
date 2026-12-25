@@ -567,6 +567,19 @@ Wayland clipboard is unavailable. If Y cannot write to the clipboard,
 open the full value in a selectable plain-text view. Never send clipboard
 escape sequences automatically.
 
+### Phase 4 milestones
+
+| Milestone | Scope |
+| --- | --- |
+| 4A | Shared boxed selection, independent preview and confirmation |
+| 4B | F3 base and word size |
+| 4C | F4 angle and F6 complex coordinates and entry |
+| 4D | Alt+M registers and named variables |
+| 4E | F5 searchable unit conversion |
+| 4F | F8 observations, measures, fits and distributions |
+| 4G | F12 shortcuts, display options and defaults |
+| 4H | Cross-view tests, documentation and release checks |
+
 ### Memory and units
 
 Alt+M separates A–F from named variables. Show type and a value preview.

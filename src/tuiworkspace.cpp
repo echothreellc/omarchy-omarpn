@@ -365,6 +365,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         else if (key == Key::Down || key == Key::PageDown)
             offset += key == Key::Down ? 1 : pageSize;
     };
+    if (!view.panel.id.isEmpty()) {
+        panelInput(event, screen, output, messages);
+        return true;
+    }
     if (view.inspector) {
         auto &selection = *view.inspector;
         const int depth = view.stack.size();
@@ -488,6 +492,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         const auto item = browse(event, pageSize);
         switch (item.action) {
         case Action::Native: screen.nativeSelection(); return true;
+        case Action::Panel: view.panel.open(item.key, engine); return true;
         case Action::Inspect: view.inspector.emplace(); return true;
         case Action::Shortcuts: view.menu.open(Page::Shortcuts, !view.report.isEmpty()); return true;
         case Action::Redraw: screen.repaint(); return true;
@@ -524,6 +529,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             view.report.clear();
             view.scroll = 0;
         } else scroll(view.scroll);
+        return true;
+    }
+    if (key == Key::Panel) {
+        view.panel.open("F" + QString::number(event.character), engine);
         return true;
     }
     if (key == Key::Inspect) { view.inspector.emplace(); return true; }

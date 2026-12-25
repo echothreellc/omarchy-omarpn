@@ -14,6 +14,7 @@ public:
     Draft draft;
 
 private:
+    void panelInput(Event event, Screen &screen, QTextStream &output, QString &messages);
     void help();
     Binding browse(Event event, int height);
     void search(Event event);

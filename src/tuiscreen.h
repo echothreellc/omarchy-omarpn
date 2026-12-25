@@ -2,6 +2,7 @@
 
 #include "backend.h"
 #include "tuimenu.h"
+#include "tuipanel.h"
 #include "tuieditor.h"
 #include <QElapsedTimer>
 #include <optional>
@@ -35,6 +36,7 @@ struct View {
     std::optional<Search> search;
     bool review = false;
     Menu menu;
+    Panel panel;
     QStringList candidates;
     enum Palette { NoPalette, Commands, Files, SessionCommands, Sessions, FullTargets, HelpTopics };
     Palette palette = NoPalette;
@@ -66,6 +68,7 @@ public:
     bool copyText(const QString &text);
     bool small() const;
     bool draw(View &view, const Draft &draft, const Backend &engine);
+    int panelHeight() const;
     int stackPageSize() const;
     int pageSize(Page page) const;
     int draftWidth() const;

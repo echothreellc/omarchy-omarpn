@@ -260,6 +260,8 @@ int Screen::draftWidth() const {
     return qMax(2, COLS - 4);
 }
 
+int Screen::panelHeight() const { return qMax(1, LINES - 8); }
+
 int Screen::stackPageSize() const {
     // Leave at least six stack rows when showing the two-line stored preview.
     return pageSize(Page::None) - (LINES >= 15 ? 5 : 0);
@@ -622,6 +624,32 @@ static void stackPanel(View &view, int height, const Backend &engine) {
     }
 }
 
+static void drawHints(const QStringList &footer);
+
+static void calculatorPanel(const Panel &panel, int height) {
+    curs_set(0);
+    const int width = COLS - 4;
+    put(0, 2, printable(panel.status), width, COLOR_PAIR(3) | A_BOLD);
+    frame(1, 0, height + 2, COLS, panel.title);
+    const int first = qMax(0, panel.selected - height + 1);
+    if (panel.matches.isEmpty()) put(2, 2, printable(QObject::tr("No matches")), width);
+    for (int i = first; i < first + height && i < panel.matches.size(); ++i) {
+        const auto &item = panel.matches[i];
+        const int row = i - first + 2;
+        const bool active = i == panel.selected;
+        const int column = qBound(7, cells(printable(item.key)) + 2, width / 2);
+        if (active) mvhline(row, 2, ' ' | A_REVERSE, width);
+        put(row, 2, printable(item.key), column - 1, active ? A_REVERSE : COLOR_PAIR(3));
+        put(row, 2 + column, printable(item.label), width - column, active ? A_REVERSE : A_NORMAL);
+    }
+    frame(LINES - 5, 0, LINES - 2, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
+    const auto line = panel.searchable ? "/ " + panel.filter :
+                      panel.matches.isEmpty() ? QString() : panel.current().label;
+    put(LINES - 4, 2, printable(line), width);
+    put(LINES - 3, 2, printable(panel.preview), width, COLOR_PAIR(panel.invalid ? 4 : 2) | A_BOLD);
+    drawHints({QObject::tr("Enter  Select"), QObject::tr("Esc  Back")});
+}
+
 static void menuPanel(Menu &menu, int height) {
     const int width = COLS - 4;
     const bool actions = menu.page == Page::Actions;
@@ -727,6 +755,10 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         curs_set(0);
         resizeNotice(printable(draft.text.empty() ?
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
+        return finish();
+    }
+    if (!view.panel.id.isEmpty()) {
+        calculatorPanel(view.panel, panelHeight());
         return finish();
     }
     if (view.menu.page != Page::None) {

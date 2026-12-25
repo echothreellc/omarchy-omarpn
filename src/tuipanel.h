@@ -1,0 +1,24 @@
+#pragma once
+#include "tuieditor.h"
+#include "backend.h"
+
+namespace Tui {
+struct Choice {
+    QString key, label, action;
+    QString payload = {}, confirmation = {};
+};
+
+struct Panel {
+    QString id, title, status, filter, preview;
+    QList<Choice> choices, matches;
+    int selected = 0;
+    bool searchable = false, invalid = false;
+
+    void open(const QString &name, const Backend &engine);
+    void filterChoices();
+    void navigate(const Event &event, int height, const Backend &engine);
+    void updatePreview(const Backend &engine);
+    const Choice &current() const { return matches.at(selected); }
+    static void apply(Backend &target, const Choice &item);
+};
+}
