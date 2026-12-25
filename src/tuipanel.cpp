@@ -256,8 +256,8 @@ void Panel::navigate(const Event &event, int height, const Backend &engine) {
         } else if (current().action == "xcol" || current().action == "ycol") {
             matches[selected].payload = QString::number(qBound(1, current().payload.toInt() + delta, count));
         }
-    } else if (key == Key::Tab && id == "Alt+M") {
-        tab = (tab + 1) % 3;
+    } else if ((key == Key::Tab || key == Key::BackTab) && id == "Alt+M") {
+        tab = (tab + (key == Key::Tab ? 1 : 2)) % 3;
         memory(engine);
         filterChoices();
     } else if (key == Key::Home) selected = 0;
@@ -540,6 +540,7 @@ void Workspace::sessionInput(Event event, Screen &screen, QTextStream &output, Q
 
 void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QString &messages) {
     auto &p = view.panel;
+    if (event.key == Key::BackTab && p.id != "Alt+M") event.key = Key::Tab;
     const auto key = event.key;
     if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) {
         p = {};

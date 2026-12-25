@@ -13,9 +13,10 @@ struct Inspection {
     View view;
     QVariantList locals;
 
-    void cycle(const Backend &copy, const QList<Backend::DebugFrame> &frames) {
+    void cycle(const Backend &copy, const QList<Backend::DebugFrame> &frames, bool reverse) {
         view = {};
-        pane = pane == Pane::Display ? Pane::Source : Pane(int(pane) + 1);
+        constexpr int count = int(Pane::Display) + 1;
+        pane = Pane((int(pane) + (reverse ? count - 1 : 1)) % count);
         if (pane == Pane::Source) return;
         const auto &selected = frames.at(frame);
         view.session = QObject::tr("Debug") + "  ·  " + (selected.name.isEmpty() ? "eval" : selected.name);
@@ -142,8 +143,8 @@ Terminal::TestRun Workspace::debug(SourceView &source, Screen &screen) {
                     inspection.detail(event, screen);
                     continue;
                 }
-                if (key == Key::Tab) {
-                    inspection.cycle(copy, frames);
+                if (key == Key::Tab || key == Key::BackTab) {
+                    inspection.cycle(copy, frames, key == Key::BackTab);
                     continue;
                 }
                 if (inspection.pane != Pane::Source) {
@@ -156,7 +157,8 @@ Terminal::TestRun Workspace::debug(SourceView &source, Screen &screen) {
                             break;
                         }
                         if (panel.current().action == "inspect") inspection.inspect(copy);
-                    } else if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown)
+                    } else if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown ||
+                               key == Key::Home || key == Key::End)
                         panel.navigate(event, screen.panelHeight(), copy);
                     continue;
                 }

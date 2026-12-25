@@ -86,6 +86,10 @@ Both terminal clients accept `/config`, `/help`, `/history`, `/results`, `/full`
 `/session` and `/quit`. See [slash commands](docs/manual/cli.md#slash-commands)
 for examples.
 
+Use Home and End to jump to the first or last item in shortcuts, actions,
+calculator panels and reports. Shift+Tab cycles backward through panel
+tabs, debugger views and completion choices.
+
 Open a calculator panel with its shortcut or **Ctrl+O**. Use ↑ and ↓
 to preview a choice, Enter to apply it once, or Esc to return to your
 draft. Previews use a copy of the calculator. A failed preview shows the

@@ -1,5 +1,6 @@
 #include "tuiworkspace.h"
 #include <QRegularExpression>
+#include <climits>
 #include <cwctype>
 
 namespace Tui {
@@ -153,10 +154,12 @@ Binding Workspace::browse(Event event, int height) {
     if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) {
         if (menu.filter.isEmpty()) menu = {};
         else { menu.filter.clear(); menu.search(); }
-    } else if (key == Key::Tab || key == Key::Help || key == Key::Actions) {
-        const bool actions = key == Key::Actions || (key == Key::Tab && menu.page == Page::Shortcuts);
+    } else if (key == Key::Tab || key == Key::BackTab || key == Key::Help || key == Key::Actions) {
+        const bool actions = key == Key::Actions ||
+            ((key == Key::Tab || key == Key::BackTab) && menu.page == Page::Shortcuts);
         menu.open(actions ? Page::Actions : Page::Shortcuts, menu.report);
-    } else if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown) {
+    } else if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown ||
+               key == Key::Home || key == Key::End) {
         menu.navigate(key, height);
     } else if (key == Key::Enter && menu.page == Page::Actions && !menu.items.isEmpty()) {
         const auto item = menu.items[menu.selected];
@@ -450,7 +453,9 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     QString line;
     const bool editing = !draft.text.empty();
     auto scroll = [&](int &offset) {
-        if (key == Key::Up || key == Key::PageUp)
+        if (key == Key::Home) offset = 0;
+        else if (key == Key::End) offset = INT_MAX;
+        else if (key == Key::Up || key == Key::PageUp)
             offset = qMax(0, offset - (key == Key::Up ? 1 : pageSize));
         else if (key == Key::Down || key == Key::PageDown)
             offset += key == Key::Down ? 1 : pageSize;
@@ -569,11 +574,11 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             acceptCompletion();
             return true;
         }
-        if (key == Key::Up || key == Key::Down || key == Key::Tab ||
+        if (key == Key::Up || key == Key::Down || key == Key::Tab || key == Key::BackTab ||
             key == Key::PageUp || key == Key::PageDown) {
             const int count = view.candidates.size();
             const int step = key == Key::PageUp || key == Key::PageDown ? 5 : 1;
-            const int delta = key == Key::Up || key == Key::PageUp ? -step : step;
+            const int delta = key == Key::Up || key == Key::PageUp || key == Key::BackTab ? -step : step;
             view.candidate = (view.candidate + delta % count + count) % count;
             view.submitPalette = view.palette == View::Commands && view.candidates[view.candidate] == "/";
             return true;

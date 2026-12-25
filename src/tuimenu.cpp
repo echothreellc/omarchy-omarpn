@@ -2,6 +2,7 @@
 #include "tuiscreen.h"
 #include "terminal.h"
 #include <QRegularExpression>
+#include <climits>
 
 namespace Tui {
 QString Binding::hint() const {
@@ -200,6 +201,11 @@ void Menu::search() {
 }
 
 void Menu::navigate(Key key, int height) {
+    if (key == Key::Home || key == Key::End) {
+        // Reports clamp the offset after wrapping at the current terminal width.
+        selected = key == Key::Home ? 0 : page == Page::Topic ? INT_MAX : qMax(0, int(items.size()) - 1);
+        return;
+    }
     const int step = key == Key::PageUp || key == Key::PageDown ? height : 1;
     const int delta = key == Key::Up || key == Key::PageUp ? -step : step;
     if (page == Page::Topic) selected = qMax(0, selected + delta);
