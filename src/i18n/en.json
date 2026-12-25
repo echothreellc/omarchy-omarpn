@@ -193,5 +193,7 @@
   "Program limit exceeded": "Program limit exceeded",
   "Not enough arguments": "Not enough arguments",
   "Cannot purge a local variable": "Cannot purge a local variable",
-  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch."
+  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.",
+  "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.",
+  "REPEAT removes the test value. Run the body and test again while the value is nonzero.": "REPEAT removes the test value. Run the body and test again while the value is nonzero."
 }

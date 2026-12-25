@@ -1,8 +1,9 @@
 #include "backend.h"
+#include "decimal.h"
 #include <QRegularExpression>
 #include <QSet>
 
-const QStringList Backend::conditionals{"IF", "THEN", "ELSE", "END"};
+const QStringList Backend::controlWords{"IF", "THEN", "ELSE", "END", "FOR", "NEXT", "WHILE", "REPEAT"};
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
@@ -21,7 +22,7 @@ QString Backend::variableName(QString token) {
     if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
         token = token.sliced(1, token.size() - 2);
     static const QStringList reserved{"help", "history", "results", "quit", "e"};
-    if (conditionals.contains(token) || operations.contains(token) || Backend::statisticsKeys.contains(token) ||
+    if (controlWords.contains(token) || operations.contains(token) || Backend::statisticsKeys.contains(token) ||
         variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
         return {};
     return token;
@@ -66,7 +67,7 @@ bool Backend::validProgram(const QString &source) {
     if (!source.startsWith("<< ") || !source.endsWith(" >>") || source != source.simplified()) return false;
     const auto words = source.split(' ');
     if (words.size() < 3 || words.size() > instructionLimit + 2) return false;
-    enum class Block { Local, Test, TrueBranch, FalseBranch };
+    enum class Block { Local, Test, TrueBranch, FalseBranch, Counter, WhileTest, WhileBody };
     QList<Block> blocks;
     for (int i = 1; i < words.size() - 1; ++i) {
         const auto &word = words[i];
@@ -79,12 +80,22 @@ bool Backend::validProgram(const QString &source) {
             }
             blocks.append(Block::Local);
             if (names.isEmpty() || names.size() > 100 || i >= words.size() - 2 ||
-                words[i + 1] == ">>" || blocks.size() > 32) return false;
+                words[i + 1] == ">>") return false;
         } else if (word == ">>") {
             if (blocks.isEmpty() || blocks.takeLast() != Block::Local) return false;
+        } else if (word == "FOR") {
+            const auto &counter = words[++i];
+            if (!validName(counter) || variableName(counter).isEmpty()) return false;
+            blocks.append(Block::Counter);
+        } else if (word == "NEXT") {
+            if (blocks.isEmpty() || blocks.takeLast() != Block::Counter) return false;
+        } else if (word == "WHILE") {
+            blocks.append(Block::WhileTest);
+        } else if (word == "REPEAT") {
+            if (blocks.isEmpty() || blocks.last() != Block::WhileTest) return false;
+            blocks.last() = Block::WhileBody;
         } else if (word == "IF") {
             blocks.append(Block::Test);
-            if (blocks.size() > 32) return false;
         } else if (word == "THEN") {
             if (blocks.isEmpty() || blocks.last() != Block::Test) return false;
             blocks.last() = Block::TrueBranch;
@@ -92,11 +103,13 @@ bool Backend::validProgram(const QString &source) {
             if (blocks.isEmpty() || blocks.last() != Block::TrueBranch) return false;
             blocks.last() = Block::FalseBranch;
         } else if (word == "END") {
-            if (blocks.isEmpty() || blocks.last() == Block::Test || blocks.last() == Block::Local) return false;
+            if (blocks.isEmpty() || (blocks.last() != Block::TrueBranch &&
+                blocks.last() != Block::FalseBranch && blocks.last() != Block::WhileBody)) return false;
             blocks.removeLast();
         } else if (word == "<<" || word == "undo" || word == "redo" ||
             word.startsWith(':') || reports.contains(word) || word == "quit" ||
             word == "history" || word == "help" || word == "results") return false;
+        if (blocks.size() > 32) return false;
     }
     return blocks.isEmpty();
 }
@@ -109,27 +122,83 @@ QString Backend::runProgram(const QString &name, int depth, int &remaining) {
     // Each invocation owns its local scopes. Called programs get their own list.
     QList<QMap<QString, Value>> scopes;
     const auto tokens = source.mid(3, source.size() - 6).split(' ');
+    struct Counter {
+        int nameIndex;
+        Value finish;
+    };
+    QList<Counter> counters;
+    // Each active END closes an IF (-1) or jumps back to a WHILE test.
+    QList<int> branches;
+    const auto scalar = [](const Value &v) {
+        return v.real && !v.isProgram() && v.unit.isEmpty();
+    };
     int skipping = 0;
     for (int i = 0; i < tokens.size(); ++i) {
         if (--remaining < 0) return tr("Program limit exceeded");
         const auto &token = tokens[i];
         // Skip the inactive branch without evaluating its tests or binding locals.
         if (skipping) {
-            if (token == "IF") ++skipping;
-            else if (token == "END") --skipping;
+            if (token == "IF" || token == "WHILE") ++skipping;
+            else if (token == "END") {
+                if (--skipping == 0) branches.removeLast();
+            }
             else if (token == "ELSE" && skipping == 1) skipping = 0;
             continue;
         }
-        if (token == "IF" || token == "END") continue;
-        if (token == "THEN") {
+        if (token == "IF" || token == "WHILE") {
+            branches.append(token == "WHILE" ? i : -1);
+            continue;
+        }
+        if (token == "END") {
+            const int restart = branches.takeLast();
+            if (restart >= 0) i = restart - 1;
+            continue;
+        }
+        if (token == "THEN" || token == "REPEAT") {
             if (state.stack.isEmpty()) return tr("Need X value");
             const auto test = state.stack.takeLast();
-            if (!test.real || test.isProgram() || !test.unit.isEmpty()) return tr("Invalid number");
+            if (!scalar(test)) return tr("Invalid number");
             if (test.text == "0") skipping = 1;
             continue;
         }
         if (token == "ELSE") {
             skipping = 1;
+            continue;
+        }
+        if (token == "FOR") {
+            if (state.stack.size() < 2) return tr("Not enough arguments");
+            const auto finish = state.stack.takeLast();
+            const auto start = state.stack.takeLast();
+            if (!scalar(start) || !scalar(finish)) return tr("Invalid number");
+            ++i;
+            counters.append({i, finish});
+            scopes.append(QMap<QString, Value>{{tokens[i], start}});
+            continue;
+        }
+        if (token == "NEXT") {
+            const auto &loop = counters.last();
+            auto &counter = scopes.last().first();
+            if (!scalar(counter)) return tr("Invalid number");
+            // Increment privately, without consuming a stack level or changing LASTARG.
+            if (Decimal::compare("<", counter.magnitude(), loop.finish.magnitude())) {
+                Value next;
+                if (counter.exact() && !counter.fraction.contains("π")) {
+                    const auto sum = Decimal::fractionOperation("+", "1", counter.fraction);
+                    if (sum.error != Decimal::Error::None) return tr("Numeric overflow");
+                    next.text = sum.decimal;
+                    next.fraction = sum.label;
+                } else {
+                    next.text = Decimal::calculate("+", "1", counter.text, false).value;
+                }
+                if (next.text == counter.text && !next.exact()) return tr("Program limit exceeded");
+                if (Decimal::compare("<=", next.magnitude(), loop.finish.magnitude())) {
+                    counter = std::move(next);
+                    i = loop.nameIndex;
+                    continue;
+                }
+            }
+            counters.removeLast();
+            scopes.removeLast();
             continue;
         }
         if (token == "->") {

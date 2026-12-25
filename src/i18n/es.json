@@ -193,5 +193,7 @@
   "Program limit exceeded": "Se superó el límite del programa",
   "Not enough arguments": "Faltan argumentos",
   "Cannot purge a local variable": "No se puede eliminar una variable local",
-  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN retira x. Un valor distinto de cero ejecuta la primera rama y cero ejecuta la rama ELSE opcional."
+  "THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.": "THEN retira x. Un valor distinto de cero ejecuta la primera rama y cero ejecuta la rama ELSE opcional.",
+  "Run once, then increment the local counter by 1 and repeat while it is at most the finish value.": "Ejecuta una vez, incrementa el contador local en 1 y repite mientras no supere el valor final.",
+  "REPEAT removes the test value. Run the body and test again while the value is nonzero.": "REPEAT retira el valor de prueba. Ejecuta el cuerpo y vuelve a evaluar mientras el valor sea distinto de cero."
 }

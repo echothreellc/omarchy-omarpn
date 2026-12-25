@@ -28,7 +28,7 @@ if error=$("$cli" help bogus 2>&1); then exit 1; fi
 [[ $("$cli" '10 4 / lastarg -') == 6 ]]
 [[ $("$cli" help lastarg) == *'10 4 / lastarg → 2.5 10 4'* ]]
 [[ $("$cli" --json 80 25 % lastarg) == *'"rows":["80","20","80","25"]'* ]]
-for name in IF THEN ELSE END result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
+for name in FOR NEXT WHILE REPEAT IF THEN ELSE END result results stack regs status lastx lastarg pick mean var nsig clsig minsig psdev pi e tau phi euler sin history A F bad-name "'sin'" "'A'" "'vars'" "'sto'"; do
     if error=$("$cli" 5 "$name" sto 2>&1); then exit 1; fi
     [[ $error == *'Invalid variable name'* ]]
 done
@@ -42,6 +42,14 @@ done
 [[ $("$cli" '3 4 ≥') == 0 ]]
 [[ $("$cli" '4 3 <=') == 0 ]]
 [[ $("$cli" '4 4 >=') == 1 ]]
+[[ $("$cli" '<< 0 1 5 FOR i i + NEXT >> total sto total') == 15 ]]
+[[ $("$cli" '<< 5 2 FOR i i NEXT >> once sto once') == 5 ]]
+[[ $("$cli" '<< WHILE enter 0 > REPEAT 1 - END >> down sto 3 down') == 0 ]]
+[[ $("$cli" '<< WHILE 0 REPEAT 0 inv END >> skip sto 9 skip') == 9 ]]
+[[ $("$cli" help NEXT) == *'FOR'*'NEXT'* ]]
+[[ $("$cli" help REPEAT) == *'WHILE'*'REPEAT'* ]]
+if error=$("$cli" --json '<< WHILE 1 REPEAT END >> spin sto 42 spin'); then exit 1; fi
+[[ $error == *'Program limit exceeded'* && $error == *'"rows":["42"]'* ]]
 [[ $("$cli" help THEN) == *'IF'*'ELSE'* ]]
 if "$cli" '3_m 4_s <' 2>/dev/null; then exit 1; fi
 if "$cli" '#1 1 ==' 2>/dev/null; then exit 1; fi

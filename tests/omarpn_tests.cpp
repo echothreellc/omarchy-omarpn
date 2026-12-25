@@ -759,6 +759,71 @@ private slots:
         }
     }
 
+    void programLoops() {
+        Backend b;
+        b.press("paste", "99");
+        b.press("sto", "i");
+        b.press("program", "sumTo << -> n << 0 1 n FOR i i + NEXT >> >>");
+        b.press("program", "nested << 0 1 2 FOR i 1 3 FOR j i j * + NEXT NEXT >>");
+        b.press("program", "shadow << 1 2 FOR i 9 9 FOR i i NEXT i NEXT >>");
+        b.press("program", "fractions << 1/3 3 FOR i i NEXT >>");
+        b.press("program", "countdown << WHILE enter 0 > REPEAT 1 - END >>");
+        b.press("program", "mixed << 1 2 FOR i i WHILE enter REPEAT IF i 1 == THEN 1 ELSE 2 END - END NEXT >>");
+        b.press("program", "skip << IF 0 THEN WHILE 1 REPEAT END ELSE 7 END WHILE 0 REPEAT IF 1 THEN clear END END >>");
+        b.press("paste", "5");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        const auto before = restored.save();
+        restored.press("call", "sumTo");
+        QCOMPARE(restored.rows(), QStringList{"15"});
+        restored.press("undo");
+        QCOMPARE(restored.save(), before);
+        restored.press("redo");
+        QCOMPARE(restored.rows(), QStringList{"15"});
+        restored.press("call", "countdown");
+        QCOMPARE(restored.rows(), QStringList{"0"});
+        restored.press("call", "nested");
+        QCOMPARE(restored.rows().last(), QString("18"));
+        restored.press("clear");
+        restored.press("call", "shadow");
+        restored.press("rcl", "i");
+        QCOMPARE(restored.rows(), QStringList({"9", "1", "9", "2", "99"}));
+        restored.press("clear");
+        restored.press("call", "fractions");
+        QCOMPARE(restored.rows(), QStringList({"1/3", "4/3", "7/3"}));
+        restored.press("clear");
+        restored.press("call", "mixed");
+        restored.press("call", "skip");
+        QCOMPARE(restored.rows(), QStringList({"0", "0", "7"}));
+    }
+
+    void loopErrorsRollBack() {
+        Backend b;
+        b.press("paste", "42");
+        const auto initial = b.saveWithHistory();
+        for (const auto &body : {"FOR", "FOR pi NEXT", "FOR IF NEXT", "FOR i END", "NEXT",
+                                 "WHILE 1 END", "REPEAT END", "WHILE 1 REPEAT", "FOR i IF 1 THEN NEXT END",
+                                 "WHILE 1 REPEAT ELSE END", "WHILE FOR i REPEAT NEXT END"}) {
+            b.press("program", QString("bad << ") + body + " >>");
+            QCOMPARE(b.error(), QString("Invalid program"));
+            QCOMPARE(b.saveWithHistory(), initial);
+        }
+        for (const auto &body : {"FOR i NEXT", "1_m 2 FOR i NEXT", "1 2 FOR i 1_m i sto NEXT",
+                                 "WHILE 1 REPEAT 9 stoA drop rad END", "1 1000 FOR i i NEXT",
+                                 "1 5 FOR i 1 i 3 - / NEXT", "1e100 1e101 FOR i NEXT"}) {
+            b.press("program", QString("bad << ") + body + " >>");
+            QVERIFY(b.error().isEmpty());
+            const auto before = b.saveWithHistory();
+            b.press("call", "bad");
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("program", "large << " + QString(256, '9') + "/2 1e257 FOR i NEXT >>");
+        b.press("call", "large");
+        QCOMPARE(b.error(), QString("Numeric overflow"));
+        QCOMPARE(b.rows(), QStringList{"42"});
+    }
+
     void conditionalPrograms() {
         Backend b;
         b.press("program", "classify << -> n << IF n 0 < THEN -1 ELSE IF n THEN 1 ELSE 0 END END >> >>");

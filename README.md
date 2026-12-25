@@ -503,7 +503,7 @@ the input and binds the result to `area` for the inner block.
 - An inner block can see outer locals and temporarily reuse their names.
   A called program has its own scopes. Locals disappear at the closing
   `>>`, leaving any same-named global variable or program intact.
-- Up to 32 local and conditional blocks can nest per program. Missing operands or an error
+- Up to 32 blocks can nest per program, counting locals, conditionals and loops. Missing operands or an error
   inside any block roll back the entire call.
 
 #### Conditionals
@@ -543,6 +543,44 @@ The names `IF`, `THEN`, `ELSE` and `END` are reserved. Conditional blocks
 can nest inside each other and local blocks. Close each block before
 leaving the surrounding scope. The calculator rejects mismatched keywords
 when storing the definition. An error in a selected branch rolls back the call.
+
+#### Loops
+
+Use `start finish FOR name … NEXT` to count upward in a named program.
+This example sums 1 through 5:
+
+```text
+omarpn> << 0 1 5 FOR i i + NEXT >> total sto
+omarpn> total
+X 1  15
+```
+
+The first 0 is the running sum. `FOR` consumes the two bounds and binds
+the start value to a local counter. The first `i` names the counter and
+the second pushes its value for addition. `NEXT` increases the counter
+by 1 and repeats while the new value is at most the finish value.
+As on the HP 48, the body runs **at least once**, even if the start is
+greater than the finish. Bounds can be fractional, unitless real numbers.
+The counter goes out of scope when the loop ends.
+
+Use `WHILE … REPEAT … END` when the test should run before every iteration:
+
+```text
+omarpn> << WHILE enter 0 > REPEAT 1 - END >> down sto
+omarpn> 3 down
+X 1  0
+```
+
+Here `enter` duplicates x so the comparison leaves the original number
+available. `REPEAT` removes the test value. Zero skips the body and exits.
+Any other unitless real value runs the body, then `END` returns to the test.
+
+Loops can nest and use local variables and conditionals. Iterations and
+nested calls share the 10,000-instruction limit. If the limit is reached,
+a counter cannot advance at stored precision, or an operation fails,
+the calculator restores the state from before the call. Use `help FOR`
+or `help WHILE` at the prompt. The uppercase names `FOR`, `NEXT`, `WHILE`
+and `REPEAT` are reserved.
 
 ## Omarchy bar widget
 

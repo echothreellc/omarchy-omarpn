@@ -35,7 +35,7 @@ definitions. Start with stack operations and add mathematical functions later.
   - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.
 - [x] **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
 - [x] **3. [Conditionals](README.md#conditionals).** Support `IF … THEN … ELSE … END` with an optional `ELSE` branch.
-- [ ] **4. Loops.** Add `FOR … NEXT` and `WHILE … REPEAT … END` with safeguards against runaway execution.
+- [x] **4. [Loops](README.md#loops).** Add `FOR … NEXT` and `WHILE … REPEAT … END` with safeguards against runaway execution.
 - [ ] **5. Algebraic functions.** Support equation-based definitions such as `'cube(x)=x^3' DEFINE`.
 - [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
 

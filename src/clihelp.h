@@ -13,6 +13,10 @@ struct CommandHelp {
 
 inline CommandHelp commandHelp(const QString &topic) {
     static const QHash<QString, CommandHelp> topics{
+        {"FOR", {"start finish FOR i … NEXT", "<< 0 1 5 FOR i i + NEXT >> total sto total → 15",
+                 QObject::tr("Run once, then increment the local counter by 1 and repeat while it is at most the finish value.")}},
+        {"WHILE", {"WHILE … REPEAT … END", "<< WHILE enter 0 > REPEAT 1 - END >> down sto 3 down → 0",
+                   QObject::tr("REPEAT removes the test value. Run the body and test again while the value is nonzero.")}},
         {"IF", {"IF … THEN … [ELSE …] END", "<< IF 1 THEN 7 ELSE 9 END >> choose sto choose → 7",
                 QObject::tr("THEN removes x. A nonzero value runs the first branch, zero runs the optional ELSE branch.")}},
         {"==", {"y x == → 0 | 1", "1/2 0.5 == → 1"}},
@@ -128,6 +132,8 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
         {"quit", {"quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
+    if (topic == "NEXT") return topics.value("FOR");
+    if (topic == "REPEAT") return topics.value("WHILE");
     if (topic == "THEN" || topic == "ELSE" || topic == "END") return topics.value("IF");
     if (topic == "!=") return topics.value("≠");
     if (topic == "<=") return topics.value("≤");

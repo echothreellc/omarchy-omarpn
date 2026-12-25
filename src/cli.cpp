@@ -197,7 +197,7 @@ char **complete(const char *text, int start, int) {
     } else if (prefix.startsWith("'")) {
         for (const auto &name : variableNames) offer("'" + name + "'");
     } else {
-        static const QStringList commands = Backend::operations + Backend::statisticsKeys + Backend::variableActions + Backend::reports + Backend::conditionals;
+        static const QStringList commands = Backend::operations + Backend::statisticsKeys + Backend::variableActions + Backend::reports + Backend::controlWords;
         for (const auto &command : commands) offer(command);
         const bool topic = QString::fromUtf8(rl_line_buffer, start).trimmed() == "help";
         for (const auto &name : topic ? programNames : variableNames) offer(name);
@@ -279,7 +279,7 @@ static bool help(QTextStream &out, QTextStream &errors, const QString &topic) {
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n<< -> a b << a b - >> >> 'diff' sto   10 4 diff\n<< IF enter 0 < THEN sign END >> 'positive' sto\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
+    out << "\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n<< -> a b << a b - >> >> 'diff' sto   10 4 diff\n<< IF enter 0 < THEN sign END >> 'positive' sto\nFOR name … NEXT   WHILE … REPEAT … END\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\nresults [N | text]   N result\nhistory [N] !! !42 !-3 !sin !?sqrt? quit\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
