@@ -119,7 +119,7 @@
   "Enter an exponent. Use ± to change its sign.": "Indtast en eksponent. Skift fortegn med ±.",
   "Calculate x percent of y and keep y.": "Beregn x procent af y og behold y.",
   "Scientific functions": "Videnskabelige funktioner",
-  "Switch between degrees and radians.": "Skift mellem grader og radianer.",
+  "Choose degrees, radians or gradians.": "Vælg grader, radianer eller nygrader.",
   "Left shift selects the inverse function.": "Venstre skift vælger den inverse funktion.",
   "Use hyperbolic functions. Add left shift for their inverses.": "Brug hyperbolske funktioner. Tilføj venstre skift for de inverse.",
   "Left squares x. Right takes the xth root of y.": "Venstre kvadrerer x. Højre tager den x-te rod af y.",

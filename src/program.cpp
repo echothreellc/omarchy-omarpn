@@ -7,7 +7,7 @@ const QStringList Backend::controlWords{"IF", "THEN", "ELSE", "END", "FOR", "NEX
 const QStringList Backend::comparisons{"==", "≠", "≤", "≥", "<", ">", "!=", "<=", ">="};
 const QStringList Backend::operations = QString(
     "+ - * / ^ % mod root sqrt square inv sign fact convert ubase toq toqpi eval pi euler tau phi random "
-    "ln log logx exp ten deg rad sin cos tan asin acos atan "
+    "ln log logx exp ten deg rad grad sin cos tan asin acos atan "
     "sinh cosh tanh asinh acosh atanh "
     "enter swap over drop pick roll lastx lastarg result clear undo redo "
     "stoA stoB stoC stoD stoE stoF A B C D E F "
@@ -186,7 +186,7 @@ QString Backend::runProgram(const QString &source, int depth, int &remaining) {
                     next.text = sum.decimal;
                     next.fraction = sum.label;
                 } else {
-                    next.text = Decimal::calculate("+", "1", counter.text, false).value;
+                    next.text = Decimal::calculate("+", "1", counter.text, 0).value;
                 }
                 if (next.text == counter.text && !next.exact()) return tr("Program limit exceeded");
                 if (Decimal::compare("<=", next.magnitude(), loop.finish.magnitude())) {

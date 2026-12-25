@@ -53,12 +53,12 @@ Read `display()` initially and after each `changed()` signal. The returned map i
 | `wordEntry` | True when the current token starts with `#`. |
 | `hexLegends` | Permanent hexadecimal legends indexed by digit key, active when `hexEntry` is true. |
 | `commands`, `left`, `right` | Current actions and alternate legends indexed by key ID. An absent command uses the key ID itself. |
-| `shift`, `second`, `hyperbolic`, `degrees` | Active modes. Shift is empty, `left`, or `right`. |
+| `shift`, `second`, `hyperbolic`, `degrees`, `angleUnit` | Active modes. `angleUnit` gives DEG, RAD or GRAD. Shift is empty, `left`, or `right`. |
 | `base`, `wordSize`, `baseMenu`, `angleMenu`, `disabled` | Active base, unsigned word width in bits, which selector is open, and unavailable physical keys. |
 | `options`, `decimalComma` | Display settings and the effective decimal separator flag. |
 | `error`, `canUndo`, `canRedo` | Status message and history availability. |
 
-Send `angles` to toggle the angle selector and `deg` or `rad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli --keys hex '#' hexF hexF dec` returns `#255d`.
+Send `angles` to toggle the angle selector and `deg`, `rad` or `grad` to set the unit. Send `base` to toggle the selector and `bin`, `oct`, `dec`, or `hex` to select a base. Use `stws` to consume X and set the width (1–64 bits) and `rcws` to push the current width. Ordinary input is decimal. Send `#` to begin a word. During HEX word entry, `hexA` through `hexF` enter digits directly. For example, `./build/omarpn-cli --keys hex '#' hexF hexF dec` returns `#255d`.
 
 To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli --keys bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
 

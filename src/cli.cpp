@@ -53,7 +53,9 @@ struct Config {
         else if (key == "undo_size" && within(255)) defaults.undoLimit = n;
         else if (key == "results_size" && within(255)) defaults.resultLimit = n;
         else if (key == "word_size" && within(64)) defaults.wordSize = n;
-        else if (key == "angle" && (value == "deg" || value == "rad")) defaults.degrees = value == "deg";
+        else if (key == "angle" && (value == "deg" || value == "rad" || value == "grad"))
+            defaults.angle = value == "deg" ? Backend::Angle::Degrees
+                           : value == "rad" ? Backend::Angle::Radians : Backend::Angle::Grads;
         else if (key == "base") {
             static const QMap<QString, int> bases{{"bin", 2}, {"oct", 8}, {"dec", 10}, {"hex", 16}};
             if (!bases.contains(value)) return false;
@@ -393,7 +395,7 @@ int main(int argc, char **argv) {
             const auto expression = tokens.mid(0, tokens.size() - !report.isEmpty());
             static const QStringList controls = QString(
                 "undo redo clear drop enter swap over pick roll result lastx lastarg sto purg "
-                "stoA stoB stoC stoD stoE stoF deg rad bin oct dec hex stws sig+ clsig"
+                "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig"
             ).split(' ');
             if (!expression.isEmpty() && !controls.contains(expression.last()))
                 engine.recordResult(expression.join(' '));
@@ -428,7 +430,7 @@ int main(int argc, char **argv) {
     auto print = [&](const QString &target, bool stored, int selected = 0) {
         if (target == "status") {
             const auto display = engine.display();
-            output << colors.label(QObject::tr("Angle")) << " = " << (engine.degrees() ? "DEG" : "RAD") << '\n'
+            output << colors.label(QObject::tr("Angle")) << " = " << engine.angleUnit() << '\n'
                    << colors.label(QObject::tr("Base")) << " = " << display.value("base").toString() << '\n'
                    << colors.label(QObject::tr("Word size (bits)")) << " = " << display.value("wordSize").toInt() << '\n'
                    << colors.label(QObject::tr("Significant digits")) << " = "

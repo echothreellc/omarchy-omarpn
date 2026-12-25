@@ -36,12 +36,17 @@ public:
     QList<ResultRow> results(bool full = false) const;
     QString error() const { return message; }
     bool decimalComma() const;
-    bool degrees() const { return state.degrees; }
+    // Radians and degrees retain the original serialized boolean values.
+    enum class Angle : quint8 { Radians, Degrees, Grads };
+    bool degrees() const { return state.angle == Angle::Degrees; }
+    QString angleUnit() const {
+        return degrees() ? "DEG" : state.angle == Angle::Radians ? "RAD" : "GRAD";
+    }
     bool canUndo() const { return !undo.isEmpty(); }
     bool canRedo() const { return !redo.isEmpty(); }
     bool editing() const { return !state.input.isEmpty(); }
     struct SessionDefaults {
-        bool degrees = true;
+        Angle angle = Angle::Degrees;
         int base = 10;
         int wordSize = 64;
         quint8 undoLimit = 100;
@@ -100,7 +105,7 @@ private:
         QMap<QString, Value> variables;
         QList<Value> observations;
         int wordSize = 64;
-        bool degrees = true;
+        Angle angle = Angle::Degrees;
         int base = 10;
     } state;
     struct SavedResult {

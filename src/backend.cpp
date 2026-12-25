@@ -48,6 +48,9 @@ int Backend::entryBase() const {
 static QString canonicalUnit(const QString &symbol) {
     if (symbol == "°F") return "degF";
     if (symbol == "°C") return "degC";
+    if (symbol == "°") return "deg";
+    if (symbol == "′") return "arcmin";
+    if (symbol == "″") return "arcsec";
     return symbol;
 }
 
@@ -96,7 +99,7 @@ bool Backend::validName(const QString &name) {
 
 void Backend::startSession(const SessionDefaults &defaults) {
     State initial;
-    initial.degrees = defaults.degrees;
+    initial.angle = defaults.angle;
     initial.base = defaults.base;
     initial.wordSize = defaults.wordSize;
     undoLimit = defaults.undoLimit;
@@ -119,7 +122,7 @@ QByteArray Backend::encodeState(const State &state) {
         : !state.lastX.text.isEmpty() ? 0x52504e37
         : !state.observations.isEmpty() ? 0x52504e36
         : !state.variables.isEmpty() ? 0x52504e35 : 0x52504e34;
-    out << header << state.stack << state.input << state.registers << state.degrees
+    out << header << state.stack << state.input << state.registers << state.angle
         << quint8(state.wordSize) << quint8(state.base);
     if (header >= 0x52504e35) out << state.variables;
     if (header >= 0x52504e36) out << state.observations;
@@ -167,12 +170,12 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     if ((header >= 0x52504e31 && header <= 0x52504e37) || header == argumentsHeader) {
         if (header >= 0x52504e33) {
             quint8 bits = 0;
-            in >> s.stack >> s.input >> s.registers >> s.degrees >> bits;
+            in >> s.stack >> s.input >> s.registers >> s.angle >> bits;
             if (bits < 1 || bits > 64) return false;
             s.wordSize = bits;
         } else {
             QStringList stack, registers;
-            in >> stack >> s.input >> registers >> s.degrees;
+            in >> stack >> s.input >> registers >> s.angle;
             s.registers.clear();
             for (const auto &v : stack) s.stack << v;
             for (const auto &v : registers) s.registers << v;
@@ -191,7 +194,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
         // The first release stored QList<double> and no format marker.
         in.device()->seek(0);
         QList<double> stack, registers;
-        in >> stack >> s.input >> registers >> s.degrees;
+        in >> stack >> s.input >> registers >> s.angle;
         s.registers.clear();
         for (double v : stack) s.stack << QString::number(v, 'g', QLocale::FloatingPointShortest);
         for (double v : registers) s.registers << QString::number(v, 'g', QLocale::FloatingPointShortest);
@@ -201,6 +204,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
         s.input.replace(QRegularExpression("(^| )(?=[^ ])"), "\\1#");
     const auto parts = s.input.split(' ', Qt::SkipEmptyParts);
     if (in.status() != QDataStream::Ok || !in.atEnd() || s.registers.size() != 6 ||
+        s.angle > Angle::Grads ||
         s.stack.size() + parts.size() > 100 || s.input.startsWith(' ') || s.input.contains("  ")) return false;
     for (const auto &part : parts) {
         if (part.startsWith('#')) {
@@ -333,7 +337,7 @@ QString Backend::execute(const QString &key, const QString &payload) {
         } else if (state.input != before.input || state.stack != before.stack ||
                    !(state.lastX == before.lastX) || !(state.lastY == before.lastY) ||
                    state.variables != before.variables || state.registers != before.registers ||
-                   state.observations != before.observations || state.degrees != before.degrees ||
+                   state.observations != before.observations || state.angle != before.angle ||
                    state.base != before.base || state.wordSize != before.wordSize) {
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";
@@ -418,8 +422,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.clear();
         return {};
     }
-    if (key == "angle" || key == "deg" || key == "rad") {
-        state.degrees = key == "angle" ? !degrees() : key == "deg";
+    if (key == "angle" || key == "deg" || key == "rad" || key == "grad") {
+        if (key == "grad") state.angle = Angle::Grads;
+        else if (key == "rad" || (key == "angle" && degrees())) state.angle = Angle::Radians;
+        else state.angle = Angle::Degrees;
         return {};
     }
     if (key == "back" || key == "drop") {
@@ -478,7 +484,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             if (word == "«") word = "<<";
             else if (word == "»") word = ">>";
             else if (word == "→") word = "->";
-            else if (word.contains("_°")) {
+            else if (word.contains('_')) {
                 const auto start = word.indexOf('_') + 1;
                 word = word.left(start) + canonicalUnit(word.mid(start));
             }
@@ -604,7 +610,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         } else if (key == "pi") s.append(Decimal::pi());
         else if (key == "tau") s.append(Decimal::tau());
         else if (key == "phi") s.append(Decimal::phi());
-        else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", false).value);
+        else if (key == "euler") s.append(Decimal::calculate("exp", "1", "0", 0).value);
         else if (key == "random") {
             const int n = QRandomGenerator::global()->bounded(1000000000);
             s.append(Decimal::parse(QString::number(n) + "e-9").value);
@@ -689,6 +695,16 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         s.append(Value(Decimal::compare(key, y.magnitude(), x.magnitude()) ? "1" : "0"));
         return {};
     }
+    unsigned long turn = degrees() ? 360 : state.angle == Angle::Grads ? 400 : 0;
+    if (!x.unit.isEmpty() && (key == "sin" || key == "cos" || key == "tan")) {
+        if (x.unit == "rad") turn = 0;
+        else if (x.unit == "deg") turn = 360;
+        else if (x.unit == "grad") turn = 400;
+        else if (x.unit == "arcmin") turn = 21600;
+        else if (x.unit == "arcsec") turn = 1296000;
+        else return tr("Incompatible units");
+        x.unit.clear();
+    }
     if (key == "convert" || key == "ubase" || !x.unit.isEmpty() || !y.unit.isEmpty()) {
         if (!x.real || !y.real) return tr("Incompatible units");
         const auto result = Decimal::quantity(key, x.magnitude(), x.unit, y.magnitude(), y.unit);
@@ -723,8 +739,8 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return v.real ? v.text : Decimal::integerText(v.text, 10, state.wordSize);
     };
     const auto result = bitArity ? Decimal::calculateBits(key, x.text, y.text, state.wordSize)
-        : word ? Decimal::calculateWord(key, x.text, y.text, state.wordSize, degrees())
-               : Decimal::calculate(key, visible(x), visible(y), degrees());
+        : word ? Decimal::calculateWord(key, x.text, y.text, state.wordSize, turn)
+               : Decimal::calculate(key, visible(x), visible(y), turn);
     if (result.error == Decimal::Error::None) {
         const bool real = (!bitArity && !word) || Decimal::integerText(result.value, 10, 64).isEmpty();
         s.append(Value(result.value, real));

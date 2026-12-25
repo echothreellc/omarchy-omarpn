@@ -47,7 +47,7 @@ ApplicationWindow {
     readonly property bool baseMenu: screenData.baseMenu
     readonly property bool angleMenu: screenData.angleMenu
     readonly property bool choosingMode: baseMenu || angleMenu
-    readonly property string angleUnit: screenData.degrees ? "DEG" : "RAD"
+    readonly property string angleUnit: screenData.angleUnit
     readonly property bool second: screenData.second
     readonly property bool hyperbolic: screenData.hyperbolic
     readonly property var prefs: screenData.options
@@ -110,6 +110,7 @@ ApplicationWindow {
     Shortcut { sequence: "B"; enabled: win.baseMenu; onActivated: win.run("bin") }
     Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
     Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
+    Shortcut { sequence: "G"; enabled: win.angleMenu; onActivated: win.run("grad") }
     Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
     readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
                                        && !settings.visible && !help.visible
@@ -372,6 +373,8 @@ ApplicationWindow {
         Layout.preferredHeight: win.scaled(17)
         contentItem: Label {
             text: modeButton.text + (modeButton.expanded ? " ▴" : " ▾")
+            fontSizeMode: Text.Fit
+            minimumPixelSize: win.scaled(9)
             color: win.accent
             font.bold: true
             font.pixelSize: win.scaled(11)
@@ -714,7 +717,7 @@ ApplicationWindow {
                     [qsTr("Time"), "ns us ms s min hr d wk"],
                     [qsTr("Speed"), "m/s km/hr ft/s mph knot"],
                     [qsTr("Temperature"), "degC degF K degR"],
-                    [qsTr("Angle"), "deg rad grad"],
+                    [qsTr("Angle"), "deg rad grad arcmin arcsec"],
                     [qsTr("Force and pressure"), "N kN lbf Pa kPa MPa bar atm psi torr"],
                     [qsTr("Energy and power"), "J kJ cal kcal Wh kWh W kW MW hp"],
                     [qsTr("Frequency"), "Hz kHz MHz GHz"],

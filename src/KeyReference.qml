@@ -33,7 +33,7 @@ Popup {
             ["% · ← 9", qsTr("Calculate x percent of y and keep y."), "80 ENTER 15 ← 9 +  ⇒  92"]
         ]],
         [qsTr("Scientific functions"), [
-            ["DEG / RAD · ← ENTER", qsTr("Switch between degrees and radians."), "DEG  ⇒  RAD"],
+            ["DEG / RAD / GRAD · F4", qsTr("Choose degrees, radians or gradians."), "DEG  ⇒  RAD"],
             ["SIN · COS · TAN", qsTr("Left shift selects the inverse function."), "DEG   1 ← SIN  ⇒  90"],
             ["HYP · → ENTER", qsTr("Use hyperbolic functions. Add left shift for their inverses."), "0 → ENTER COS  ⇒  1"],
             ["√x · x² · ˣ√y", qsTr("Left squares x. Right takes the xth root of y."), "8 ENTER 3 → √x  ⇒  2"],
@@ -81,7 +81,7 @@ Popup {
             ["Space", "SPC"],
             ["F1", qsTr("Settings")],
             ["F3  B O D H", "BIN / OCT / DEC / HEX"],
-            ["F4  D / R", "DEG / RAD"],
+            ["F4  D / R / G", "DEG / RAD / GRAD"],
             ["← .", "EEX"],
             ["HEX  #  ← 1–6", "A–F"],
             ["← / → / F2", "←   /   →   /   2nd"],

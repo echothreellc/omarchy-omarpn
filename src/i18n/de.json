@@ -119,7 +119,7 @@
   "Enter an exponent. Use ± to change its sign.": "Exponenten eingeben. ± ändert sein Vorzeichen.",
   "Calculate x percent of y and keep y.": "x Prozent von y berechnen und y behalten.",
   "Scientific functions": "Wissenschaftliche Funktionen",
-  "Switch between degrees and radians.": "Zwischen Grad und Bogenmaß wechseln.",
+  "Choose degrees, radians or gradians.": "Grad, Bogenmaß oder Gon wählen.",
   "Left shift selects the inverse function.": "Linke Umschalttaste wählt die Umkehrfunktion.",
   "Use hyperbolic functions. Add left shift for their inverses.": "Hyperbelfunktionen verwenden. Links umschalten für die Umkehrfunktionen.",
   "Left squares x. Right takes the xth root of y.": "Links quadriert x. Rechts zieht die x-te Wurzel aus y.",

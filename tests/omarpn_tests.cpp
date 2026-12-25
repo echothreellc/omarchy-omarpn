@@ -406,6 +406,27 @@ private slots:
             }
             QCOMPARE(b.press("copy").copyText, expected);
         };
+        check("1_° 0_arcmin convert", "60_arcmin");
+        check("1_′ 0_arcsec convert", "60_arcsec");
+        check("rad 90_° sin", "1");
+        check("180_° cos", "-1");
+        check("162000_″ tan", "1");
+        check("0_rad cos", "1");
+        check("100_grad sin", "1");
+        check("grad 100 sin", "1");
+        check("1 asin", "100");
+        check("0 acos", "100");
+        check("1 atan", "50");
+        Backend restored;
+        restored.restore(b.save());
+        QCOMPARE(restored.angleUnit(), "GRAD");
+        restored.press("paste", "5400_arcmin");
+        const auto before = restored.save();
+        restored.press("tan");
+        QVERIFY(!restored.error().isEmpty());
+        QCOMPARE(restored.save(), before);
+        restored.press("sin");
+        QCOMPARE(restored.rows().last(), "1");
         check("2_ft 3_in +", "27_in");
         check("1_m 25_cm -", "75_cm");
         check("1/2_ft 0_in convert", "6_in");
@@ -471,7 +492,7 @@ private slots:
             QCOMPARE(b.save(), saved);
         };
         for (auto text : {"1_", "1_unknown", "1_m+", "1_m/", "1_m^0", "1_m^13",
-                          "1_m//s", "1_degC/s", "1_°C/s", "1_°f", "1_°", "#1d_m", "1_m_s"}) fails("paste", text);
+                          "1_m//s", "1_degC/s", "1_°C/s", "1_°f", "1_°x", "#1d_m", "1_m_s"}) fails("paste", text);
         fails("paste", "1_" + QString(129, 'm'));
         fails("unit:s");
         fails("unit:bad");
@@ -1662,7 +1683,7 @@ private slots:
         b.press("angles");
         QVERIFY(!b.display()["baseMenu"].toBool());
         QVERIFY(b.display()["angleMenu"].toBool());
-        for (const auto *key : {"C", "D", "E", "F"}) {
+        for (const auto *key : {"D", "E", "F"}) {
             QVERIFY(!b.press(key).stackAction);
             QCOMPARE(b.save(), before);
         }
@@ -2936,16 +2957,19 @@ private slots:
         QVERIFY(unit);
         clickKey("angleIndicator");
         int angleSlot = 0;
-        for (auto name : {"deg", "rad", "C", "D", "E", "F"}) {
+        for (auto name : {"deg", "rad", "grad", "D", "E", "F"}) {
             auto *key = item(window->contentItem(), name);
             QVERIFY(key);
             key->parentItem()->ensurePolished();
             QCOMPARE(key->mapRectToScene(key->boundingRect()), slotsBefore.at(angleSlot));
-            QCOMPARE(key->isEnabled(), angleSlot < 2);
-            QCOMPARE(key->property("text").toString(), angleSlot < 2 ? QString(name).toUpper() : QString());
+            QCOMPARE(key->isEnabled(), angleSlot < 3);
+            QCOMPARE(key->property("text").toString(), angleSlot < 3 ? QString(name).toUpper() : QString());
             QCOMPARE(key->property("primary").toBool(), angleSlot == 0);
             ++angleSlot;
         }
+        clickKey("grad");
+        QCOMPARE(unit->property("text").toString(), "GRAD");
+        clickKey("angleIndicator");
         clickKey("rad");
         QCOMPARE(unit->property("text").toString(), "RAD");
         QVERIFY(item(window->contentItem(), "A"));
@@ -2958,6 +2982,9 @@ private slots:
         QTest::keyClick(window, Qt::Key_F4);
         QTest::keyClick(window, Qt::Key_R);
         QCOMPARE(unit->property("text").toString(), "RAD");
+        clickKey("angleIndicator");
+        QTest::keyClick(window, Qt::Key_G);
+        QCOMPARE(unit->property("text").toString(), "GRAD");
         clickKey("angleIndicator");
         clickKey("deg");
         QCOMPARE(backend.rows(), QStringList{"7"});

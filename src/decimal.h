@@ -42,10 +42,11 @@ QString toWord(const QString &value, int bits);
 int wordSize(const QString &value);
 int bitArity(const QString &key);
 Result calculateBits(const QString &key, const QString &x, const QString &y, int bits);
-Result calculateWord(const QString &key, const QString &x, const QString &y, int bits, bool degrees);
+// For both calculation paths, turn is units per revolution or zero for radians.
+Result calculateWord(const QString &key, const QString &x, const QString &y, int bits, unsigned long turn);
 QString display(const QString &value, int mode, int precision, bool group, bool swap);
 QString pi();
 QString tau();
 QString phi();
-Result calculate(const QString &key, const QString &x, const QString &y, bool degrees);
+Result calculate(const QString &key, const QString &x, const QString &y, unsigned long turn);
 }

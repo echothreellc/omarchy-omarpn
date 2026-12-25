@@ -124,6 +124,10 @@ if error=$("$cli" --json 5 '!'); then exit 1; fi
 if "$cli" e >/dev/null 2>&1; then exit 1; fi
 [[ $("$cli" --keys 1 e 3 enter) == *'"rows":["1000"]'* ]]
 [[ $("$cli" 42 stoE drop E) == 42 ]]
+[[ $("$cli" grad 100 sin) == 1 ]]
+[[ $("$cli" grad 99.999999999999 tan) == 6.366197724e13 ]]
+[[ $("$cli" rad 90_° sin) == 1 ]]
+[[ $("$cli" grad status) == 'Angle = GRAD'* ]]
 [[ $("$cli" rad tau sin) == 0 ]]
 [[ $("$cli" phi) == 1.618033989 ]]
 [[ $("$cli" 0 fact) == 1 ]]

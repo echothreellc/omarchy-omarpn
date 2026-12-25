@@ -170,10 +170,10 @@ Decimal::Result Decimal::calculateBits(const QString &key, const QString &x, con
 }
 
 Decimal::Result Decimal::calculateWord(const QString &key, const QString &x, const QString &y,
-                                       int bits, bool degrees) {
+                                       int bits, unsigned long turn) {
     const auto a = isInteger(x) ? QString::number(word(x, bits)) : x;
     const auto b = isInteger(y) ? QString::number(word(y, bits)) : y;
-    if (!isInteger(x) || !isInteger(y)) return calculate(key, a, b, degrees);
+    if (!isInteger(x) || !isInteger(y)) return calculate(key, a, b, turn);
     const quint64 operand = a.toULongLong();
     if (key == "/") {
         if (!operand) return {{}, Error::DivisionByZero};
@@ -187,7 +187,7 @@ Decimal::Result Decimal::calculateWord(const QString &key, const QString &x, con
         }
         return {QString::number(power & wordMask(bits))};
     }
-    auto result = calculate(key, a, b, degrees);
+    auto result = calculate(key, a, b, turn);
     if (result.error == Error::None && isInteger(result.value))
         result.value = QString::number(word(result.value, bits));
     return result;
@@ -284,7 +284,7 @@ QString Decimal::phi() {
     return p.format().value;
 }
 
-Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, bool degrees) {
+Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, unsigned long turn) {
     Number x(value), result;
     auto r = result.v;
     mpfr_clear_flags();
@@ -317,7 +317,7 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
     } else if (key == "sin" || key == "cos" || key == "tan") {
         // Only snap exact decimal matches to a quarter turn. A tolerance
         // would make valid tangents near the poles indistinguishable from errors.
-        if (!degrees && mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
+        if (!turn && mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
             Number quarter, turns, candidate;
             mpfr_const_pi(quarter.v, nearest);
             mpfr_div_ui(quarter.v, quarter.v, 2, nearest);
@@ -332,26 +332,26 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
             if (matches(quarter, 1) || matches(Number(quarter.format().value), 1)
                 || matches(Number(pi()), 2)) {
                 mpfr_set_si(x.v, (n % 4) * 90, nearest);
-                degrees = true;
+                turn = 360;
             }
         }
-        if (degrees) {
-            if (key == "sin") mpfr_sinu(r, x.v, 360, nearest);
-            else if (key == "cos") mpfr_cosu(r, x.v, 360, nearest);
-            else mpfr_tanu(r, x.v, 360, nearest);
+        if (turn) {
+            if (key == "sin") mpfr_sinu(r, x.v, turn, nearest);
+            else if (key == "cos") mpfr_cosu(r, x.v, turn, nearest);
+            else mpfr_tanu(r, x.v, turn, nearest);
         } else {
             if (key == "sin") mpfr_sin(r, x.v, nearest);
             else if (key == "cos") mpfr_cos(r, x.v, nearest);
             else mpfr_tan(r, x.v, nearest);
         }
     } else if (key == "asin") {
-        if (degrees) mpfr_asinu(r, x.v, 360, nearest);
+        if (turn) mpfr_asinu(r, x.v, turn, nearest);
         else mpfr_asin(r, x.v, nearest);
     } else if (key == "acos") {
-        if (degrees) mpfr_acosu(r, x.v, 360, nearest);
+        if (turn) mpfr_acosu(r, x.v, turn, nearest);
         else mpfr_acos(r, x.v, nearest);
     } else if (key == "atan") {
-        if (degrees) mpfr_atanu(r, x.v, 360, nearest);
+        if (turn) mpfr_atanu(r, x.v, turn, nearest);
         else mpfr_atan(r, x.v, nearest);
     } else {
         Number y(base);
@@ -610,6 +610,8 @@ const QMap<QString, Unit> &unitTable() {
         units.insert("rad", {angle});
         units.insert("deg", {angle,pi/180});
         units.insert("grad", {angle,pi/200});
+        units.insert("arcmin", {angle,pi/10800});
+        units.insert("arcsec", {angle,pi/648000});
         units.insert("N", {force});
         units.insert("kN", {force,1000});
         units.insert("lbf", {force,lbf});

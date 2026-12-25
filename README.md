@@ -307,7 +307,7 @@ warning with the file and line number. Other settings still apply.
 - `stack_depth` (1–100) limits the automatic display to the top levels.
   Type `stack` to see every level. `precision` (1–20) controls displayed
   significant digits. `--full` shows stored precision.
-- `angle` (`deg` or `rad`), `base` (`bin`, `oct`, `dec` or `hex`) and
+- `angle` (`deg`, `rad` or `grad`), `base` (`bin`, `oct`, `dec` or `hex`) and
   `word_size` (1–64 bits) apply to new sessions. Restored sessions keep
   their saved modes.
 - `default_session` selects a [named session](#named-sessions). An explicit
@@ -655,12 +655,23 @@ listed symbols. Use one of these symbols or combine them into a compound unit.
 | Time | `ns` `us` `ms` `s` `min` `hr` `d` `wk` |
 | Speed | `m/s` `km/hr` `ft/s` `mph` `knot` |
 | Temperature | `degC` `degF` `K` `degR` |
-| Angle | `deg` `rad` `grad` |
+| Angle | `deg` `rad` `grad` `arcmin` `arcsec` |
 | Force and pressure | `N` `kN` `lbf` `Pa` `kPa` `MPa` `bar` `atm` `psi` `torr` |
 | Energy and power | `J` `kJ` `cal` `kcal` `Wh` `kWh` `W` `kW` `MW` `hp` |
 | Frequency | `Hz` `kHz` `MHz` `GHz` |
 | Electrical units | `A` `mA` `V` `mV` `kV` `ohm` `kohm` `F` `uF` `C` `H` |
 | Other SI base units | `mol` `cd` |
+
+### Angles
+
+Use `deg`, `rad` or `grad` to set the mode for plain numbers and inverse trig results.
+A right angle is 90 degrees, π/2 radians or 100 gradians.
+An explicit angle overrides the mode for one `sin`, `cos` or `tan` operation.
+For example, `rad 90_deg sin` returns `1` and leaves the calculator in RAD mode.
+
+You can enter `_°`, `_′` and `_″` for `_deg`, `_arcmin` and `_arcsec`.
+For example, `1_° 0_arcmin convert` returns `60_arcmin`, and
+`1_′ 0_arcsec convert` returns `60_arcsec`.
 
 ## Statistics
 
@@ -750,7 +761,7 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 
 Both timestamps count from midnight UTC on January 1, 1970. Redo restores the original timestamp. Copy preserves the full integer even when the display rounds it.
 
-Tap the **DEG** or **RAD** indicator to choose degrees or radians in the first two memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** still switches units directly.
+Tap the **DEG**, **RAD** or **GRAD** indicator to choose an angle mode in the first three memory slots. Tap the indicator again or press Escape to cancel. **← ENTER** toggles DEG and RAD. From GRAD it selects DEG.
 
 For sinh, press **→ ENTER SIN**. For inverse sinh, press **→ ENTER ← SIN**. Hyperbolic functions ignore angle units.
 
@@ -845,7 +856,7 @@ History holds up to 100 changes and resets when you reopen the app. The stack, u
 | Left, Right, F2 | Lavender shift, cyan shift, 2nd |
 | F3 then B, O, D, H | Select BIN, OCT, DEC, HEX |
 | F3 then S or R | Store or recall the word size |
-| F4 then D or R | Select degrees or radians |
+| F4 then D, R or G | Select degrees, radians or gradians |
 | F5 | Open statistics |
 | F6 | Open units |
 | # | Start a word in the selected base |

@@ -12,7 +12,7 @@ const QVariantMap rightKeys{{"swap","roll"}, {"#","b2r"}, {"base","maskr"}, {"an
                             {"sign","euler"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
                           {"4","hexD"}, {"5","hexE"}, {"6","hexF"}};
-const QVariantMap angleKeys{{"A","deg"}, {"B","rad"}, {"C",""}, {"D",""}, {"E",""}, {"F",""}};
+const QVariantMap angleKeys{{"A","deg"}, {"B","rad"}, {"C","grad"}, {"D",""}, {"E",""}, {"F",""}};
 const QVariantMap baseKeys{{"A","bin"}, {"B","oct"}, {"C","dec"}, {"D","hex"}, {"E","stws"}, {"F","rcws"}};
 const QVariantMap secondKeys{{"A","copy"}, {"B","paste"}, {"C","mod"},
                              {"D","fact"}, {"E","logx"}, {"F","random"}};
@@ -71,6 +71,7 @@ QVariantMap Backend::display() const {
     snapshot.insert("editing", editing());
     snapshot.insert("error", message);
     snapshot.insert("degrees", degrees());
+    snapshot.insert("angleUnit", angleUnit());
     snapshot.insert("decimalComma", decimalComma());
     snapshot.insert("canUndo", canUndo());
     snapshot.insert("canRedo", canRedo());
