@@ -586,19 +586,16 @@ QString valueType(const QVariantMap &fields, const View &view) {
     return QObject::tr("Value");
 }
 
-// The header and row labels stay fixed while the viewport follows the active cell.
-static void arrayPanel(const QVariantMap &array, const View &view, Inspector &cursor, int top, int bottom) {
-    const int rows = array.value("rows").toInt(), columns = array.value("columns").toInt();
-    const auto data = array.value("cells").toList();
+// Both the inspector and the editor keep the active cell visible under fixed headers.
+static void drawGrid(const QStringList &values, int columns, Terminal::GridCursor &cursor,
+                     int top, int bottom, const QString &title) {
+    const int rows = values.size() / columns;
     const int height = bottom - top - 2;
     const int available = COLS - 9;
     QList<int> widths(columns, 5);
-    QStringList values;
-    for (int i = 0; i < data.size(); ++i) {
-        const auto text = data.at(i).toMap().value("display").toString();
-        values << text;
+    for (int i = 0; i < values.size(); ++i) {
         auto &width = widths[i % columns];
-        width = qBound(width, cells(printable(text)) + 2, qMin(24, available));
+        width = qBound(width, cells(printable(values.at(i))) + 2, qMin(24, available));
     }
     cursor.firstRow = qBound(qMax(0, cursor.row - height + 1), cursor.firstRow,
                              qMin(cursor.row, qMax(0, rows - height)));
@@ -606,7 +603,6 @@ static void arrayPanel(const QVariantMap &array, const View &view, Inspector &cu
     while (first && used + widths[first - 1] <= available) used += widths[--first];
     cursor.firstColumn = qBound(first, cursor.firstColumn, cursor.column);
     const int end = qMin(rows, cursor.firstRow + height);
-    const auto title = valueType(array, view) + " · " + (cursor.caption.isEmpty() ? QObject::tr("Level %1").arg(cursor.level) : cursor.caption);
     frame(top, 0, bottom, COLS, title);
     const int accent = A_BOLD | COLOR_PAIR(3);
     for (int r = cursor.firstRow; r < end; ++r)
@@ -626,6 +622,14 @@ static void arrayPanel(const QVariantMap &array, const View &view, Inspector &cu
     if (end < rows || c < columns || cursor.firstRow || cursor.firstColumn)
         right(bottom, 2, COLS - 4, QString(" %1–%2/%3 × %4–%5/%6 ").arg(cursor.firstRow + 1)
               .arg(end).arg(rows).arg(cursor.firstColumn + 1).arg(c).arg(columns), accent);
+}
+
+static void arrayPanel(const QVariantMap &array, const View &view, Inspector &cursor, int top, int bottom) {
+    QStringList values;
+    const auto data = array.value("cells").toList();
+    for (const auto &cell : data) values << cell.toMap().value("display").toString();
+    const auto title = valueType(array, view) + " · " + (cursor.caption.isEmpty() ? QObject::tr("Level %1").arg(cursor.level) : cursor.caption);
+    drawGrid(values, array.value("columns").toInt(), cursor, top, bottom, title);
 }
 
 static void stackPanel(View &view, int height, const Backend &engine) {

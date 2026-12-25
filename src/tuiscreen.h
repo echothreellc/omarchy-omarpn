@@ -1,6 +1,7 @@
 #pragma once
 
 #include "backend.h"
+#include "arraygrid.h"
 #include "tuimenu.h"
 #include "tuipanel.h"
 #include "tuieditor.h"
@@ -16,7 +17,7 @@ struct Search {
     QString match;
 };
 
-struct Inspector {
+struct Inspector : Terminal::GridCursor {
     QString caption;
     QVariantMap result;
     QString expression;
@@ -26,8 +27,6 @@ struct Inspector {
     QString plain;
     bool expanded = false;
     QVariantMap array;
-    int row = 0, column = 0;
-    int firstRow = 0, firstColumn = 0;
     QVariantMap cell() const {
         return array.value("cells").toList().at(row * array.value("columns").toInt() + column).toMap();
     }

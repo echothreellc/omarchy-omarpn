@@ -1,4 +1,5 @@
 #include "terminal.h"
+#include "arraygrid.h"
 #include "terminalinput.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -17,6 +18,21 @@ int main(int argc, char **argv) try {
     CHECK(root.isValid());
     qputenv("XDG_STATE_HOME", root.path().toUtf8());
     qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
+    {
+        Terminal::ArrayGrid grid;
+        grid.values = {{"1/3", "2"}, {"3", "4"}};
+        grid.advance(-1);
+        CHECK(grid.cell() == "1/3");
+        grid.move(0, 8);
+        grid.advance(1);
+        CHECK(grid.cell() == "3" && !grid.store("1/0"));
+        CHECK(grid.cell() == "3" && grid.store("−1,25"));
+        grid.move(99, 99);
+        grid.advance(1);
+        CHECK(grid.cell() == "4" && grid.literal() == "[[1/3 2][-1.25 4]]");
+        grid.advance(-2);
+        CHECK(grid.cell() == "2");
+    }
     QString messages;
     QTextStream out(&messages);
     {
