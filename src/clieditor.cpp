@@ -1,5 +1,6 @@
 #include "clieditor.h"
 #include "backend.h"
+#include "terminalinput.h"
 #include <QRegularExpression>
 #include <histedit.h>
 #include <poll.h>
@@ -15,7 +16,7 @@ struct Editor {
     EditLine *line = el_init("omarpn-cli", stdin, stdout, stderr);
     History *history = history_init();
     const Backend *engine = nullptr;
-    CliEditor::Complete complete = nullptr;
+    bool fresh = false, continuing = false;
     QByteArray prompt;
     int columns = 0;
     QString pendingCompletion;
@@ -33,9 +34,7 @@ Editor &editor() {
 unsigned char completeWord(EditLine *el, int) {
     const auto *info = el_line(el);
     const auto left = QString::fromUtf8(info->buffer, info->cursor - info->buffer);
-    const auto start = left.lastIndexOf(' ') + 1;
-    const auto prefix = left.mid(start);
-    auto matches = editor().complete(left.left(start).simplified(), prefix);
+    const auto [start, length, matches] = Terminal::complete(*editor().engine, left, editor().continuing, editor().fresh);
     const bool repeated = editor().pendingCompletion == left;
     editor().pendingCompletion.clear();
     if (matches.isEmpty()) return CC_REFRESH_BEEP;
@@ -44,8 +43,8 @@ unsigned char completeWord(EditLine *el, int) {
         while (!match.startsWith(common)) common.chop(1);
     if (matches.size() == 1) common += ' ';
     else editor().pendingCompletion = left.left(start) + common;
-    if (common.size() > prefix.size()) {
-        el_insertstr(el, common.mid(prefix.size()).toUtf8().constData());
+    if (common.size() > length) {
+        el_insertstr(el, common.mid(length).toUtf8().constData());
         return CC_REFRESH;
     }
     if (!repeated) return CC_NORM;
@@ -54,50 +53,20 @@ unsigned char completeWord(EditLine *el, int) {
 }
 
 QByteArray paint(const QString &line) {
-    static const QStringList commands = Backend::operations + Backend::controlWords +
-        Backend::reports + Backend::variableActions + Backend::statisticsKeys +
-        QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→", "help", "history", "results", "quit",
-                    ":full", ":run", ":session", ":back", ":show", ":cancel"};
-    static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
-    auto colored = [](const QString &text, const char *style) {
-        return QByteArray("\033[") + style + "m" + text.toUtf8() + "\033[0m";
-    };
     QByteArray result;
-    // Use the same object boundaries as execution. Preserve every gap so
-    // repainting never changes the cursor position or spacing inside arrays.
-    int wordBase = 0;
-    QList<int> enclosingBases;
     qsizetype offset = 0;
-    const auto words = Backend::tokenize(line, false);
-    for (const auto &token : words) {
-        const auto start = line.indexOf(token, offset);
-        result += line.mid(offset, start - offset).toUtf8();
-        offset = start + token.size();
-        if (commands.contains(token)) {
-            // Preview base changes locally inside a program definition.
-            if (token == "<<" || token == "«") enclosingBases.append(wordBase);
-            else if ((token == ">>" || token == "»") && !enclosingBases.isEmpty())
-                wordBase = enclosingBases.takeLast();
-            else if (const int base = Backend::commandBase(token)) wordBase = base;
-            result += colored(token, "36");
-        } else if (token.startsWith('"') || token.startsWith("'")) {
-            // An unfinished quote can contain spaces and command names.
-            if (token.size() == 1 || !token.endsWith(token.front())) {
-                result += colored(line.mid(start), "33");
-                return result;
-            }
-            result += colored(token, "33");
-        } else if (token == "α" || name.match(token).hasMatch()) result += colored(token, "33");
-        else if (token.startsWith('!')) result += colored(token, "32");
-        else {
-            const bool valid = editor().engine->validLiteral(token, wordBase);
-            const auto split = token.indexOf('_');
-            if (split > 0 && !token.startsWith('[') && !token.startsWith('#') &&
-                (valid || editor().engine->validLiteral(token.left(split)))) {
-                result += colored(token.left(split), "32");
-                result += colored(token.mid(split), valid ? "35" : "31");
-            } else result += colored(token, valid ? "32" : "31");
+    for (const auto &span : Terminal::classify(*editor().engine, line)) {
+        result += line.mid(offset, span.start - offset).toUtf8();
+        switch (span.role) {
+        case Terminal::Role::Command: result += "\033[36m"; break;
+        case Terminal::Role::Name: result += "\033[33m"; break;
+        case Terminal::Role::Number: result += "\033[32m"; break;
+        case Terminal::Role::Unit: result += "\033[35m"; break;
+        case Terminal::Role::Invalid: result += "\033[31m"; break;
         }
+        result += line.mid(span.start, span.length).toUtf8();
+        result += "\033[0m";
+        offset = span.start + span.length;
     }
     result += line.mid(offset).toUtf8();
     return result;
@@ -135,10 +104,10 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
 char *prompt(EditLine *) { return editor().prompt.data(); }
 }
 
-void CliEditor::setup(const Backend &engine, Complete complete, bool highlight) {
+void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
     auto &e = editor();
     e.engine = &engine;
-    e.complete = complete;
+    e.fresh = fresh;
     el_set(e.line, EL_EDITOR, "emacs");
     el_set(e.line, EL_SIGNAL, 1);
     el_source(e.line, nullptr);
@@ -160,33 +129,6 @@ void CliEditor::resetHistory(int limit, const QList<QByteArray> &lines) {
     history(editor().history, &event, H_CLEAR);
     history(editor().history, &event, H_SETSIZE, limit);
     for (const auto &line : lines) remember(line);
-}
-
-// HP 48G/GX Pocket Guide, alpha keyboard and pp. 38–39. A plane
-// is needed for WAIT. KEY strips it to identify the physical key.
-static int keyCode(unsigned char c) {
-    if (c >= '0' && c <= '9') {
-        static constexpr int digits[]{92, 82, 83, 84, 72, 73, 74, 62, 63, 64};
-        return digits[c - '0'] * 10 + 1;
-    }
-    const bool lower = c >= 'a' && c <= 'z';
-    if (lower || (c >= 'A' && c <= 'Z')) {
-        const int i = c - (lower ? 'a' : 'A');
-        const int position = i < 24 ? (1 + i / 6) * 10 + 1 + i % 6 : 52 + i - 24;
-        return position * 10 + (lower ? 5 : 4);
-    }
-    switch (c) {
-    case '\r': case '\n': return 511;
-    case '\b': case 127: return 551;
-    case '/': return 651;
-    case '*': return 751;
-    case '-': return 851;
-    case '.': return 931;
-    case ' ': return 941;
-    case '+': return 951;
-    case 3: case 4: case 7: return -1;
-    default: return 0;
-    }
 }
 
 int CliEditor::readKey(bool blocking) {
@@ -217,7 +159,7 @@ int CliEditor::readKey(bool blocking) {
         } else if (escape && c >= 32) {
             if (!sequence && (c == '[' || c == 'O')) sequence = true;
             else if (!sequence || (c >= 64 && c <= 126)) escape = false;
-        } else code = keyCode(c);
+        } else code = Terminal::keyCode(c);
     }
     tcsetattr(STDIN_FILENO, TCSANOW, &saved);
     return code;
@@ -269,8 +211,9 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
     return submitted;
 }
 
-bool CliEditor::read(const QByteArray &prompt, QString &line) {
+bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing) {
     auto &e = editor();
+    e.continuing = continuing;
     e.pendingCompletion.clear();
     e.prompt = prompt;
     auto visible = QString::fromUtf8(prompt).remove(QRegularExpression("\001[^\001]*\001")).toStdWString();

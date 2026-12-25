@@ -7,7 +7,8 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up
 
-Start [phase 1 of the full-screen terminal calculator](docs/proposals/TUI.md).
+Continue [phase 1 of the full-screen terminal calculator](docs/proposals/TUI.md).
+The shared terminal library is in place. Next, add the `omarpn-tui` executable and terminal lifecycle.
 Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
 
 ## Calculator features

@@ -13,7 +13,7 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, GNU 
 | `bin/sanitize` | Run the same suites under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. The CLI minimums are 95% for `cli.cpp` and `hp48.cpp` and 90% for `clieditor.cpp` and `clisessions.cpp`. Inspect `build/coverage/coverage.txt` for per-file line and branch results and the adjacent `*.cpp.gcov` files for individual branches. Branch counts include compiler-generated paths and can vary across toolchains, so CI reports them without a threshold.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. The CLI minimums are 95% for `cli.cpp`, `terminal.cpp` and `hp48.cpp` and 90% for `clieditor.cpp`, `terminalinput.cpp` and `clisessions.cpp`. Inspect `build/coverage/coverage.txt` for per-file line and branch results and the adjacent `*.cpp.gcov` files for individual branches. Branch counts include compiler-generated paths and can vary across toolchains, so CI reports them without a threshold.
 
 The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and HP 48 transfer cases. They run as part of `bin/test`. The Hyprland event tests need permission to bind temporary Unix sockets.
 
@@ -83,6 +83,21 @@ ctest --test-dir build/headless --output-on-failure
 ```
 
 This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With `--keys` alone, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
+
+For a terminal frontend, link `omarpn_terminal`. This internal library depends
+on `omarpn_core` and works without a terminal editor or display server.
+
+- [terminal.h](src/terminal.h) exposes configuration, help, evaluation and
+  `Terminal::Workspace`. Open the session before running startup. Attach
+  interactive program callbacks after startup. Submit each completed command
+  once and render the returned action and diagnostics. Read the backend
+  directly for redraws. Session messages go to caller-supplied text streams.
+- [terminalinput.h](src/terminalinput.h) provides completion, continuation
+  detection, semantic highlighting and program key codes. Convert QString
+  offsets to display columns in the frontend.
+- [terminal_tests.cpp](tests/terminal_tests.cpp) exercises the library directly
+  and compares a saved CLI session when `script` is installed. Run it with
+  `bin/test -R '^terminal$'`.
 
 For a C++ client, link `omarpn_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
 

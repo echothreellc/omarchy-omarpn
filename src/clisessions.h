@@ -34,7 +34,10 @@ public:
     bool manage(const QString &arguments, const Startup &startup);
     const QString &name() const { return active; }
     const History &history() const { return commands; }
-    void reloadEditor() const;
+
+    std::function<void(const QByteArray &)> onAppend;
+    std::function<void(const History &)> onReset;
+    std::function<bool(const QString &name)> confirmDelete;
 
 private:
     using Lock = std::unique_ptr<QLockFile>;

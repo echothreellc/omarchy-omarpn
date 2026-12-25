@@ -1,6 +1,6 @@
 # Full-screen terminal calculator
 
-**Design proposal · Not implemented.** Track progress in the
+**Phase 1A complete.** The CLI uses the shared terminal library. The full-screen executable is next. Track progress in the
 [terminal roadmap](../../ROADMAP.md#terminal-experience). Build **`omarpn-tui` as a separate executable from phase 1**.
 Keep `omarpn-cli` as the interactive shell and batch calculator. Both
 terminal programs use the same calculator engine, commands and sessions.
@@ -595,18 +595,18 @@ Qt Quick            libedit                ncursesw
 
 ### Shared terminal library
 
-Introduce `omarpn_terminal` as an internal static CMake target linked to
+`omarpn_terminal` is an internal static CMake target linked to
 `omarpn_core`. Keep it usable in tests without a terminal, display server
 or desktop session. Neither libedit nor ncursesw belongs in this library.
 
 | Responsibility | Existing source | Shared behavior |
 | --- | --- | --- |
 | Calculator semantics | [Backend](../../src/backend.h) and [program evaluator](../../src/program.cpp) | Keep arithmetic, types, program execution, rollback, undo grouping and serialization in `omarpn_core` for all three frontends. |
-| Configuration | [Config in cli.cpp](../../src/cli.cpp) | Share parsing, validation, defaults and command-line precedence. The shell handles prompt formatting and automatic output depth. The TUI uses its viewport. |
-| Command execution | [CLI evaluation and reports](../../src/cli.cpp) | Evaluate one submitted command, identify requested reports and update history and results once. Return structured values and diagnostics to the caller. |
-| Automation | [Script and startup handling](../../src/cli.cpp) | Share file and line diagnostics, startup order, `:run` rollback and script evaluation limits. |
+| Configuration | [Config](../../src/terminal.cpp) | Share parsing, validation, defaults and command-line precedence. The shell handles prompt formatting and automatic output depth. The TUI uses its viewport. |
+| Command execution | [Evaluation and report requests](../../src/terminal.cpp) | Evaluate one submitted command, identify requested reports and update history and results once. Return structured values and diagnostics to the caller. |
+| Automation | [Script and startup handling](../../src/terminal.cpp) | Share file and line diagnostics, startup order, `:run` rollback and script evaluation limits. |
 | Sessions and history | [CliSessions and History](../../src/clisessions.cpp) | Share session names, storage paths, locks, switching, retention limits, history expansion and persistence. |
-| Input assistance | [Completion and draft handling](../../src/cli.cpp), [token colors](../../src/clieditor.cpp) | Return completion candidates, replacement ranges, token roles and continuation state. Keep escape codes and screen coordinates in the renderer. |
+| Input assistance | [Completion, continuation and token roles](../../src/terminalinput.cpp) | Return completion candidates, replacement ranges, token roles and continuation state. Keep escape codes and screen coordinates in the renderer. |
 | Help | [Command descriptions](../../src/clihelp.h) | Return usage, examples, notes and saved definitions to both the shell and the help browser. |
 
 For example, when a user enters `65_mph 1_m/s convert`, both frontends submit
@@ -629,24 +629,14 @@ never reaches the history or persistence path.
   New operations such as atomic indexed stack deletion belong in the
   shared engine when they define calculator behavior.
 
-### Extraction order
+### Phase 1A verification
 
-1. Move configuration, help lookup, completion and token classification
-   into pure functions. Pass the current names, session and draft context
-   explicitly. Today `complete()` in `cli.cpp` uses editor globals, while
-   `paint()` in `clieditor.cpp` combines classification with ANSI rendering.
-2. Separate the `evaluate`, `runScript` and `startup` closures from printing.
-   Record the failing token and script location in the result. Preserve
-   partial progress for ordinary command lines and whole-script rollback
-   for `:run`. Test both paths before switching the CLI over.
-3. Remove direct `CliEditor::remember`, `resetHistory` and `read` calls
-   from `CliSessions`. Notify the frontend after history changes. Return
-   deletion confirmation requests to the caller. Recheck the target and
-   lock when the user confirms. A cancelled dialog leaves files untouched.
-4. Link the existing CLI and the first TUI executable against these shared
-   services. Keep all existing CLI tests passing during extraction. Add a
-   noninteractive fixture that submits identical command sequences through
-   both adapters and compares stored values, errors and history counts.
+The [terminal fixture](../../tests/terminal_tests.cpp) submits commands
+directly through `Terminal::Workspace` and through the CLI in a pseudo-terminal.
+It compares stored values, errors and histories. It also checks that a failed
+ordinary command retains earlier steps, while a failed `:run` restores the
+checkpoint including undo history. Extend this fixture to the TUI adapter
+when the executable is available.
 
 ### Session ownership
 

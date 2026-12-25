@@ -1,5 +1,4 @@
 #include "clisessions.h"
-#include "clieditor.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -148,6 +147,7 @@ bool CliSessions::open(const QString &name) {
     if (!load(name, engine, commands)) return false;
     active = name;
     lastState = engine.saveWithHistory();
+    if (onReset) onReset(commands);
     return true;
 }
 
@@ -179,15 +179,11 @@ bool CliSessions::persist() {
 void CliSessions::remember(const QByteArray &command) {
     if (!commands.lines.isEmpty() && commands.lines.last() == command) return;
     commands.append(command);
-    CliEditor::remember(command);
+    if (onAppend) onAppend(command);
     if (lock) {
         pending.append(command);
         if (pending.size() > commands.limit) pending.removeFirst();
     }
-}
-
-void CliSessions::reloadEditor() const {
-    CliEditor::resetHistory(commands.limit, commands.lines);
 }
 
 bool CliSessions::create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines) {
@@ -221,7 +217,7 @@ bool CliSessions::change(const QString &name, bool createNew, const Startup &sta
     previous = active;
     active = name;
     lock = std::move(destination);
-    reloadEditor();
+    if (onReset) onReset(commands);
     out << (createNew ? QObject::tr("Created session") : QObject::tr("Switched to session"))
         << " " << label(active) << '\n';
     return true;
@@ -236,18 +232,22 @@ void CliSessions::remove(const QString &name) {
     auto guard = acquire(name);
     if (!guard) return;
     QDir dir(directory(name));
-    const auto files = dir.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    const auto filters = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System;
+    const auto files = dir.entryList(filters);
     if (!dir.exists() || !safe(name) || !dir.isReadable() ||
         std::any_of(files.cbegin(), files.cend(), [](const QString &f) { return f != "session" && f != "history"; })) {
         fail(QObject::tr("Session unavailable") + ": " + name);
         return;
     }
     warnDefault(name);
-    out << QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name) << ' ' << Qt::flush;
-    QString answer;
-    if (!CliEditor::read({}, answer)) return;
-    answer = answer.toLower();
-    if (answer != "y" && answer != "yes") return;
+    // Keep the target locked during confirmation and revalidate before removing files.
+    if (!confirmDelete || !confirmDelete(name)) return;
+    dir.refresh();
+    if (!guard->isLocked() || active == name || !safe(name) || !dir.exists() ||
+        !dir.isReadable() || dir.entryList(filters) != files) {
+        fail(QObject::tr("Session unavailable") + ": " + name);
+        return;
+    }
     for (const auto &file : files) {
         if (!dir.remove(file)) {
             fail(QObject::tr("Cannot delete session") + ": " + name);

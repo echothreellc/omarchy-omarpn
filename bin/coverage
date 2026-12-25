@@ -10,7 +10,8 @@ find CMakeFiles -name '*.gcda' -delete
 status=0
 ctest --output-on-failure --no-tests=error || status=$?
 gcov -b CMakeFiles/omarpn_core.dir/src/{backend,decimal,keypad,program,algebra}.cpp.gcno \
-        CMakeFiles/omarpn-cli.dir/src/*.cpp.gcno \
+        CMakeFiles/omarpn_terminal.dir/src/*.cpp.gcno \
+        CMakeFiles/omarpn-cli.dir/src/{cli,clieditor,hp48}.cpp.gcno \
         CMakeFiles/omarpn_desktop.dir/src/*.gcno >coverage.txt
 grep -A4 '/src/.*\.cpp' coverage.txt
 # Keep branch counts visible, but compiler-generated Qt/C++ paths vary by GCC version.
@@ -20,6 +21,8 @@ BEGIN {
     minimum["program"] = minimum["algebra"] = 100
     minimum["cli"] = minimum["hp48"] = 95
     minimum["clieditor"] = minimum["clisessions"] = 90
+    minimum["terminal"] = 95
+    minimum["terminalinput"] = 90
 }
 /^File .*\/src\/[^/]+\.cpp/ {
     unit = $0

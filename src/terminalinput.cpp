@@ -1,0 +1,142 @@
+#include "terminalinput.h"
+#include "clisessions.h"
+#include "decimal.h"
+#include <QRegularExpression>
+
+namespace Terminal {
+Completion complete(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
+    const auto start = left.lastIndexOf(' ') + 1;
+    const auto before = left.left(start).simplified();
+    const auto prefix = left.mid(start);
+    QStringList matches;
+    auto offer = [&](const QString &candidate) {
+        if (candidate.startsWith(prefix)) matches.append(candidate);
+    };
+    if (continuing && before.isEmpty() && prefix.startsWith(':')) {
+        for (const auto &word : {":show", ":back", ":cancel"}) offer(word);
+        return {start, prefix.size(), matches};
+    }
+    if (before.section(' ', 0, 0) == ":session") {
+        for (const auto &word : CliSessions::completions(before, freshSession)) offer(word);
+        return {start, prefix.size(), matches};
+    }
+    if (before == ":full") {
+        for (const auto &target : {"regs", "results", "stack", "vars"}) offer(target);
+        return {start, prefix.size(), matches};
+    }
+    const auto separator = prefix.indexOf('_');
+    if (separator > 0 && !prefix.front().isLetter() && !prefix.startsWith("'")) {
+        const auto number = prefix.left(separator + 1);
+        for (const auto &symbol : Decimal::unitSymbols()) offer(number + symbol);
+    } else if (prefix.startsWith("'")) {
+        for (const auto &name : engine.variables(true).keys()) offer("'" + name + "'");
+    } else {
+        static const QStringList commands = Backend::operations + Backend::statisticsKeys + Backend::variableActions + Backend::reports + Backend::controlWords;
+        for (const auto &command : commands) offer(command);
+        if (before.contains('{')) {
+            const auto words = Backend::tokenize(before, false);
+            if (words.count("{") > words.count("}"))
+                for (const auto &flag : Backend::inputFlags) offer(flag);
+        }
+        const bool topic = before == "help";
+        for (const auto &name : engine.variables(true).keys())
+            if (!topic || !engine.program(name).isEmpty()) offer(name);
+        if ((before.isEmpty() && !continuing) || topic) {
+            for (const auto &command : {"help", "history", "results", "quit", ":run", ":full", ":session"}) offer(command);
+        }
+    }
+    matches.removeDuplicates();
+    matches.sort();
+    return {start, prefix.size(), matches};
+}
+
+bool incomplete(const QString &line) {
+    static const QRegularExpression strings(R"(\x22(?:[^\x22\\]|\\.)*+\x22)");
+    if (QString(line).remove(strings).count('\'') % 2) return true;
+    if (line.contains('{')) {
+        const auto raw = Backend::tokenize(line, false);
+        if (raw.count("{") > raw.count("}")) return true;
+    }
+    if (!line.contains("<<") && !line.contains("«")) return false;
+    const auto words = Backend::tokenize(line);
+    int depth = 0;
+    for (qsizetype i = 0; i < words.size(); ++i) {
+        const auto &word = words[i];
+        if (word == "<<" || word == "«") ++depth;
+        if (word == ">>" || word == "»") {
+            if (--depth < 0) return false;
+        }
+    }
+    return depth > 0;
+}
+
+QList<Span> classify(const Backend &engine, const QString &line) {
+    static const QStringList commands = Backend::operations + Backend::controlWords +
+        Backend::reports + Backend::variableActions + Backend::statisticsKeys +
+        QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→", "help", "history", "results", "quit",
+                    ":full", ":run", ":session", ":back", ":show", ":cancel"};
+    static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
+    QList<Span> result;
+    int wordBase = 0;
+    QList<int> enclosingBases;
+    qsizetype offset = 0;
+    const auto words = Backend::tokenize(line, false);
+    for (const auto &token : words) {
+        const auto start = line.indexOf(token, offset);
+        offset = start + token.size();
+        if (commands.contains(token)) {
+            // Preview base changes locally inside a program definition.
+            if (token == "<<" || token == "«") enclosingBases.append(wordBase);
+            else if ((token == ">>" || token == "»") && !enclosingBases.isEmpty())
+                wordBase = enclosingBases.takeLast();
+            else if (const int base = Backend::commandBase(token)) wordBase = base;
+            result.append({start, token.size(), Role::Command});
+        } else if (token.startsWith('"') || token.startsWith("'")) {
+            // An unfinished quote can contain spaces and command names.
+            if (token.size() == 1 || !token.endsWith(token.front())) {
+                result.append({start, line.size() - start, Role::Name});
+                return result;
+            }
+            result.append({start, token.size(), Role::Name});
+        } else if (token == "α" || name.match(token).hasMatch()) result.append({start, token.size(), Role::Name});
+        else if (token.startsWith('!')) result.append({start, token.size(), Role::Number});
+        else {
+            const bool valid = engine.validLiteral(token, wordBase);
+            const auto split = token.indexOf('_');
+            if (split > 0 && !token.startsWith('[') && !token.startsWith('#') &&
+                (valid || engine.validLiteral(token.left(split)))) {
+                result.append({start, split, Role::Number});
+                result.append({start + split, token.size() - split, valid ? Role::Unit : Role::Invalid});
+            } else result.append({start, token.size(), valid ? Role::Number : Role::Invalid});
+        }
+    }
+    return result;
+}
+
+// HP 48G/GX Pocket Guide, alpha keyboard and pp. 38–39. A plane
+// is needed for WAIT. KEY strips it to identify the physical key.
+int keyCode(unsigned char c) {
+    if (c >= '0' && c <= '9') {
+        static constexpr int digits[]{92, 82, 83, 84, 72, 73, 74, 62, 63, 64};
+        return digits[c - '0'] * 10 + 1;
+    }
+    const bool lower = c >= 'a' && c <= 'z';
+    if (lower || (c >= 'A' && c <= 'Z')) {
+        const int i = c - (lower ? 'a' : 'A');
+        const int position = i < 24 ? (1 + i / 6) * 10 + 1 + i % 6 : 52 + i - 24;
+        return position * 10 + (lower ? 5 : 4);
+    }
+    switch (c) {
+    case '\r': case '\n': return 511;
+    case '\b': case 127: return 551;
+    case '/': return 651;
+    case '*': return 751;
+    case '-': return 851;
+    case '.': return 931;
+    case ' ': return 941;
+    case '+': return 951;
+    case 3: case 4: case 7: return -1;
+    default: return 0;
+    }
+}
+}

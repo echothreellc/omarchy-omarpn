@@ -1,0 +1,96 @@
+#include "terminal.h"
+#include "terminalinput.h"
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+
+// Run without a display, libedit or a controlling terminal.
+#define CHECK(condition) do { if (!(condition)) qFatal("Line %d: %s", __LINE__, #condition); } while (false)
+
+int main(int argc, char **argv) {
+    QCoreApplication app(argc, argv);
+    QTemporaryDir root(QDir::currentPath() + "/terminal-XXXXXX");
+    CHECK(root.isValid());
+    qputenv("XDG_STATE_HOME", root.path().toUtf8());
+    qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
+    QString messages;
+    QTextStream out(&messages);
+    Terminal::Config config;
+    Backend engine;
+    Terminal::Workspace workspace(engine, config, out, out, false);
+    QList<QByteArray> appended;
+    workspace.sessions.onAppend = [&](const QByteArray &line) { appended.append(line); };
+
+    const QStringList lines{"1 3 / stack", "65_mph 1_m/s convert", "7 0 /", "undo", "redo", "results", "history"};
+    QString diagnostic;
+    for (const auto &line : lines) {
+        const auto reply = workspace.submit(line);
+        const auto &result = reply.evaluation;
+        if (line == "7 0 /") {
+            CHECK(!result.ok() && result.token == "/");
+            CHECK(engine.rows(true).mid(2) == QStringList({"7", "0"}));
+            diagnostic = result.token + ": " + result.error;
+        } else CHECK(result.ok());
+        if (line.endsWith("stack")) CHECK(result.report == "stack");
+        if (line == "results") CHECK(reply.results.size() == 2);
+    }
+    CHECK(appended.size() == 5 && appended == workspace.sessions.history().lines);
+    CHECK(engine.rows(true).first().size() >= 64);
+
+    // Drive the real CLI with the same submissions and reopen its saved session.
+    if (!QStandardPaths::findExecutable("script").isEmpty()) {
+        qputenv("OMARPN_CLI", app.arguments().at(1).toUtf8());
+        qputenv("TERM", "xterm");
+        QProcess shell;
+        shell.start("script", {"-qec", "\"$OMARPN_CLI\" --no-config --no-color --session parity", "/dev/null"});
+        CHECK(shell.waitForStarted());
+        shell.write(lines.join('\n').toUtf8() + "\nquit\n");
+        shell.closeWriteChannel();
+        CHECK(shell.waitForFinished(10000) && shell.exitCode() == 0);
+        CHECK(shell.readAllStandardOutput().contains(diagnostic.toUtf8()));
+        Backend saved;
+        Terminal::Workspace reopened(saved, config, out, out, false);
+        CHECK(reopened.sessions.open("parity"));
+        CHECK(reopened.sessions.history().lines == appended);
+        CHECK(saved.rows(true) == engine.rows(true));
+        CHECK(saved.results(true).size() == engine.results(true).size());
+    }
+
+    CHECK(!workspace.submit(":full 99").evaluation.ok());
+    CHECK(workspace.sessions.open("work"));
+    workspace.submit(":session copy other");
+    CHECK(CliSessions::names().contains("other"));
+    workspace.sessions.confirmDelete = [](const QString &) { return false; };
+    workspace.submit(":session delete other");
+    CHECK(CliSessions::names().contains("other"));
+    workspace.sessions.confirmDelete = [&](const QString &) {
+        QFile extra(root.filePath("omarpn-cli/sessions/other/extra"));
+        CHECK(extra.open(QIODevice::WriteOnly));
+        return true;
+    };
+    workspace.submit(":session delete other");
+    CHECK(CliSessions::names().contains("other"));
+    CHECK(QFile::exists(root.filePath("omarpn-cli/sessions/other/session")));
+
+    QFile file(root.filePath("broken script.rpn"));
+    CHECK(file.open(QIODevice::WriteOnly));
+    file.write("# comment\n42\n0 /\n");
+    file.close();
+    const auto checkpoint = engine.saveWithHistory();
+    const auto failed = workspace.submit(":run " + file.fileName());
+    CHECK(failed.evaluation.path == file.fileName() && failed.evaluation.line == 3);
+    CHECK(failed.evaluation.token == "/" && failed.action == Terminal::Action::None);
+    CHECK(engine.saveWithHistory() == checkpoint);
+
+    CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
+    CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
+    const auto match = Terminal::complete(engine, "help cub", false, true);
+    CHECK(match.start == 5 && match.length == 3 && match.candidates.contains("cube"));
+    CHECK(Terminal::incomplete("« 1") && !Terminal::incomplete("« 1 »"));
+    const auto spans = Terminal::classify(engine, "α  3_m 4_badunit");
+    CHECK(spans.size() == 5 && spans[2].start == 4 && spans[2].role == Terminal::Role::Unit);
+    CHECK(spans.last().role == Terminal::Role::Invalid);
+}
