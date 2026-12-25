@@ -28,6 +28,8 @@ omarpn-cli '-2.5 100 *'           # -250
 printf '12 3 /\n2 +\n' | omarpn-cli  # 6
 ```
 
+Use `omarpn-cli -f PATH [LITERAL ...]` to [run a script with initial stack values](scripts.md#pass-arguments-from-the-shell). The last argument becomes X.
+
 Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
 (the golden ratio) as operands. For example, `omarpn-cli 'tau 3 *'` gives
 the circumference of a circle with radius 3. In `--keys` mode, `e` still

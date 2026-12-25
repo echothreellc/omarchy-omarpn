@@ -1,4 +1,12 @@
-# Playable RPN examples
+# RPN examples
+
+## Hypotenuse
+
+After running `bin/build`, try `build/omarpn-cli -f docs/examples/hypot.rpn 3 4`.
+The [script](hypot.rpn) reads two side lengths from the stack and returns 5.
+See [script arguments](../manual/scripts.md#pass-arguments-from-the-shell).
+
+## Playable examples
 
 See [Game ideas](../proposals/GAMES.md) for proposed games.
 

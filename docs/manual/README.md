@@ -50,7 +50,7 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Script files](scripts.md)**
 
-[Run a script at the calculator prompt](scripts.md#run-a-script-at-the-calculator-prompt)
+[Pass arguments from the shell](scripts.md#pass-arguments-from-the-shell) · [Run a script at the calculator prompt](scripts.md#run-a-script-at-the-calculator-prompt)
 
 **[Named RPN programs](programs.md)**
 

@@ -160,7 +160,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
   - [x] 9D. Desktop and terminal command parity
   - [x] 9E. Localized shortcuts and full-screen terminal manual
   - [x] 9F. Redraw performance, numerical regressions and package checks
-- [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
+- [x] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
 - [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.
 
 ## Desktop experience

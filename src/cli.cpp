@@ -242,7 +242,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         return true;
     }
     out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
-           "omarpn-cli [--full | --json] (--file | -f) PATH\n"
+           "omarpn-cli [--full | --json] (--file | -f) PATH [LITERAL ...]\n"
            "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
            "omarpn-cli [--full | --json] 12 3 / ...\n"
@@ -280,18 +280,27 @@ int main(int argc, char **argv) {
     const bool noConfig = args.removeAll("--no-config") > 0;
     const bool noStartup = args.removeAll("--no-startup") > 0;
     QString scriptPath;
+    QStringList scriptArguments;
     const auto fileOption = args.indexOf(QRegularExpression("^(--file|-f)$"));
     if (fileOption >= 0) {
         const auto path = args.value(fileOption + 1);
         if (path.isEmpty() || path.startsWith("--") || path == "-f") {
-            errors << "omarpn-cli [--full | --json] --file PATH" << Qt::endl;
+            errors << "omarpn-cli [--full | --json] --file PATH [LITERAL ...]" << Qt::endl;
             return 1;
         }
-        args.remove(fileOption, 2);
+        // Preserve launch options after PATH, including the existing -f PATH --json form.
+        const auto tail = args.mid(fileOption + 2);
+        args = args.mid(0, fileOption);
+        for (const auto &arg : tail) {
+            if (arg.startsWith("--") || arg == "-f")
+                args.append(arg);
+            else
+                scriptArguments.append(arg);
+        }
         args.removeAll("--no-color");
         args.removeAll("--fresh");
         if (!args.isEmpty() && !(args.size() == 1 && (args.first() == "--json" || args.first() == "--full"))) {
-            errors << "omarpn-cli [--full | --json] --file PATH" << Qt::endl;
+            errors << "omarpn-cli [--full | --json] --file PATH [LITERAL ...]" << Qt::endl;
             return 1;
         }
         scriptPath = path;
@@ -500,6 +509,16 @@ int main(int argc, char **argv) {
         return false;
     };
     if (!scriptPath.isEmpty()) {
+        // Parse each shell argument as one object, never as a command line.
+        for (qsizetype i = 0; i < scriptArguments.size(); ++i) {
+            engine.press("paste", scriptArguments.at(i));
+            if (!engine.error().isEmpty()) {
+                errors << scriptPath << ": " << QObject::tr("Argument %1").arg(i + 1)
+                       << ": " << engine.error() << Qt::endl;
+                if (json) snapshot();
+                return 1;
+            }
+        }
         if (!handle(Terminal::runScript(engine, scriptPath))) return 1;
     } else if (!args.isEmpty()) {
         if (!handle(Terminal::evaluate(engine, args.join(' ')))) return 1;

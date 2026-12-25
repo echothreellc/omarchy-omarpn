@@ -836,6 +836,26 @@ printf '<< 1_°C convert >> celsius sto\n212_°F celsius\n' > "$script_file"
 printf '#!/usr/bin/env -S omarpn-cli -f\n# Hypotenuse\n\n3 square\n4 square # second side\n+ sqrt\n' > "$script_file"
 [[ $("$cli" --file "$script_file") == 5 ]]
 [[ $("$cli" -f "$script_file" --json) == *'"rows":["5"]'* ]]
+printf 'square swap square + sqrt\n' > "$script_file"
+[[ $("$cli" -f "$script_file" 3 4) == 5 ]]
+[[ $("$cli" --file "$script_file" 5 12 --json) == *'"rows":["13"]'* ]]
+printf '%s\n' '-' > "$script_file"
+[[ $("$cli" -f "$script_file" -7 3) == -10 ]]
+[[ $("$cli" -f "$script_file" 1/2 1/3) == 1/6 ]]
+[[ $("$cli" -f "$script_file" 5_m 2_m) == 3_m ]]
+[[ $("$cli" --full -f "$script_file" 1.00000000000000000001 1) == "$("$cli" --full 1e-20)" ]]
+printf 'stack\n' > "$script_file"
+[[ $("$cli" -f "$script_file" '[1 2]' '"two words"') == $'Y 2  [1 2]\nX 1  "two words"' ]]
+[[ $("$cli" -f "$script_file" '(3,4)' '#FFh') == $'Y 2  (3,4)\nX 1  #255d' ]]
+# Invalid arguments must fail before the script can clear the initial stack.
+printf 'clear 99\n' > "$script_file"
+for bad in '' 'clear' '1 2 +' '1 2' '[1 2'; do
+    if error=$("$cli" --json -f "$script_file" 7 "$bad" 2>"$XDG_STATE_HOME/diagnostic"); then exit 1; fi
+    [[ $error == *'"rows":["7"]'* && $(<"$XDG_STATE_HOME/diagnostic") == "$script_file: Argument 2: "* ]]
+done
+[[ $("$cli" -f "$script_file" {1..100}) == 99 ]]
+if error=$("$cli" -f "$script_file" {1..101} 2>&1); then exit 1; fi
+[[ $error == "$script_file: Argument 101: Stack full" ]]
 printf 'hex #FFh\n#1h -\n10\nstack\n# end\n' > "$script_file"
 [[ $("$cli" -f "$script_file") == $'Y 2  #FEh\nX 1  10' ]]
 printf '1 3 /\n' > "$script_file"

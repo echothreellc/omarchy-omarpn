@@ -30,7 +30,7 @@ The CLI keeps exact fractions, polar complex numbers, vectors and quantities on 
 
 <img src="docs/screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
 
-For a single calculation, run `omarpn-cli '3 4 + 5 *'`. To run a [script](docs/manual/scripts.md), use `omarpn-cli -f path/to/file.rpn`.
+For a single calculation, run `omarpn-cli '3 4 + 5 *'`. Try a [script with arguments](docs/manual/scripts.md#pass-arguments-from-the-shell) from the repository root with `omarpn-cli -f docs/examples/hypot.rpn 3 4` to get 5.
 
 ## Full-screen terminal preview
 
