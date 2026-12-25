@@ -285,7 +285,7 @@
   "Cannot rename the unnamed session": "Kan ikke omdøbe sessionen uden navn",
   "Cannot rename session": "Kan ikke omdøbe sessionen",
   "Renamed session": "Omdøbte session",
-  "Invalid command. Try :session help.": "Ugyldig kommando. Prøv :session help.",
+  "Invalid command. Try /session help.": "Ugyldig kommando. Prøv /session help.",
   "Invalid session name": "Ugyldigt sessionsnavn",
   "Named sessions require an interactive terminal without --fresh.": "Navngivne sessioner kræver en interaktiv terminal uden --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Kør en RPN-fil på den aktuelle stak. Ved fejl gendannes den tidligere tilstand.",
@@ -433,5 +433,16 @@
   "Delete level %1? [y/N]": "Slet niveau %1? [y/N]",
   "Copied": "Kopieret",
   "Clipboard unavailable": "Udklipsholder ikke tilgængelig",
-  "Native selection": "Terminalmarkering"
+  "Native selection": "Terminalmarkering",
+  "Commands": "Kommandoer",
+  "Show stored precision": "Vis gemt præcision",
+  "Browse help": "Gennemse hjælp",
+  "Command history": "Kommandohistorik",
+  "Saved results": "Gemte resultater",
+  "Run a script": "Kør et script",
+  "Manage sessions": "Administrer sessioner",
+  "Show the multiline draft.": "Vis kladden med flere linjer.",
+  "Remove the last draft line.": "Fjern sidste linje i kladden.",
+  "Discard the multiline draft.": "Kassér kladden med flere linjer.",
+  "Division": "Division"
 }

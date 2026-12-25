@@ -91,7 +91,7 @@ quantities and nested pairs as components.
   `lastarg`, undo, redo, result recall and named sessions. Extend the
   existing serializer with a tagged value containing two decimal strings.
   Reject missing or invalid components before replacing live state.
-- Use the canonical pair for copy, scripts, `:full` and `--full`. Preserve
+- Use the canonical pair for copy, scripts, `/full` and `--full`. Preserve
   existing JSON display fields. Expose typed values with full-precision
   string components wherever structured values are returned.
 

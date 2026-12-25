@@ -43,15 +43,15 @@ QString Workspace::submission() {
     historyIndex = -1;
     auto lines = QString::fromStdWString(draft.text).split('\n');
     const auto last = lines.last().trimmed();
-    if (lines.size() > 1 && (last == ":show" || last == ":back" || last == ":cancel")) {
+    if (lines.size() > 1 && (last == "/show" || last == "/back" || last == "/cancel")) {
         lines.removeLast();
-        if (last == ":show") {
+        if (last == "/show") {
             view.reportTitle = QObject::tr("Prompt");
             view.report = lines;
         }
-        if (last == ":cancel") draft.set({});
+        if (last == "/cancel") draft.set({});
         else {
-            const size_t start = draft.text.rfind(L'\n') + (last == ":show" ? 1 : 0);
+            const size_t start = draft.text.rfind(L'\n') + (last == "/show" ? 1 : 0);
             draft.replace(start, draft.text.size(), {});
         }
         return {};
@@ -62,9 +62,8 @@ QString Workspace::submission() {
         if (line.endsWith('\\')) line = line.chopped(1).trimmed();
     }
     const auto line = lines.join(' ').trimmed();
-    const auto first = line.simplified().section(' ', 0, 0);
-    if (!line.startsWith(':') && !line.startsWith('!') && first != "help" &&
-        first != "results" && first != "history" && (extend || Terminal::incomplete(line))) {
+    if (!Terminal::isSlashCommand(line) && !line.startsWith('!') &&
+        (extend || Terminal::incomplete(line))) {
         draft.edit({Key::Newline});
         return {};
     }
@@ -139,7 +138,7 @@ void Workspace::help() {
         for (auto span : Terminal::classify(engine, line)) {
             if (cursor < span.start || cursor > span.start + span.length) continue;
             const auto token = line.mid(span.start, span.length);
-            if (token == ":session" || !Terminal::lookupHelp(engine, token).usage.isEmpty()) {
+            if (token == "/session" || !Terminal::lookupHelp(engine, token).usage.isEmpty()) {
                 menu.topic = helpText(engine, token);
                 break;
             }
@@ -216,13 +215,44 @@ void Workspace::search(Event event) {
     }
 }
 
+bool Workspace::paletteReady() {
+    if (!paletteDelay.isValid() || paletteDelay.elapsed() < 500) return false;
+    paletteDelay.invalidate();
+    updatePalette(true);
+    return view.palette;
+}
+
+void Workspace::updatePalette(bool immediate) {
+    // Only offer a palette for a standalone first token on the current line.
+    // A division operator elsewhere, fractions and paths are ordinary input.
+    if (draft.cursor != draft.text.size()) return;
+    const auto start = draft.text.rfind(L'\n') + 1;
+    const auto slash = draft.text.find_first_not_of(L" \t", start);
+    if (slash == draft.text.npos || draft.text[slash] != L'/') return;
+    if (draft.text.find_first_of(L" \t", slash) != draft.text.npos) return;
+    if (!immediate) {
+        paletteDelay.start();
+        return;
+    }
+    const auto prefix = QString::fromStdWString(draft.text.substr(slash));
+    if (prefix == "/") view.candidates.append("/");
+    for (const auto &command : Terminal::slashCommands(start != 0))
+        if (command.startsWith(prefix)) view.candidates.append(command);
+    if (view.candidates.isEmpty()) return;
+    view.palette = true;
+    view.submitPalette = view.candidates.first() == prefix;
+    view.candidate = 0;
+    prefixStart = slash;
+    prefixEnd = draft.cursor;
+}
+
 void Workspace::complete() {
     const auto left = QString::fromWCharArray(draft.text.data(), draft.cursor);
     const auto current = left.section('\n', -1);
     const bool continuing = current.size() != left.size();
     // Keep enclosing input-list flags visible across lines. A continuation
     // command, however, starts at the beginning of its physical line.
-    auto context = current.trimmed().startsWith(':') ? current : left;
+    auto context = current.trimmed().startsWith('/') ? current : left;
     context.replace('\n', ' ');
     const auto result = Terminal::complete(engine, context, continuing, fresh);
     if (result.candidates.isEmpty()) {
@@ -241,12 +271,18 @@ void Workspace::complete() {
 
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
-    if (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])) word += L' ';
+    if ((prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])) &&
+        !(view.palette && (word == L"/back" || word == L"/cancel" || word == L"/show" || word == L"/quit")))
+        word += L' ';
     draft.replace(prefixStart, prefixEnd, word);
+    view.palette = false;
     view.candidates.clear();
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    const bool filtering = view.palette;
+    const bool pending = paletteDelay.isValid();
+    paletteDelay.invalidate();
     const bool browsing = view.inspector && !view.inspector->expanded && view.inspector->plain.isEmpty();
     const int pageSize = browsing ? screen.stackPageSize() : screen.pageSize(view.menu.page);
     auto key = event.key;
@@ -323,16 +359,24 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     }
     if (view.search) { search(event); return true; }
     if (!view.candidates.isEmpty()) {
-        if (key == Key::Enter) { acceptCompletion(); return true; }
+        // Exact commands and an untouched slash submit normally. A chosen
+        // suggestion replaces the prefix and waits for a separate submission.
+        if ((key == Key::Enter && !(view.palette && view.submitPalette)) ||
+            (view.palette && key == Key::Tab)) {
+            acceptCompletion();
+            return true;
+        }
         if (key == Key::Up || key == Key::Down || key == Key::Tab ||
             key == Key::PageUp || key == Key::PageDown) {
             const int count = view.candidates.size();
             const int step = key == Key::PageUp || key == Key::PageDown ? 5 : 1;
             const int delta = key == Key::Up || key == Key::PageUp ? -step : step;
             view.candidate = (view.candidate + delta % count + count) % count;
+            view.submitPalette = view.palette && view.candidates[view.candidate] == "/";
             return true;
         }
         view.candidates.clear();
+        view.palette = false;
         if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) return true;
     }
     if (view.menu.page != Page::None) {
@@ -377,7 +421,12 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (key == Key::Inspect) { view.inspector.emplace(); return true; }
     if (key == Key::External) { externalEditor(screen); return true; }
     if (key == Key::Search) { search(event); return true; }
-    if (key == Key::Tab) { complete(); return true; }
+    if (key == Key::Tab) {
+        if (pending) updatePalette(true);
+        if (!view.palette) complete();
+        else if (view.candidates.size() == 1) acceptCompletion();
+        return true;
+    }
     if (key == Key::Quit) return editing;
     view.review = false;
     if (key == Key::Escape) {
@@ -410,7 +459,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             view.report = messages.trimmed().split('\n');
             view.message.clear();
         }
-    } else draft.edit(event);
+    } else {
+        draft.edit(event);
+        if (key == Key::Text || key == Key::Backspace) updatePalette(filtering);
+    }
     return true;
 }
 }

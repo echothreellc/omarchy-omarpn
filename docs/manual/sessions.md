@@ -99,19 +99,19 @@ To define variables at each interactive launch, save this example as
 ```
 
 At the prompt, `gravity rcl` now pushes 9.80665. The file is optional and
-uses the same [RPN script syntax](scripts.md#script-files) as `:run`. It works with or
+uses the same [RPN script syntax](scripts.md#script-files) as `/run`. It works with or
 without a `config` file.
 
 The script runs before the first prompt, after settings and any saved
-session have loaded, and when you create a session with `:session new`. It runs for every named session and for `--fresh`.
+session have loaded, and when you create a session with `/session new`. It runs for every named session and for `--fresh`.
 Changes persist with the session unless you use `--fresh`. A line such as
 `2 *` would double the restored x on every launch. Use `sto` to define
 variables without leaving extra values on the stack.
 
 If any operation fails, the CLI reports the file and line, restores the
 pre-script state and continues to the prompt. If initialization fails during
-`:session new`, the CLI keeps the original session active and cancels creation. Startup lines stay out of
-`history` and `results`. Reapplying definitions that leave the calculator
+`/session new`, the CLI keeps the original session active and cancels creation. Startup lines stay out of
+`/history` and `/results`. Reapplying definitions that leave the calculator
 unchanged preserves undo and redo history.
 
 Use `--no-startup` to skip only the script or `--no-config` to skip both
@@ -131,7 +131,7 @@ omarpn-cli --list-sessions --json
 
 The prompt shows the active name, for example `omarpn[work]>`. Each name
 has its own stack, registers, variables, statistics, modes, last operands,
-undo/redo, saved results and command history. Type `:quit` and reopen the same
+undo/redo, saved results and command history. Type `/quit` and reopen the same
 name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
 when a default name is configured.
 
@@ -165,37 +165,37 @@ Use `--fresh` on its own for a temporary session.
 
 ### Managing sessions at the prompt
 
-Use `:session` to inspect your current calculator, or `:session list` to
+Use `/session` to inspect your current calculator, or `/session list` to
 see the stack depth, number of named entries and last modification time of
 each session. An asterisk marks the active session.
 
 | Command | Action |
 | --- | --- |
-| `:session` | Show counts, history limits, undo and redo depths and active modes |
-| `:session list` | List the unnamed and named sessions |
-| `:session new NAME` | Create a session with configured defaults and switch to it |
-| `:session use NAME` | Switch to an existing session |
-| `:session use` | Return to the unnamed session |
-| `:session -` | Switch back to the previous session |
-| `:session copy NAME` | Copy calculator state without history, leaving the current session active |
-| `:session copy NAME --full` | Also copy command history, results, undo and redo |
-| `:session rename NAME` | Rename the current named session |
-| `:session delete NAME` | Delete an inactive named session after confirmation |
-| `:session help` | Show these commands. `help :session` works too. |
+| `/session` | Show counts, history limits, undo and redo depths and active modes |
+| `/session list` | List the unnamed and named sessions |
+| `/session new NAME` | Create a session with configured defaults and switch to it |
+| `/session use NAME` | Switch to an existing session |
+| `/session use` | Return to the unnamed session |
+| `/session -` | Switch back to the previous session |
+| `/session copy NAME` | Copy calculator state without history, leaving the current session active |
+| `/session copy NAME --full` | Also copy command history, results, undo and redo |
+| `/session rename NAME` | Rename the current named session |
+| `/session delete NAME` | Delete an inactive named session after confirmation |
+| `/session help` | Show these commands. `/help /session` works too. |
 
 For example, try a calculation in a copy and switch back to the original.
 
 ```text
 omarpn[work]> 42
 X 1  42
-omarpn[work]> :session copy trial
+omarpn[work]> /session copy trial
 Created session trial
-omarpn[work]> :session use trial
+omarpn[work]> /session use trial
 Switched to session trial
 X 1  42
 omarpn[trial]> 2 *
 X 1  84
-omarpn[trial]> :session -
+omarpn[trial]> /session -
 Switched to session work
 X 1  42
 ```
@@ -205,7 +205,7 @@ programs, functions, statistics and modes. Changes to a copy are independent.
 New sessions run `startup.rpn` unless disabled. Copying and switching to
 existing sessions skip it. The display settings stay the same across switches.
 
-**Tab** completes `:session`, its subcommands, existing names for `use` and
+**Tab** completes `/session`, its subcommands, existing names for `use` and
 `delete`, and `--full` after a copy name. Switching reloads arrow-key recall,
 **Ctrl+R**, history expansion and completion names. Loaded command history
 starts at 1. Session commands stay out of the command history, results and
@@ -222,8 +222,8 @@ for locking, storage, failure handling and the three implementation phases.
 
 ## Calculation results
 
-At the interactive prompt, use `results` to list saved calculations,
-`results 10` for the ten most recent, or `results sqrt` to search expressions
+At the interactive prompt, use `/results` to list saved calculations,
+`/results 10` for the ten most recent, or `/results sqrt` to search expressions
 without regard to case. For example, in an empty session:
 
 ```text
@@ -232,7 +232,7 @@ X 1  2.5
 omarpn> 49 sqrt
 Y 2  2.5
 X 1  7
-omarpn> results
+omarpn> /results
     1  10 4 /  →  2.5
     2  49 sqrt  →  7
 omarpn> clear
@@ -247,7 +247,7 @@ number gives you the original draw. Running a command again with `!2`
 uses command history and evaluates it again.
 
 By default the CLI keeps the last 100 results in its session file. Result numbers are
-independent of `history` and stay the same across restarts. Each successful
+independent of `/history` and stay the same across restarts. Each successful
 calculation line saves its final x. Entering a value also counts. Failed lines,
 reports alone, stack rearrangements, `undo`, `redo` and standalone result
 recalls add nothing. Clearing the stack leaves results available. Use

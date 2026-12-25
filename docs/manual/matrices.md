@@ -82,7 +82,7 @@ Arrays work in RPN programs, named variables, registers A–F, saved results
 and sessions. The CLI shows dimensions for arrays above 12 elements.
 The desktop shows dimensions for long vectors and a
 [matrix preview](#matrix-writer) for matrices.
-Use `:full`, `--full` or the desktop Stack Inspector to see every element.
+Use `/full`, `--full` or the desktop Stack Inspector to see every element.
 Copy preserves full precision and exact fractions. In JSON, `typed.rows`
 uses zero-based keys. Each array has a type, shape and string values in
 row order, for example

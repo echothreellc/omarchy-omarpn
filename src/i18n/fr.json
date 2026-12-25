@@ -285,7 +285,7 @@
   "Cannot rename the unnamed session": "Impossible de renommer la session sans nom",
   "Cannot rename session": "Impossible de renommer la session",
   "Renamed session": "Session renommée",
-  "Invalid command. Try :session help.": "Commande non valide. Essayez :session help.",
+  "Invalid command. Try /session help.": "Commande non valide. Essayez /session help.",
   "Invalid session name": "Nom de session incorrect",
   "Named sessions require an interactive terminal without --fresh.": "Les sessions nommées nécessitent un terminal interactif sans --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Exécuter un fichier RPN sur la pile actuelle. En cas d’erreur, l’état précédent est restauré.",
@@ -433,5 +433,16 @@
   "Delete level %1? [y/N]": "Supprimer le niveau %1 ? [y/N]",
   "Copied": "Copié",
   "Clipboard unavailable": "Presse-papiers indisponible",
-  "Native selection": "Sélection native"
+  "Native selection": "Sélection native",
+  "Commands": "Commandes",
+  "Show stored precision": "Afficher la précision stockée",
+  "Browse help": "Parcourir l’aide",
+  "Command history": "Historique des commandes",
+  "Saved results": "Résultats enregistrés",
+  "Run a script": "Exécuter un script",
+  "Manage sessions": "Gérer les sessions",
+  "Show the multiline draft.": "Afficher le brouillon multiligne.",
+  "Remove the last draft line.": "Supprimer la dernière ligne du brouillon.",
+  "Discard the multiline draft.": "Abandonner le brouillon multiligne.",
+  "Division": "Division"
 }

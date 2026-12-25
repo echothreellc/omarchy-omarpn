@@ -41,7 +41,7 @@ At the origin, `(0,0) sign` returns `(0,0)`.
 OmaRPN's `polar` command selects polar display directly. Use `rect` to
 restore the default. Both commands work on an empty stack, support undo
 and persist in named sessions. Angle and precision changes redraw the
-view. Continue to enter pairs as `(a,b)`. Copy, `:full` and `--full` always
+view. Continue to enter pairs as `(a,b)`. Copy, `/full` and `--full` always
 return rectangular coordinates. The origin displays as `0 ∠ —`. If the
 radius or angle exceeds the supported exponent range, the display falls
 back to rectangular coordinates. JSON reports `complexMode` as `RECT` or
@@ -59,7 +59,7 @@ Numeric equality compares both coordinates, so `(2,0) 2 ==` returns 1 and
 `(2,0) 2 same` returns 0. Ordered comparisons, real-only functions and
 statistics reject complex inputs. A failed operation preserves the stack.
 
-Each component keeps up to 64 significant decimal digits. Use `:full` or
+Each component keeps up to 64 significant decimal digits. Use `/full` or
 `--full` for the stored pair. JSON keeps the formatted fields and adds
 `typed` when complex values are present. Its `rows` map uses zero-based
 indices into the displayed rows. For example, `omarpn-cli --json '(3,4)'`

@@ -285,7 +285,7 @@
   "Cannot rename the unnamed session": "Die unbenannte Sitzung kann nicht umbenannt werden",
   "Cannot rename session": "Sitzung kann nicht umbenannt werden",
   "Renamed session": "Sitzung umbenannt",
-  "Invalid command. Try :session help.": "Ungültiger Befehl. Versuchen Sie :session help.",
+  "Invalid command. Try /session help.": "Ungültiger Befehl. Versuchen Sie /session help.",
   "Invalid session name": "Ungültiger Sitzungsname",
   "Named sessions require an interactive terminal without --fresh.": "Benannte Sitzungen erfordern ein interaktives Terminal ohne --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Eine RPN-Datei mit dem aktuellen Stapel ausführen. Bei einem Fehler wird der vorige Zustand wiederhergestellt.",
@@ -433,5 +433,16 @@
   "Delete level %1? [y/N]": "Ebene %1 löschen? [y/N]",
   "Copied": "Kopiert",
   "Clipboard unavailable": "Zwischenablage nicht verfügbar",
-  "Native selection": "Terminalauswahl"
+  "Native selection": "Terminalauswahl",
+  "Commands": "Befehle",
+  "Show stored precision": "Gespeicherte Präzision anzeigen",
+  "Browse help": "Hilfe durchsuchen",
+  "Command history": "Befehlsverlauf",
+  "Saved results": "Gespeicherte Ergebnisse",
+  "Run a script": "Skript ausführen",
+  "Manage sessions": "Sitzungen verwalten",
+  "Show the multiline draft.": "Mehrzeiligen Entwurf anzeigen.",
+  "Remove the last draft line.": "Letzte Entwurfszeile entfernen.",
+  "Discard the multiline draft.": "Mehrzeiligen Entwurf verwerfen.",
+  "Division": "Division"
 }

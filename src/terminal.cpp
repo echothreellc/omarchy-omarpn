@@ -185,9 +185,9 @@ Reply Workspace::submit(QString line) {
     }
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
-    if (line == ":quit") {
+    if (line == "/quit") {
         reply.action = Action::Quit;
-    } else if (command == ":session") {
+    } else if (command == "/session") {
         const bool changed = sessions.manage(argument, [&](Backend &target) {
             reply.evaluation = startup(target);
             return reply.evaluation.ok();
@@ -196,7 +196,7 @@ Reply Workspace::submit(QString line) {
             reply.action = Action::Display;
             reply.evaluation.report.clear();
         }
-    } else if (command == ":full" && argument != "results") {
+    } else if (command == "/full" && argument != "results") {
         reply.stored = true;
         if (argument == "stack" || argument == "regs" || argument == "vars") {
             reply.evaluation.report = argument;
@@ -207,34 +207,34 @@ Reply Workspace::submit(QString line) {
             reply.evaluation.report = "stack";
         }
         reply.action = Action::Display;
-    } else if (command == "results" || command == ":full") {
-        const auto query = command == ":full" ? QString() : argument;
+    } else if (command == "/results" || command == "/full") {
+        const auto query = command == "/full" ? QString() : argument;
         bool numeric;
         const int count = query.toInt(&numeric);
-        if (numeric && count < 0) return fail("results [N | text]");
+        if (numeric && count < 0) return fail("/results [N | text]");
         if (numeric && !count) return reply;
-        reply.stored = full || command == ":full";
+        reply.stored = full || command == "/full";
         const auto rows = engine.results(reply.stored);
         for (int i = numeric ? qMax(0, int(rows.size()) - count) : 0; i < rows.size(); ++i) {
             const auto &row = rows[i];
             if (numeric || row.expression.contains(query, Qt::CaseInsensitive)) reply.results.append(row);
         }
         reply.action = Action::Results;
-    } else if (command == "history") {
+    } else if (command == "/history") {
         bool ok = true;
-        const int count = line == "history" ? commands.limit : argument.toInt(&ok);
-        if (!ok || count < 0) return fail("history [N]");
+        const int count = line == "/history" ? commands.limit : argument.toInt(&ok);
+        if (!ok || count < 0) return fail("/history [N]");
         reply.historyStart = qMax(0, int(commands.lines.size()) - count);
         reply.action = Action::History;
     } else {
         sessions.remember(line.toUtf8());
-        if (command == "help") {
+        if (command == "/help") {
             reply.action = Action::Help;
             reply.topic = argument;
-        } else if (command == ":run") {
+        } else if (command == "/run") {
             auto path = line.mid(4).trimmed();
             if (path.isEmpty()) {
-                reply.evaluation.error = ":run PATH";
+                reply.evaluation.error = "/run PATH";
             } else {
                 if (path.startsWith("~/")) path.replace(0, 1, QDir::homePath());
                 const auto before = engine.saveWithHistory();

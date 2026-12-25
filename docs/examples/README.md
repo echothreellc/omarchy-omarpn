@@ -19,7 +19,7 @@ keypress. Press **Enter** to confirm a typed bet. **Ctrl+G** cancels the
 running program during a key wait.
 
 For replay, start `build/omarpn-cli --fresh --no-config` and load a game
-with `:run docs/examples/lunar.rpn`, substituting the filename you want.
+with `/run docs/examples/lunar.rpn`, substituting the filename you want.
 After a game ends, type its filename without `.rpn` to play again.
 Use an empty stack to leave room for Blackjack's deck.
 
@@ -163,7 +163,7 @@ center, then the opposite corner, another corner, and finally a side.
 
 Start with **100 play chips**. Your balance carries into each new hand
 until you cash out or lose your last chip. To start with a different
-positive balance after loading the file with `:run`, enter `250 bjSession`
+positive balance after loading the file with `/run`, enter `250 bjSession`
 for 250 chips.
 
 1. Type a whole-chip bet and press **Enter**. Use **Backspace** to edit.

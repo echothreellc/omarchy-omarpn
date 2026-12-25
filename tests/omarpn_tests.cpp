@@ -3630,7 +3630,7 @@ private slots:
             QVERIFY(!b.error().isEmpty());
             QCOMPARE(b.saveWithHistory(), before);
         }
-        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << :run >>", "a << << >> >>"}) {
+        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << /run >>", "a << << >> >>"}) {
             b.press("program", definition);
             QVERIFY(!b.error().isEmpty());
             QCOMPARE(b.saveWithHistory(), before);

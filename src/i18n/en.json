@@ -285,7 +285,7 @@
   "Cannot rename the unnamed session": "Cannot rename the unnamed session",
   "Cannot rename session": "Cannot rename session",
   "Renamed session": "Renamed session",
-  "Invalid command. Try :session help.": "Invalid command. Try :session help.",
+  "Invalid command. Try /session help.": "Invalid command. Try /session help.",
   "Invalid session name": "Invalid session name",
   "Named sessions require an interactive terminal without --fresh.": "Named sessions require an interactive terminal without --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Run an RPN file on the current stack. A failure restores the previous state.",
@@ -433,5 +433,16 @@
   "Delete level %1? [y/N]": "Delete level %1? [y/N]",
   "Copied": "Copied",
   "Clipboard unavailable": "Clipboard unavailable",
-  "Native selection": "Native selection"
+  "Native selection": "Native selection",
+  "Commands": "Commands",
+  "Show stored precision": "Show stored precision",
+  "Browse help": "Browse help",
+  "Command history": "Command history",
+  "Saved results": "Saved results",
+  "Run a script": "Run a script",
+  "Manage sessions": "Manage sessions",
+  "Show the multiline draft.": "Show the multiline draft.",
+  "Remove the last draft line.": "Remove the last draft line.",
+  "Discard the multiline draft.": "Discard the multiline draft.",
+  "Division": "Division"
 }

@@ -648,6 +648,21 @@ static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
     return styles;
 }
 
+static QString commandLabel(const QString &command) {
+    if (command == "/") return QObject::tr("Division");
+    if (command == "/full") return QObject::tr("Show stored precision");
+    if (command == "/help") return QObject::tr("Browse help");
+    if (command == "/history") return QObject::tr("Command history");
+    if (command == "/quit") return QObject::tr("Quit");
+    if (command == "/results") return QObject::tr("Saved results");
+    if (command == "/run") return QObject::tr("Run a script");
+    if (command == "/session") return QObject::tr("Manage sessions");
+    if (command == "/show") return QObject::tr("Show the multiline draft.");
+    if (command == "/back") return QObject::tr("Remove the last draft line.");
+    if (command == "/cancel") return QObject::tr("Discard the multiline draft.");
+    return {};
+}
+
 static void drawHints(const QStringList &footer) {
     int col = 1;
     for (const auto &hint : footer) {
@@ -711,7 +726,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     const int height = view.search || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
     const int top = LINES - height - 1 - int(boxed);
-    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, 5));
+    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette ? 8 : 5));
     const int extra = view.search ? qMin(3, LINES - 10) : 0;
     const int last = top - 2 - (view.search ? extra + int(boxed) : choices) - int(LINES >= 24);
     curs_set(1);
@@ -744,10 +759,14 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     }
     auto footer = choices ? QStringList{QObject::tr("Enter  Select"), QObject::tr("Esc  Back")}
                                 : hints(!draft.text.empty(), false);
+    if (view.palette) {
+        footer = QStringList{view.submitPalette ? "Enter  " + QObject::tr("Run") : QObject::tr("Enter  Select"),
+                             QObject::tr("Esc  Back"), "Tab  " + QObject::tr("Complete word")};
+    }
     if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
     drawHints(footer);
     if (boxed) {
-        const auto title = choices ? QObject::tr("Complete word") : QString();
+        const auto title = view.palette ? QObject::tr("Commands") : choices ? QObject::tr("Complete word") : QString();
         frame(top - 1 - choices, 0, top + height, COLS, title);
     }
     if (choices) {
@@ -758,9 +777,14 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
             const int style = selected ? A_REVERSE : A_NORMAL;
             const auto marker = selected ? (wcwidth(L'›') == 1 ? L"› " : L"> ") : L"  ";
             put(row, 2, marker, 2, style);
-            put(row, 4, printable(view.candidates[first + i]), width - 14, style);
+            const auto &candidate = view.candidates[first + i];
+            put(row, 4, printable(candidate), width - 14, style);
+            if (view.palette) put(row, 15, printable(commandLabel(candidate)), width - 16,
+                                  selected ? style : A_DIM);
         }
-        right(top - 1, width - 9, 9, QString("%1/%2").arg(view.candidate + 1).arg(view.candidates.size()));
+        const auto count = QString("%1/%2").arg(view.candidate + 1).arg(view.candidates.size());
+        if (view.palette && boxed) right(top - choices - 1, width - 11, 11, " " + count + " ");
+        else right(top - 1, width - 9, 9, count);
     } else if (!view.message.isEmpty()) {
         put(top - 1, 2, printable(" " + view.message + " "), width - 2, COLOR_PAIR(4));
     }

@@ -285,7 +285,7 @@
   "Cannot rename the unnamed session": "No se puede renombrar la sesión sin nombre",
   "Cannot rename session": "No se puede renombrar la sesión",
   "Renamed session": "Sesión renombrada",
-  "Invalid command. Try :session help.": "Comando no válido. Prueba :session help.",
+  "Invalid command. Try /session help.": "Comando no válido. Prueba /session help.",
   "Invalid session name": "Nombre de sesión no válido",
   "Named sessions require an interactive terminal without --fresh.": "Las sesiones con nombre requieren una terminal interactiva sin --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Ejecuta un archivo RPN en la pila actual. Si falla, se restaura el estado anterior.",
@@ -433,5 +433,16 @@
   "Delete level %1? [y/N]": "¿Eliminar nivel %1? [y/N]",
   "Copied": "Copiado",
   "Clipboard unavailable": "Portapapeles no disponible",
-  "Native selection": "Selección nativa"
+  "Native selection": "Selección nativa",
+  "Commands": "Comandos",
+  "Show stored precision": "Mostrar precisión almacenada",
+  "Browse help": "Explorar ayuda",
+  "Command history": "Historial de comandos",
+  "Saved results": "Resultados guardados",
+  "Run a script": "Ejecutar un script",
+  "Manage sessions": "Gestionar sesiones",
+  "Show the multiline draft.": "Mostrar el borrador multilínea.",
+  "Remove the last draft line.": "Eliminar la última línea del borrador.",
+  "Discard the multiline draft.": "Descartar el borrador multilínea.",
+  "Division": "División"
 }

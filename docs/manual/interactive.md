@@ -59,7 +59,7 @@ execute it with `str->`. Only execute trusted replies.
 inside `iferr`. Undo and redo never repeat prompts. Replies stay out of
 command history but can appear in saved stack values and results.
 
-Prompts work at the CLI, in `:run` scripts, and with command-line
+Prompts work at the CLI, in `/run` scripts, and with command-line
 expressions or `--file` when both input and output are terminals.
 Startup scripts may define interactive programs. Calling either prompt
 during startup, in a pipe, with redirected input or output, or in

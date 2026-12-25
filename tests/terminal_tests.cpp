@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     QList<QByteArray> appended;
     workspace.sessions.onAppend = [&](const QByteArray &line) { appended.append(line); };
 
-    const QStringList lines{"1 3 / stack", "65_mph 1_m/s convert", "7 0 /", "undo", "redo", "results", "history"};
+    const QStringList lines{"1 3 / stack", "65_mph 1_m/s convert", "7 0 /", "undo", "redo", "/results", "/history"};
     QString diagnostic;
     for (const auto &line : lines) {
         const auto reply = workspace.submit(line);
@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
             diagnostic = result.token + ": " + result.error;
         } else CHECK(result.ok());
         if (line.endsWith("stack")) CHECK(result.report == "stack");
-        if (line == "results") CHECK(reply.results.size() == 2);
+        if (line == "/results") CHECK(reply.results.size() == 2);
     }
     CHECK(appended.size() == 5 && appended == workspace.sessions.history().lines);
     CHECK(engine.rows(true).first().size() >= 64);
@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
         QProcess shell;
         shell.start("script", {"-qec", "\"$OMARPN_CLI\" --no-config --no-color --session parity", "/dev/null"});
         CHECK(shell.waitForStarted());
-        shell.write(lines.join('\n').toUtf8() + "\n:quit\n");
+        shell.write(lines.join('\n').toUtf8() + "\n/quit\n");
         shell.closeWriteChannel();
         CHECK(shell.waitForFinished(10000) && shell.exitCode() == 0);
         CHECK(shell.readAllStandardOutput().contains(diagnostic.toUtf8()));
@@ -61,30 +61,43 @@ int main(int argc, char **argv) {
 
     const auto prior = engine.saveWithHistory();
     const auto previousLines = workspace.sessions.history().lines;
-    CHECK(workspace.submit(":quit").action == Terminal::Action::Quit);
+    CHECK(workspace.submit("/quit").action == Terminal::Action::Quit);
     CHECK(engine.saveWithHistory() == prior);
     CHECK(workspace.sessions.history().lines == previousLines);
-    CHECK(Terminal::complete(engine, ":q", false, false).candidates == QStringList{":quit"});
-    CHECK(Terminal::complete(engine, "help :q", false, false).candidates == QStringList{":quit"});
+    CHECK(Terminal::complete(engine, "/q", false, false).candidates == QStringList{"/quit"});
+    CHECK(Terminal::complete(engine, "/help /q", false, false).candidates == QStringList{"/quit"});
     CHECK(!Terminal::complete(engine, "qu", false, false).candidates.contains("quit"));
-    CHECK(Terminal::lookupHelp(engine, ":quit").usage == ":quit");
+    CHECK(Terminal::lookupHelp(engine, "/quit").usage == "/quit");
     CHECK(Terminal::lookupHelp(engine, "quit").usage.isEmpty());
-    CHECK(!workspace.submit(":quit extra").evaluation.ok());
-    CHECK(!workspace.submit(":q").evaluation.ok());
+    CHECK(!workspace.submit("/quit extra").evaluation.ok());
+    CHECK(!workspace.submit("/q").evaluation.ok());
     CHECK(!workspace.submit("quit").evaluation.ok());
-    CHECK(!workspace.submit(":full 99").evaluation.ok());
+    for (const auto &name : {"help", "history", "results"}) {
+        CHECK(!workspace.submit(name).evaluation.ok());
+        CHECK(Backend::variableName(name) == name);
+        CHECK(Backend::variableName("'" + QString(name) + "'") == name);
+    }
+    CHECK(!workspace.submit(":quit").evaluation.ok());
+    CHECK(!Terminal::isSlashCommand("/") && !Terminal::isSlashCommand("/ 4"));
+    CHECK(Terminal::isSlashCommand("/run /tmp/a.rpn"));
+    CHECK(Terminal::complete(engine, "/h", false, true).candidates == QStringList({"/help", "/history"}));
+    CHECK(Terminal::complete(engine, "/s", true, true).candidates == QStringList{"/show"});
+    CHECK(Terminal::complete(engine, "12 3 /", false, true).candidates == QStringList{"/"});
+    for (const auto &command : Terminal::slashCommands(false))
+        CHECK(Terminal::classify(engine, command).first().role == Terminal::Role::Command);
+    CHECK(!workspace.submit("/full 99").evaluation.ok());
     CHECK(workspace.sessions.open("work"));
-    workspace.submit(":session copy other");
+    workspace.submit("/session copy other");
     CHECK(CliSessions::names().contains("other"));
     workspace.sessions.confirmDelete = [](const QString &) { return false; };
-    workspace.submit(":session delete other");
+    workspace.submit("/session delete other");
     CHECK(CliSessions::names().contains("other"));
     workspace.sessions.confirmDelete = [&](const QString &) {
         QFile extra(root.filePath("omarpn-cli/sessions/other/extra"));
         CHECK(extra.open(QIODevice::WriteOnly));
         return true;
     };
-    workspace.submit(":session delete other");
+    workspace.submit("/session delete other");
     CHECK(CliSessions::names().contains("other"));
     CHECK(QFile::exists(root.filePath("omarpn-cli/sessions/other/session")));
 
@@ -93,15 +106,15 @@ int main(int argc, char **argv) {
     file.write("# comment\n42\n0 /\n");
     file.close();
     const auto checkpoint = engine.saveWithHistory();
-    const auto failed = workspace.submit(":run " + file.fileName());
+    const auto failed = workspace.submit("/run " + file.fileName());
     CHECK(failed.evaluation.path == file.fileName() && failed.evaluation.line == 3);
     CHECK(failed.evaluation.token == "/" && failed.action == Terminal::Action::None);
     CHECK(engine.saveWithHistory() == checkpoint);
 
     CHECK(workspace.submit("<< 3 ^ >> 'cube' sto").evaluation.ok());
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
-    const auto match = Terminal::complete(engine, "help cub", false, true);
-    CHECK(match.start == 5 && match.length == 3 && match.candidates.contains("cube"));
+    const auto match = Terminal::complete(engine, "/help cub", false, true);
+    CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));
     CHECK(Terminal::incomplete("« 1") && !Terminal::incomplete("« 1 »"));
     const auto spans = Terminal::classify(engine, "α  3_m 4_badunit");
     CHECK(spans.size() == 5 && spans[2].start == 4 && spans[2].role == Terminal::Role::Unit);

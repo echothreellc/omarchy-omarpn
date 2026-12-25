@@ -7,6 +7,7 @@ class Workspace {
 public:
     Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh);
     void refresh();
+    bool paletteReady();
     bool input(Event event, Screen &screen, QTextStream &output, QString &messages);
     View view;
     Draft draft;
@@ -16,6 +17,8 @@ private:
     Binding browse(Event event, int height);
     void search(Event event);
     void externalEditor(Screen &screen);
+    QElapsedTimer paletteDelay;
+    void updatePalette(bool immediate);
     void complete();
     void acceptCompletion();
     size_t prefixStart = 0, prefixEnd = 0;

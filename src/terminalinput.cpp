@@ -4,6 +4,16 @@
 #include <QRegularExpression>
 
 namespace Terminal {
+const QStringList &slashCommands(bool continuing) {
+    static const QStringList commands{"/full", "/help", "/history", "/quit", "/results", "/run", "/session"};
+    static const QStringList draft{"/back", "/cancel", "/show"};
+    return continuing ? draft : commands;
+}
+
+bool isSlashCommand(const QString &line) {
+    return line.startsWith('/') && line.size() > 1 && line[1].isLetter();
+}
+
 Completion complete(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
     const auto start = left.lastIndexOf(' ') + 1;
     const auto before = left.left(start).simplified();
@@ -12,15 +22,15 @@ Completion complete(const Backend &engine, const QString &left, bool continuing,
     auto offer = [&](const QString &candidate) {
         if (candidate.startsWith(prefix)) matches.append(candidate);
     };
-    if (continuing && before.isEmpty() && prefix.startsWith(':')) {
-        for (const auto &word : {":show", ":back", ":cancel"}) offer(word);
+    if (continuing && before.isEmpty() && prefix.startsWith('/')) {
+        for (const auto &word : slashCommands(true)) offer(word);
         return {start, prefix.size(), matches};
     }
-    if (before.section(' ', 0, 0) == ":session") {
+    if (before.section(' ', 0, 0) == "/session") {
         for (const auto &word : CliSessions::completions(before, freshSession)) offer(word);
         return {start, prefix.size(), matches};
     }
-    if (before == ":full") {
+    if (before == "/full") {
         for (const auto &target : {"regs", "results", "stack", "vars"}) offer(target);
         return {start, prefix.size(), matches};
     }
@@ -38,11 +48,12 @@ Completion complete(const Backend &engine, const QString &left, bool continuing,
             if (words.count("{") > words.count("}"))
                 for (const auto &flag : Backend::inputFlags) offer(flag);
         }
-        const bool topic = before == "help";
+        const bool topic = before == "/help";
         for (const auto &name : engine.variables(true).keys())
             if (!topic || !engine.program(name).isEmpty()) offer(name);
         if ((before.isEmpty() && !continuing) || topic) {
-            for (const auto &command : {"help", "history", "results", ":quit", ":run", ":full", ":session"}) offer(command);
+            for (const auto &command : slashCommands(false)) offer(command);
+            if (topic) for (const auto &command : slashCommands(true)) offer(command);
         }
     }
     matches.removeDuplicates();
@@ -73,8 +84,8 @@ bool incomplete(const QString &line) {
 QList<Span> classify(const Backend &engine, const QString &line) {
     static const QStringList commands = Backend::operations + Backend::controlWords +
         Backend::reports + Backend::variableActions + Backend::statisticsKeys +
-        QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→", "help", "history", "results", ":quit",
-                    ":full", ":run", ":session", ":back", ":show", ":cancel"};
+        QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→"} +
+        slashCommands(false) + slashCommands(true);
     static const QRegularExpression name("^[a-zA-Z][a-zA-Z0-9_]*$");
     QList<Span> result;
     int wordBase = 0;

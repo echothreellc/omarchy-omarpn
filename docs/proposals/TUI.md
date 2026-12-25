@@ -26,7 +26,7 @@ error that needs attention.
 An experienced `omarpn-cli` user should be able to complete a calculation
 session in `omarpn-tui` without learning a new shortcut. Start with focus
 at the prompt. Keep typed commands available even when a dedicated view
-exists. Accept `:quit` or Ctrl+D at an empty prompt to exit.
+exists. Accept `/quit` or Ctrl+D at an empty prompt to exit.
 
 Let users discover extra features as they work. Show relevant shortcuts
 in the footer, explain them in F1 help and offer actions through Ctrl+O.
@@ -43,7 +43,7 @@ draft or inspecting a value. The first release targets phases 1–3.
 | Task | Current CLI | Proposed TUI |
 | --- | --- | --- |
 | Check a previous result | Scroll back through printed output or request a stack report | Browse the live stack with F9 and expand a level in place |
-| Revise a multiline command | Edit the current continuation line and use `:back` to replace earlier lines | Move directly to any line, undo individual edits or open the draft in an external editor |
+| Revise a multiline command | Edit the current continuation line and use `/back` to replace earlier lines | Move directly to any line, undo individual edits or open the draft in an external editor |
 | Browse history | ↑ / ↓ or default Emacs-style Ctrl+P / Ctrl+N | Ctrl+P / Ctrl+N always browse history at the prompt. Arrows move within multiline drafts first |
 | Find a shortcut | Editing keys depend on libedit and user bindings | Search [F1 keyboard shortcuts](#keyboard-shortcuts-and-action-menu) by key or action. Ctrl+O opens the action menu |
 | Recall a Ctrl+R match | Enter runs the match | Enter loads it for review. Press Enter again to run it |
@@ -294,7 +294,7 @@ Submit the same RPN text as the CLI. Keep submission distinct from
 evaluating the calculator's `enter` operation.
 
 Continue nested programs, open quoted expressions and explicit trailing
-backslashes. Reuse `:show`, `:back` and `:cancel`. Submit a completed draft
+backslashes. Reuse `/show`, `/back` and `/cancel`. Submit a completed draft
 once and save one history entry. Preserve the existing undo boundaries
 of individual commands and named program calls. On a command error show
 which operations completed before the failing token so editing a retry
@@ -320,6 +320,21 @@ commands and libedit bindings. A program reading keys owns its input.
 | F10, F11 | Reserved | Leave open for future views | — |
 | F12 | Settings | Inspect display preferences and calculator modes | 4 |
 
+### Slash command palette
+
+Share the [slash commands](../manual/cli.md#slash-commands) with the CLI.
+A standalone slash or matching prefix starts a 500 ms idle timer.
+Restart the timer on edits, cancel it on submission and filter immediately
+once the palette is visible. Tab requests completion without waiting.
+
+List `/  Division` first. Enter on a bare slash always divides unless
+the user selects another item. A complete typed command runs on Enter.
+Choosing a suggestion inserts it for review. Require a separate Enter
+to run the inserted command. Esc dismisses the palette without changing
+the draft. Keep the palette closed for inline division, fractions, units,
+paths and bracketed paste. On continuation lines offer division and the
+three draft controls.
+
 ### Keyboard shortcuts and action menu
 
 | Prompt shortcut | Action |
@@ -331,7 +346,7 @@ commands and libedit bindings. A program reading keys owns its input.
 | Ctrl+O | Open the action menu |
 | Ctrl+D | Quit at an empty prompt |
 
-Use `:quit` for an explicit exit in both terminal clients. Preserve
+Use `/quit` for an explicit exit in both terminal clients. Preserve
 terminal flow control and offer Quit in the action menu.
 Expose Alt actions there too for terminals that intercept Meta keys.
 Distinguish an Esc-prefixed Alt sequence from a standalone Esc before
@@ -719,7 +734,7 @@ or desktop session. Neither libedit nor ncursesw belongs in this library.
 | Calculator semantics | [Backend](../../src/backend.h) and [program evaluator](../../src/program.cpp) | Keep arithmetic, types, program execution, rollback, undo grouping and serialization in `omarpn_core` for all three frontends. |
 | Configuration | [Config](../../src/terminal.cpp) | Share parsing, validation, defaults and command-line precedence. The shell handles prompt formatting and automatic output depth. The TUI uses its viewport. |
 | Command execution | [Evaluation and report requests](../../src/terminal.cpp) | Evaluate one submitted command, identify requested reports and update history and results once. Return structured values and diagnostics to the caller. |
-| Automation | [Script and startup handling](../../src/terminal.cpp) | Share file and line diagnostics, startup order, `:run` rollback and script evaluation limits. |
+| Automation | [Script and startup handling](../../src/terminal.cpp) | Share file and line diagnostics, startup order, `/run` rollback and script evaluation limits. |
 | Sessions and history | [CliSessions and History](../../src/clisessions.cpp) | Share session names, storage paths, locks, switching, retention limits, history expansion and persistence. |
 | Input assistance | [Completion, continuation and token roles](../../src/terminalinput.cpp) | Return completion candidates, replacement ranges, token roles and continuation state. Keep escape codes and screen coordinates in the renderer. |
 | Help | [Command descriptions](../../src/clihelp.h) | Return usage, examples, notes and saved definitions to both the shell and the help browser. |
@@ -749,7 +764,7 @@ never reaches the history or persistence path.
 The [terminal fixture](../../tests/terminal_tests.cpp) submits commands
 directly through `Terminal::Workspace` and through the CLI in a pseudo-terminal.
 It compares stored values, errors and histories. It also checks that a failed
-ordinary command retains earlier steps, while a failed `:run` restores the
+ordinary command retains earlier steps, while a failed `/run` restores the
 checkpoint including undo history. The [TUI tests](../../tests/tui.py) exercise both executables through a
 pseudo-terminal, including the same named session across processes.
 They check the LCD, resize, suspend and resume, action and help filters,
@@ -832,7 +847,7 @@ after keyboard and resize testing on both architectures.
 - For the first release, run the same keyboard-only session in both
   interfaces with `--fresh --no-config`. Enter `3 4 +`, recall it with ↑,
   change `+` to `*` and submit. Type `undo` to restore `7 3 4`, then `redo`
-  to restore 12 above 7. Type `:quit` and verify terminal restoration.
+  to restore 12 above 7. Type `/quit` and verify terminal restoration.
   Repeat the exit with Ctrl+D at an empty prompt. Require no function
   keys, action menu or mouse throughout.
 

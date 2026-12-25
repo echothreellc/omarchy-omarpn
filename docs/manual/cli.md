@@ -46,10 +46,33 @@ value. It must be an integer from 0 through 4000.
 Quote expressions containing `*` so the shell leaves it intact. Run
 `omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
 
+## Slash commands
+
+In the interactive CLI and TUI, begin a submission with a slash followed
+by a command name. A bare `/` divides Y by X. You can still enter `12 3 /`,
+`1/3` and `60_m/s` as usual.
+
+| Command | Purpose |
+| --- | --- |
+| `/help`, `/help sqrt` | Browse commands or read about one operation. |
+| `/history 10` | List the last ten commands. Omit the count for all retained commands. |
+| `/results sqrt` | Search saved expressions. Omit the query to list results or use a count. |
+| `/full 2` | Inspect level 2 at stored precision. Omit the level for X. |
+| `/run ~/math/example.rpn` | Run a script in this session. |
+| `/session list` | List sessions. Use `/session help` for session management. |
+| `/quit` | Exit the interactive calculator. |
+
+On a continuation line, use `/show`, `/back` or `/cancel` to manage the
+draft. Previous colon spellings and bare `help`, `history`, `results` and
+`quit` no longer invoke terminal commands. The bare names are available
+for variables and programs. Calculator operations such as `stack`, `regs`
+and `2 result` keep their RPN syntax. Shell help remains available with
+`omarpn-cli help sqrt` or `omarpn-cli --help sqrt`.
+
 ## Editing and completion
 
 The CLI leaves function keys to your terminal and libedit configuration.
-Type `help` for commands, `status` for calculator modes or `stack` to inspect
+Type `/help` for commands, `status` for calculator modes or `stack` to inspect
 levels. The [desktop shortcuts](desktop.md#keyboard) apply to `omarpn`.
 
 Use **↑** and **↓** to recall commands across launches. Use **←** and
@@ -72,15 +95,14 @@ Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
 `60_mp` and press **Tab** to complete `60_mph`. Matching is case-sensitive.
 If several choices share a prefix, press **Tab** again to list them.
-Type `help` to list commands or `help root` to see operand order and an example.
+Type `/help` to list commands or `/help root` to see operand order and an example.
 For `27 3 root → 3`, the rightmost input is x (3) and the number below it
 is y (27). Results also show the top of the stack on the right.
-Press **Tab** after `help sqr` to complete `sqrt`. From the shell, use
+Press **Tab** after `/help sqr` to complete `sqrt`. From the shell, use
 `omarpn-cli help sqrt` or `omarpn-cli --help sqrt`. Help leaves the stack
-and undo history unchanged. Type `undo` to reverse a step or `:quit` to exit.
-Ctrl+D also exits at an empty prompt. Enter `:quit` by itself. It stays
-out of command history. The name `quit` is available for RPN variables
-and programs.
+and undo history unchanged. Type `undo` to reverse a step or `/quit` to exit.
+Ctrl+D also exits at an empty prompt. Enter `/quit` by itself. It stays
+out of command history.
 
 
 ## Terminal colors
@@ -114,18 +136,18 @@ of an expression. These commands leave stack values, registers and undo history 
 | `status` | Angle unit, base, word size, precision, stack depth, observation count and fit model |
 | `vars` | Named variables and their values |
 
-At the interactive prompt, use `:full` for a one-time view at stored precision.
-For example, after `1 3 /`, type `:full` to see all 64 significant digits.
+At the interactive prompt, use `/full` for a one-time view at stored precision.
+For example, after `1 3 /`, type `/full` to see all 64 significant digits.
 The next calculation uses your usual display precision.
 
 | Command | Show at stored precision |
 | --- | --- |
-| `:full` | x only |
-| `:full 2` | y, or use any occupied level number |
-| `:full stack` | Every level, regardless of `stack_depth` |
-| `:full regs` | Registers A–F |
-| `:full vars` | Named variables |
-| `:full results` | Saved calculations and their results |
+| `/full` | x only |
+| `/full 2` | y, or use any occupied level number |
+| `/full stack` | Every level, regardless of `stack_depth` |
+| `/full regs` | Registers A–F |
+| `/full vars` | Named variables |
+| `/full results` | Saved calculations and their results |
 
 These commands use the same formatting as `--full`. They leave the stack,
 undo and redo, command history and saved results unchanged.
@@ -164,7 +186,7 @@ value until the next calculation.
 
 The interactive CLI saves the stack, last operands, six registers, named variables, angle unit, number base,
 and word size after each change. By default it keeps the last 100 command lines, skipping
-consecutive duplicates. Type `history` for a numbered list or `history 10` for
+consecutive duplicates. Type `/history` for a numbered list or `/history 10` for
 the last ten commands. Numbers keep increasing during a session. After command
 101, the list runs from 2 to 101. The history file stores only commands, so
 the next launch numbers those same entries from 1 to 100. Listing history
@@ -188,7 +210,7 @@ leaves both the stack and history unchanged.
 | Shortcut | Command to run |
 | --- | --- |
 | `!!` | Previous command |
-| `!42` | Entry numbered 42 in `history` |
+| `!42` | Entry numbered 42 in `/history` |
 | `!-3` | Third most recent command |
 | `!sin` | Most recent command starting with `sin` |
 | `!?sqrt?` | Most recent command containing `sqrt` |
@@ -230,9 +252,9 @@ While the continuation prompt is visible, enter a command on its own line.
 
 | Command | Effect |
 | --- | --- |
-| `:show` | Review the lines entered so far. |
-| `:back` | Remove the last line so you can replace it. Removing the first line returns to the main prompt. |
-| `:cancel` | Discard the draft without changing the stack or history. |
+| `/show` | Review the lines entered so far. |
+| `/back` | Remove the last line so you can replace it. Removing the first line returns to the main prompt. |
+| `/cancel` | Discard the draft without changing the stack or history. |
 
 Edit the current line as usual. Blank continuation lines are ignored.
 The CLI joins completed lines with spaces and runs the command once.

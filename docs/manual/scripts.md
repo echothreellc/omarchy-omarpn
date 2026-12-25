@@ -34,24 +34,24 @@ status 1 and a filename and line number on standard error. Running with
 
 ## Run a script at the calculator prompt
 
-Use `:run PATH` to run a file on the current stack. For example, if
+Use `/run PATH` to run a file on the current stack. For example, if
 `double.rpn` contains `2 *`, try:
 
 ```text
 omarpn> 21
 X 1  21
-omarpn> :run double.rpn
+omarpn> /run double.rpn
 X 1  42
 ```
 
 Relative paths start in the directory where you launched the CLI. You can
 use `~/` or an absolute path. The rest of the line is the path, so enter
 spaces without quotes. Only RPN expressions and reports run inside the file.
-Shell commands and interactive commands such as `:run` and `:quit` are unavailable.
+Shell commands and interactive commands such as `/run` and `/quit` are unavailable.
 
 Successful runs use the current session’s variables, registers and modes.
 Each operation keeps its usual undo step. Command history records the
-`:run` invocation and `results` records calculation lines. If the script
+`/run` invocation and `/results` records calculation lines. If the script
 fails, the prompt reports the error and restores the calculator, undo/redo
 and results to their state before the run.
 

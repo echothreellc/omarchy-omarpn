@@ -91,7 +91,11 @@ int run(Options options, Translator &translator, QString &failure) {
         if (event.key == Key::Error) return 1;
         if (event.key == Key::Close) break;
         redraw = event.key != Key::Idle;
-        if (!redraw || event.key == Key::Redraw) continue;
+        if (!redraw) {
+            redraw = !screen.small() && app.paletteReady();
+            continue;
+        }
+        if (event.key == Key::Redraw) continue;
         if (screen.small()) {
             if (event.key == Key::Quit && app.draft.text.empty()) break;
             if (event.key != Key::Cancel) continue;

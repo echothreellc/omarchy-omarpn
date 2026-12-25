@@ -47,13 +47,13 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "Ctrl+Y", QObject::tr("Yank"), prompt},
         {Action::Command, "stack", QObject::tr("Stack"), prompt, "stack"},
         {Action::Command, "status", QObject::tr("Status"), prompt, "status"},
-        {Action::Command, "results", QObject::tr("Results"), prompt, "results"},
-        {Action::Command, "history", QObject::tr("History"), prompt, "history"},
+        {Action::Command, "/results", QObject::tr("Results"), prompt, "/results"},
+        {Action::Command, "/history", QObject::tr("History"), prompt, "/history"},
         {Action::Command, "regs", QObject::tr("Memory"), prompt, "regs"},
         {Action::Command, "vars", QObject::tr("Variables"), prompt, "vars"},
         {Action::ToggleMemory, {}, QObject::tr("Toggle memory pane"), prompt},
         {Action::Quit, "Ctrl+D", QObject::tr("Quit"), prompt},
-        {Action::None, ":quit", QObject::tr("Quit"), prompt}
+        {Action::None, "/quit", QObject::tr("Quit"), prompt}
     };
     if (activeOnly) return common + (report ? navigation : input);
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
@@ -80,7 +80,7 @@ QStringList hints(bool editing, bool report) {
 }
 
 QStringList helpText(const Backend &engine, const QString &topic) {
-    if (topic == ":session") {
+    if (topic == "/session") {
         QString text;
         QTextStream out(&text);
         CliSessions::help(out);

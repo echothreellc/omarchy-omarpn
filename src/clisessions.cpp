@@ -109,7 +109,7 @@ QStringList CliSessions::names() {
 }
 
 bool CliSessions::fail(const QString &message) {
-    errors << ":session: " << message << Qt::endl;
+    errors << "/session: " << message << Qt::endl;
     return false;
 }
 
@@ -319,22 +319,22 @@ void CliSessions::list() {
 }
 
 void CliSessions::help(QTextStream &out) {
-    out << ":session                     " << QObject::tr("Show session details") << '\n'
-        << ":session list                " << QObject::tr("List sessions") << '\n'
-        << ":session new NAME            " << QObject::tr("Create and switch") << '\n'
-        << ":session use [NAME]          " << QObject::tr("Switch to a named or unnamed session") << '\n'
-        << ":session -                   " << QObject::tr("Switch to the previous session") << '\n'
-        << ":session copy NAME [--full]  " << QObject::tr("Copy state. Add --full for history, results and undo/redo.") << '\n'
-        << ":session rename NAME         " << QObject::tr("Rename the active session") << '\n'
-        << ":session delete NAME         " << QObject::tr("Delete an inactive session after confirmation") << '\n'
-        << ":session help\n";
+    out << "/session                     " << QObject::tr("Show session details") << '\n'
+        << "/session list                " << QObject::tr("List sessions") << '\n'
+        << "/session new NAME            " << QObject::tr("Create and switch") << '\n'
+        << "/session use [NAME]          " << QObject::tr("Switch to a named or unnamed session") << '\n'
+        << "/session -                   " << QObject::tr("Switch to the previous session") << '\n'
+        << "/session copy NAME [--full]  " << QObject::tr("Copy state. Add --full for history, results and undo/redo.") << '\n'
+        << "/session rename NAME         " << QObject::tr("Rename the active session") << '\n'
+        << "/session delete NAME         " << QObject::tr("Delete an inactive session after confirmation") << '\n'
+        << "/session help\n";
 }
 
 QStringList CliSessions::completions(const QString &before, bool fresh) {
-    if (fresh) return before == ":session" ? QStringList{"help"} : QStringList{};
-    if (before == ":session") return {"list", "new", "use", "-", "copy", "rename", "delete", "help"};
-    if (before == ":session use" || before == ":session delete") return names();
-    if (before.startsWith(":session copy ") && before.count(' ') == 2) return {"--full"};
+    if (fresh) return before == "/session" ? QStringList{"help"} : QStringList{};
+    if (before == "/session") return {"list", "new", "use", "-", "copy", "rename", "delete", "help"};
+    if (before == "/session use" || before == "/session delete") return names();
+    if (before.startsWith("/session copy ") && before.count(' ') == 2) return {"--full"};
     return {};
 }
 
@@ -352,7 +352,7 @@ bool CliSessions::manage(const QString &arguments, const Startup &startup) {
         return change(target, false, startup);
     } else if (arguments == "use") return change({}, false, startup);
     else if (words.size() != 2 && !(action == "copy" && words.size() == 3 && words.last() == "--full"))
-        return fail(QObject::tr("Invalid command. Try :session help."));
+        return fail(QObject::tr("Invalid command. Try /session help."));
     else if (!validName(name) || !safe(name)) return fail(QObject::tr("Invalid session name") + ": " + name);
     else if (action == "new" || action == "use") return change(name, action == "new", startup);
     else if (action == "delete") {
@@ -376,6 +376,6 @@ bool CliSessions::manage(const QString &arguments, const Startup &startup) {
             lock = std::move(guard);
             out << QObject::tr("Renamed session") << " " << name << '\n';
         }
-    } else return fail(QObject::tr("Invalid command. Try :session help."));
+    } else return fail(QObject::tr("Invalid command. Try /session help."));
     return false;
 }

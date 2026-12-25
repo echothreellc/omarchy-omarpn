@@ -287,13 +287,16 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"regs", {"regs", "42 stoA regs", QObject::tr("Show registers A–F.")}},
         {"status", {"status", "deg status", QObject::tr("Show modes, precision, stack depth, observation count and fit model.")}},
         {"vars", {"vars", "5 radius sto vars → radius = 5", QObject::tr("Show named variables.")}},
-        {"help", {"help [command]", "help sqrt"}},
-        {"results", {"results [N | text]", "results sqrt", QObject::tr("List recent results or search expressions.")}},
+        {"/help", {"/help [command]", "/help sqrt"}},
+        {"/results", {"/results [N | text]", "/results sqrt", QObject::tr("List recent results or search expressions.")}},
         {"result", {"N result → x", "2 result", QObject::tr("Push saved result N without repeating the calculation.")}},
-        {":full", {":full [N | stack | regs | vars | results]", ":full 2", QObject::tr("Show stored precision once. Without an argument, show x.")}},
-        {":run", {":run PATH", ":run triangle.rpn", QObject::tr("Run an RPN file on the current stack. A failure restores the previous state.")}},
-        {"history", {"history [N]", "history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
-        {":quit", {":quit", {}, QObject::tr("Exit the interactive calculator.")}},
+        {"/full", {"/full [N | stack | regs | vars | results]", "/full 2", QObject::tr("Show stored precision once. Without an argument, show x.")}},
+        {"/run", {"/run PATH", "/run triangle.rpn", QObject::tr("Run an RPN file on the current stack. A failure restores the previous state.")}},
+        {"/history", {"/history [N]", "/history 10", QObject::tr("Show the last N commands. Use !! to repeat the last command or !42 to run entry 42.")}},
+        {"/show", {"/show", {}, QObject::tr("Show the multiline draft.")}},
+        {"/back", {"/back", {}, QObject::tr("Remove the last draft line.")}},
+        {"/cancel", {"/cancel", {}, QObject::tr("Discard the multiline draft.")}},
+        {"/quit", {"/quit", {}, QObject::tr("Exit the interactive calculator.")}},
     };
     if (topic == "r->c") return topics.value("r→c");
     if (topic == "c->r") return topics.value("c→r");
@@ -310,7 +313,7 @@ inline CommandHelp commandHelp(const QString &topic) {
     if (topic == "!=") return topics.value("≠");
     if (topic == "<=") return topics.value("≤");
     if (topic == ">=") return topics.value("≥");
-    if (topic == "!" || topic == "!!") return topics.value("history");
+    if (topic == "!" || topic == "!!") return topics.value("/history");
     const auto reg = topic.right(1);
     if (!reg.isEmpty() && QString("ABCDEF").contains(reg)) {
         if (topic == reg) return {reg + " → x", QString("42 sto%1 drop %1 → 42").arg(reg), QObject::tr("Recall register %1.").arg(reg)};

@@ -17,7 +17,7 @@ interchangeable with `<<`, `>>` and `->`, including in scripts. Keep spaces
 around these symbols. Use [multiline editing](cli.md#multiline-editing) at the
 prompt. Script files can span multiple lines inside a program too.
 The calculator displays program delimiters and local bindings as `<<`,
-`>>` and `->` in `rcl`, `vars` and `help cube`.
+`>>` and `->` in `rcl`, `vars` and `/help cube`.
 
 From a shell, quote the whole expression to protect the delimiters from redirection:
 
@@ -46,7 +46,7 @@ called, so `« « sq » 'power' sto 5 power » eval` returns 25.
 | Command | Effect |
 | --- | --- |
 | `vars` | List programs and numeric variables together |
-| `help cube` | Show the definition without changing the stack |
+| `/help cube` | Show the definition without changing the stack |
 | `cube rcl` | Push the program itself onto the stack |
 | `3 cube rcl eval` | Execute the recalled program on 3 to get 27 |
 | `cube rcl backup sto` | Copy the program to another name |
@@ -174,7 +174,7 @@ Each `then` pops a unitless real test value. Zero skips that branch. The first
 nonzero result runs its branch and skips all remaining tests and actions.
 If no test succeeds, the optional commands after the last branch run.
 Here `drop 0` is the default. Use at least one branch and omit `else`.
-The lowercase name `case` is reserved. Type `help case` for a shorter example.
+The lowercase name `case` is reserved. Type `/help case` for a shorter example.
 
 ## Handling errors
 
@@ -199,7 +199,7 @@ that program restores the state from just before the call.
 
 An outer `iferr` can catch errors in either branch. Instruction and recursion
 limits always stop the whole call. The lowercase name `iferr` is reserved.
-Use `help iferr` for a quick example.
+Use `/help iferr` for a quick example.
 
 ## Loops
 
@@ -291,8 +291,8 @@ The test after `until` must leave a unitless real number on top of the stack.
 Loops can nest and use local variables and conditionals. Iterations and
 nested calls share the 10,000-instruction limit. If the limit is reached,
 a counter cannot advance at stored precision, or an operation fails,
-the calculator restores the state from before the call. Use `help start`, `help for`,
-`help step`, `help while` or `help do` at the prompt. The lowercase names
+the calculator restores the state from before the call. Use `/help start`, `/help for`,
+`/help step`, `/help while` or `/help do` at the prompt. The lowercase names
 `start`, `for`, `next`, `step`, `while`, `repeat`, `do` and `until` are reserved.
 
 ## Algebraic functions
@@ -338,7 +338,7 @@ omarpn-cli "'2+3*4' eval"
   For example, `2 rate sto 'price(x)=x*rate' define 7 price` returns 14.
   Names follow the [variable rules](objects.md#named-variables). The command `define`
   is reserved. Defining an existing name replaces its value or program.
-- Use `vars`, `help cube`, `cube rcl` and `cube purg` to inspect, recall and
+- Use `vars`, `/help cube`, `cube rcl` and `cube purg` to inspect, recall and
   delete functions. A recalled equation can run with `eval` using arguments
   already below it on the stack. Expressions and definitions persist per session.
 - RPN programs can call algebraic functions and use local variables in

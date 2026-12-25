@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"12")
         t.send(b" 34 +\r")
         t.expect(b"46")
-        t.send(b":quit\r")
+        t.send(b"/quit\r")
         t.expect(b"\033[?1049l")
     assert not state.exists()
 
@@ -120,8 +120,53 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"quit\r42\x04\r\x0c")
         t.expect(b"Stack [1]")
         t.expect(b"42")
-        t.send(b":qu\t\x0c")
-        t.expect(b":quit")
+        t.send(b"/qu\t\x0c")
+        t.expect(b"/quit")
+        t.send(b"\r")
+        t.expect(b"\033[?1049l")
+
+    # A quick division must never flash the palette. Idle slash starts with
+    # Division, and choosing a command only edits the draft.
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"48 2\r/\r\x0c")
+        assert b"Commands" not in t.expect(b"/  ")
+        t.expect(b"24")
+        t.send(b"3\r\x0c")
+        t.expect(b"Stack [2]")
+        started = time.monotonic()
+        t.send(b"/")
+        t.expect(b"Commands")
+        assert 0.48 <= time.monotonic() - started < 1.0
+        t.expect(b"Division")
+        t.expect(b"/full")
+        t.expect(b"/help")
+        t.expect(b"/history")
+        t.expect(b"/quit")
+        t.expect(b"/results")
+        t.expect(b"/run")
+        t.expect(b"/session")
+        t.send(b"\r\x0c")
+        t.expect(b"Stack [1]")
+        t.expect(b"X 1")
+        t.expect(b"8")
+        t.send(b"/")
+        time.sleep(0.25)
+        started = time.monotonic()
+        t.send(b"h")
+        t.expect(b"Commands")
+        assert 0.48 <= time.monotonic() - started < 1.0
+        t.expect(b"/help")
+        t.expect(b"/history")
+        t.send(b"\033OB\r\x0c")
+        t.expect(b"/history")
+        t.send(b"\r\x0c")
+        t.expect(b"History")
+        t.send(b"\r/\t")
+        t.expect(b"Division")
+        t.send(b"q\r\x0c")
+        t.expect(b"OmaRPN")
+        t.expect(b"/quit")
         t.send(b"\r")
         t.expect(b"\033[?1049l")
 
@@ -222,9 +267,9 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Completed: 7 0")
         t.send(b"clear\r<< 2\r")
         t.expect(b"Line 2")
-        t.send(b":show\r")
+        t.send(b"/show\r")
         t.expect(b"Back")
-        t.send(b"\r:back\r\x7f3 * >> triple sto\r17 triple\r\x0c")
+        t.send(b"\r/back\r\x7f3 * >> triple sto\r17 triple\r\x0c")
         t.expect(b"OmaRPN")
         t.expect(b"51")
         t.send(b"clear\r\033[200~" + b"1 " * 100 + b"\033[201~\r")
@@ -242,13 +287,13 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Stack")
         t.expect(b"100  1")
         t.expect("╰─".encode())
-        t.send(b"\033[6~\r:quit\r")
+        t.send(b"\033[6~\r/quit\r")
     lines = (state / "sessions/workspace/history").read_bytes().splitlines()
     assert lines[:4] == [b"3 4 +", b"3 4 *", b"undo", b"redo"]
     assert lines[6] == b"<< 3 * >> triple sto" and len(lines) == 11
 
     examples = Path(__file__).resolve().parents[1] / "docs/examples"
-    game = b":run " + os.fsencode(examples / "echohunt.rpn")
+    game = b"/run " + os.fsencode(examples / "echohunt.rpn")
     with launch("--session", "games", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
         t.send(game + b"\r")
@@ -269,7 +314,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"21 2 *")
         t.send(b"\r")
         t.expect(b"42")
-        t.send(b":run " + os.fsencode(examples / "blackjack.rpn") + b"\r")
+        t.send(b"/run " + os.fsencode(examples / "blackjack.rpn") + b"\r")
         t.expect(b"Bet + Enter")
         t.send(b"q")
         t.expect(b"Cashed out")
@@ -387,12 +432,12 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
             other.send(b"--fresh\r")
             other.expect(b"(fresh)")
             other.send(b"\x04")
-        t.send(b":session copy scratch\r:session delete scratch\r")
+        t.send(b"/session copy scratch\r/session delete scratch\r")
         t.expect(b"Delete session 'scratch'")
         t.send(b"\r")
         t.expect(b"Stack")
         assert (state / "sessions/scratch").is_dir()
-        t.send(b":session delete scratch\r")
+        t.send(b"/session delete scratch\r")
         t.expect(b"Delete session 'scratch'")
         t.send(b"y\r")
         t.expect(b"Deleted session")
@@ -405,7 +450,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         cli = str(Path(binary).with_name("omarpn-cli"))
         return subprocess.run(["script", "-qec", '"$OMARPN_CLI" --session shared --no-config --no-color',
                                "/dev/null"], env=dict(os.environ, OMARPN_CLI=cli, TERM="xterm"),
-                              input=data + b":quit\n", capture_output=True, timeout=5, check=True).stdout
+                              input=data + b"/quit\n", capture_output=True, timeout=5, check=True).stdout
 
     precision = b"1." + b"0" * 62 + b"1"
     cli_session(b"[[1 65][2 70][3 75][4 85][5 90]] stosig 1 2 colsig linfit\n" + precision + b"\n")
@@ -419,8 +464,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"57.5")
         t.expect(b"6.5")
         t.expect(b"96.5")
-        t.send(b":quit\r")
-    restored = cli_session(b"undo\nredo\n:full stack\nhistory\n")
+        t.send(b"/quit\r")
+    restored = cli_session(b"undo\nredo\n/full stack\n/history\n")
     assert b"X 1  96.5" in restored and b"1e-63" in restored and b"6 predy" in restored
 
     with launch("--session", "edits", "--no-config") as t:
@@ -429,7 +474,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"129")
         t.send(b"\x17\x19 2 *\r\x0c")
         t.expect(b"258")
-        t.send(b"undo\r:quit\r")
+        t.send(b"undo\r/quit\r")
     assert (state / "sessions/edits/history").read_bytes().splitlines() == [b"2 3 +", b"129 2 *", b"undo"]
 
     with launch("--session", "multiline", "--no-config", "--no-color") as t:
@@ -446,7 +491,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"5 *")
         t.send(b"\r\x0c")
         t.expect(b"20")
-        t.send(b"1 " * 19 + b"\033OA9\r:quit\r")
+        t.send(b"1 " * 19 + b"\033OA9\r/quit\r")
     lines = (state / "sessions/multiline/history").read_bytes().splitlines()
     assert lines == [b"42", b"73 2 +", b"4 5 *", b"1 91 " + b"1 " * 16 + b"1"], lines
 
@@ -467,7 +512,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
                 assert b"\033[35m" not in frame and b"\033[31m" not in frame
             t.send(b"\r\x0c")
             t.expect(b"Completed:")
-            t.send(b":quit\r")
+            t.send(b"/quit\r")
         assert (state / f"sessions/{name}/history").read_bytes() == sample + b"\n"
 
     with launch("--session", "completion", "--no-config", "--no-color") as t:
@@ -481,7 +526,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"<< 3 * >> tripler sto\r2 tripl\t\r49 sq\t\033OB\r\x0c")
         t.expect(b"49 sqrt")
         assert b"49 sq\n" not in (state / "sessions/completion/history").read_bytes()
-        t.send(b"\r:quit\r")
+        t.send(b"\r/quit\r")
     assert (state / "sessions/completion/history").read_bytes().splitlines() == [
         b"49 sqrt", b"2 radi_us sto", b"'radi_us' rcl", b"60_mph 1_m/s convert",
         b"<< 3 * >> tripler sto", b"2 tripler", b"49 sqrt"]
@@ -508,7 +553,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
             b"49 sqrt", b"81 sqrt", b"1 32 +"]
         t.send(b" 2 *\r\x0c")
         t.expect(b"14")
-        t.send(b":quit\r")
+        t.send(b"/quit\r")
     assert (state / "sessions/search/history").read_bytes().endswith(b"49 sqrt 2 *\n")
 
     editor = Path(root, "test editor.py")
@@ -555,7 +600,7 @@ else:
         t.expect(b"<< 3 * >> triple sto")
         t.send(b"\x7f\x0c")
         t.expect(b"triple st")
-        t.send(b"\x15:quit\r")
+        t.send(b"\x15/quit\r")
     assert (state / "sessions/external/history").read_bytes().splitlines() == [
         b"<< 3 * >> triple sto", b"17 triple"]
 
@@ -580,7 +625,7 @@ else:
                 t.expect(b"Editor failed")
             t.send(b"2\r\x0c")
             t.expect("123  →  123".encode())
-            t.send(b":quit\r")
+            t.send(b"/quit\r")
         assert not Path(Path(root, "path").read_text()).parent.exists()
 
     f9 = b"\033[20~"

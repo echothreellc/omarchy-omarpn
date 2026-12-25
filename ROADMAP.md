@@ -204,16 +204,16 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
 - Highlight numbers, commands, names, units and syntax errors while typing. Allow `highlight = off` independently of output colors.
 - Provide context-sensitive `help` with command examples and saved definitions.
-- Inspect stored precision once with `:full` for stack levels, registers, variables or results.
+- Inspect stored precision once with `/full` for stack levels, registers, variables or results.
 - [Edit multiline commands](docs/manual/cli.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
 - [Customize the prompt](docs/manual/sessions.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
 - Save the interactive CLI stack, memory, statistics and modes after changes. Keep desktop and CLI state separate.
 - Preserve undo and redo history across interactive CLI restarts.
 - Search [calculation results](docs/manual/sessions.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
 - Start or resume [named sessions](docs/manual/sessions.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
-- [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
+- [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `/session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
 - Execute [script files](docs/manual/scripts.md#script-files) with `--file` or `-f` and report the failing line.
-- Run a script in an [existing session](docs/manual/scripts.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
+- Run a script in an [existing session](docs/manual/scripts.md#run-a-script-at-the-calculator-prompt) with `/run` and restore the previous state on failure.
 - Load [startup configuration](docs/manual/sessions.md#startup-configuration) for display, session defaults and history limits.
 - Run an optional [startup script](docs/manual/sessions.md#automatic-startup-script) after restoring the interactive session.
 - Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.

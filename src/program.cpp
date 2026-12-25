@@ -28,9 +28,8 @@ const QStringList Backend::variableActions{"sto", "rcl", "purg"};
 QString Backend::variableName(QString token) {
     if (token.size() >= 2 && token.startsWith("'") && token.endsWith("'"))
         token = token.sliced(1, token.size() - 2);
-    static const QStringList reserved{"help", "history", "results", "e"};
     if (controlWords.contains(token) || operations.contains(token) || Backend::statisticsKeys.contains(token) ||
-        variableActions.contains(token) || reports.contains(token) || reserved.contains(token))
+        variableActions.contains(token) || reports.contains(token) || token == "e")
         return {};
     return token;
 }
@@ -187,8 +186,7 @@ bool Backend::validProgram(const QString &source) {
                 blocks.last() != Block::CaseTest)) return false;
             blocks.removeLast();
         } else if (word == "undo" || word == "redo" ||
-            word.startsWith(':') || reports.contains(word) ||
-            word == "history" || word == "help" || word == "results") return false;
+            word.startsWith(':') || (word.startsWith('/') && word.size() > 1) || reports.contains(word)) return false;
         if (blocks.size() > 32) return false;
     }
     return blocks.isEmpty();

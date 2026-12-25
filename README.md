@@ -25,7 +25,7 @@ Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/
 ## Command-line calculator
 
 Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
-To exit, type `:quit` or press Ctrl+D at an empty prompt.
+To exit, type `/quit` or press Ctrl+D at an empty prompt.
 
 The first command here finds a matrix’s eigenvalues. The next adds a list
 and a string, then converts 100 km to miles.
@@ -42,6 +42,16 @@ Current source builds include `omarpn-tui`. Try it in a terminal at least
 ```sh
 ./build/omarpn-tui --fresh --no-config
 ```
+
+Type `/` and pause for 500 ms to open the command palette. **Division**
+is first, so pressing Enter on `/` divides Y by X before or after the
+palette appears. Type more letters to filter, or press Tab for immediate
+completion. Use ↑ and ↓ to choose a suggestion. Enter fills in the command,
+then a separate Enter runs it. Esc closes the palette and keeps your text.
+
+Both terminal clients accept `/help`, `/history`, `/results`, `/full`, `/run`,
+`/session` and `/quit`. See [slash commands](docs/manual/cli.md#slash-commands)
+for examples.
 
 Press **F9** or choose **Stack Inspector** from Ctrl+O. Up moves deeper,
 Down moves toward X, and Page Up and Page Down move a screen at a time.
@@ -87,7 +97,7 @@ Use Shift+Enter to insert a newline. If your terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
 newlines for review and undoes in one step. Enter submits the draft as
 one command, joining physical lines with spaces. Soft wraps are visual only.
-Type `:quit` or press Ctrl+D at an empty prompt to exit. Ctrl+Z suspends
+Type `/quit` or press Ctrl+D at an empty prompt to exit. Ctrl+Z suspends
 the calculator and `fg` resumes it.
 
 Ctrl+R searches history as you type. Repeat Ctrl+R for older matches,
@@ -127,13 +137,13 @@ the memory pane to make room for long values.
 
 The stack stays visible while you type. Wider terminals also show recent
 results and memory. Up and Down move between display rows, then recall commands at
-the edges. Ctrl+P and Ctrl+N browse history from any row. Open `stack`, `regs`, `vars`, `status`, `results` or `history` and
+the edges. Ctrl+P and Ctrl+N browse history from any row. Open `stack`, `regs`, `vars`, `status`, `/results` or `/history` and
 scroll with arrows or Page Up and Page Down. Esc returns to the prompt.
-Use `:full 1` to inspect a clipped value at stored precision.
+Use `/full 1` to inspect a clipped value at stored precision.
 
-Incomplete programs continue onto another line. Use `:show` to review
-the draft, `:back` to revise the last line or `:cancel` to discard it.
-Try `:run docs/examples/echohunt.rpn` from the repository root. Press 0 to
+Incomplete programs continue onto another line. Use `/show` to review
+the draft, `/back` to revise the last line or `/cancel` to discard it.
+Try `/run docs/examples/echohunt.rpn` from the repository root. Press 0 to
 scan and Q to quit the game. Programs read keys directly while waiting.
 Ctrl+G cancels a wait or a prompt. A frozen LCD stays visible until the
 next submission. Use `omarpn-cli` for automation.
@@ -233,8 +243,8 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
 In a terminal, run `omarpn-cli '3 4 + 5 *'` to get the same **35**. Run
-`omarpn-cli` without arguments for an interactive session. Type `help` to
-list commands or `help root` for a worked example.
+`omarpn-cli` without arguments for an interactive session. Type `/help` to
+list commands or `/help root` for a worked example.
 
 ## [User manual](docs/manual/README.md)
 

@@ -155,22 +155,20 @@ static bool readCommand(QString &line, const QByteArray &prompt, const QByteArra
         if (!CliEditor::read(continuing ? more : prompt, line, continuing)) return false;
         if (continuing) {
             if (line.isEmpty()) continue;
-            if (line == ":cancel") {
+            if (line == "/cancel") {
                 line.clear();
                 return true;
             }
-            if (line == ":back") {
+            if (line == "/back") {
                 draft.removeLast();
                 continue;
             }
-            if (line == ":show") {
+            if (line == "/show") {
                 output << draft.join('\n') << Qt::endl;
                 continue;
             }
         } else {
-            const auto first = line.simplified().section(' ', 0, 0);
-            if (line.startsWith(':') || line.startsWith('!') || first == "help" ||
-                first == "results" || first == "history") return true;
+            if (Terminal::isSlashCommand(line) || line.startsWith('!')) return true;
         }
         const bool extend = line.endsWith('\\');
         if (extend) line = line.chopped(1).trimmed();
@@ -182,7 +180,7 @@ static bool readCommand(QString &line, const QByteArray &prompt, const QByteArra
 }
 
 static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, const QString &topic) {
-    if (topic == ":session") {
+    if (topic == "/session") {
         CliSessions::help(out);
         return true;
     }
@@ -214,7 +212,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\nhelp [command]   help sqrt   :run PATH   :full [N | stack | regs | vars | results]\n:session [list | new | use | - | copy | rename | delete | help]\nresults [N | text]   N result\n<< ... >> name sto   ...> :show :back :cancel\nhistory [N] !! !42 !-3 !sin !?sqrt?\n:quit   Ctrl+D\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -293,7 +291,7 @@ int main(int argc, char **argv) {
     const bool fresh = args.removeAll("--fresh") > 0;
     const bool noColor = args.removeAll("--no-color") > 0;
     const auto first = args.value(0).simplified().section(' ', 0, 0);
-    if (first == "--help" || first == "-h" || first == "help")
+    if (first == "--help" || first == "-h" || first == "help" || first == "/help")
         return help(engine, output, errors, args.join(' ').simplified().section(' ', 1)) ? 0 : 1;
     const bool full = args.value(0) == "--full";
     const bool json = args.value(0) == "--json";

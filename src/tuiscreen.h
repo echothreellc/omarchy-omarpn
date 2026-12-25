@@ -30,6 +30,8 @@ struct View {
     bool review = false;
     Menu menu;
     QStringList candidates;
+    bool palette = false;
+    bool submitPalette = false;
     int candidate = 0;
     QString session, angle, base, wordSize, message;
     QStringList stack, memory, results;
