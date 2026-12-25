@@ -62,7 +62,7 @@ If checksum verification fails, stop and download both files again from the same
 
 Press **Super+Space** and search for **OmaRPN**. Installation leaves Omacalc and your key bindings unchanged.
 
-On Hyprland, the calculator requests a centered 416 × 572 floating window with five visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+On Hyprland, the calculator requests a centered 416 × 620 floating window with seven visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
 
 To uninstall the Arch package, run `sudo pacman -R omarpn`.
 

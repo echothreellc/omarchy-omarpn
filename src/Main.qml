@@ -9,7 +9,9 @@ ApplicationWindow {
     readonly property int designWidth: 320
     readonly property int designHeight: 440
     readonly property int startupWidth: Math.round(designWidth * 1.3)
-    readonly property int startupHeight: Math.round(designHeight * 1.3)
+    // Reserve two extra stack rows at launch without scaling the keypad.
+    readonly property real stackRowHeight: 18.5
+    readonly property int startupHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
     width: startupWidth
     height: startupHeight
 
@@ -590,7 +592,7 @@ ApplicationWindow {
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
                 readonly property real availableHeight: parent.height - 2 * win.scaled(5)
-                readonly property int capacity: Math.max(2, Math.floor(availableHeight / (18.5 * win.uiScale)))
+                readonly property int capacity: Math.max(2, Math.floor(availableHeight / (win.stackRowHeight * win.uiScale)))
                 readonly property real rowHeight: availableHeight / capacity
                 readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
                 readonly property var topMatrix: win.screenData.matrixRows[win.screenData.rows.length - 1]

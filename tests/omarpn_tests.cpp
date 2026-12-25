@@ -184,7 +184,7 @@ private slots:
         QVERIFY(write(command, "#!/bin/sh\necho \"$@\" >> \"$0.calls\"\n"));
         QVERIFY(QFile::setPermissions(command, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
         QQuickWindow window;
-        window.resize(416, 572);
+        window.resize(416, 620);
         floatOnFirstFrame(&window, command);
         const QString log = command + ".calls";
         QVERIFY(!QFile::exists(log));
@@ -196,7 +196,7 @@ private slots:
         QCOMPARE(batch.count("window = \"pid:" + QByteArray::number(QCoreApplication::applicationPid()) + "\""), 3);
         QVERIFY(batch.startsWith("--batch dispatch hl.dsp.window.float"));
         QVERIFY(batch.contains("action = \"on\""));
-        QVERIFY(batch.contains("resize") && batch.contains("x = 416, y = 572, relative = false"));
+        QVERIFY(batch.contains("resize") && batch.contains("x = 416, y = 620, relative = false"));
         QVERIFY(batch.contains("window.center"));
         window.resize(350, 600);
         window.update();
@@ -5195,7 +5195,7 @@ private slots:
     void matrixWindow_data() {
         QTest::addColumn<QSize>("size");
         QTest::addColumn<bool>("light");
-        QTest::newRow("default") << QSize(416, 572) << false;
+        QTest::newRow("default") << QSize(416, 620) << false;
         QTest::newRow("minimum") << QSize(292, 440) << true;
         QTest::newRow("tall") << QSize(416, 900) << false;
     }
@@ -6199,16 +6199,19 @@ private slots:
                 QCOMPARE(b.height(), right->height());
             }
         };
-        QCOMPARE(window->size(), QSize(416, 572));
+        QCOMPARE(window->size(), QSize(416, 620));
         checkLegends();
         const int levels = stack->property("levels").toInt();
-        QCOMPARE(levels, 5);
+        QCOMPARE(levels, 7);
         const QSizeF keySize = button->size();
+        window->resize(416, 572);
+        QTRY_COMPARE(stack->property("levels").toInt(), 5);
+        QCOMPARE(button->size(), keySize);
         window->resize(320, 440);
         QTRY_COMPARE(button->height(), 33.0);
         QCOMPARE(keySize.height(), 43.0);
         window->resize(416, 900);
-        QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
+        QTRY_VERIFY(stack->property("levels").toInt() >= levels + 11);
         QCOMPARE(button->height(), keySize.height());
         checkLegends();
         complexOption("imaginaryUnit");
@@ -6217,7 +6220,7 @@ private slots:
         window->resize(1920, 1080);
         QTRY_VERIFY(button->height() >= 1.8 * keySize.height());
         QTRY_VERIFY(button->width() >= 2 * keySize.width());
-        QTRY_VERIFY(stack->property("levels").toInt() >= levels - 1);
+        QTRY_VERIFY(stack->property("levels").toInt() >= 5);
         clickKey("3");
         clickKey("left");
         clickKey("sqrt");
@@ -6362,7 +6365,7 @@ private slots:
                 checkLegends();
             }
         }
-        window->resize(416, 572);
+        window->resize(416, 620);
         QTRY_COMPARE(button->size(), keySize);
 
         auto *angle = item(window->contentItem(), "angleIndicator");
