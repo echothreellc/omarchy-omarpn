@@ -1,6 +1,7 @@
 #pragma once
 
 #include "backend.h"
+#include "tuimenu.h"
 #include <string>
 
 struct screen;
@@ -8,7 +9,7 @@ struct screen;
 namespace Tui {
 enum class Key {
     Idle, Redraw, Close, Quit, Error, Enter, Cancel, Left, Right, Home, End, Backspace, Delete, Text,
-    Up, Down, PageUp, PageDown, Escape, Interrupt
+    Up, Down, PageUp, PageDown, Escape, Interrupt, Help, Actions, Tab
 };
 
 struct Event {
@@ -24,6 +25,7 @@ struct Draft {
 };
 
 struct View {
+    Menu menu;
     QString session, modes, wordSize, message;
     QStringList stack, memory, results;
     QStringList report, frozen;
@@ -49,6 +51,9 @@ public:
     bool small() const;
     bool draw(View &view, const Draft &draft);
     int pageSize() const;
+    void repaint();
+    bool ask(const QString &message, QString &answer);
+    bool confirm(const QString &message);
 
 private:
     screen *terminal = nullptr;

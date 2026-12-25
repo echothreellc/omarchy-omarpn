@@ -102,9 +102,8 @@ void Workspace::present(const Terminal::Reply &reply, QTextStream &output) {
     }
     using Terminal::Action;
     if (reply.action == Action::Help) {
-        const auto entry = Terminal::lookupHelp(engine, reply.topic);
-        if (entry.usage.isEmpty()) output << QObject::tr("Use omarpn-cli for this view.");
-        else view.report = {entry.usage, entry.note, entry.example};
+        if (reply.topic.isEmpty()) view.menu.open(Page::Shortcuts, false);
+        else view.report = helpText(engine, reply.topic);
     } else if (reply.action == Action::Results) {
         for (const auto &row : reply.results)
             view.report << QString("%1  %2  →  %3").arg(row.number).arg(row.expression, row.value);
@@ -138,8 +137,74 @@ void Workspace::present(const Terminal::Reply &reply, QTextStream &output) {
     }
 }
 
-bool Workspace::input(Event event, int pageSize, QTextStream &output, QString &messages) {
+void Workspace::help() {
+    auto &menu = view.menu;
+    menu.topic.clear();
+    if (view.report.isEmpty()) {
+        const auto line = QString::fromStdWString(draft.text);
+        const auto cursor = QString::fromWCharArray(draft.text.data(), draft.cursor).size();
+        for (auto span : Terminal::classify(engine, line)) {
+            if (cursor < span.start || cursor > span.start + span.length) continue;
+            const auto token = line.mid(span.start, span.length);
+            if (token == ":session" || !Terminal::lookupHelp(engine, token).usage.isEmpty()) {
+                menu.topic = helpText(engine, token);
+                break;
+            }
+        }
+    }
+    menu.open(menu.topic.isEmpty() ? Page::Shortcuts : Page::Topic, !view.report.isEmpty());
+}
+
+Binding Workspace::browse(Event event, int height) {
+    auto &menu = view.menu;
     const auto key = event.key;
+    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit) {
+        if (menu.filter.isEmpty()) menu = {};
+        else { menu.filter.clear(); menu.search(); }
+    } else if (key == Key::Tab || key == Key::Help || key == Key::Actions) {
+        const bool actions = key == Key::Actions || (key == Key::Tab && menu.page == Page::Shortcuts);
+        menu.open(actions ? Page::Actions : Page::Shortcuts, menu.report);
+    } else if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown) {
+        menu.navigate(key, height);
+    } else if (key == Key::Enter && menu.page == Page::Actions && !menu.items.isEmpty()) {
+        const auto item = menu.items[menu.selected];
+        menu = {};
+        return item;
+    } else if (menu.page != Page::Topic && (key == Key::Text || key == Key::Backspace)) {
+        if (key == Key::Text) menu.filter += QString::fromWCharArray(&event.character, 1);
+        else if (!menu.filter.isEmpty()) menu.filter.chop(menu.filter.back().isLowSurrogate() ? 2 : 1);
+        menu.search();
+    }
+    return {};
+}
+
+bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    const int pageSize = screen.pageSize();
+    auto key = event.key;
+    QString line;
+    const bool editing = !pending.isEmpty() || !draft.text.empty();
+    if (view.menu.page != Page::None) {
+        const auto item = browse(event, pageSize);
+        switch (item.action) {
+        case Action::Shortcuts: view.menu.open(Page::Shortcuts, !view.report.isEmpty()); return true;
+        case Action::Redraw: screen.repaint(); return true;
+        case Action::ToggleMemory: view.hideMemory = !view.hideMemory; return true;
+        case Action::Previous: key = Key::Up; break;
+        case Action::Next: key = Key::Down; break;
+        case Action::Run: key = Key::Enter; break;
+        case Action::Clear:
+        case Action::Back: key = Key::Escape; break;
+        case Action::Quit: return editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"));
+        case Action::Command: line = item.command; key = Key::Enter; break;
+        default: return true;
+        }
+    } else if (key == Key::Help) {
+        help();
+        return true;
+    } else if (key == Key::Actions) {
+        view.menu.open(Page::Actions, !view.report.isEmpty());
+        return true;
+    }
     if (!view.report.isEmpty()) {
         if (key == Key::Escape || key == Key::Cancel || key == Key::Enter) {
             view.report.clear();
@@ -150,7 +215,11 @@ bool Workspace::input(Event event, int pageSize, QTextStream &output, QString &m
             view.scroll += key == Key::Down ? 1 : pageSize;
         return true;
     }
-    if (key == Key::Quit) return !draft.text.empty() || !pending.isEmpty();
+    if (key == Key::Quit) return editing;
+    if (key == Key::Escape) {
+        if (editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;
+        key = Key::Cancel;
+    }
     if (key == Key::Up || key == Key::Down) recall(key == Key::Up ? -1 : 1);
     else if (key == Key::Cancel) {
         pending.clear();
@@ -159,7 +228,7 @@ bool Workspace::input(Event event, int pageSize, QTextStream &output, QString &m
         view.continuation = 0;
         view.message.clear();
     } else if (key == Key::Enter) {
-        const auto line = submission();
+        if (line.isEmpty()) line = submission();
         view.continuation = pending.isEmpty() ? 0 : pending.size() + 1;
         if (line.isEmpty()) return true;
         output.seek(0);
@@ -171,7 +240,7 @@ bool Workspace::input(Event event, int pageSize, QTextStream &output, QString &m
         present(reply, output);
         output.flush();
         view.message = messages.simplified();
-        if (messages.contains('\n') && messages.trimmed().contains('\n')) {
+        if (messages.trimmed().contains('\n')) {
             view.report = messages.trimmed().split('\n');
             view.message.clear();
         }

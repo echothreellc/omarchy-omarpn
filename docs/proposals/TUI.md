@@ -1,11 +1,10 @@
 # Full-screen terminal calculator
 
-**Phase 1D complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
-uses the shared library and ncursesw. It supports a responsive stack, reports,
-command history and continuation input. The program LCD and prompts are available. Searchable help and actions are next. Track progress in the
-[terminal roadmap](../../ROADMAP.md#terminal-experience). Build **`omarpn-tui` as a separate executable from phase 1**.
-Keep `omarpn-cli` as the interactive shell and batch calculator. Both
-terminal programs use the same calculator engine, commands and sessions.
+**Phase 1 complete.** The [terminal preview](../../README.md#full-screen-terminal-preview)
+shares commands and sessions with `omarpn-cli`. It supports a responsive
+stack, reports, history, continuation lines, interactive programs,
+searchable F1 help and Ctrl+O actions. The CLI remains the shell and batch
+calculator. Track later phases in the [terminal roadmap](../../ROADMAP.md#terminal-experience).
 
 From phase 1, expose the statistics commands available in the shared engine
 through typed input. Add the [F8 analysis view](#statistics-f8) in phase 4
@@ -637,8 +636,10 @@ The [terminal fixture](../../tests/terminal_tests.cpp) submits commands
 directly through `Terminal::Workspace` and through the CLI in a pseudo-terminal.
 It compares stored values, errors and histories. It also checks that a failed
 ordinary command retains earlier steps, while a failed `:run` restores the
-checkpoint including undo history. Extend this fixture to the TUI adapter
-when the executable is available.
+checkpoint including undo history. The [TUI tests](../../tests/tui.py) exercise both executables through a
+pseudo-terminal, including the same named session across processes.
+They check the LCD, resize, suspend and resume, action and help filters,
+draft preservation, raw history and terminal restoration.
 
 ### Session ownership
 

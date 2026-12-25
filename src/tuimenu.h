@@ -1,0 +1,38 @@
+#pragma once
+
+#include <QStringList>
+
+class Backend;
+
+namespace Tui {
+enum class Key;
+enum class Page { None, Topic, Shortcuts, Actions };
+enum class Action {
+    None, Help, Shortcuts, Actions, Previous, Next, Run, Clear, Redraw, ToggleMemory,
+    Quit, Back, Command
+};
+
+struct Binding {
+    Action action;
+    QString key, label, context;
+    QString command = {};
+    QString hint() const;
+};
+
+struct Menu {
+    Page page = Page::None;
+    QList<Binding> items;
+    QStringList topic;
+    QString filter;
+    int selected = 0;
+    bool report = false;
+
+    void open(Page target, bool fromReport);
+    void search();
+    void navigate(Key key, int height);
+    QString title() const;
+};
+
+QStringList hints(bool editing, bool report);
+QStringList helpText(const Backend &engine, const QString &topic);
+}

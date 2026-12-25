@@ -7,11 +7,13 @@ class Workspace {
 public:
     Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh);
     void refresh();
-    bool input(Event event, int pageSize, QTextStream &output, QString &messages);
+    bool input(Event event, Screen &screen, QTextStream &output, QString &messages);
     View view;
     Draft draft;
 
 private:
+    void help();
+    Binding browse(Event event, int height);
     void recall(int step);
     QString submission();
     void present(const Terminal::Reply &reply, QTextStream &output);

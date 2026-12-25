@@ -7,8 +7,7 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up
 
-Continue [phase 1 of the full-screen terminal calculator](docs/proposals/TUI.md).
-Interactive programs now run in the TUI. Next, add searchable help and actions (phase 1E).
+Start [phase 2 of the full-screen terminal calculator](docs/proposals/TUI.md#command-editor) with the multiline editor.
 Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
 
 ## Calculator features
@@ -97,7 +96,9 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Terminal experience
 
-- [ ] Add an [Omarchy-style full-screen terminal calculator](docs/proposals/TUI.md) as `omarpn-tui`. Share the calculator engine and terminal command handling with `omarpn-cli`. Include the [interactive program display](docs/proposals/TUI.md#running-interactive-programs) in phase 1.
+- [x] **TUI phase 1.** Add [`omarpn-tui`](docs/proposals/TUI.md) with shared CLI sessions, a responsive stack, interactive programs, searchable help and an action menu.
+- [ ] **TUI phase 2.** Add multiline editing, external editing, highlighting, completion and reverse search.
+- [ ] **TUI phase 3.** Add the stack browser, precision inspection, copying and indexed operations.
 - [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
 - [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
 - [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.

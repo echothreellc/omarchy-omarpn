@@ -114,11 +114,13 @@ bool CliSessions::fail(const QString &message) {
 }
 
 CliSessions::Lock CliSessions::acquire(const QString &name) {
+    lockBusy = false;
     // Keep locks outside the directories that can move or disappear.
     auto guard = std::make_unique<QLockFile>(stateDirectory() + "/.session-" + name + ".lock");
     guard->setStaleLockTime(0);
     if (!guard->tryLock()) {
-        fail(label(name) + ": " + (guard->error() == QLockFile::LockFailedError
+        lockBusy = guard->error() == QLockFile::LockFailedError;
+        fail(label(name) + ": " + (lockBusy
             ? QObject::tr("Session already open in another terminal") : QObject::tr("Cannot lock session")));
         return {};
     }

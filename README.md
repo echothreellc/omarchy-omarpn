@@ -50,7 +50,17 @@ Ctrl+D at an empty prompt to exit. Ctrl+Z suspends the calculator and
 Without `--fresh`, the TUI shares the CLI's saved sessions and history.
 Close a named session in one before opening it in the other with
 `--session NAME`. The CLI options `--no-config`, `--no-startup`, `--full`
-and `--no-color` also work here.
+and `--no-color` also work here. If a session is locked, enter another
+session name, type `--fresh` or press Esc to exit.
+
+Press **F1** on a command for its usage and examples. At an empty prompt
+F1 opens **Keyboard shortcuts**. Type a key such as `^P` or an action such
+as `undo` to filter. Enter in help never runs an action.
+
+Press **Ctrl+O** for **Actions**, type to filter and press Enter to run the
+selected action. Tab switches between shortcuts and actions. Esc clears
+the filter first, then returns to your draft. The menu also lets you hide
+the memory pane to make room for long values.
 
 The stack stays visible while you type. Wider terminals also show recent
 results and memory. Use Up and Down to recall commands, or Ctrl+P and

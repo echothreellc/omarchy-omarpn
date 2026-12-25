@@ -12,7 +12,7 @@ depends=('glibc' 'gcc-libs' 'gmp' 'hicolor-icon-theme' 'libedit' 'libmpc' 'ncurs
          'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal')
 optdepends=('ttf-ia-writer: preferred stack display font')
 makedepends=('cmake' 'gcc' 'make' 'pkgconf')
-checkdepends=('python' 'desktop-file-utils' 'ttf-liberation')
+checkdepends=('python' 'util-linux' 'desktop-file-utils' 'ttf-liberation')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('@SHA256@')
 

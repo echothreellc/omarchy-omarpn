@@ -28,6 +28,7 @@ public:
     static QStringList completions(const QString &before, bool fresh);
 
     bool open(const QString &name);
+    bool busy() const { return lockBusy; }
     bool persist();
     void remember(const QByteArray &command);
     // True when the caller should display the newly loaded stack.
@@ -57,6 +58,7 @@ private:
     QString defaultName, active;
     std::optional<QString> previous;
     Lock lock;
+    bool lockBusy = false;
     QByteArray lastState;
     QList<QByteArray> pending;
     QTextStream &out, &errors;

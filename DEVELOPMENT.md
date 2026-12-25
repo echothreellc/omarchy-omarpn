@@ -88,8 +88,15 @@ On a fresh configure, `OMARPN_BUILD_TUI` defaults to the value of
 `OMARPN_BUILD_GUI`. Set both explicitly when reusing a build directory.
 Use `-DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON` for both terminal clients
 or `-DOMARPN_BUILD_TUI=OFF` to skip ncurses discovery. The TUI test uses
-Python 3.11 or later and a pseudo-terminal. Run `bin/test -R '^tui$'` or
+Python 3.11 or later, `script` from util-linux and a pseudo-terminal. Run `bin/test -R '^tui$'` or
 `python3 tests/tui.py /usr/bin/omarpn-tui` to check an installed binary.
+
+The [TUI event loop](src/tui.cpp) submits commands through
+[the workspace](src/tuiworkspace.cpp). Keep ncurses drawing, terminal
+modes and key decoding in [tuiscreen.cpp](src/tuiscreen.cpp). Route
+program pauses through [tuiprogram.cpp](src/tuiprogram.cpp) and keep
+help, actions and footer bindings together in [tuimenu.cpp](src/tuimenu.cpp).
+The TUI and desktop load the same [catalogs](src/catalogs.qrc).
 
 For a terminal frontend, link `omarpn_terminal`. This internal library depends
 on `omarpn_core` and works without a terminal editor or display server.

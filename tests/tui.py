@@ -115,6 +115,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     with launch("--session", "work") as t:
         t.expect(b"OmaRPN")
         with launch("--session", "work", status=1) as locked:
+            locked.expect(b"--fresh")
+            locked.send(b"\033")
             locked.expect(b"\033[?1049l")
             locked.expect(b"Session already open")
         t.send(b"\033[200~1200\n34 +\n\033[201~")
@@ -298,4 +300,105 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Program cancelled")
         t.send(b"3 4 +\r\x0c")
         t.expect("3 4 +  →  7".encode())
+        t.send(b"\x04")
+
+    with launch("--session", "help", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\033OP")
+        t.expect(b"principal square root")
+        t.send(b"\t\x0c")
+        t.expect(b"Keyboard shortcuts")
+        t.send(b"^P\r\x0c")
+        t.expect(b"Previous command")
+        t.send(b"\033")
+        t.expect(b"Type to filter")
+        t.send(b"nonsense")
+        t.expect(b"No matches")
+        t.send(b"\033")
+        t.expect(b"Type to filter")
+        t.send(b"Enter\x0c")
+        t.expect(b"Enter  Run")
+        t.expect(b"Enter  Close")
+        t.send(b"\033")
+        t.expect(b"Type to filter")
+        t.send(b"\t\x0c")
+        t.expect(b"Actions")
+        t.expect(b"Select   Esc")
+        t.send(b"\033")
+        t.expect(b"49 sqrt")
+        t.send(b"\033OQ\033[24~\r\x0c")
+        t.expect("49 sqrt  →  7".encode())
+        t.send(b"2 +\x0f")
+        t.expect(b"Select   Esc")
+        t.send(b"shortcuts\r\x0c")
+        t.expect(b"Keyboard shortcuts")
+        t.send(b"\033")
+        t.expect(b"2 +")
+        t.send(b"\x0fquit\r")
+        t.expect(b"Discard draft?")
+        t.send(b"\r")
+        t.expect(b"2 +")
+        t.send(b"\r\x0fundo\r\x0c")
+        t.expect(b"OmaRPN")
+        t.expect(b"Y 2")
+        t.expect(b"X 1")
+        t.send(b"\x0fredo\r\x0c")
+        t.expect(b"[1]")
+        t.send(b"\x0fquit\r")
+    assert (state / "sessions/help/history").read_bytes().splitlines() == [b"49 sqrt", b"2 +", b"undo", b"redo"]
+
+    with launch("--session", "work", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        with launch("--session", "work", "--no-config") as other:
+            other.expect(b"--fresh")
+            other.send(b"--fresh\r")
+            other.expect(b"(fresh)")
+            other.send(b"\x04")
+        t.send(b":session copy scratch\r:session delete scratch\r")
+        t.expect(b"Delete session 'scratch'")
+        t.send(b"\r")
+        t.expect(b"OmaRPN")
+        assert (state / "sessions/scratch").is_dir()
+        t.send(b":session delete scratch\r")
+        t.expect(b"Delete session 'scratch'")
+        t.send(b"y\r")
+        t.expect(b"Deleted session")
+        assert not (state / "sessions/scratch").exists()
+        t.send(b"\x04")
+
+    # Cross the actual CLI/TUI boundary in both directions. A hidden digit,
+    # saved observations and undo state must survive process changes.
+    def cli_session(data):
+        cli = str(Path(binary).with_name("omarpn-cli"))
+        return subprocess.run(["script", "-qec", '"$OMARPN_CLI" --session shared --no-config --no-color',
+                               "/dev/null"], env=dict(os.environ, OMARPN_CLI=cli, TERM="xterm"),
+                              input=data + b"quit\n", capture_output=True, timeout=5, check=True).stdout
+
+    precision = b"1." + b"0" * 62 + b"1"
+    cli_session(b"[[1 65][2 70][3 75][4 85][5 90]] stosig 1 2 colsig linfit\n" + precision + b"\n")
+    with launch("--session", "shared", "--no-config") as t:
+        t.expect(b"shared")
+        t.send(b"1 -\r")
+        t.expect(b"1e-63")
+        t.send(b"mean\rlr\r6 predy\r\x0c")
+        t.expect(b"OmaRPN")
+        t.expect(b"[3 77]")
+        t.expect(b"57.5")
+        t.expect(b"6.5")
+        t.expect(b"96.5")
+        t.send(b"quit\r")
+    restored = cli_session(b"undo\nredo\n:full stack\nhistory\n")
+    assert b"X 1  96.5" in restored and b"1e-63" in restored and b"6 predy" in restored
+
+    language = Path(root, ".config/omarchy/language")
+    language.parent.mkdir(parents=True)
+    language.write_text("de\n")
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"STAPEL")
+        t.resize(40, 10)
+        t.expect(b"STAPEL")
+        t.send(b"\033OP")
+        t.expect("Tastenkürzel".encode())
+        t.send(b"\033")
+        t.expect(b"STAPEL")
         t.send(b"\x04")

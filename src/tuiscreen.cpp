@@ -74,6 +74,10 @@ bool Screen::open(bool color) {
         init_pair(3, COLOR_CYAN, -1);
         init_pair(4, COLOR_RED, -1);
     }
+    // Reserve Alt shortcuts without interpreting their Escape prefix as a
+    // request to discard the draft. Do not override terminfo function keys.
+    for (const char *sequence : {"\033m", "\033p", "\033s"})
+        define_key(sequence, KEY_MAX + 3);
     pasteSupported = define_key("\033[200~", pasteBegin) == OK && define_key("\033[201~", pasteEnd) == OK;
     pasteMode(true);
     return resize();
@@ -137,6 +141,7 @@ Event Screen::next(int timeout) {
         case KEY_ENTER: return {Key::Enter};
         case KEY_BACKSPACE: return {Key::Backspace};
         case KEY_DC: return {Key::Delete};
+        case KEY_F(1): return {Key::Help};
         case KEY_UP: return {Key::Up};
         case KEY_DOWN: return {Key::Down};
         case KEY_PPAGE: return {Key::PageUp};
@@ -157,6 +162,8 @@ Event Screen::next(int timeout) {
         case 12: clearok(stdscr, true); return {Key::Redraw};
         case 1: return {Key::Home};
         case 5: return {Key::End};
+        case 15: return {Key::Actions};
+        case 9: return {Key::Tab};
         case 16: return {Key::Up};
         case 14: return {Key::Down};
         case 27: return {Key::Escape};
@@ -266,11 +273,11 @@ void workspace(const View &view) {
     }
 }
 
-void report(View &view, int height) {
+void report(const QStringList &lines, int &scroll, int height) {
     // Wrap the original strings afresh on resize. Never feed display text back to the engine.
     const int width = COLS - 2;
     std::vector<std::wstring> rows;
-    for (const auto &line : view.report) {
+    for (const auto &line : lines) {
         const auto text = printable(line);
         size_t start = 0;
         do {
@@ -282,9 +289,9 @@ void report(View &view, int height) {
             start = end;
         } while (start < text.size());
     }
-    view.scroll = qBound(0, view.scroll, qMax(0, int(rows.size()) - height));
-    for (int row = 0; row < height && row + view.scroll < int(rows.size()); ++row) {
-        put(row + 2, 1, rows[row + view.scroll], width);
+    scroll = qBound(0, scroll, qMax(0, int(rows.size()) - height));
+    for (int row = 0; row < height && row + scroll < int(rows.size()); ++row) {
+        put(row + 2, 1, rows[row + scroll], width);
     }
 }
 }
@@ -317,6 +324,76 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
     return refresh() != ERR;
 }
 
+void Screen::repaint() {
+    clearok(stdscr, true);
+}
+
+bool Screen::ask(const QString &message, QString &answer) {
+    Draft response;
+    bool redraw = true;
+    while (true) {
+        if (redraw && !program({}, message, &response, false)) return false;
+        const auto event = next();
+        redraw = event.key != Key::Idle;
+        if (event.key == Key::Close || event.key == Key::Error) {
+            stopping = 1;
+            return false;
+        }
+        if (event.key == Key::Escape || event.key == Key::Interrupt || event.key == Key::Quit) return false;
+        if (small()) continue;
+        if (event.key == Key::Enter) {
+            answer = QString::fromStdWString(response.text).trimmed();
+            return true;
+        }
+        response.edit(event);
+    }
+}
+
+bool Screen::confirm(const QString &message) {
+    QString answer;
+    return ask(message, answer) && (answer.toLower() == "y" || answer.toLower() == "yes");
+}
+
+static void menuPanel(Menu &menu, int height) {
+    const int width = COLS - 2;
+    const bool actions = menu.page == Page::Actions;
+    const bool topic = menu.page == Page::Topic;
+    const auto tab = actions || topic ? QObject::tr("Keyboard shortcuts") : QObject::tr("Actions");
+    const auto title = printable(menu.title());
+    put(0, 1, title, width, A_BOLD | COLOR_PAIR(1));
+    right(0, cells(title) + 3, width - cells(title) - 2, "Tab  " + tab, COLOR_PAIR(3));
+    mvhline(1, 1, '-', width);
+    if (topic) {
+        curs_set(0);
+        report(menu.topic, menu.selected, height);
+    } else {
+        curs_set(1);
+        const int first = qMax(0, menu.selected - height + 1);
+        if (menu.items.isEmpty()) put(2, 1, printable(QObject::tr("No matches")), width);
+        for (int i = first; i < first + height && i < menu.items.size(); ++i) {
+            const auto &item = menu.items[i];
+            const bool active = i == menu.selected;
+            const auto label = (active ? "> " : "  ") + item.hint();
+            const int style = active ? A_REVERSE : A_NORMAL;
+            const int row = i - first + 2;
+            const int context = actions ? 0 : cells(printable(item.context)) + 2;
+            if (active) mvhline(row, 1, ' ' | A_REVERSE, width);
+            put(row, 1, printable(label), width - context, style);
+            if (context) right(row, COLS - 1 - context, context, item.context, style);
+        }
+        mvhline(LINES - 4, 1, '-', width);
+        if (menu.filter.isEmpty()) put(LINES - 2, 3, printable(QObject::tr("Type to filter")), width - 2);
+    }
+    auto footer = QObject::tr("Esc  Back");
+    if (actions) footer = QObject::tr("Enter  Select") + "   " + footer;
+    put(LINES - 1, 1, printable(footer), width, A_BOLD);
+    if (!topic) {
+        Draft filter;
+        filter.set(menu.filter);
+        inputLine(LINES - 2, filter, L"/");
+    }
+}
+
 bool Screen::draw(View &view, const Draft &draft) {
     if (pasting) return true;
     erase();
@@ -326,6 +403,10 @@ bool Screen::draw(View &view, const Draft &draft) {
         curs_set(0);
         put(0, 0, printable(QObject::tr("Resize to 40 x 10")), COLS, A_BOLD);
         if (LINES > 1) put(1, 0, edit, COLS);
+        return refresh() != ERR;
+    }
+    if (view.menu.page != Page::None) {
+        menuPanel(view.menu, pageSize());
         return refresh() != ERR;
     }
     const int width = COLS - 2;
@@ -339,8 +420,7 @@ bool Screen::draw(View &view, const Draft &draft) {
     mvhline(1, 1, '-', width);
     if (!view.report.isEmpty()) {
         curs_set(0);
-        report(view, pageSize());
-        put(LINES - 1, 1, printable(QObject::tr("Esc  Back")), width, A_BOLD);
+        report(view.report, view.scroll, pageSize());
     } else {
         curs_set(1);
         if (view.frozen.isEmpty()) workspace(view);
@@ -352,10 +432,13 @@ bool Screen::draw(View &view, const Draft &draft) {
             workspace(view);
             panel(view.frozen, 2, false, 2);
         }
-        auto hints = printable(QObject::tr("Enter  Run")) + L"   " + edit;
-        auto more = hints + L"   " + printable(QObject::tr("Ctrl+L  Redraw"));
-        if (cells(more) <= width) hints = more;
-        put(LINES - 1, 1, hints, width, A_BOLD);
+    }
+    int col = 1;
+    for (const auto &hint : hints(!draft.text.empty() || view.continuation, !view.report.isEmpty())) {
+        const auto label = printable(hint);
+        if (col + cells(label) > COLS - 1) break;
+        put(LINES - 1, col, label, cells(label), A_BOLD);
+        col += cells(label) + 3;
     }
     if (view.frozen.isEmpty() || LINES >= 13) mvhline(LINES - 4, 1, '-', width);
     put(LINES - 3, 1, printable(view.message), width, COLOR_PAIR(4));

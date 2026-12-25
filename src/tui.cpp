@@ -49,19 +49,25 @@ int run(Options options, Translator &translator, QString &failure) {
     Tui::Screen screen;
     if (!screen.open(config.colorsEnabled(options.noColor))) return 1;
 
-    failure = QObject::tr("Terminal I/O failed.");
     Backend engine;
     if (!options.noConfig) config.apply(engine, options.name, options.fresh);
     Terminal::Workspace workspace(engine, config, output, output, !options.noConfig && !options.noStartup, options.full);
     auto &sessions = workspace.sessions;
-    if (!options.fresh && !sessions.open(options.name)) {
+    while (!options.fresh && !sessions.open(options.name)) {
+        output.flush();
         failure = messages.trimmed();
-        return 1;
+        QString choice;
+        if (!sessions.busy() || !screen.ask(failure + "  " +
+            QObject::tr("Enter a session name, --fresh or Esc to exit"), choice)) return 1;
+        if (choice == "--fresh") options.fresh = true;
+        else if (CliSessions::validName(choice)) options.name = choice;
+        else if (choice.isEmpty()) return 1;
+        output.seek(0);
+        messages.clear();
     }
-    // Destructive session dialogs belong to the session browser.
-    sessions.confirmDelete = [&](const QString &) {
-        output << QObject::tr("Use omarpn-cli for this view.");
-        return false;
+    failure = QObject::tr("Terminal I/O failed.");
+    sessions.confirmDelete = [&](const QString &name) {
+        return screen.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
     };
     const auto result = workspace.startup(engine);
     if (!result.ok()) output << diagnostic(result);
@@ -86,8 +92,14 @@ int run(Options options, Translator &translator, QString &failure) {
         if (event.key == Key::Close) break;
         redraw = event.key != Key::Idle;
         if (!redraw || event.key == Key::Redraw) continue;
-        if (screen.small() && event.key != Key::Cancel && event.key != Key::Quit) continue;
-        if (!app.input(event, screen.pageSize(), output, messages)) break;
+        if (screen.small()) {
+            if (event.key == Key::Quit && app.draft.text.empty() && !app.view.continuation) break;
+            if (event.key != Key::Cancel) continue;
+            app.view.menu = {};
+            app.view.report.clear();
+            app.view.scroll = 0;
+        }
+        if (!app.input(event, screen, output, messages)) break;
     }
     if (sessions.persist()) return 0;
     failure = messages.trimmed();
