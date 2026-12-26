@@ -44,6 +44,7 @@ void Client::configure(const Config &config) {
     for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
         if (it.key().startsWith("llm_")) settings.insert(it.key(), config.value(it.key()));
     base = config.enabled ? endpoint(settings.value("llm_url")) : QUrl{};
+    cancel();
 }
 
 QString Client::status() const {
@@ -62,7 +63,9 @@ bool Client::authorize(const Confirm &confirm) {
     QStringList binding{base.toString(QUrl::FullyEncoded)};
     for (const auto &key : {"llm_provider", "llm_model", "llm_decision_model", "llm_embedding_model", "llm_api_key_env"})
         if (!settings.value(key).isEmpty()) binding << key + QString("=") + settings.value(key);
-    approved = confirm && confirm(QObject::tr("Allow requests to %1? [y/N]").arg(binding.join("  ")));
+    const auto requested = settings;
+    approved = confirm && confirm(QObject::tr("Allow requests to %1? [y/N]").arg(binding.join("  "))) &&
+               enabled() && requested == settings;
     return approved;
 }
 }

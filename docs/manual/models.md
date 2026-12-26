@@ -29,3 +29,19 @@ Use `/config help` for supported values. Unset `llm_url` or `llm_model` to
 disable requests. `--fresh` still loads settings. Use `--no-config` to skip
 settings and startup scripts. Retrieval and classifier preferences are
 reserved for later phases.
+
+## Provider limits
+
+Both adapters use nonstreaming requests. The default timeout is 120 seconds.
+Set `llm_timeout` in seconds and `llm_max_tokens` for the output reserve
+(default 4096). With `llm_context_size = auto` the server sets the context.
+An explicit size enables a conservative local estimate using UTF-8 bytes
+plus message overhead and reserved output. Native Ollama also receives
+the requested context size. If the estimate exceeds the budget, increase
+the context or reduce the output reserve. No input is silently shortened.
+
+Responses are limited to 128 KiB. The client requests uncompressed replies
+and rejects other encodings. Requests never follow redirects. For a
+connection error, check the provider, base path and certificate. For an
+authentication error, verify the environment variable in the launching
+shell. The calculator never prints the header or server error body.
