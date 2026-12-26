@@ -1386,7 +1386,7 @@ The proposed 16,384-token output allowance was never tested.
 
 Keep the CLI and TUI on one shared cache. Preserve incremental updates by hashing the exact text sent for each document.
 
-- [ ] **13A** Track the SQLite schema with `PRAGMA user_version`. Adopt compatible unversioned `vectors_v1` caches without re-embedding. Recreate incompatible older cache tables transactionally. Test rollback and leave newer, unknown schemas untouched.
+- [x] **13A** Track the SQLite schema with `PRAGMA user_version`. Adopt compatible unversioned `vectors_v1` caches without re-embedding. Recreate incompatible older cache tables transactionally. Test rollback and leave newer, unknown schemas untouched.
 - [ ] **13B** Centralize the embedding format versions for functions and worked examples. Cover changes to preprocessing, document construction, embedding prefixes and normalization. Document when to bump each version and verify that a bump invalidates only the affected catalog.
 - [ ] **13C** Prefer an immutable model digest when the provider reports one. Fall back to the reported revision and configured model identity. Test a changed digest under the same tag and document when a silent replacement requires `/llm retrieval rebuild`. When neither digest nor revision is available, offer an opt-in comparison against a stored embedding of fixed public text during explicit maintenance. Disclose the extra provider request, test tolerance for numerical variation and report suspected changes without automatically discarding vectors.
 - [ ] **13D** Track last use separately from build time and periodically prune inactive namespaces after a configurable retention period. Test reuse, expiry and concurrent CLI and TUI access with a controlled clock.

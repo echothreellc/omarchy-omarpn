@@ -31,6 +31,27 @@ int main(int argc, char **argv) {
     sqlite3 *db = nullptr;
     CHECK(sqlite3_open(path, &db) == SQLITE_OK);
     auto execute = [&](const char *sql) { CHECK(sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK); };
+    auto number = [&](const char *sql) {
+        sqlite3_stmt *q = nullptr;
+        CHECK(sqlite3_prepare_v2(db, sql, -1, &q, nullptr) == SQLITE_OK);
+        CHECK(sqlite3_step(q) == SQLITE_ROW);
+        const auto value = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+        return value;
+    };
+    execute("PRAGMA user_version=0");
+    CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.size() == 1);
+    CHECK(number("PRAGMA user_version") == Cache::schemaVersion);
+    execute("PRAGMA user_version=999");
+    CHECK(!Cache::read(key, hashes, snapshot) && !Cache::clear({}) && !Cache::save(key, hashes, index));
+    CHECK(number("PRAGMA user_version") == 999 && number("SELECT count(*) FROM vectors_v1") == 2);
+    execute("PRAGMA user_version=0; DROP TABLE vectors_v1; CREATE VIEW vectors_v1 AS SELECT 42 AS old");
+    CHECK(!Cache::read(key, hashes, snapshot));
+    CHECK(number("PRAGMA user_version") == 0 && number("SELECT old FROM vectors_v1") == 42);
+    execute("DROP VIEW vectors_v1; CREATE TABLE vectors_v1(old TEXT)");
+    CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.isEmpty());
+    CHECK(Cache::save(key, hashes, index));
+    hashes["example.one"] = Cache::digest("changed again");
     execute("BEGIN EXCLUSIVE");
     CHECK(!Cache::read(key, hashes, snapshot));
     execute("ROLLBACK");

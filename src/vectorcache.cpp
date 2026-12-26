@@ -55,11 +55,33 @@ struct Database {
         return sqlite3_db_config(db, SQLITE_DBCONFIG_RESET_DATABASE, 0, nullptr) == SQLITE_OK &&
                reset && initialize();
     }
+    qint64 scalar(const char *sql) {
+        sqlite3_stmt *s = nullptr;
+        if (sqlite3_prepare_v2(db, sql, -1, &s, nullptr) != SQLITE_OK) return -1;
+        const qint64 result = sqlite3_step(s) == SQLITE_ROW ? sqlite3_column_int64(s, 0) : -1;
+        sqlite3_finalize(s);
+        return result;
+    }
+    bool compatible() {
+        return scalar("SELECT group_concat(name||':'||upper(type)||':'||pk, ',') = "
+                      "'ns:BLOB:1,id:TEXT:2,hash:BLOB:0,dim:INTEGER:0,data:BLOB:0,built:INTEGER:0' "
+                      "FROM pragma_table_info('vectors_v1')") == 1;
+    }
     bool initialize() {
-        return exec("PRAGMA max_page_count=16384; PRAGMA temp_store=MEMORY;"
-                    "CREATE TABLE IF NOT EXISTS vectors_v1("
+        if (!exec("PRAGMA max_page_count=16384; PRAGMA temp_store=MEMORY")) return false;
+        const auto version = scalar("PRAGMA user_version");
+        if (version == schemaVersion) return compatible();
+        if (version != 0 || !exec("BEGIN IMMEDIATE")) return false;
+        // Recheck after taking the writer lock. Closing rolls back any failed migration.
+        const auto locked = scalar("PRAGMA user_version");
+        if (locked == schemaVersion) return compatible() && exec("COMMIT");
+        if (locked != 0) return false;
+        if (!compatible() && !exec("DROP TABLE IF EXISTS vectors_v1;"
+                    "CREATE TABLE vectors_v1("
                     "ns BLOB, id TEXT, hash BLOB, dim INTEGER CHECK(dim BETWEEN 1 AND 8192), "
-                    "data BLOB CHECK(length(data)=4*dim), built INTEGER, PRIMARY KEY(ns,id)) WITHOUT ROWID;");
+                    "data BLOB CHECK(length(data)=4*dim), built INTEGER, PRIMARY KEY(ns,id)) WITHOUT ROWID;"))
+            return false;
+        return exec("PRAGMA user_version=1; COMMIT");
     }
 };
 struct Statement {

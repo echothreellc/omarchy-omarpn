@@ -2,6 +2,7 @@
 #include "llm.h"
 
 namespace Terminal::Llm::Cache {
+inline constexpr int schemaVersion = 1;
 bool vectorAvailable();
 QList<Candidate> rank(const Index &index, const QList<float> &query);
 struct Snapshot {
