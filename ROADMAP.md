@@ -5,6 +5,35 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 Draw on HP 48G series conventions for command names, operand order and stack behavior where applicable.
 
+## Next up — release pipeline
+
+Prioritize these changes before the next release. During v0.8.0, the x86_64
+runner skipped the packaged manual, but we only found out at the final
+install check. The pull request, merge and tag also repeated full builds.
+Track time to first failure and total release time against v0.8.0 while
+retaining the checks in the [release checklist](docs/RELEASING.md).
+
+- [ ] **1. Reproduce CI locally.** Share pinned Arch image digests, dependency
+  setup and test commands between local containers and GitHub Actions.
+  Reproduce package extraction, including pacman’s documentation exclusions.
+  Keep native x86_64 and ARM64 runners for release verification.
+- [ ] **2. Catch failures early.** Check version and tag consistency, release
+  notes, download links, QML and desktop metadata first. Run the installed
+  example and completion checks as soon as each package is available.
+- [ ] **3. Run independent checks in parallel.** Split coverage, sanitizers,
+  numerical comparisons and packaging into separate jobs. Keep all required
+  checks and allow a failed job to be retried independently.
+- [ ] **4. Publish verified artifacts.** Build both packages and the source
+  archive once for a trusted release commit on `main`. Record the commit,
+  workflow run and digests. Publish those exact files when the tag matches
+  the verified commit and all checks pass. Stop on any mismatch and verify
+  the published assets against the originals.
+- [ ] **5. Automate the release.** Provide one command with a dry run that
+  checks prerequisites, follows PR checks and required reviews, merges,
+  tags the verified commit, monitors publication and verifies downloads.
+  Support resuming after interruption without reusing a tag or replacing
+  published assets.
+
 ## Calculator features
 
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
