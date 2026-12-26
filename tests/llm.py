@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import select
 import signal
 import ssl
@@ -427,6 +428,7 @@ def check_tui_recovery(env, server, config):
         term.send("/ask private resize\r")
         term.expect("Discard")
         resize(40, 10)
+        term.expect("EXPERIMENTAL - CHECK RESULTS")
         term.expect("Question: private resize")
         term.expect("Enter")
         term.expect("Accept")
@@ -601,6 +603,7 @@ def check_ask(env, server, config):
         stop = {"status": "unsupported", "reason": "end of exchange"}
         server.answers = [clarify, clarify, stop]
         term.send("/ask private trip\r")
+        term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
         draft = "private trip"
         for answer in [" !! /quit", " 2.5 hours"]:
             term.expect("How many hours?")
@@ -840,6 +843,13 @@ def check_setup(root, env, server):
     server.calls.clear()
     with terminal(dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))) as term:
         term.send("/ask\r")
+        if tui:
+            term.expect("/ask")
+            separator = term.expect("EXPERIMENTAL - CHECK RESULTS").rsplit(b"/ask", 1)[-1]
+            assert b"\x1b[31m" in separator
+            assert re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", separator) == " ─ ".encode()
+        else:
+            term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
         term.expect("Complete the following configuration")
         dim = (b"\x1b[2m/config set ", b"\x1b[0;2m/config set ")
         initial = term.expect("llm_provider ollama")

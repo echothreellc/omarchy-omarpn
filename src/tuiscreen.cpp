@@ -917,7 +917,16 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             atEnd = scroll == last;
             appHeader();
             frame(1, 0, height + 2, COLS, "/ask");
-            if (last) right(1, 8, COLS - 11, QString(" ↑↓ %1/%2 ").arg(scroll + 1).arg(last + 1));
+            const auto warning = printable(QObject::tr("EXPERIMENTAL - CHECK RESULTS") + " ");
+            // Leave one frame character between the padded title and warning.
+            const int warningColumn = 10 + cells(warning) <= COLS - 1 ? 10 : 8;
+            if (warningColumn == 10) put(1, 9, L" ", 1);
+            put(1, warningColumn, warning, COLS - warningColumn - 1, COLOR_PAIR(4));
+            if (last) {
+                const auto position = QString(" ↑↓ %1/%2 ").arg(scroll + 1).arg(last + 1);
+                const bool fits = warningColumn + cells(warning) + cells(printable(position)) <= COLS - 3;
+                right(fits ? 1 : height + 2, 8, COLS - 11, position);
+            }
             const auto answerLabel = printable(QObject::tr("Answer:"));
             for (int i = 0; i < height && i + scroll < int(rows.size()); ++i) {
                 const auto &[row, dim] = rows[i + scroll];

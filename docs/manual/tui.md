@@ -161,6 +161,9 @@ the CLI and TUI, with examples.
 
 ## Ask a question
 
+The `/ask` header displays `EXPERIMENTAL - CHECK RESULTS`.
+Check the proposed calculation and units before accepting the result.
+
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
 
 Try `/help percent.discount` for an offline example. See

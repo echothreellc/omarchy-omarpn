@@ -651,6 +651,7 @@ int main(int argc, char **argv) {
                     workspace.submit(line);
                     continue;
                 }
+                output << colors.error(QObject::tr("EXPERIMENTAL - CHECK RESULTS")) << Qt::endl;
                 if (!workspace.askReady()) {
                     if (!workspace.preferences.enabled) {
                         errors << workspace.askSetup() << Qt::endl;

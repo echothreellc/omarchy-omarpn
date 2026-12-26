@@ -378,6 +378,9 @@ line per submission.
 
 ## Ask a question
 
+The CLI prints `EXPERIMENTAL - CHECK RESULTS` after you submit `/ask`.
+Check the proposed calculation and units before accepting the result.
+
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
 
 Try `/help percent.discount` for an offline example. See
