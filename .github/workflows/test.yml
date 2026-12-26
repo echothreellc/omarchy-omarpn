@@ -51,18 +51,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate release tag
-        if: github.ref_type == 'tag'
+      - name: Check release metadata before installing build dependencies
         run: |
-          bin/package "$GITHUB_REF_NAME" --check-tag
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            bin/release-check --metadata "$GITHUB_REF_NAME"
+          else
+            bin/release-check --metadata
+          fi
 
       - name: Install the package's dependencies
         run: pacman -S --noconfirm --needed base-devel bash-completion zsh fish cmake libedit ncurses gmp mpfr libmpc python-mpmath dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
 
       - name: Lint QML and validate launcher
-        run: |
-          /usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
-          desktop-file-validate share/omarpn.desktop
+        run: bin/release-check --desktop
 
       - name: Set up a user and a locale like a desktop's
         # Root can read any file, so tests about unreadable ones need an ordinary user, with a second group for tests that change a file's group; and the container generates no locale.
@@ -146,6 +147,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.ref_type == 'tag'
+        with:
+          sparse-checkout: bin/release-notes
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
@@ -175,10 +183,7 @@ jobs:
           # Publish only the curated changes from this tag's source archive.
           name="omarpn-${GITHUB_REF_NAME#v}"
           tar -xOzf "$name.tar.gz" "$name/ROADMAP.md" |
-            awk -v tag="$GITHUB_REF_NAME" '
-              /^##+ / { selected = (index($2, "[" tag "](") == 1) }
-              selected && /^- \[x\] / { sub(/^- \[x\] /, "- "); print }
-            ' > ../notes.md
+            ../bin/release-notes "$GITHUB_REF_NAME" > ../notes.md
           test -s ../notes.md
           {
             printf '\n## SHA-256\n\n```text\n'
