@@ -163,6 +163,24 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.
 
+## Documentation
+
+- [ ] Check relative links, heading anchors, screenshots and installed manual
+  references in CI. Run worked examples against the calculator and compare
+  the results with the documented answers.
+- [ ] Give each topic one authoritative home. Keep the README focused on
+  released features and getting started. Link to the manual for detailed
+  instructions and keep experimental designs in proposals.
+- [ ] Update the manual in the same commit as each user-facing milestone.
+  Turn implemented proposals into practical instructions and refresh screenshots
+  when interface changes make them misleading.
+- [ ] Write release notes around new capabilities, fixes and compatibility
+  changes that affect users.
+- [ ] Add a short `CONTRIBUTING.md` linking to the development guide. Keep
+  `AGENTS.md` focused on durable conventions and recurring mistakes.
+- [ ] Map the shared engine, frontends, model integration, persistence and
+  dependency boundaries in `docs/development/architecture.md`.
+
 ## Completed
 
 ### [v0.8.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.8.0)
