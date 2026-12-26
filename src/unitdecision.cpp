@@ -152,19 +152,37 @@ QString hint(const QString &category) {
     if (category == "no_units_used") return "No physical units used. Use scalar RPN.\n";
     const auto entry = categories().value(category);
     if (entry.glossary.isEmpty()) return {};
+    const auto glossary = [](QString list) {
+        return list.replace(", ", "\n").replace("=", " = ") + "\n\n";
+    };
     QString instructions = "Problem category: " + category + " (" + entry.description + ").\n"
-        "Relevant units: " + entry.glossary + "\n";
+        "For rpn and target use ONLY symbols to the right of = below. "
+        "Copy each symbol exactly, including case and punctuation. "
+        "Never invent abbreviations or copy a different spelling from the question. "
+        "If a required unit is missing or unclear, ask for clarification.\n"
+        "Allowed units:\n" + glossary(entry.glossary);
     for (const auto &related : entry.inputCategories)
-        instructions += "Possible " + related + " inputs: " + categories().value(related).glossary + "\n";
+        instructions += "Allowed " + related + " inputs:\n" + glossary(categories().value(related).glossary);
     if (category == "volume")
         instructions += "If gallons are unspecified, ask whether US or imperial.\n";
-    return instructions +
+    instructions +=
         "For every given number you must identify its unit (or unitless) and explain its use in "
-        "the JSON interpretation field. Ask for clarification if a unit is unclear.\n"
-        "In rpn write each measurement as number_symbol using its ORIGINAL value and unit. "
+        "the JSON interpretation field.\n"
+        "In rpn every measurement MUST be a single token: number_symbol. "
+        "Join the original number and unit with an underscore, never a space.\n"
         "Leave unitless numbers bare. Never supply conversion factors or offsets. "
         "Put the requested output symbol in target. Omit target if no output unit is requested. "
-        "Never put convert in rpn. Omit the unit field. OmaRPN handles conversions.\n"
-        R"(Example: {"rpn":"3_hr 15_min +","target":"s","interpretation":"Add 3 hours and 15 minutes in seconds."})" "\n";
+        "Never put convert in rpn. Omit the unit field. OmaRPN handles conversions.\n";
+    if (category == "length" || category == "speed")
+        instructions += "Correct: 50_km/hr. Incorrect: 50 km/hr.\n";
+    if (category == "mass")
+        instructions += "Correct: 3_kg 200_g +. Incorrect: 3 kg 200 g +.\n";
+    if (category == "speed")
+        instructions += "Add the parts of a duration before dividing distance by total time.\n"
+            "Example: Average speed for 120 miles in 1 hour and 30 minutes.\n"
+            R"({"rpn":"120_mi 1_hr 30_min + /","target":"mph"})" "\n";
+    if (category == "time")
+        instructions += R"(Example: {"rpn":"3_hr 15_min +","target":"s","interpretation":"Add 3 hours and 15 minutes in seconds."})" "\n";
+    return instructions;
 }
 }

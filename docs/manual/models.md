@@ -66,7 +66,13 @@ and solving, with the original question as the input.
    plain numbers. OmaRPN does not look up exchange rates.
    For a physical category, the solver gets unit names
    paired with exact symbols for that category and common inputs. For example,
-   speed includes distance and time. The prompt asks it to identify the unit
+   speed includes distance and time. The prompt directs the solver to use the
+   exact symbols in that list for measurements and targets, preserving case
+   and punctuation. For example, a question using `km/h` should produce
+   `km/hr` in RPN. Each measurement is one token, such as `50_km/hr`.
+   For average speed, add the parts of the duration before dividing distance
+   by time, as in `120_mi 1_hr 30_min + /`. Missing or unclear units call for clarification.
+   The prompt asks it to identify the unit
    or unitless role of each number and preserve original measurements in RPN.
    OmaRPN computes conversions. For example, `1_hr 45_min + 1_s convert`
    produces `6300_s`. A physical category requires at least one measured input.

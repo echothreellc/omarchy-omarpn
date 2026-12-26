@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=10 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=12 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -253,10 +253,24 @@ int main(int argc, char **argv) {
         const auto hint = UnitDecision::hint(it.key());
         CHECK(hint.contains("Problem category: " + it.key()));
         CHECK(hint.contains("every given number") && hint.contains("interpretation field"));
-        const auto list = hint.section("Relevant units: ",1).section('\n',0,0);
-        for (const auto &pair : list.split(", ")) {
-            CHECK(pair.count('=') == 1 && !pair.startsWith('='));
-            symbols << pair.section('=',1);
+        CHECK(hint.contains("single token: number_symbol") && hint.contains("underscore, never a space"));
+        CHECK(hint.contains("3_kg 200_g +") == (it.key() == "mass"));
+        CHECK(hint.contains("50_km/hr") == (it.key() == "speed" || it.key() == "length"));
+        if (it.key() == "speed") {
+            const auto sample = parseProposal(hint.trimmed().section('\n',-1), true);
+            const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story,
+                sample.tokens, {}, QDeadlineTimer::Forever, {}, 360, true);
+            CHECK(checked.display() == "80_mph" && checked.unit() == "mph");
+            // Conversion through intermediate units can round the last stored digits.
+            const auto delta = Decimal::calculate("-", "80", checked.fullText(), 0);
+            CHECK(delta.error == Decimal::Error::None);
+            CHECK(Decimal::compare("<", Decimal::magnitude(delta.value, "0").value, "1e-60"));
+        }
+        CHECK(hint.contains("Copy each symbol exactly") && hint.contains("ask for clarification"));
+        const auto list = hint.section("Allowed units:\n",1).section("\n\n",0,0);
+        for (const auto &pair : list.split('\n')) {
+            CHECK(pair.count(" = ") == 1 && !pair.startsWith(' '));
+            symbols << pair.section(" = ",1);
         }
     }
     auto registry = Decimal::unitSymbols();
@@ -472,10 +486,11 @@ int main(int argc, char **argv) {
             solver.llm.configure(config);
             CHECK(!solve({scored(length),solved}).id);
             CHECK(solve({scored(length),R"({"rpn":"35_in","target":"cm"})"}).result == "88.9_cm");
-            CHECK(wire.contains("Problem category: length") && wire.contains("kilometer=km"));
+            CHECK(wire.contains("Problem category: length") && wire.contains("kilometer = km"));
+            CHECK(wire.contains("kilometers per hour = km/hr") && wire.contains("Copy each symbol exactly"));
             CHECK(!wire.contains("degC") && !wire.contains("Possible topic:"));
             CHECK(solve({scored(scores("no_units_used",.95,.2)),R"({"rpn":"7 2 +"})"},"7 plus 2?").id);
-            CHECK(wire.contains("No physical units used") && !wire.contains("Relevant units:"));
+            CHECK(wire.contains("No physical units used") && !wire.contains("Allowed units:"));
             CHECK(!wire.contains("320 15 % +"));
             const auto checkPercentGuide = [&] {
                 for (const auto &rpn : {"320 15 * 100 /","320 15 % +","320 15 % -"})
@@ -487,7 +502,7 @@ int main(int argc, char **argv) {
             const QString price = R"({"rpn":"3 40 * 0.8 * 1.05 *"})";
             CHECK(solve({scored(money),price},purchase).result == "100.8");
             checkPercentGuide();
-            CHECK(wire.contains("currency. Use scalar RPN") && !wire.contains("Relevant units:"));
+            CHECK(wire.contains("currency. Use scalar RPN") && !wire.contains("Allowed units:"));
             CHECK(solve({scored(percent),R"({"rpn":"320 15 * 100 /"})"},"15% of 320?").result == "48");
             CHECK(wire.contains("percentages and ratios. Use scalar RPN"));
             checkPercentGuide();
@@ -507,7 +522,7 @@ int main(int argc, char **argv) {
                 CHECK(solve({scored(bad)}).error == Error::AmbiguousUnits);
             const auto multiple = scored(scores("length",.95,.81));
             CHECK(solve({multiple,choiceReply("area",.30,.70),R"({"rpn":"2_m 3_m *","target":"m^2"})"}).id);
-            CHECK(wire.contains("Problem category: area") && wire.contains("square kilometer=km^2") && !wire.contains("hertz=Hz"));
+            CHECK(wire.contains("Problem category: area") && wire.contains("square kilometer = km^2") && !wire.contains("hertz = Hz"));
             CHECK(solve({multiple,choiceReply("length",.69,.31)}).error == Error::AmbiguousUnits);
             CHECK(solve({multiple,choiceReply("length",.5,.5)}).error == Error::AmbiguousUnits);
             CHECK(solve({multiple,choiceReply("speed",.95,.05)}).error == Error::Invalid);
@@ -516,8 +531,8 @@ int main(int argc, char **argv) {
                 R"({"rpn":"180_mi 2_hr 30_min + /","target":"mph","interpretation":"Divide 180 mi by 2 hr plus 30 min converted to hours."})"}, journey);
             CHECK(wire.contains(journey.toUtf8()));
             CHECK(speed.id && speed.result == "72_mph" && speed.verifiedUnit == "mph" && speed.review().contains("180 mi"));
-            CHECK(wire.contains("miles per hour=mph") && wire.contains("mile=mi") &&
-                  wire.contains("hour=hr") && wire.contains("minute=min") && !wire.contains("gallon=gal"));
+            CHECK(wire.contains("miles per hour = mph") && wire.contains("mile = mi") &&
+                  wire.contains("hour = hr") && wire.contains("minute = min") && !wire.contains("gallon = gal"));
             CHECK(wire.contains("every given number") && wire.contains("Never put convert in rpn") && wire.contains("target"));
             CHECK(speed.review().contains("Units verified: mph"));
             CHECK(speed.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_mph convert");

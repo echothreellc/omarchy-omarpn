@@ -72,8 +72,8 @@ as `36_km/hr 1_m/s convert` at the calculator prompt.
 ```
 
 If speed wins, Gemma receives the speed category and a glossary of speed,
-distance and time units. Entries include `mile=mi`, `hour=hr`, `minute=min` and
-`kilometers per hour=km/hr`. Nomic embeds the question for example retrieval.
+distance and time units. Entries include `mile = mi`, `hour = hr`, `minute = min` and
+`kilometers per hour = km/hr`. Nomic embeds the question for example retrieval.
 OmaRPN sends the original question with the reviewed function catalog and
 any hints. The solver describes each input and returns the requested output
 unit separately from the arithmetic. For example, it might return
@@ -301,6 +301,14 @@ to `percentage_ratio` even when the inputs are prices. Both use scalar RPN,
 as does `no_units_used`. These categories add no currency units or exchange
 rate lookup. A physical category supplies a
 short glossary of unit names and symbols, including common input categories.
+Prompt revision 11 lists one name and symbol per line. It instructs the
+solver to copy only listed symbols into RPN and the target, preserving
+capitalization and punctuation. Ask for clarification when the required
+unit is missing. Prompt revision 12 requires each measurement to be a single
+`number_symbol` token and contrasts spaces with underscores for length,
+speed and mass. The speed example combines hours and minutes before division
+with `120_mi 1_hr 30_min + /` and target `mph`. The calculator's unit registry
+remains unchanged.
 The solver must identify each given number's unit or unitless role in the
 interpretation and explain how it uses that value. Ask for clarification
 when a necessary unit is unclear. For a physical winner require at least one
