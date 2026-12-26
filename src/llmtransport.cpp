@@ -1,6 +1,7 @@
 #include <QSet>
 #include <cmath>
 #include "llm.h"
+#include "unitdecision.h"
 #include <algorithm>
 #include <utility>
 #include <QHostAddress>
@@ -68,18 +69,8 @@ const QStringList &decisionTopics() {
 }
 
 namespace {
-static QJsonObject decisionQuestions() {
-    QJsonObject topics;
-    for (const auto &topic : decisionTopics()) topics.insert(topic, topic);
-    const QJsonObject actions{{"calculate","Perform arithmetic or conversion"},
-        {"clarify","Missing information"},{"uncertain","Unclear intent"},
-        {"unsupported","Outside calculator capabilities"}};
-    return {{"action", QJsonObject{{"type","choice"},{"instructions","How should a calculator respond?"},
-                                   {"criteria",actions}}},
-            {"topic", QJsonObject{{"type","choice"},{"instructions","Choose a topic"},{"criteria",topics}}}};
-}
-
-Response decode(const QByteArray &bytes, Operation op, bool native, int count, int limit) {
+Response decode(const QByteArray &bytes, Operation op, bool native, int count, int limit,
+                const QStringList &finalists) {
     Response response;
     response.error = Error::Invalid;
     const auto object = parseObject(bytes, limit);
@@ -141,17 +132,8 @@ Response decode(const QByteArray &bytes, Operation op, bool native, int count, i
                 response.vectors[position * row.size() + j] = float(row.at(j).toDouble() / norm);
         }
     } else if (op == Operation::SystemOne) {
-        const auto answers = object.value("answers").toObject();
-        const auto questions = decisionQuestions();
-        QJsonObject normalized;
-        for (auto it = questions.begin(); it != questions.end(); ++it) {
-            const auto answer = answers.value(it.key()).toObject();
-            const auto label = answer.value("choice").toString();
-            if (answer.value("type") != "choice" ||
-                !it.value().toObject().value("criteria").toObject().contains(label)) return response;
-            normalized.insert(it.key(),label);
-        }
-        response.content = QString::fromUtf8(QJsonDocument(normalized).toJson(QJsonDocument::Compact));
+        response.unitScores = UnitDecision::decode(object.value("answers").toObject(), finalists);
+        if (response.unitScores.isEmpty()) return response;
     } else {
         const auto choices = object.value("choices").toArray();
         if (native ? !object.value("done").toBool() : choices.size() != 1) return response;
@@ -233,7 +215,9 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
             path += native ? "/v1/systemone" : "/systemone";
             body.remove("keep_alive");
             body.insert("state",request.input);
-            body.insert("questions",decisionQuestions());
+            const auto questions = UnitDecision::questions(request.unitFinalists);
+            if (questions.isEmpty()) return Error::Invalid;
+            body.insert("questions", questions);
         } else if (op == Operation::Embed) {
             path += native ? "/api/embed" : "/embeddings";
             for (const auto &text : request.batch)
@@ -342,7 +326,8 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
         buffer += reply->read(limitBytes + 1 - buffer.size());
         if (buffer.size() > limitBytes) cancel(Error::TooLarge);
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, op, native, deadline, count, limitBytes, role = request.role] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, op, native, deadline, count, limitBytes, role = request.role,
+                                                        finalists = request.unitFinalists] {
         if (active != reply) return;
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         Response result;
@@ -355,7 +340,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
         else {
             buffer += reply->read(limitBytes + 1 - buffer.size());
             if (buffer.size() > limitBytes) result.error = Error::TooLarge;
-            else result = decode(buffer, op, native, count, limitBytes);
+            else result = decode(buffer, op, native, count, limitBytes, finalists);
         }
         if (result.error == Error::None) {
             if (op == Operation::Models) {
@@ -377,7 +362,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
                     item.outputTokens = result.outputTokens;
                     if (op == Operation::Chat)
                         item.json = !strictObject(result.content.toUtf8()).isEmpty();
-                    else item.embedding = true;
+                    else if (op == Operation::Embed) item.embedding = true;
                 }
             }
         }

@@ -47,6 +47,15 @@ class Provider(BaseHTTPRequestHandler):
             replies["/api/embed"] = {"embeddings": vectors}
             replies["/v1/embeddings"] = {"data": [{"embedding": v, "index": i}
                                                 for i, v in reversed(list(enumerate(vectors)))]}
+        if self.path == "/v1/systemone" and self.server.mode == "units":
+            questions = body["questions"]
+            if len(questions) == 15:
+                candidates = {"no_units_used", "time"} if body["state"] == "18 plus 27?" else {"ambiguous"}
+                replies[self.path] = {"answers": {name: dict(type="score", score=.96 if name in candidates else .1)
+                                                    for name in questions}}
+            else:
+                replies[self.path] = {"answers": {"units": dict(type="choice", choice="no_units_used",
+                    probabilities={"no_units_used": .95, "time": .05})}}
         if self.path not in replies:
             self.send_error(404)
             return
@@ -59,7 +68,7 @@ class Provider(BaseHTTPRequestHandler):
             bad = "private-canary\x1b]52;c;example\x07\u202e"
             replies[self.path] = {"models": [{"name": bad}], "data": [{"id": bad}]}
         mode = self.server.mode
-        if mode == "story":
+        if mode == "story" or (mode == "units" and self.path == "/api/chat"):
             assert self.server.answers
             reply = replies[self.path]
             msg = dict(message, content=json.dumps(self.server.answers.pop(0)))
@@ -431,6 +440,28 @@ def check_tui_recovery(env, server, config):
     server.mode = "normal"
 
 
+def check_unit_decision(env, server):
+    server.calls.clear()
+    server.mode = "units"
+    server.answers = [dict(rpn="18 27 +")]
+    with terminal(env, "--fresh") as term:
+        term.send("/ask 18 plus 27?\r")
+        term.expect("[y/N]")
+        term.send("y\r")
+        term.expect("OmaRPN: 45")
+        term.expect("Discard")
+        term.send("\x1b")
+        time.sleep(.12)
+        term.send("/ask Which gallon?\r")
+        term.expect("Unit classification is unclear")
+    assert [call[1] for call in server.calls] == ["/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone"]
+    first, second, solver, _ = [call[3] for call in server.calls]
+    assert first["state"] == second["state"] == "18 plus 27?"
+    assert set(second["questions"]["units"]["criteria"]) == {"time", "no_units_used"}
+    assert "No physical units used" in solver["messages"][0]["content"]
+    server.mode = "normal"
+
+
 def check_parity(env, server):
     server.mode = "story"
     server.calls.clear()
@@ -797,6 +828,11 @@ highlight = {highlight}
             assert set(body) == {"model", "messages", "stream"} | (
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
     config.write_text(config.read_text().replace("llm_decision_model = classifier\n", ""))
+    if native and highlight == "on":
+        original = config.read_text()
+        config.write_text(original + "llm_decision_model = nimble:latest\n")
+        check_unit_decision(env, server)
+        config.write_text(original)
     if highlight == "on":
         server.calls.clear()
         retrieval = root / "retrieval"

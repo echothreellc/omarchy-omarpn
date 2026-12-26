@@ -132,6 +132,7 @@ QString failure(Error error) {
     case Error::Budget: return "llm_context_size / llm_max_tokens";
     case Error::Cancelled: case Error::Consent: return QObject::tr("Cancelled");
     case Error::Timeout: return "llm_timeout";
+    case Error::AmbiguousUnits: return QObject::tr("Unit classification is unclear. Please specify the units and try again.");
     case Error::ClarificationLimit: return QObject::tr("Two clarifications used. Please restate the problem.");
     case Error::CacheUnavailable: return "Catalog cache unavailable. Check disk space and permissions or retry when unlocked.";
     case Error::BackendUnavailable: return "sqlite-vec unavailable: install sqlite-vec or /config set llm_retrieval_mode keywords";
@@ -185,7 +186,9 @@ void Client::record(const Request &request, const Response &response, const QStr
         }
         lines << "system = " + request.instructions;
     } else if (request.operation == Operation::SystemOne) {
-        lines << "systemone = action, topic";
+        lines << (request.unitFinalists.isEmpty() ? "systemone = unit scores" : "systemone = unit choice");
+        for (auto it = response.unitScores.cbegin(); it != response.unitScores.cend(); ++it)
+            lines << it.key() + " = " + QString::number(it.value(), 'g', 8);
     }
     if (!request.input.isEmpty()) {
         static const QRegularExpression unsafe(R"([\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}])");

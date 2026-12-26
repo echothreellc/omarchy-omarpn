@@ -1,4 +1,5 @@
 #include "solver.h"
+#include "unitdecision.h"
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -182,42 +183,66 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         hint.role = Role::Decision;
         hint.input = question;
         hint.deadline = QDeadlineTimer(request.deadline.remainingTime() / 4);
-        const auto &topics = decisionTopics();
-        if (systemOneModel(preferences.value("llm_decision_model"))) hint.operation = Operation::SystemOne;
-        hint.instructions = R"(Classify only. Return JSON {"action":"calculate","topic":"speed"}. )"
-            "Actions: calculate, clarify, unsupported, uncertain. Optional topic: " + topics.join(", ");
-        if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
-        Response reply;
-        QElapsedTimer timer;
-        timer.start();
-        auto error = llm.start(hint, confirmModel, [&](Response r) { reply = std::move(r); });
-        if (error == Error::None) {
-            waitForModel(llm);
-            if (llm.busy()) llm.cancel();
-            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-            error = reply.error;
-        } else reply.error = error;
-        if (!current()) return fail(Error::Cancelled);
-        const auto object = strictObject(reply.content.toUtf8());
-        const auto action = object.value("action").toString();
-        const auto topic = object.value("topic").toString();
-        QString status = "fallback";
-        if (error == Error::None && !hint.deadline.hasExpired() &&
-            QStringList{"calculate","clarify","unsupported","uncertain"}.contains(action) &&
-            (object.size() == 1 || (object.size() == 2 && topics.contains(topic)))) {
-            status = action;
-            if (!topic.isEmpty()) {
-                status += " " + topic;
-                initial.instructions += "Possible topic: " + topic + ".\n";
-                request.instructions = initial.instructions;
-            }
+        const bool systemOne = systemOneModel(preferences.value("llm_decision_model"));
+        if (systemOne) hint.operation = Operation::SystemOne;
+        else {
+            hint.instructions = R"(Classify only. Return JSON {"action":"calculate","topic":"speed"}. )"
+                "Actions: calculate, clarify, unsupported, uncertain. Optional topic: " + decisionTopics().join(", ");
         }
-        const auto elapsed = timer.elapsed();
-        llm.record(hint, reply, status, elapsed);
-        if (decisionAttempt) decisionAttempt(status, reply, elapsed);
-        if (error == Error::Cancelled || error == Error::Consent || error == Error::Credential ||
-            error == Error::Authentication || error == Error::Redirect || error == Error::Unsupported)
-            return fail(error);
+        // Both stages share the decision deadline. Only a multi-category
+        // shortlist can cause a second request, before retrieval or solving.
+        for (;;) {
+            if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
+            Response reply;
+            QElapsedTimer timer;
+            timer.start();
+            auto error = llm.start(hint, confirmModel, [&](Response r) { reply = std::move(r); });
+            if (error == Error::None) {
+                waitForModel(llm);
+                if (llm.busy()) llm.cancel();
+                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                error = reply.error;
+            } else reply.error = error;
+            if (!current()) return fail(Error::Cancelled);
+            QString status = "fallback";
+            QStringList finalists;
+            if (systemOne) {
+                if (error == Error::None && hint.deadline.hasExpired()) error = Error::Timeout;
+                if (error != Error::None) status = failure(error);
+                else {
+                    const bool screening = hint.unitFinalists.isEmpty();
+                    if (screening) finalists = UnitDecision::shortlist(reply.unitScores);
+                    if (finalists.size() > 1) status = "shortlist: " + finalists.join(", ");
+                    else {
+                        status = screening ? finalists.value(0, "ambiguous") :
+                                             UnitDecision::winner(reply.unitScores);
+                        if (status == "ambiguous") error = Error::AmbiguousUnits;
+                        else initial.instructions += UnitDecision::hint(status);
+                    }
+                }
+            } else if (error == Error::None && !hint.deadline.hasExpired()) {
+                const auto object = strictObject(reply.content.toUtf8());
+                const auto action = object.value("action").toString();
+                const auto topic = object.value("topic").toString();
+                if (QStringList{"calculate","clarify","unsupported","uncertain"}.contains(action) &&
+                    (object.size() == 1 || (object.size() == 2 && decisionTopics().contains(topic)))) {
+                    status = action;
+                    if (!topic.isEmpty()) {
+                        status += " " + topic;
+                        initial.instructions += "Possible topic: " + topic + ".\n";
+                    }
+                }
+            }
+            const auto elapsed = timer.elapsed();
+            llm.record(hint, reply, status, elapsed);
+            if (decisionAttempt) decisionAttempt(status, reply, elapsed);
+            if ((systemOne && error != Error::None) || error == Error::Cancelled || error == Error::Consent ||
+                error == Error::Credential || error == Error::Authentication ||
+                error == Error::Redirect || error == Error::Unsupported) return fail(error);
+            if (finalists.size() < 2) break;
+            hint.unitFinalists = finalists;
+        }
+        request.instructions = initial.instructions;
     }
     auto retrieve = [&]() -> Error {
         if (mode != "semantic" && mode != "hybrid") {

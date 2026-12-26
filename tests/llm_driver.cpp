@@ -38,6 +38,7 @@ static QString errorName(Error error) {
     switch (error) {
     case Error::None: return "none";
     case Error::Invalid: return "invalid";
+    case Error::AmbiguousUnits: return "ambiguous_units";
     case Error::ClarificationLimit: return "clarification_limit";
     case Error::Timeout: return "timeout";
     case Error::Authentication: case Error::Credential: return "authentication";
@@ -63,10 +64,10 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         else return {};
         workspace.benchmarkSkipExamples = !job.value("examples").toBool();
     }
-    QJsonObject decision;
+    QJsonArray decisions;
     workspace.decisionAttempt = [&](const QString &status, const Response &r, qint64 ms) {
-        decision = {{"status",status},{"input",r.inputTokens},{"output",r.outputTokens},
-                    {"load_ms",r.loadMs},{"ms",ms},{"error",errorName(r.error)}};
+        decisions.append(QJsonObject{{"status",status},{"input",r.inputTokens},{"output",r.outputTokens},
+                    {"load_ms",r.loadMs},{"ms",ms},{"error",errorName(r.error)}});
     };
     workspace.reserveStoryCall = reserve;
     workspace.llm.reserveEmbedding = reserve;
@@ -108,7 +109,8 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         result.outcome == Outcome::Clarification ? "clarification" : "failed";
     QJsonObject row{{"outcome",kind}, {"error",errorName(result.error)}, {"attempts",calls}, {"embeddings",embeddings},
                     {"elapsed_ms",elapsed}, {"repaired",result.repaired}};
-    row.insert("decision", decision);
+    row.insert("decisions", decisions);
+    row.insert("decision", decisions.isEmpty() ? QJsonObject{} : decisions.last().toObject());
     row.insert("answered", asked);
     if (exhausted) {
         // The fixture ran out of answers. This is a solver miss, not a transport failure.

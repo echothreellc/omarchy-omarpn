@@ -22,7 +22,7 @@ QJsonObject strictObject(const QByteArray &bytes);
 enum class Role { Solver, Decision, Embedding };
 enum class Operation { Chat, Models, Embed, Show, SystemOne };
 enum class Error { None, Disabled, Busy, Consent, Credential, Budget, Timeout, Cancelled,
-                   Redirect, Authentication, Network, TooLarge, Invalid, Truncated, ClarificationLimit, Unsupported, CacheUnavailable, BackendUnavailable };
+                   Redirect, Authentication, Network, TooLarge, Invalid, Truncated, AmbiguousUnits, ClarificationLimit, Unsupported, CacheUnavailable, BackendUnavailable };
 
 QString failure(Error error);
 bool systemOneModel(const QString &model);
@@ -32,7 +32,7 @@ struct Request {
     Operation operation = Operation::Chat;
     Role role = Role::Solver;
     QString instructions, input;
-    QStringList batch;
+    QStringList batch, unitFinalists;
     Knowledge::Selection references;
     QJsonObject schema;
     QDeadlineTimer deadline = QDeadlineTimer::Forever;
@@ -50,6 +50,7 @@ struct Evidence {
 struct Response {
     Error error = Error::None;
     QString content;
+    QMap<QString, double> unitScores;
     QStringList models;
     QMap<QString, QString> revisions, quantization;
     Evidence metadata;

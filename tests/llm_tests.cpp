@@ -3,6 +3,7 @@
 #include <QTemporaryDir>
 #include <QDir>
 #include "solver.h"
+#include "unitdecision.h"
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -242,11 +243,62 @@ int main(int argc, char **argv) {
     CHECK(body()["think"] == false && body()["keep_alive"] == 0 && body()["options"].toObject()["num_predict"] == 64);
     auto system = decision;
     system.operation = Operation::SystemOne;
-    const auto classification = run(system, R"({"answers":{"action":{"type":"choice","choice":"calculate"},"topic":{"type":"choice","choice":"speed"}},"usage":{"input_tokens":56,"output_tokens":0}})");
+    const auto questions = UnitDecision::questions();
+    CHECK(questions.size() == 15 && questions.contains("ambiguous") && questions.contains("no_units_used"));
+    QStringList symbols;
+    for (auto it = questions.begin(); it != questions.end(); ++it) {
+        CHECK(it.value().toObject().value("type") == "score");
+        CHECK(it.value().toObject().value("criteria").toArray().size() == 2);
+        if (it.key() == "ambiguous" || it.key() == "no_units_used") continue;
+        const auto list = UnitDecision::hint(it.key()).section("Relevant units: ",1).section('.',0,0);
+        symbols << list.split(' ');
+    }
+    auto registry = Decimal::unitSymbols();
+    registry.sort();
+    symbols.sort();
+    CHECK(symbols == registry);
+    auto scores = [&](const QString &winner, double first, double second) {
+        QJsonObject answers;
+        for (auto it = questions.begin(); it != questions.end(); ++it)
+            answers.insert(it.key(), QJsonObject{{"type","score"},
+                {"score",it.key() == winner ? first : it.key() == "area" ? second : 0.01}});
+        return answers;
+    };
+    auto scored = [](QJsonObject answers) {
+        return QJsonDocument(QJsonObject{{"answers",answers},
+            {"usage",QJsonObject{{"input_tokens",56},{"output_tokens",0}}}}).toJson(QJsonDocument::Compact);
+    };
+    const auto length = scores("length",.90,.75);
+    const auto classification = run(system, scored(length));
     CHECK(classification.error == Error::None && classification.inputTokens == 56);
+    CHECK(UnitDecision::winner(classification.unitScores) == "length");
     CHECK(wire.startsWith("POST /prefix/v1/systemone ") && body()["state"] == system.input);
-    CHECK(body()["questions"].toObject().size() == 2 && !body().contains("messages"));
+    CHECK(body()["questions"].toObject() == questions && !body().contains("messages"));
     CHECK(run(system, R"({"answers":{}})").error == Error::Invalid);
+    for (const auto &invalid : {QJsonValue(-.01),QJsonValue(1.01),QJsonValue("0.95"),QJsonValue(true)}) {
+        auto malformed = length;
+        malformed.insert("area", QJsonObject{{"type","score"},{"score",invalid}});
+        CHECK(UnitDecision::decode(malformed).isEmpty());
+    }
+    auto wrongKey = length;
+    wrongKey.insert("untrusted", wrongKey.take("length"));
+    CHECK(UnitDecision::decode(wrongKey).isEmpty());
+    CHECK(UnitDecision::shortlist(classification.unitScores) == QStringList{"length"});
+    auto choiceReply = [&](const QString &choice, double length, double area) {
+        return scored({{"units", QJsonObject{{"type","choice"},{"choice",choice},
+            {"probabilities", QJsonObject{{"length",length},{"area",area}}}}}});
+    };
+    system.unitFinalists = QStringList{"area","length"};
+    auto picked = run(system, choiceReply("length",.70,.30));
+    CHECK(picked.error == Error::None && UnitDecision::winner(picked.unitScores) == "length");
+    const auto reduced = body()["questions"].toObject();
+    CHECK(reduced.size() == 1 && reduced["units"].toObject()["type"] == "choice");
+    CHECK(reduced["units"].toObject()["criteria"].toObject().keys() == system.unitFinalists);
+    CHECK(run(system, choiceReply("speed",.80,.20)).error == Error::Invalid);
+    CHECK(run(system, choiceReply("area",.80,.20)).error == Error::Invalid);
+    CHECK(run(system, choiceReply("length",.95,.30)).error == Error::Invalid);
+    CHECK(UnitDecision::winner({{"length",.70},{"area",.55}}) == "length");
+    CHECK(UnitDecision::winner({{"length",.70},{"area",.551}}) == "ambiguous");
     auto embed = chat;
     embed.role = Role::Embedding;
     embed.operation = Operation::Embed;
@@ -368,6 +420,7 @@ int main(int argc, char **argv) {
                 QJsonObject choice{{"finish_reason","stop"},{"message",message}};
                 QJsonObject usage{{"prompt_tokens", 11}, {"completion_tokens", 7}};
                 response = QJsonDocument(QJsonObject{{"choices",QJsonArray{choice}}, {"usage",usage}}).toJson();
+                if (content.startsWith("{\"answers\":")) response = content.toUtf8();
                 if (content == "timeout") response.clear();
                 QDeadlineTimer limit(2500);
                 while (pending.busy() && !limit.hasExpired()) QCoreApplication::processEvents();
@@ -391,6 +444,25 @@ int main(int argc, char **argv) {
             CHECK(wire.contains("Possible topic: speed"));
             CHECK(solve({R"({"action":"calculate","topic":"inject"})", solved}).id);
             CHECK(!wire.contains("Possible topic:"));
+            CHECK(config.assign("llm_decision_model", "nimble:latest"));
+            solver.llm.configure(config);
+            CHECK(solve({scored(length),solved}).id);
+            CHECK(wire.contains("Unit hint: length or distance") && wire.contains("nm um mm cm m km"));
+            CHECK(!wire.contains("degC") && !wire.contains("Possible topic:"));
+            CHECK(solve({scored(scores("no_units_used",.95,.2)),solved}).id);
+            CHECK(wire.contains("No physical units used") && !wire.contains("Relevant units:"));
+            for (const auto &bad : {scores("ambiguous",.96,.1), scores("length",.75,.1)})
+                CHECK(solve({scored(bad)}).error == Error::AmbiguousUnits);
+            const auto multiple = scored(scores("length",.95,.81));
+            CHECK(solve({multiple,choiceReply("area",.30,.70),solved}).id);
+            CHECK(wire.contains("Unit hint: area") && wire.contains("km^2") && !wire.contains("nm um mm"));
+            CHECK(solve({multiple,choiceReply("length",.69,.31)}).error == Error::AmbiguousUnits);
+            CHECK(solve({multiple,choiceReply("length",.5,.5)}).error == Error::AmbiguousUnits);
+            CHECK(solve({multiple,choiceReply("speed",.95,.05)}).error == Error::Invalid);
+            const auto ambiguous = scored(scores("ambiguous",.99,.95));
+            CHECK(solve({ambiguous,R"({"answers":{"units":{"type":"choice","choice":"ambiguous","probabilities":{"ambiguous":0.9,"area":0.1}}}})"}).error == Error::AmbiguousUnits);
+            CHECK(solve({ambiguous,R"({"answers":{"units":{"type":"choice","choice":"area","probabilities":{"ambiguous":0.1,"area":0.9}}}})",solved}).id);
+            CHECK(solve({scored(wrongKey)}).error == Error::Invalid);
             config.saved.remove("llm_decision_model");
             config.saved.remove("llm_retrieval_mode");
             config.saved.remove("llm_embedding_model");

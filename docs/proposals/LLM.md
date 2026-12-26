@@ -25,16 +25,21 @@ and embedding models are optional. By default classification and retrieval are o
 
 | Role | Example | What it receives and returns |
 | --- | --- | --- |
-| Decision | `nimble:latest` | The original question goes to `/v1/systemone` once. Two fixed choices describe the action and topic. Only a recognized topic reaches the solver. |
+| Decision | `nimble:latest` | Score unit categories in one `/v1/systemone` request. Compare multiple finalists in a second request. Only the selected hint reaches the solver. |
 | Embedding | `nomic-embed-text:v1.5` | The question and any follow-up answers become a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
-| Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any topic hint or examples. It returns RPN, a clarification question or an unsupported response. |
+| Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
 | Calculator | OmaRPN | The restricted evaluator checks the proposed scalar expression on an empty, isolated stack. Only explicit acceptance can change the session. |
 
 ```text
 /ask QUESTION
       │
       ▼
-Nimble · classify once (optional)
+Nimble · score 15 options (optional)
+      ├── No finalists ──► Stop
+      ├── Multiple ──► Choose among finalists
+      │                └── Unclear choice ──► Stop
+      ├── Ambiguous winner ──► Stop
+      └── Unit category or no units used
       │
       ▼
 Nomic · embed query (optional) ◄── Follow-up answer
@@ -66,7 +71,7 @@ as `36_km/hr 1_m/s convert` at the calculator prompt.
 /ask A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?
 ```
 
-Nimble can suggest the topic `speed`. Nomic embeds the question for example
+If speed wins, the solver hint lists `m/s km/hr ft/s mph knot`. Nomic embeds the question for example
 retrieval. OmaRPN sends the original question to Gemma with the reviewed
 function catalog and any hints. Gemma must supply the entire calculation,
 including any numeric factors. For example, it might return
@@ -101,9 +106,10 @@ and no repairs. The solver can ask up to two clarification questions.
 | Path | Decision | Embedding | Solver | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Calculator expression outside `/ask` | 0 | 0 | 0 | 0 |
-| One proposal | 1 | 1 | 1 | 3 |
-| One answered solver clarification | 1 | 2 | 2 | 5 |
-| Two answered solver clarifications | 1 | 3 | 3 | 7 |
+| Classification stops | 1–2 | 0 | 0 | 1–2 |
+| One proposal | 1–2 | 1 | 1 | 3–4 |
+| One answered solver clarification | 1–2 | 2 | 2 | 5–6 |
+| Two answered solver clarifications | 1–2 | 3 | 3 | 7–8 |
 | Edit, accept or discard an existing review | 0 | 0 | 0 | 0 |
 
 For example, “I drove 180 miles. How fast was I going?” needs elapsed time.
@@ -243,7 +249,7 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | Failure | Interactive behavior |
 | --- | --- |
 | Solver unavailable or authentication rejected | Stop and identify the affected role without revealing credentials. Never retry rejected credentials. |
-| Decision service unavailable | Continue with the original question and locally verified quantities if the solver still has time. Never bypass cancellation, authentication or security failures. |
+| Decision service unavailable | Stop if System One cannot establish a unit category. An unavailable advisory chat classifier may fall back to the original question. Never bypass cancellation, authentication or security failures. |
 | Embedding service unavailable | Apply `llm_retrieval_fallback` and report what happened. Never switch providers or models. |
 | SQLite or sqlite-vec unavailable | Stop vector retrieval before contacting the provider. Offer keywords or solver-only mode. |
 | Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
@@ -264,15 +270,20 @@ For the native Ollama setup above, the following model names illustrate the opti
 /config set llm_embedding_model nomic-embed-text:latest
 ```
 
-**Decision model.** Leave `llm_decision_model` unset to skip classification entirely. When configured, request a single short label and an optional topic from a reviewed list. For example, a speed question could produce the following reply.
+**Decision model.** Leave `llm_decision_model` unset to skip classification.
+For [System One unit classification](../manual/models.md#unit-classification-with-system-one),
+ask 15 independent `score` questions in a single request. Use the 13 menu
+categories plus `no_units_used` and `ambiguous`. Keep scores above 0.75.
+One finalist wins directly. For multiple finalists ask a single `choice`
+question restricted to those options. Require a final probability of at least
+0.70 and a lead of at least 0.15. Use the probabilities, not the provider's
+confidence field.
 
-```json
-{"action":"calculate","topic":"speed"}
-```
-
-Accept only `calculate`, `clarify`, `unsupported` or `uncertain` as actions. Limit the response to 64 tokens. Prefer thinking off where supported and honor explicit reasoning settings. Verify the actual model interface before use. A dedicated classifier needs an adapter and a documented mapping from labels.
-
-Treat every label as advice. A recognized topic gives the solver an interpretation hint. Retrieval uses the question and follow-up answers. A label alone cannot refuse a question, interrupt the user, execute RPN, authorize a command, change the endpoint or override the evaluator. Measure false refusals and unnecessary clarifications before considering any shortcut. Skip invalid or unavailable hints within the original deadline and [failure recovery rules](#failure-recovery).
+A winning `no_units_used` continues normally. A physical category supplies a
+short list of relevant unit symbols. The hint cannot authorize typed tokens
+or execute a conversion. Stop before retrieval for an ambiguous winner, no
+finalists, an unclear choice or a failed System One call. The optional chat
+classifier for other models retains its advisory action and topic labels.
 
 **Embedding model.** Use semantic search to select reviewed references for the solver. Each auxiliary model is optional. Unless the user explicitly requires an unavailable backend, report any fallback and continue with the compact reference if time remains.
 
@@ -993,7 +1004,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 
 ### LLM-11 — Decision model and units
 
-- [x] **11A — Optional decision model.** Add [advisory classification](#optional-small-models), bounded replies, inspection and safe fallback. Verify that an unset model makes no calls.
+- [x] **11A — Optional decision model.** Support [System One unit classification and advisory chat hints](#optional-small-models), bounded replies and inspection. Verify that an unset model makes no calls.
 - [x] **11B — Quantity recognition.** [Recognize and group quantities locally](#from-words-to-quantities), verify model hints against source text, identify targets and clarify material ambiguities.
 - [x] **11C — Typed execution.** [Validate units and dimensions](#engine-verification) in the restricted evaluator, handle angles and temperatures and append confirmed conversions independently.
 - [x] **11D — Review and session integration.** Implement [unit-aware review](#unit-aware-review-and-acceptance) in both clients. Test edits, preview isolation, history, acceptance, undo, redo and session restoration.

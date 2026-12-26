@@ -42,7 +42,7 @@ def summarize(rows):
         group = [r for r in rows if r["arm"] == arm]
         if not group:
             continue
-        calls = [c for r in group for c in r["attempts"] + r["embeddings"] + ([r["decision"]] if r["decision"] else [])]
+        calls = [c for r in group for c in r["attempts"] + r["embeddings"] + r["decisions"]]
         result[arm] = dict(cases=len(group), calls=len(calls),
             median_ms=median(r["elapsed_ms"] for r in group),
             fallback=sum(r["decision"].get("status") == "fallback" for r in group),

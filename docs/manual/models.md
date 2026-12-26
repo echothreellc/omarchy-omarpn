@@ -45,18 +45,34 @@ Neither authorizes sending personal questions. The `llm_consent` field in
 
 Use `/config help` for supported values. Unset `llm_url` to disable requests. Unsetting only `llm_model` disables
 the solver but leaves separate embedding diagnostics available. `--fresh` still loads settings. Use `--no-config` to skip
-settings and startup scripts. Set `llm_decision_model` to request a short classification before solving.
-For Tev1, Nimble, Clef and Clef Flash, OmaRPN uses
-[System One](https://docs.ollama.com/capabilities/decision) with two choice
-questions. The action is calculate, clarify, unsupported or uncertain. The
-topic is one of eleven known labels. These models receive no chat messages,
-thinking or keep-alive options. Leave decision thinking at auto or off.
-For example, with native Ollama use `/config set llm_decision_model tev1:latest`.
-Other model names use a JSON chat request capped at 64 output tokens.
+settings and startup scripts.
 
-Only a recognized topic reaches the solver. A classification cannot block a question
-or approve execution. Leave this setting unset to skip the extra call. Use
-`llm_decision_thinking off` for models supporting that option.
+## Unit classification with System One
+
+With native Ollama, use `/config set llm_decision_model nimble:latest`.
+Tev1, Nimble, Clef and Clef Flash use [System One](https://docs.ollama.com/capabilities/decision).
+Leave decision thinking at auto or off. Classification runs before retrieval
+and solving, with the original question as the input.
+
+1. One request scores all 13 [unit categories](numbers.md#units), **no units used**
+   and **ambiguous**. Each question has two ordered levels. Scores are independent.
+2. Keep scores strictly above 0.75. If one category qualifies, use it directly.
+   If several qualify, send one `choice` question with just those options.
+   The final probability must be at least 0.70 and lead the runner-up by at least 0.15.
+3. **No units used** is a successful classification in either round. The solver
+   receives a scalar hint. A physical category adds only that category's symbols
+   to the hint. RPN stays scalar and suggested unit labels remain unverified.
+4. No qualifying option, an ambiguous winner or an unclear final choice stops
+   the question. Restate it with more detail. A failed or malformed System One
+   response also stops the request before retrieval or solving.
+
+Use `/llm inspect on` before asking and `/llm inspect` afterward to see the scores,
+any final probabilities and the solver prompt. Both classification calls share
+one deadline. Classification adds one or two requests and the provider can bill
+for each question in the batch. Clarification and repair reuse the selected hint.
+
+Unset `llm_decision_model` to skip classification. Other model names retain
+the advisory JSON chat classifier with a 64-token output limit.
 
 ## Retrieval diagnostics
 
