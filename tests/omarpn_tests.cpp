@@ -1657,6 +1657,19 @@ private slots:
         check("[[0 -1][1 0]]", "schur", {identity, "[[0 -1][1 0]]"});
         check("[[0 1 0][0 0 1][6 -11 6]]", "egvl", {"[1 2 3]"});
         check("[[0 1 0][0 0 1][1 -3 3]]", "egvl", {"[1 1 1]"});
+        // The largest square array exercises the full basis and both workspaces.
+        const QString zeros = QStringList(32, "0").join(' ');
+        const QString zeroMatrix = "[[" + QStringList(32, zeros).join("][") + "]]";
+        QStringList units;
+        for (int i = 0; i < 32; ++i) {
+            QStringList row(32, "0");
+            row[i] = "1";
+            units.append(row.join(' '));
+        }
+        const QString unitMatrix = "[[" + units.join("][") + "]]";
+        check(zeroMatrix, "svd", {unitMatrix, unitMatrix, "[" + zeros + "]"});
+        check(zeroMatrix, "qr", {unitMatrix, zeroMatrix, unitMatrix});
+        check(zeroMatrix, "lq", {zeroMatrix, unitMatrix, unitMatrix});
         // One input becomes three outputs. A failure preserves all 99 levels.
         Backend full;
         for (int i = 0; i < 99; ++i) full.press("paste", "[[1]]");

@@ -1179,41 +1179,41 @@ using Factor = QList<Decimal::Fraction>;
 
 // Complete the orthonormal columns with projected coordinate axes. A
 // second pass removes cancellation error from nearly dependent projections.
-void completeBasis(Numbers &u, int m, int count) {
+void completeBasis(Numbers &u, size_t m, size_t count) {
     Number dot;
-    for (int axis = 0; axis < m && count < m; ++axis) {
+    for (size_t axis = 0; axis < m && count < m; ++axis) {
         auto col = &u[count * m];
-        for (int i = 0; i < m; ++i) mpfr_set_ui(col[i].v, i == axis, nearest);
+        for (size_t i = 0; i < m; ++i) mpfr_set_ui(col[i].v, i == axis, nearest);
         for (int pass = 0; pass < 2; ++pass) {
-            for (int j = 0; j < count; ++j) {
+            for (size_t j = 0; j < count; ++j) {
                 auto prev = &u[j * m];
                 mpfr_set_zero(dot.v, 1);
-                for (int i = 0; i < m; ++i)
+                for (size_t i = 0; i < m; ++i)
                     mpfr_fma(dot.v, prev[i].v, col[i].v, dot.v, nearest);
                 mpfr_neg(dot.v, dot.v, nearest);
-                for (int i = 0; i < m; ++i)
+                for (size_t i = 0; i < m; ++i)
                     mpfr_fma(col[i].v, dot.v, prev[i].v, col[i].v, nearest);
             }
         }
         mpfr_set_zero(dot.v, 1);
-        for (int i = 0; i < m; ++i)
+        for (size_t i = 0; i < m; ++i)
             mpfr_fma(dot.v, col[i].v, col[i].v, dot.v, nearest);
         if (mpfr_cmp_ui_2exp(dot.v, 1, -400) < 0) continue;
         mpfr_sqrt(dot.v, dot.v, nearest);
-        for (int i = 0; i < m; ++i) mpfr_div(col[i].v, col[i].v, dot.v, nearest);
+        for (size_t i = 0; i < m; ++i) mpfr_div(col[i].v, col[i].v, dot.v, nearest);
         ++count;
     }
 }
 
 QList<Factor> singularFactors(const Matrix &a, bool full) {
     const bool wide = a.size() < a.front().size();
-    const int m = std::max(a.size(), a.front().size());
-    const int n = std::min(a.size(), a.front().size());
+    const size_t m = std::max(a.size(), a.front().size());
+    const size_t n = std::min(a.size(), a.front().size());
     Numbers columns(m * n), right(n * n);
     const auto values = singularValues(a, columns, right);
-    std::vector<int> order(n);
-    std::iota(order.begin(), order.end(), 0);
-    std::stable_sort(order.begin(), order.end(), [&](int i, int j) {
+    std::vector<size_t> order(n);
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) {
         return mpfr_greater_p(values[i].v, values[j].v);
     });
     auto append = [](Factor &factor, const Number &x) {
@@ -1221,24 +1221,24 @@ QList<Factor> singularFactors(const Matrix &a, bool full) {
         factor.append({result.value, {}, result.error});
     };
     Factor left, rows, spectrum;
-    for (int j : order) append(spectrum, values[j]);
+    for (size_t j : order) append(spectrum, values[j]);
     if (!full) return {spectrum};
 
     Numbers u(m * m);
-    int count = 0;
-    for (int j : order) {
+    size_t count = 0;
+    for (size_t j : order) {
         if (mpfr_zero_p(values[j].v)) break;
-        for (int i = 0; i < m; ++i)
+        for (size_t i = 0; i < m; ++i)
             mpfr_div(u[count * m + i].v, columns[j * m + i].v, values[j].v, nearest);
         ++count;
     }
     completeBasis(u, m, count);
     // The HP stack holds V transposed. For a wide input we factored Aᵀ,
     // so swap the bases and transpose both outputs.
-    for (int i = 0; i < m; ++i)
-        for (int j = 0; j < m; ++j) append(left, u[wide ? i * m + j : j * m + i]);
-    for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j) append(rows, right[wide ? order[j] * n + i : order[i] * n + j]);
+    for (size_t i = 0; i < m; ++i)
+        for (size_t j = 0; j < m; ++j) append(left, u[wide ? i * m + j : j * m + i]);
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = 0; j < n; ++j) append(rows, right[wide ? order[j] * n + i : order[i] * n + j]);
     return wide ? QList<Factor>{rows, left, spectrum} : QList<Factor>{left, rows, spectrum};
 }
 
@@ -1483,27 +1483,27 @@ bool crout(Matrix &a, std::vector<int> &order) {
 // Apply the same reflectors to I to obtain the full Qᵀ, including the
 // orthogonal complement for tall or rank-deficient inputs.
 void orthogonalFactors(const Matrix &a, bool lq, std::vector<int> &order, Factor &q, Factor &r) {
-    const int m = lq ? a.front().size() : a.size();
-    const int n = order.size();
+    const size_t m = lq ? a.front().size() : a.size();
+    const size_t n = order.size();
     std::vector<Number> cols((n + m) * m), v(m), norms(n);
-    auto at = [&](int i, int j) { return cols[j * m + i].v; };
-    for (int j = 0; j < n + m; ++j)
-        for (int i = 0; i < m; ++i) {
+    auto at = [&](size_t i, size_t j) { return cols[j * m + i].v; };
+    for (size_t j = 0; j < n + m; ++j)
+        for (size_t i = 0; i < m; ++i) {
             if (j >= n) mpfr_set_ui(at(i, j), i == j - n, nearest);
             else mpfr_set_q(at(i, j), (lq ? a[j][i] : a[i][j]).get_mpq_t(), nearest);
         }
 
     Number alpha, projection, scale, tmp;
-    for (int k = 0; k < std::min(m, n); ++k) {
-        int pivot = k;
-        for (int j = k; j < n; ++j) {
+    for (size_t k = 0; k < std::min(m, n); ++k) {
+        size_t pivot = k;
+        for (size_t j = k; j < n; ++j) {
             mpfr_set_zero(norms[j].v, 1);
-            for (int i = k; i < m; ++i)
+            for (size_t i = k; i < m; ++i)
                 mpfr_fma(norms[j].v, at(i, j), at(i, j), norms[j].v, nearest);
             if (mpfr_greater_p(norms[j].v, norms[pivot].v)) pivot = j;
         }
         if (mpfr_zero_p(norms[pivot].v)) break;
-        for (int i = 0; i < m; ++i) mpfr_swap(at(i, k), at(i, pivot));
+        for (size_t i = 0; i < m; ++i) mpfr_swap(at(i, k), at(i, pivot));
         std::swap(order[k], order[pivot]);
 
         // H = I − 2vvᵀ/(vᵀv). Choose the sign opposite the leading
@@ -1512,18 +1512,18 @@ void orthogonalFactors(const Matrix &a, bool lq, std::vector<int> &order, Factor
         if (mpfr_sgn(at(k, k)) >= 0) mpfr_neg(alpha.v, alpha.v, nearest);
         mpfr_sub(v[k].v, at(k, k), alpha.v, nearest);
         mpfr_set(at(k, k), alpha.v, nearest);
-        for (int i = k + 1; i < m; ++i) {
+        for (size_t i = k + 1; i < m; ++i) {
             mpfr_set(v[i].v, at(i, k), nearest);
             mpfr_set_zero(at(i, k), 1);
         }
         mpfr_mul(scale.v, alpha.v, v[k].v, nearest);
         mpfr_ui_div(scale.v, 1, scale.v, nearest);
-        for (int j = k + 1; j < n + m; ++j) {
+        for (size_t j = k + 1; j < n + m; ++j) {
             mpfr_set_zero(projection.v, 1);
-            for (int i = k; i < m; ++i)
+            for (size_t i = k; i < m; ++i)
                 mpfr_fma(projection.v, v[i].v, at(i, j), projection.v, nearest);
             mpfr_mul(projection.v, projection.v, scale.v, nearest);
-            for (int i = k; i < m; ++i) {
+            for (size_t i = k; i < m; ++i) {
                 mpfr_mul(tmp.v, v[i].v, projection.v, nearest);
                 mpfr_fma(at(i, j), v[i].v, projection.v, at(i, j), nearest);
                 // Suppress cancellation noise relative to the update, never
@@ -1533,14 +1533,14 @@ void orthogonalFactors(const Matrix &a, bool lq, std::vector<int> &order, Factor
             }
         }
     }
-    auto append = [&](Factor &out, int i, int j) {
+    auto append = [&](Factor &out, size_t i, size_t j) {
         const auto value = cols[j * m + i].format();
         out.append({value.value, {}, value.error});
     };
-    for (int i = 0; i < m; ++i)
-        for (int j = 0; j < m; ++j) append(q, lq ? i : j, n + (lq ? j : i));
-    for (int i = 0; i < (lq ? n : m); ++i)
-        for (int j = 0; j < (lq ? m : n); ++j) append(r, lq ? j : i, lq ? i : j);
+    for (size_t i = 0; i < m; ++i)
+        for (size_t j = 0; j < m; ++j) append(q, lq ? i : j, n + (lq ? j : i));
+    for (size_t i = 0; i < (lq ? n : m); ++i)
+        for (size_t j = 0; j < (lq ? m : n); ++j) append(r, lq ? j : i, lq ? i : j);
 }
 }
 
