@@ -813,6 +813,7 @@ static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
 
 static QString commandLabel(const QString &command) {
     if (command == "/") return QObject::tr("Division");
+    if (command == "/llm") return QObject::tr("Inspect model settings.");
     if (command == "/config") return QObject::tr("Manage terminal preferences.");
     if (command == "/full") return QObject::tr("Show stored precision");
     if (command == "/help") return QObject::tr("Browse help");
@@ -990,7 +991,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     const int height = view.search || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
     const int top = LINES - height - 1 - int(boxed);
-    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette == View::Commands ? 11 : view.palette ? 9 : 5));
+    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette == View::Commands ? 12 : view.palette ? 9 : 5));
     const int extra = view.search ? qMin(3, LINES - 10) : 0;
     const int last = top - 2 - (view.search ? extra + int(boxed) : choices) - int(LINES >= 24);
     curs_set(1);

@@ -162,7 +162,7 @@ Evaluation runScript(Backend &target, const QString &path, bool record) {
 
 Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
                      bool enableStartup, bool full)
-    : preferences(config), launch(config), output(output), errors(errors),
+    : preferences(config), launch(config), llm(config), output(output), errors(errors),
       sessions(engine, config.defaults, config.historySize, config.session, output, errors),
       engine(engine), enableStartup(enableStartup), full(full) {}
 
@@ -222,6 +222,9 @@ Reply Workspace::submit(QString line) {
         reply.action = Action::Quit;
     } else if (command == "/import" || command == "/export") {
         return transfer(line);
+    } else if (command == "/llm") {
+        if (argument != "status") return fail("/llm status");
+        output << llm.status() << Qt::endl;
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {

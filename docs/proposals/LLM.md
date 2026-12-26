@@ -548,7 +548,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-2 — Configuration and providers
 
-- [ ] **2A** Add shared preferences, local status, destination consent and credential binding.
+- [x] **2A** Add shared preferences, local status, destination consent and credential binding.
 - [ ] **2B** Implement asynchronous OpenAI-compatible and native Ollama requests with deadlines, cancellation and context budgets.
 - [ ] **2C** Add explicit model and capability probes, reasoning settings and Ollama residency controls.
 

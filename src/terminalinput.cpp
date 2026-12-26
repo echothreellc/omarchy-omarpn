@@ -6,7 +6,7 @@
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/config", "/export", "/full", "/help", "/history", "/import", "/quit", "/results", "/run", "/session"};
+    static const QStringList commands{"/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }
@@ -104,6 +104,8 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
     const auto query = left.mid(start);
     if (before.isEmpty() && query.startsWith('/'))
         return {start, query.size(), commandMatches(engine, query, continuing)};
+    if (!continuing && before == "/llm")
+        return {start, query.size(), ranked(engine, {"status"}, query)};
     if (!continuing && before == "/full")
         return {start, query.size(), ranked(engine, complete(engine, "/full ", false).candidates, query)};
     if (!continuing && (before == "/import" || before == "/export" || before == "/export object")) {
@@ -115,9 +117,15 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
     if (!continuing && before.section(' ', 0, 0) == "/config") {
         QStringList words;
         if (before == "/config") words = {"get", "set", "unset", "list", "reset", "reload", "path", "help"};
-        else if (before == "/config get" || before == "/config set" || before == "/config unset")
+        else if (before == "/config get" || before == "/config set" || before == "/config unset") {
             words = Config::registry().keys();
-        else if (before.startsWith("/config set ") && before.count(' ') == 2) {
+            // Keep existing infix completions unambiguous within ordinary settings.
+            if (!query.isEmpty() && !query.startsWith("l", Qt::CaseInsensitive)) {
+                auto ordinary = words;
+                ordinary.removeIf([](const QString &key) { return key.startsWith("llm-"); });
+                if (!ordinary.filter(query, Qt::CaseInsensitive).isEmpty()) words = ordinary;
+            }
+        } else if (before.startsWith("/config set ") && before.count(' ') == 2) {
             const auto key = before.section(' ', 2);
             words = key == "default_session" && !freshSession ? CliSessions::names() : Config::registry().value(key).values();
         }

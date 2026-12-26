@@ -1,4 +1,6 @@
 {
+  "Allow requests to %1? [y/N]": "Tillad forespørgsler til %1? [y/N]",
+  "Inspect model settings.": "Vis modelindstillinger.",
   "Invalid transfer file": "Ugyldig overførselsfil",
   "Cannot export file": "Kan ikke eksportere filen",
   "Cannot import file": "Kan ikke importere filen",

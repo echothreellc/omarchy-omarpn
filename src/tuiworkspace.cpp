@@ -234,6 +234,7 @@ static View::Palette argumentPalette(const QString &line, bool fresh) {
     if (space < 0) return View::NoPalette;
     const auto before = line.left(space).simplified();
     const auto command = before.section(' ', 0, 0);
+    if (before == "/llm") return View::ConfigValues;
     if (before == "/config") return View::ConfigCommands;
     if (before == "/config get" || before == "/config unset") return View::ConfigKeys;
     if (before == "/config set") return View::ConfigSet;
@@ -317,7 +318,7 @@ void Workspace::complete() {
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
     const bool takesArgument = (view.palette == View::Commands &&
-        (word == L"/import" || word == L"/export" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
+        (word == L"/import" || word == L"/export" || word == L"/llm" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
          word == L"/results" || word == L"/history")) ||
         view.palette == View::Transfer || view.palette == View::ConfigSet ||
         (view.palette == View::ConfigCommands && (word == L"set" || word == L"get" || word == L"unset")) ||

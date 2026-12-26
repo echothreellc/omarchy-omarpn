@@ -138,6 +138,14 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"precision = 10")
         t.send(b"\x04")
 
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/llm status\r")
+        t.expect(b"llm = off")
+        t.send(b"\033")
+        time.sleep(0.1)
+        t.send(b"\x04")
+
     # Phase 4B
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -780,6 +788,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"/full")
         t.expect(b"/help")
         t.expect(b"/history")
+        t.expect(b"/llm")
         t.expect(b"/quit")
         t.expect(b"/results")
         t.expect(b"/run")

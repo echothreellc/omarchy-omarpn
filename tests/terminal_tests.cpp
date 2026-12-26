@@ -223,6 +223,44 @@ int main(int argc, char **argv) try {
         messages.clear();
         out.seek(0);
     }
+    {
+        Terminal::Config prefs;
+        for (const auto &url : {"http://localhost.evil", "http://example.org", "http://127.1",
+                                "http://localhost:0", "https://user:pass@host", "https://host?a",
+                                "https://host#x", "https://host/../api", "file:///tmp/test"})
+            CHECK(!prefs.assign("llm-url", url));
+        CHECK(prefs.assign("llm-url", "http://[::1]:11434"));
+        CHECK(!prefs.assign("llm-temperature", "nan") && !prefs.assign("llm-temperature", "2.1"));
+        CHECK(!prefs.assign("llm-model", "bad\nmodel") && !prefs.assign("llm-timeout", "0"));
+        CHECK(!prefs.assign("llm-api-key-env", "secret-path"));
+        CHECK(prefs.write("llm-url", "http://localhost:11434/v1/", out));
+        CHECK(prefs.write("llm-model", "granite4.2:3b", out));
+        CHECK(prefs.write("llm-api-key-env", "TEST_LLM_KEY", out));
+        CHECK(prefs.write("llm-decision-model", "classifier", out));
+        CHECK(prefs.write("llm-embedding-model", "embed", out));
+        qputenv("TEST_LLM_KEY", "private-canary");
+        Backend calc;
+        Terminal::Workspace shell(calc, prefs, out, out, false);
+        CHECK(!shell.llm.authorize({}));
+        CHECK(shell.llm.authorize([](const QString &prompt) {
+            return prompt.contains("127.0.0.1:11434/v1") && prompt.contains("TEST_LLM_KEY") &&
+                   prompt.contains("classifier") && prompt.contains("embed") && !prompt.contains("private-canary");
+        }));
+        CHECK(shell.llm.authorize({}));
+        shell.submit("/llm status");
+        CHECK(messages.contains("llm-consent = yes") && !messages.contains("private-canary"));
+        shell.submit("/config reload");
+        CHECK(!shell.llm.authorize({}));
+        shell.submit("/config set llm-url https://example.org/v1");
+        CHECK(prefs.value("llm-url") == "https://example.org/v1");
+        CHECK(prefs.value("llm-api-key-env").isEmpty() && prefs.value("llm-decision-model").isEmpty() &&
+              prefs.value("llm-embedding-model").isEmpty());
+        CHECK(!shell.submit("/llm bogus").evaluation.ok() && shell.sessions.history().lines.isEmpty());
+        CHECK(prefs.write({}, {}, out));
+        CHECK(QFile::remove(prefs.path()));
+        messages.clear();
+        out.seek(0);
+    }
     Terminal::Config config;
     {
         Backend calculator;

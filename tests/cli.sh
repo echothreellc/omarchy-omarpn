@@ -889,6 +889,13 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    llm=$(printf '/config set llm-url http://localhost:11434/v1\n/config set llm-model demo\n/llm sta\t\n/llm invalid\n/quit\n' |
+        XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
+    [[ $llm == *'llm = on'*'llm-consent = no'*'127.0.0.1:11434/v1'*'/llm status'* ]]
+    llm=$(printf '/llm status\n3 4 +\n/llm invalid\n/quit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/llm-history" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $llm == *$'\033[36m/llm\033[0m'*'llm = off'* ]]
+    [[ $(cat "$XDG_STATE_HOME/llm-history/omarpn-cli/history") == '3 4 +' ]]
     prefs=$(printf '/con\tset CiSi\t16\n/config get precision\n/config set precision 21\n/config reset\nn\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/prefs" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
     [[ $prefs == *'precision = 16'*'Invalid setting'*'Reset all preferences?'* ]]
@@ -1264,6 +1271,8 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
+    llm=$(printf '/llm status\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $llm == *'llm = off'* && $llm != *$'\033[36m/llm'* ]]
     session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\n2 4 2 utpf\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]

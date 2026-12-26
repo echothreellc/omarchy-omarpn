@@ -2,6 +2,7 @@
 
 #include "clisessions.h"
 #include "clihelp.h"
+#include "llm.h"
 
 namespace Terminal {
 QString configDirectory();
@@ -82,6 +83,7 @@ public:
               bool enableStartup, bool full = false);
     Config &preferences;
     const Config launch;
+    Llm::Client llm;
     QTextStream &output, &errors;
     std::function<bool(const QString &)> confirm;
     QString settingDetails(const QString &name, bool changesOnly = false) const;
@@ -95,6 +97,7 @@ public:
     Reply submit(QString line);
 
 private:
+    QStringList revokedBindings;
     Backend &engine;
     Reply transfer(const QString &line);
     bool enableStartup, full;

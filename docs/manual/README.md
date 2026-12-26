@@ -20,6 +20,8 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 [Startup configuration](sessions.md#startup-configuration) · [Configurable prompt](sessions.md#configurable-prompt) · [Automatic startup script](sessions.md#automatic-startup-script) · [Named sessions](sessions.md#named-sessions) · [Calculation results](sessions.md#calculation-results)
 
+**[Model settings in the CLI and TUI](models.md)**
+
 ## Calculations
 
 **[Fractions, units and precision](numbers.md)**

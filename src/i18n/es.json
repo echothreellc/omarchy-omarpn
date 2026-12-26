@@ -1,4 +1,6 @@
 {
+  "Allow requests to %1? [y/N]": "¿Permitir solicitudes a %1? [y/N]",
+  "Inspect model settings.": "Ver los ajustes del modelo.",
   "Invalid transfer file": "Archivo de transferencia no válido",
   "Cannot export file": "No se puede exportar el archivo",
   "Cannot import file": "No se puede importar el archivo",

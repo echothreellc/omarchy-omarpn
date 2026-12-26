@@ -7,6 +7,19 @@
 namespace Terminal {
 const QMap<QString, Setting> &Config::registry() {
     static const QMap<QString, Setting> keys{
+        {"llm-provider", {"openai", "openai|ollama"}}, {"llm-url", {{}, "URL"}},
+        {"llm-model", {{}, "MODEL"}}, {"llm-api-key-env", {{}, "ENV"}},
+        {"llm-context-size", {"auto", "auto / 1–10000000"}}, {"llm-max-tokens", {"4096", "1–1000000"}},
+        {"llm-timeout", {"120", "1–3600"}}, {"llm-temperature", {"auto", "auto / 0–2"}},
+        {"llm-thinking", {"auto", "auto|on|off"}}, {"llm-decision-thinking", {"auto", "auto|on|off"}},
+        {"llm-keep-alive", {"auto", "auto / 0 / Ns / Nm"}},
+        {"llm-decision-keep-alive", {"auto", "auto / 0 / Ns / Nm"}},
+        {"llm-embedding-keep-alive", {"auto", "auto / 0 / Ns / Nm"}},
+        {"llm-retries", {"0", "0|1"}}, {"llm-decision-model", {{}, "MODEL"}},
+        {"llm-embedding-model", {{}, "MODEL"}}, {"llm-retrieval-count", {"4", "1–10000"}},
+        {"llm-retrieval-budget", {"2048", "1–1000000"}},
+        {"llm-retrieval-cache", {"memory", "memory|sqlite"}},
+        {"llm-retrieval-backend", {"auto", "auto|cpp|sqlite-vec"}},
         {"angle", {"deg", "deg|rad|grad"}}, {"base", {"dec", "bin|oct|dec|hex"}},
         {"word_size", {"64", "1–64"}}, {"default_session", {{}, "NAME"}},
         {"precision", {"10", "1–20", "significant"}},
@@ -31,7 +44,10 @@ bool Config::assign(const QString &key, const QString &text) {
     if (!registry().contains(key) || text.isEmpty() || text != text.trimmed() || text.contains('#')) return false;
     const auto spec = registry().value(key);
     const int n = text.toInt();
-    if (key == "default_session") {
+    if (key == "llm-url" || key == "llm-api-key-env" || key == "llm-context-size" ||
+        key == "llm-temperature" || key.endsWith("-model") || key.endsWith("-keep-alive")) {
+        if (!Llm::validSetting(key, text)) return false;
+    } else if (key == "default_session") {
         if (!CliSessions::validName(text)) return false;
         session = text;
     } else if (key == "prompt") {
@@ -88,7 +104,7 @@ static Config parse(const QByteArray &bytes, QTextStream &errors) {
         const auto split = line.indexOf('=');
         if (split <= 0 || !result.assign(line.left(split).trimmed(), line.mid(split + 1).trimmed()))
             errors << Config::path() << ':' << number << ": " << QObject::tr("Invalid setting")
-                   << ": " << line.remove(QRegularExpression(R"(\p{Cc})")) << Qt::endl;
+                   << ": " << (line.startsWith("llm-") ? QString("llm-*") : line.remove(QRegularExpression(R"(\p{Cc})"))) << Qt::endl;
     }
     return result;
 }
@@ -122,6 +138,8 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
     bool exists;
     if (!lock.tryLock(500) || !contents(old, exists)) return fail();
     auto lines = old.split('\n');
+    const bool rebind = (key == "llm-provider" || key == "llm-url") &&
+        parse(old, errors).value(key) != (text.isNull() ? registry().value(key).initial : text);
     bool replaced = false;
     for (int i = lines.size() - 1; i >= 0; --i) {
         auto &line = lines[i];
@@ -129,8 +147,10 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
         const auto equal = body.indexOf('=');
         if (equal < 1) continue;
         const auto name = QString::fromUtf8(body.left(equal).trimmed());
-        if (key.isEmpty() ? !registry().contains(name) : key != name) continue;
-        if (text.isNull()) {
+        const bool clear = rebind && (name == "llm-api-key-env" || name == "llm-decision-model" ||
+                                      name == "llm-embedding-model");
+        if (!clear && (key.isEmpty() ? !registry().contains(name) : key != name)) continue;
+        if (clear || text.isNull()) {
             if (line.contains('#')) line = line.mid(body.size());
             else lines.removeAt(i);
         } else if (!replaced) {
@@ -164,6 +184,8 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
 namespace Terminal {
 QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
     const auto spec = Config::registry().value(name);
+    if (name.startsWith("llm-"))
+        return changesOnly && !preferences.saved.contains(name) ? QString() : QObject::tr("This launch");
     QString live = launch.value(name);
     QString scope = QObject::tr("Next launch");
     if (!spec.option.isEmpty()) {
@@ -184,7 +206,7 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
 }
 
 bool Workspace::configure(const QString &args) {
-    static const QRegularExpression syntax(R"(^(\w+)(?:\s+(\w+)(?:\s+(.+))?)?$)");
+    static const QRegularExpression syntax(R"(^(\w+)(?:\s+([\w-]+)(?:\s+(.+))?)?$)");
     const auto match = syntax.match(args);
     const auto op = match.captured(1), key = match.captured(2), value = match.captured(3);
     auto invalid = [&] {
@@ -212,6 +234,14 @@ bool Workspace::configure(const QString &args) {
         if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences? [y/N]")))) return false;
         const auto previous = preferences;
         if (op == "reload" ? !preferences.read(errors) : !preferences.write(key, value, errors)) return false;
+        // A reload or concurrent writer may have changed the destination without
+        // using our atomic binding cleanup. Require explicit reconfiguration.
+        if (previous.value("llm-provider") != preferences.value("llm-provider") ||
+            previous.value("llm-url") != preferences.value("llm-url"))
+            revokedBindings = {"llm-api-key-env", "llm-decision-model", "llm-embedding-model"};
+        if (op == "set") revokedBindings.removeAll(key);
+        for (const auto &name : revokedBindings) preferences.saved.remove(name);
+        llm.configure(preferences);
         sessions.updateDefaults(preferences.defaults, preferences.session);
         if (preferences.historySize < previous.historySize ||
             preferences.defaults.resultLimit < previous.defaults.resultLimit ||
