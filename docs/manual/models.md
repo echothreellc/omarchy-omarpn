@@ -95,6 +95,10 @@ and solving, with the original question as the input.
    by time, as in `120_mi 1_hr 30_min + /`. Missing or unclear units call for clarification.
    The prompt asks it to identify the unit
    or unitless role of each number and preserve original measurements in RPN.
+   For a direct conversion, the solver should return the original measurement
+   in RPN and specify the target separately. For example, converting five US
+   tablespoons to teaspoons uses `5_tbsp 1_tsp convert` and returns `15_tsp`.
+   Dividing by `1_tsp` first would cancel the units.
    OmaRPN computes conversions. For example, `1_hr 45_min + 1_s convert`
    produces `6300_s`. A physical category requires at least one measured input.
    A scalar answer with a unit label is rejected.
@@ -239,7 +243,7 @@ active snapshot without opening the database.
 
 ## Keyword examples
 
-Both clients search 79 bundled English examples locally. Try `/help percent.discount`
+Both clients search 80 bundled English examples locally. Try `/help percent.discount`
 or `/help sale price` offline. Tab completes reference IDs. Help queries
 follow normal command history rules. Keep private questions in `/ask`.
 

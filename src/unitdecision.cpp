@@ -316,8 +316,11 @@ QString hint(const QString &category) {
         "In rpn every measurement MUST be a single token: number_symbol. "
         "Join the original number and unit with an underscore, never a space.\n"
         "Leave unitless numbers bare. Never supply conversion factors or offsets. "
-        "Put the requested output symbol in target. Omit target if no output unit is requested. "
-        "Never put convert in rpn. Omit the unit field. OmaRPN handles conversions.\n";
+        "For a direct conversion, return only the original measured quantity unchanged in rpn. "
+        "Never divide by the target unit to convert. OmaRPN performs the conversion.\n"
+        "For target copy ONLY the symbol after =, never the unit name before =. "
+        "Omit target if no output unit is requested. "
+        "Never put convert in rpn. Omit the unit field.\n";
     return instructions;
 }
 }

@@ -306,7 +306,10 @@ solver to copy only listed symbols into RPN and the target, preserving
 capitalization and punctuation. Ask for clarification when the required
 unit is missing. Prompt revision 13 keeps the single-token `number_symbol`
 rule from revision 12 and removes the fixed physical examples. Retrieval
-supplies worked unit problems. The calculator's unit registry remains unchanged.
+supplies worked unit problems. Revision 14 tells the solver to leave the
+original measured quantity unchanged for direct conversions and never divide
+by the target unit to convert. The target must be the symbol after `=` in
+the glossary, never the unit name. The calculator's unit registry remains unchanged.
 The solver must identify each given number's unit or unitless role in the
 interpretation and explain how it uses that value. Ask for clarification
 when a necessary unit is unclear. For a physical winner require at least one
@@ -345,7 +348,7 @@ Apply fallback only when the requested search cannot run, including insufficient
 
 Bundle versioned JSON with both terminal clients. Register bundled resources in `src/knowledge.qrc` and verify headless packaging. Give each entry a stable ID, kind, topic, searchable description, synonyms, required operations, reference text and optional verified example. Cover commands and stack effects, formulas, units, worked problems, common mistakes and everyday terminology. Link operations to the restricted catalog by canonical name. Generate syntax and operand order from that catalog to avoid maintaining conflicting definitions.
 
-Library revision 3 contains 79 searchable questions. Thirteen have a
+Library revision 4 contains 80 searchable questions. Fourteen have a
 physical variant and eight have a percentage variant. Index the question,
 title and search phrases once per entry. Changing only the proposed RPN
 does not require embedding the same text again. New or changed search

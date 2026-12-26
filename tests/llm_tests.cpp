@@ -30,6 +30,12 @@ int main(int argc, char **argv) {
     CHECK(lookup("20% of 450").mode == "off");
     CHECK(settings.assign("llm_retrieval_mode", "keywords"));
     CHECK(lookup("20% of 450").ids == QStringList{"percent.of"});
+    for (const auto question : {"convert 5 tablespoon to teaspoons", "Convert 12 teaspoons to tablespoons."}) {
+        auto kitchen = lookup(question);
+        CHECK(kitchen.ids == QStringList{"convert.kitchen"});
+        kitchen.adaptExamples("volume", 512);
+        CHECK(kitchen.hints.first().contains(R"({"rpn":"2_tbsp","target":"tsp"})"));
+    }
 
     const auto discount = lookup("20% OFF 450");
     CHECK(discount.ids == QStringList{"percent.discount"} && discount.estimate <= 512);
@@ -99,7 +105,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=13 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=14 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -265,6 +271,9 @@ int main(int argc, char **argv) {
         const auto hint = UnitDecision::hint(it.key());
         CHECK(hint.contains("Problem category: " + it.key()));
         CHECK(hint.contains("every given number") && hint.contains("interpretation field"));
+        CHECK(hint.contains("original measured quantity unchanged in rpn"));
+        CHECK(hint.contains("Never divide by the target unit to convert"));
+        CHECK(hint.contains("For target copy ONLY the symbol after ="));
         CHECK(hint.contains("single token: number_symbol") && hint.contains("underscore, never a space"));
         CHECK(!hint.contains("Example:") && !hint.contains("Correct:") && !hint.contains("\"rpn\""));
         CHECK(hint.contains("Copy each symbol exactly") && hint.contains("ask for clarification"));
@@ -606,6 +615,12 @@ int main(int argc, char **argv) {
             CHECK(parseProposal(R"({"rpn":"1","target":"s"})").error == Error::Invalid);
             CHECK(!solve({scored(scores("no_units_used",.95,.2)),R"({"rpn":"1_m"})"}).id);
             const auto volume = scored(scores("volume",.99,.1));
+            const QString spoons = "convert 5 tablespoon to teaspoons";
+            const auto teaspoons = solve({volume,R"({"rpn":"5_tbsp","target":"tsp"})"}, spoons);
+            CHECK(teaspoons.result == "15_tsp" && teaspoons.verifiedUnit == "tsp");
+            CHECK(teaspoons.tokens.join(' ') == "5_tbsp 1_tsp convert");
+            CHECK(wire.contains("Never divide by the target unit to convert"));
+            CHECK(!solve({volume,R"({"rpn":"5_tbsp 1_tsp /","target":"tsp"})"}, spoons).id);
             CHECK(!solve({volume,R"({"rpn":"5 72.9135 *","unit":"L"})"}).id);
             CHECK(wire.contains("US or imperial"));
             solver.clarifyStory = [](const QString &, const QString &) { return std::optional<QString>("Convert 5 imperial gallons to liters."); };
