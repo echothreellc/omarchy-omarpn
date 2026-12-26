@@ -1,4 +1,9 @@
 {
+  "Invalid or unsupported token: %1": "Ugyldigt eller ukendt tegn: %1",
+  "Expected 1 result, got %1": "Forventede 1 resultat, fik %1",
+  "Change the rejected RPN": "Ret det afviste RPN-udtryk",
+  "Enter  Check": "Enter  Tjek",
+  "Original proposal": "Oprindeligt forslag",
   "Complete the following configuration to use /ask.": "Fuldfør følgende opsætning for at bruge /ask.",
   "Use your own server and models. Enter one command at a time.": "Brug din egen server og dine egne modeller. Indtast én kommando ad gangen.",
   "Setup complete. Run /ask again.": "Opsætning fuldført. Kør /ask igen.",
@@ -131,6 +136,7 @@
   "Unsupported": "Ikke understøttet",
   "Evaluating: %1": "Beregner: %1",
   "EXPERIMENTAL - CHECK RESULTS": "FORSØG - TJEK RESULTATER",
+  "Answer": "Svar",
   "Answer:": "Svar:",
   "Question": "Spørgsmål",
   "Possible topic: %1": "Muligt emne: %1",

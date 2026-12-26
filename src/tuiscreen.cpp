@@ -885,7 +885,8 @@ bool Screen::pendingInput() const {
 }
 
 Event Screen::storyEvent(const QString &body, const QStringList &footer, int &scroll,
-                         const Draft *input, StoryMode mode, const Backend *engine, const QStringList &dimmed) {
+                         const Draft *input, StoryMode mode, const Backend *engine, const QStringList &dimmed,
+                         const Answer *feedback) {
     bool atEnd = false;
     if (!pasting) {
         erase();
@@ -895,8 +896,10 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
         else {
             const int width = COLS - 4;
             const auto layout = input ? input->layout(draftWidth()) : Layout{};
-            const int lines = input ? draftHeight(layout) : 0;
-            const int height = LINES - 5 - (input ? lines + 2 : 0);
+            // Keep at least one scrollable row even for a wrapped draft at 40 × 10.
+            const int answerRows = feedback ? (LINES >= 13 ? 3 : 1) : 0;
+            const int lines = input ? qMin(draftHeight(layout), LINES - 8 - answerRows) : 0;
+            const int height = LINES - 5 - (input ? lines + 2 : 0) - answerRows;
             struct Row { std::wstring text; bool dim; };
             std::vector<Row> rows;
             for (const auto &line : body.split('\n')) {
@@ -927,18 +930,35 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
                 const bool fits = warningColumn + cells(warning) + cells(printable(position)) <= COLS - 3;
                 right(fits ? 1 : height + 2, 8, COLS - 11, position);
             }
-            const auto answerLabel = printable(QObject::tr("Answer:"));
             for (int i = 0; i < height && i + scroll < int(rows.size()); ++i) {
                 const auto &[row, dim] = rows[i + scroll];
                 put(i + 2, 2, row, width, dim ? A_DIM : A_NORMAL);
-                if (!input && mode == StoryMode::Normal && row.rfind(answerLabel, 0) == 0)
-                    put(i + 2, 2, answerLabel, width, A_BOLD);
+            }
+            if (feedback) {
+                const int top = height + 3;
+                const int row = top + answerRows / 2;
+                int col = 2;
+                if (answerRows == 3) {
+                    frame(top, 0, top + 2, COLS, QObject::tr("Answer"));
+                } else {
+                    const auto label = printable(QObject::tr("Answer:") + " ");
+                    put(row, col, label, width, A_BOLD);
+                    col += cells(label);
+                }
+                const auto style = COLOR_PAIR(feedback->valid ? 2 : 4) |
+                                   (feedback->emphasized ? A_REVERSE | A_BOLD : A_NORMAL);
+                const auto message = (feedback->valid ? "✓ " : "✗ ") + feedback->message;
+                const int available = COLS - col - 2;
+                if (cells(printable(message)) > available)
+                    right(row, col, available, message, style);
+                else
+                    put(row, col, printable(message), available, style);
             }
             drawHints(footer);
             if (input) {
                 const bool color = (mode == StoryMode::Edit || mode == StoryMode::Setup) && engine && highlightInput;
                 const int top = LINES - lines - 2;
-                frame(top - 1, 0, top + lines, COLS);
+                frame(top - 1, 0, top + lines, COLS, feedback ? "RPN" : QString());
                 drawDraft(*input, layout, top, lines, color ? draftStyles(*input, *engine) : std::vector<int>{},
                           mode == StoryMode::Normal || mode == StoryMode::Edit);
             }

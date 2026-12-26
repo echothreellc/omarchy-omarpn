@@ -7,11 +7,13 @@
 #include <QStringList>
 #include <QVariantMap>
 
+namespace Decimal { enum class Error; }
 namespace Restricted { class Calculation; class Target; }
 
 class Backend : public QObject {
     Q_OBJECT
 public:
+    static QString mathMessage(Decimal::Error error);
     // A frontend sends physical key IDs and renders display() after changed().
     // Paste supplies text as payload. Only copy can return nonempty copyText.
     struct KeyResult {

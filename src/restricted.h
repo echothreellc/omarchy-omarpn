@@ -40,6 +40,8 @@ public:
                                 QDeadlineTimer deadline = QDeadlineTimer::Forever,
                                 const QStringList &advertised = {}, unsigned long turn = 360,
                                 bool quantities = false);
+    QString errorToken() const { return token; }
+    int resultCount() const { return count; }
     QString unit() const { return value.unit; }
     Error error() const { return failure; }
     Decimal::Error arithmeticError() const { return reason; }
@@ -50,6 +52,10 @@ private:
     friend class Target;
     Calculation(Error error, Decimal::Error reason = Decimal::Error::None)
         : failure(error), reason(reason) {}
+    Calculation(Error error, const QString &token, int count = 0)
+        : token(token), count(count), failure(error), reason(Decimal::Error::None) {}
+    QString token;
+    int count = 0;
     Error failure;
     Decimal::Error reason;
     Backend::Value value;

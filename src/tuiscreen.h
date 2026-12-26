@@ -111,9 +111,15 @@ public:
     bool freshInput();
     bool pendingInput() const;
     enum class StoryMode { Normal, Waiting, Consent, Edit, Setup };
+    struct Answer {
+        QString message;
+        bool valid = false;
+        bool emphasized = false;
+    };
     Event storyEvent(const QString &body, const QStringList &footer, int &scroll,
                      const Draft *input = nullptr, StoryMode mode = StoryMode::Normal,
-                     const Backend *engine = nullptr, const QStringList &dimmed = {});
+                     const Backend *engine = nullptr, const QStringList &dimmed = {},
+                     const Answer *feedback = nullptr);
 
 private:
     struct Pointer {

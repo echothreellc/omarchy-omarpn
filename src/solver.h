@@ -15,6 +15,7 @@ struct Solution {
     QString text, unit, result, angle;
     QStringList assumptions, tokens;
     QString verifiedUnit;
+    QString answer() const;
     QString review(const QString &answerLabel = QObject::tr("Answer:")) const;
 };
 Solution parseProposal(const QString &content, bool physical = false);

@@ -97,6 +97,10 @@ Solution parseProposal(const QString &content, bool physical) {
     return proposal;
 }
 
+QString Solution::answer() const {
+    return angle.isEmpty() ? result : result + " (" + angle + ")";
+}
+
 QString Solution::review(const QString &answerLabel) const {
     QStringList sections;
     if (!question.isEmpty()) sections << QObject::tr("Question") + ": " + question;
@@ -111,8 +115,8 @@ QString Solution::review(const QString &answerLabel) const {
             sections << QObject::tr("Result unit") + ": " + label;
         } else if (!unit.isEmpty()) sections << QObject::tr("Suggested unit (unverified)") + ": " + unit;
         else sections << QObject::tr("Dimensionless");
-        sections << answerLabel + " " + result;
-        if (!angle.isEmpty()) sections.last() += " (" + angle + ")";
+        // The TUI renders the answer separately from the scrollable text.
+        if (!answerLabel.isEmpty()) sections << answerLabel + " " + answer();
         sections << QObject::tr("Check whether the calculation answers your question.");
     }
     return sections.join("\n\n");
@@ -132,15 +136,31 @@ static QString angleLabel(const QStringList &tokens, const QString &angle) {
     return {};
 }
 
-Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QString &expression) {
+static QString editDiagnostic(const Restricted::Calculation &calculation) {
+    using Restricted::Error;
+    switch (calculation.error()) {
+    case Error::None: return {};
+    case Error::InvalidToken: return QObject::tr("Invalid or unsupported token: %1").arg(calculation.errorToken());
+    case Error::Underflow: return calculation.errorToken() + " — " + QObject::tr("Not enough arguments");
+    case Error::ResultCount: return QObject::tr("Expected 1 result, got %1").arg(calculation.resultCount());
+    case Error::Arithmetic: return Backend::mathMessage(calculation.arithmeticError());
+    case Error::DepthLimit: return QObject::tr("Stack full");
+    case Error::Magnitude: case Error::TokenLimit: return QObject::tr("Program limit exceeded");
+    default: return QObject::tr("Invalid expression");
+    }
+}
+
+Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QString &expression, QString *diagnostic) {
     const auto tokens = expression.simplified().split(' ', Qt::SkipEmptyParts);
     if (story && storyId == proposal.id && !story->rejected.isEmpty() && tokens == story->rejected) {
+        if (diagnostic) *diagnostic = QObject::tr("Change the rejected RPN");
         story->calculation.reset();
         story->expression.clear();
         return StoryStatus::Invalid;
     }
     const auto calculation = reviewStory(proposal.id, tokens, StorySource::Edit);
     if (!calculation) return StoryStatus::Stale;
+    if (diagnostic) *diagnostic = editDiagnostic(*calculation);
     if (tokens != proposal.tokens) {
         proposal.text.clear();
         proposal.assumptions.clear();

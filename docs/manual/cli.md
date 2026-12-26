@@ -406,7 +406,11 @@ the prefilled question at the `?` prompt. Enter submits the whole revision.
 The first edit shows `Round 1 of 4`. Each of up to four revisions restarts
 classification, retrieval and solving.
 The timeout pauses while you edit. If the RPN fails validation, the `?`
-prompt lets you correct it locally and press Enter to review it.
+prompt lets you correct it locally. On a colour terminal, the line above
+the prompt shows the current error or answer as you type. **Enter Check**
+reports the error and keeps the draft. Once the expression leaves exactly
+one result, **Enter Review** opens the review screen. With colours disabled,
+press Enter to check the expression and see the error or review the answer.
 Indexing can add more calls. Each call may incur a
 charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
 `/llm inspect on` before asking to inspect all calls together.
@@ -437,7 +441,7 @@ unit. For example, a discount amount may be correct even when you asked for
 the final price.
 
 - Press **E** or **e** to edit the current RPN. Use the arrow keys or Ctrl+A and
-  Ctrl+K to replace the line. Press Enter to evaluate locally. A change
+  Ctrl+K to replace the line. Press Enter to review the result. A change
   removes the model's suggested unit. Invalid input stays in the
   editor for correction. Edits never go to the provider.
 - Press **Enter** at review to accept in the default `session` mode. Only the final

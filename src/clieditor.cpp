@@ -2,6 +2,7 @@
 #include "backend.h"
 #include "terminalinput.h"
 #include <QRegularExpression>
+#include <QScopedValueRollback>
 #include <histedit.h>
 #include <poll.h>
 #include <termios.h>
@@ -351,7 +352,47 @@ bool CliEditor::isQuestion(const QString &line) {
 
 namespace {
 
-int privateCharacter(EditLine *, wchar_t *ch) {
+// Reserve one row above the private prompt. Keep all styling out of libedit.
+struct LivePreview {
+    CliEditor::Preview evaluate;
+    QString previous;
+    bool painted = false;
+
+    void draw(EditLine *line) {
+        pollfd input{STDIN_FILENO, POLLIN, 0};
+        if (poll(&input, 1, 0) > 0) return; // Coalesce pasted input.
+        const auto *info = el_wline(line);
+        const auto length = info->lastchar - info->buffer;
+        const auto draft = QString::fromWCharArray(info->buffer, length);
+        if (painted && draft == previous) return;
+        winsize size{};
+        if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) || size.ws_col < 4 || size.ws_row < 2) return;
+        const int width = wcswidth(info->buffer, length);
+        const int cursor = wcswidth(info->buffer, info->cursor - info->buffer);
+        // The "? " prompt takes two cells. Never move above the viewport.
+        if (width < 0 || cursor < 0 || (width + 2) / size.ws_col >= size.ws_row - 1) return;
+        const auto feedback = evaluate(draft);
+        const auto message = feedback.text.toStdWString();
+        int remaining = size.ws_col - 1;
+        size_t count = 0;
+        for (const auto c : message) {
+            const int cells = wcwidth(c);
+            if (cells < 0 || (remaining -= cells) < 0) break;
+            ++count;
+        }
+        fprintf(stdout, "\0337\r\033[%dA\033[2K%s%s\033[0m\0338",
+                1 + (cursor + 2) / size.ws_col, feedback.valid ? "\033[32m" : "\033[31m",
+                QString::fromWCharArray(message.data(), count).toUtf8().constData());
+        fflush(stdout);
+        previous = draft;
+        painted = true;
+    }
+};
+
+LivePreview *activePreview = nullptr;
+
+int privateCharacter(EditLine *line, wchar_t *ch) {
+    if (activePreview) activePreview->draw(line);
     std::mbstate_t state{};
     while (!cancelled) {
         char c;
@@ -428,7 +469,7 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
     return responseLine(response.get(), text, cursor, overwrite);
 }
 
-bool CliEditor::readPrivate(QString &text, PrivatePrompt prompt) {
+bool CliEditor::readPrivate(QString &text, PrivatePrompt prompt, Preview preview) {
     InterruptGuard guard;
     if (!guard.active) return false;
     // Reuse one isolated editor. Repeated el_init calls allocate terminal
@@ -443,6 +484,9 @@ bool CliEditor::readPrivate(QString &text, PrivatePrompt prompt) {
     } else el_set(input.get(), EL_PROMPT, prompt == PrivatePrompt::Question
         ? +[](EditLine *) -> const char * { return "? "; }
         : +[](EditLine *) -> const char * { return "> "; });
+    LivePreview live{std::move(preview), {}};
+    QScopedValueRollback<LivePreview *> restore(activePreview, live.evaluate ? &live : nullptr);
+    if (activePreview) puts("");
     const bool submitted = responseLine(input.get(), text, text.toUcs4().size(), false);
     el_set(input.get(), EL_PREP_TERM, 0);
     el_reset(input.get());

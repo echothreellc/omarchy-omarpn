@@ -1,4 +1,9 @@
 {
+  "Invalid or unsupported token: %1": "Ungültig oder unbekannt: %1",
+  "Expected 1 result, got %1": "1 Ergebnis erwartet, %1 erhalten",
+  "Change the rejected RPN": "Abgelehnten RPN-Ausdruck ändern",
+  "Enter  Check": "Enter  Prüfen",
+  "Original proposal": "Ursprünglicher Vorschlag",
   "Complete the following configuration to use /ask.": "Vervollständigen Sie die folgende Konfiguration für /ask.",
   "Use your own server and models. Enter one command at a time.": "Verwenden Sie Ihren Server und Ihre Modelle. Geben Sie jeweils einen Befehl ein.",
   "Setup complete. Run /ask again.": "Einrichtung abgeschlossen. Führen Sie /ask erneut aus.",
@@ -131,6 +136,7 @@
   "Unsupported": "Nicht unterstützt",
   "Evaluating: %1": "Berechnung: %1",
   "EXPERIMENTAL - CHECK RESULTS": "EXPERIMENT - ERGEBNIS PRÜFEN",
+  "Answer": "Antwort",
   "Answer:": "Antwort:",
   "Question": "Frage",
   "Possible topic: %1": "Mögliches Thema: %1",

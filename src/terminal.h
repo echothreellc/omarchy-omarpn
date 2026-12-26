@@ -117,7 +117,7 @@ public:
     std::optional<Restricted::Calculation> reviewStory(quint64 id, const QStringList &tokens,
                                                        StorySource source = StorySource::Provider);
     enum class StoryStatus { Reviewed, Accepted, PreviewOnly, Invalid, Stale, Editing, Full, SaveFailed };
-    StoryStatus editStory(Llm::Solution &proposal, const QString &expression);
+    StoryStatus editStory(Llm::Solution &proposal, const QString &expression, QString *diagnostic = nullptr);
     StoryStatus acceptStory(quint64 id);
     void discardStory();
     Reply idle(IdleKey key);

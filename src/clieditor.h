@@ -1,5 +1,6 @@
 #pragma once
 #include <QStringList>
+#include <functional>
 
 class Backend;
 
@@ -9,7 +10,9 @@ void resetHistory(int limit, const QList<QByteArray> &lines);
 void remember(const QByteArray &command);
 bool isQuestion(const QString &line);
 enum class PrivatePrompt { InlineQuestion, Question, Setup };
-bool readPrivate(QString &text, PrivatePrompt prompt);
+struct Feedback { QString text; bool valid; };
+using Preview = std::function<Feedback(const QString &)>;
+bool readPrivate(QString &text, PrivatePrompt prompt, Preview preview = {});
 char reviewKey(bool accept);
 bool confirmModel(const QString &prompt);
 int readKey(bool blocking);

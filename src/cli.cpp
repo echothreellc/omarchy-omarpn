@@ -286,9 +286,10 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question, c
     const bool session = workspace.preferences.value("llm_execution") == "session";
     while (true) {
         const bool correcting = !proposal.correction.isEmpty();
+        if (correcting) out << QObject::tr("Original proposal") << Qt::endl;
         out << (correcting ? proposal.correction : proposal.review(colors.bold(QObject::tr("Answer:")))) << Qt::endl;
         if (proposal.outcome != Llm::Outcome::Solved) return false;
-        if (correcting) out << QObject::tr("Enter  Review") << " • Esc  " << QObject::tr("Cancel") << Qt::endl;
+
         const auto key = correcting ? 'e' : CliEditor::reviewKey(session);
         if (key == '\n') {
             const auto status = workspace.acceptStory(proposal.id);
@@ -303,8 +304,24 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question, c
         if (key == 'e') {
             QString expression = proposal.tokens.join(' ');
             bool reviewed = false;
-            while (CliEditor::readPrivate(expression, CliEditor::PrivatePrompt::Question)) {
-                const auto status = workspace.editStory(proposal, expression);
+            CliEditor::Preview preview;
+            if (colors.enabled) {
+                preview = [&](const QString &draft) {
+                    // Transient edits must not strip metadata from an unchanged submission.
+                    auto candidate = proposal;
+                    QString diagnostic;
+                    const auto status = workspace.editStory(candidate, draft, &diagnostic);
+                    const bool valid = status == Status::Reviewed;
+                    const auto action = valid ? QObject::tr("Enter  Review") : QObject::tr("Enter  Check");
+                    const auto message = valid ? QObject::tr("Answer:") + " " + candidate.result : diagnostic;
+                    return CliEditor::Feedback{action + " • Esc  " + QObject::tr("Cancel") + "  " + message, valid};
+                };
+            } else {
+                out << QObject::tr("Enter  Check") << " • Esc  " << QObject::tr("Cancel") << Qt::endl;
+            }
+            while (CliEditor::readPrivate(expression, CliEditor::PrivatePrompt::Question, preview)) {
+                QString diagnostic;
+                const auto status = workspace.editStory(proposal, expression, &diagnostic);
                 if (status == Status::Stale) {
                     err << QObject::tr("Calculation unavailable") << Qt::endl;
                     return false;
@@ -314,7 +331,10 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question, c
                     reviewed = true;
                     break;
                 }
-                err << QObject::tr("Invalid expression") << Qt::endl;
+                // An unsupported token can contain quoted terminal controls.
+                for (auto &c : diagnostic)
+                    if (!c.isPrint()) c = '?';
+                err << (isatty(fileno(stderr)) ? colors.bold(diagnostic) : diagnostic) << Qt::endl;
             }
             if (reviewed) continue;
         }

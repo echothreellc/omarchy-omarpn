@@ -72,24 +72,24 @@ Restricted::Calculation Restricted::Calculation::evaluate(
     QList<const Operation *> plan;
     int depth = 0;
     for (const auto &token : std::as_const(tokens)) {
-        if (token.size() > 66) return Error::InvalidToken;
+        if (token.size() > 66) return {Error::InvalidToken, token};
         const auto op = std::find_if(operations.begin(), operations.end(),
                                      [&](const Operation &item) { return item.token == token; });
         if (op == operations.end()) {
             const auto number = token.section('_',0,0);
             if (number != token && (!quantities || token.endsWith('_') ||
-                !Decimal::validUnit(token.mid(number.size()+1)))) return Error::InvalidToken;
+                !Decimal::validUnit(token.mid(number.size()+1)))) return {Error::InvalidToken, token};
             const int digits = number.size() - number.contains('.') - number.startsWith('+') - number.startsWith('-');
-            if (digits > 64 || !literal.match(number).hasMatch()) return Error::InvalidToken;
+            if (digits > 64 || !literal.match(number).hasMatch()) return {Error::InvalidToken, token};
             plan.append(nullptr);
         } else {
-            if (depth < op->operands.size()) return Error::Underflow;
+            if (depth < op->operands.size()) return {Error::Underflow, token};
             depth -= op->operands.size() - int(op->keepsY);
             plan.append(&*op);
         }
         if (++depth > 32) return Error::DepthLimit;
     }
-    if (depth != 1) return Error::ResultCount;
+    if (depth != 1) return {Error::ResultCount, QString(), depth};
 
     Backend isolated;
     auto &stack = isolated.state.stack;

@@ -163,11 +163,13 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
     int scroll = 0;
     bool burst = false;
     while (screen.freshInput()) {
-        const auto body = proposal.review();
+        const auto body = proposal.review({});
+        const Screen::Answer answer{proposal.answer(), true};
         while (true) {
             const auto footer = solved ? storyHints(session, screen.draftWidth() + 2)
                                        : QStringList{"Esc  " + QObject::tr("Close")};
-            const auto event = screen.storyEvent(body, footer, scroll);
+            const auto event = screen.storyEvent(body, footer, scroll, nullptr, Screen::StoryMode::Normal,
+                                                 nullptr, {}, solved ? &answer : nullptr);
             if (event.key == Key::Cancel) {
                 commands.discardStory();
                 commands.llm.clearInspection();
@@ -201,20 +203,25 @@ bool Workspace::editProposal(Screen &screen, Terminal::Llm::Solution &proposal) 
     Draft editor;
     editor.set(proposal.tokens.join(' '));
     int scroll = 0;
-    auto status = proposal.correction.isEmpty() ? Status::Reviewed : Status::Invalid;
-    const QStringList footer{QObject::tr("Enter  Review"), "Esc  " + QObject::tr("Cancel"),
-                             "↑↓  " + QObject::tr("Scroll")};
+    const auto original = QObject::tr("Original proposal") + "\n" +
+                          (proposal.correction.isEmpty() ? proposal.review({}) : proposal.correction);
+    Screen::Answer feedback;
+    feedback.valid = proposal.correction.isEmpty();
+    QString diagnostic = QObject::tr("Change the rejected RPN");
+    QDeadlineTimer highlight(0);
     while (true) {
-        auto text = status == Status::Reviewed ? proposal.review() : QObject::tr("Invalid expression");
-        if (!proposal.correction.isEmpty())
-            text = status == Status::Reviewed ? proposal.correction + "\n\n" + text : proposal.correction;
-        auto event = screen.storyEvent(text, footer, scroll, &editor, Screen::StoryMode::Edit, &engine);
+        const QStringList footer{feedback.valid ? QObject::tr("Enter  Review") : QObject::tr("Enter  Check"),
+                                 "Esc  " + QObject::tr("Cancel"), "↑↓  " + QObject::tr("Scroll")};
+        feedback.message = feedback.valid ? proposal.answer() : diagnostic;
+        feedback.emphasized = !highlight.hasExpired();
+        auto event = screen.storyEvent(original, footer, scroll, &editor, Screen::StoryMode::Edit, &engine, {}, &feedback);
         if (event.key == Key::Cancel) return false;
         if (event.key == Key::Enter) {
-            if (status == Status::Reviewed) {
+            if (feedback.valid) {
                 proposal.correction.clear();
                 return true;
             }
+            highlight.setRemainingTime(450);
             continue;
         }
         if (event.key == Key::Newline || event.key == Key::Idle) continue;
@@ -222,8 +229,9 @@ bool Workspace::editProposal(Screen &screen, Terminal::Llm::Solution &proposal) 
         const auto before = editor.text;
         editor.edit(event);
         if (before == editor.text) continue;
-        scroll = 0;
-        status = commands.editStory(proposal, QString::fromStdWString(editor.text));
+        highlight.setRemainingTime(0);
+        const auto status = commands.editStory(proposal, QString::fromStdWString(editor.text), &diagnostic);
+        feedback.valid = status == Status::Reviewed;
         if (status == Status::Stale) {
             view.message = QObject::tr("Calculation unavailable");
             return false;

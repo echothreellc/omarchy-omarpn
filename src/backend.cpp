@@ -746,7 +746,7 @@ QString Backend::execute(const QString &key, const QString &payload,
     return copied;
 }
 
-static QString mathMessage(Decimal::Error error) {
+QString Backend::mathMessage(Decimal::Error error) {
     using Decimal::Error;
     switch (error) {
     case Error::SingularFit: return Backend::tr("Singular fit");
