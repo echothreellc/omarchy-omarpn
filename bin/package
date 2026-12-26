@@ -23,9 +23,9 @@ makepkg --clean --noconfirm
 package=$(makepkg --packagelist)
 # Reject packages built with an accidentally disabled frontend.
 bsdtar -tf "$package" > package-files
-for binary in omarpn omarpn-cli omarpn-tui; do
-    if ! grep -Fxq "usr/bin/$binary" package-files; then
-        echo "Missing usr/bin/$binary in $package" >&2
+for file in usr/bin/{omarpn,omarpn-cli,omarpn-tui} usr/share/doc/omarpn/{README.md,docs/manual/{README,cli,tui}.md,docs/examples/hypot.rpn}; do
+    if ! grep -Fxq "$file" package-files; then
+        echo "Missing $file in $package" >&2
         exit 1
     fi
 done

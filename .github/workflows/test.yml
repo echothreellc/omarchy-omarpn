@@ -114,6 +114,8 @@ jobs:
         run: |
           pacman -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
           pacman -Qk omarpn
+          bsdtar -xOf build/release/*-"$PACKAGE_ARCH".pkg.tar.zst .PKGINFO | sed -n "s/^depend = //p" | xargs pacman -T
+          test "$(su tester -c '/usr/bin/omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4')" = 5
           for shell in bash zsh fish; do
             su tester -c "cd build && LANG=en_US.UTF-8 python3 ../tests/shell_completion.py $shell /usr/share /usr/bin/omarpn-cli /usr/bin/omarpn-tui"
           done

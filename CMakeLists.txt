@@ -103,6 +103,8 @@ set_tests_properties(omarpn_tests PROPERTIES ENVIRONMENT
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.
 install(TARGETS omarpn RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES README.md DEVELOPMENT.md ROADMAP.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(FILES share/omarpn.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # Use one drawing for the Omarchy template, Qt window and standalone icon.
 set(icon_template "${CMAKE_CURRENT_SOURCE_DIR}/share/omarpn.svg.tpl")
