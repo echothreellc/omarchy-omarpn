@@ -739,6 +739,19 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"n\r\x0c")
         t.expect(b"OmaRPN")
         assert Path(root, "points.tsv").read_text() == "3\t4\n"
+        # A pending affirmative answer must be discarded on interrupt, even
+        # while the terminal is too small to display the confirmation.
+        t.send(b"/export vector ~/points.tsv\r")
+        t.expect(b"Replace")
+        t.send(b"yes")
+        t.expect(b"yes")
+        t.resize(30, 8)
+        t.expect(b"40 x 10")
+        t.process.send_signal(signal.SIGINT)
+        t.resize(90, 24)
+        t.send(b"\x0c")
+        t.expect(b"Stack")
+        assert Path(root, "points.tsv").read_text() == "3\t4\n"
         t.send(b"/import vec\t")
         t.expect(b"vector")
         t.send(b"\r~/points.tsv\rabs\r\x0c")

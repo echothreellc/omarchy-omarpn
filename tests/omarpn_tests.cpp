@@ -54,8 +54,9 @@ QQuickItem *item(QQuickItem *from, const QString &name) {
 // A hyprctl that answers with response.json beside it and counts its calls.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
-    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
-                       + "/response.json'\n");
+    // The test may replace the response as soon as it sees the call.
+    write(command, "#!/bin/bash\ncat '" + directory.toUtf8() + "/response.json'\necho >> '"
+                       + directory.toUtf8() + "/calls'\n");
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }

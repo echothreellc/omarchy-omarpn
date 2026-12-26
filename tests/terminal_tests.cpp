@@ -142,9 +142,11 @@ int main(int argc, char **argv) try {
         CHECK(reader.submit("/export stats " + tsv + ".csv").evaluation.ok());
         CHECK(bytes(tsv + ".csv") == "1,2.5\n3,4\n");
         const auto safe = destination.saveWithHistory();
-        for (auto bad : {"1\t2\n3", "1\tclear", "", "1\n\n2"}) {
+        for (const QByteArray &bad : QList<QByteArray>{"1\t2\n3", "1\tclear", "", "1\n\n2",
+                                                      QByteArray("1\t2\0", 4), "1\t2\n3\t\xc3"}) {
             put(tsv, bad);
             CHECK(!reader.submit("/import stats " + tsv).evaluation.ok());
+            CHECK(!reader.submit("/import matrix " + tsv).evaluation.ok());
             CHECK(destination.saveWithHistory() == safe);
         }
         CHECK(writer.submit("1/3_m dist sto << 2 * >> twice sto 'cube(x)=x^3' define").evaluation.ok());
