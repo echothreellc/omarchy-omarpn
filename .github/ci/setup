@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run as root only in the disposable Arch CI container.
+set -euo pipefail
+pacman -S --noconfirm --needed base-devel bash-completion zsh fish cmake libedit \
+  ncurses gmp mpfr libmpc python-mpmath dbus qt6-base qt6-declarative qt6-svg \
+  ttf-dejavu desktop-file-utils
+bin/release-check --desktop
+
+# Permission tests need an unprivileged account with a second group.
+useradd -m tester
+groupadd other
+usermod -aG other tester
+chown -R tester .
+sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
+locale-gen
