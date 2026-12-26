@@ -51,7 +51,7 @@ reserved for later phases.
 ## Session or preview
 
 Both clients share `llm_execution`. It controls [CLI review](cli.md#review-and-edit).
-The [TUI review](tui.md#ask-a-question) uses the same settings. Accept with Enter in the TUI or **a** in the CLI.
+The [TUI review](tui.md#ask-a-question) uses the same settings. Both clients use Enter to accept, E or e to edit and Esc to discard.
 This setting does not change diagnostic commands.
 
 - **Session** is the default. After you explicitly accept a calculation,

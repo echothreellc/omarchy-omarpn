@@ -258,8 +258,9 @@ bool CliEditor::confirmModel(const QString &prompt) {
 char CliEditor::reviewKey(bool accept) {
     PromptMode mode;
     if (!mode.active) return 0;
-    if (accept) printf("%s  ", qPrintable(QObject::tr("[a] Accept")));
-    puts(qPrintable(QObject::tr("[e] Edit RPN  [Esc] Discard")));
+    QStringList hints{"E " + QObject::tr("Edit RPN"), "Esc " + QObject::tr("Discard")};
+    if (accept) hints.prepend("Enter " + QObject::tr("Accept"));
+    puts(hints.join(" • ").toUtf8().constData());
     fflush(stdout);
     char choice = 0;
     bool pasting = false, burst = false;
@@ -291,7 +292,7 @@ char CliEditor::reviewKey(bool accept) {
             if (sequence != "[200~") break;
             pasting = true;
         } else {
-            // Reject an entire unframed burst, including a trailing 'a'.
+            // Reject an entire unframed burst, including a trailing Return.
             // A terminal without paste framing cannot distinguish one
             // pasted character from a single physical keystroke.
             pollfd input{STDIN_FILENO, POLLIN, 0};
@@ -299,7 +300,8 @@ char CliEditor::reviewKey(bool accept) {
             const bool isolated = !burst && !more;
             burst = more;
             if (!isolated) continue;
-            if (c == 'e' || (accept && c == 'a')) choice = c;
+            if (c == 'e' || c == 'E') choice = 'e';
+            if (accept && (c == '\r' || c == '\n')) choice = '\n';
         }
     }
     fflush(stdout);
@@ -424,7 +426,7 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
     return responseLine(response.get(), text, cursor, overwrite);
 }
 
-bool CliEditor::readPrivate(QString &text) {
+bool CliEditor::readPrivate(QString &text, PrivatePrompt prompt) {
     InterruptGuard guard;
     if (!guard.active) return false;
     // Reuse one isolated editor. Repeated el_init calls allocate terminal
@@ -433,6 +435,9 @@ bool CliEditor::readPrivate(QString &text) {
     // Activate edit mode before the prompt becomes visible. Otherwise a
     // fast Ctrl+C can be swallowed by the terminal's line discipline.
     if (!input || el_set(input.get(), EL_PREP_TERM, 1) < 0) return false;
+    el_set(input.get(), EL_PROMPT, prompt == PrivatePrompt::Question
+        ? +[](EditLine *) -> const char * { return "? "; }
+        : +[](EditLine *) -> const char * { return "> "; });
     const bool submitted = responseLine(input.get(), text, text.toUcs4().size(), false);
     el_set(input.get(), EL_PREP_TERM, 0);
     el_reset(input.get());
@@ -464,7 +469,7 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
     if (backspace) *backspace = e.dropped;
     if (e.question) {
         QString text;
-        line = readPrivate(text) ? "/ask " + text : "/ask";
+        line = readPrivate(text, PrivatePrompt::Question) ? "/ask " + text : "/ask";
         return true;
     }
     line = QString::fromUtf8(input, count);

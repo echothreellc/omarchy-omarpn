@@ -379,7 +379,8 @@ line per submission.
 ## Ask a question
 
 Configure a [solver](models.md), then type `/ask What is half of 42?` at
-an idle interactive prompt. Space after `/ask` opens a private input line.
+an idle interactive prompt. Space after `/ask` opens a private `?` prompt.
+Clarification answers use the same prompt. The RPN editor uses `>`.
 Check the destination with `/llm status`. Network HTTP sends questions
 immediately. HTTPS and loopback ask for confirmation once per configuration
 in each process. Provider logs and terminal scrollback can
@@ -407,7 +408,7 @@ RPN: 180 2 30 60 / + /
 OmaRPN: 72
 Suggested unit (unverified): miles per hour
 Check whether the calculation answers your question.
-[a] Accept  [e] Edit RPN  [Esc] Discard
+Enter Accept • E Edit RPN • Esc Discard
 ```
 
 Read the interpretation and assumptions. OmaRPN evaluates the expression on
@@ -415,11 +416,11 @@ an empty stack. It cannot verify that the model chose the right formula or
 unit. For example, a discount amount may be correct even when you asked for
 the final price.
 
-- Press **e** to edit the current RPN. Use the arrow keys or Ctrl+A and
+- Press **E** or **e** to edit the current RPN. Use the arrow keys or Ctrl+A and
   Ctrl+K to replace the line. Press Enter to evaluate locally. A change
   removes the model's explanation and unit. Invalid input stays in the
   editor for correction. Edits never go to the provider.
-- Press **a** once to accept in the default `session` mode. Only the final
+- Press **Enter** at review to accept in the default `session` mode. Only the final
   RPN enters history. The full-precision value goes onto the stack and into
   `/results`. Type `undo` to remove the push. Undo leaves history and results
   intact. If saving fails, the value is already on the stack. Use the normal
@@ -427,7 +428,7 @@ the final price.
 - Press **Esc** at review to discard. In `preview` mode you can edit and
   discard only. No stack, history or results changes occur.
 
-Empty Enter and Backspace do nothing during review. Type the choice after
+Backspace does nothing during review. Press Enter to accept only after
 the controls appear. The CLI flushes queued input and ignores bracketed
 pastes. A terminal without paste framing cannot distinguish a single pasted
 character from a typed key.

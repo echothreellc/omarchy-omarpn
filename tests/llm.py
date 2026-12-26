@@ -437,7 +437,7 @@ def check_parity(env, server):
             term.expect("[y/N]")
             term.send("y\r")
             term.expect("OmaRPN: 450")
-            term.expect("Discard" if client == binary else "[Esc] Discard")
+            term.expect("Discard")
             term.send("\x1b")
             time.sleep(.12)
     assert len(server.calls) == 2 and server.calls[0] == server.calls[1]
@@ -499,7 +499,9 @@ def check_ask(env, server, config):
         term.send("n\r")
         term.expect("Cancelled")
         assert not server.calls
-        term.send("/as\t\x19" + question + "\r")
+        term.send("/as\t")
+        term.expect("? ")
+        term.send("\x19" + question + "\r")
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("fixture unsupported")
@@ -509,7 +511,7 @@ def check_ask(env, server, config):
         term.send("/ask private trip\r")
         for answer in ["!! /quit", "2.5 hours"]:
             term.expect("How many hours?")
-            term.expect("> ")
+            term.expect("\n? ")
             term.send(answer + "\r")
         term.expect("end of exchange")
         assert len(server.calls) == 4
@@ -521,7 +523,7 @@ def check_ask(env, server, config):
             server.answers = [clarify]
             term.send("/ask another trip\r")
             term.expect("How many hours?")
-            term.expect("> ")
+            term.expect("\n? ")
             term.send(key)
             term.expect("Cancelled")
             term.expect("omarpn>")
@@ -624,34 +626,38 @@ def check_review(env, server, config, execution):
         term.expect("scrollback")
         term.send("/ask private price\r")
         term.expect("[y/N]")
-        term.send("y\r")
+        term.send("y\r\r")
         term.expect("Repaired proposal")
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
         term.expect("OmaRPN: 20")
         term.expect("Suggested unit (unverified): USD")
-        assert (b"[a] Accept" in term.expect("[Esc] Discard")) == session
-        term.send("\r\x7f\x1b[200~a\r\x1b[201~")
-        term.send("pasted-a")
-        if not session:
-            term.send("a")
+        footer = term.expect("E Edit RPN • Esc Discard")
+        assert ("Enter Accept • ".encode() in footer) == session
+        term.send("a")
         time.sleep(.1)
-        term.send("e")
+        term.send("\x7f\x1b[200~\r\x1b[201~pasted-accept\r")
+        time.sleep(.1)
+        if not session:
+            term.send("\r")
+            time.sleep(.1)
+        term.send("E")
+        term.expect("> ")
         term.expect("100 20 100 / *")
         term.send("\x011\x0b")  # move home, insert 1, kill the suffix
         term.send(" 0 /\r")
         term.expect("Invalid expression")
         term.expect("1 0 /")
-        term.send("\x01\x0b1 2 /\r")
-        output = term.expect("[Esc] Discard")
+        term.send("\x01\x0b1 2 /\r\r")
+        output = term.expect("Esc Discard")
         assert b"OmaRPN: 0.5" in output and b"Interpretation" not in output and b"USD" not in output
         term.send("e")
         term.expect("1 2 /")
         term.send("\x01\x0b1 3 /\r")
         term.expect("OmaRPN: 0.3333333333")
-        term.expect("[Esc] Discard")
+        term.expect("Esc Discard")
         assert len(server.calls) == 2 and (history.read_bytes(), state.read_bytes()) == before
-        term.send("a" if session else "\x1b")
+        term.send("\r" if session else "\x1b")
         term.expect("omarpn>")
         if session:
             assert history.read_bytes().splitlines() == [b"87", b"1 3 /"]
@@ -669,7 +675,7 @@ def check_review(env, server, config, execution):
             for editing in (False, True):
                 server.answers = [solved]
                 term.send("/ask private cancel\r")
-                term.expect("[Esc] Discard")
+                term.expect("Esc Discard")
                 if editing:
                     term.send("e")
                     term.expect("100 20 100 / *")
@@ -697,11 +703,11 @@ def check_review(env, server, config, execution):
             term.send("/ask fail save\r")
             term.expect("[y/N]")
             term.send("y\r")
-            term.expect("[Esc] Discard")
+            term.expect("Esc Discard")
             lock = config.parent / "history.lock"
             lock.mkdir()
             try:
-                term.send("a")
+                term.send("\r")
                 term.expect("Result added to the stack, but the session could not be saved.")
                 term.expect("omarpn>")
             finally:

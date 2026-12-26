@@ -8,8 +8,6 @@
   "Unencrypted HTTP. Questions and any API key travel in clear text.": "HTTP sin cifrar. Las preguntas y cualquier clave de API se envían en texto claro.",
   "Calculation unavailable": "Cálculo no disponible",
   "Result added to the stack, but the session could not be saved.": "Se añadió el resultado a la pila, pero no se pudo guardar la sesión.",
-  "[e] Edit RPN  [Esc] Discard": "[e] Editar RPN  [Esc] Descartar",
-  "[a] Accept": "[a] Aceptar",
   "Suggested unit (unverified)": "Unidad sugerida (sin verificar)",
   "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Solicitud %1 de un máximo de %2. Ctrl+C o Esc para cancelar.",
   "Two clarifications used. Please restate the problem.": "Se usaron dos aclaraciones. Reformule el problema.",

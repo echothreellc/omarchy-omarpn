@@ -27,7 +27,7 @@ RPN                     180 2 30 60 / + /
 OmaRPN result           72
 Suggested unit          miles per hour
 
-[a] Accept   [e] Edit RPN   [Esc] Discard
+Enter Accept • E Edit RPN • Esc Discard
 ```
 
 The first version calculates real scalars. The unit is a model suggestion. In the default session mode, accepting pushes 72 and records the reviewed expression. Preview mode omits the accept action. A future unit-aware version should derive units from typed engine values. Test the arithmetic independently with `./build/omarpn-cli --no-config '180 2 30 60 / + /'`.
@@ -417,7 +417,7 @@ Phase 5 puts consent, clarification limits, timing, cancellation, review and acc
 2. **Track one conversation.** Show progress for each call. In Phase 5, allow one initial solver call, up to two clarification resubmissions and at most one optional arithmetic repair. That gives a ceiling of three calls by default or four with repair enabled. If more information is still needed after two rounds, invite the user to restate the problem. Carry the remaining `llm_timeout` budget, repair allowance and [inspection](#request-inspection) across all calls. Pause the clock for user input and resume with the remaining time.
 3. **Review the interpretation.** Show the model's interpretation, assumptions and suggested unit alongside the evaluated RPN and OmaRPN result. Label suggested units as unverified. Remind the user to check whether the expression answers the question.
 4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
-5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Use Enter in the TUI and **a** in the CLI. Review must never trigger idle stack shortcuts. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
+5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Use Enter in both clients. Review must never trigger idle stack shortcuts. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
 6. **Recover safely.** Ctrl+C, Escape or EOF cancels the active interaction. Restore terminal settings, invalidate pending replies and preserve calculator state and undo history on cancellation, timeout or failure before acceptance. Allow ordinary calculations and new requests immediately after returning to the prompt.
 
 ### Arithmetic repair
@@ -497,7 +497,7 @@ Run every response variant and failure path in both `llm_execution` modes. Compa
 Exercise the real CLI in a pseudo-terminal in both execution modes, with highlighting enabled and disabled.
 
 - Try Ctrl+R, arrow-key recall, history expansion and session restore after cancellation, rejection, editing and acceptance. Inspect raw history and saved sessions for private text and superseded edits.
-- Queue and paste confirmation keys before and during review. Verify that only fresh input can accept. Test empty Enter and Backspace with a populated stack.
+- Queue and paste confirmation keys before and during review. Verify that only fresh input can accept. Test Enter in both execution modes and Backspace with a populated stack.
 - Combine two clarifications with repair. Check exact call counts, a single inspection report, and the remaining timeout after each call. Simulate a long pause for user input and verify that slow provider calls still exhaust the shared budget.
 - Exercise Ctrl+C, Escape and EOF at consent, during inference, at clarification, in the editor and at review. Simulate disconnects, timeouts and late replies. Check terminal restoration and run a calculation and a new request after recovery.
 - Verify the discount example, repeated edits, removal of stale commentary and units, and zero network calls during editing. Force a save failure after acceptance and check the warning, one push, one undo step and rejection of a second acceptance.

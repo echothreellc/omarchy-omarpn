@@ -286,7 +286,7 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
         out << proposal.review() << Qt::endl;
         if (proposal.outcome != Llm::Outcome::Solved) return false;
         const auto key = CliEditor::reviewKey(session);
-        if (key == 'a') {
+        if (key == '\n') {
             const auto status = workspace.acceptStory(proposal.id);
             if (status == Status::Accepted) return true;
             if (status == Status::SaveFailed) {
@@ -299,7 +299,7 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
         if (key == 'e') {
             QString expression = proposal.tokens.join(' ');
             bool reviewed = false;
-            while (CliEditor::readPrivate(expression)) {
+            while (CliEditor::readPrivate(expression, CliEditor::PrivatePrompt::Rpn)) {
                 const auto status = workspace.editStory(proposal, expression);
                 if (status == Status::Stale) {
                     err << QObject::tr("Calculation unavailable") << Qt::endl;
@@ -626,7 +626,7 @@ int main(int argc, char **argv) {
         workspace.clarifyStory = [&](const QString &question) -> std::optional<QString> {
             output << QObject::tr("Question") << ": " << question << Qt::endl;
             QString answer;
-            if (!CliEditor::readPrivate(answer)) return {};
+            if (!CliEditor::readPrivate(answer, CliEditor::PrivatePrompt::Question)) return {};
             return answer;
         };
         sessions.confirmDelete = [&](const QString &name) {
