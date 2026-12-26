@@ -43,8 +43,9 @@ Measurements recognize(const QString &text, const QHash<QString, QString> &answe
     static const QRegularExpression pattern(
         R"((?<![\w.,])(?:([+-]?\d+(?:\.\d+)?)(_|[ \t]*)|\b(?:in|to|into|as)\s+)(square\s+|cubic\s+)?((?:US|Imperial|fluid|metric|fl)\s+[a-z]+|degrees?\s+(?:Celsius|Fahrenheit)|°[CF]?|[a-z]+(?:\^-?\d+)?)(?:(?:/|\s+per\s+)([a-z]+))?(?![a-z]))",
         QRegularExpression::CaseInsensitiveOption);
+    const bool conversion = text.startsWith("convert ",Qt::CaseInsensitive);
     const bool trig = text.contains(QRegularExpression(R"(\b(sin|cos|tan|angle))", QRegularExpression::CaseInsensitiveOption));
-    auto resolve = [&](QString word) -> QString {
+    auto resolve = [&](QString word, bool compound = false) -> QString {
         const auto lower = word.toLower().simplified();
         if (lower.startsWith("degree ") || lower.startsWith("degrees ")) return canonical(lower.section(' ',1));
         QStringList choices;
@@ -56,7 +57,7 @@ Measurements recognize(const QString &text, const QHash<QString, QString> &answe
             if (trig) return "deg";
             choices = {"deg","degC","degF"};
         }
-        if (word == "m" && text.contains(QRegularExpression(R"(\b(time|duration|hours?|hr|seconds?)\b)",
+        if (word == "m" && !compound && text.contains(QRegularExpression(R"(\b(time|duration|hours?|hr|seconds?)\b)",
                                                             QRegularExpression::CaseInsensitiveOption)))
             choices = {"m","min"};
         if (choices.isEmpty()) return canonical(word);
@@ -79,20 +80,24 @@ Measurements recognize(const QString &text, const QHash<QString, QString> &answe
     while (matches.hasNext()) {
         const auto match = matches.next();
         const auto number = match.captured(1);
+        // Reject a partial literal, e.g. a valid prefix followed by another unit.
+        if (match.captured(2) == "_" && match.capturedEnd() < text.size() &&
+            QString("*/^_0123456789").contains(text.at(match.capturedEnd()))) out.invalid = true;
         const bool literal = match.captured(2) == "_";
         auto word = match.captured(4);
         if (!literal && word == "in" && !number.isEmpty() &&
-            QRegularExpression(R"(^\s*\w)").match(text.mid(match.capturedEnd())).hasMatch()) {
+            QRegularExpression(R"(^\s*(?!to\b|into\b|in\b|and\b)\w)").match(text.mid(match.capturedEnd())).hasMatch()) {
             // "5 in 2 hours" uses a preposition.
             continue;
         }
-        QString unit = literal ? word : resolve(word);
+        QString unit = literal ? word : resolve(word, match.hasCaptured(5) || !match.captured(3).isEmpty());
         if (unit.isEmpty()) {
-            if (literal || word.contains('^')) out.invalid = true;
+            if (literal || word.contains('^') || (conversion && out.ambiguity.isEmpty() &&
+                (number.isEmpty() || answers.isEmpty()))) out.invalid = true;
             continue;
         }
         if (!match.captured(3).isEmpty()) unit += match.captured(3).startsWith('s', Qt::CaseInsensitive) ? "^2" : "^3";
-        if (match.hasCaptured(5)) unit += "/" + (literal ? match.captured(5) : resolve(match.captured(5)));
+        if (match.hasCaptured(5)) unit += "/" + (literal ? match.captured(5) : resolve(match.captured(5), true));
         if (!Decimal::validUnit(unit)) {
             if (out.ambiguity.isEmpty()) out.invalid = true;
             continue;

@@ -20,11 +20,13 @@ bool validSetting(const QString &key, const QString &text);
 
 QJsonObject strictObject(const QByteArray &bytes);
 enum class Role { Solver, Decision, Embedding };
-enum class Operation { Chat, Models, Embed, Show };
+enum class Operation { Chat, Models, Embed, Show, SystemOne };
 enum class Error { None, Disabled, Busy, Consent, Credential, Budget, Timeout, Cancelled,
                    Redirect, Authentication, Network, TooLarge, Invalid, Truncated, ClarificationLimit, Unsupported, CacheUnavailable, BackendUnavailable };
 
 QString failure(Error error);
+bool systemOneModel(const QString &model);
+const QStringList &decisionTopics();
 
 struct Request {
     Operation operation = Operation::Chat;

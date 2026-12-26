@@ -36,6 +36,11 @@ int main(int argc, char **argv) {
     CHECK(recognize("1_gal").binds({"1_gal"}));
     CHECK(recognize("1 gallon", {{"gal","Imperial gallons"}}).binds({"1_galUK"}));
     CHECK(recognize("3_bogus").invalid);
+    CHECK(recognize("Convert 3 meters to glorps").invalid);
+    CHECK(recognize("3_m/s/bogus").invalid);
+    CHECK(recognize("Convert 3 in to feet").binds({"3_in"}));
+    const auto compound = recognize("Convert 36_km/hr to m/s.");
+    CHECK(compound.target == "m/s" && compound.binds({"36_km/hr"}));
     for (const auto &word : {"degrees","gallons","pounds","tons","ounces","m duration"})
         CHECK(!recognize(QString("3 ") + word).ambiguity.isEmpty());
     Terminal::Config settings;
@@ -253,6 +258,13 @@ int main(int argc, char **argv) {
     decision.role = Role::Decision;
     CHECK(run(decision, native).error == Error::None);
     CHECK(body()["think"] == false && body()["keep_alive"] == 0 && body()["options"].toObject()["num_predict"] == 64);
+    auto system = decision;
+    system.operation = Operation::SystemOne;
+    const auto classification = run(system, R"({"answers":{"action":{"type":"choice","choice":"calculate"},"topic":{"type":"choice","choice":"speed"}},"usage":{"input_tokens":56,"output_tokens":0}})");
+    CHECK(classification.error == Error::None && classification.inputTokens == 56);
+    CHECK(wire.startsWith("POST /prefix/v1/systemone ") && body()["state"] == system.input);
+    CHECK(body()["questions"].toObject().size() == 2 && !body().contains("messages"));
+    CHECK(run(system, R"({"answers":{}})").error == Error::Invalid);
     auto embed = chat;
     embed.role = Role::Embedding;
     embed.operation = Operation::Embed;

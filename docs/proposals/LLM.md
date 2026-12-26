@@ -593,6 +593,8 @@ Record the application commit, dataset, prompt, schema and operation catalog rev
 
 ### Phase 11 unit evaluation
 
+See the [five-way results](../manual/llm-evaluation.md#phase-11e-results). Keep both auxiliary models optional.
+
 Run an approved, bounded comparison with the same solver, full function catalog, questions, sampling and context limits. Rotate order and record actual calls and fallbacks. Keep the scalar baseline in the benchmark harness only. All interactive typed calculations must pass engine validation.
 
 | Configuration | What it measures |
@@ -802,7 +804,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 - [x] **11B — Quantity recognition.** [Recognize and group quantities locally](#from-words-to-quantities), verify model hints against source text, identify targets and clarify material ambiguities.
 - [x] **11C — Typed execution.** [Validate units and dimensions](#engine-verification) in the restricted evaluator, handle angles and temperatures and append confirmed conversions independently.
 - [x] **11D — Review and session integration.** Implement [unit-aware review](#unit-aware-review-and-acceptance) in both clients. Test edits, preview isolation, history, acceptance, undo, redo and session restoration.
-- [ ] **11E — Comparative evaluation.** Run the [five configurations](#phase-11-unit-evaluation) with approval. Report correctness, safety, inference costs and resource use before recommending defaults.
+- [x] **11E — Comparative evaluation.** Run the [five configurations](#phase-11-unit-evaluation) with approval. Report correctness, safety, inference costs and resource use before recommending defaults.
 
 ### LLM-12 — Reasoning and configuration optimization
 

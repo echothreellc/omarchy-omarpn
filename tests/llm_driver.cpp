@@ -50,6 +50,7 @@ static QString errorName(Error error) {
 
 static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     Backend engine;
+    if (job.value("radians").toBool()) engine.press("rad");
     const auto before = engine.saveWithHistory();
     QString sink;
     QTextStream output(&sink);
@@ -62,6 +63,12 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         else return {};
         workspace.benchmarkSkipExamples = !job.value("examples").toBool();
     }
+    workspace.benchmarkScalar = job.value("scalar").toBool();
+    QJsonObject decision;
+    workspace.decisionAttempt = [&](const QString &status, const Response &r, qint64 ms) {
+        decision = {{"status",status},{"input",r.inputTokens},{"output",r.outputTokens},
+                    {"load_ms",r.loadMs},{"ms",ms},{"error",errorName(r.error)}};
+    };
     workspace.reserveStoryCall = reserve;
     workspace.llm.reserveEmbedding = reserve;
     QJsonArray embeddings;
@@ -102,6 +109,8 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         result.outcome == Outcome::Clarification ? "clarification" : "failed";
     QJsonObject row{{"outcome",kind}, {"error",errorName(result.error)}, {"attempts",calls}, {"embeddings",embeddings},
                     {"elapsed_ms",elapsed}, {"repaired",result.repaired}};
+    row.insert("decision", decision);
+    row.insert("answered", asked);
     if (exhausted) {
         // The fixture ran out of answers. This is a solver miss, not a transport failure.
         row.insert("outcome", "clarification");
@@ -109,14 +118,15 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     }
     if (result.id) {
         // Never score rounded display text or accept a result into a session.
-        const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens, {}, QDeadlineTimer::Forever, advertised);
+        const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens, {}, QDeadlineTimer::Forever, advertised, engine.degrees() ? 360 : 0, !workspace.benchmarkScalar);
         // Only validated numeric tokens can be compared with example literals.
         QJsonArray numbers;
         for (const auto &token : result.tokens)
             if (token.size() && token.back().isDigit()) numbers.append(token);
         row.insert("numbers", numbers);
         row.insert("value", checked.fullText());
-        row.insert("unit", result.unit);
+        row.insert("unit", checked.unit().isEmpty() ? result.unit : checked.unit());
+        row.insert("verified", !checked.unit().isEmpty());
     }
     workspace.discardStory();
     row.insert("isolated", engine.saveWithHistory() == before && engine.results().isEmpty() &&
@@ -201,6 +211,9 @@ int main(int argc, char **argv) {
             emitObject({{"models",models}, {"quantization",quantization}, {"error",errorName(error == Error::None ? result.error : error)}});
             continue;
         }
+        config.saved.remove("llm_decision_model");
+        if (job.contains("decision") && (!config.assign("llm_decision_model", job.value("decision").toString()) ||
+            !config.assign("llm_decision_thinking","off"))) return 2;
         if (!config.assign("llm_model", job.value("model").toString())) return 2;
         if (!config.assign("llm_retrieval_mode", job.value("mode").toString()) ||
             !config.assign("llm_retrieval_fallback", "error")) return 2;

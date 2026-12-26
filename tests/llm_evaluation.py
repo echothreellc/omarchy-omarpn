@@ -223,6 +223,18 @@ def main():
             assert len(report["summary"]) == 6 and all(a["correct"] == 1 for a in report["summary"].values())
             assert report["summary"]["dynamic"]["hits"] == 1 and report["summary"]["base"]["hits"] == 0
             assert "private-" not in json.dumps(report)
+            import unit_evaluation as units
+            args.decision_model = "two"
+            initial = server.calls
+            with patch.object(units, "CASES", [("scalar","Multiply 3 by 8",24,"tiles")]), \
+                    patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value="y"), \
+                    redirect_stdout(StringIO()), bench.driver() as send:
+                units.evaluate(send, args)
+            report = json.loads(next(bench.OUTPUT.glob("units-*.json")).read_text())
+            assert report["complete"] and report["requests"] == server.calls - initial <= 24
+            assert len(report["summary"]) == 5 and all(a["correct"] == 1 for a in report["summary"].values())
+            assert report["summary"]["decision"]["fallback"] == 1
+            assert "private-" not in json.dumps(report)
         assert snapshot() == before
 
 

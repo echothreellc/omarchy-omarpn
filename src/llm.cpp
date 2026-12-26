@@ -184,6 +184,8 @@ void Client::record(const Request &request, const Response &response, const QStr
             if (!refs.reason.isEmpty()) lines << "retrieval_skip = " + refs.reason;
         }
         lines << "system = " + request.instructions;
+    } else if (request.operation == Operation::SystemOne) {
+        lines << "systemone = action, topic";
     }
     if (!request.input.isEmpty()) {
         static const QRegularExpression unsafe(R"([\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}])");
@@ -244,6 +246,8 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
                 plan << sample;
             }
             sample.operation = role == Role::Embedding ? Operation::Embed : Operation::Chat;
+            if (role == Role::Decision && systemOneModel(settings.value("llm_decision_model")))
+                sample.operation = Operation::SystemOne;
             sample.input = "2 + 2";
             sample.instructions = "Return JSON with one integer field named answer.";
             if (probe && sample.operation == Operation::Chat)

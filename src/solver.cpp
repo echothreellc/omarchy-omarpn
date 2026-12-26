@@ -109,6 +109,12 @@ QString Solution::review(const QString &question) const {
 
 namespace Terminal {
 static QString angleLabel(const QStringList &tokens, const QString &angle) {
+    for (const auto &token : tokens) {
+        const auto unit = token.section('_',1);
+        if (QStringList{"deg","rad","grad","arcmin","arcsec"}.contains(unit) &&
+            (tokens.contains("sin") || tokens.contains("cos") || tokens.contains("tan")))
+            return unit.toUpper();
+    }
     for (const auto &op : Restricted::functions())
         if (op.angular && tokens.contains(op.token)) return angle;
     return {};
@@ -181,8 +187,8 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         hint.role = Role::Decision;
         hint.input = question;
         hint.deadline = QDeadlineTimer(request.deadline.remainingTime() / 4);
-        const QStringList topics{"speed","time","distance","area","volume","temperature",
-                                 "conversion","arithmetic","percent","geometry","other"};
+        const auto &topics = decisionTopics();
+        if (systemOneModel(preferences.value("llm_decision_model"))) hint.operation = Operation::SystemOne;
         hint.instructions = R"(Classify only. Return JSON {"action":"calculate","topic":"speed"}. )"
             "Actions: calculate, clarify, unsupported, uncertain. Optional topic: " + topics.join(", ");
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
@@ -221,6 +227,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     QHash<QString,QString> answers;
     Measurements quantities;
     auto identify = [&]() -> Error {
+        if (benchmarkScalar) return Error::None;
         quantities = recognize(discoveryText, answers);
         while (!quantities.ambiguity.isEmpty()) {
             if (exchanges.size() >= 2 || !clarifyStory) return Error::ClarificationLimit;

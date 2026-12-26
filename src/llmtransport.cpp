@@ -55,8 +55,29 @@ QString Client::prefix(Role role) {
     return "llm_";
 }
 
-namespace {
 constexpr int maxBytes = 128 * 1024;
+
+bool systemOneModel(const QString &model) {
+    return QStringList{"tev1","nimble","clef","clef-flash"}.contains(model.section('/',-1).section(':',0,0));
+}
+
+const QStringList &decisionTopics() {
+    static const QStringList topics{"speed","time","distance","area","volume","temperature",
+                                    "conversion","arithmetic","percent","geometry","other"};
+    return topics;
+}
+
+namespace {
+static QJsonObject decisionQuestions() {
+    QJsonObject topics;
+    for (const auto &topic : decisionTopics()) topics.insert(topic, topic);
+    const QJsonObject actions{{"calculate","Perform arithmetic or conversion"},
+        {"clarify","Missing information"},{"uncertain","Unclear intent"},
+        {"unsupported","Outside calculator capabilities"}};
+    return {{"action", QJsonObject{{"type","choice"},{"instructions","How should a calculator respond?"},
+                                   {"criteria",actions}}},
+            {"topic", QJsonObject{{"type","choice"},{"instructions","Choose a topic"},{"criteria",topics}}}};
+}
 
 Response decode(const QByteArray &bytes, Operation op, bool native, int count, int limit) {
     Response response;
@@ -119,6 +140,18 @@ Response decode(const QByteArray &bytes, Operation op, bool native, int count, i
             for (int j = 0; j < row.size(); ++j)
                 response.vectors[position * row.size() + j] = float(row.at(j).toDouble() / norm);
         }
+    } else if (op == Operation::SystemOne) {
+        const auto answers = object.value("answers").toObject();
+        const auto questions = decisionQuestions();
+        QJsonObject normalized;
+        for (auto it = questions.begin(); it != questions.end(); ++it) {
+            const auto answer = answers.value(it.key()).toObject();
+            const auto label = answer.value("choice").toString();
+            if (answer.value("type") != "choice" ||
+                !it.value().toObject().value("criteria").toObject().contains(label)) return response;
+            normalized.insert(it.key(),label);
+        }
+        response.content = QString::fromUtf8(QJsonDocument(normalized).toJson(QJsonDocument::Compact));
     } else {
         const auto choices = object.value("choices").toArray();
         if (native ? !object.value("done").toBool() : choices.size() != 1) return response;
@@ -137,6 +170,11 @@ Response decode(const QByteArray &bytes, Operation op, bool native, int count, i
     const auto usage = native ? object : object.value("usage").toObject();
     response.inputTokens = usage.value(native ? "prompt_eval_count" : "prompt_tokens").toInteger(-1);
     response.outputTokens = usage.value(native ? "eval_count" : "completion_tokens").toInteger(-1);
+    if (op == Operation::SystemOne) {
+        const auto counts = object.value("usage").toObject();
+        response.inputTokens = counts.value("input_tokens").toInteger(-1);
+        response.outputTokens = counts.value("output_tokens").toInteger(-1);
+    }
     response.totalTokens = usage.value("total_tokens").toInteger(-1);
     if (response.totalTokens < 0 && response.inputTokens >= 0 && response.outputTokens >= 0 &&
         response.outputTokens <= std::numeric_limits<qint64>::max() - response.inputTokens)
@@ -169,6 +207,8 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     const auto op = request.operation;
     const auto role = prefix(request.role);
     const auto model = settings.value(role + "model");
+    if (op == Operation::SystemOne && (request.role != Role::Decision ||
+        settings.value("llm_decision_thinking") == "on")) return Error::Unsupported;
     if (model.isEmpty() || !done || (op == Operation::Show && !native) ||
         (op == Operation::Embed && request.role != Role::Embedding) ||
         (op == Operation::Chat && request.role == Role::Embedding))
@@ -189,7 +229,12 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
         body.insert("model", model);
         const auto keep = settings.value(role + "keep_alive");
         if (native && keep != "auto") body.insert("keep_alive", keep == "0" ? QJsonValue(0) : QJsonValue(keep));
-        if (op == Operation::Embed) {
+        if (op == Operation::SystemOne) {
+            path += native ? "/v1/systemone" : "/systemone";
+            body.remove("keep_alive");
+            body.insert("state",request.input);
+            body.insert("questions",decisionQuestions());
+        } else if (op == Operation::Embed) {
             path += native ? "/api/embed" : "/embeddings";
             for (const auto &text : request.batch)
                 if (text.isEmpty() || text.toUtf8().size() > 8256) return Error::Budget;

@@ -106,7 +106,7 @@ public:
     std::function<void(const QString &, const Llm::Response &, qint64)> decisionAttempt;
     std::function<bool()> reserveStoryCall;
     std::optional<Knowledge::FunctionMode> benchmarkFunctions;
-    bool benchmarkSkipExamples = false;
+    bool benchmarkSkipExamples = false, benchmarkScalar = false;
     std::function<void(const QString &, const Llm::Response &, bool, const Knowledge::Selection &)> storyAttempt;
     Llm::Solution solveStory(const QString &question);
     quint64 beginStory();

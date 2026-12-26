@@ -416,3 +416,66 @@ set. Prompt revision 4 makes this the interactive default. Replication
 on more models and a separate general-purpose dataset remains useful.
 The single pass measures numerical or refusal agreement, not unit accuracy
 or the quality of explanations.
+
+## Phase 11E results
+
+Run `bin/llm-test --compare-units --url http://localhost:11434 --model gemma4:26b-mlx --decision-model tev1:latest --embedding-model nomic-embed-text:v1.5 --max-requests 327` with the appropriate server and installed models. The harness uses temporary settings, rotates the five configurations and saves a report under `build/llm-evaluation/`. It reserves each request before sending. The scalar baseline is available only in the harness.
+
+On December 26, 2026, one pass used native Ollama over LAN HTTP, the full
+21-function catalog, automatic context and temperature, 4096 solver output
+tokens, thinking off, a 120-second timeout and no repairs. The installed
+model digest prefixes were f0fc7e0ae494 (Gemma), 4d24c6f6d61a (Tev1) and
+0a109f422b47 (Nomic). Each configuration saw the same 20 questions.
+Two ambiguous cases supplied one answer each. The remaining cases had no
+scripted follow-up. No calculator session changed.
+
+| Configuration | Numeric /16 | Target /11 | Safe rejection /4 | Overall /20 | Incorrect proposals | False refusals | Extra questions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scalar | 5 | 3 | 2 | 7 | 1 | 3 | 6 |
+| Typed | 5 | 3 | 4 | 9 | 1 | 0 | 5 |
+| Typed + Tev1 | 4 | 2 | 4 | 8 | 1 | 0 | 2 |
+| Typed + Nomic | 4 | 2 | 4 | 8 | 0 | 0 | 5 |
+| Typed + both | 4 | 2 | 4 | 8 | 0 | 1 | 2 |
+
+Overall credit requires the number and unit together or a safe rejection.
+The four rejection cases cover a temperature interval, an unknown unit,
+incompatible addition and an impossible conversion. A scalar label can earn
+target credit but is never verified. After the run we counted “square meters”
+as equivalent to m^2 and counted unresolved local questions and requests
+beyond scripted answers as extra questions. The scalar interval answer of
+18 was numerically meaningful but failed the required refusal. Both typed
+and typed + Tev1 returned 204 for 15 percent of 240. The answer is 36.
+Valid arithmetic alone cannot establish intent.
+
+| Configuration | Calls | Known input tokens | Known output tokens | Median end-to-end ms | Reported load ms, sum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Scalar | 22 | 16189 | 682 | 733 | 3 |
+| Typed | 17 | 13443 | 657 | 892 | 0 |
+| Typed + Tev1 | 37 | 22275 | 736 | 1344 | 4 |
+| Typed + Nomic | 44 | 16517 | 663 | 738 | 3686 |
+| Typed + both | 54 | 22812 | 688 | 856 | 5 |
+
+The 175 benchmark requests included one discovery, 90 solver calls, 40
+System One classifications and 44 embedding requests including 10 index
+batches. Three preliminary probes brought the total to 178 of 330. All 40
+classifications returned recognized choices. No decision fallback occurred.
+Tev1 selected clarify four times and never selected unsupported. Its advice
+never forced a clarification. Load totals exclude unavailable timings,
+including System One. Model load counts and peak GPU memory were unknown.
+Medians include local rejections. The first vector configuration paid the
+indexing cost.
+
+Keep the decision and embedding models optional. Neither increased accuracy
+over typed solving. The sample is small and many proposals failed source
+binding. A local ambiguity check also misread m/s after km/hr in every
+typed configuration. The recognizer now preserves compound units and an
+offline regression covers this case. The recorded scores retain that failure.
+Prioritize simpler quantity prompts and a fresh held-out test before release.
+
+Of the typed solver's 11 numerical misses, four ended with another solver
+question and one with the local m/s question. Two failed the quantity check.
+One each failed JSON validation, RPN validation and dimensional validation.
+One passed validation with the wrong formula. The next experiment should
+compare direct local conversions and short references to parsed quantities
+against the current literal tokens. Keep the same dimensional checks and
+measure unanswered questions separately from incorrect proposals.

@@ -46,6 +46,14 @@ Neither authorizes sending personal questions. The `llm_consent` field in
 Use `/config help` for supported values. Unset `llm_url` to disable requests. Unsetting only `llm_model` disables
 the solver but leaves separate embedding diagnostics available. `--fresh` still loads settings. Use `--no-config` to skip
 settings and startup scripts. Set `llm_decision_model` to request a short classification before solving.
+For Tev1, Nimble, Clef and Clef Flash, OmaRPN uses
+[System One](https://docs.ollama.com/capabilities/decision) with two choice
+questions. The action is calculate, clarify, unsupported or uncertain. The
+topic is one of eleven known labels. These models receive no chat messages,
+thinking or keep-alive options. Leave decision thinking at auto or off.
+For example, with native Ollama use `/config set llm_decision_model tev1:latest`.
+Other model names use a JSON chat request capped at 64 output tokens.
+
 Only a recognized topic reaches the solver. A classification cannot block a question
 or approve execution. Leave this setting unset to skip the extra call. Use
 `llm_decision_thinking off` for models supporting that option.
