@@ -24,7 +24,10 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=1 schema=1 catalog=1\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=2 schema=1 catalog=1\n"));
+    const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
+    CHECK(sample.outcome == Outcome::Solved && sample.unit == "pens");
+    CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
     const QStringList answers{"9", "5", "14", "3.5", "3"};
     int example = 0;
     for (const auto &line : prompt.instructions.split('\n')) {

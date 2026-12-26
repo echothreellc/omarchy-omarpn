@@ -2,7 +2,7 @@
 #include "llm.h"
 
 namespace Terminal::Llm {
-inline constexpr int promptRevision = 1;
+inline constexpr int promptRevision = 2;
 inline constexpr int schemaRevision = 1;
 inline constexpr int catalogRevision = 1;
 
