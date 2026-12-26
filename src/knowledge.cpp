@@ -1,6 +1,7 @@
 #include "knowledge.h"
 #include "terminal.h"
 #include <QFile>
+#include <QJsonDocument>
 #include <algorithm>
 
 static void loadKnowledge() {
@@ -27,13 +28,15 @@ const QList<Entry> &library() {
         for (const auto &value : root.value("entries").toArray()) {
             const auto obj = value.toObject();
             const auto example = obj.value("example").toObject();
+            const auto native = obj.value("native").toObject();
             const auto ops = strings(obj.value("operations"));
             const bool supported = !ops.isEmpty() && std::all_of(ops.begin(), ops.end(),
                 [&](const auto &token) { return allowed.contains(token); });
             result.append({obj.value("id").toString(), obj.value("reference").toString(),
                 example.value("question").toString(), strings(example.value("tokens")).join(' '),
                 example.value("expected").toString(), strings(obj.value("synonyms")),
-                strings(obj.value("exclude")), supported});
+                strings(obj.value("exclude")), supported, native.value("category").toString(),
+                native.value("rpn").toString(), native.value("target").toString()});
         }
         return result;
     }();
@@ -107,6 +110,42 @@ FunctionSet discover(QString question, const QMap<QString, double> &scores, Func
         result.estimate += line.toUtf8().size();
     }
     return result;
+}
+
+// Apply the same prompt contract to keyword and vector matches. Keep the
+// original scalar example when the percent operation is unavailable.
+void Selection::adaptExamples(const QString &physicalCategory, int budget) {
+    for (int i = 0; i < ids.size();) {
+        const auto &entries = library();
+        const auto entry = std::find_if(entries.begin(), entries.end(),
+            [&](const Entry &candidate) { return candidate.id == ids.at(i); });
+        const bool physical = !physicalCategory.isEmpty();
+        const bool usable = entry != entries.end() && (physical
+            ? entry->category == physicalCategory
+            : entry->category == "percent" && functions.tokens.contains("%"));
+        if (!usable && !physical) {
+            ++i;
+            continue;
+        }
+        estimate -= hints.at(i).toUtf8().size();
+        if (usable) {
+            QJsonObject reply{{"rpn",entry->rpn}};
+            if (physical) reply.insert("target",entry->target);
+            const auto hint = entry->title + "\nExample: " + entry->question + "\n" +
+                QString::fromUtf8(QJsonDocument(reply).toJson(QJsonDocument::Compact)) +
+                (physical ? "\n" : "\n% keeps the amount. Subtract the discount or add the tax or tip.\n") +
+                "Use the values in the user's question.\n";
+            const int cost = hint.toUtf8().size();
+            if (estimate + cost <= budget) {
+                hints[i++] = hint;
+                estimate += cost;
+                continue;
+            }
+        }
+        ids.removeAt(i);
+        hints.removeAt(i);
+        reason = usable ? "reference budget" : "different unit category";
+    }
 }
 
 void Selection::dropLast() {

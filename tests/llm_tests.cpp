@@ -334,6 +334,21 @@ int main(int argc, char **argv) {
     CHECK(choose(close, "20% of", true, 512, "nomic-embed-text").ids == QStringList{"percent.of"});
     CHECK(choose(close, "20% off", true, 1, "nomic-embed-text").ids.isEmpty());
     CHECK(choose({{"percent.of", .1}}, "20% of", true, 512, "nomic-embed-text").ids.isEmpty());
+    auto sale = choose({{"multi.sale", .9}}, "discount then tax", false, 512, "nomic-embed-text");
+    sale.adaptExamples({}, 512);
+    CHECK(sale.hints.first().contains("200 1 10 100 / - *"));
+    sale.functions.tokens << "%";
+    sale.adaptExamples({}, 512);
+    CHECK(sale.hints.first().contains("200 10 % - 5 % +") && sale.estimate == sale.hints.first().toUtf8().size());
+    auto travel = choose({{"rate.speed", .9}}, "average speed", true, 512, "nomic-embed-text");
+    travel.adaptExamples("speed", 512);
+    CHECK(travel.hints.first().contains("165_km 2_hr 30_min + /") &&
+          travel.hints.first().contains(R"("target":"km/hr")") && !travel.hints.first().contains("convert"));
+    auto tight = travel;
+    tight.adaptExamples("speed", travel.estimate - 1);
+    CHECK(tight.ids.isEmpty() && tight.hints.isEmpty() && tight.estimate == 0 && tight.reason == "reference budget");
+    travel.adaptExamples("temperature", 512);
+    CHECK(travel.ids.isEmpty() && travel.hints.isEmpty() && travel.estimate == 0);
     Index tie;
     tie.ids = {"z", "a"};
     tie.dimension = 2;
@@ -494,6 +509,13 @@ int main(int argc, char **argv) {
             CHECK(wire.contains("every given number") && wire.contains("Never put convert in rpn") && wire.contains("target"));
             CHECK(speed.review().contains("Units verified: mph"));
             CHECK(speed.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_mph convert");
+            CHECK(config.assign("llm_retrieval_mode", "keywords"));
+            solver.llm.configure(config);
+            CHECK(solve({scored(scores("speed",.98,.1)),R"({"rpn":"60_mi 2_hr /","target":"mph"})"},
+                        "Average speed in mph over 60 miles in 2 hours?").result == "30_mph");
+            CHECK(wire.contains("165_km 2_hr 30_min + /") && !wire.contains("165 2 30 60 / + /"));
+            CHECK(config.assign("llm_retrieval_mode", "off"));
+            solver.llm.configure(config);
             const auto timeScore = scored(scores("time",.99,.1));
             CHECK(solve({timeScore,R"({"rpn":"1_hr 45_min +","target":"s"})"}).result == "6300_s");
             CHECK(solve({scored(scores("temperature",.99,.1)),R"({"rpn":"77_degF","target":"degC"})"}).result == "25_degC");
@@ -531,7 +553,7 @@ int main(int argc, char **argv) {
             solver.llm.configure(config);
             const auto factorial = QString(solved).replace(R"("100","20","100","/","*")", R"("5","fact")");
             CHECK(solve({factorial}).result == "120");
-            CHECK(!wire.contains("120 1 25 100 / - *"));
+            CHECK(!wire.contains("120 25 % -"));
             for (const auto &op : Restricted::functions())
                 CHECK(wire.contains((op.inputs() + op.token + "  " + op.description).toUtf8()));
             const int fullBytes = wire.size() - wire.indexOf("\r\n\r\n") - 4;
@@ -564,11 +586,11 @@ int main(int argc, char **argv) {
             CHECK(config.assign("llm_retrieval_fallback", "off"));
             solver.llm.configure(config);
             CHECK(solve({arithmetic}).error == Error::Invalid);
-            CHECK(!wire.contains("120 1 25 100 / - *"));
+            CHECK(!wire.contains("120 25 % -"));
             CHECK(config.assign("llm_retrieval_fallback", "keywords"));
             solver.llm.configure(config);
             CHECK(solve({arithmetic}).error == Error::Invalid);
-            CHECK(wire.contains("120 1 25 100 / - *"));
+            CHECK(wire.contains("120 25 % -"));
             if (!embedding.isEmpty()) CHECK(config.assign("llm_embedding_model", embedding));
             CHECK(config.assign("llm_retrieval_mode", "keywords"));
             solver.llm.configure(config);
@@ -576,7 +598,7 @@ int main(int argc, char **argv) {
             CHECK(config.assign("llm_context_size", QString::number(payload + 31 + config.value("llm_max_tokens").toInt())));
             solver.llm.configure(config);
             CHECK(solve({arithmetic}).error == Error::Invalid);
-            CHECK(!wire.contains("120 1 25 100 / - *"));
+            CHECK(!wire.contains("120 25 % -"));
             CHECK(config.assign("llm_context_size", "8192"));
             CHECK(config.assign("llm_retries", "1"));
             solver.llm.configure(config);

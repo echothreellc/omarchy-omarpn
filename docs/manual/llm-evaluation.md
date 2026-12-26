@@ -72,7 +72,7 @@ bin/llm-test --with-retrieval --provider ollama --url http://127.0.0.1:11434 \
   --model example:3b --embedding-model nomic-embed-text:v1.5 --thinking off --dry-run
 ```
 
-With the full function list, 75 examples, one pass and no repairs, the ceiling
+With the full function list, 79 examples, one pass and no repairs, the ceiling
 is 861 requests. That includes discovery, 10 index batches, up to 130
 query embeddings including clarifications, and up to 720 solver calls. Reports separate solver tokens and calls from embedding
 timings, index work and local ranking. Check the actual attempt records for

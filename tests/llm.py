@@ -618,7 +618,7 @@ def check_tui_review(env, server, config, execution):
         term.expect("[y/N]")
         term.send("y\r\r")
         term.expect("Question: private price 20% off")
-        assert "120 1 25 100 / - *" in server.calls[-1][3]["messages"][0]["content"]
+        assert "120 25 % -" in server.calls[-1][3]["messages"][0]["content"]
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
         term.expect("OmaRPN: 20")

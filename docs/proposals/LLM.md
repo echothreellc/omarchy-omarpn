@@ -339,26 +339,32 @@ Apply fallback only when the requested search cannot run, including insufficient
 
 Bundle versioned JSON with both terminal clients. Register bundled resources in `src/knowledge.qrc` and verify headless packaging. Give each entry a stable ID, kind, topic, searchable description, synonyms, required operations, reference text and optional verified example. Cover commands and stack effects, formulas, units, worked problems, common mistakes and everyday terminology. Link operations to the restricted catalog by canonical name. Generate syntax and operand order from that catalog to avoid maintaining conflicting definitions.
 
-For example, this entry applies once the unit-aware profile includes `sq`, `pi` and conversion.
+Library revision 3 contains 79 searchable questions. Thirteen have a
+physical variant and eight have a percentage variant. Index the question,
+title and search phrases once per entry. Changing only the proposed RPN
+does not require embedding the same text again. New or changed search
+documents are indexed on demand.
+
+After retrieval and function selection, render the example for the current
+solver instructions. For physical questions, require a matching category
+and send the native RPN and target as a short example reply. For instance,
+the `rate.speed` example asks for average speed in kilometers per hour
+over 165 km in 2 hours and 30 minutes.
 
 ```json
-{
-  "id": "geometry.cylinder.capacity",
-  "kind": "worked-example",
-  "topic": "geometry",
-  "description": "Capacity of a full cylindrical tank given its inside diameter and height",
-  "synonyms": ["round tank", "feet across", "how much water fits"],
-  "requires": ["/", "sq", "pi", "*", "convert"],
-  "reference": "Radius is half the diameter. Volume is π times radius squared times height.",
-  "example": {
-    "question": "A cylindrical tank is 6 feet across inside and 8 feet high. How many US gallons fit?",
-    "tokens": ["6_ft", "2", "/", "sq", "pi", "*", "8_ft", "*", "1_gal", "convert"],
-    "expectedDisplay": "1692.053643_gal"
-  }
-}
+{"rpn":"165_km 2_hr 30_min + /","target":"km/hr"}
 ```
 
-Validate IDs, references, units and operation dependencies at build or test time. Execute examples at fixed display settings and compare stored values against independent references. For this tank the reference is 72π cubic feet times 1,728 cubic inches per cubic foot divided by 231 cubic inches per US gallon. Keep benchmark questions separate from bundled examples.
+When the advertised operations include `%`, demonstrate the retained base
+amount with `120 25 % -` for a discount or `200 10 % - 5 % +` for a discount
+followed by tax. Keep scalar alternatives for offline help and the base
+catalog. Recheck the prompt budget after choosing the variant. Omit an
+incompatible or oversized example as a whole.
+
+Validate IDs and operation dependencies in tests. Parse each generated
+example reply through the solver contract and execute it using the restricted
+calculator. Compare the stored magnitude and unit with the reference answer.
+Keep benchmark questions separate from bundled examples.
 
 ### Storage and search selection
 

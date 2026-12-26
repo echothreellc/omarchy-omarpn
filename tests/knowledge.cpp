@@ -1,4 +1,6 @@
 #include "knowledge.h"
+#include "solver.h"
+#include "unitdecision.h"
 #include "llm.h"
 #include "restricted.h"
 #include <QCoreApplication>
@@ -16,7 +18,7 @@ static void verify(const QJsonObject &entry, QSet<QString> &ids) {
     const auto example = entry.value("example").toObject();
     const auto tokens = example.value("tokens").toArray().toVariantList();
     static const QRegularExpression pattern(R"(^[a-z]+\.[a-z]+$)");
-    if (entry.size() != 9 || !pattern.match(id).hasMatch() || ids.contains(id) ||
+    if (entry.size() != (entry.contains("native") ? 10 : 9) || !pattern.match(id).hasMatch() || ids.contains(id) ||
         entry.value("version").toInt() < 1 || entry.value("kind") != "worked-example" ||
         entry.value("topic") != id.section('.', 0, 0) || !line(entry.value("reference").toString()) ||
         example.size() != 3 || !line(example.value("question").toString()) ||
@@ -46,6 +48,25 @@ static void verify(const QJsonObject &entry, QSet<QString> &ids) {
     const auto result = Restricted::Calculation::evaluate(profile, program);
     if (result.error() != Restricted::Error::None || result.fullText() != example.value("expected"))
         qFatal("Incorrect example %s returned %s", qPrintable(id), qPrintable(result.fullText()));
+    if (!entry.contains("native")) return;
+    using namespace Terminal;
+    const auto native = entry.value("native").toObject();
+    const auto category = native.value("category").toString();
+    const bool physical = Llm::UnitDecision::isPhysical(category);
+    if (!physical && category != "percent") qFatal("Invalid category for %s", qPrintable(id));
+    Knowledge::Selection selection;
+    selection.ids << id;
+    selection.hints << "";
+    selection.functions.tokens << "%";
+    selection.adaptExamples(physical ? category : QString(), 512);
+    const auto reply = selection.hints.value(0).section('\n',2,2);
+    const auto proposal = Llm::parseProposal(reply, physical);
+    const auto checked = Restricted::Calculation::evaluate(profile, proposal.tokens, {}, QDeadlineTimer::Forever,
+                                                            selection.functions.tokens, 360, physical);
+    if (proposal.error != Llm::Error::None || checked.error() != Restricted::Error::None ||
+        checked.fullText() != example.value("expected") || checked.unit() != native.value("target").toString() ||
+        physical == checked.unit().isEmpty())
+        qFatal("Incorrect native example %s returned %s %s", qPrintable(id), qPrintable(checked.fullText()), qPrintable(checked.unit()));
 }
 
 int main(int argc, char **argv) {

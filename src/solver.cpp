@@ -185,7 +185,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     Knowledge::Selection references;
     auto request = initial;
     const bool allowRepair = preferences.value("llm_retries") == "1";
-    bool physical = false;
+    QString physicalCategory;
     bool usedRepair = false, repairing = false;
     QJsonArray exchanges;
     // Leave at least half of the inference deadline for solving.
@@ -231,7 +231,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                                              UnitDecision::winner(reply.unitScores);
                         if (status == "ambiguous") error = Error::AmbiguousUnits;
                         else {
-                            physical = UnitDecision::isPhysical(status);
+                            if (UnitDecision::isPhysical(status)) physicalCategory = status;
                             initial.instructions += UnitDecision::hint(status);
                         }
                     }
@@ -260,6 +260,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         }
         request.instructions = initial.instructions;
     }
+    const bool physical = !physicalCategory.isEmpty();
     auto retrieve = [&]() -> Error {
         if (mode != "semantic" && mode != "hybrid") {
             references = Knowledge::select(discoveryText, preferences);
@@ -291,6 +292,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
             references.functions = Knowledge::discover(discoveryText, references.functionScores, policy, angle);
+            references.adaptExamples(physicalCategory, preferences.value("llm_retrieval_budget").toInt());
         }
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;

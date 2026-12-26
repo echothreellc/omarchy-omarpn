@@ -5,11 +5,12 @@
 namespace Terminal {
 struct Config;
 namespace Knowledge {
-inline constexpr int revision = 2;
+inline constexpr int revision = 3;
 struct Entry {
     QString id, title, question, expression, expected;
     QStringList phrases, excluded;
     bool supported;
+    QString category, rpn, target;
     QString hint() const {
         return title + "\nExample: " + question + "\nRPN: " + expression +
                "\nUse the values in the user's question.\n";
@@ -38,6 +39,7 @@ struct Selection {
     QMap<QString, double> functionScores;
     int estimate = 0;
     qint64 searchUs = 0;
+    void adaptExamples(const QString &physicalCategory, int budget);
     void dropLast();
 };
 Selection select(const QString &question, const Config &config);

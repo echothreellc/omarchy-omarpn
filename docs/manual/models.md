@@ -148,6 +148,21 @@ exponential arguments and root degrees have an absolute limit of 4096.
 Root degrees must have magnitude at least 0.0001. Intermediate magnitudes
 are also bounded.
 
+### Examples sent to the solver
+
+Keyword, semantic and hybrid searches use the same worked examples. For a
+physical classification, OmaRPN sends a matching example with native units
+and a separate target when available. For example, an average speed question
+could receive `{"rpn":"165_km 2_hr 30_min + /","target":"km/hr"}`.
+OmaRPN skips matches without an example for that physical category.
+
+When the solver can use `%`, a discount example shows `120 25 % -`. The
+operator leaves the original price below the discount amount, so subtraction
+returns the sale price. A discount followed by tax uses `200 10 % - 5 % +`.
+Offline help and requests with a reduced catalog that omits `%` retain the
+basic arithmetic examples. Use `/llm inspect` after enabling inspection to
+check which version the solver received.
+
 ### Shared index cache
 
 The CLI and TUI share a disk cache with separate entries for functions and worked examples.
@@ -178,7 +193,7 @@ active snapshot without opening the database.
 
 ## Keyword examples
 
-Both clients search 75 bundled English examples locally. Try `/help percent.discount`
+Both clients search 79 bundled English examples locally. Try `/help percent.discount`
 or `/help sale price` offline. Tab completes reference IDs. Help queries
 follow normal command history rules. Keep private questions in `/ask`.
 
