@@ -62,7 +62,7 @@ struct Index {
     QStringList ids;
     QList<float> values;
     int dimension = 0;
-    QString revision, rebuilt;
+    QString revision, rebuilt, cache = "memory", warning;
 };
 struct Candidate {
     QString id;
@@ -100,6 +100,8 @@ private:
         qint64 input = 0, output = 0, total = 0;
     } inspection;
     Index index;
+    QString statusLocal() const;
+    QByteArray cacheKey() const;
     bool canEmbed() const { return base.isValid() && !settings.value("llm_embedding_model").isEmpty(); }
     Error search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
                  Knowledge::Selection &selection, QDeadlineTimer deadline);

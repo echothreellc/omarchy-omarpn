@@ -68,6 +68,20 @@ on demand and sends the inline query to the embedding provider. The query
 stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores
 and example before trying the solver separately. No diagnostic invokes the solver.
 
+### Shared index cache
+
+Memory is the default. Set `/config set llm_retrieval_cache sqlite` to
+reuse bundled catalog embeddings in the CLI and TUI. The file lives under
+`$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.
+Queries, matches, credentials and calculator state stay out of this file.
+Changed documents are embedded again. Use `/llm retrieval rebuild` when a
+server changes a model behind the same tag without reporting a revision.
+
+A busy, corrupt or unavailable database falls back to memory. Use
+`/llm retrieval clear` for the configured namespace. With the embedding
+model unset, confirm to clear all catalog vectors. Status reports the last
+active snapshot without opening the database.
+
 ## Keyword examples
 
 Both clients search 32 bundled English examples locally. Try `/help percent.discount`

@@ -1,4 +1,6 @@
 {
+  "Clear all cached catalog vectors? [y/N]": "Ryd alle cachede katalogvektorer? [y/N]",
+  "Clear catalog vectors on disk too? [y/N]": "Ryd også katalogvektorer på disken? [y/N]",
   "Index %1 references at %2?": "Indeksér %1 referencer på %2?",
   "Accept": "Acceptér",
   "Edit RPN": "Rediger RPN",

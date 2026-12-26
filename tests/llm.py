@@ -793,7 +793,10 @@ highlight = {highlight}
         settings = retrieval / "omarpn-cli/config"
         settings.parent.mkdir(parents=True)
         settings.write_text(config.read_text().replace("llm_model = demo\n", ""))
-        with terminal(dict(env, XDG_CONFIG_HOME=str(retrieval), XDG_STATE_HOME=str(retrieval))) as term:
+        settings.write_text(settings.read_text() + "llm_retrieval_cache = sqlite\n")
+        private_env = dict(env, XDG_CONFIG_HOME=str(retrieval), XDG_STATE_HOME=str(retrieval),
+                           XDG_CACHE_HOME=str(retrieval / "cache"))
+        with terminal(private_env) as term:
             term.send("/llm retrieval status\r")
             term.expect("not initialized")
             assert not server.calls
@@ -812,6 +815,17 @@ highlight = {highlight}
             if tui:
                 term.send("\x1b")
                 time.sleep(.1)
+        cache = retrieval / "cache/omarpn/catalog.sqlite"
+        if cache.exists():
+            assert b"private discount" not in cache.read_bytes() and b"fixture-only" not in cache.read_bytes()
+            count = len(server.calls)
+            with terminal(private_env) as term:
+                term.send("/llm retrieval build\r")
+                term.expect("ready")
+                assert len(server.calls) == count
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
         assert all(b"private discount" not in f.read_bytes() for f in settings.parent.iterdir() if f.is_file())
     if tui:
         check_tui_ask(env, server)

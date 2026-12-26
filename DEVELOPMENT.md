@@ -127,6 +127,8 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 ## Building another frontend
 
+SQLite 3.31 or later enables the optional terminal embedding cache. Use `-DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON` to build without it.
+
 The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
 
 All three calculators share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick and window management stay in the desktop client. Both terminal clients use Qt Network for optional model requests. The TUI uses ncursesw and optionally calls `wl-copy` for local Wayland copies. The desktop and TUI use the same Omarchy language catalogs.

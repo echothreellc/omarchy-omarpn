@@ -1,4 +1,5 @@
 #include "terminal.h"
+#include "vectorcache.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -28,6 +29,13 @@ static QString prefixFor(const QString &model, bool query) {
     return {};
 }
 
+QByteArray Client::cacheKey() const {
+    if (!canEmbed()) return {};
+    return Cache::digest(QStringList{"format1", "en", settings.value("llm_provider"),
+        base.toString(QUrl::FullyEncoded), settings.value("llm_embedding_model"),
+        evidence.value(Role::Embedding).revision}.join(QChar(0)));
+}
+
 Error Client::search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
                      Knowledge::Selection &selection, QDeadlineTimer deadline) {
     if (!canEmbed()) return Error::Disabled;
@@ -54,7 +62,9 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         return requested == generation ? response.error : Error::Cancelled;
     };
-    if (rebuild || index.ids.isEmpty() || index.revision != revision) {
+    const bool persistent = settings.value("llm_retrieval_cache") == "sqlite";
+    if (settings.value("llm_retrieval_backend") == "sqlite-vec") return Error::Unsupported;
+    if (persistent || rebuild || index.ids.isEmpty() || index.revision != revision) {
         Index next;
         next.revision = revision;
         QStringList documents;
@@ -65,21 +75,50 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
                 e.title + ". " + e.phrases.join(", ") + ". " + e.question;
         }
         if (documents.isEmpty() || documents.size() > 1024) return Error::Invalid;
+        const auto key = cacheKey();
+        QMap<QString, QByteArray> hashes;
+        for (int i = 0; i < documents.size(); ++i) hashes.insert(next.ids.at(i), Cache::digest(documents.at(i)));
+        Cache::Snapshot snapshot;
+        bool store = persistent && Cache::read(key, hashes, snapshot);
+        if (rebuild) snapshot = {};
+        if (persistent && !store && !rebuild && index.revision == revision && index.ids == next.ids)
+            for (int i = 0; i < index.ids.size(); ++i)
+                snapshot.rows[index.ids.at(i)] = index.values.mid(i * index.dimension, index.dimension);
+        QStringList missing, ids;
+        for (int i = 0; i < documents.size(); ++i) {
+            const auto &id = next.ids.at(i);
+            if (snapshot.rows.contains(id)) continue;
+            missing << documents.at(i);
+            ids << id;
+        }
         constexpr int batch = 8;
-        const int calls = (documents.size() + batch - 1) / batch;
-        const auto prompt = QObject::tr("Index %1 references at %2?").arg(documents.size()).arg(binding()) + " " +
-            QObject::tr("Up to %1 requests. Charges may apply.").arg(calls) + " [y/N]";
-        if (!confirm || !confirm(prompt) || requested != generation) return Error::Consent;
-        for (int i = 0; i < documents.size(); i += batch) {
+        const int calls = (missing.size() + batch - 1) / batch;
+        if (calls) {
+            const auto prompt = QObject::tr("Index %1 references at %2?").arg(missing.size()).arg(binding()) + " " +
+                QObject::tr("Up to %1 requests. Charges may apply.").arg(calls) + " [y/N]";
+            if (!confirm || !confirm(prompt) || requested != generation) return Error::Consent;
+        }
+        next.dimension = snapshot.rows.isEmpty() ? 0 : snapshot.rows.first().size();
+        for (int i = 0; i < missing.size(); i += batch) {
             if (progress) progress(QString("Index %1/%2").arg(i / batch + 1).arg(calls));
             Response response;
-            auto error = embed(documents.mid(i, batch), response);
+            const auto inputs = missing.mid(i, batch);
+            auto error = embed(inputs, response);
             if (error != Error::None) return error;
-            if (next.dimension && response.dimension != next.dimension) return Error::Invalid;
+            if (next.dimension && response.dimension != next.dimension) {
+                if (store && !rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline);
+                return Error::Invalid;
+            }
             next.dimension = response.dimension;
-            next.values.append(response.vectors);
+            for (int j = 0; j < inputs.size(); ++j)
+                snapshot.rows.insert(ids.at(i + j), response.vectors.mid(j * next.dimension, next.dimension));
         }
-        next.rebuilt = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        for (const auto &id : std::as_const(next.ids)) next.values.append(snapshot.rows.value(id));
+        next.rebuilt = calls ? QDateTime::currentDateTimeUtc().toString(Qt::ISODate) : snapshot.rebuilt;
+        if (store && (calls || snapshot.dirty)) store = Cache::save(key, hashes, next);
+        if (store) next.cache = "sqlite";
+        else if (persistent) next.warning = "sqlite unavailable";
+        if (!next.warning.isEmpty() && progress) progress(next.warning);
         index = std::move(next);
     }
     if (question.isEmpty()) return Error::None;
@@ -91,6 +130,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     if (error != Error::None) return error;
     if (response.dimension != index.dimension) {
         index = {};
+        if (persistent) Cache::clear(cacheKey());
         return Error::Invalid;
     }
     const auto elapsed = timer.restart();
@@ -119,23 +159,43 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
 }
 
 QString Client::retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait) {
-    if (action == "clear") index = {};
+    if (action == "clear") {
+        const auto key = cacheKey();
+        const bool persistent = settings.value("llm_retrieval_cache") == "sqlite";
+        if (key.isEmpty() || !persistent) {
+            const auto prompt = key.isEmpty() ? QObject::tr("Clear all cached catalog vectors? [y/N]")
+                                              : QObject::tr("Clear catalog vectors on disk too? [y/N]");
+            if (!confirm || !confirm(prompt)) {
+                index = {};
+                return statusLocal();
+            }
+        }
+        if (!Cache::clear(key)) return "sqlite unavailable";
+        index = {};
+    }
     else if (action != "status") {
         if (action == "test" && question.trimmed().isEmpty()) return "/llm retrieval test TEXT";
         Knowledge::Selection selection;
         const auto error = search(question, action == "rebuild", confirm, wait, selection,
                                   QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000));
+        if (error == Error::Unsupported) return "sqlite-vec unavailable: /config set llm_retrieval_backend auto";
         if (error != Error::None) return "llm_embedding_model: " + failure(error);
         if (!question.isEmpty())
             return selection.details + "\nselected = " + selection.ids.join(", ") +
                 QString("\nreference_tokens_estimate = %1  %2\n").arg(selection.estimate).arg(selection.reason) +
                 selection.hints.join("");
     }
-    return QString("llm_embedding_model = %1\nrevision = %2\ncache = memory\nbackend = cpp\n"
+    return statusLocal();
+}
+
+QString Client::statusLocal() const {
+    return QString("llm_embedding_model = %1\nrevision = %2\ncache = %9 (%10)\nbackend = cpp (%11)\n"
                    "status = %3\nentries = %4/%5\ndimensions = %6\nbytes = %7\nrebuilt = %8")
         .arg(settings.value("llm_embedding_model"), index.revision,
              !canEmbed() ? "disabled" : index.ids.isEmpty() ? "not initialized" : "ready")
         .arg(index.ids.size()).arg(Knowledge::library().size()).arg(index.dimension)
-        .arg(index.values.size() * sizeof(float)).arg(index.rebuilt);
+        .arg(index.values.size() * sizeof(float)).arg(index.rebuilt)
+        .arg(index.cache, settings.value("llm_retrieval_cache"), settings.value("llm_retrieval_backend")) +
+        "\npending = " + QString::number(Knowledge::library().size() - index.ids.size()) + "\n" + index.warning;
 }
 }
