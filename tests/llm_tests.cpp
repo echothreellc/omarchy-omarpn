@@ -63,10 +63,41 @@ int main(int argc, char **argv) {
         CHECK(vector.tokens == QStringList{"abs"} && vector.lines.first().toUtf8().size() == vector.estimate);
         CHECK(discover("unrelated", {{"absolute",.1}}, FunctionMode::Dynamic, "DEG").tokens.isEmpty());
     }
+    {
+        using namespace Restricted;
+        QStringList allowed;
+        for (const auto &op : functions()) {
+            allowed << op.token;
+            auto tokens = op.example;
+            if (op.keepsY) tokens << "-";
+            const auto value = Calculation::evaluate(Profile::Story, tokens, {}, QDeadlineTimer::Forever, allowed);
+            CHECK(value.error() == Restricted::Error::None);
+            CHECK(value.display() == (op.keepsY ? "170" : op.expected));
+            CHECK(Calculation::evaluate(Profile::Story, tokens).error() == Restricted::Error::InvalidToken);
+            CHECK(Calculation::evaluate(Profile::MCP, tokens, {}, QDeadlineTimer::Forever, allowed).error() ==
+                  Restricted::Error::InvalidToken);
+        }
+        auto run = [&](QStringList tokens, unsigned long turn = 360) {
+            return Calculation::evaluate(Profile::Story, tokens, {}, QDeadlineTimer::Forever, allowed, turn);
+        };
+        CHECK(run({"30","sin"}).fullText() == "0.5");
+        CHECK(run({"100","sin"}, 400).fullText() == "1");
+        CHECK(run({"pi","2","/","sin"}, 0).fullText() == "1");
+        CHECK(run({"-1","ln"}).arithmeticError() == Decimal::Error::LogArgument);
+        CHECK(run({"1","2","asin"}).error() == Restricted::Error::ResultCount);
+        CHECK(run({"2","asin"}).arithmeticError() == Decimal::Error::InverseTrig);
+        CHECK(run({"1","%"}).error() == Restricted::Error::Underflow);
+        CHECK(run({"200","15","%"}).error() == Restricted::Error::ResultCount);
+        CHECK(run({"151","fact"}).error() == Restricted::Error::Magnitude);
+        CHECK(run({"2","4097","^"}).error() == Restricted::Error::Magnitude);
+        CHECK(run({"9","0.00001","root"}).error() == Restricted::Error::Magnitude);
+        CHECK(run({"5","-1","^"}).fullText() == "0.2");
+        CHECK(run({"25","2","root"}).fullText() == "5");
+    }
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=2 schema=2 catalog=1\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=3 schema=2 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit == "pens");
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -385,6 +416,18 @@ int main(int argc, char **argv) {
             solver.llm.configure(config);
             CHECK(solve({R"({"status":"clarification","question":"Which price?"})"}).outcome == Outcome::Clarification);
             CHECK(solve({R"({"status":"unsupported","reason":"symbolic"})"}).outcome == Outcome::Unsupported);
+            const auto trig = QString(solved).replace(R"("100","20","100","/","*")", R"("30","sin")");
+            CHECK(solve({trig}).error == Error::Invalid);
+            replies = {trig};
+            auto angle = solver.solveStory("sine of 30 degrees");
+            CHECK(angle.id && angle.result == "0.5" && angle.review().contains("DEG"));
+            CHECK(solver.editStory(angle, "4 fact") == Status::Reviewed && angle.result == "24");
+            replies = {trig};
+            CHECK(solver.solveStory("sine of 30 radians").error == Error::Invalid);
+            solver.clarifyStory = [](const QString &) { return std::optional<QString>("sine of 30 degrees"); };
+            replies = {R"({"status":"clarification","question":"Which operation?"})", trig};
+            CHECK(solver.solveStory("Evaluate this").result == "0.5");
+            solver.clarifyStory = {};
             const QStringList malformed{
                 "{}", solved + "more", QString(solved).replace("\"tokens\":", R"("tokens":[],"\u0074okens":)"),
                 QString(solved).replace("\"unit\":", R"("unit":"a","unit":)"),

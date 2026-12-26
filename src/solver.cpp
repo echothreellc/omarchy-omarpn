@@ -94,6 +94,7 @@ QString Solution::review(const QString &question) const {
     if (!explanation.isEmpty()) sections << explanation.join('\n');
     if (solved) {
         sections << "RPN: " + tokens.join(' ') + "\nOmaRPN: " + result;
+        if (!angle.isEmpty()) sections.last() += " (" + angle + ")";
         if (!unit.isEmpty()) sections << QObject::tr("Suggested unit (unverified)") + ": " + unit;
         sections << QObject::tr("Check whether the calculation answers your question.");
     }
@@ -102,6 +103,23 @@ QString Solution::review(const QString &question) const {
 }
 
 namespace Terminal {
+static QString angleLabel(const QStringList &tokens, const QString &angle) {
+    for (const auto &op : Restricted::functions())
+        if (op.angular && tokens.contains(op.token)) return angle;
+    return {};
+}
+
+// Never silently interpret explicit units in a different calculator mode.
+// A mismatch removes trigonometry from the model's available operations.
+static bool angleCompatible(QString text, const QString &angle) {
+    text = Knowledge::normalize(text.replace("°", " deg "));
+    static const QRegularExpression units(R"((?:^|\d| )(deg(?:rees?)?|rad(?:ians?)?|grad(?:s|ians?)?)(?= ))");
+    auto it = units.globalMatch(text);
+    while (it.hasNext())
+        if (!it.next().captured(1).toUpper().startsWith(angle)) return false;
+    return true;
+}
+
 Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QString &expression) {
     const auto tokens = expression.simplified().split(' ', Qt::SkipEmptyParts);
     const auto calculation = reviewStory(proposal.id, tokens, StorySource::Edit);
@@ -113,6 +131,7 @@ Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QStri
         proposal.repaired = false;
     }
     proposal.tokens = tokens;
+    proposal.angle = angleLabel(tokens, engine.angleUnit());
     proposal.result = calculation->display();
     return calculation->error() == Restricted::Error::None ? StoryStatus::Reviewed : StoryStatus::Invalid;
 }
@@ -141,34 +160,54 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     const auto initial = storyRequest(question);
     const auto mode = preferences.value("llm_retrieval_mode");
-    auto references = Knowledge::select(question, preferences);
+    QString discoveryText = question;
+    const auto angle = engine.angleUnit();
+    Knowledge::Selection references;
     auto request = initial;
     const bool allowRepair = preferences.value("llm_retries") == "1";
     bool usedRepair = false, repairing = false;
     QJsonArray exchanges;
     // Leave at least half of the inference deadline for solving.
     request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
-    if (mode == "semantic" || mode == "hybrid") {
+    auto retrieve = [&]() -> Error {
+        if (mode != "semantic" && mode != "hybrid") {
+            references = Knowledge::select(discoveryText, preferences);
+            return Error::None;
+        }
         references.mode = mode;
         const auto timeout = request.deadline.remainingTime();
-        const auto error = llm.search(question, false, confirmModel, waitForModel, references,
-                                      QDeadlineTimer(timeout / 2));
-        if (!current()) return fail(Error::Cancelled);
+        const bool functions = !benchmarkFunctions || *benchmarkFunctions == Knowledge::FunctionMode::Dynamic;
+        const auto error = llm.search(discoveryText, false, confirmModel, waitForModel, references,
+                                      QDeadlineTimer(timeout / 2), !benchmarkSkipExamples, functions);
+        if (!current()) return Error::Cancelled;
         if (error != Error::None) {
             const auto fallback = preferences.value("llm_retrieval_fallback");
             if (fallback == "error" || error == Error::BackendUnavailable || error == Error::Consent || error == Error::Cancelled ||
                 error == Error::Credential || error == Error::Authentication || error == Error::Redirect ||
-                error == Error::Unsupported || error == Error::Budget) return fail(error);
+                error == Error::Unsupported || error == Error::Budget) return error;
             auto config = preferences;
             config.assign("llm_retrieval_mode", fallback);
-            references = Knowledge::select(question, config);
+            references = Knowledge::select(discoveryText, config);
             references.details = "retrieval_fallback = " + failure(error);
             if (llm.progress) llm.progress(references.details + " / " + references.mode);
         }
-    }
+        return Error::None;
+    };
     const int maxCalls = allowRepair ? 4 : 3;
     for (int call = 1; call <= maxCalls; ++call) {
         if (!current()) return fail(Error::Cancelled);
+        if (!repairing) {
+            references = {};
+            if (auto error = retrieve(); error != Error::None) return fail(error);
+            const auto policy = benchmarkFunctions.value_or(
+                references.mode == "off" ? Knowledge::FunctionMode::Base : Knowledge::FunctionMode::Dynamic);
+            const bool compatible = angleCompatible(discoveryText, angle);
+            references.functions = Knowledge::discover(discoveryText, references.functionScores, policy,
+                                                       compatible ? angle : QString());
+            if (!compatible)
+                request.instructions += "Angle unit conflicts with calculator mode " + angle +
+                                        ". Return unsupported for trigonometry.\n";
+        }
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;
         // Budget rejection is local. Drop whole optional examples before
@@ -220,6 +259,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                 request.deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
                 if (!current() || !answer || answer->trimmed().isEmpty()) return fail(Error::Cancelled);
                 if (answer->toUtf8().size() > 8192) return fail(Error::Budget);
+                discoveryText += " " + *answer;
                 exchanges.append(QJsonObject{{"question", proposal.text}, {"answer", *answer}});
                 // Keep untrusted follow-ups in the user message. A repair hint
                 // belongs only to the one call following the arithmetic error.
@@ -233,7 +273,8 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             return proposal;
         }
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,
-                                                             {}, request.deadline);
+            {}, request.deadline, attempt.references.functions.tokens,
+            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0);
         if (request.deadline.hasExpired() || calculation.error() == Restricted::Error::Timeout) {
             record("timeout");
             return fail(Error::Timeout);
@@ -241,6 +282,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (calculation.error() == Restricted::Error::None) {
             record("OK", proposal.tokens);
             proposal.result = calculation.display();
+            proposal.angle = angleLabel(proposal.tokens, angle);
             proposal.id = id;
             story->calculation = std::move(calculation);
             story->expression = proposal.tokens.join(' ');

@@ -76,7 +76,9 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         };
     }
     QJsonArray calls;
+    QStringList advertised;
     workspace.storyAttempt = [&](const QString &status, const Response &r, bool repair, const Knowledge::Selection &refs) {
+        advertised = refs.functions.tokens;
         calls.append(QJsonObject{{"status", status}, {"repair", repair}, {"input", r.inputTokens},
             {"output", r.outputTokens}, {"total", r.totalTokens}, {"load_ms", r.loadMs},
             {"generation_ms", r.generationMs}, {"references", QJsonArray::fromStringList(refs.ids)},
@@ -98,7 +100,7 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     }
     if (result.id) {
         // Never score rounded display text or accept a result into a session.
-        const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens);
+        const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens, {}, QDeadlineTimer::Forever, advertised);
         // Only validated numeric tokens can be compared with example literals.
         QJsonArray numbers;
         for (const auto &token : result.tokens)

@@ -424,9 +424,10 @@ def plan(args, send):
     if configurations == ALL_MODES:
         documents = len(json.loads(LIBRARY.read_bytes())["entries"])
         batches = (documents + 7) // 8 + (functions + 7) // 8
-        maximum += batches + count * args.repeat * len(models) * 2
+        queries = sum(1 + len(c.get("answers", [])) for c in cases) * args.repeat * len(models) * 2
+        maximum += batches + queries
         print("Embedding model:", settings["embedding_model"], "Documents:", documents,
-              "Function documents:", functions, "Index batches:", batches, "Query embeddings:", count * args.repeat * len(models) * 2)
+              "Function documents:", functions, "Index batches:", batches, "Max query embeddings:", queries)
     limit = maximum if args.max_requests is None else min(maximum, args.max_requests)
     require(limit > 0, "Request ceiling must be positive")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
@@ -645,7 +646,8 @@ def evaluate(args, send):
                             "Provider failure: " + row["error"])
                     if mode in ("semantic", "hybrid"):
                         require(row["attempts"] and all(a["mode"] == mode for a in row["attempts"])
-                                and sum(not e["index"] for e in row["embeddings"]) == 1,
+                                and sum(not e["index"] for e in row["embeddings"]) ==
+                                    sum(not a["repair"] for a in row["attempts"]),
                                 "Incomplete embedding or fallback")
                     row.update(model=model, configuration=mode, id=case["id"], category=case["category"], repeat=repeat)
                     report["rows"].append(score(case, row))

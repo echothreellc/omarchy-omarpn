@@ -52,9 +52,14 @@ const QList<Restricted::Operation> &Restricted::catalog(Profile profile) {
 
 Restricted::Calculation Restricted::Calculation::evaluate(
         Profile profile, QStringList tokens, const std::function<bool()> &cancelled,
-        QDeadlineTimer deadline) {
+        QDeadlineTimer deadline, const QStringList &advertised, unsigned long turn) {
     deadline = std::min(deadline, QDeadlineTimer(250, Qt::PreciseTimer));
-    const auto &operations = catalog(profile);
+    auto operations = catalog(profile);
+    // The request may narrow this independent allowlist. It cannot add tokens.
+    if (profile == Profile::Story && !advertised.isEmpty()) {
+        for (const auto &op : functions())
+            if (advertised.contains(op.token)) operations << op;
+    }
     if (operations.isEmpty()) return Error::InvalidProfile;
     if (tokens.size() > 128) return Error::TokenLimit;
 
@@ -71,8 +76,8 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             if (digits > 64 || !literal.match(token).hasMatch()) return Error::InvalidToken;
             plan.append(nullptr);
         } else {
-            depth -= op->operands.size();
-            if (depth < 0) return Error::Underflow;
+            if (depth < op->operands.size()) return Error::Underflow;
+            depth -= op->operands.size() - int(op->keepsY);
             plan.append(&*op);
         }
         if (++depth > 32) return Error::DepthLimit;
@@ -90,9 +95,25 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             stack.append(Backend::Value::real(Decimal::parse(tokens.at(i)).value));
             continue;
         }
+        const auto &key = op->token;
+        if (op->operands.isEmpty()) {
+            const auto value = key == "pi" ? Decimal::pi() : Decimal::calculate("exp", "1", "0", 0).value;
+            stack.append(Backend::Value::real(value));
+            continue;
+        }
         const auto x = stack.takeLast();
-        const auto y = op->operands.size() == 2 ? stack.takeLast() : Backend::Value{};
-        const auto result = Decimal::calculate(op->token, x.text, y.text, 0);
+        const auto y = op->operands.size() == 2 ? (op->keepsY ? stack.last() : stack.takeLast()) : Backend::Value{};
+        // Bound expensive operations before entering MPFR, including values
+        // computed by earlier tokens. Check exact decimals, never display text.
+        if (key == "fact" || key == "^" || key == "root" || key == "exp" || key == "ten") {
+            const QString limit = key == "fact" ? "150" : "4096";
+            const auto magnitude = x.text.startsWith('-') ? x.text.mid(1) : x.text;
+            if (Decimal::compare(">", magnitude, limit) ||
+                (key == "root" && magnitude != "0" && Decimal::compare("<", magnitude, "0.0001")))
+                return Error::Magnitude;
+        }
+        const auto result = key == "abs" ? Decimal::magnitude(x.text, "0")
+                                         : Decimal::calculate(key, x.text, y.text, turn);
         if (result.error != Decimal::Error::None) return {Error::Arithmetic, result.error};
         // Canonical real text uses scientific notation outside the fixed range.
         // Bound the next operation's MPFR precision and rational rounding work.

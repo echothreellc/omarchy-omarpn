@@ -202,7 +202,11 @@ std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const 
     if (!story || id != storyId || story->session != sessions.name() || !story->target.current()) return {};
     // Only local edits can replace a proposal already shown to the user.
     if (story->calculation.has_value() != (source == StorySource::Edit)) return {};
-    story->calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, tokens);
+    QStringList permitted;
+    if (source == StorySource::Edit)
+        for (const auto &op : Restricted::functions()) permitted << op.token;
+    story->calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, tokens, {},
+        QDeadlineTimer::Forever, permitted, engine.degrees() ? 360 : engine.angleUnit() == "GRAD" ? 400 : 0);
     story->expression = story->calculation->error() == Restricted::Error::None ? tokens.join(' ') : QString();
     return story->calculation;
 }

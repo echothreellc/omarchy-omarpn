@@ -104,6 +104,8 @@ public:
     // Benchmarks reserve a call before dispatch and observe only validated
     // status and usage. Interactive clients leave these hooks empty.
     std::function<bool()> reserveStoryCall;
+    std::optional<Knowledge::FunctionMode> benchmarkFunctions;
+    bool benchmarkSkipExamples = false;
     std::function<void(const QString &, const Llm::Response &, bool, const Knowledge::Selection &)> storyAttempt;
     Llm::Solution solveStory(const QString &question);
     quint64 beginStory();

@@ -80,6 +80,27 @@ on demand and sends the inline query to the embedding provider. The query
 stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores
 and example before trying the solver separately. No diagnostic invokes the solver.
 
+### RPN function discovery
+
+Every prompt includes `+`, `-`, `*`, `/` and `sqrt`. With retrieval off the
+model gets only these five operations. Keyword mode finds additional
+functions by name and phrase. Both vector modes also use similarity.
+OmaRPN checks every proposed token against the actual prompt. A clarification
+can change the selection and triggers another query embedding in vector modes.
+
+The reviewed functions are `^`, `square`, `root`, `ln`, `log`, `logx`, `exp`,
+`ten`, `abs`, `neg`, `inv`, `%`, `fact`, `pi`, `euler`, `sin`, `cos`, `tan`,
+`asin`, `acos` and `atan`. Local RPN edits may use all of them. For example,
+`8 2 logx` returns 3. The percent operator keeps the original amount, so
+`200 15 % -` returns 170. The final stack must contain one real value.
+
+Trigonometry uses the active DEG, RAD or GRAD mode shown during review.
+Set it before asking. A conflicting explicit angle unit excludes trig functions
+from the prompt. Factorial accepts integers from 0 through 150. Power and
+exponential arguments and root degrees have an absolute limit of 4096.
+Root degrees must have magnitude at least 0.0001. Intermediate magnitudes
+are also bounded.
+
 ### Shared index cache
 
 The CLI and TUI share a disk cache with separate entries for functions and worked examples.
@@ -137,8 +158,8 @@ model and build its index as above. Then enter the following in either client.
 ```
 
 Check for $536 before accepting. Both vector modes send the question to
-the embedding model once before solving. On a cold start they also ask to
-index missing documents. HTTP sends text unencrypted. Semantic search uses
+the embedding model before solving. On a cold start they also
+index missing documents automatically. HTTP sends text unencrypted. Semantic search uses
 similarity alone. Hybrid adds phrase evidence and excludes conflicting
 matches. Both can skip a weak or ambiguous result. A declined request,
 cancellation, credential failure or explicit backend error stops the operation.
