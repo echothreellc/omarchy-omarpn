@@ -254,7 +254,7 @@ def check_inspection_lifetime(env, server):
 def check_security(env, server, config, native):
     server.calls.clear()
     original = config.read_text()
-    # HTTP status is local. Diagnostics retain their separate approval.
+    # HTTP status is local. Public tests retain their separate approval.
     config.write_text("llm_url = http://192.0.2.1:11434\nllm_model = demo\n"
                       "llm_decision_model = classifier\nllm_embedding_model = embed\n"
                       "llm_api_key_env = MISSING_FIXTURE_KEY\n")
@@ -293,11 +293,23 @@ def check_security(env, server, config, native):
             time.sleep(.1)
     config.write_text(original)
     with terminal(env, "--fresh") as term:
-        term.send("/llm models\ry\r")
-        term.expect("List models at")
-        term.expect("[y/N]")
-        term.send("n\r")
-        term.expect("Cancelled")
+        term.send("/llm models\r")
+        provider = "Ollama" if native else "OpenAI-compatible"
+        assert b"[y/N]" not in term.expect("Provider: " + provider)
+        endpoint = f"http://127.0.0.1:{server.server_port}" + ("" if native else "/v1")
+        term.expect("API endpoint: " + endpoint)
+        term.expect("Solver model: demo")
+        term.expect("Decision model: classifier")
+        term.expect("Embedding model: embed")
+        gap = term.expect("Available models (1)")
+        if not tui:
+            assert b"\r\n\r\n" in gap
+        term.expect("demo")
+        assert server.calls == [("GET", "/api/tags" if native else "/v1/models", "Bearer fixture-only", None)]
+        server.calls.clear()
+        if tui:
+            term.send("\x1b")
+            time.sleep(.1)
         term.send("/llm test\r")
         term.expect("Test a public example")
         term.expect("[y/N]")
@@ -327,13 +339,34 @@ def check_security(env, server, config, native):
                            (["--json"], "/ask test\n"), (["--keys"], "/ask test\n")]:
             subprocess.run([binary, *args], input=data, text=True, capture_output=True, env=env, timeout=5)
         assert not server.calls
+    for configured in (False, True):
+        config.write_text("".join(line for line in original.splitlines(keepends=True)
+                                  if configured and not line.split("=")[0].strip().endswith("_model")))
+        with terminal(env, "--fresh") as term:
+            term.send("/llm models\r")
+            term.expect("Provider: " + (provider if configured else "not configured"))
+            term.expect("API endpoint: " + (endpoint if configured else "not configured"))
+            term.expect("Solver model: not configured")
+            term.expect("Decision model: not configured")
+            term.expect("Embedding model: not configured")
+            gap = term.expect("Available models (1)" if configured else
+                              "Configure the provider and API endpoint to list available models.")
+            if configured:
+                term.expect("demo")
+            if not tui:
+                assert b"\r\n\r\n" in gap
+            else:
+                term.send("\x1b")
+                time.sleep(.1)
+        assert len(server.calls) == int(configured)
+        server.calls.clear()
+    config.write_text(original)
     for mode, expected in [("redirect", "HTTP 3xx"), ("malicious", "Invalid model response")]:
         server.mode = mode
         with terminal(env, "--fresh") as term:
             term.send("/llm models\r")
-            term.expect("[y/N]")
-            term.send("y\r")
-            assert b"private-canary" not in term.expect(expected)
+            output = term.expect(expected)
+            assert b"private-canary" not in output and b"[y/N]" not in output
         assert len(server.calls) == 1
         server.calls.clear()
     server.mode = "normal"

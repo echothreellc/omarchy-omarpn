@@ -55,8 +55,11 @@ Both clients report when they clear `llm_api_key_env`, including when
 `/config reload` detects a changed destination. The environment variable
 itself is unchanged. Check the new destination before setting the name again.
 
-Listing models and running public tests each require their own approval.
-Neither authorizes sending personal questions. The `llm_consent` field in
+`/llm models` immediately requests the model list from the configured API
+endpoint, using the configured credential if present. Missing settings appear as “not configured”.
+You can list models before choosing a solver. Without a configured API
+endpoint the report shows setup instructions and makes no request. Public tests still require approval. Neither action
+authorizes sending personal questions. The `llm_consent` field in
 `/llm status` refers to question consent only.
 
 Use `/config help` for supported values. Unset `llm_url` to disable requests. Unsetting only `llm_model` disables
@@ -385,11 +388,11 @@ shell. The calculator never prints the header or server error body.
 | --- | --- |
 | `/llm status` | Show local settings, consent, last sent reasoning controls and available token counts. |
 | `/llm capabilities` | Show local evidence for each configured model and role. |
-| `/llm models` | Request the provider's model list. No downloads. |
+| `/llm models` | Show the provider, API endpoint and configured models above the available models. One request, no confirmation or downloads. |
 | `/llm test` | Ask the solver for a JSON answer to `2 + 2` and check it locally. |
 | `/llm capabilities test` | List models, read native Ollama metadata and probe each configured role with the public arithmetic fixture. |
 
-Network diagnostics show an upper bound on calls and ask for approval,
+`/llm test` and `/llm capabilities test` show a call limit and ask for approval,
 even on loopback. The provider may charge for these requests. Type `y`
 and press Enter after checking the prompt. Ctrl+C cancels pending work.
 After a timeout, cancellation or server failure, you can continue calculating

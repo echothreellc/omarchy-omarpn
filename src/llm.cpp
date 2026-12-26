@@ -59,6 +59,7 @@ void Client::configure(const Config &config) {
     for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
         if (it.key().startsWith("llm_")) settings.insert(it.key(), config.value(it.key()));
     base = config.enabled ? endpoint(settings.value("llm_url")) : QUrl{};
+    providerConfigured = config.enabled && (config.saved.contains("llm_provider") || base.isValid());
     cancel();
 }
 
@@ -232,11 +233,30 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
     if (action == "capabilities") return capabilities();
     if (action.startsWith("inspect")) return inspect(action);
     beginInspection();
-    if (!enabled()) return "llm = off";
-    if (!wait || !confirm || busy()) return failure(Error::Busy);
+    const bool listing = action == "models";
+    QStringList summary;
+    if (listing) {
+        const auto missing = QObject::tr("not configured");
+        const auto provider = settings.value("llm_provider") == "ollama" ? "Ollama" : "OpenAI-compatible";
+        const auto model = [&](Role role) {
+            const auto name = settings.value(prefix(role) + "model");
+            return name.isEmpty() ? missing : name;
+        };
+        summary << QObject::tr("Provider: %1").arg(providerConfigured ? QString(provider) : missing)
+                << QObject::tr("API endpoint: %1").arg(base.isValid() ? base.toString(QUrl::FullyEncoded) : missing)
+                << QObject::tr("Solver model: %1").arg(model(Role::Solver))
+                << QObject::tr("Decision model: %1").arg(model(Role::Decision))
+                << QObject::tr("Embedding model: %1").arg(model(Role::Embedding))
+                << "";
+        if (!base.isValid()) {
+            summary << QObject::tr("Configure the provider and API endpoint to list available models.");
+            return summary.join('\n');
+        }
+    } else if (!enabled()) return "llm = off";
+    if (!wait || busy()) return failure(Error::Busy);
     const bool probe = action == "capabilities test";
     QList<Request> plan;
-    if (action == "models" || probe) {
+    if (listing || probe) {
         Request list;
         list.operation = Operation::Models;
         plan << list;
@@ -261,14 +281,14 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
         }
     }
     if (plan.isEmpty()) return failure(Error::Invalid);
-    const auto cost = QObject::tr("Up to %1 requests. Charges may apply.").arg(plan.size());
-    // Approval is valid only for this fixed plan and never grants question consent.
     const auto requested = generation;
-    const auto purpose = action == "models" ? QObject::tr("List models at %1? [y/N]")
-        : probe ? QObject::tr("List models and test public examples at %1? [y/N]")
-                : QObject::tr("Test a public example at %1? [y/N]");
-    if (!confirm(cost + " " + purpose.arg(binding())) || generation != requested)
-        return failure(Error::Consent);
+    if (!listing) {
+        const auto cost = QObject::tr("Up to %1 requests. Charges may apply.").arg(plan.size());
+        const auto purpose = probe ? QObject::tr("List models and test public examples at %1? [y/N]")
+                                   : QObject::tr("Test a public example at %1? [y/N]");
+        if (!confirm || !confirm(cost + " " + purpose.arg(binding())) || generation != requested)
+            return failure(Error::Consent);
+    }
     const QDeadlineTimer deadline(settings.value("llm_timeout").toInt() * 1000);
     for (auto &request : plan) {
         request.deadline = deadline;
@@ -290,7 +310,10 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
         }
         record(request, response, response.error == Error::None ? "OK" : failure(response.error), elapsed);
         if (response.error != Error::None) return prefix(request.role) + "model: " + failure(response.error);
-        if (action == "models") return "models = " + QString::number(response.models.size()) + "\n" + response.models.join('\n');
+        if (listing) {
+            summary << QObject::tr("Available models (%1)").arg(response.models.size()) << response.models;
+            return summary.join('\n');
+        }
     }
     return probe ? capabilities() : "2 + 2 = 4";
 }

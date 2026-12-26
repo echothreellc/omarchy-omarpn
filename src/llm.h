@@ -133,6 +133,7 @@ private:
     QMap<Role, Evidence> evidence;
     QMap<QString, QString> settings;
     QUrl base;
+    bool providerConfigured = false;
     bool approved = false;
 };
 }

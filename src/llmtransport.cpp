@@ -181,7 +181,9 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
 Error Client::send(const Request &request, const Confirm &confirm, Completion done, bool diagnostic) {
     if (active) return Error::Busy;
     const bool embedding = request.operation == Operation::Embed;
-    if (!(embedding ? canEmbed() : enabled())) return Error::Disabled;
+    const bool listing = request.operation == Operation::Models;
+    const bool configured = listing ? base.isValid() : embedding ? canEmbed() : enabled();
+    if (!configured) return Error::Disabled;
     if (request.batch.size() > 8 || (!embedding && !request.batch.isEmpty())) return Error::Invalid;
     const int count = qMax(1, int(request.batch.size()));
     const int limitBytes = embedding ? count * 8192 * 32 + 4096 : maxBytes;
@@ -191,7 +193,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     const auto model = settings.value(role + "model");
     if (op == Operation::SystemOne && (request.role != Role::Decision ||
         settings.value("llm_decision_thinking") == "on")) return Error::Unsupported;
-    if (model.isEmpty() || !done || (op == Operation::Show && !native) ||
+    if ((!listing && model.isEmpty()) || !done || (op == Operation::Show && !native) ||
         (op == Operation::Embed && request.role != Role::Embedding) ||
         (op == Operation::Chat && request.role == Role::Embedding))
         return Error::Invalid;
