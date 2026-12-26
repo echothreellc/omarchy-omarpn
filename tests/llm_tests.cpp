@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=2 schema=1 catalog=1\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=2 schema=2 catalog=1\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit == "pens");
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -130,8 +130,8 @@ int main(int argc, char **argv) {
     CHECK(!body().contains("max_completion_tokens") && body()["format"] == "json");
 
     CHECK(!body().contains("think") && !body().contains("keep_alive"));
-    CHECK(run(storyRequest("test", true), native).error == Error::None);
-    CHECK(body()["format"].toObject()["anyOf"].toArray().size() == 3);
+    CHECK(run(storyRequest("test"), native).error == Error::None);
+    CHECK(body()["format"] == "json");
     CHECK(config.assign("llm_keep_alive", "5m"));
     CHECK(config.assign("llm_decision_keep_alive", "0"));
     CHECK(config.assign("llm_embedding_keep_alive", "45s"));

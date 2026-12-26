@@ -3,7 +3,7 @@
 
 namespace Terminal::Llm {
 inline constexpr int promptRevision = 2;
-inline constexpr int schemaRevision = 1;
+inline constexpr int schemaRevision = 2;
 inline constexpr int catalogRevision = 1;
 
 enum class Outcome { Failed, Solved, Clarification, Unsupported };
@@ -17,5 +17,5 @@ struct Solution {
     QString review() const;
 };
 Solution parseProposal(const QString &content);
-Request storyRequest(const QString &question, bool native = false);
+Request storyRequest(const QString &question);
 }

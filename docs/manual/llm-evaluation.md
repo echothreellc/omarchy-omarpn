@@ -115,3 +115,15 @@ Keep a secure copy outside the build tree before cleaning it. To reset a
 baseline after a dataset or model change, rerun the prior release under
 the new conditions where possible, document the reason and promote a new
 reviewed full run. Keep the old archive for historical comparisons.
+
+With prompt 1, enabling thinking on six previously missed cases improved
+the result from 0/12 to 1/12. Median latency across these attempts rose
+from 1.1 to 22.2 seconds. The sample was selected for failures.
+
+With prompt 2 and constrained output, Gemma passed all six adversarial
+attempts but solved only 2/78 ordinary problems. A traced prompt 1 replay
+showed the model opening with a reason field, which only the unsupported
+variant permits. With prompt 2 and thinking off, switching only the output
+format to JSON changed the six-case result from 0/12 to 6/12. The solver
+now enforces the three response shapes locally without asking the provider
+to constrain generation to the union. Invalid replies still fail closed.

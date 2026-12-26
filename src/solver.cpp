@@ -9,28 +9,10 @@ static QString compact(const QJsonArray &array) {
     return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
 }
 
-// The three variants require different keys. Use this union with native
-// Ollama and request JSON objects on compatible chat endpoints.
-static QJsonObject storySchema() {
-    const QJsonObject text{{"type", "string"}, {"maxLength", 512}};
-    auto array = [&](int min, int max) {
-        return QJsonObject{{"type", "array"}, {"items", text}, {"minItems", min}, {"maxItems", max}};
-    };
-    auto variant = [](const QString &status, QJsonObject fields) {
-        fields.insert("status", QJsonObject{{"type", "string"}, {"enum", QJsonArray{status}}});
-        return QJsonObject{{"type", "object"}, {"properties", fields}, {"additionalProperties", false},
-                           {"required", QJsonArray::fromStringList(fields.keys())}};
-    };
-    return {{"anyOf", QJsonArray{
-        variant("clarification", {{"question", text}}),
-        variant("unsupported", {{"reason", text}}),
-        variant("solved", {{"interpretation", text}, {"unit", text},
-                           {"assumptions", array(0, 8)}, {"tokens", array(1, 128)}})}}};
-}
-
-Request storyRequest(const QString &question, bool native) {
+Request storyRequest(const QString &question) {
+    // Request JSON and enforce the union locally. With constrained decoding
+    // an opening "reason" field can force an unsupported result.
     Request request;
-    if (native) request.schema = storySchema();
     request.input = question;
     request.instructions = QString(
         "OmaRPN prompt=%1 schema=%2 catalog=%3\n"
@@ -152,7 +134,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                generation == llm.generation;
     };
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
-    const auto initial = storyRequest(question, preferences.value("llm_provider") == "ollama");
+    const auto initial = storyRequest(question);
     auto request = initial;
     const bool allowRepair = preferences.value("llm_retries") == "1";
     bool usedRepair = false, repairing = false;

@@ -147,8 +147,8 @@ text already printed by your terminal.
 
 ## How the shared solver checks a proposal
 
-The CLI sends the question separately from the instructions. Native Ollama
-receives a schema for the three reply types. OpenAI-compatible endpoints receive a JSON object request.
+The CLI sends the question separately from the instructions. Both native
+Ollama and OpenAI-compatible endpoints receive a JSON object request.
 OmaRPN checks the same three shapes locally for both providers. A reply can
 propose RPN, ask a clarifying question or explain why the problem is unsupported.
 Only the restricted calculator evaluates the tokens. Check the interpretation,
