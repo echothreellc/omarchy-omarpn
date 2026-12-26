@@ -1226,11 +1226,150 @@ These 20 trials used 70 requests. The Canadian results support using locale
 hints to identify currency. Neither trial establishes a general arithmetic
 improvement.
 
+#### Percentage retrieval experiments
+
+Each comparison used 15 synthetic questions twice per version with Gemma,
+Nimble and Nomic, semantic retrieval, US locale hints and thinking off.
+The order alternated within each pair. Score each change against its own
+baseline because repeated runs varied. The questions now form the
+`percent15` group in the [manual quality suite](../manual/llm-evaluation.md#manual-quality-suite).
+
+| Library change | Correct before → after | Wrong numbers reaching review | Requests |
+|---|---:|---:|---:|
+| Dedicated tip amount plus broader description edits | 22 → 20 of 30 | 5 → 7 | 201 |
+| Dedicated tip amount alone (`7b8ea94`) | 20 → 20 of 30 | 6 → 6 | 201 |
+| Revised reverse-percentage examples and native RPN hints (`b6c0ee4`) | 22 → 23 of 30 | 5 → 5 | 202 |
+
+The broad edits caused the tax-only question to retrieve a total-with-tax
+example. One proposal produced $480 instead of $6. We reverted those edits.
+With the dedicated tip example alone, tips improved from 7/8 to 8/8 and
+taxes stayed at 4/4. The last comparison gained one correct before-tax
+answer. Reverse percentages still passed only 2/6 trials.
+
+A separate Nomic test embedded only the example questions across all 81
+entries. It used 14 requests including the three queries. The table shows
+cosine similarity for the intended example, even when another ranked higher.
+
+| Intended example | Original | Revised | Revised question alone |
+|---|---:|---:|---:|
+| Original price before discount | 0.758 | 0.776 | 0.829 |
+| Price before tax | 0.748 | 0.784 | 0.780 |
+| Whole given a part and rate | 0.641 | 0.652 | 0.704 |
+
+At the unchanged 0.650 minimum and 0.025 required lead, the original-price
+example would qualify with the question alone. Its lead grew from 0.018 to
+0.144. The whole-from-part example still ranked second. This check measured
+retrieval only. Test final answers and unrelated groups before changing
+the indexed text or thresholds.
+
 ### LLM-12 — Reasoning and configuration optimization
 
 - [ ] **12A** Compare solver and decision reasoning modes across retrieval configurations with `bin/llm-test --compare-thinking`.
 - [ ] **12B** Implement bounded `--optimize` searches for balanced, accuracy, speed and low-memory profiles.
 - [ ] **12C** Validate recommendations against the baseline on untouched cases and report measured trade-offs without changing preferences.
+
+#### Preliminary solver and reasoning results, 26 December 2026
+
+**Keep Gemma as the reference solver.** Granite with low reasoning merits
+a full comparison on smaller hardware. These exploratory runs leave 12A–C
+open and do not qualify a release.
+
+##### Full model comparison
+
+The [manual quality suite](../manual/llm-evaluation.md#manual-quality-suite)
+at `263dabe` ran all 207 cases once per solver on the same Ollama server,
+Gemma first. Both used prompt 19, library 6, semantic retrieval,
+`nimble:latest` (`13ae0a506102`), `nomic-embed-text:v1.5` (`0a109f422b47`),
+synthetic US and Canadian locale hints, automatic context and temperature,
+thinking off, a 4,096-token output limit and a 120-second timeout.
+The solver digest prefixes were `f0fc7e0ae494` for `gemma4:26b-mlx` and
+`40577dc168a3` for `granite4.2:3b`.
+
+| Measure | Gemma | Granite |
+|---|---:|---:|
+| End-to-end passes, including expected clarifications and refusals | 123/175 (70.3%) | 51/175 (29.1%) |
+| Passes on questions expecting numerical answers | 115/160 | 46/160 |
+| Passes on questions reaching both solvers | 118/150 | 47/150 |
+| Wrong number or unit reaching review | 8 | 13 |
+| Proposals missing a required clarification | 1 | 2 |
+| Core regression set | 29/30 | 16/30 |
+| Percentages | 11/15 | 5/15 |
+| Reverse percentages | 1/3 | 1/3 |
+| Physical measurements | 25/27 | 12/27 |
+| Function discovery | 12/24 | 3/24 |
+| Original baseline | 27/50 | 7/50 |
+| Held-out questions | 5/10 | 3/10 |
+| Separate retrieval-only checks | 16/32 | 16/32 |
+| Median end-to-end time | 5.33 s | 5.43 s |
+| Solver output tokens | 4,225 | 11,495 |
+| Provider requests | 551 | 540 |
+
+Groups overlap. Both passed 50 of the 175 end-to-end cases, Gemma alone
+passed 73, Granite alone passed one and both missed 51. The Granite-only
+pass was a safe rejection of a temperature interval conversion. Initial
+classifications differed once. All 32 retrieval-only selections matched
+between runs. The familiar core set overstates performance on the wider
+suite. Review wrong proposals separately from blocked calculations.
+
+##### Granite retries on 20 selected misses
+
+The off column reuses the full run. Each retry used the same 20 US cases
+once, with no follow-ups and the same model digests and limits. Temporary
+drivers sent Ollama `think` values of `"low"` and `"high"`. The server
+accepted both and returned reasoning on probes. Granite advertised thinking
+without listing distinct levels, so these are requested settings. The
+standard runner exposes on/off. Each retry used 72 suite requests, plus
+two capability or probe calls for low and one probe for high.
+
+| Measure | Off | Low | High |
+|---|---:|---:|---:|
+| Passed | 0/20 | 11/20 | 8/20 |
+| Wrong number or unit | 5 | 3 | 0 |
+| Failed calculation, including truncation | 10 | 5 | 12 |
+| Unsupported or clarification | 5 | 1 | 0 |
+| Median end-to-end time | 6.78 s | 9.56 s | 51.91 s |
+| Solver output tokens | 2,179 | 6,128 | 57,360 |
+
+High gained two passes over low and lost five. Nine high responses hit
+the output cap and three failed validation. Low and high both recovered
+the original-price and whole-from-part problems. Selecting only prior
+misses prevents estimating overall improvement or regressions on previous
+successes. Repeat on the full suite before recommending a setting.
+
+For a paired replay, select these IDs with repeated `--case` arguments.
+
+```text
+core02 core03 core05 core06 core08 core10 core11 core15 core29 pct03
+pct09 pct13 pct15 spoons01 symbol01 symbol05 basic01 rates01 fn-root fresh-length
+```
+
+##### Local laptop timing
+
+Measure local performance separately from the remote comparison. Each
+cold-start probe began with the model unloaded. Elapsed time includes
+loading and processing the request. System One did not report load time.
+
+| Local model and probe | First response | Reported load |
+|---|---:|---:|
+| `nomic-embed-text:latest`, one query | 0.72 s | 0.65 s |
+| `tev1:0.8b`, 18 classification questions | 5.17 s | unavailable |
+| `granite4.2:3b`, short arithmetic, thinking off | 7.22 s | 4.11 s |
+
+For “How many seconds are in 1 hour and 45 minutes?”, tev1 spent 5.24 s
+classifying and 0.26 s resolving finalists. It returned ambiguous, ending
+the normal flow before retrieval. The 5.50 s was elapsed time. The default
+decision deadline was 30 s, one quarter of the overall timeout.
+
+A separate timing driver supplied the time classification. Nomic took
+3.09 s to index and 29 ms to embed the question. Granite took 14.52 s
+with thinking off, including 3.91 s loading. The proposal passed validation
+but returned 12,960,000 seconds instead of 6,300. With high requested, the
+operator cancelled after more than eight minutes on mixed CPU/GPU execution.
+The temporary timeout was 600 s. No answer was scored.
+
+Keep the cold-load, prompt processing and generation measurements separate
+in 12A. A larger output allowance needs sufficient context and time to finish.
+The proposed 16,384-token allowance remains untested. No defaults changed.
 
 ### LLM-13 — Embedding cache maintenance
 
