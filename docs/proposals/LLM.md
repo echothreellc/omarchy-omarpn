@@ -728,23 +728,33 @@ In 9D compare `off`, `keywords`, `semantic` and `hybrid` on identical cases with
 
 Report accuracy by category, first-pass RPN validity, copied-value flags, gains, regressions, prompt tokens and end-to-end latency. Measure cold indexing, warm query embedding, local ranking and solver time separately. Check whether both models stay resident, repeated loads occur or memory pressure increases. Record independent keep-alive settings and available RAM and VRAM observations. Mark unobservable remote measurements unknown. Retain simpler modes when extra inference yields no measurable benefit.
 
-### LLM-10 — Decision model and units
+### LLM-10 — RPN function discovery
 
-- [ ] **10A** Add optional classification and topic hints. Measure false refusals and unnecessary clarifications.
-- [ ] **10B** Extract quantities and targets, verify hints against the question and clarify ambiguous units.
-- [ ] **10C** Extend the evaluator with typed quantities and conversion. Check dimensions independently and preserve units through acceptance and undo.
+Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/` and `sqrt`. Retrieve specialized functions independently of worked examples so either can be evaluated or used alone.
 
-### LLM-11 — Reasoning and configuration optimization
+- [ ] **10A — Function catalog.** Extend the shared restricted operation registry with stable IDs, aliases, descriptions, common phrases, operand order, stack effects and verified examples. Map search terms to canonical RPN tokens. Keep candidate functions out of live prompts until validated.
+- [ ] **10B — Function embeddings.** Index function descriptions in a separate namespace of the existing SQLite cache. Reuse the embedding provider, query vector and `sqlite-vec` ranking when searching both catalogs. Test cache invalidation and retrieval against paraphrases and unrelated questions.
+- [ ] **10C — Prompt assembly.** Select only relevant functions allowed by the active story profile. Apply a separate function budget within the total context limit, break ties deterministically and retain the base list when there is no match. Show selected functions and token estimates in `/llm inspect`.
+- [ ] **10D — Restricted execution.** Enable reviewed mathematical operations individually. Enforce the advertised subset locally against the story allowlist. Test operand order, domain errors, resource limits and rejection of unlisted tokens. Preserve isolated previews, explicit acceptance and the separate MCP profile.
+- [ ] **10E — Live evaluation.** With approval, compare the fixed base list, the full reviewed list and dynamic selection on identical held-out questions, with worked examples off and on. Measure required-function recall, irrelevant selections, answer accuracy, invalid proposals, latency and prompt tokens. Check basic arithmetic for regressions before changing defaults.
 
-- [ ] **11A** Compare solver and decision reasoning modes across retrieval configurations with `bin/llm-test --compare-thinking`.
-- [ ] **11B** Implement bounded `--optimize` searches for balanced, accuracy, speed and low-memory profiles.
-- [ ] **11C** Validate recommendations against the baseline on untouched cases and report measured trade-offs without changing preferences.
+### LLM-11 — Decision model and units
 
-### LLM-12 — Release qualification
+- [ ] **11A** Add optional classification and topic hints. Measure false refusals and unnecessary clarifications.
+- [ ] **11B** Extract quantities and targets, verify hints against the question and clarify ambiguous units.
+- [ ] **11C** Extend the evaluator with typed quantities and conversion. Check dimensions independently and preserve units through acceptance and undo.
 
-- [ ] **12A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
-- [ ] **12B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
-- [ ] **12C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
+### LLM-12 — Reasoning and configuration optimization
+
+- [ ] **12A** Compare solver and decision reasoning modes across retrieval configurations with `bin/llm-test --compare-thinking`.
+- [ ] **12B** Implement bounded `--optimize` searches for balanced, accuracy, speed and low-memory profiles.
+- [ ] **12C** Validate recommendations against the baseline on untouched cases and report measured trade-offs without changing preferences.
+
+### LLM-13 — Release qualification
+
+- [ ] **13A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
+- [ ] **13B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
+- [ ] **13C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
 
 ### Initial targets and reproducibility
 
@@ -769,7 +779,7 @@ Version the knowledge library, individual entries, prompt templates, response sc
 
 1. Build the shared evaluator and catalog. Test invalid tokens in every position, hidden commands, malformed numbers, domain errors, operand order, cancellation and limits. Verify stored precision, LAST X, undo, redo and stale-session rejection. Run engine coverage.
 2. Deliver the two-setting OpenAI-compatible path in both terminals. Add native Ollama context control and explicit authentication tests. Use a local mock server in CI. Check exact payloads, secret redaction, redirects, timeout, late responses, oversized replies, injection attempts and zero requests while disabled. Exercise both terminals through pseudo-terminals with highlighting on and off. Inspect raw history and saved sessions. Update help, completion, translations, README and manuals at implementation time.
-3. Complete R1 and record the Phase 8C decision. Complete [R2–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Reuse the [versioned evaluation dataset](#version-and-validate-the-dataset) as each configuration ships. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
+3. Complete R1 and record the Phase 8C decision. Complete [R2–R4](#diagnostics-and-implementation-milestones) and [RPN function discovery](#llm-10--rpn-function-discovery) before evaluating the decision model. Reuse the [versioned evaluation dataset](#version-and-validate-the-dataset) as each configuration ships. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
 4. Test the [unit-aware profile](#unit-identification-and-dimensional-analysis) with mixed measurements, compound units, temperature offsets, dimensionless ratios, ambiguous gallons and deliberately incompatible results. Compare deterministic parsing alone with classifier hints and structured extraction. Score quantity recognition, target selection, unnecessary clarification and incorrect acceptance separately. Verify typed values survive acceptance and undo/redo.
 5. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
 

@@ -113,7 +113,7 @@ Physical file transfer and hardware execution remain unverified.
 
 ## Optional story problem assistant
 
-See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-12 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
+See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-13 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
 
 - [x] Provide a [restricted in-memory RPN evaluator](src/restricted.h) with separate story and MCP profiles.
 - [x] Add [interactive CLI `/ask`](docs/manual/cli.md#ask-a-question) with isolated evaluation, editable previews and one-step acceptance.
@@ -131,9 +131,11 @@ Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnosti
   - [x] After solver evaluation, [evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
 - [x] R4. Evaluate semantic and hybrid matching, integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
 - [x] Add [independent reasoning controls](docs/proposals/LLM.md#reasoning-controls-and-status) for solver and decision models in both terminal clients. Show requested and effective modes.
-- [ ] Run the [reasoning and retrieval experiment](docs/proposals/LLM.md#reasoning-and-retrieval-experiment) with `bin/llm-test --compare-thinking` and validate hardware-specific configuration recommendations on held-out problems.
-- [ ] Add [`bin/llm-test --optimize`](docs/proposals/LLM.md#automated-configuration-search) with balanced, accuracy, speed and low-memory profiles. Validate recommendations against the current settings on held-out cases and explain measured trade-offs.
-- [ ] Evaluate decision-model hints for topic and unit identification independently and alongside retrieval.
+- [ ] [LLM-10 — RPN function discovery](docs/proposals/LLM.md#llm-10--rpn-function-discovery). Catalog and embed mathematical functions, select relevant operations independently of worked examples, validate execution and measure accuracy and context use on local models.
+- [ ] [LLM-11 — Decision model and units](docs/proposals/LLM.md#llm-11--decision-model-and-units). Evaluate topic and unit hints independently and alongside retrieval. Verify dimensional checks and conversions.
+- [ ] [LLM-12 — Reasoning and configuration optimization](docs/proposals/LLM.md#llm-12--reasoning-and-configuration-optimization). Run the [reasoning and retrieval experiment](docs/proposals/LLM.md#reasoning-and-retrieval-experiment) with `bin/llm-test --compare-thinking` and validate hardware-specific configuration recommendations on held-out problems.
+  - [ ] Add [`bin/llm-test --optimize`](docs/proposals/LLM.md#automated-configuration-search) with balanced, accuracy, speed and low-memory profiles. Validate recommendations against the current settings on held-out cases and explain measured trade-offs.
+- [ ] [LLM-13 — Release qualification](docs/proposals/LLM.md#llm-13--release-qualification). Verify both clients and run the live release evaluation.
 
 ## Optional MCP server
 
