@@ -699,7 +699,7 @@ Reuse the [shared conversation controller](#interactive-conversation-lifecycle).
 
 Keep the solver response schema unchanged. Keyword lookup runs locally in both terminal clients without embeddings, a database, a classifier or additional API requests.
 
-- [ ] **8A (R1) — Build and verify the library.**
+- [x] **8A (R1) — Build and verify the library.**
   - Start with 30–50 [reviewed entries](#reviewed-content) with stable IDs and versions. Prioritize percentages, discounts, taxes, markups, reverse percentages and multistep problems. Include rates, consumption, production, time, distance, speed, ratios, proportions, averages, weighted averages and basic geometry.
   - Validate the schema, unique IDs and operation dependencies. Derive syntax and operand order from the operation catalog. Run executable examples against the engine and check stored results against independent references. Fail tests on stale or invalid entries.
   - Keep entries requiring unsupported operations or units available for offline help only. The cylinder conversion example must wait for a compatible unit-aware solver profile.
