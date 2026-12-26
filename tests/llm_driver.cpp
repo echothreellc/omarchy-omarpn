@@ -145,6 +145,7 @@ int main(int argc, char **argv) {
     QTextStream errors(&sink);
     if (!config.read(errors) || !sink.isEmpty()) return 2;
     config.saved.remove("llm_decision_model");
+    config.assign("llm_share_country", "off"); // Keep curated runs independent of the host locale.
     const auto options = receive();
     if (options.isEmpty()) return 2;
     const auto originalProvider = config.value("llm_provider");

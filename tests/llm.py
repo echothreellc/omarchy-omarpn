@@ -472,7 +472,7 @@ def check_tui_recovery(env, server, config):
     server.mode = "normal"
 
 
-def check_unit_decision(env, server):
+def check_unit_decision(env, server, share=False):
     server.calls.clear()
     server.mode = "units"
     server.answers = [dict(rpn="18 27 +")]
@@ -494,6 +494,16 @@ def check_unit_decision(env, server):
     calls = [call for call in server.calls if call[1] != "/api/embed"]
     assert [call[1] for call in calls] == ["/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone"]
     first, second, solver, _ = [call[3] for call in calls]
+    for prompt in (first["questions"]["ambiguous"]["instructions"],
+                   second["questions"]["units"]["instructions"]):
+        assert ("Locale country: United States." in prompt) == share
+    instructions = solver["messages"][0]["content"]
+    assert ("Use local conventions (United States, US) for regional units unless otherwise specified." in instructions) == share
+    assert "Locale country:" not in instructions
+    for _, path, _, body in server.calls:
+        if path == "/api/embed" or not share:
+            assert ", US)" not in json.dumps(body)
+            assert "United States" not in json.dumps(body) and "Use local conventions" not in json.dumps(body)
     assert first["state"] == second["state"] == "18 plus 27?"
     assert set(second["questions"]["units"]["criteria"]) == {"time", "no_units_used"}
     assert "No physical units used" in solver["messages"][0]["content"]
@@ -960,7 +970,11 @@ highlight = {highlight}
     if native and highlight == "on" and vectors:
         original = config.read_text()
         config.write_text(original.replace("classifier", "nimble:latest"))
-        check_unit_decision(env, server)
+        check_unit_decision(env, server)  # C locale has no country.
+        regional = dict(env, LC_ALL="en_US.UTF-8")
+        check_unit_decision(regional, server, share=True)
+        config.write_text(config.read_text() + "llm_share_country = off\n")
+        check_unit_decision(regional, server)
         config.write_text(original)
     if highlight == "on":
         server.calls.clear()

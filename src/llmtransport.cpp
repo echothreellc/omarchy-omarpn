@@ -215,7 +215,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
             path += native ? "/v1/systemone" : "/systemone";
             body.remove("keep_alive");
             body.insert("state",request.input);
-            const auto questions = UnitDecision::questions(request.unitFinalists);
+            const auto questions = UnitDecision::questions(request.unitFinalists, request.countryHint);
             if (questions.isEmpty()) return Error::Invalid;
             body.insert("questions", questions);
         } else if (op == Operation::Embed) {

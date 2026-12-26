@@ -187,6 +187,7 @@ void Client::record(const Request &request, const Response &response, const QStr
         lines << "system = " + request.instructions;
     } else if (request.operation == Operation::SystemOne) {
         lines << (request.unitFinalists.isEmpty() ? "systemone = unit scores" : "systemone = unit choice");
+        if (!request.countryHint.isEmpty()) lines << request.countryHint;
         for (auto it = response.unitScores.cbegin(); it != response.unitScores.cend(); ++it)
             lines << it.key() + " = " + QString::number(it.value(), 'g', 8);
     }

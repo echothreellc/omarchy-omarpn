@@ -180,7 +180,7 @@ QStringList shortlist(const Scores &scores) {
     return result;
 }
 
-QJsonObject questions(const QStringList &finalists) {
+QJsonObject questions(const QStringList &finalists, const QString &countryHint) {
     QJsonObject result;
     const auto &table = categories();
     if (!finalists.isEmpty()) {
@@ -194,6 +194,7 @@ QJsonObject questions(const QStringList &finalists) {
         if (options.contains("no_units_used"))
             instruction += "Choose no_units_used for plain arithmetic with numbers and operators alone. ";
         instruction += "Choose ambiguous if different meanings of a unit would change the answer.";
+        if (!countryHint.isEmpty()) instruction += ' ' + countryHint;
         return {{"units", QJsonObject{
             {"type","choice"},
             {"instructions",instruction},
@@ -214,6 +215,7 @@ QJsonObject questions(const QStringList &finalists) {
                      "Numbers and operators alone, such as 3 * 8 or 7 plus 2, fit.";
         else if (isPhysical(it.key()))
             prompt += " Require a measurement context. Numbers and operators alone do not fit.";
+        if (ambiguous && !countryHint.isEmpty()) prompt += ' ' + countryHint;
         const auto levels = ambiguous ?
             QJsonArray{"No ambiguity or no units", "Different meanings would change the answer"} :
             QJsonArray{"Does not fit","Fits"};
@@ -321,6 +323,10 @@ QString hint(const QString &category) {
         "For target copy ONLY the symbol after =, never the unit name before =. "
         "Omit target if no output unit is requested. "
         "Never put convert in rpn. Omit the unit field.\n";
+    QStringList targets;
+    for (const auto &unit : entry.glossary) targets << unit.symbol;
+    instructions += "If requested, target must be exactly one of: " + targets.join(", ") + "\n"
+        "Choose from this list even if the question uses another spelling.\n";
     return instructions;
 }
 }

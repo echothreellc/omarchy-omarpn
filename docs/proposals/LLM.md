@@ -71,7 +71,7 @@ as `36_km/hr 1_m/s convert` at the calculator prompt.
 
 If speed wins, Gemma receives the speed category and a glossary of speed,
 distance and time units. Entries include `mile = mi`, `hour = hr`, `minute = min` and
-`kilometers per hour = km/hr`. Nomic embeds the question for example retrieval.
+`kilometers per hour = km/hr`. A separate list of target choices includes only speed symbols. Nomic embeds the question for example retrieval.
 OmaRPN sends the original question with the reviewed function catalog and
 any hints. The solver describes each input and returns the requested output
 unit separately from the arithmetic. For example, it might return
@@ -681,7 +681,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 ## Terminal and privacy boundaries
 
 - Recognize `/ask` only at an interactive top-level prompt with idle entry. Treat the question as opaque text before history expansion, program collection, completion or highlighting. Exclude questions, clarification, model commentary, rejected proposals and superseded edits from history, results and session files. In `session` mode, explicit acceptance records the validated final RPN in history and pairs it with the full-precision value in results. Normal session persistence applies. In `preview` mode no calculation is committed or recorded. Terminal scrollback and server logs are outside OmaRPN's control.
-- Send only the question, explicit follow-ups and bundled instructions or examples. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models on first use for HTTPS and loopback. For configured network HTTP, submit questions directly and show the cleartext warning in `/llm status`. Validate HTTPS certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
+- Send only the question, explicit follow-ups, bundled instructions or examples, and the optional system locale country. `llm_share_country` defaults to `on`. Include the country name when available in decision and solver instructions only. Append the two-letter country code when available in the solver hint. Respect explicit units and flag remaining ambiguity. Omit the hint when set to `off`. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models on first use for HTTPS and loopback. For configured network HTTP, submit questions directly and show the cleartext warning in `/llm status`. Validate HTTPS certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
 - The evaluator has no file operations. The terminal still reads preferences and saves accepted results. This API boundary provides no OS sandbox for the terminal or the model server. A strict filesystem confinement requirement would need a separately sandboxed process.
 - Share an asynchronous request controller across libedit and ncurses. Keep the UI responsive, allow Ctrl+C to cancel and ignore late replies. Use a request ID and session revision. Keep Qt Network in the terminal adapter. Reject requests from startup scripts, files, pipes, one-shot arguments, JSON and keypad modes. Preserve existing machine output.
 

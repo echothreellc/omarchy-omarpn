@@ -105,7 +105,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=14 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=18 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -278,12 +278,16 @@ int main(int argc, char **argv) {
         CHECK(!hint.contains("Example:") && !hint.contains("Correct:") && !hint.contains("\"rpn\""));
         CHECK(hint.contains("Copy each symbol exactly") && hint.contains("ask for clarification"));
         const auto list = hint.section("Allowed units:\n",1).section("\n\n",0,0);
+        QStringList targets;
         for (const auto &pair : list.split('\n')) {
             CHECK(pair.count(" = ") == 1 && !pair.startsWith(' '));
             symbols << pair.section(" = ",1);
+            targets << symbols.last();
             CHECK(UnitDecision::unitName(symbols.last()) == pair.section(" = ",0,0));
         }
+        CHECK(hint.contains("target must be exactly one of: " + targets.join(", ") + '\n'));
     }
+    CHECK(!UnitDecision::hint("currency").contains("target must be"));
     auto registry = Decimal::unitSymbols();
     registry.sort();
     symbols.sort();

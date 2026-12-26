@@ -7,6 +7,7 @@
 namespace Terminal {
 const QMap<QString, Setting> &Config::registry() {
     static const QMap<QString, Setting> keys{
+        {"llm_share_country", {"on", "on|off"}},
         {"llm_execution", {"session", "session|preview"}},
         {"llm_provider", {"openai", "openai|ollama"}}, {"llm_url", {{}, "URL"}},
         {"llm_model", {{}, "MODEL"}}, {"llm_api_key_env", {{}, "ENV"}},

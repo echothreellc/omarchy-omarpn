@@ -33,6 +33,7 @@ struct Request {
     Role role = Role::Solver;
     QString instructions, input;
     QStringList batch, unitFinalists;
+    QString countryHint;
     Knowledge::Selection references;
     QJsonObject schema;
     QDeadlineTimer deadline = QDeadlineTimer::Forever;

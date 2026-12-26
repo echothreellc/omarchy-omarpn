@@ -3,6 +3,7 @@
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QLocale>
 
 namespace Terminal::Llm {
 Request storyRequest(const QString &question) {
@@ -175,10 +176,25 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
     };
     QDeadlineTimer deadline(preferences.value("llm_timeout").toInt() * 1000);
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
+    QString solverCountry, countryHint;
+    if (preferences.value("llm_share_country") == "on") {
+        const auto locale = QLocale::system();
+        if (locale.language() != QLocale::C && locale.territory() != QLocale::AnyTerritory) {
+            const auto country = QLocale::territoryToString(locale.territory());
+            const auto code = QLocale::territoryToCode(locale.territory());
+            solverCountry = country;
+            if (code.size() == 2) solverCountry += ", " + code;
+            countryHint = "Locale country: " + country +
+                ". Use regional conventions only as a hint. Explicit units take precedence. "
+                "Flag any remaining ambiguity.";
+        }
+    }
     constexpr int maxCalls = 3;
     int solverCalls = 0;
     for (int round = 1; round <= maxCalls; ++round) {
         auto request = storyRequest(question);
+        if (!solverCountry.isEmpty())
+            request.instructions += "Use local conventions (" + solverCountry + ") for regional units unless otherwise specified.\n";
         request.deadline = deadline;
         QString category;
         QStringList context;
@@ -189,10 +205,13 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             hint.input = question;
             hint.deadline = QDeadlineTimer(request.deadline.remainingTime() / 4);
             const bool systemOne = systemOneModel(preferences.value("llm_decision_model"));
-            if (systemOne) hint.operation = Operation::SystemOne;
-            else {
+            if (systemOne) {
+                hint.operation = Operation::SystemOne;
+                hint.countryHint = countryHint;
+            } else {
                 hint.instructions = R"(Classify only. Return JSON {"action":"calculate","topic":"speed"}. )"
                     "Actions: calculate, clarify, unsupported, uncertain. Optional topic: " + decisionTopics().join(", ");
+                if (!countryHint.isEmpty()) hint.instructions += '\n' + countryHint;
             }
             // Both stages share the decision deadline. Only a multi-category
             // shortlist can cause a second request, before retrieval or solving.

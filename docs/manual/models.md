@@ -63,6 +63,29 @@ Use `/config help` for supported values. Unset `llm_url` to disable requests. Un
 the solver but leaves separate embedding diagnostics available. `--fresh` still loads settings. Use `--no-config` to skip
 settings and startup scripts.
 
+## Country sharing and privacy
+
+**`llm_share_country` defaults to `on` in the CLI and TUI.** When the system
+locale supplies a country, `/ask` includes its name in the decision and solver
+instructions. The solver also receives the two-letter country code when
+available. For example, `en_AU` supplies `Australia, AU` to the solver. The provider can
+see and log this information. The locale may differ from your physical location.
+OmaRPN does no location lookup and omits the hint for the C locale.
+
+To keep the country private, run this before submitting a question.
+
+```text
+/config set llm_share_country off
+```
+
+Use `/config set llm_share_country on` to restore sharing. Check the setting
+with `/llm status`. Turning it off removes the automatic hint. Anything you
+type in the question still goes to the configured models.
+
+The solver uses the country’s conventions for regional units unless you specify otherwise.
+The setting adds no units to the calculator and sends no country hint to
+the embedding model, model discovery, or `/llm test`.
+
 ## Unit classification with System One
 
 With native Ollama, use `/config set llm_decision_model nimble:latest`.
@@ -87,7 +110,8 @@ and solving, with the original question as the input.
    plain numbers. OmaRPN does not look up exchange rates.
    For a physical category, the solver gets unit names
    paired with exact symbols for that category and common inputs. For example,
-   speed includes distance and time. The prompt directs the solver to use the
+   speed includes distance and time. A separate list of target symbols
+   contains only units from the result category. The prompt directs the solver to use the
    exact symbols in that list for measurements and targets, preserving case
    and punctuation. For example, a question using `km/h` should produce
    `km/hr` in RPN. Each measurement is one token, such as `50_km/hr`.
