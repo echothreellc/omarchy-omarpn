@@ -332,10 +332,13 @@ int main(int argc, char **argv) {
             solver.llm.configure(config);
             const auto noIndex = requests;
             if (vectors) {
-                solver.confirmModel = [](const QString &prompt) { return !prompt.startsWith("Index "); };
-                CHECK(solver.solveStory("test").error == Error::Consent && requests == noIndex);
-                solver.confirmModel = yes;
+                QStringList progress;
+                solver.llm.progress = [&](const QString &message) { progress << message; };
+                solver.confirmModel = [](const QString &prompt) { return prompt.contains("your questions"); };
                 CHECK(solve({"cancel"}).error == Error::Cancelled && requests == noIndex);
+                CHECK(progress.size() == 1 && progress.first().startsWith("Indexing batch 1 of "));
+                solver.llm.progress = {};
+                solver.confirmModel = yes;
             } else {
                 CHECK(solver.solveStory("test").error == Error::BackendUnavailable && requests == noIndex);
             }

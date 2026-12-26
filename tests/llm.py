@@ -809,9 +809,9 @@ highlight = {highlight}
                 assert not server.calls
             else:
                 term.expect("[y/N]")
+                assert not server.calls
                 term.send("y\r")
-                term.expect("[y/N]")
-                term.send("y\r")
+                term.expect("Indexing batch 1 of ")
                 term.expect("selected =")
                 assert server.calls[-1][3]["input"] == ["private discount !!"]
                 assert all(call[1].endswith(("embed", "embeddings")) for call in server.calls)
@@ -834,9 +834,7 @@ highlight = {highlight}
             cache.write_bytes(b"broken database")
             with terminal(private_env) as term:
                 term.send("/llm retrieval build\r")
-                term.expect("[y/N]")
-                assert len(server.calls) == count
-                term.send("y\r")
+                term.expect("Indexing batch 1 of ")
                 term.expect("ready")
                 assert len(server.calls) > count and cache.read_bytes().startswith(b"SQLite format 3")
                 if tui:

@@ -152,13 +152,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     if (mode == "semantic" || mode == "hybrid") {
         references.mode = mode;
         const auto timeout = request.deadline.remainingTime();
-        const auto approveBatch = [&](const QString &message) {
-            const auto remaining = request.deadline.remainingTime();
-            const bool consent = confirmModel && confirmModel(message);
-            request.deadline.setRemainingTime(remaining);
-            return consent;
-        };
-        const auto error = llm.search(question, false, approveBatch, waitForModel, references,
+        const auto error = llm.search(question, false, confirmModel, waitForModel, references,
                                       QDeadlineTimer(timeout / 2));
         if (!current()) return fail(Error::Cancelled);
         if (error != Error::None) {

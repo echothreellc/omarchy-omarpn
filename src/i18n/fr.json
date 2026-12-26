@@ -1,6 +1,6 @@
 {
   "Clear all cached catalog vectors? [y/N]": "Effacer tous les vecteurs du catalogue en cache ? [y/N]",
-  "Index %1 references at %2?": "Indexer %1 références sur %2 ?",
+  "Indexing batch %1 of %2. Ctrl+C or Esc cancels.": "Indexation du lot %1 sur %2. Ctrl+C ou Échap pour annuler.",
   "Accept": "Accepter",
   "Edit RPN": "Modifier RPN",
   "Discard": "Abandonner",

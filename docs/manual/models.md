@@ -57,7 +57,12 @@ If unavailable, vector requests stop locally. Choose
 The retired `llm_retrieval_backend` setting is ignored. Existing caches still work.
 
 Set `llm_url`, `llm_provider` and `llm_embedding_model` in either terminal.
-No solver model is required. For example, with native Ollama and an installed
+Setting the model makes no requests. When you use vector retrieval, your
+provider may charge for indexing bundled references and embedding queries.
+Builds and repairs run automatically with batch progress. Press Ctrl+C or Esc
+to cancel. Requests already sent may still incur charges.
+
+No solver model is required for diagnostics. With native Ollama and an installed
 Nomic model, try these commands.
 
 ```text
@@ -69,7 +74,7 @@ Nomic model, try these commands.
 /llm retrieval clear
 ```
 
-Status is local. Build asks before sending missing bundled documents in batches
+Status is local. Build sends missing bundled documents in batches
 of up to eight. Rebuild replaces the entire index after validation. Test builds
 on demand and sends the inline query to the embedding provider. The query
 stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores
@@ -78,7 +83,7 @@ and example before trying the solver separately. No diagnostic invokes the solve
 ### Shared index cache
 
 The CLI and TUI automatically share a disk cache. The first semantic or
-hybrid request asks before embedding missing catalog entries.
+hybrid request embeds any missing catalog entries without a separate prompt.
 The disk cache lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.
 Queries, matches, credentials and calculator state stay out of this file.
@@ -86,13 +91,12 @@ Changed documents are embedded again. Use `/llm retrieval rebuild` when a
 server changes a model behind the same tag without reporting a revision.
 
 OmaRPN replaces invalid vectors and resets a corrupt database on the next
-use. Rebuilding still asks before making embedding requests. SQLite waits
+use. SQLite waits
 briefly for locks. If the file remains busy or inaccessible, check permissions
 and free space, then retry. Diagnostics report the error and `/ask` follows
 `llm_retrieval_fallback`.
 
-Use
-`/llm retrieval clear` for the configured namespace. With the embedding
+Use `/llm retrieval clear` for the configured namespace. With the embedding
 model unset, confirm to clear all catalog vectors. Status reports the last
 active snapshot without opening the database.
 

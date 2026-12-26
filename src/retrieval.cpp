@@ -41,7 +41,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         request.operation = Operation::Embed;
         request.batch = inputs;
         request.deadline = deadline;
-        // The batch or private query was approved before entering this loop.
+        // Only bundled references bypass the private question prompt.
         QElapsedTimer timer;
         timer.start();
         auto error = send(request, {}, [&](Response r) { response = std::move(r); }, true);
@@ -81,16 +81,10 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         }
         constexpr int batch = 8;
         const int calls = (missing.size() + batch - 1) / batch;
-        if (calls) {
-            const auto prompt = QObject::tr("Index %1 references at %2?").arg(missing.size()).arg(binding()) + " " +
-                QObject::tr("Up to %1 requests. Charges may apply.").arg(calls) + " [y/N]";
-            const auto remaining = deadline.remainingTime();
-            if (!confirm || !confirm(prompt) || requested != generation) return Error::Consent;
-            deadline.setRemainingTime(remaining);
-        }
         next.dimension = snapshot.rows.isEmpty() ? 0 : snapshot.rows.first().size();
         for (int i = 0; i < missing.size(); i += batch) {
-            if (progress) progress(QString("Index %1/%2").arg(i / batch + 1).arg(calls));
+            if (progress)
+                progress(QObject::tr("Indexing batch %1 of %2. Ctrl+C or Esc cancels.").arg(i / batch + 1).arg(calls));
             Response response;
             const auto inputs = missing.mid(i, batch);
             auto error = embed(inputs, response, true);
