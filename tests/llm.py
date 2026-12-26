@@ -419,7 +419,8 @@ def check_tui_recovery(env, server, config):
         resize(40, 10)
         term.expect("Question: private clarification")
         term.send("\x1b[6~" * 3)
-        term.expect("Edit your question to clarify it.")
+        term.expect("Round 1 of 4, edit")
+        term.expect("clarify it.")
         term.send("\x1b[5~" * 3)
         term.expect("Question: private clarification")
         resize(80, 24)
@@ -494,7 +495,7 @@ def check_unit_decision(env, server, share=False, currency=False):
         time.sleep(.12)
         term.send("/ask Which gallon?\r")
         term.expect("Unit classification is unclear")
-        term.expect("Edit your question to clarify it.")
+        term.expect("Round 1 of 4, edit your question to clarify it.")
         term.send("\x1b")
         term.expect("Cancelled")
     assert any(call[1] == "/api/embed" for call in server.calls)
@@ -573,7 +574,7 @@ def check_tui_ask(env, server):
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("How many hours?")
-        term.expect("Edit your question to clarify it.")
+        term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("Scroll")
         term.send(" !! /quit\r")
         term.expect("fixture unsupported")
@@ -618,24 +619,25 @@ def check_ask(env, server, config):
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("fixture unsupported")
-        term.expect("Edit your question to clarify it.")
+        term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("? ")
         term.send("\x1b")
         term.expect("Cancelled")
         clarify = {"status": "clarification", "question": "How many hours?"}
         stop = {"status": "unsupported", "reason": "end of exchange"}
-        server.answers = [clarify, clarify, stop]
+        server.answers = [clarify] * 4 + [stop]
         term.send("/ask private trip\r")
         term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
         draft = "private trip"
-        for answer in [" !! /quit", " 2.5 hours"]:
+        for number, answer in enumerate([" !! /quit", " 2.5 hours", " by car", " in miles"], 1):
             term.expect("How many hours?")
+            term.expect(f"Round {number} of 4, edit your question to clarify it.")
             term.expect("\n? ")
             term.expect(draft)
             term.send(answer + "\r")
             draft += answer
         term.expect("end of exchange")
-        assert len(solver_calls(server)) == 4
+        assert len(solver_calls(server)) == 6
         assert server.calls[-1][3]["messages"][1]["content"] == draft
         for key in ("\x1b", "\x04", "\x03"):
             server.answers = [clarify]
@@ -662,7 +664,7 @@ def check_ask(env, server, config):
         term.expect("27")
         term.send("\x1b[A\r")
         assert b"private-denied" not in term.expect("27")
-    assert len(solver_calls(server)) == 10
+    assert len(solver_calls(server)) == 12
     assert solver_calls(server)[0][3]["messages"][1] == {"role": "user", "content": question}
     assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
     assert b"private-denied" not in (config.parent / "session").read_bytes()

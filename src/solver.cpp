@@ -189,9 +189,9 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
                 "Flag any remaining ambiguity.";
         }
     }
-    constexpr int maxCalls = 3;
+    const int maxRounds = interactive ? maxInteractiveRounds : 3;
     int solverCalls = 0;
-    for (int round = 1; round <= maxCalls; ++round) {
+    for (int round = 1; round <= maxRounds; ++round) {
         auto request = storyRequest(question);
         if (!solverCountry.isEmpty())
             request.instructions += "Use local conventions (" + solverCountry + ") for regional units unless otherwise specified.\n";
@@ -286,10 +286,12 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             return parts.join("\n\n");
         };
         auto refine = [&](const QString &response) {
-            if (round == maxCalls) return Error::ClarificationLimit;
+            if (round == maxRounds) return Error::ClarificationLimit;
             const auto remaining = deadline.remainingTimeNSecs();
             if (remaining <= 0) return Error::Timeout;
-            const auto answer = clarifyStory(recap(response, QObject::tr("Edit your question to clarify it.")), question);
+            const auto instruction = QObject::tr("Round %1 of %2, edit your question to clarify it.")
+                .arg(round).arg(maxRounds - 1);
+            const auto answer = clarifyStory(recap(response, instruction), question);
             deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
             if (!current() || !answer || answer->trimmed().isEmpty()) return Error::Cancelled;
             question = answer->trimmed();
@@ -367,7 +369,7 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
         QElapsedTimer timer;
         timer.start();
         ++solverCalls;
-        if (storyProgress) storyProgress(solverCalls, maxCalls);
+        if (storyProgress) storyProgress(solverCalls, maxRounds);
         waitForModel(llm);
         if (llm.busy()) llm.cancel();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
@@ -396,7 +398,7 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             record(proposal.error != Error::None ? "invalid JSON contract" :
                    proposal.outcome == Outcome::Clarification ? "clarification" : "unsupported");
             if (clarifyStory && (proposal.outcome == Outcome::Clarification ||
-                (interactive && round < maxCalls))) {
+                (interactive && round < maxRounds))) {
                 const auto responseText = proposal.error == Error::None
                     ? (proposal.outcome == Outcome::Unsupported ? QObject::tr("Unsupported") + ": " : "LLM: ") + proposal.text
                     : failure(proposal.error);

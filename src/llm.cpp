@@ -133,7 +133,7 @@ QString failure(Error error) {
     case Error::Cancelled: case Error::Consent: return QObject::tr("Cancelled");
     case Error::Timeout: return "llm_timeout";
     case Error::AmbiguousUnits: return QObject::tr("Unit classification is unclear. Please specify the units and try again.");
-    case Error::ClarificationLimit: return QObject::tr("Two clarifications used. Please restate the problem.");
+    case Error::ClarificationLimit: return QObject::tr("Revision limit reached. Please restate the problem.");
     case Error::CacheUnavailable: return "Catalog cache unavailable. Check disk space and permissions or retry when unlocked.";
     case Error::BackendUnavailable: return "sqlite-vec unavailable: install sqlite-vec";
     case Error::Unsupported: return QObject::tr("Unsupported reasoning mode. Try auto.");
@@ -162,7 +162,8 @@ static QString countText(qint64 n) {
 void Client::record(const Request &request, const Response &response, const QString &validation,
                     qint64 elapsed, const QStringList &tokens) {
     if (response.error == Error::Cancelled) clearInspection();
-    if (!inspection.enabled || inspection.attempts.size() >= 9) return;
+    // Each round can record two classification calls and one solver call.
+    if (!inspection.enabled || inspection.attempts.size() >= 3 * maxInteractiveRounds) return;
     const auto role = prefix(request.role);
     QStringList lines{"request " +
         QString::number(inspection.attempts.size() + 1) + "  " + settings.value("llm_provider") +

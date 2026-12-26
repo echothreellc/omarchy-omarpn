@@ -773,6 +773,11 @@ int main(int argc, char **argv) {
             CHECK(!wire.contains("!! /quit answer 1") && wire.contains("!! /quit answer 2"));
             CHECK(solve({clarify, clarify, clarify}).error == Error::ClarificationLimit);
             CHECK(followups == 4);
+            followups = 0;
+            replies = {clarify, clarify, clarify, clarify, clarify};
+            CHECK(solver.solveStory("Which price?", true).error == Error::ClarificationLimit);
+            CHECK(replies.isEmpty() && followups == 4);
+            CHECK(failure(Error::ClarificationLimit) == "Revision limit reached. Please restate the problem.");
             CHECK(solve({arithmetic}).error == Error::Invalid);
             CHECK(!wire.contains("division by zero"));
             if (mode == "session") {

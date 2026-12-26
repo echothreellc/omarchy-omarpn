@@ -181,7 +181,8 @@ provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Netwo
 HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
 request number and elapsed time.
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
-the prefilled question and press Enter to submit it. You can revise it twice.
+the prefilled question and press Enter to submit it. The panel counts only
+revisions, starting at `Round 1 of 4`.
 PgUp and PgDn scroll the explanation. Invalid RPN opens a separate editor.
 Use ↑ and ↓ to scroll the explanation and Enter to review your local correction.
 Esc or Ctrl+C cancels and returns to the calculator. Questions and answers

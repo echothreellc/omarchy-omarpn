@@ -115,7 +115,7 @@ Local edits never go to a model.
 ### Requests per question
 
 These counts assume all three models above, a ready index and successful calls.
-The user can submit up to two revisions.
+The initial question and up to four revisions count as five interactive rounds.
 
 | Path | Decision | Embedding | Solver | Total |
 | --- | ---: | ---: | ---: | ---: |
@@ -124,6 +124,7 @@ The user can submit up to two revisions.
 | One proposal | 1–2 | 1 | 1 | 3–4 |
 | One answered solver clarification | 2–4 | 2 | 2 | 6–8 |
 | Two answered solver clarifications | 3–6 | 3 | 3 | 9–12 |
+| Four answered solver clarifications | 5–10 | 5 | 5 | 15–20 |
 | Edit, accept or discard an existing review | 0 | 0 | 0 | 0 |
 
 For example, “I drove 180 miles. How fast was I going?” needs elapsed time.
@@ -496,7 +497,7 @@ For example, someone asks “A car travels 180 miles in 2 hours and 30 minutes. 
 1. Recognize quantities locally first. Build a shared dictionary of names, plurals, abbreviations and compound phrases from the [engine unit registry](../manual/numbers.md#units) and reviewed aliases. Preserve symbol case. Record each matched source span, exact number, canonical unit and measurement group.
 2. Bind each proposed measurement to text in the question or a user clarification. Check its value and unit independently against the source, including repeated numbers and mixed measurements. Reject changed values, invented measurements, unsupported units and substitutions such as kilometers for miles. Keep formula constants and engine-generated conversion targets distinct from source measurements.
 3. Use an optional decision hint only where context helps. Keep classification separate from quantity extraction. If a model supports structured extraction, test a separate bounded reply of at most 512 tokens and 16 quantities before enabling it. Verify all fields locally. Label-only models need no extraction call.
-4. Clarify only unresolved choices that materially change the answer. Examples include US versus Imperial gallons, degrees as angle or temperature, pounds as mass or currency, short versus long or metric tons, weight versus fluid ounces and meters versus minutes. Respect explicit OmaRPN literals. Recheck the interpretation after each answer within the existing two-round limit.
+4. Clarify only unresolved choices that materially change the answer. Examples include US versus Imperial gallons, degrees as angle or temperature, pounds as mass or currency, short versus long or metric tons, weight versus fluid ounces and meters versus minutes. Respect explicit OmaRPN literals. Recheck the interpretation after each answer within the five-round interactive limit.
 5. Send the original wording and compact, verified hints to the solver. Include a target only when explicit or confirmed. Show inferred dimensions as assumptions. Keep example retrieval optional.
 
 | Source | Interpretation |
@@ -690,7 +691,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 Phase 5 puts consent, clarification limits, timing, cancellation, review and acceptance in the shared terminal library. The CLI handles libedit input and presentation. Phase 7 connects the TUI to the same controller.
 
 1. **Collect private input.** Keep the question inline after `/ask ` in the normal CLI and TUI input area. Enter submits and Esc cancels. Use `?` for clarification and RPN editing. Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
-2. **Track one conversation.** Allow the initial question and two user-submitted revisions. Pause the shared timeout for editing. Keep [inspection](#request-inspection) active across all attempts. See [requests per question](#requests-per-question).
+2. **Track one conversation.** Allow the initial question and four user-submitted revisions. Count only revisions in the editor, starting at `Round 1 of 4`. Pause the shared timeout for editing. Keep [inspection](#request-inspection) active across all attempts. See [requests per question](#requests-per-question).
 3. **Review the calculation.** Show the latest question, RPN, [unit status](#unit-aware-review-and-acceptance), answer and check message in that order. Separate sections with one blank line. Bold only the `Answer:` label in the review body.
 4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
 5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Use Enter in both clients. Review must never trigger idle stack shortcuts. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
@@ -784,7 +785,7 @@ Exercise the real CLI in a pseudo-terminal in both execution modes, with highlig
 
 - Try Ctrl+R, arrow-key recall, history expansion and session restore after cancellation, rejection, editing and acceptance. Inspect raw history and saved sessions for private text and superseded edits.
 - Queue and paste confirmation keys before and during review. Verify that only fresh input can accept. Test Enter in both execution modes and Backspace with a populated stack.
-- Combine two revisions with local RPN correction. Check exact call counts, a single inspection report, and the remaining timeout after each call. Simulate a long pause for user input and verify that slow provider calls still exhaust the shared budget.
+- Combine four revisions with local RPN correction. Check exact call counts, a single inspection report, and the remaining timeout after each call. Simulate a long pause for user input and verify that slow provider calls still exhaust the shared budget.
 - Exercise Ctrl+C, Escape and EOF at consent, during inference, at clarification, in the editor and at review. Simulate disconnects, timeouts and late replies. Check terminal restoration and run a calculation and a new request after recovery.
 - Verify the discount example, repeated edits, removal of stale commentary and units, and zero network calls during editing. Force a save failure after acceptance and check the warning, one push, one undo step and rejection of a second acceptance.
 
@@ -1018,7 +1019,7 @@ Each phase groups related milestones in development order. Add regression tests,
 ### LLM-5 — Interactive CLI
 
 - [x] **5A** Route `/ask` before history expansion and program collection. Isolate private input and handle consent.
-- [x] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, two clarification rounds and shared timeout and inspection limits.
+- [x] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, up to five rounds including the initial question and shared timeout and inspection limits.
 - [x] **5C** Review interpretation and arithmetic, edit locally, then accept once or discard. Report save failures and run the [CLI regression tests](#phase-5-cli-regression-tests).
 
 ### LLM-6 — Live evaluation

@@ -14,6 +14,7 @@ namespace Terminal {
 struct Config;
 class Workspace;
 namespace Llm {
+inline constexpr int maxInteractiveRounds = 5;
 bool networkHttp(const QUrl &url);
 QUrl endpoint(const QString &text);
 bool validSetting(const QString &key, const QString &text);

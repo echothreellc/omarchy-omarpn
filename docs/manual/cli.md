@@ -402,7 +402,8 @@ Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question at the `?` prompt. Enter submits the whole revision.
-Each of up to two revisions restarts classification, retrieval and solving.
+The first edit shows `Round 1 of 4`. Each of up to four revisions restarts
+classification, retrieval and solving.
 The timeout pauses while you edit. If the RPN fails validation, the `?`
 prompt lets you correct it locally and press Enter to review it.
 Indexing can add more calls. Each call may incur a

@@ -465,7 +465,7 @@ LLM: How long did the trip take?
 
 Unit classification: speed
 
-Edit your question to clarify it.
+Round 1 of 4, edit your question to clarify it.
 
 ? I drove 180 miles. How fast was I going?
 ```
@@ -475,8 +475,11 @@ whole revised question. Esc cancels. The editor shows only the information
 available, including related example titles when present. An unclear unit
 classification can stop the attempt before the solver receives anything.
 
-You can submit two revisions. Each replaces the previous question and
-restarts classification, retrieval and solving. The shared timeout pauses
+The editor counts only revisions, from `Round 1 of 4` through `Round 4 of 4`.
+If the last revision still needs clarification, the calculator displays
+“Revision limit reached. Please restate the problem.”
+Each revision replaces the previous question and restarts classification,
+retrieval and solving. The shared timeout pauses
 while you edit. Each provider request may incur charges.
 
 If the solver supplies an invalid expression, a separate editor shows the
