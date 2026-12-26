@@ -67,6 +67,18 @@ int main(int argc, char **argv) {
     execute("ROLLBACK");
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.size() == 1);
     CHECK(Cache::save(key, hashes, index));
+    const auto other = Cache::digest("inactive");
+    CHECK(Cache::save(other, hashes, index));
+    const auto built = number("SELECT max(built) FROM vectors_v1");
+    CHECK(Cache::maintain({key,other}, 1, built + 100));
+    CHECK(Cache::maintain({key}, 1, built + 86450));
+    CHECK(number("SELECT count(*) FROM cache_usage") == 2);
+    CHECK(Cache::maintain({key}, 0, built + 90000));
+    CHECK(number("SELECT count(*) FROM cache_usage") == 2);
+    CHECK(Cache::maintain({key}, 1, built + 90001));
+    CHECK(number("SELECT count(*) FROM cache_usage") == 1);
+    CHECK(number("SELECT max(built) FROM vectors_v1") == built);
+    CHECK(Cache::read(other, hashes, snapshot) && snapshot.rows.isEmpty());
     execute("UPDATE vectors_v1 SET data=zeroblob(8) WHERE id='example.one'");
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.dirty && snapshot.rows.size() == 1);
     CHECK(snapshot.rows.contains("example.two"));

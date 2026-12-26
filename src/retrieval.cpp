@@ -115,6 +115,9 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         }
         active = std::move(next);
     }
+    // Maintenance is best effort. A busy writer must not invalidate a usable index.
+    Cache::maintain({cacheKey(), cacheKey(true)}, settings.value("llm_cache_days").toInt(),
+                    QDateTime::currentSecsSinceEpoch());
     if (question.isEmpty()) return Error::None;
     QElapsedTimer timer;
     timer.start();
@@ -188,6 +191,8 @@ QString Client::retrieval(const QString &action, const QString &question, const 
             sample.dimension = reply.dimension;
             return Cache::save(probeKey, hashes, sample) ? "probe = recorded" : failure(Error::CacheUnavailable);
         }
+        Cache::maintain({probeKey, cacheKey(), cacheKey(true)}, settings.value("llm_cache_days").toInt(),
+                        QDateTime::currentSecsSinceEpoch());
         const auto &saved = previous.rows.first();
         double squared = 0;
         if (saved.size() == reply.vectors.size()) {

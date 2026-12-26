@@ -71,17 +71,20 @@ struct Database {
         if (!exec("PRAGMA max_page_count=16384; PRAGMA temp_store=MEMORY")) return false;
         const auto version = scalar("PRAGMA user_version");
         if (version == schemaVersion) return compatible();
-        if (version != 0 || !exec("BEGIN IMMEDIATE")) return false;
+        if (version < 0 || version > schemaVersion || !exec("BEGIN IMMEDIATE")) return false;
         // Recheck after taking the writer lock. Closing rolls back any failed migration.
         const auto locked = scalar("PRAGMA user_version");
         if (locked == schemaVersion) return compatible() && exec("COMMIT");
-        if (locked != 0) return false;
+        if (locked < 0 || locked > schemaVersion) return false;
         if (!compatible() && !exec("DROP TABLE IF EXISTS vectors_v1;"
                     "CREATE TABLE vectors_v1("
                     "ns BLOB, id TEXT, hash BLOB, dim INTEGER CHECK(dim BETWEEN 1 AND 8192), "
                     "data BLOB CHECK(length(data)=4*dim), built INTEGER, PRIMARY KEY(ns,id)) WITHOUT ROWID;"))
             return false;
-        return exec("PRAGMA user_version=1; COMMIT");
+        return exec("CREATE TABLE IF NOT EXISTS cache_usage(ns BLOB PRIMARY KEY, used INTEGER NOT NULL) WITHOUT ROWID;"
+                    "INSERT OR IGNORE INTO cache_usage SELECT ns,max(built) FROM vectors_v1 GROUP BY ns;"
+                    "PRAGMA user_version=2; COMMIT");
+
     }
 };
 struct Statement {
@@ -123,7 +126,10 @@ Database &vectorDatabase() {
 }
 
 bool erase(Database &db, const QByteArray &key) {
-    if (key.isEmpty()) return db.exec("DELETE FROM vectors_v1");
+    if (key.isEmpty()) return db.exec("DELETE FROM vectors_v1; DELETE FROM cache_usage");
+    Statement usage;
+    if (!usage.prepare(db, "DELETE FROM cache_usage WHERE ns=?") || !usage.blob(1,key) ||
+        sqlite3_step(usage.s) != SQLITE_DONE) return false;
     Statement q;
     return q.prepare(db, "DELETE FROM vectors_v1 WHERE ns=?") && q.blob(1, key) &&
            sqlite3_step(q.s) == SQLITE_DONE;
@@ -237,18 +243,45 @@ bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const 
             !insert.blob(5, bytes) || sqlite3_bind_int64(insert.s, 6, now) != SQLITE_OK ||
             sqlite3_step(insert.s) != SQLITE_DONE) return false;
     }
+    Statement usage;
+    return usage.prepare(db, "INSERT INTO cache_usage(ns,used) VALUES(?,?)") && usage.blob(1,key) &&
+        sqlite3_bind_int64(usage.s,2,now) == SQLITE_OK && sqlite3_step(usage.s) == SQLITE_DONE && db.exec("COMMIT");
+}
+
+bool maintain(const QList<QByteArray> &active, int days, qint64 now) {
+    Database db;
+    if (!db.open() || !db.exec("BEGIN IMMEDIATE")) return false;
+    Statement touch;
+    if (!touch.prepare(db, "UPDATE cache_usage SET used=? WHERE ns=?")) return false;
+    for (const auto &key : active) {
+        sqlite3_reset(touch.s);
+        if (sqlite3_bind_int64(touch.s,1,now) != SQLITE_OK || !touch.blob(2,key) ||
+            sqlite3_step(touch.s) != SQLITE_DONE) return false;
+    }
+    if (days > 0) {
+        Statement old;
+        if (!old.prepare(db, "SELECT ns FROM cache_usage WHERE used<? ORDER BY used LIMIT 64") ||
+            sqlite3_bind_int64(old.s,1,now - days * 86400LL) != SQLITE_OK) return false;
+        QList<QByteArray> expired;
+        int rc;
+        while ((rc = sqlite3_step(old.s)) == SQLITE_ROW) expired << old.bytes(0);
+        if (rc != SQLITE_DONE) return false;
+        for (const auto &key : std::as_const(expired))
+            if (key.isEmpty() || !erase(db,key)) return false;
+    }
     return db.exec("COMMIT");
 }
 
 bool clear(const QByteArray &key) {
     Database db;
-    return db.open() && erase(db, key);
+    return db.open() && db.exec("BEGIN IMMEDIATE") && erase(db, key) && db.exec("COMMIT");
 }
 #else
 bool vectorAvailable() { return false; }
 QList<Candidate> rank(const Index &, const QList<float> &) { return {}; }
 bool read(const QByteArray &, const QMap<QString, QByteArray> &, Snapshot &) { return false; }
 bool save(const QByteArray &, const QMap<QString, QByteArray> &, const Index &) { return false; }
+bool maintain(const QList<QByteArray> &, int, qint64) { return false; }
 bool clear(const QByteArray &) { return false; }
 #endif
 }

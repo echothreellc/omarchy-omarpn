@@ -2,7 +2,7 @@
 #include "llm.h"
 
 namespace Terminal::Llm::Cache {
-inline constexpr int schemaVersion = 1;
+inline constexpr int schemaVersion = 2;
 // Preserve the original namespace spellings for version 1.
 struct Formats {
     int examples = 1, functions = 1;
@@ -20,5 +20,6 @@ struct Snapshot {
 QByteArray digest(const QString &text);
 bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out);
 bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index);
+bool maintain(const QList<QByteArray> &active, int days, qint64 now);
 bool clear(const QByteArray &key);
 }
