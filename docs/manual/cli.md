@@ -402,16 +402,18 @@ charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
 
 ### Review and edit
 
-For example, ask `/ask I drove 180 miles. What was my average speed?`
+For example, ask `/ask I drove 180 miles. What was my average speed in miles per hour?`
 If prompted for elapsed time, enter `2 hours 30 minutes`. A possible review
 looks like this.
 
 ```text
 Interpretation: Divide distance by elapsed hours.
 Assumption: All 30 minutes count toward the journey.
-RPN: 180 2 30 60 / + /
-OmaRPN: 72
-Suggested unit (unverified): miles per hour
+Quantities: 180_mi; 2_hr 30_min +
+Target: mi/hr
+RPN: 180_mi 2_hr 30_min + / 1_mi/hr convert
+OmaRPN: 72_mi/hr
+Units verified: mi/hr
 Check whether the calculation answers your question.
 Enter Accept • E Edit RPN • Esc Discard
 ```

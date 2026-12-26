@@ -177,7 +177,7 @@ Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
 stay out of history, completion and saved drafts.
 
 You can also choose `/ask` in **Ctrl+O** while keeping an ordinary draft.
-Review the interpretation, assumptions, suggested unit, RPN and result.
+Review the interpretation, assumptions, quantities, target, RPN and result. Descriptive labels are unverified.
 Check the math against the question. A valid expression can still be wrong.
 
 - **E** or **e** opens the RPN editor. Changes recalculate locally and clear

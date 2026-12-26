@@ -94,9 +94,13 @@ QString Solution::review(const QString &question) const {
     }
     if (!explanation.isEmpty()) sections << explanation.join('\n');
     if (solved) {
+        if (!groups.isEmpty()) sections << QObject::tr("Quantities") + ": " + groups.join("; ");
+        if (!targetUnit.isEmpty()) sections << QObject::tr("Target") + ": " + targetUnit;
         sections << "RPN: " + tokens.join(' ') + "\nOmaRPN: " + result;
         if (!angle.isEmpty()) sections.last() += " (" + angle + ")";
-        if (!unit.isEmpty()) sections << QObject::tr("Suggested unit (unverified)") + ": " + unit;
+        if (!verifiedUnit.isEmpty()) sections << QObject::tr("Units verified") + ": " + verifiedUnit;
+        else if (!unit.isEmpty()) sections << QObject::tr("Suggested unit (unverified)") + ": " + unit;
+        else sections << QObject::tr("Dimensionless");
         sections << QObject::tr("Check whether the calculation answers your question.");
     }
     return sections.join(question.isEmpty() ? "\n" : "\n\n");
@@ -131,7 +135,8 @@ Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QStri
         proposal.unit.clear();
         proposal.repaired = false;
     }
-    proposal.tokens = tokens;
+    proposal.tokens = story->expression.isEmpty() ? tokens : story->expression.split(' ');
+    proposal.verifiedUnit = calculation->unit();
     proposal.angle = angleLabel(tokens, engine.angleUnit());
     proposal.result = calculation->display();
     return calculation->error() == Restricted::Error::None ? StoryStatus::Reviewed : StoryStatus::Invalid;
@@ -367,6 +372,10 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         }
         if (calculation.error() == Restricted::Error::None) {
             record("OK", proposal.tokens);
+            proposal.groups = quantities.groups();
+            proposal.targetUnit = story->targetUnit = quantities.target;
+            proposal.verifiedUnit = calculation.unit();
+            if (!proposal.groups.isEmpty()) proposal.unit.clear();
             proposal.result = calculation.display();
             proposal.angle = angleLabel(proposal.tokens, angle);
             proposal.id = id;

@@ -125,7 +125,7 @@ private:
         Restricted::Target target;
         QString session;
         std::optional<Restricted::Calculation> calculation;
-        QString expression;
+        QString expression, targetUnit;
     };
     quint64 storyId = 0;
     std::optional<Story> story;

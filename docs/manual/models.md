@@ -96,8 +96,15 @@ The five basic operations are `+`, `-`, `*`, `/` and `sqrt`. The other 21 are `^
 `200 15 % -` returns 170. The final stack must contain one real value.
 
 Trigonometry uses the active DEG, RAD or GRAD mode shown during review.
-Set it before asking. A conflicting explicit angle unit excludes trig functions
-from the prompt. Factorial accepts integers from 0 through 150. Power and
+An explicit angle such as `30_deg` overrides that mode for the operation.
+OmaRPN recognizes common English names and engine symbols. Use explicit
+literals to resolve ambiguity, for example `1_galUK`. Mixed quantities appear
+together in review. An explicit target adds a final conversion that is checked
+again after edits. Verified units persist with accepted values. Suggested labels
+such as apples do not. Absolute temperatures can be converted. Temperature
+intervals are unsupported.
+
+Factorial accepts integers from 0 through 150. Power and
 exponential arguments and root degrees have an absolute limit of 4096.
 Root degrees must have magnitude at least 0.0001. Intermediate magnitudes
 are also bounded.
@@ -287,7 +294,7 @@ assumptions and proposed unit yourself. A valid calculation can still answer
 the wrong question.
 
 The default `llm_retries = 0` stops on errors. Setting it to `1` allows
-one extra, potentially billable call per conversation for division by zero or a negative
+one extra, potentially billable call per conversation for division by zero, incompatible units or a negative
 square root. The solver receives the task, any clarification exchanges,
 rejected tokens and a short arithmetic error within the original timeout. Local edits stay local.
 Inspection shows the original and repair separately, followed by combined

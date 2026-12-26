@@ -466,6 +466,12 @@ int main(int argc, char **argv) {
             auto tripResult = solver.solveStory(tripQuestion);
             CHECK(tripResult.id && tripResult.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_km/hr convert");
             CHECK(wire.contains("Final target: km/hr"));
+            CHECK(tripResult.review().contains("Units verified: km/hr"));
+            CHECK(tripResult.review().contains("Quantities: 180_mi; 2_hr 30_min +"));
+            CHECK(solver.editStory(tripResult,"1_m") == Status::Invalid);
+            CHECK(solver.editStory(tripResult,"1_km 2_hr /") == Status::Reviewed);
+            CHECK(tripResult.tokens.join(" ") == "1_km 2_hr / 1_km/hr convert");
+            CHECK(tripResult.text.isEmpty() && tripResult.result == "0.5_km/hr");
             replies = {QString(speed).replace("180_mi","180_km")};
             CHECK(!solver.solveStory(tripQuestion).id);
             replies = {QString(speed).replace("\"/\"","\"*\"")};
@@ -577,13 +583,24 @@ int main(int argc, char **argv) {
             CHECK(solver.acceptStory(fixed.id) == (mode == "session" ? Status::Accepted : Status::PreviewOnly));
             CHECK(solver.acceptStory(fixed.id) == Status::Stale);
             CHECK(calc.undoDepth() == (mode == "session" ? 1 : 0));
+            replies = {speed};
+            const auto typed = solver.solveStory(tripQuestion);
+            CHECK(solver.acceptStory(typed.id) == (mode == "session" ? Status::Accepted : Status::PreviewOnly));
+            if (mode == "session") {
+                CHECK(calc.rows().last() == "115.872768_km/hr");
+                calc.press("undo");
+                CHECK(!calc.rows().last().contains("km/hr"));
+                calc.press("redo");
+                CHECK(calc.rows().last() == "115.872768_km/hr");
+            } else CHECK(!calc.hasX());
         }
         Backend restored;
         Workspace reader(restored, config, output, output, false);
         CHECK(reader.sessions.open(mode));
         if (mode == "session") {
-            CHECK(reader.sessions.history().lines == QList<QByteArray>{"1 3 /"});
-            CHECK(restored.results(true).size() == 1 && restored.results(true).first().value == "0." + QString(64, '3'));
+            CHECK((reader.sessions.history().lines == QList<QByteArray>{"1 3 /","180_mi 2_hr 30_min + / 1_km/hr convert"}));
+            CHECK(restored.rows().last() == "115.872768_km/hr");
+            CHECK(restored.results(true).size() == 2 && restored.results(true).first().value == "0." + QString(64, '3'));
         } else CHECK(restored.results(true).isEmpty() && !restored.hasX() && reader.sessions.history().lines.isEmpty());
     }
     auto slow = chat;

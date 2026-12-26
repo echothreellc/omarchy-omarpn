@@ -189,7 +189,7 @@ Workspace::EditResult Workspace::editDefinition(const QString &session, const Ba
 quint64 Workspace::beginStory() {
     discardStory();
     if (engine.editing()) return 0;
-    story.emplace(Story{Restricted::Target(engine), sessions.name(), {}, {}});
+    story.emplace(Story{Restricted::Target(engine), sessions.name(), {}, {}, {}});
     return ++storyId;
 }
 
@@ -205,9 +205,13 @@ std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const 
     QStringList permitted;
     if (source == StorySource::Edit)
         for (const auto &op : Restricted::functions()) permitted << op.token;
-    story->calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, tokens, {},
-        QDeadlineTimer::Forever, permitted, engine.degrees() ? 360 : engine.angleUnit() == "GRAD" ? 400 : 0);
-    story->expression = story->calculation->error() == Restricted::Error::None ? tokens.join(' ') : QString();
+    auto expression = tokens;
+    if (!story->targetUnit.isEmpty() &&
+        expression.mid(qMax(0, int(expression.size())-2)) != QStringList{"1_" + story->targetUnit, "convert"})
+        expression << "1_" + story->targetUnit << "convert";
+    story->calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, expression, {},
+        QDeadlineTimer::Forever, permitted, engine.degrees() ? 360 : engine.angleUnit() == "GRAD" ? 400 : 0, source == StorySource::Edit);
+    story->expression = story->calculation->error() == Restricted::Error::None ? expression.join(' ') : QString();
     return story->calculation;
 }
 
