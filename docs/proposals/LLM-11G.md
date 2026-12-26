@@ -370,3 +370,22 @@ bin/llm-test --paired --url "$OLLAMA_URL" --stage core30+percent15+physical --ar
 Review the plan and obtain approval before removing `--dry-run`.
 Compare the same question and repetition in each arm. Count wrong
 proposals reaching review separately from rejected expressions.
+
+### Expanded percentage guide
+
+Pair A with A4 using `--arms guide`. Both use classification, semantic
+retrieval and typed RPN. A4 appends three worked examples only when
+the existing percentage guide is present. The paired driver passes
+the extra text in memory for one trial. The journal records it as
+`guide_extra`. The standard clients do not use this extension.
+
+```sh
+bin/llm-test --paired --url "$OLLAMA_URL" --stage core30+percent15+physical --arms guide --repeat 2 --max-requests 767 --dry-run
+```
+
+Review the plan and obtain approval before removing `--dry-run`.
+Compare the percentage increase, original price and unknown base
+cases separately from savings. Check previously successful percentage
+and currency questions for regressions. The English stage includes
+questions used to diagnose the problem, so improvements here need
+independent validation.

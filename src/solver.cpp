@@ -405,6 +405,9 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             {
                 attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
                                        attempt.references.hints.join("") + guide;
+#ifdef OMARPN_11G_FIXTURE
+                if (!guide.isEmpty()) attempt.instructions += preferences.saved.value("benchmark_guide_extra");
+#endif
             }
             error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
             if (error != Error::Budget) break;

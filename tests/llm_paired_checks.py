@@ -27,17 +27,21 @@ class Fixture(Provider):
         if self.path == "/api/chat":
             prompt = body["messages"][0]["content"]
             assert "United States" in prompt
+            self.server.prompts.append(prompt)
             structured = "11G prompt=" in prompt
             self.server.structured.append(structured)
             expected = paired.generation_schema() if structured and self.server.constrain else "json"
             assert body["format"] == expected
             reply = dict(quantities=["35_in"], rpn="A", target="cm") if structured else dict(rpn="35_in", target="cm")
+            if self.server.guide:
+                reply = dict(rpn="100 80 - 80 / 100 *")
             if structured and self.server.malformed:
                 reply = dict(quantities=["35_in"], rpn="private-expression")
             self.reply(dict(done=True, done_reason="stop",
                             message=dict(role="assistant", content=json.dumps(reply), thinking="private")))
         elif self.path == "/v1/systemone":
-            answers = {k: dict(type="score", score=.95 if k == "length" else .1) for k in body["questions"]}
+            category = "percentage_ratio" if self.server.guide else "length"
+            answers = {k: dict(type="score", score=.95 if k == category else .1) for k in body["questions"]}
             answers["plain_arithmetic"] = dict(type="noul", noul=.1)
             self.reply(dict(answers=answers))
         elif self.path == "/api/embed":
@@ -48,12 +52,15 @@ class Fixture(Provider):
 
 def run(server, folder, cap, constrain=False, arms="ABCDE"):
     server.constrain = constrain
+    server.guide = arms == "guide"
+    server.prompts = []
     server.calls, server.structured = 0, []
     args = ["paired", "--url", f"http://127.0.0.1:{server.server_port}", "--output", folder,
             "--max-requests", str(cap), "--arms", arms]
     if constrain:
         args.append("--constrain")
-    cases = [c for c in paired.cases_for("smoke10") if c["id"] == "core03"]
+    case_id = "core15" if server.guide else "core03"
+    cases = [c for c in paired.cases_for("core30") if c["id"] == case_id]
     with patch.object(sys, "argv", args), patch("builtins.input", return_value="y"), \
             patch.object(sys.stdin, "isatty", return_value=True), patch.object(paired, "cases_for", return_value=cases), \
             redirect_stdout(StringIO()):
@@ -113,6 +120,18 @@ if __name__ == "__main__":
                 for row in comparison["rows"]:
                     assert row["decisions"] and row["score"] == "pass"
                     assert bool(row["embeddings"]) == (row["arm"] == "A")
+            with tempfile.TemporaryDirectory() as other:
+                run(server, other, 100, arms="guide")
+                guide = json.loads(next(Path(other).glob("*.json")).read_bytes())
+                assert guide["guide_extra"] == paired.GUIDE_EXTRA
+                assert [r["arm"] for r in guide["rows"]] == ["A", "A4", "A4", "A"]
+                assert summary(guide)["all"]["comparisons"]["A-A4"]["ties"] == 2
+                assert server.structured == [False]*4
+                for row, prompt in zip(guide["rows"], server.prompts, strict=True):
+                    assert row["decisions"] and row["embeddings"] and row["score"] == "pass"
+                    assert "Choose by the requested result" in prompt
+                    assert prompt.replace(paired.GUIDE_EXTRA, "") == server.prompts[0]
+                    assert prompt.count(paired.GUIDE_EXTRA) == int(row["arm"] == "A4")
             server.malformed = True
             with tempfile.TemporaryDirectory() as other:
                 run(server, other, 100, constrain=True)

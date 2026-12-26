@@ -985,3 +985,51 @@ Compare all percentage cases, including previously successful questions,
 and check currency questions for regressions. Use different numbers
 from the evaluation questions. These rankings alone cannot establish
 whether the expanded guide will help.
+
+### Expanded percentage guide results
+
+On December 26, 2026, the [guide comparison](../proposals/LLM-11G.md#expanded-percentage-guide)
+paired the current guide A with A4 on the same 47 English questions
+twice. Both used the same three model revisions as the retrieval run.
+A4 added these examples to the existing percentage guide.
+
+```text
+Percentage increase from 48 to 66: 66 48 - 48 / 100 *
+Original price if you paid 68 after 15% off: 68 1 15 100 / - /
+39 is 65% of what number? 39 100 * 65 /
+```
+
+| Measure | A | A4 |
+|---|---:|---:|
+| Full passes | 84/94 | 88/94 |
+| Percentage | 23/30 | 29/30 |
+| Physical | 51/54 | 49/54 |
+| Incorrect proposals reaching review | 5 | 2 |
+| Rejected replies | 5 | 4 |
+| Median end-to-end latency | 3,078.5 ms | 2,976 ms |
+| Median solver latency | 553 ms | 563 ms |
+
+A4 added 83 input tokens on 38 trials. All eight outside the percentage
+group passed in both arms. Within that group A4 gained seven passes
+and lost one. It fixed savings, original price and unknown base twice
+each and percentage increase once. On the second pass it returned
+−25% for a discount from $120 to $90. The discount was 25%.
+The two additional physical losses came on trials with unchanged
+input token counts. Both arms sometimes returned an area for `5 * 20 km`.
+
+The run used 580 of 767 requests including discovery and 11 shared
+index calls. Each arm made 96 classifications, 94 query embeddings
+and 94 solver calls. Median classification times were 239.5 and
+337 ms respectively. Median query embedding time was 17 ms for both.
+
+Keep A4 experimental. The cases informed the guide design and the
+baseline varied across runs. Validate on unseen and multilingual
+questions before considering a change to the standard clients.
+
+Run ID `20261226T215817.691904Z` used the following SHA-256 digests.
+
+| Artifact | Digest |
+|---|---|
+| Driver | `823a577795d94fb90f6304a5b102e2d435e5e642a7a4a574ec9bcf5d57ed9bb9` |
+| Runner | `3040de587b332fa5cbbf44dd85c951ce506986fed49dc32745e98b602587c9df` |
+| Private journal | `e9a8fbdd5aead9a30062023569c05d10613e711ec6b5e4de2fddbde199a27c2f` |

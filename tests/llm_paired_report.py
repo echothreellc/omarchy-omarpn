@@ -64,7 +64,7 @@ def report(data):
         metrics = {arm: summarize([trial[arm] for trial in trials], cases) for arm in arms}
         comparisons = {}
         for first, second in ("AB", "BC", "BD", "BE", ("A", "A1"), ("A", "A2"),
-                              ("A", "A3"), ("A1", "A3"), ("A2", "A3")):
+                              ("A", "A3"), ("A", "A4"), ("A1", "A3"), ("A2", "A3")):
             if first not in arms or second not in arms:
                 continue
             changes = dict(gains=[], losses=[], ties=0)
