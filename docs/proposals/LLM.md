@@ -681,7 +681,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 ## Terminal and privacy boundaries
 
 - Recognize `/ask` only at an interactive top-level prompt with idle entry. Treat the question as opaque text before history expansion, program collection, completion or highlighting. Exclude questions, clarification, model commentary, rejected proposals and superseded edits from history, results and session files. In `session` mode, explicit acceptance records the validated final RPN in history and pairs it with the full-precision value in results. Normal session persistence applies. In `preview` mode no calculation is committed or recorded. Terminal scrollback and server logs are outside OmaRPN's control.
-- Send only the question, explicit follow-ups, bundled instructions or examples, and the optional system locale country. `llm_share_country` defaults to `on`. Include the country name when available in decision and solver instructions only. Append the two-letter country code when available in the solver hint. Respect explicit units and flag remaining ambiguity. Omit the hint when set to `off`. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models on first use for HTTPS and loopback. For configured network HTTP, submit questions directly and show the cleartext warning in `/llm status`. Validate HTTPS certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
+- Send only the question, explicit follow-ups, bundled instructions or examples, and optional locale hints for country and currency. `llm_share_country` defaults to `on`. Include the country name when available in decision and solver instructions only. Append the two-letter country code when available in the solver hint. Respect explicit units and flag remaining ambiguity. Omit the hint when set to `off`. Independently, `llm_share_currency` defaults to `on`. Supply the locale currency code only to the solver when System One selects currency. Explicit currencies take precedence. Document that the code may reveal the country. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models on first use for HTTPS and loopback. For configured network HTTP, submit questions directly and show the cleartext warning in `/llm status`. Validate HTTPS certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
 - The evaluator has no file operations. The terminal still reads preferences and saves accepted results. This API boundary provides no OS sandbox for the terminal or the model server. A strict filesystem confinement requirement would need a separately sandboxed process.
 - Share an asynchronous request controller across libedit and ncurses. Keep the UI responsive, allow Ctrl+C to cancel and ignore late replies. Use a request ID and session revision. Keep Qt Network in the terminal adapter. Reject requests from startup scripts, files, pipes, one-shot arguments, JSON and keypad modes. Preserve existing machine output.
 
@@ -1093,6 +1093,43 @@ before optimizing model settings. Use the archived 11F build as the baseline.
 - [ ] **11G.4 — Conversation and review.** Test clarification, disclosure of provider calls, interpretation review, edits, preview and session recovery in both clients.
 - [ ] **11G.5 — Paired evaluation.** Compare 11F and 11G under an approved budget and publish accuracy, safety, privacy and cost results by language.
 - [ ] **11G.6 — Adoption decision.** Apply the [comparison criteria](#comparison-and-adoption-decision), document regressions and decide whether to propose a switch.
+
+#### Locale hint evaluation
+
+Keep both [locale privacy settings](../manual/models.md#currency-sharing-and-privacy)
+on by default. In a small Canadian trial, the combination resolved ambiguous
+dollar amounts most consistently. Both hints can disclose regional information.
+Users can disable them independently.
+
+With prompt 19 and library 4, we used `nimble:latest`, `nomic-embed-text:v1.5`
+and `gemma4:26b-mlx` with semantic retrieval, thinking off and no follow-ups.
+The standard benchmark driver disables both hints. For this comparison, an
+isolated driver used `en_CA` and varied both settings. Each question ran twice
+per combination, reversing the order for the second pass. The 48 trials used
+154 requests including indexing.
+
+| Expected result | Neither | Country only | Currency only | Both |
+|---|---:|---:|---:|---:|
+| Convert $100 to 65 EUR | 0/2 | 0/2 | 0/2 | 2/2 |
+| Convert 80 EUR to 120 local dollars | 0/2 | 2/2 | 2/2 | 2/2 |
+| Spend 40 USD from $200 and retain 150 local dollars | 0/2 | 2/2 | 2/2 | 2/2 |
+| Add $35 and $15 and label the total 50 CAD | 0/2 | 0/2 | 2/2 | 2/2 |
+| Convert 100 USD to 90 EUR | 2/2 | 2/2 | 2/2 | 2/2 |
+| Convert 80 EUR to 88 USD | 2/2 | 2/2 | 2/2 | 2/2 |
+| **Completed correctly** | **4/12** | **8/12** | **10/12** | **12/12** |
+
+The questions supplied synthetic rates of 0.65 EUR per CAD, 0.90 EUR per USD,
+1.50 CAD or 1.10 USD per EUR, or 1.25 CAD per USD as applicable. We scored
+unqualified dollars as CAD. With both hints off, two requests for clarification
+were reasonable and counted as incomplete. The currency label was checked
+against the model reply because the calculator evaluates money as scalar values.
+
+A separate US trial kept country sharing on and asked for an 18% tip on $65.
+Currency sharing produced the correct $11.70 in 4/10 trials with the hint and
+6/10 without it. OmaRPN rejected all ten remaining proposals (`65 18 %`).
+These 20 trials used 70 requests. The Canadian results support using locale
+hints to identify currency. Neither trial establishes a general arithmetic
+improvement.
 
 ### LLM-12 — Reasoning and configuration optimization
 

@@ -55,6 +55,8 @@ class Provider(BaseHTTPRequestHandler):
             if len(questions) == 18:
                 assert questions["plain_arithmetic"]["type"] == "noul"
                 candidates = {"no_units_used", "time"} if body["state"] == "18 plus 27?" else {"ambiguous"}
+                if body["state"] == "Total of $12 and $7?":
+                    candidates = {"currency"}
                 replies[self.path] = {"answers": {name: dict(type="score", score=.96 if name in candidates else .1)
                                                     for name in questions if name != "plain_arithmetic"}}
                 replies[self.path]["answers"]["plain_arithmetic"] = dict(type="noul", noul=.55)
@@ -472,16 +474,22 @@ def check_tui_recovery(env, server, config):
     server.mode = "normal"
 
 
-def check_unit_decision(env, server, share=False):
+def check_unit_decision(env, server, share=False, currency=False):
     server.calls.clear()
     server.mode = "units"
-    server.answers = [dict(rpn="18 27 +")]
+    server.answers = [dict(rpn="18 27 +"), dict(rpn="12 7 +")]
     with terminal(env, "--fresh") as term:
         term.send("/ask 18 plus 27?\r")
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("Answer:")
         term.expect("45")
+        term.expect("Discard")
+        term.send("\x1b")
+        time.sleep(.12)
+        term.send("/ask Total of $12 and $7?\r")
+        term.expect("Answer:")
+        term.expect("19")
         term.expect("Discard")
         term.send("\x1b")
         time.sleep(.12)
@@ -492,8 +500,12 @@ def check_unit_decision(env, server, share=False):
         term.expect("Cancelled")
     assert any(call[1] == "/api/embed" for call in server.calls)
     calls = [call for call in server.calls if call[1] != "/api/embed"]
-    assert [call[1] for call in calls] == ["/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone"]
-    first, second, solver, _ = [call[3] for call in calls]
+    assert [call[1] for call in calls] == [
+        "/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone", "/api/chat", "/v1/systemone"]
+    first, second, solver, _, money, _ = [call[3] for call in calls]
+    prompt = money["messages"][0]["content"]
+    assert ("Use USD unless another currency is specified." in prompt) == currency
+    assert ("United States, US" in prompt) == share
     for prompt in (first["questions"]["ambiguous"]["instructions"],
                    second["questions"]["units"]["instructions"]):
         assert ("Locale country: United States." in prompt) == share
@@ -501,6 +513,8 @@ def check_unit_decision(env, server, share=False):
     assert ("Use local conventions (United States, US) for regional units unless otherwise specified." in instructions) == share
     assert "Locale country:" not in instructions
     for _, path, _, body in server.calls:
+        if body is not money or not currency:
+            assert "Use USD" not in json.dumps(body) and "unless another currency" not in json.dumps(body)
         if path == "/api/embed" or not share:
             assert ", US)" not in json.dumps(body)
             assert "United States" not in json.dumps(body) and "Use local conventions" not in json.dumps(body)
@@ -972,8 +986,13 @@ highlight = {highlight}
         config.write_text(original.replace("classifier", "nimble:latest"))
         check_unit_decision(env, server)  # C locale has no country.
         regional = dict(env, LC_ALL="en_US.UTF-8")
+        defaults = config.read_text()
+        check_unit_decision(regional, server, share=True, currency=True)
+        config.write_text(defaults + "llm_share_country = off\n")
+        check_unit_decision(regional, server, currency=True)
+        config.write_text(defaults + "llm_share_currency = off\n")
         check_unit_decision(regional, server, share=True)
-        config.write_text(config.read_text() + "llm_share_country = off\n")
+        config.write_text(defaults + "llm_share_country = off\nllm_share_currency = off\n")
         check_unit_decision(regional, server)
         config.write_text(original)
     if highlight == "on":

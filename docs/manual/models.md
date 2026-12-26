@@ -86,6 +86,27 @@ The solver uses the country’s conventions for regional units unless you specif
 The setting adds no units to the calculator and sends no country hint to
 the embedding model, model discovery, or `/llm test`.
 
+## Currency sharing and privacy
+
+**`llm_share_currency` defaults to `on` in the CLI and TUI.** When System One
+classifies a question as currency, the solver receives the system locale’s
+three-letter currency code if available. For example, with `en_CA` the
+instruction reads “Use CAD unless another currency is specified.”
+Explicit currencies take precedence. The calculator uses scalar amounts and
+does no exchange-rate lookup. Decision and embedding requests omit this hint.
+
+Country and currency sharing are independent. **A currency code can suggest
+your country even when country sharing is off.** To withhold both automatic
+hints, run both commands before asking a question.
+
+```text
+/config set llm_share_currency off
+/config set llm_share_country off
+```
+
+Use `/config set llm_share_currency on` to restore the currency hint.
+Check both settings with `/llm status`.
+
 ## Unit classification with System One
 
 With native Ollama, use `/config set llm_decision_model nimble:latest`.

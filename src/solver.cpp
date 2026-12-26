@@ -301,6 +301,12 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             if (auto error = refine({}); error != Error::None) return fail(error);
             continue;
         }
+        if (category == "currency" && preferences.value("llm_share_currency") == "on") {
+            const auto locale = QLocale::system();
+            const auto code = locale.currencySymbol(QLocale::CurrencyIsoCode);
+            if (locale.language() != QLocale::C && code.size() == 3 && code != "XXX")
+                request.instructions += "Use " + code + " unless another currency is specified.\n";
+        }
         const auto mode = preferences.value("llm_retrieval_mode");
         const auto policy = benchmarkFunctions.value_or(Knowledge::FunctionMode::Full);
         const auto angle = engine.angleUnit();

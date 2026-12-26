@@ -146,6 +146,7 @@ int main(int argc, char **argv) {
     if (!config.read(errors) || !sink.isEmpty()) return 2;
     config.saved.remove("llm_decision_model");
     config.assign("llm_share_country", "off"); // Keep curated runs independent of the host locale.
+    config.assign("llm_share_currency", "off");
     const auto options = receive();
     if (options.isEmpty()) return 2;
     const auto originalProvider = config.value("llm_provider");
