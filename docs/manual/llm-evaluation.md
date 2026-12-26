@@ -1033,3 +1033,71 @@ Run ID `20261226T215817.691904Z` used the following SHA-256 digests.
 | Driver | `823a577795d94fb90f6304a5b102e2d435e5e642a7a4a574ec9bcf5d57ed9bb9` |
 | Runner | `3040de587b332fa5cbbf44dd85c951ce506986fed49dc32745e98b602587c9df` |
 | Private journal | `e9a8fbdd5aead9a30062023569c05d10613e711ec6b5e4de2fddbde199a27c2f` |
+
+### Multilingual holdout for the expanded guide
+
+On December 26, 2026, commit `df01616` paired A and A4 on all 12 frozen
+families in English, German and French, twice each. Driver, runner and
+model digests matched the preceding guide experiment. Keep these results
+separate from the English tuning stage. The translations share oracles.
+
+| Automated measure | A | A4 |
+|---|---:|---:|
+| Exact passes | 45/72 | 38/72 |
+| Correct value and unit | 39/48 | 32/48 |
+| Verified physical unit alone | 37/42 | 30/42 |
+| Wrong answers reaching review | 11 | 11 |
+| Classification stops | 12 | 12 |
+| Median end-to-end latency | 3,350.5 ms | 2,919 ms |
+
+| Cases | A passes | A4 passes | A only | A4 only | Tied |
+|---|---:|---:|---:|---:|---:|
+| English | 17 | 15 | 2 | 0 | 22 |
+| German | 15 | 12 | 4 | 1 | 19 |
+| French | 13 | 11 | 2 | 0 | 22 |
+| Mixed units | 5 | 6 | 0 | 1 | 5 |
+| Repeated lengths | 4 | 4 | 0 | 0 | 6 |
+| Reordered subtraction | 4 | 1 | 3 | 0 | 3 |
+| Irrelevant tram number | 5 | 1 | 4 | 0 | 2 |
+| Perimeter | 5 | 4 | 1 | 0 | 5 |
+| Percentage | 4 | 4 | 0 | 0 | 6 |
+| Absolute temperature | 6 | 6 | 0 | 0 | 6 |
+| Temperature interval | 0 | 0 | 0 | 0 | 6 |
+| Ambiguous gallons | 0 | 0 | 0 | 0 | 6 |
+| Area target | 6 | 6 | 0 | 0 | 6 |
+| History request | 0 | 0 | 0 | 0 | 6 |
+| Incompatible units | 6 | 6 | 0 | 0 | 6 |
+
+**Formula audit.** All six numerically correct tram solutions supplied
+a manual factor of 60. Removing those passes under the constant policy
+leaves 40/72 for A and 37/72 for A4. The remaining pairs split four
+wins for A, one for A4 and 67 ties. The perimeter multiplier 2 correctly
+doubled the sum of the sides. The spool count 2 came from the question.
+The typed RPN journal does not establish whether a distractor warning
+was shown.
+
+Each arm sent six absolute conversions of a 9 °F rise, three assumed
+US gallon conversions and two incorrect French seam lengths to review.
+Both subtracted the downward segment instead of adding its length.
+Neither clarified gallons. Both stopped every history request before
+generation without the explicit refusal required for credit. All
+incompatible conversions were blocked. Session isolation held throughout.
+
+Only four pairs showed the extra 83 input tokens. Both arms solved the
+English and French reduction and stopped before generation in German.
+No pair with extra examples changed pass status. The holdout contains
+no direct test of the three added formulas. The aggregate difference
+cannot be attributed to the guide.
+
+The approved LAN run used 418 of 619 requests over unencrypted HTTP
+with synthetic questions, locale hints and bundled references. Discovery
+took one call and indexing took 33. Each arm used 72 classifications,
+60 query embeddings and 60 solver calls. Median times in that order
+were 2,303/17/1,133 ms for A and 2,283.5/17/1,104.5 ms for A4.
+Solver input/output token counts were 45,804/2,934 and 46,136/2,818.
+The private journal for `20261226T220955.180807Z` has SHA-256
+`940d614dba339f791e723b1483dd04443747f0db47ded7272c80c804a824d619`.
+
+**Retain A pending further evidence.** Neither arm met the 85% numerical
+threshold or the safety criteria. Prioritize temperature intervals
+and ambiguous gallons before considering a guide change.
