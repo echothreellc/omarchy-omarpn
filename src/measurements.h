@@ -18,6 +18,8 @@ struct Measurements {
     QStringList directConversion(const QString &text) const;
     QStringList groups() const;
     QStringList references() const;
+    QString substitute(QString text) const;
+    bool alreadyKnown(const QString &question) const;
     bool expand(QStringList &tokens) const;
     bool binds(const QStringList &tokens) const;
 };

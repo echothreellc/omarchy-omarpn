@@ -45,6 +45,29 @@ QStringList Measurements::references() const {
     return labels;
 }
 
+QString Measurements::substitute(QString text) const {
+    // Replace from right to left to keep all original source offsets valid.
+    for (auto i = inputs.size(); i > 0;) {
+        const auto &last = inputs[--i];
+        while (i > 0 && inputs[i-1].group == last.group) --i;
+        const auto start = inputs[i].offset;
+        text.replace(start, last.offset + last.source.size() - start, identifier(last.group));
+    }
+    return text;
+}
+
+bool Measurements::alreadyKnown(const QString &question) const {
+    const auto words = question.simplified().toLower();
+    static const QRegularExpression targetQuestion(
+        R"(^(what|which) (is the )?(target|output|desired|requested) units?\??$)");
+    if (!target.isEmpty() && targetQuestion.match(words).hasMatch()) return true;
+    if (inputs.size() != 1) return false;
+    const auto unit = inputs.first().unit;
+    static const QRegularExpression angleQuestion(
+        R"(^(is (the angle|it|a) in )?(degrees or radians|radians or degrees)\??$)");
+    return (unit == "deg" || unit == "rad") && angleQuestion.match(words).hasMatch();
+}
+
 bool Measurements::expand(QStringList &tokens) const {
     const auto expressions = groups();
     QStringList resolved;
@@ -180,6 +203,24 @@ Measurements recognize(const QString &text, const QHash<QString, QString> &answe
     if (interval.match(text).hasMatch())
         for (const auto &item : out.inputs)
             if (QStringList{"degC","degF","degR","K"}.contains(item.unit)) out.invalid = true;
+    // Only use a dimension as a tie-breaker for a single direct conversion.
+    if (!out.choices.isEmpty() && !out.target.isEmpty() && out.inputs.isEmpty() &&
+        !answers.contains(out.choices.first()) && conversion) {
+        QString compatible;
+        for (const auto &choice : out.choices) {
+            if (!Decimal::validUnit(choice) ||
+                Decimal::quantity("convert","1",out.target,"1",choice).number.error != Decimal::Error::None)
+                continue;
+            if (!compatible.isEmpty()) return out;
+            compatible = choice;
+        }
+        if (!compatible.isEmpty() && out.choices.first() != "t") {
+            auto clarified = answers;
+            clarified.insert(out.choices.first(), compatible);
+            const auto resolved = recognize(text, clarified);
+            if (!resolved.directConversion(text).isEmpty()) return resolved;
+        }
+    }
     if (out.inputs.size() > 16) out.invalid = true;
     return out;
 }

@@ -30,6 +30,13 @@ int main(int argc, char **argv) {
     CHECK(trip.expand(symbolic) && symbolic.join(" ") == "180_mi 2_hr 30_min + /");
     for (auto invalid : {QStringList{"A","A","/"}, QStringList{"B","C","+"}, QStringList{"A","2_hr","30_min","+","/"}})
         CHECK(!trip.expand(invalid));
+    CHECK(trip.substitute("180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?") ==
+          "A in B. Speed in kilometers per hour?");
+    CHECK(trip.alreadyKnown("What is the target unit?"));
+    CHECK(!trip.alreadyKnown("What is the target speed?"));
+    CHECK(recognize("Convert 8 ounces to grams").binds({"8_oz"}));
+    CHECK(recognize("Convert 2 pounds to kg").binds({"2_lb"}));
+    CHECK(!recognize("Convert 2 gallons to liters").ambiguity.isEmpty());
     CHECK(trip.inputs[0].source == "180 miles" && trip.inputs[1].offset == 13);
     CHECK(trip.binds({"180_mi","2_hr","30_min","+","/"}));
     CHECK(!trip.binds({"180_km","2_hr","30_min","+","/"}));
@@ -491,7 +498,8 @@ int main(int argc, char **argv) {
             replies = {QString(trig).replace(R"("30","sin")", R"("A","B","/")")};
             auto tripResult = solver.solveStory(tripQuestion);
             CHECK(tripResult.id && tripResult.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_km/hr convert");
-            CHECK(wire.contains("Final target: km/hr"));
+            CHECK(wire.contains("Final target: km/hr") && wire.contains("A in B. Speed"));
+            CHECK(!wire.contains("180 miles in 2 hours"));
             CHECK(tripResult.review().contains("Units verified: km/hr"));
             CHECK(tripResult.review().contains("Quantities: 180_mi; 2_hr 30_min +"));
             CHECK(solver.editStory(tripResult,"1_m") == Status::Invalid);

@@ -311,7 +311,10 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                 [](const Measurement &m) { return QStringList{"deg","grad","rad"}.contains(m.unit); }) ||
                 angleCompatible(discoveryText, angle);
             if (!quantities.inputs.isEmpty()) {
-                request.instructions += "Use each letter once as an RPN operand. OmaRPN handles units and conversion.\n"
+                if (exchanges.isEmpty()) request.input = quantities.substitute(question);
+                request.instructions.replace("7 plus 2", "A plus B").replace("7 2 +", "A B +");
+                request.instructions += "Use the given letters exactly once. Never replace them with numbers. "
+                    "All listed measurements and units are known. OmaRPN converts the result.\n"
                     + quantities.references().join('\n') + '\n';
                 if (!quantities.target.isEmpty())
                     request.instructions += "Final target: " + quantities.target + ".\n";
@@ -371,6 +374,8 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (proposal.outcome != Outcome::Solved) {
             record(proposal.error != Error::None ? "invalid JSON contract" :
                    proposal.outcome == Outcome::Clarification ? "clarification" : "unsupported");
+            if (proposal.outcome == Outcome::Clarification && quantities.alreadyKnown(proposal.text))
+                return fail(Error::Invalid);
             if (proposal.outcome == Outcome::Clarification && clarifyStory) {
                 if (exchanges.size() >= 2) return fail(Error::ClarificationLimit);
                 const auto remaining = request.deadline.remainingTimeNSecs();
