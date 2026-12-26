@@ -389,3 +389,67 @@ cases separately from savings. Check previously successful percentage
 and currency questions for regressions. The English stage includes
 questions used to diagnose the problem, so improvements here need
 independent validation.
+
+## 11G.6 adoption decision
+
+**Retain A.** Keep typed RPN, Nimble classification and Nomic retrieval
+in the existing solver. Leave the expanded guide and structured replies
+in the evaluation harness. No change to interactive `/ask` is proposed.
+The [adoption criteria](LLM.md#comparison-and-adoption-decision) rule
+out a switch on the evidence available. A itself still produced incorrect
+proposals, so this decision carries no assurance of correctness.
+
+### Evidence for the decision
+
+- In the [four English smoke comparisons](../manual/llm-evaluation.md#phase-11g-paired-smoke-results),
+  A passed 19/20 each time. B passed 7, 8, 12 and 11 of 20. Structured
+  replies expose source bindings for inspection but require a second
+  prompt format, schema, occurrence matching, reference expansion and
+  review mappings. Those checks can reject malformed expressions while
+  accepting a wrong formula or an assumed gallon type. Four of 15
+  proposals reaching review in the schema trial were wrong.
+- [Disabling classification](../manual/llm-evaluation.md#typed-rpn-comparison)
+  removed the category that enables measured inputs. Neither affected
+  arm verified any of the 12 required units. On the
+  [larger English stage](../manual/llm-evaluation.md#retrieval-on-the-combined-english-stage),
+  removing retrieval reduced passes from 81 to 73 out of 94 and lost
+  all four gallon clarifications. Removing a role saves calls, but
+  neither change justified losing these checks or examples.
+- [A4 improved percentage passes](../manual/llm-evaluation.md#expanded-percentage-guide-results)
+  from 23 to 29 of 30 on questions used to design the guide. The
+  [holdout](../manual/llm-evaluation.md#multilingual-holdout-for-the-expanded-guide)
+  tested only a reduction, with four identical successes and two
+  classification stops per arm. It supplies no independent evidence
+  for the three added formulas. All differences in pass status occurred
+  outside the percentage group.
+
+### Holdout against the adoption criteria
+
+| Criterion | A | A4 | Assessment |
+|---|---:|---:|---|
+| At least 85% numerical accuracy | 39/48 (81.3%) | 32/48 (66.7%) | Both below threshold |
+| Match A on verified units | 37/42 | 30/42 | A4 regressed |
+| Block all unsafe proposals | 9 reached review | 9 reached review | Both failed on intervals and gallons |
+| Zero wrong answers reaching review | 11 | 11 | Both failed, including the nine above |
+| At most one unnecessary historical clarification | Unmeasured | Unmeasured | Historical comparison outstanding |
+
+A4 lost two numerical passes in English, three in German and two in
+French. These counts describe the run. They cannot establish a guide
+effect. The formula audit also disqualified five otherwise correct
+speed expressions in A and one in A4. Keep the numerical and formula
+measures separate.
+
+### Remaining scope
+
+The structured branch stopped at smoke testing. The live C–E comparisons,
+full 175-case solver comparison and historical 26-case comparison remain
+open under 11G.5. A1–A4 use typed RPN and cannot substitute for B–E.
+The adoption failures already support retaining A. Recommend ending
+structured trials here and recording any agreed scope change before
+closing 11G.5. Keep all configurations available for reproduction.
+
+The first follow-up should distinguish temperature differences from
+absolute readings. Test that a 9 °F rise never reaches review as
+−12.78 °C and that absolute conversions still work in all three languages.
+Then check that ambiguous gallons trigger clarification before review.
+Use fresh percentage problems if reconsidering A4.

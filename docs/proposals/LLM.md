@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Current implementation.** The 11F English recognizer has been removed. For physical System One categories the solver identifies measurements directly in RPN and the engine performs conversions. [11G](#11g--model-driven-interpretation) is a proposed experiment. The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Current implementation.** The 11F English recognizer has been removed. For physical System One categories the solver identifies measurements directly in RPN and the engine performs conversions. The [11G recommendation](LLM-11G.md#11g6-adoption-decision) retains the current solver. The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. The desktop, batch modes and calculator library need no model or network service.
 
@@ -1211,8 +1211,8 @@ Phase 12. Keep all five configurations in the evaluation harness.
 - [x] **11G.2 — Solver contract.** The [offline harness](LLM-11G.md#11g2-offline-contract) parses structured, compact scalar, clarification and unsupported replies.
 - [x] **11G.3 — Local validation.** The [offline validator](LLM-11G.md#11g3-local-validation) binds numeric occurrences, expands repeated references, separates constants and checks calculations in isolation.
 - [x] **11G.4 — Conversation and review.** The [terminal fixtures](LLM-11G.md#11g4-conversation-and-review) check configured progress without another prompt, revision limits, mappings, diagnostics, local edits, preview and session recovery.
-- [ ] **11G.5 — Paired evaluation.** [A/B smoke results](LLM-11G.md#11g5-paired-evaluation) are available. Resolve contract rejections before the larger comparison and run C–E under approved budgets. Publish accuracy, safety, privacy, cost and per-model timing by language and case type.
-- [ ] **11G.6 — Adoption decision.** Apply the [comparison criteria](#comparison-and-adoption-decision), document regressions and complexity, and recommend retaining A or proposing a separate switch.
+- [ ] **11G.5 — Paired evaluation.** The [paired results](../manual/llm-evaluation.md#phase-11g-paired-smoke-results) include structured smoke trials, typed RPN comparisons and a multilingual holdout. The full solver, historical and structured C–E comparisons remain open. Publish accuracy, safety, privacy, cost and per-model timing by language and case type.
+- [x] **11G.6 — Adoption decision.** [Retain A](LLM-11G.md#11g6-adoption-decision). The measured candidates failed the [comparison criteria](#comparison-and-adoption-decision). The recommendation records regressions, complexity and outstanding evidence.
 
 #### Locale hint evaluation
 
