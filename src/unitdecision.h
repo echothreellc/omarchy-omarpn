@@ -8,5 +8,6 @@ QJsonObject questions(const QStringList &finalists = {});
 QStringList shortlist(const Scores &scores);
 Scores decode(const QJsonObject &answers, const QStringList &finalists = {});
 QString winner(const Scores &scores);
+bool isPhysical(const QString &category);
 QString hint(const QString &category);
 }

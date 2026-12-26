@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=8 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=9 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -244,12 +244,12 @@ int main(int argc, char **argv) {
     auto system = decision;
     system.operation = Operation::SystemOne;
     const auto questions = UnitDecision::questions();
-    CHECK(questions.size() == 15 && questions.contains("ambiguous") && questions.contains("no_units_used"));
+    CHECK(questions.size() == 17 && questions.contains("ambiguous") && questions.contains("no_units_used"));
     QStringList symbols;
     for (auto it = questions.begin(); it != questions.end(); ++it) {
         CHECK(it.value().toObject().value("type") == "score");
         CHECK(it.value().toObject().value("criteria").toArray().size() == 2);
-        if (it.key() == "ambiguous" || it.key() == "no_units_used") continue;
+        if (!UnitDecision::isPhysical(it.key())) continue;
         const auto hint = UnitDecision::hint(it.key());
         CHECK(hint.contains("Problem category: " + it.key()));
         CHECK(hint.contains("every given number") && hint.contains("interpretation field"));
@@ -458,6 +458,24 @@ int main(int argc, char **argv) {
             CHECK(!wire.contains("degC") && !wire.contains("Possible topic:"));
             CHECK(solve({scored(scores("no_units_used",.95,.2)),solved}).id);
             CHECK(wire.contains("No physical units used") && !wire.contains("Relevant units:"));
+            const auto money = scores("currency",.97,.1);
+            const auto percent = scores("percentage_ratio",.96,.1);
+            const QString purchase = "Three $40 items, 20% off then 5% tax. Total in dollars?";
+            const QString price = R"({"rpn":"3 40 * 0.8 * 1.05 *"})";
+            CHECK(solve({scored(money),price},purchase).result == "100.8");
+            CHECK(wire.contains("currency. Use scalar RPN") && !wire.contains("Relevant units:"));
+            CHECK(solve({scored(percent),R"({"rpn":"250 18 * 100 /"})"},"18% of 250?").result == "45");
+            CHECK(wire.contains("percentages and ratios. Use scalar RPN"));
+            CHECK(!solve({scored(money),R"({"rpn":"1_m"})"}).id);
+            CHECK(!solve({scored(percent),R"({"rpn":"1","target":"s"})"}).id);
+            auto competing = money;
+            competing.insert("percentage_ratio",percent.value("percentage_ratio"));
+            competing.insert("no_units_used",scores("no_units_used",.8,.1).value("no_units_used"));
+            const auto finalists = UnitDecision::shortlist(UnitDecision::decode(competing));
+            CHECK(finalists.size() == 3);
+            CHECK(UnitDecision::questions(finalists)["units"].toObject()["criteria"].toObject().keys() == finalists);
+            const auto pickedMoney = R"({"answers":{"units":{"type":"choice","choice":"currency","probabilities":{"currency":0.8,"percentage_ratio":0.15,"no_units_used":0.05}}}})";
+            CHECK(solve({scored(competing),pickedMoney,price},purchase).result == "100.8");
             for (const auto &bad : {scores("ambiguous",.96,.1), scores("length",.75,.1)})
                 CHECK(solve({scored(bad)}).error == Error::AmbiguousUnits);
             const auto multiple = scored(scores("length",.95,.81));

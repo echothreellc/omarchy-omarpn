@@ -231,7 +231,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                                              UnitDecision::winner(reply.unitScores);
                         if (status == "ambiguous") error = Error::AmbiguousUnits;
                         else {
-                            physical = status != "no_units_used";
+                            physical = UnitDecision::isPhysical(status);
                             initial.instructions += UnitDecision::hint(status);
                         }
                     }

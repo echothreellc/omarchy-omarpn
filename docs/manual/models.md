@@ -54,13 +54,17 @@ Tev1, Nimble, Clef and Clef Flash use [System One](https://docs.ollama.com/capab
 Leave decision thinking at auto or off. Classification runs before retrieval
 and solving, with the original question as the input.
 
-1. One request scores all 13 [unit categories](numbers.md#units), **no units used**
-   and **ambiguous**. Each question has two ordered levels. Scores are independent.
+1. One request scores 17 options. These include the 13 physical
+   [unit categories](numbers.md#units), **currency**, **percentages and ratios**,
+   **no units used** and **ambiguous**. Each score is independent.
 2. Keep scores strictly above 0.75. If one category qualifies, use it directly.
    If several qualify, send one `choice` question with just those options.
    The final probability must be at least 0.70 and lead the runner-up by at least 0.15.
-3. **No units used** is a successful classification in either round. The solver
-   receives a scalar hint. For a physical category, the solver gets unit names
+3. **Currency**, **percentages and ratios** and **no units used** all use
+   scalar RPN. The requested result matters. A price after a discount is
+   monetary, while the discount rate is a percentage. Currency amounts are
+   plain numbers. OmaRPN does not look up exchange rates.
+   For a physical category, the solver gets unit names
    paired with exact symbols for that category and common inputs. For example,
    speed includes distance and time. The prompt asks it to identify the unit
    or unitless role of each number and preserve original measurements in RPN.

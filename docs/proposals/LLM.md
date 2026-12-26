@@ -34,7 +34,7 @@ and embedding models are optional. By default classification and retrieval are o
 /ask QUESTION
       │
       ▼
-Nimble · score 15 options (optional)
+Nimble · score 17 options (optional)
       ├── No finalists ──► Stop
       ├── Multiple ──► Choose among finalists
       │                └── Unclear choice ──► Stop
@@ -287,14 +287,19 @@ For the native Ollama setup above, the following model names illustrate the opti
 
 **Decision model.** Leave `llm_decision_model` unset to skip classification.
 For [System One unit classification](../manual/models.md#unit-classification-with-system-one),
-ask 15 independent `score` questions in a single request. Use the 13 menu
-categories plus `no_units_used` and `ambiguous`. Keep scores above 0.75.
+ask 17 independent `score` questions in a single request. Use the 13 menu
+categories plus `currency`, `percentage_ratio`, `no_units_used` and `ambiguous`.
+Keep scores strictly above 0.75.
 One finalist wins directly. For multiple finalists ask a single `choice`
 question restricted to those options. Require a final probability of at least
 0.70 and a lead of at least 0.15. Use the probabilities, not the provider's
 confidence field.
 
-A winning `no_units_used` continues normally. A physical category supplies a
+The requested result guides classification. A total after tax belongs to
+`currency` even when the inputs include percentages. A discount rate belongs
+to `percentage_ratio` even when the inputs are prices. Both use scalar RPN,
+as does `no_units_used`. These categories add no currency units or exchange
+rate lookup. A physical category supplies a
 short glossary of unit names and symbols, including common input categories.
 The solver must identify each given number's unit or unitless role in the
 interpretation and explain how it uses that value. Ask for clarification

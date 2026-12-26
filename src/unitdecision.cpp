@@ -10,7 +10,7 @@ struct Category {
     QStringList inputCategories{};
 };
 
-// The menu's thirteen categories. Only locally defined strings reach the solver.
+// The menu's thirteen physical categories have glossaries. Scalar options do not. Only locally defined strings reach the solver.
 const QMap<QString, Category> &categories() {
     static const QMap<QString, Category> table{
         {"length", {"length or distance",
@@ -47,7 +47,9 @@ const QMap<QString, Category> &categories() {
             "ampere=A, milliampere=mA, volt=V, millivolt=mV, kilovolt=kV, ohm=ohm, kilohm=kohm, "
             "farad=F, microfarad=uF, coulomb=C, henry=H"}},
         {"other_si", {"amount of substance (moles) or luminous intensity (candela)", "mole=mol, candela=cd"}},
-        {"no_units_used", {"no physical units used, e.g. pure arithmetic or counting", {}}},
+        {"currency", {"money, e.g. a price, cost, tax amount or total after discounts", {}}},
+        {"percentage_ratio", {"a percentage, ratio or fraction, including a percent of a plain number", {}}},
+        {"no_units_used", {"plain arithmetic or counting without measurements, money, percentages or ratios", {}}},
         {"ambiguous", {"ambiguous units that need clarification", {}}}
     };
     return table;
@@ -138,7 +140,15 @@ QString winner(const Scores &scores) {
     return best;
 }
 
+bool isPhysical(const QString &category) {
+    return !categories().value(category).glossary.isEmpty();
+}
+
 QString hint(const QString &category) {
+    if (category == "currency")
+        return "Problem category: currency. Use scalar RPN for money. Omit currency signs and target.\n";
+    if (category == "percentage_ratio")
+        return "Problem category: percentages and ratios. Use scalar RPN. Omit target.\n";
     if (category == "no_units_used") return "No physical units used. Use scalar RPN.\n";
     const auto entry = categories().value(category);
     if (entry.glossary.isEmpty()) return {};
