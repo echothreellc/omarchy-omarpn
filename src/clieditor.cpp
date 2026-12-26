@@ -478,7 +478,11 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
             if (line.endsWith('\n')) line.chop(1);
             return true;
         }
-        e.prompt += e.question.toUtf8();
+        // Keep the command color in the display prompt only. The trailing
+        // space carries the reset before the private editor draws any input.
+        e.prompt += e.highlight
+            ? "\001\033[36m\001" + e.question.chopped(1).toUtf8() + "\001\033[0m\001 "
+            : e.question.toUtf8();
         QString text;
         if (readPrivate(text, PrivatePrompt::InlineQuestion)) {
             line = e.question + text;

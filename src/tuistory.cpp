@@ -74,7 +74,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
             QStringList completed;
             const auto setup = commands.askSetup(&completed);
             const auto event = screen.storyEvent(setup + feedback, footer, scroll,
-                                                  &input, Mode::Edit, &engine, completed);
+                                                  &input, Mode::Setup, &engine, completed);
             if (event.key == Key::Cancel) return;
             if (event.key == Key::Enter) {
                 const auto result = commands.configureAsk(QString::fromStdWString(input.text));
@@ -127,6 +127,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
         QElapsedTimer timer;
         timer.start();
         int scroll = 0;
+        const auto label = QObject::tr("Evaluating: %1").arg(*question);
         while (client.busy()) {
             QCoreApplication::processEvents();
             if (!client.busy()) break;
@@ -134,7 +135,8 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
             const auto elapsed = QString("%1  %2 s").arg(QString("|/-\\")[(ms / 125) % 4])
                 .arg(ms / 1000., 0, 'f', 1);
             const QStringList footer{elapsed, "Esc  " + QObject::tr("Cancel")};
-            if (screen.storyEvent(status + "\n" + *question, footer, scroll, nullptr, Mode::Waiting).key == Key::Cancel)
+            const auto body = status.isEmpty() ? label : status + "\n\n" + label;
+            if (screen.storyEvent(body, footer, scroll, nullptr, Mode::Waiting).key == Key::Cancel)
                 break;
         }
     };

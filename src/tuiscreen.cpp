@@ -925,11 +925,11 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             }
             drawHints(footer);
             if (input) {
-                const bool color = mode == StoryMode::Edit && engine && highlightInput;
+                const bool color = (mode == StoryMode::Edit || mode == StoryMode::Setup) && engine && highlightInput;
                 const int top = LINES - lines - 2;
                 frame(top - 1, 0, top + lines, COLS);
                 drawDraft(*input, layout, top, lines, color ? draftStyles(*input, *engine) : std::vector<int>{},
-                          mode == StoryMode::Normal);
+                          mode == StoryMode::Normal || mode == StoryMode::Edit);
             }
         }
         if (refresh() == ERR) return {Key::Error};
@@ -1240,7 +1240,12 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
     }
     if (!choices && layout.rows.back().line > 1 && view.message.isEmpty())
         right(top - 1, 2, width - 2, " " + QObject::tr("Line %1").arg(layout.rows[layout.current].line) + " ");
-    const auto styles = highlightInput && !question ? draftStyles(draft, engine) : std::vector<int>{};
+    std::vector<int> styles;
+    if (highlightInput && question) {
+        // Only the fixed slash command is syntax. Never tokenize the private draft.
+        styles.resize(draft.text.size(), A_NORMAL);
+        std::fill_n(styles.begin(), std::min(draft.text.find(L' '), styles.size()), tokenStyle(Terminal::Role::Command));
+    } else if (highlightInput) styles = draftStyles(draft, engine);
     drawDraft(draft, layout, top, height, styles);
     return finish();
 }

@@ -388,7 +388,7 @@ if setup is incomplete. Enter each command while the instructions are visible.
 Esc returns to the calculator and keeps settings already saved. When setup
 is complete, type `/ask What is half of 42?` at
 an idle interactive prompt. Keep typing on the same line after `/ask `.
-Press Enter to submit or Esc to cancel. Only follow-up questions use `?`. The RPN editor uses `>`.
+Press Enter to submit or Esc to cancel. Question and RPN editors both use `?`.
 Every `/ask` question, including conversion requests, uses the configured
 solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
 Check the destination with `/llm status`. Network HTTP sends questions
@@ -400,7 +400,7 @@ Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question at the `?` prompt. Enter submits the whole revision.
 Each of up to two revisions restarts classification, retrieval and solving.
-The timeout pauses while you edit. If the RPN fails validation, the `>`
+The timeout pauses while you edit. If the RPN fails validation, the `?`
 prompt lets you correct it locally and press Enter to review it.
 Indexing can add more calls. Each call may incur a
 charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use

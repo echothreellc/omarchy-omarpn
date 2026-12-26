@@ -391,7 +391,9 @@ def check_tui_recovery(env, server, config):
                 term.send("y\r")
             try:
                 assert ready.wait(3)
-                term.expect("Solver request")
+                waiting = term.expect("Solver request")
+                if b"Evaluating: private slow" not in waiting:
+                    term.expect("Evaluating: private slow")
                 if mode == "cancel":
                     resize(30, 8)
                     term.expect("40 x 10")
@@ -448,7 +450,7 @@ def check_tui_recovery(env, server, config):
         term.send("private action " + "x" * 90 + "\x0c")
         term.expect("Stack [1]")
         term.expect("╭")
-        term.expect("/ask")
+        term.expect("\x1b[36m/ask")
         term.expect("private action")
         term.expect("╰")
         term.expect("Submit")
@@ -579,7 +581,8 @@ def check_ask(env, server, config):
         term.send("\x1b")
         assert b"/ask QUESTION" not in term.expect("omarpn>")
         term.send("/as\t")
-        assert b"\n" not in term.expect("/ask ")
+        prefix = "\x1b[36m/ask\x1b[0m " if "highlight = on" in config.read_text() else "/ask "
+        assert b"\n" not in term.expect(prefix)
         term.send("\x19" + question + "\r")
         term.expect("[y/N]")
         term.send("y\r")
@@ -662,8 +665,8 @@ def check_tui_review(env, server, config, execution):
         server.answers = [solved]
         term.send("/ask private price 20% off\r")
         term.expect("Question: private price 20% off")
-        assert "120 25 % -" in server.calls[-1][3]["messages"][0]["content"]
         term.expect("Interpretation: private discount")
+        assert "120 25 % -" in server.calls[-1][3]["messages"][0]["content"]
         term.expect("Assumption: before tax")
         term.expect("OmaRPN: 20")
         term.expect("Suggested unit (unverified): USD")
@@ -728,7 +731,7 @@ def check_review(env, server, config, execution):
         term.expect("Related examples:")
         term.expect("Division by zero")
         term.expect("Edit the RPN and review the result.")
-        term.expect("> 100 0 /")
+        term.expect("? 100 0 /")
         assert len(solver_calls(server)) == 1
         term.send("\x01\x0b100 20 100 / *\r")
         term.expect("OmaRPN: 20")
@@ -742,7 +745,7 @@ def check_review(env, server, config, execution):
             term.send("\r")
             time.sleep(.1)
         term.send("E")
-        term.expect("> ")
+        term.expect("? ")
         term.expect("100 20 100 / *")
         term.send("\x011\x0b")  # move home, insert 1, kill the suffix
         term.send(" 0 /\r")

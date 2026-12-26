@@ -110,7 +110,7 @@ public:
     bool confirmModel(const QString &message);
     bool freshInput();
     bool pendingInput() const;
-    enum class StoryMode { Normal, Waiting, Consent, Edit };
+    enum class StoryMode { Normal, Waiting, Consent, Edit, Setup };
     Event storyEvent(const QString &body, const QStringList &footer, int &scroll,
                      const Draft *input = nullptr, StoryMode mode = StoryMode::Normal,
                      const Backend *engine = nullptr, const QStringList &dimmed = {});

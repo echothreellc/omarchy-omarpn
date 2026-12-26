@@ -172,7 +172,7 @@ Esc returns to the calculator and keeps settings already saved. When setup
 is complete, type `/ask What is half of 42?`
 and press Enter. The question stays in the calculator input box.
 Tab completes the command. After the space, ↑ and ↓ move through wrapped
-question text without recalling history. Follow-up questions use a `?` prompt.
+question text without recalling history. Question and RPN editors both use a `?` prompt.
 Check `/llm status` before asking. Conversion questions also go to the
 provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Network HTTP sends them immediately.
 HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the

@@ -302,7 +302,7 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
         if (key == 'e') {
             QString expression = proposal.tokens.join(' ');
             bool reviewed = false;
-            while (CliEditor::readPrivate(expression, CliEditor::PrivatePrompt::Rpn)) {
+            while (CliEditor::readPrivate(expression, CliEditor::PrivatePrompt::Question)) {
                 const auto status = workspace.editStory(proposal, expression);
                 if (status == Status::Stale) {
                     err << QObject::tr("Calculation unavailable") << Qt::endl;
@@ -662,7 +662,7 @@ int main(int argc, char **argv) {
                             output << (completed.contains(line) ? colors.dim(line) : line) << '\n';
                         output << "Esc " << QObject::tr("Cancel") << Qt::endl;
                         QString command;
-                        if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Rpn)) break;
+                        if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Setup)) break;
                         output << workspace.configureAsk(command) << Qt::endl;
                     }
                     if (workspace.askReady()) output << QObject::tr("Setup complete. Run /ask again.") << Qt::endl;
