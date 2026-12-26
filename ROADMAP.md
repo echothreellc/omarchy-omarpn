@@ -125,11 +125,11 @@ See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy
 
 Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnostics-and-implementation-milestones) before adding decision-model hints.
 
-- [x] R1. Bundle verified mathematical references and examples with stable IDs and keyword search. [Phase 8C results](docs/manual/llm-evaluation.md#phase-8-keyword-results) support keeping examples opt-in and deferring R2–R4.
+- [x] R1. Bundle verified mathematical references and examples with stable IDs and keyword search. [Phase 8C results](docs/manual/llm-evaluation.md#phase-8-keyword-results) support keeping examples opt-in. Continue with the [Phase 9 retrieval experiments](docs/proposals/LLM.md#llm-9--semantic-retrieval).
 - [ ] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
 - [ ] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
-  - [ ] [Evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
-- [ ] R4. Integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
+  - [ ] After solver evaluation, [evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
+- [ ] R4. Evaluate semantic and hybrid matching, integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
 - [x] Add [independent reasoning controls](docs/proposals/LLM.md#reasoning-controls-and-status) for solver and decision models in both terminal clients. Show requested and effective modes.
 - [ ] Run the [reasoning and retrieval experiment](docs/proposals/LLM.md#reasoning-and-retrieval-experiment) with `bin/llm-test --compare-thinking` and validate hardware-specific configuration recommendations on held-out problems.
 - [ ] Add [`bin/llm-test --optimize`](docs/proposals/LLM.md#automated-configuration-search) with balanced, accuracy, speed and low-memory profiles. Validate recommendations against the current settings on held-out cases and explain measured trade-offs.

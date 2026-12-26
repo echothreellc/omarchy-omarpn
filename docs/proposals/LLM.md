@@ -84,7 +84,8 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
 | `llm_decision_model` | unset | Optional classifier on the configured server. |
 | `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
-| `llm_retrieval_keywords` | `off` | Enable local keyword examples for the solver. Turning this off leaves offline help available. |
+| `llm_retrieval_mode` | `off` | Proposed in 9D. Choose `off`, `keywords`, `semantic` or `hybrid` for `/ask`. |
+| `llm_retrieval_fallback` | `off` | Proposed in 9D. On embedding failure, continue without examples (`off`), use local `keywords` or stop with an `error`. |
 | `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
 | `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
 | `llm_retrieval_cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
@@ -158,7 +159,7 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | --- | --- |
 | Solver unavailable or authentication rejected | Stop and identify the affected role without revealing credentials. Never retry rejected credentials. |
 | Decision service unavailable | Skip classification and use the original question. |
-| Embedding service unavailable | Use local keyword lookup when enabled, otherwise the compact prompt. Identify the fallback. |
+| Embedding service unavailable | Apply `llm_retrieval_fallback` and report what happened. Never switch providers or models. |
 | SQLite unavailable | Use memory for `auto` or `cpp`. Stop if `sqlite-vec` was explicitly required. |
 | Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
 | Context too small | Remove optional references before sending. If still too large or rejected by the server, explain how to adjust the budget. |
@@ -188,7 +189,18 @@ Retrieval-augmented generation (RAG) gives the solver a few relevant references 
 
 ### Opt-in behavior
 
-Ordinary calculator use requires no model, index, SQLite cache or network access. Configuring only the solver leaves both auxiliary models disabled. The bundled reference can support local keyword lookup without generating embeddings. Only setting `llm_embedding_model` enables vector retrieval on an authorized request. Selecting `sqlite` alone never enables embeddings or opens a cache. Unsetting the embedding model stops indexing and releases the in-memory index. Clear any previously persisted vectors explicitly before disabling persistence. The decision model works independently. Neither terminal feature requires MCP.
+Ordinary calculator use and offline reference help require no model, index, SQLite cache or network access. In 9A, configuring `llm_embedding_model` permits explicit index and search commands without a solver. It does not enable embeddings for `/ask`. Selecting SQLite alone never opens the cache. Unsetting the model cancels indexing and releases the in-memory index. The decision model remains independent.
+
+In 9D migrate the existing `llm_retrieval_keywords` preference. Read `on` as `keywords` and `off` as `off` when the new mode is absent. An explicit mode wins. Write the canonical key on the next settings save. Test both clients with old, new and mixed configurations. Keep keyword behavior unchanged until 9D.
+
+| Mode | How `/ask` chooses examples | Extra requests with a ready index |
+| --- | --- | --- |
+| `off` | Use the compact solver prompt alone. | None |
+| `keywords` | Use Phase 8 phrase matching and exclusions. | None |
+| `semantic` | Rank supported references by embedding similarity. | One query embedding |
+| `hybrid` | Retrieve semantic candidates and refine them with deterministic rules. | One query embedding |
+
+Apply fallback only when the requested search cannot run, including insufficient time for indexing. A successful search with no confident match sends no example. Report the requested and effective modes and the reason for any change. Cancellation, declined consent and explicit backend errors stop the request. Never silently switch models or servers.
 
 ### Reviewed content
 
@@ -217,15 +229,16 @@ Validate IDs, references, units and operation dependencies at build or test time
 
 ### Storage and search selection
 
-Storage controls where catalog vectors live. The backend controls how OmaRPN ranks them. The following example assumes the [R3 evaluation](#evaluate-sqlite-vec-during-r3) supports shipping the extension. The decision model can be omitted.
+Storage controls where catalog vectors live. The backend controls how OmaRPN ranks them. The proposed 9D configuration below needs no decision model. Use C++ ranking for both cache types through 9D. The extension choices in the table apply only if the [9E evaluation](#evaluate-sqlite-vec-during-r3) justifies shipping them.
 
 ```text
 /config set llm_provider ollama
 /config set llm_url http://localhost:11434
 /config set llm_model granite4.2:3b
 /config set llm_context_size 16384
-/config set llm_decision_model tev1:0.8b
 /config set llm_embedding_model nomic-embed-text:latest
+/config set llm_retrieval_mode hybrid
+/config set llm_retrieval_fallback keywords
 /config set llm_retrieval_count 2
 /config set llm_retrieval_budget 512
 /config set llm_retrieval_cache sqlite
@@ -242,29 +255,28 @@ Resolve the combination on an authorized retrieval request so users can set pref
 
 ### Retrieval diagnostics
 
-`/llm retrieval status` reports local state. Example after a successful search:
+Expose the same commands, help and completion in the CLI and TUI. None invokes the solver.
 
-```text
-Embedding model    nomic-embed-text:latest
-Cache requested    sqlite
-Cache active       sqlite
-Backend requested  auto
-Backend active     sqlite-vec
-Extension version  0.1.9
-Indexed entries    428
-Vector dimensions  768
-Cache size         1.42 MiB
-Cache status       Ready
-```
+| Command | Behavior |
+| --- | --- |
+| `/llm retrieval status` | Report local state without contacting a provider, opening a cache, building an index or loading an extension. |
+| `/llm retrieval build` | Prepare the index, reusing valid entries and embedding missing or changed documents. |
+| `/llm retrieval test TEXT` | Show ranked IDs, scores, keyword evidence, exclusions, budget decisions and the selected example exactly as it would appear in the prompt. |
+| `/llm retrieval rebuild` | Regenerate the active index and replace it only after validation. |
+| `/llm retrieval clear` | Clear owned index data locally. Allow cleanup after the embedding model or persistence has been disabled. |
 
-Show the reason for any fallback or error. Use “Disabled” when embeddings are off and “Not initialized” before first use or after settings change. Leave unavailable fields blank. Status never contacts a provider, builds an index or loads an extension. Use `/llm retrieval test TEXT` to exercise the configured search without invoking the solver.
+Keep test text inline and private using the same editing, consent, cancellation and history protections as `/ask`. Before 9D, test semantic ranking independently of the solver mode. In 9C show how hybrid rules change the ranking. Report embedding failures directly so a fallback cannot mask a failed diagnostic.
+
+Status shows requested and active cache and backend, embedding model and revision, dimensions, library size, cached and pending counts, cache bytes, last successful rebuild, extension version if active and any fallback reason. Distinguish disabled, uninitialized, building, ready and failed states. Leave unknown measurements blank.
+
+Keep the approval screen focused on the calculation. In `/llm inspect`, show requested and effective mode, embedding model, cache, candidate count, selected IDs, similarity and keyword evidence, estimated reference tokens, embedding time and search time. Preserve one-shot inspection and redaction rules.
 
 ### Building the index
 
 1. On the first authorized search, build a deterministic document string per entry from its topic, description, synonyms, reference and example question. Keep executable examples in the trusted bundle. Record a version for the formatting and any model-specific document and query prefixes.
 2. Resolve the cache namespace from the provider, endpoint identity, embedding model and revision, formatting version and language. Hash the exact input for each ID. Compare the bundle manifest on each load. Reuse unchanged entries and embed only missing or changed documents. Exclude deleted IDs immediately. Rebuild the whole namespace if model revision or vector dimension changes. If a mutable tag changes without a detectable revision, allow a manual rebuild.
 3. Send bounded batches through [OpenAI-compatible embeddings](https://docs.ollama.com/api/openai-compatibility) or [native Ollama embeddings](https://docs.ollama.com/capabilities/embeddings). Match responses to input positions. Reject incomplete or duplicate positions, inconsistent dimensions, nonfinite elements, zero norms and oversized payloads. Give indexing its own bounded response size based on batch size and dimension. Keep the solver's 128 KiB limit separate.
-4. Normalize vectors to unit length and pack them into a contiguous float32 array with a parallel array of stable IDs. Publish a complete snapshot only after validation. Release it on configuration change. Keep cold builds cancellable, show progress and fall back to keyword lookup if the request deadline cannot accommodate indexing.
+4. Normalize vectors to unit length and pack them into a contiguous float32 array with a parallel array of stable IDs. Publish a complete snapshot only after validation. Release it on configuration change. Show progress and support immediate cancellation. Reserve time for the solver and apply the configured fallback if indexing cannot fit. Before remote indexing show the uncached entry count and request ceiling and obtain batch approval. Keep the existing HTTP warning without an additional transport approval. Never download models or start unsolicited background work.
 
 ### SQLite persistence and in-memory ranking
 
@@ -285,11 +297,11 @@ CREATE TABLE catalog_vectors (
 
 Use a versioned schema and little-endian float32 encoding. Treat the database as disposable. Check size, IDs, hashes, dimensions and numeric validity again on load. Resolve all reference text and tokens from the bundled library. Store only opaque namespace identifiers and catalog vector records. Never persist user questions, query vectors, matches, model replies, credentials or calculator state.
 
-The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/omarpn/` (default `~/.cache/omarpn/`) with a private directory and owner-only files. Neither models nor the evaluator choose paths or issue SQL. Use bound parameters. Build outside write transactions, then atomically update changed rows and prune removed rows within the namespace. Keep lock waits short for concurrent terminals. On unavailable SQLite support, contention, corruption or unwritable storage, continue in memory with a warning for `auto` and `cpp`. Explicit `sqlite-vec` requests fail as described above. Keep the SQLite dependency optional and confined to terminal builds. Do not touch this file in memory mode.
+The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/omarpn/` (default `~/.cache/omarpn/`) with a private directory and owner-only files. Neither models nor the evaluator choose paths or issue SQL. Use bound parameters. Build outside write transactions, then atomically update changed rows and prune removed rows within the namespace. Keep lock waits short for concurrent terminals. On unavailable SQLite support, contention, corruption or unwritable storage, continue in memory with a warning for `auto` and `cpp`. Explicit `sqlite-vec` requests fail as described above. Keep the SQLite dependency optional and confined to terminal builds. Memory mode never accesses the file during normal operation. Explicit cleanup is the exception. Clear only the active namespace when identifiable. If the model was removed, show the affected cache scope and require confirmation before clearing all OmaRPN catalog vectors. Never delete unrelated files.
 
 ### Evaluate sqlite-vec during R3
 
-Prior successful use in another project makes [sqlite-vec](https://alexgarcia.xyz/sqlite-vec/c.html) a candidate for SQL-based nearest-neighbor queries. Prototype a `vec0` table with cosine distance. Compare it with the memory-only scan and SQLite-backed C++ scan using identical vectors, profile filters and questions. Verify top-four agreement including ties. Measure cold startup, warm query latency, rebuild time, memory and database size at realistic and larger catalog sizes. Time embedding generation separately.
+Run this R3 experiment last, in 9E. At 32 entries and 768 dimensions the raw float32 vectors occupy only 96 KiB. Require a measured benefit at realistic sizes before adding a dependency. Prior successful use in another project makes [sqlite-vec](https://alexgarcia.xyz/sqlite-vec/c.html) a candidate for SQL-based nearest-neighbor queries. Prototype a `vec0` table with cosine distance. Compare it with the memory-only scan and SQLite-backed C++ scan using identical vectors, profile filters and questions. Verify top-four agreement including ties. Measure cold startup, warm query latency, rebuild time, memory and database size at realistic and larger catalog sizes. Time embedding generation separately.
 
 Check native CLI and TUI packaging on Arch with the [community AUR package](https://aur.archlinux.org/packages/sqlite-vec) and upstream C integration. The [official Python bindings](https://archlinux.org/packages/extra/x86_64/python-sqlite-vec/) should stay outside the calculator's dependencies. Use only trusted packaged code. Verify automatic fallback to C++ when the extension is missing or incompatible. Record benchmark results and maintenance costs before deciding whether to offer this optional backend.
 
@@ -315,18 +327,18 @@ Only probe the trusted system extension path during authorized SQLite retrieval 
 
 ### Query and prompt assembly
 
-1. Embed the question with the same model and matching query format. Discard its vector after ranking. For “How much water fits in a round tank 6 feet across and 8 feet tall?”, look for cylinder capacity, diameter to radius, volume conversion and gallon ambiguity. Ask about the shape and gallon convention if unclear.
-2. Filter unsupported entries using the active profile. Compute the dot product of the normalized query and each normalized document. Rank descending with stable ID tie-breaking. A flat scan costs O(entries × dimensions). At 768 dimensions, 1,000 vectors occupy about 2.93 MiB before metadata. Benchmark larger libraries before considering approximate search.
-3. Preserve exact command and unit matches. Remove duplicate examples, skip low-quality matches using thresholds calibrated per model and allow fewer than four results. Optional classifier topics can boost relevance. Never exclude all other topics based on a predicted label.
-4. Reserve room for instructions, question, clarification and output first. Include whole entries up to the smaller of the remaining context and retrieval budget, subject to the count limit. Skip oversized entries. Show reference IDs in the preview for inspection. Similarity is a ranking signal and cannot establish correctness.
-5. Send the assembled prompt to `granite4.2:3b` in the example setup. Apply the same independent token and dimensional checks even when a retrieved example looks identical. If embeddings are disabled or unavailable, use local keyword matches when enabled or the compact reference. Never switch servers.
+1. Embed the original question using the same model and revision as the index. Apply the model’s query prefix automatically and version it alongside the document prefix. Discard the query vector after ranking.
+2. Filter unsupported operations and units. Rank normalized vectors by exact dot product with stable ID tie-breaking. Keep exact command and unit matches. A flat scan costs O(entries × dimensions).
+3. In hybrid mode, use phrase matches, exclusions and operand relationships to refine the candidates. Distinguish “20% of 450”, “20% off 450”, “20% more than 450” and “450 is 20% of what?”. Reject conflicting or duplicate examples. Calibrate both a minimum similarity and a minimum lead over competing interpretations per embedding model on separate tuning cases. Return no example when confidence is insufficient.
+4. Reserve space for instructions, question, clarifications, repairs and output first. Normally include one whole Phase 8 example. Keep the configurable defaults of two references and 512 estimated tokens total. Skip entries that do not fit.
+5. Send only compact hints and examples to the solver. Keep vectors, scores, ranking metadata and library JSON out of the prompt. Preserve the response schema, independent validation and explicit approval. Similarity never authorizes execution.
 
 ### Diagnostics and implementation milestones
 
 - **R1 — Library.** Ship reviewed entries, schema checks, verified examples and deterministic keyword lookup. Reuse the content for conventional help. Keep future semantic help, formula lookup, example discovery and MCP reference access independently selectable.
 - **R2 — Index.** Add model adapters, in-memory ranking and `/llm retrieval test TEXT`. Show ranked IDs, scores and budget decisions without contacting the solver. Apply the same consent, history exclusion and cancellation rules as `/ask`. Test fixed synthetic vectors, ties, poor matches and invalid responses without network access.
-- **R3 — Persistence.** Add optional SQLite caching. Keep `/llm retrieval status` local and show mode, model, entry count, dimensions and cache health. Provide explicit `/llm retrieval rebuild` and `/llm retrieval clear` for the active namespace. Clear only owned records and memory. Test all six cache and backend combinations, disabled retrieval, diagnostics before initialization, strict errors versus automatic fallback, cold starts, cross-client reuse, changed entries, model swaps, concurrent writers, interrupted rebuilds, corrupted rows and privacy exclusions.
-- **R4 — Solver integration.** Test prompt limits and unsupported operations. Label relevant IDs for held-out paraphrases and unrelated questions. Measure recall at four, first relevant rank, irrelevant matches, cold and warm latency, API calls, memory and prompt tokens. Compare final answer accuracy against solver-only and keyword baselines before adding classifier hints. Retain simple keyword retrieval when extra inference offers no measurable benefit.
+- **R3 — Persistence.** Add optional SQLite caching. Keep `/llm retrieval status` local and show mode, model, entry count, dimensions and cache health. Extend build, rebuild and clear to persistent storage, including cleanup after disabling embeddings. Clear only owned records and memory. Test C++ ranking with both caches in 9B and the six proposed cache and backend combinations in 9E. Cover disabled retrieval, diagnostics before initialization, strict errors versus automatic fallback, cold starts, cross-client reuse, changed entries, model swaps, concurrent writers, interrupted rebuilds, corrupted rows and privacy exclusions.
+- **R4 — Solver integration.** Test prompt limits and unsupported operations. Label relevant IDs for held-out paraphrases and unrelated questions. Measure recall at four, first relevant rank, irrelevant matches, cold and warm latency, API calls, memory and prompt tokens. Compare semantic and hybrid accuracy against solver-only and keyword baselines before adding classifier hints. Retain simple keyword retrieval when extra inference offers no measurable benefit.
 
 ## Unit identification and dimensional analysis
 
@@ -565,7 +577,7 @@ Record the application commit, dataset, prompt, schema and operation catalog rev
 | 6 | Solver-only baseline, repeated cold and warm runs and side-by-side model comparisons |
 | 7 | CLI and TUI parity on the same hardware |
 | 8 | Keyword examples from the knowledge library |
-| 9 | Semantic retrieval with `--with-retrieval`, including relevance, accuracy and cost |
+| 9 | Compare all four retrieval modes with `--with-retrieval`. Measure relevance, accuracy, latency, model residency and cost. |
 | 10 | Classifier hints with `--with-decision`, combined retrieval and decision models, and unit checks |
 | 11 | Paired reasoning comparisons and bounded configuration optimization |
 
@@ -726,16 +738,25 @@ Keep the solver response schema unchanged. Keyword lookup runs locally in both t
   - Report relevant, missed and irrelevant matches, copied values, first-pass validity, answer accuracy by category, regressions, prompt tokens, request counts and latency. Compare percentages and multistep results with the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline).
   - Record whether to keep, tune or disable keyword examples by default. Identify remaining retrieval failures that might justify embeddings. Defer Phase 9 if the expected improvement does not justify its hardware, latency and maintenance costs.
 
-**8C decision.** Keep keyword examples opt-in. The [paired run](../manual/llm-evaluation.md#phase-8-keyword-results) scored 32/49 in both modes. Defer Phase 9 while investigating invalid model responses and RPN errors. Reassess if missed references become the limiting factor.
+**8C outcome.** The [paired run](../manual/llm-evaluation.md#phase-8-keyword-results) scored 32/49 in both modes. Keep examples opt-in. Proceed with Phase 9 to test whether semantic matching improves paraphrase coverage. Track invalid responses and RPN errors separately from retrieval misses.
 
 ### LLM-9 — Semantic retrieval
 
-Follow the [retrieval milestones](#diagnostics-and-implementation-milestones) for detailed checks.
+Follow the [retrieval checks](#diagnostics-and-implementation-milestones). Keep the solver prompt compact and evaluate matching independently before integrating it into `/ask`.
 
-- [ ] **9A (R2)** Build the in-memory embedding index, exact cosine ranking and standalone retrieval diagnostics.
-- [ ] **9B (R3)** Add optional SQLite persistence, cache maintenance and cross-client invalidation. Test concurrency, corruption and privacy.
-- [ ] **9C (R3)** Evaluate `sqlite-vec` against C++ ranking for correctness, speed, packaging and fallback.
-- [ ] **9D (R4)** Integrate retrieval within prompt budgets. Compare relevance, accuracy and cost against keyword and solver-only baselines before adding classifier hints.
+- [ ] **9A (R2) — In-memory index and diagnostics.** Implement bounded native Ollama and OpenAI-compatible batches, model-specific prefixes, exact cosine ranking and the [standalone commands](#retrieval-diagnostics). Verify cancellation, progress, privacy and operation without a solver.
+- [ ] **9B (R3) — Optional persistence.** Share validated SQLite catalog vectors between clients. Test incremental refresh, model changes, concurrent writers, interrupted rebuilds, corruption, memory fallback and cleanup after disabling embeddings.
+- [ ] **9C (R4) — Semantic and hybrid matching.** Calibrate similarity and ambiguity thresholds, apply deterministic rules and evaluate ranked results without solver calls. Gradually expand toward 75–100 verified entries covering distinct mathematical structures. Avoid near-duplicates and keep evaluation questions separate.
+- [ ] **9D (R4) — Solver integration and evaluation.** Migrate preferences, implement all four modes and fallback, and extend inspection. Run the approved comparison below and document the trade-offs before changing defaults.
+- [ ] **9E (R3 experiment) — Evaluate sqlite-vec.** Compare correctness, speed, resource use, packaging and fallback with C++ ranking. Record a decision on shipping the extension. SQLite persistence remains useful independently.
+
+#### Phase 9 evaluation
+
+In 9C label relevant IDs for unseen paraphrases, similar wording requiring different operations, ambiguous inputs and unrelated questions. Report recall at four candidates separately from precision among selected references, first relevant rank, incorrect matches and abstentions. Keep tuning and held-out cases separate.
+
+In 9D compare `off`, `keywords`, `semantic` and `hybrid` on identical cases with the same hardware, solver revision, reasoning, sampling, context and output limits. Keep the decision model disabled. Rotate order across repetitions. Record actual modes and fallbacks separately so a failed embedding run cannot count as a successful semantic comparison. Count indexing, discovery, embedding, solver and follow-up calls against the approved ceiling.
+
+Report accuracy by category, first-pass RPN validity, copied-value flags, gains, regressions, prompt tokens and end-to-end latency. Measure cold indexing, warm query embedding, local ranking and solver time separately. Check whether both models stay resident, repeated loads occur or memory pressure increases. Record independent keep-alive settings and available RAM and VRAM observations. Mark unobservable remote measurements unknown. Retain simpler modes when extra inference yields no measurable benefit.
 
 ### LLM-10 — Decision model and units
 
@@ -778,7 +799,7 @@ Version the knowledge library, individual entries, prompt templates, response sc
 
 1. Build the shared evaluator and catalog. Test invalid tokens in every position, hidden commands, malformed numbers, domain errors, operand order, cancellation and limits. Verify stored precision, LAST X, undo, redo and stale-session rejection. Run engine coverage.
 2. Deliver the two-setting OpenAI-compatible path in both terminals. Add native Ollama context control and explicit authentication tests. Use a local mock server in CI. Check exact payloads, secret redaction, redirects, timeout, late responses, oversized replies, injection attempts and zero requests while disabled. Exercise both terminals through pseudo-terminals with highlighting on and off. Inspect raw history and saved sessions. Update help, completion, translations, README and manuals at implementation time.
-3. Complete R1 and record the Phase 8C decision. If semantic retrieval proceeds, complete [R2–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Reuse the [versioned evaluation dataset](#version-and-validate-the-dataset) as each configuration ships. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
+3. Complete R1 and record the Phase 8C decision. Complete [R2–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Reuse the [versioned evaluation dataset](#version-and-validate-the-dataset) as each configuration ships. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
 4. Test the [unit-aware profile](#unit-identification-and-dimensional-analysis) with mixed measurements, compound units, temperature offsets, dimensionless ratios, ambiguous gallons and deliberately incompatible results. Compare deterministic parsing alone with classifier hints and structured extraction. Score quantity recognition, target selection, unnecessary clarification and incorrect acceptance separately. Verify typed values survive acceptance and undo/redo.
 5. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
 
