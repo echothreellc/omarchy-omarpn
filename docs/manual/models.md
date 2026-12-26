@@ -296,9 +296,13 @@ active snapshot without opening the database.
 
 ## Keyword examples
 
-Both clients search 80 bundled English examples locally. Try `/help percent.discount`
+Both clients search 81 bundled English examples locally. Try `/help percent.discount`
 or `/help sale price` offline. Tab completes reference IDs. Help queries
 follow normal command history rules. Keep private questions in `/ask`.
+
+Use `/help percent.tipamount` for the tip alone (`48 15 * 100 /` gives 7.2).
+Use `/help percent.tip` for the total bill (`56 15 % +` gives 64.4). The
+`%` operator keeps the base on the stack so `+` can add the tip to it.
 
 To try keyword evidence alongside semantic search, set
 `/config set llm_retrieval_mode hybrid`. Then ask

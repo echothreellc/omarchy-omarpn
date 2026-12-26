@@ -37,6 +37,13 @@ int main(int argc, char **argv) {
         CHECK(kitchen.hints.first().contains(R"({"rpn":"2_tbsp","target":"tsp"})"));
     }
 
+    auto tip = lookup("Find just the tip on a $90 meal at 12%.");
+    CHECK(tip.ids == QStringList{"percent.tipamount"});
+    tip.functions.tokens << "%";
+    tip.adaptExamples({}, 512);
+    CHECK(tip.hints.first().contains(R"({"rpn":"48 15 * 100 /"})"));
+    CHECK(lookup("Total bill including the tip").ids == QStringList{"percent.tip"});
+    CHECK(lookup("Total including tax").ids == QStringList{"percent.tax"});
     const auto discount = lookup("20% OFF 450");
     CHECK(discount.ids == QStringList{"percent.discount"} && discount.estimate <= 512);
     CHECK(discount.hints.first().contains("120 1 25 100 / - *") && !discount.hints.first().contains("{"));

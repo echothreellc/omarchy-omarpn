@@ -205,21 +205,21 @@ def main():
         if subprocess.run([bench.DRIVER, "--check-vec"]).returncode == 0:
             assert run("--all", "--embedding-model", "two")
             full = json.loads(latest().read_text())
-            assert full["requests"] == 17 and full["manifest"]["limit"] == 25
-            assert full["summary"]["one + semantic"]["embedding_calls"] == 11
+            assert full["requests"] == 18 and full["manifest"]["limit"] == 26
+            assert full["summary"]["one + semantic"]["embedding_calls"] == 12
             assert full["summary"]["one + hybrid"]["embedding_calls"] == 1
             # Run all six arms on one fixed case. Check the actual driver,
             # request accounting, and isolation of every new catalog cache.
             import function_evaluation as functions
             args = argparse.Namespace(url=f"http://127.0.0.1:{server.server_port}",
-                model="one", embedding_model="two", dry_run=False, max_requests=24)
+                model="one", embedding_model="two", dry_run=False, max_requests=25)
             initial = server.calls
             with patch.object(functions, "CASES", [("basic1", "Factorial of 4?", 24, "fact")]), \
                     patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value="y"), \
                     redirect_stdout(StringIO()), bench.driver() as send:
                 functions.evaluate(send, args)
             report = json.loads(next(bench.OUTPUT.glob("functions-*.json")).read_text())
-            assert report["complete"] and report["requests"] == server.calls - initial == 24
+            assert report["complete"] and report["requests"] == server.calls - initial == 25
             assert len(report["summary"]) == 6 and all(a["correct"] == 1 for a in report["summary"].values())
             assert report["summary"]["dynamic"]["hits"] == 1 and report["summary"]["base"]["hits"] == 0
             assert "private-" not in json.dumps(report)
@@ -232,7 +232,7 @@ def main():
                     redirect_stdout(StringIO()), bench.driver() as send:
                 units.evaluate(send, args)
             report = json.loads(next(bench.OUTPUT.glob("units-*.json")).read_text())
-            assert report["complete"] and report["requests"] == server.calls - initial <= 24
+            assert report["complete"] and report["requests"] == server.calls - initial <= 25
             assert set(report["summary"]) == {"scalar", "decision", "embedding", "both"} and all(a["correct"] == 1 for a in report["summary"].values())
             assert report["summary"]["decision"]["fallback"] == 1
             assert "private-" not in json.dumps(report)

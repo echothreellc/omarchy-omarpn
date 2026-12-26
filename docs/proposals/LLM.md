@@ -359,8 +359,8 @@ Apply fallback only when the requested search cannot run, including insufficient
 
 Bundle versioned JSON with both terminal clients. Register bundled resources in `src/knowledge.qrc` and verify headless packaging. Give each entry a stable ID, kind, topic, searchable description, synonyms, required operations, reference text and optional verified example. Cover commands and stack effects, formulas, units, worked problems, common mistakes and everyday terminology. Link operations to the restricted catalog by canonical name. Generate syntax and operand order from that catalog to avoid maintaining conflicting definitions.
 
-Library revision 4 contains 80 searchable questions. Fourteen have a
-physical variant and eight have a percentage variant. Index the question,
+Library revision 5 contains 81 searchable questions. Fourteen have a
+physical variant and nine have a percentage variant. Index the question,
 title and search phrases once per entry. Changing only the proposed RPN
 does not require embedding the same text again. New or changed search
 documents are indexed on demand.
