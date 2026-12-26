@@ -4,6 +4,12 @@
 
 The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw (Arch package `ncurses`), GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Build from source](../manual/install.md#build-from-source).
 
+Install `ccache` optionally to reuse C++ compilations across builds. CMake
+detects it on each configure and respects an existing compiler launcher.
+Use `ccache -s` to inspect local hits. Configure with
+`cmake -S . -B build -DOMARPN_USE_CCACHE=OFF` to opt out or set the option
+back to `ON` to restore detection. Arch package builds disable caching.
+
 | Command | Purpose |
 | --- | --- |
 | `bin/build` | Build `build/omarpn`, `build/omarpn-cli` and `build/omarpn-tui` |

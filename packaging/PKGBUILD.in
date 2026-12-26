@@ -7,7 +7,7 @@ pkgdesc='Scientific RPN calculator for Omarchy with desktop, command-line and fu
 url='https://github.com/echothreellc/omarchy-omarpn'
 arch=('x86_64' 'aarch64')
 license=('MIT')
-options=('!debug')
+options=('!debug' '!ccache')
 depends=('glibc' 'gcc-libs' 'sqlite' 'gmp' 'hicolor-icon-theme' 'libedit' 'libmpc' 'ncurses' 'mpfr>=4.2' 'qt6-base'
          'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal')
 optdepends=('ttf-ia-writer: preferred stack display font'
@@ -20,7 +20,7 @@ sha256sums=('@SHA256@')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
-  ./bin/build
+  CCACHE_DISABLE=1 ./bin/build
 }
 
 check() {
