@@ -14,7 +14,7 @@ struct Solution {
     bool repaired = false;
     QString text, unit, result;
     QStringList assumptions, tokens;
-    QString review() const;
+    QString review(const QString &question = {}) const;
 };
 Solution parseProposal(const QString &content);
 Request storyRequest(const QString &question);

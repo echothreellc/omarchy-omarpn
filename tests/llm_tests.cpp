@@ -297,6 +297,10 @@ int main(int argc, char **argv) {
             const auto discount = solve({solved});
             CHECK(discount.review().contains("OmaRPN: 20") && discount.review().contains("discount"));
             CHECK(discount.review().contains("Check whether") && !discount.repaired);
+            CHECK(discount.review("How much?") ==
+                  "Question: How much?\n\nInterpretation: discount\nAssumption: before tax\n\n"
+                  "RPN: 100 20 100 / *\nOmaRPN: 20\n\nSuggested unit (unverified): USD\n\n"
+                  "Check whether the calculation answers your question.");
             solver.discardStory();
             CHECK(solver.acceptStory(discount.id) == Status::Stale);
             auto inspect = [&] { return solver.llm.diagnostics("inspect", {}, {}); };

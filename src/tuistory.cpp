@@ -100,7 +100,7 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
     int scroll = 0;
     bool burst = false;
     while (screen.freshInput()) {
-        const auto body = proposal.review() + "\n\n" + QObject::tr("Question") + ": " + *question;
+        const auto body = proposal.review(*question);
         while (true) {
             const auto footer = solved ? storyHints(session, screen.draftWidth()) : "Esc  " + QObject::tr("Close");
             const auto event = screen.storyEvent(body, footer, scroll);

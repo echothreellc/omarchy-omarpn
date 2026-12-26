@@ -80,19 +80,25 @@ Solution parseProposal(const QString &content) {
     return proposal;
 }
 
-QString Solution::review() const {
-    QStringList lines;
-    if (repaired) lines << QObject::tr("Repaired proposal");
-    if (outcome == Outcome::Clarification) lines << QObject::tr("Question") + ": " + text;
-    if (outcome == Outcome::Unsupported) lines << QObject::tr("Unsupported") + ": " + text;
-    if (outcome == Outcome::Solved && id) {
-        if (!text.isEmpty()) lines << QObject::tr("Interpretation") + ": " + text;
-        for (const auto &item : assumptions) lines << QObject::tr("Assumption") + ": " + item;
-        lines << "RPN: " + tokens.join(' ') << "OmaRPN: " + result;
-        if (!unit.isEmpty()) lines << QObject::tr("Suggested unit (unverified)") + ": " + unit;
-        lines << QObject::tr("Check whether the calculation answers your question.");
+QString Solution::review(const QString &question) const {
+    QStringList sections;
+    if (!question.isEmpty()) sections << QObject::tr("Question") + ": " + question;
+    QStringList explanation;
+    if (repaired) explanation << QObject::tr("Repaired proposal");
+    if (outcome == Outcome::Clarification) explanation << QObject::tr("Question") + ": " + text;
+    if (outcome == Outcome::Unsupported) explanation << QObject::tr("Unsupported") + ": " + text;
+    const bool solved = outcome == Outcome::Solved && id;
+    if (solved) {
+        if (!text.isEmpty()) explanation << QObject::tr("Interpretation") + ": " + text;
+        for (const auto &item : assumptions) explanation << QObject::tr("Assumption") + ": " + item;
     }
-    return lines.join('\n');
+    if (!explanation.isEmpty()) sections << explanation.join('\n');
+    if (solved) {
+        sections << "RPN: " + tokens.join(' ') + "\nOmaRPN: " + result;
+        if (!unit.isEmpty()) sections << QObject::tr("Suggested unit (unverified)") + ": " + unit;
+        sections << QObject::tr("Check whether the calculation answers your question.");
+    }
+    return sections.join(question.isEmpty() ? "\n" : "\n\n");
 }
 }
 
