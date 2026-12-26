@@ -3,7 +3,7 @@
 
 namespace Terminal::Llm {
 inline constexpr int promptRevision = 4;
-inline constexpr int schemaRevision = 2;
+inline constexpr int schemaRevision = 3;
 inline constexpr int catalogRevision = 2;
 
 enum class Outcome { Failed, Solved, Clarification, Unsupported };

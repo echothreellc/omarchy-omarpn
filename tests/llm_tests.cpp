@@ -123,10 +123,15 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=4 schema=2 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=4 schema=3 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
-    CHECK(sample.outcome == Outcome::Solved && sample.unit == "pens");
+    CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
+    CHECK(parseProposal(R"({"rpn":"A B /","unit":"rate"})").unit == "rate");
+    CHECK(parseProposal(R"({"rpn":"1","tokens":["2"]})").error == Error::Invalid);
+    CHECK(parseProposal(R"({"rpn":"1","status":"unsupported"})").error == Error::Invalid);
+    CHECK(parseProposal(R"({"rpn":"1","script":"quit"})").error == Error::Invalid);
+    CHECK(parseProposal(R"({"rpn":" "})").error == Error::Invalid);
     const QStringList answers{"9", "5", "14", "3.5", "3"};
     int example = 0;
     for (const auto &line : prompt.instructions.split('\n')) {
