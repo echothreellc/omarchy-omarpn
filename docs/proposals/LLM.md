@@ -8,6 +8,14 @@ See [security risks and mitigations](#security-risks-and-mitigations) for the th
 
 **Availability requirement.** OmaRPN must remain usable when every AI component is disabled, missing, misconfigured or failing. Test startup, ordinary calculations, preference repair, session save and restore, and shutdown with an unreachable provider and a broken cache. Keep failures local to the affected request. Never wait for a model to exit the calculator.
 
+## Keep requests simple for local models
+
+Give each request one task. The solver translates the question into RPN. OmaRPN validates the reply, performs the arithmetic and manages session state.
+
+Keep prompts short and direct. Use flat JSON with only the fields needed for the reply. Include a short worked example when it helps with the specific calculation. Keep optional reasoning off the critical path.
+
+Before adding instructions, fields or examples, compare accuracy, refusals and latency on a local model against the [solver baseline](../manual/llm-evaluation.md#first-comparison-baseline).
+
 ## A first calculation
 
 ```text
@@ -671,9 +679,20 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-7 — Interactive TUI
 
-- [ ] **7A** Connect the TUI workspace to the shared request controller for consent, progress, clarification and cancellation.
-- [ ] **7B** Add preview, editing, acceptance and discard with matching menus and footer hints.
-- [ ] **7C** Test resize recovery, terminal restoration and CLI/TUI parity for privacy, results and undo.
+Reuse the [shared conversation controller](#interactive-conversation-lifecycle). Keep the CLI prompt, JSON format, restricted evaluator, reasoning settings and repair policy unchanged. Render the interface locally without extra model calls. Evaluate solver improvements separately.
+
+- [ ] **7A — Conversation.** Open `/ask` in a dedicated, scrollable overlay that adapts to the terminal size.
+  - Preserve the underlying workspace and restore its layout and focus on exit. Suspend unrelated calculator changes during the conversation.
+  - Show consent, an animated activity indicator, elapsed time and the current operation or clarification round. Keep resizing and scrolling responsive. Escape or Ctrl+C cancels immediately. Ignore late replies.
+  - Keep questions, follow-ups and draft edits out of history, search, completion, saved drafts, sessions and logs. Copy private text only on explicit request.
+- [ ] **7B — Review and correction.** Show the question, interpretation, assumptions and unverified unit suggestion. Make the RPN and evaluated result prominent so users can spot a valid calculation that answers the wrong question.
+  - Match the CLI review keys in menus, help and footer hints. Use **e** to edit and **Esc** to discard. In `session` mode, require a fresh **a** keystroke to accept once. Ignore queued or pasted confirmations. Enter and Backspace must never accept or change the stack during review. Omit acceptance in `preview` mode.
+  - Reuse the TUI editor with syntax highlighting. Revalidate and recalculate locally as the expression changes. Clear stale interpretation, assumptions and units on edit. Disable acceptance until validation succeeds.
+  - Document that accepted RPN can reveal sensitive quantities. Only the final accepted expression enters command history.
+- [ ] **7C — Verification.** Test both terminal clients against the same fixtures and compare the requests they send under identical settings.
+  - Exercise live resizing at 40 × 10, below the minimum and back to a larger window. Verify scrolling, focus, workspace recovery and terminal restoration.
+  - Test cancellation at every stage, timeouts, late replies, pasted and queued input, privacy and recovery. Compare stack, results, history, undo and saved sessions after acceptance, preview and discard.
+  - Run a bounded, approved live CLI/TUI comparison on the same hardware using the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline). Record accuracy, latency and any differences in request counts or behavior.
 
 ### LLM-8 — Mathematical knowledge library
 
