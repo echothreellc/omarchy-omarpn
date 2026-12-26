@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import threading
 from unittest.mock import patch
@@ -200,11 +201,12 @@ def main():
         assert run("--compare-keywords", "--case-ids", "held01", "held09", "--resume", str(partial))
         assert json.loads(latest().read_text())["requests"] == 7
         assert not run("--all", "--dry-run")
-        assert run("--all", "--embedding-model", "two")
-        full = json.loads(latest().read_text())
-        assert full["requests"] == 17 and full["manifest"]["limit"] == 25
-        assert full["summary"]["one + semantic"]["embedding_calls"] == 11
-        assert full["summary"]["one + hybrid"]["embedding_calls"] == 1
+        if subprocess.run([bench.DRIVER, "--check-vec"]).returncode == 0:
+            assert run("--all", "--embedding-model", "two")
+            full = json.loads(latest().read_text())
+            assert full["requests"] == 17 and full["manifest"]["limit"] == 25
+            assert full["summary"]["one + semantic"]["embedding_calls"] == 11
+            assert full["summary"]["one + hybrid"]["embedding_calls"] == 1
         assert snapshot() == before
 
 

@@ -49,6 +49,13 @@ settings and startup scripts. Classification is reserved for a later phase.
 
 ## Retrieval diagnostics
 
+Semantic and hybrid retrieval require SQLite and the Arch
+[`sqlite-vec` package](https://aur.archlinux.org/packages/sqlite-vec)
+providing `/usr/lib/vec0.so`. Check availability with `/llm retrieval status`.
+If unavailable, vector requests stop locally. Choose
+`/config set llm_retrieval_mode keywords` or use `off` for solver-only operation.
+The retired `llm_retrieval_backend` setting is ignored. Existing caches still work.
+
 Set `llm_url`, `llm_provider` and `llm_embedding_model` in either terminal.
 No solver model is required. For example, with native Ollama and an installed
 Nomic model, try these commands.
@@ -70,9 +77,7 @@ and example before trying the solver separately. No diagnostic invokes the solve
 
 ### Shared index cache
 
-Both `auto` and `cpp` use built-in C++ ranking. The experimental `sqlite-vec` backend is unavailable. If selected, reset it with `/config set llm_retrieval_backend auto`.
-
-Memory is the default. Set `/config set llm_retrieval_cache sqlite` to
+Memory is the default. The first semantic or hybrid request builds the index after confirmation and reuses it until exit or invalidation. Set `/config set llm_retrieval_cache sqlite` to
 reuse bundled catalog embeddings in the CLI and TUI. The file lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.
 Queries, matches, credentials and calculator state stay out of this file.

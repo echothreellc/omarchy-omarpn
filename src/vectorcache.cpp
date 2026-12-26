@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QtEndian>
 #include <cmath>
+#include <algorithm>
 #ifdef OMARPN_SQLITE
 #include <sqlite3.h>
 #include <fcntl.h>
@@ -64,12 +65,62 @@ struct Statement {
     }
 };
 
+// Keep extension code separate from the on-disk cache and its schema.
+Database &vectorDatabase() {
+    static thread_local Database db;
+    if (!db.db) {
+        constexpr auto extension = "/usr/lib/vec0.so";
+        struct stat library{}, directory{};
+        if (::lstat("/usr/lib", &directory) || !S_ISDIR(directory.st_mode) ||
+            ::lstat(extension, &library) || !S_ISREG(library.st_mode) ||
+            library.st_uid != directory.st_uid || ((library.st_mode | directory.st_mode) & 0022) ||
+            (geteuid() != 0 && (::access(extension, W_OK) == 0 || ::access("/usr/lib", W_OK) == 0)))
+            return db;
+        Database candidate;
+        if (sqlite3_open(":memory:", &candidate.db) != SQLITE_OK ||
+            sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 1, nullptr) != SQLITE_OK)
+            return db;
+        const int rc = sqlite3_load_extension(candidate.db, extension, "sqlite3_vec_init", nullptr);
+        if (sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 0, nullptr) == SQLITE_OK &&
+            rc == SQLITE_OK && candidate.exec("SELECT vec_distance_cosine('[1,0]', '[1,0]')"))
+            std::swap(db.db, candidate.db);
+    }
+    return db;
+}
+
 bool erase(Database &db, const QByteArray &key) {
     if (key.isEmpty()) return db.exec("DELETE FROM vectors_v1");
     Statement q;
     return q.prepare(db, "DELETE FROM vectors_v1 WHERE ns=?") && q.blob(1, key) &&
            sqlite3_step(q.s) == SQLITE_DONE;
 }
+}
+
+bool vectorAvailable() { return vectorDatabase().db != nullptr; }
+
+QList<Candidate> rank(const Index &index, const QList<float> &query) {
+    if (query.isEmpty() || query.size() != index.dimension || query.size() > 8192 ||
+        index.values.size() != index.ids.size() * query.size() || !vectorAvailable()) return {};
+    Statement q;
+    const int bytes = query.size() * sizeof(float);
+    if (!q.prepare(vectorDatabase(), "SELECT vec_distance_cosine(?1, ?2)") ||
+        sqlite3_bind_blob(q.s, 1, query.constData(), bytes, SQLITE_STATIC) != SQLITE_OK) return {};
+    QList<Candidate> result;
+    const float *row = index.values.constData();
+    for (const auto &id : index.ids) {
+        if (sqlite3_reset(q.s) != SQLITE_OK ||
+            sqlite3_bind_blob(q.s, 2, row, bytes, SQLITE_STATIC) != SQLITE_OK ||
+            sqlite3_step(q.s) != SQLITE_ROW || sqlite3_column_type(q.s, 0) != SQLITE_FLOAT) return {};
+        const double score = 1.0 - sqlite3_column_double(q.s, 0);
+        if (!std::isfinite(score)) return {};
+        result.append({id, score});
+        row += index.dimension;
+    }
+    // Break ties before truncation, including ties across the selection boundary.
+    std::sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
+        return a.score == b.score ? a.id < b.id : a.score > b.score;
+    });
+    return result;
 }
 
 bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out) {
@@ -137,6 +188,8 @@ bool clear(const QByteArray &key) {
     return db.open() && erase(db, key);
 }
 #else
+bool vectorAvailable() { return false; }
+QList<Candidate> rank(const Index &, const QList<float> &) { return {}; }
 bool read(const QByteArray &, const QMap<QString, QByteArray> &, Snapshot &) { return false; }
 bool save(const QByteArray &, const QMap<QString, QByteArray> &, const Index &) { return false; }
 bool clear(const QByteArray &) { return false; }

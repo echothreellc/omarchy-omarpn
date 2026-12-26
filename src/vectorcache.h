@@ -2,6 +2,8 @@
 #include "llm.h"
 
 namespace Terminal::Llm::Cache {
+bool vectorAvailable();
+QList<Candidate> rank(const Index &index, const QList<float> &query);
 struct Snapshot {
     QMap<QString, QList<float>> rows;
     QString rebuilt;

@@ -4,24 +4,8 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <algorithm>
-#include <numeric>
 
 namespace Terminal::Llm {
-QList<Candidate> rank(const Index &index, const QList<float> &query) {
-    QList<Candidate> result;
-    if (query.isEmpty() || query.size() != index.dimension ||
-        index.values.size() != index.ids.size() * query.size()) return result;
-    auto row = index.values.cbegin();
-    for (const auto &id : index.ids) {
-        result.append({id, std::inner_product(query.cbegin(), query.cend(), row, 0.)});
-        row += query.size();
-    }
-    std::sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
-        return a.score == b.score ? a.id < b.id : a.score > b.score;
-    });
-    return result;
-}
-
 static QString prefixFor(const QString &model, bool query) {
     const auto name = model.section('/', -1).section(':', 0, 0).toLower();
     if (name.startsWith("nomic-embed-text")) return query ? "search_query: " : "search_document: ";
@@ -38,8 +22,8 @@ QByteArray Client::cacheKey() const {
 
 Error Client::search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
                      Knowledge::Selection &selection, QDeadlineTimer deadline) {
-    if (settings.value("llm_retrieval_backend") == "sqlite-vec") return Error::BackendUnavailable;
     if (!canEmbed()) return Error::Disabled;
+    if (!Cache::vectorAvailable()) return Error::BackendUnavailable;
     if (busy() || !wait) return Error::Busy;
     if (question.toUtf8().size() > 8192) return Error::Budget;
     const auto requested = generation;
@@ -141,7 +125,8 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         return Error::Invalid;
     }
     const auto elapsed = timer.restart();
-    const auto candidates = rank(index, response.vectors);
+    const auto candidates = Cache::rank(index, response.vectors);
+    if (candidates.isEmpty()) return Error::BackendUnavailable;
     const auto micros = timer.nsecsElapsed() / 1000;
     if (observeRanking) observeRanking(candidates);
     const int budget = settings.value("llm_retrieval_budget").toInt();
@@ -189,15 +174,13 @@ QString Client::retrieval(const QString &action, const QString &question, const 
 }
 
 QString Client::statusLocal() const {
-    const auto backend = settings.value("llm_retrieval_backend");
-    const auto active = backend == "sqlite-vec" ? QStringLiteral("unavailable") : QStringLiteral("cpp");
-    return QString("llm_embedding_model = %1\nrevision = %2\ncache = %9 (%10)\nbackend = %11 (%12)\n"
+    return QString("llm_embedding_model = %1\nrevision = %2\ncache = %9 (%10)\nbackend = %11\n"
                    "status = %3\nentries = %4/%5\ndimensions = %6\nbytes = %7\nrebuilt = %8")
         .arg(settings.value("llm_embedding_model"), index.revision,
              !canEmbed() ? "disabled" : index.ids.isEmpty() ? "not initialized" : "ready")
         .arg(index.ids.size()).arg(Knowledge::library().size()).arg(index.dimension)
         .arg(index.values.size() * sizeof(float)).arg(index.rebuilt)
-        .arg(index.cache, settings.value("llm_retrieval_cache"), active, backend) +
+        .arg(index.cache, settings.value("llm_retrieval_cache"), Cache::vectorAvailable() ? "sqlite-vec" : "sqlite-vec unavailable") +
         "\npending = " + QString::number(Knowledge::library().size() - index.ids.size()) + "\n" + index.warning;
 }
 }

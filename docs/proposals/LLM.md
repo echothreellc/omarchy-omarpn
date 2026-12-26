@@ -89,7 +89,6 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
 | `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
 | `llm_retrieval_cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
-| `llm_retrieval_backend` | `auto` | Search with `auto`, `cpp` or `sqlite-vec` as described [below](#storage-and-search-selection). |
 
 Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Report when the saved credential name was cleared. Model listing and public tests have separate, single-use consent and never authorize personal questions. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
 
@@ -160,7 +159,7 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | Solver unavailable or authentication rejected | Stop and identify the affected role without revealing credentials. Never retry rejected credentials. |
 | Decision service unavailable | Skip classification and use the original question. |
 | Embedding service unavailable | Apply `llm_retrieval_fallback` and report what happened. Never switch providers or models. |
-| SQLite unavailable | Use memory for `auto` or `cpp`. Stop if `sqlite-vec` was explicitly required. |
+| SQLite or sqlite-vec unavailable | Stop vector retrieval before contacting the provider. Offer keywords or solver-only mode. |
 | Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
 | Context too small | Remove optional references before sending. If still too large or rejected by the server, explain how to adjust the budget. |
 | Unsupported explicit reasoning mode | Identify the role and suggest `auto`. Never silently change the setting. |
@@ -229,7 +228,7 @@ Validate IDs, references, units and operation dependencies at build or test time
 
 ### Storage and search selection
 
-Storage controls where catalog vectors live. Both cache types use C++ ranking. [9E](#evaluate-sqlite-vec-during-r3) ruled out shipping the extension.
+Storage controls where catalog vectors live. Both modes use `sqlite-vec` for cosine scores. There is no backend preference.
 
 ```text
 /config set llm_provider ollama
@@ -242,16 +241,9 @@ Storage controls where catalog vectors live. Both cache types use C++ ranking. [
 /config set llm_retrieval_count 2
 /config set llm_retrieval_budget 512
 /config set llm_retrieval_cache sqlite
-/config set llm_retrieval_backend auto
 ```
 
-| Requested backend | Memory cache | SQLite cache |
-| --- | --- | --- |
-| `auto` | C++ cosine search | C++ cosine search over cached vectors. |
-| `cpp` | C++ cosine search | C++ cosine search over cached vectors. Never load the extension. |
-| `sqlite-vec` | Unavailable, stop before embedding. | Unavailable, stop before embedding. |
-
-Resolve the combination on an authorized retrieval request so users can set preferences in either order. With no embedding model, keep vector retrieval disabled regardless of these settings. Reject unknown choices and nonpositive or fractional limits. With an explicit `sqlite-vec` request, check availability before sending the question and stop on any backend error. Explain how to enable SQLite or switch to `auto`. Leave ordinary calculator use available. Database and extension paths stay application-controlled.
+Ignore the retired `llm_retrieval_backend` key when loading preferences and remove it on the next configuration write.
 
 ### Retrieval diagnostics
 
@@ -267,7 +259,7 @@ Expose the same commands, help and completion in the CLI and TUI. None invokes t
 
 Keep test text inline and private using the same editing, consent, cancellation and history protections as `/ask`. Before 9D, test semantic ranking independently of the solver mode. In 9C show how hybrid rules change the ranking. Report embedding failures directly so a fallback cannot mask a failed diagnostic.
 
-Status shows requested and active cache and backend, embedding model and revision, dimensions, library size, cached and pending counts, cache bytes, last successful rebuild, extension version if active and any fallback reason. Distinguish disabled, uninitialized, building, ready and failed states. Leave unknown measurements blank.
+Status shows requested and active cache and vector availability, embedding model and revision, dimensions, library size, cached and pending counts, cache bytes, last successful rebuild, any fallback reason. Distinguish disabled, uninitialized, building, ready and failed states. Leave unknown measurements blank.
 
 Keep the approval screen focused on the calculation. In `/llm inspect`, show requested and effective mode, embedding model, cache, candidate count, selected IDs, similarity and keyword evidence, estimated reference tokens, embedding time and search time. Preserve one-shot inspection and redaction rules.
 
@@ -280,7 +272,7 @@ Keep the approval screen focused on the calculation. In `/llm inspect`, show req
 
 ### SQLite persistence and in-memory ranking
 
-Use `memory` by default. Offer `sqlite` to share completed catalog embeddings across CLI and TUI launches without repeating inference. The C++ backend uses the same exact cosine search in both modes. SQLite handles persistence and keyed lookup. No vector extension or external database service is required.
+Use `memory` by default. Offer `sqlite` to share completed catalog embeddings across CLI and TUI launches without repeating inference. Both use the same scoring function on a private in-memory connection.
 
 Proposed cache schema:
 
@@ -297,35 +289,13 @@ CREATE TABLE catalog_vectors (
 
 Use a versioned schema and little-endian float32 encoding. Treat the database as disposable. Check size, IDs, hashes, dimensions and numeric validity again on load. Resolve all reference text and tokens from the bundled library. Store only opaque namespace identifiers and catalog vector records. Never persist user questions, query vectors, matches, model replies, credentials or calculator state.
 
-The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/omarpn/` (default `~/.cache/omarpn/`) with a private directory and owner-only files. Neither models nor the evaluator choose paths or issue SQL. Use bound parameters. Build outside write transactions, then atomically update changed rows and prune removed rows within the namespace. Keep lock waits short for concurrent terminals. On unavailable SQLite support, contention, corruption or unwritable storage, continue in memory with a warning for `auto` and `cpp`. Explicit `sqlite-vec` requests fail as described above. Keep the SQLite dependency optional and confined to terminal builds. Memory mode never accesses the file during normal operation. Explicit cleanup is the exception. Clear only the active namespace when identifiable. If the model was removed, show the affected cache scope and require confirmation before clearing all OmaRPN catalog vectors. Never delete unrelated files.
+The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/omarpn/` (default `~/.cache/omarpn/`) with a private directory and owner-only files. Neither models nor the evaluator choose paths or issue SQL. Use bound parameters. Build outside write transactions, then atomically update changed rows and prune removed rows within the namespace. Keep lock waits short for concurrent terminals. On cache contention, corruption or unwritable storage, continue in memory with a warning. Keep the SQLite dependency optional and confined to terminal builds. Memory mode never accesses the file during normal operation. Explicit cleanup is the exception. Clear only the active namespace when identifiable. If the model was removed, show the affected cache scope and require confirmation before clearing all OmaRPN catalog vectors. Never delete unrelated files.
 
 ### Evaluate sqlite-vec during R3
 
-**Decision.** Keep C++ ranking and SQLite persistence. The [9E benchmark](../manual/llm-evaluation.md#phase-9-vector-backend-experiment) found slower searches and different tied results at the current catalog size. Only the separate maintainer experiment loads the extension. The following describes the original experiment and packaging alternatives.
+**Decision.** Require the packaged [sqlite-vec extension](https://aur.archlinux.org/packages/sqlite-vec) for semantic and hybrid retrieval. The [9E experiment](../manual/llm-evaluation.md#phase-9-vector-backend-experiment) found that `vec0` could truncate tied results before sorting. Score all eligible catalog vectors with `vec_distance_cosine` and sort by score and stable ID before applying limits. Retain the existing cache format.
 
-Run this R3 experiment last, in 9E. At 32 entries and 768 dimensions the raw float32 vectors occupy only 96 KiB. Require a measured benefit at realistic sizes before adding a dependency. Prior successful use in another project makes [sqlite-vec](https://alexgarcia.xyz/sqlite-vec/c.html) a candidate for SQL-based nearest-neighbor queries. Prototype a `vec0` table with cosine distance. Compare it with the memory-only scan and SQLite-backed C++ scan using identical vectors, profile filters and questions. Verify top-four agreement including ties. Measure cold startup, warm query latency, rebuild time, memory and database size at realistic and larger catalog sizes. Time embedding generation separately.
-
-Check native CLI and TUI packaging on Arch with the [community AUR package](https://aur.archlinux.org/packages/sqlite-vec) and upstream C integration. The [official Python bindings](https://archlinux.org/packages/extra/x86_64/python-sqlite-vec/) should stay outside the calculator's dependencies. Use only trusted packaged code. Verify automatic fallback to C++ when the extension is missing or incompatible. Record benchmark results and maintenance costs before deciding whether to offer this optional backend.
-
-#### Arch packaging options
-
-If the benchmark justifies SQL vector search, prefer an optional runtime extension for the first release. Keep the existing package layout. In [the Arch package template](../../packaging/PKGBUILD.in), preserve existing optional dependencies and consider appending:
-
-```bash
-optdepends+=('sqlite-vec: optional vector search for terminal story problems (AUR)')
-```
-
-The AUR entry is community maintained. Listing it in `optdepends` lets users discover the feature. Standard repository installation will not fetch it. Document manual AUR installation or use of an AUR helper. OmaRPN must never download, build or install extensions itself.
-
-| Alternative | Packaging impact |
-| --- | --- |
-| Optional runtime extension | Avoids shipping extra code. Verify the installed library path and compatible versions on Arch. |
-| Bundle pinned upstream C source | Removes the separate AUR installation step. Maintainers take on source verification, licensing, updates and rebuilds. |
-| Require an external extension for vector-enabled builds | Simplifies backend selection but adds an AUR prerequisite to those builds. Avoid this for standard packages. |
-
-Treat SQLite itself separately. Declare `sqlite` optional only if the binaries can start without its library. Direct linking requires a runtime dependency. Verify the packaged binaries in a clean Arch environment. Keep Python bindings and external database services out of the runtime requirements.
-
-Only probe the trusted system extension path during authorized SQLite retrieval with `auto` or `sqlite-vec`. Limit loading to the cache connection and disable further extension loading immediately. Never accept a path from model output, a cache row or the working directory. Test a missing or incompatible extension with SQLite-backed C++ ranking, then test memory-only operation without the SQLite backend. Confirm normal calculator startup performs no extension discovery.
+List `sqlite-vec` as an optional Arch dependency. Load only `/usr/lib/vec0.so` on a dedicated in-memory connection during diagnostics or vector retrieval. Disable C API loading immediately afterward and keep SQL extension loading disabled. Stop before any provider request if unavailable. No extension is required for calculator use, keyword matching or solver-only mode.
 
 ### Query and prompt assembly
 
@@ -339,7 +309,7 @@ Only probe the trusted system extension path during authorized SQLite retrieval 
 
 - **R1 — Library.** Ship reviewed entries, schema checks, verified examples and deterministic keyword lookup. Reuse the content for conventional help. Keep future semantic help, formula lookup, example discovery and MCP reference access independently selectable.
 - **R2 — Index.** Add model adapters, in-memory ranking and `/llm retrieval test TEXT`. Show ranked IDs, scores and budget decisions without contacting the solver. Apply the same consent, history exclusion and cancellation rules as `/ask`. Test fixed synthetic vectors, ties, poor matches and invalid responses without network access.
-- **R3 — Persistence.** Add optional SQLite caching. Keep `/llm retrieval status` local and show mode, model, entry count, dimensions and cache health. Extend build, rebuild and clear to persistent storage, including cleanup after disabling embeddings. Clear only owned records and memory. Test C++ ranking with both caches in 9B and the six proposed cache and backend combinations in 9E. Cover disabled retrieval, diagnostics before initialization, strict errors versus automatic fallback, cold starts, cross-client reuse, changed entries, model swaps, concurrent writers, interrupted rebuilds, corrupted rows and privacy exclusions.
+- **R3 — Persistence.** Add optional SQLite caching. Keep `/llm retrieval status` local and show mode, model, entry count, dimensions and cache health. Extend build, rebuild and clear to persistent storage, including cleanup after disabling embeddings. Clear only owned records and memory. Test sqlite-vec scoring with both caches. Cover disabled retrieval, diagnostics before initialization, strict errors versus automatic fallback, cold starts, cross-client reuse, changed entries, model swaps, concurrent writers, interrupted rebuilds, corrupted rows and privacy exclusions.
 - **R4 — Solver integration.** Test prompt limits and unsupported operations. Label relevant IDs for held-out paraphrases and unrelated questions. Measure recall at four, first relevant rank, irrelevant matches, cold and warm latency, API calls, memory and prompt tokens. Compare semantic and hybrid accuracy against solver-only and keyword baselines before adding classifier hints. Retain simple keyword retrieval when extra inference offers no measurable benefit.
 
 ## Unit identification and dimensional analysis
@@ -458,7 +428,7 @@ Priorities below reflect potential impact before mitigation. Treat high-impact c
 | Unintended network access. An endpoint impersonates loopback, redirects a request or forwards data to another service. | Allow only explicitly configured HTTP(S) destinations. Warn in `/llm status` that network HTTP exposes questions and any API key. Pin HTTP localhost and bypass proxies for HTTP and loopback. Verify TLS for HTTPS. Apply the same rules to discovery, tests, indexing, clarification and retry. Never follow model-supplied URLs. | A local endpoint can log or relay requests. Confirm its deployment before sending confidential data. |
 | Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. Show all recipients before sending. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings, accepted RPN and results may persist. |
 | Terminal manipulation. Escape sequences alter the clipboard, forge an approval prompt or hide text. | Sanitize every untrusted display field before rendering, including errors and diagnostics. Keep prompts separate and application-owned. Discard pending input when entering confirmation. Require a fresh explicit action and reject stale or duplicate replies. | Plain language can still mislead the user. |
-| Native code execution through a substituted SQLite extension. | Prefer a trusted build or an absolute, system-owned package path with trusted parent directories. Never accept user-writable overrides. Use [SQLite C API loading controls](https://www.sqlite.org/c3ref/enable_load_extension.html) only on the private cache connection. Keep SQL `load_extension()` disabled and close the loading window on every exit path. Offer `cpp` to avoid loading native extensions. | Loaded code has the terminal process's permissions. Package provenance and updates matter even when the feature is optional. |
+| Native code execution through a substituted SQLite extension. | Prefer a trusted build or an absolute, system-owned package path with trusted parent directories. Never accept user-writable overrides. Use [SQLite C API loading controls](https://www.sqlite.org/c3ref/enable_load_extension.html) only on the dedicated in-memory connection. Keep SQL `load_extension()` disabled and close the loading window on every exit path. | Loaded code has the terminal process's permissions. Package provenance and updates matter even when the feature is optional. |
 
 ### Integrity and availability risks
 
@@ -476,7 +446,7 @@ Use mock providers, disposable configuration and temporary cache directories. Ru
 1. Capture every outbound request with distinct canaries in stack, registers, history, unrelated environment variables and local edits. Assert exact permitted fields and destination for each role. Verify zero transmissions before consent, after revocation and from noninteractive modes. Test redirected requests, invalid certificates, lookalike localhost names and changed credential bindings.
 2. Inject commands, duplicate JSON keys, terminal escape sequences, clipboard controls, misleading Unicode and pasted confirmation keys. Verify no file, shell, clipboard or MCP action, no forged acceptance and no rejected input in saved history. Compare state and undo history before and after each failure.
 3. Exercise oversized compressed replies, slow streams, excessive vector dimensions, repeated retries and stale responses. Verify bounded work, responsive cancellation and no double commit.
-4. Test corrupt caches, symlinked files and untrusted extension paths. Verify SQL extension loading stays disabled, `cpp` never probes an extension, `auto` reports safe fallback and explicit `sqlite-vec` fails closed. Verify no query text or user vectors in the database or its journal.
+4. Test corrupt caches, symlinked files and unavailable vector support. Verify SQL extension loading stays disabled and no query text or user vectors enter the database or its journal.
 
 ## User manual and terminal parity
 
@@ -486,7 +456,7 @@ Add a shared story problems chapter under `docs/manual/`. Link it from the [manu
 
 - Start with a local solver using only URL and model. Walk through one problem from each client, including consent, clarification, inspecting assumptions and units, editing RPN, accepting, undoing, discarding and cancelling.
 - Show native Ollama and hosted OpenAI setup, environment-based credentials, context and response budgets, diagnostics and how to disable the assistant. Explain which settings persist across clients.
-- Demonstrate the optional decision and embedding models independently. Explain retrieval limits, SQLite caching, backend selection, extension installation and verification, fallback, status, testing, rebuilding and clearing the cache.
+- Demonstrate the optional decision and embedding models independently. Explain retrieval limits, SQLite caching, extension availability, extension installation and verification, fallback, status, testing, rebuilding and clearing the cache.
 - Describe what leaves the machine, what persists locally, provider logging, retry costs and the limits of mathematical validation. Include recovery steps for unavailable models, failed authentication, timeouts, context overflow, invalid calculations and missing extensions.
 
 Before each release, follow the documented steps with temporary preferences in both clients. Verify the commands, controls, results and recovery paths against the shipped build. Label illustrative model replies and keep unimplemented options in this proposal.
@@ -521,7 +491,7 @@ Exercise the real CLI in a pseudo-terminal in both execution modes, with highlig
 
 - Run a Python standard-library HTTP fixture server on an ephemeral loopback port from `bin/test`. Emulate OpenAI-compatible `/v1/chat/completions`, `/v1/embeddings`, `/v1/models` and native Ollama `/api/chat`, `/api/embed`, `/api/tags` as each endpoint ships. Fail on unexpected destinations, requests or retries. Use synthetic credentials and temporary configuration, state and cache directories. Never inherit a developer's configured provider.
 - Drive both real terminal clients through pseudo-terminals. Assert request fields and replay fixed solver, classifier and embedding responses. Verify clarification, edits, acceptance, cancellation, undo, stored precision and unit errors through the real evaluator. Run the [security checks](#security-verification-before-release) including malformed payloads, redirects, timeouts and delayed replies.
-- Use synthetic vectors with independently known cosine rankings. Include ties, invalid dimensions and zero norms. Exercise C++ ranking in memory and with SQLite persistence. Verify cache invalidation, automatic fallback and strict failure without the extension. If supported, add a separate job with a pinned `sqlite-vec` build to check ranking parity. Keep the ordinary suite independent of that extension.
+- Use synthetic vectors with known cosine rankings. Include ties, invalid dimensions and zero norms. Exercise both caches with sqlite-vec and verify that missing support stops vector requests locally.
 - Include deterministic cases in `bin/coverage` and `bin/sanitize`. A missing fixture server must fail the affected checks. Never substitute a live endpoint or silently skip required cases.
 
 ### Live evaluation plan
@@ -641,7 +611,7 @@ Extend `bin/llm-test` with an optional local optimizer. Run `bin/llm-test --opti
 
 1. **Plan and baseline.** Record the current effective settings, hardware, model revisions and supported controls. Default to the configured solver. Allow repeated `--model` arguments for explicitly selected alternatives. Show the estimated requests, token ceiling, time budget and destination before starting. Require approval for the bounded run. Never discover and benchmark unrelated models, download models or change preferences. Stop at the approved limits and label partial runs incomplete.
 2. **Screen model choices.** On a representative tuning subset, compare solver-only results with the reasoning and retrieval experiment above. Include provider defaults. Then test the decision model off and on with supported reasoning choices (`auto`, `on`, `off`). Keep promising combinations per model, including the baseline and close contenders. Avoid eliminating candidates on a single noisy timing.
-3. **Tune surviving combinations.** Try supported context budgets of 4,096, 8,192, 16,384 and 32,768 tokens and temperatures of 0, 0.1 and provider default. Respect output reservations and model limits. Distinguish a local prompt budget from actual server allocation. With embeddings enabled, test retrieval counts of 2, 4, 6 and 8 and budgets of 512, 1,024, 2,048 and 4,096 tokens. Compare C++ in memory, C++ with SQLite and `sqlite-vec` with SQLite where available. Skip duplicate effective configurations and record unsupported or unverified settings.
+3. **Tune surviving combinations.** Try supported context budgets of 4,096, 8,192, 16,384 and 32,768 tokens and temperatures of 0, 0.1 and provider default. Respect output reservations and model limits. Distinguish a local prompt budget from actual server allocation. With embeddings enabled, test retrieval counts of 2, 4, 6 and 8 and budgets of 512, 1,024, 2,048 and 4,096 tokens. Compare memory and persistent caching with sqlite-vec. Skip duplicate effective configurations and record unsupported or unverified settings.
 4. **Confirm the recommendation.** Retest finalists with repeated paired runs on the full tuning set. Select one candidate before comparing it with the baseline on untouched validation cases. Keep release benchmarks separate from tuning. If validation fails, retain the baseline or report insufficient evidence. Never tune against the validation results. Describe the winner as the best tested configuration for this workload and machine.
 
 #### Recommendation report

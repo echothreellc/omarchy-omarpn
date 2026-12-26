@@ -17,6 +17,7 @@ import threading
 import time
 
 binary = Path(sys.argv[1]).resolve()
+vectors = subprocess.run([binary.with_name("omarpn_llm_driver"), "--check-vec"]).returncode == 0
 tui = binary.name.endswith("-tui")
 
 
@@ -804,17 +805,21 @@ highlight = {highlight}
                 term.send("\x1b")
                 time.sleep(.1)
             term.send("/llm retrieval test private discount !!\r")
-            term.expect("[y/N]")
-            term.send("y\r")
-            term.expect("[y/N]")
-            term.send("y\r")
-            term.expect("selected =")
-            assert server.calls[-1][3]["input"] == ["private discount !!"]
-            assert all(call[1].endswith(("embed", "embeddings")) for call in server.calls)
-            assert all(1 <= len(call[3]["input"]) <= 8 for call in server.calls)
-            if tui:
-                term.send("\x1b")
-                time.sleep(.1)
+            if not vectors:
+                term.expect("sqlite-vec unavailable")
+                assert not server.calls
+            else:
+                term.expect("[y/N]")
+                term.send("y\r")
+                term.expect("[y/N]")
+                term.send("y\r")
+                term.expect("selected =")
+                assert server.calls[-1][3]["input"] == ["private discount !!"]
+                assert all(call[1].endswith(("embed", "embeddings")) for call in server.calls)
+                assert all(1 <= len(call[3]["input"]) <= 8 for call in server.calls)
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
         cache = retrieval / "cache/omarpn/catalog.sqlite"
         if cache.exists():
             assert b"private discount" not in cache.read_bytes() and b"fixture-only" not in cache.read_bytes()

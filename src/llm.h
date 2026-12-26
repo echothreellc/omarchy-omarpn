@@ -69,7 +69,6 @@ struct Candidate {
     double score;
     double bonus = 0;
 };
-QList<Candidate> rank(const Index &index, const QList<float> &query);
 
 Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &question, bool hybrid,
                             int budget, const QString &model, QList<Candidate> *ordered = nullptr);

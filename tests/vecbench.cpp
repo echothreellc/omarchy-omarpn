@@ -1,4 +1,4 @@
-// Maintainer experiment only. Do not link or load extensions in calculator clients.
+// Maintainer comparison of the historical scan, vec0 and production sqlite-vec scoring.
 #include "vectorcache.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -12,7 +12,25 @@
 #include <random>
 #include <sys/resource.h>
 
+#include <numeric>
 using namespace Terminal::Llm;
+// Historical baseline, isolated from both clients.
+static QList<Candidate> baseline(const Index &index, const QList<float> &query) {
+    QList<Candidate> result;
+    if (query.isEmpty() || query.size() != index.dimension ||
+        index.values.size() != index.ids.size() * query.size()) return result;
+    auto row = index.values.cbegin();
+    for (const auto &id : index.ids) {
+        result.append({id, std::inner_product(query.cbegin(), query.cend(), row, 0.)});
+        row += query.size();
+    }
+    std::sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
+        return a.score == b.score ? a.id < b.id : a.score > b.score;
+    });
+    return result;
+}
+
+
 constexpr int dimensions = 768;
 using Vector = QList<float>;
 static void check(bool condition) {
@@ -65,12 +83,12 @@ struct Vec {
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
-    if (!QFileInfo::exists("/usr/lib/vec0.so")) { qWarning("Missing packaged sqlite-vec"); return 77; }
+    if (!Cache::vectorAvailable()) { qWarning("Missing packaged sqlite-vec"); return 77; }
     QTemporaryDir temp(QDir::currentPath() + "/vecbench-XXXXXX");
     check(temp.isValid());
     qputenv("XDG_CACHE_HOME", temp.path().toUtf8());
     QTextStream out(stdout);
-    out << "entries cache_build_us cache_read_us vec_build_us vec_open_us cpp_us cached_cpp_us vec_us "
+    out << "entries cache_build_us cache_read_us vec_build_us vec_open_us cpp_us cached_cpp_us vec_us scalar_us scalar_exact/100 "
            "exact/100 cache_bytes vec_bytes peak_kib\n";
     for (int count : {75, 500, 1000}) {
         std::mt19937 rng(42);
@@ -118,12 +136,13 @@ int main(int argc, char **argv) {
         for (const auto &id : std::as_const(index.ids)) cached.values.append(snapshot.rows.value(id));
         const auto cacheRead = micros();
         qint64 cpp = 0, disk = 0, sql = 0;
-        int exact = 0;
+        int exact = 0, scalarExact = 0;
+        qint64 scalar = 0;
         for (int i = 0; i < 100; ++i) {
             auto query = i == 0 ? tie : unit();
             auto scan = [&](const Index &data) {
                 QStringList ids;
-                for (const auto &c : rank(data, query).mid(0, 4)) ids << c.id;
+                for (const auto &c : baseline(data, query).mid(0, 4)) ids << c.id;
                 return ids;
             };
             timer.restart();
@@ -135,6 +154,12 @@ int main(int argc, char **argv) {
             timer.restart();
             const auto c = vec.top(index, query);
             sql += micros();
+            timer.restart();
+            QStringList current;
+            for (const auto &c : Cache::rank(index, query).mid(0, 4)) current << c.id;
+            scalar += micros();
+            check(current.size() == 4);
+            scalarExact += a == current;
             check(a == b);
             exact += a == c;
             if (!i) out << "tie: " << a.join(',') << " vs " << c.join(',') << '\n';
@@ -142,7 +167,7 @@ int main(int argc, char **argv) {
         struct rusage usage{};
         getrusage(RUSAGE_SELF, &usage);
         out << count << ' ' << cacheBuild << ' ' << cacheRead << ' ' << vecBuild << ' ' << vecOpen
-            << ' ' << cpp/100. << ' ' << disk/100. << ' ' << sql/100. << ' ' << exact
+            << ' ' << cpp/100. << ' ' << disk/100. << ' ' << sql/100. << ' ' << scalar/100. << ' ' << scalarExact << ' ' << exact
             << ' ' << QFileInfo(temp.filePath("omarpn/catalog.sqlite")).size()
             << ' ' << QFileInfo(path).size() << ' ' << usage.ru_maxrss << Qt::endl;
         check(Cache::clear({}));

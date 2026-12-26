@@ -324,18 +324,19 @@ These are single-pass results with subjective reviews pending.
 
 ## Phase 9 vector backend experiment
 
-Keep the built-in C++ cosine search. At 75 entries it averaged 63 µs
-and the extension averaged 481 µs. Both are small beside the 17 ms
-live query embedding. SQLite remains useful for reusing catalog vectors.
+The original comparison below used the vec0 virtual table. Both clients now
+use the sqlite-vec scalar function `vec_distance_cosine` so every candidate
+can be scored before breaking ties by ID. The legacy C++ scan remains only
+in the benchmark. A follow-up run matched its ordered top four in all 300
+queries. Scalar search averaged 63, 421 and 868 µs at 75, 500 and 1,000 rows.
+These are synthetic measurements. The earlier live solver results predate
+this switch.
 
 On Arch with SQLite 3.54.1 and packaged sqlite-vec 0.1.9-1, build the
 separate experiment with `cmake --build build --target omarpn_vecbench`
 after configuring with SQLite. Run `(cd build && ./omarpn_vecbench)`
 only with a trusted package providing `/usr/lib/vec0.so`. It loads the
 extension on a temporary connection and immediately disables loading.
-Neither terminal client probes for it. Both link SQLite on this host.
-Shipping the extension would add AUR version and path checks or require
-maintaining a vendored copy. Neither cost is justified by these results.
 
 The synthetic catalog has one eligible profile, normalized 768-dimensional
 float32 vectors, six identical rows and 100 queries including one exact tie.

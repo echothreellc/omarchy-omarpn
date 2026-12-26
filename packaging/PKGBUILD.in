@@ -11,6 +11,7 @@ options=('!debug')
 depends=('glibc' 'gcc-libs' 'sqlite' 'gmp' 'hicolor-icon-theme' 'libedit' 'libmpc' 'ncurses' 'mpfr>=4.2' 'qt6-base'
          'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal')
 optdepends=('ttf-ia-writer: preferred stack display font'
+            'sqlite-vec: semantic and hybrid retrieval in CLI and TUI'
             'bash-completion: automatically load completions in Bash')
 makedepends=('cmake' 'gcc' 'make' 'pkgconf')
 checkdepends=('python' 'util-linux' 'desktop-file-utils' 'ttf-liberation')

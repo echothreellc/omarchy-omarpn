@@ -1,3 +1,4 @@
+#include "vectorcache.h"
 #include <QThread>
 #include <QTemporaryDir>
 #include <QDir>
@@ -162,18 +163,9 @@ int main(int argc, char **argv) {
     CHECK(config.assign("llm_thinking", "on") && config.assign("llm_decision_thinking", "off"));
     CHECK(config.assign("llm_decision_model", "classifier") && config.assign("llm_embedding_model", "embed"));
     client.configure(config);
-    for (auto cache : {"memory", "sqlite"}) {
-        for (auto backend : {"auto", "cpp", "sqlite-vec"}) {
-            auto options = config;
-            CHECK(options.assign("llm_retrieval_cache", cache));
-            CHECK(options.assign("llm_retrieval_backend", backend));
-            Client probe(options);
-            const bool strict = QString(backend) == "sqlite-vec";
-            CHECK(probe.retrieval("status", {}, {}, {}).contains(
-                strict ? "backend = unavailable (sqlite-vec)" : "backend = cpp"));
-            CHECK(probe.retrieval("build", {}, {}, {}).contains("sqlite-vec unavailable") == strict);
-        }
-    }
+    CHECK(!config.assign("llm_retrieval_backend", "cpp"));
+    const bool vectors = Cache::vectorAvailable();
+    CHECK(client.retrieval("status", {}, {}, {}).contains("sqlite-vec unavailable") == !vectors);
     Request models;
     models.operation = Operation::Models;
     const auto tags = QByteArray("{\"models\":[{\"name\":\"test:latest\",\"digest\":\"") + QByteArray(64, 'a') + "\"}]}";
@@ -229,7 +221,15 @@ int main(int argc, char **argv) {
     tie.ids = {"z", "a"};
     tie.dimension = 2;
     tie.values = {1, 0, 1, 0};
-    CHECK(rank(tie, {1, 0}).first().id == "a");
+    const auto ranked = Cache::rank(tie, {1, 0});
+    if (vectors) {
+        CHECK(ranked.size() == 2 && ranked.first().id == "a");
+        tie.values = {-1, 0, 0, 1};
+        const auto scores = Cache::rank(tie, {1, 0});
+        CHECK(scores.size() == 2 && scores.first().score == 0 && scores.last().score == -1);
+        CHECK(Cache::rank(tie, {1}).isEmpty());
+        CHECK(Cache::rank(tie, {0, 0}).isEmpty());
+    } else CHECK(ranked.isEmpty());
     CHECK(!body().contains("reasoning_effort") && !body().contains("keep_alive"));
     CHECK(run(models, R"({"data":[{"id":"model-1"}]})").models == QStringList{"model-1"});
     CHECK(wire.startsWith("GET /prefix/models "));
@@ -329,10 +329,14 @@ int main(int argc, char **argv) {
             CHECK(config.assign("llm_embedding_model", "embed"));
             solver.llm.configure(config);
             const auto noIndex = requests;
-            solver.confirmModel = [](const QString &prompt) { return !prompt.startsWith("Index "); };
-            CHECK(solver.solveStory("test").error == Error::Consent && requests == noIndex);
-            solver.confirmModel = yes;
-            CHECK(solve({"cancel"}).error == Error::Cancelled && requests == noIndex);
+            if (vectors) {
+                solver.confirmModel = [](const QString &prompt) { return !prompt.startsWith("Index "); };
+                CHECK(solver.solveStory("test").error == Error::Consent && requests == noIndex);
+                solver.confirmModel = yes;
+                CHECK(solve({"cancel"}).error == Error::Cancelled && requests == noIndex);
+            } else {
+                CHECK(solver.solveStory("test").error == Error::BackendUnavailable && requests == noIndex);
+            }
             const auto embedding = config.saved.take("llm_embedding_model");
             CHECK(config.assign("llm_retrieval_fallback", "error"));
             solver.llm.configure(config);

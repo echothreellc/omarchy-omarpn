@@ -22,7 +22,6 @@ const QMap<QString, Setting> &Config::registry() {
         {"llm_retrieval_count", {"2", "1–10000"}},
         {"llm_retrieval_budget", {"512", "1–1000000"}},
         {"llm_retrieval_cache", {"memory", "memory|sqlite"}},
-        {"llm_retrieval_backend", {"auto", "auto|cpp|sqlite-vec"}},
         {"angle", {"deg", "deg|rad|grad"}}, {"base", {"dec", "bin|oct|dec|hex"}},
         {"word_size", {"64", "1–64"}}, {"default_session", {{}, "NAME"}},
         {"precision", {"10", "1–20", "significant"}},
@@ -106,6 +105,7 @@ static Config parse(const QByteArray &bytes, QTextStream &errors) {
         auto line = QString::fromUtf8(raw).section('#', 0, 0).trimmed();
         if (line.isEmpty()) continue;
         const auto split = line.indexOf('=');
+        if (split > 0 && line.left(split).trimmed() == "llm_retrieval_backend") continue;
         if (split > 0 && line.left(split).trimmed() == "llm_retrieval_keywords") {
             const auto value = line.mid(split + 1).trimmed();
             if (value == "on" || value == "off") {
@@ -197,7 +197,7 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors,
             else line = comment;
             continue;
         }
-        const bool clear = rebind && bindings.contains(name);
+        const bool clear = name == "llm_retrieval_backend" || (rebind && bindings.contains(name));
         if (!clear && (reload || (key.isEmpty() ? !registry().contains(name) : key != name))) continue;
         if (clear || text.isNull()) {
             if (line.contains('#')) line = line.mid(body.size());

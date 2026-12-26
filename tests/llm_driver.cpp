@@ -1,6 +1,7 @@
 // Private pipe protocol for bin/llm-test. Keep provider access in the same
 // Qt adapter as /ask. The parent checks the plan and journals each call.
 #include "terminal.h"
+#include "vectorcache.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QJsonDocument>
@@ -115,6 +116,7 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job, Client &
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    if (app.arguments().contains("--check-vec")) return Terminal::Llm::Cache::vectorAvailable() ? 0 : 77;
     Config config;
     QString sink;
     QTextStream errors(&sink);
@@ -188,8 +190,7 @@ int main(int argc, char **argv) {
         if (!config.assign("llm_model", job.value("model").toString())) return 2;
         if (!config.assign("llm_retrieval_mode", job.value("mode").toString()) ||
             !config.assign("llm_retrieval_fallback", "error") ||
-            !config.assign("llm_retrieval_cache", "memory") ||
-            !config.assign("llm_retrieval_backend", "cpp")) return 2;
+            !config.assign("llm_retrieval_cache", "memory")) return 2;
         emitObject(evaluateCase(config, job, retrieval));
     }
 }

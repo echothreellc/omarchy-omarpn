@@ -292,14 +292,14 @@ int main(int argc, char **argv) try {
         CHECK(shell.configure("set llm_provider ollama") && messages.count(cleared) == 3);
         CHECK(!shell.submit("/llm bogus").evaluation.ok() && shell.sessions.history().lines.isEmpty());
         CHECK(external.open(QIODevice::Append));
-        external.write("llm_retrieval_keywords = on\n");
+        external.write("llm_retrieval_keywords = on\nllm_retrieval_backend = cpp\n");
         external.close();
         CHECK(prefs.read(out) && prefs.value("llm_retrieval_mode") == "keywords");
         CHECK(prefs.write("llm_retrieval_fallback", "error", out));
         CHECK(external.open(QIODevice::ReadOnly));
         const auto migrated = external.readAll();
         external.close();
-        CHECK(migrated.contains("llm_retrieval_mode = keywords") && !migrated.contains("llm_retrieval_keywords"));
+        CHECK(migrated.contains("llm_retrieval_mode = keywords") && !migrated.contains("llm_retrieval_keywords") && !migrated.contains("llm_retrieval_backend"));
         CHECK(external.open(QIODevice::Append));
         external.write("llm_retrieval_mode = hybrid\nllm_retrieval_keywords = off\n");
         external.close();
