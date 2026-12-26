@@ -6,7 +6,7 @@
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session"};
+    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }

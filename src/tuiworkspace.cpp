@@ -318,7 +318,7 @@ void Workspace::complete() {
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
     const bool takesArgument = (view.palette == View::Commands &&
-        (word == L"/import" || word == L"/export" || word == L"/llm" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
+        (word == L"/ask" || word == L"/import" || word == L"/export" || word == L"/llm" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
          word == L"/results" || word == L"/history")) ||
         view.palette == View::Transfer || view.palette == View::ConfigSet ||
         (view.palette == View::ConfigCommands && (word == L"set" || word == L"get" || word == L"unset")) ||
@@ -629,6 +629,11 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         draft.set({});
         view.message.clear();
     } else if (key == Key::Enter || (key == Key::Backspace && !editing)) {
+        if (line == "/ask" || (line.isEmpty() && QString::fromStdWString(draft.text).trimmed() == "/ask")) {
+            if (line.isEmpty()) draft = {};
+            askStory(screen, {});
+            return true;
+        }
         if (line.isEmpty()) line = submission();
         if (editing && line.isEmpty()) return true;
         output.seek(0);

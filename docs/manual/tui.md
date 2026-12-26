@@ -159,6 +159,16 @@ to keep the existing file.
 See [slash commands](cli.md#slash-commands) for the full list shared by
 the CLI and TUI, with examples.
 
+## Ask a question
+
+After [configuring a solver](models.md), type `/ask What is half of 42?`
+and press Enter. Space after `/ask` opens a private editor. Tab completes
+the command. Use ↑, ↓, PgUp and PgDn to scroll the conversation.
+Check the destination before consenting. A progress indicator shows the
+request number and elapsed time. Answer up to two clarification questions.
+Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
+stay out of history, completion and saved drafts.
+
 ## Calculator panels
 
 Open a calculator panel with its shortcut or **Ctrl+O**. Use ↑ and ↓

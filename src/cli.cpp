@@ -328,7 +328,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         return true;
     }
     if (!topic.isEmpty()) {
-        const auto entry = topic == "/ask" ? askHelp() : Terminal::lookupHelp(engine, topic);
+        const auto entry = Terminal::lookupHelp(engine, topic);
         if (entry.usage.isEmpty()) {
             errors << QObject::tr("Unknown help topic: %1").arg(topic) << Qt::endl;
             return false;

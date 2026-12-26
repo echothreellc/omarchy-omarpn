@@ -311,6 +311,34 @@ def check_tls(root, env, config):
             thread.join()
 
 
+def check_tui_ask(env, server):
+    server.calls.clear()
+    server.mode = "story"
+    server.answers = [{"status": "clarification", "question": "How many hours?"},
+                      {"status": "unsupported", "reason": "fixture unsupported"}]
+    with terminal(env, "--fresh") as term:
+        term.send("/as\tprivate denied\r")
+        term.expect("[y/N]")
+        term.send("n\r")
+        term.expect("Cancelled")
+        assert not server.calls
+        term.send("/ask private trip\r")
+        term.expect("[y/N]")
+        term.send("y\r")
+        term.expect("How many hours?")
+        term.send("!! /quit\r")
+        term.expect("fixture unsupported")
+        term.send("\x1b")
+        time.sleep(.12)
+        term.send("45678 1 +\r")
+        term.expect("45679")
+    assert len(server.calls) == 2
+    final = json.loads(server.calls[-1][3]["messages"][1]["content"])
+    assert final == {"task": "private trip", "clarifications": [
+        {"question": "How many hours?", "answer": "!! /quit"}]}
+    server.mode = "normal"
+
+
 def check_ask(env, server, config):
     server.calls.clear()
     server.mode = "story"
@@ -545,7 +573,9 @@ highlight = {highlight}
                                         {"role": "user", "content": "2 + 2"}]
             assert set(body) == {"model", "messages", "stream"} | (
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
-    if not tui:
+    if tui:
+        check_tui_ask(env, server)
+    else:
         private = config.parent.parent / "ask"
         ask_config = private / "omarpn-cli/config"
         ask_config.parent.mkdir(parents=True)

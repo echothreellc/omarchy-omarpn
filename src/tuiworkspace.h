@@ -10,6 +10,7 @@ public:
     Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config, Program &program);
     void refresh();
     bool paletteReady();
+    void privateInput(Screen &screen);
     bool input(Event event, Screen &screen, QTextStream &output, QString &messages);
     View view;
     Draft draft;
@@ -28,6 +29,7 @@ private:
     void sessionPreview(bool refresh);
     void openPanel(const QString &name);
     void help();
+    void askStory(Screen &screen, const QString &initial);
     Binding browse(Event event, int height);
     void search(Event event);
     void externalEditor(Screen &screen);

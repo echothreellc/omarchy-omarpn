@@ -73,11 +73,6 @@ unsigned char completeWord(EditLine *el, int) {
     const auto *info = el_line(el);
     const auto left = QString::fromUtf8(info->buffer, info->cursor - info->buffer);
     auto [start, length, matches, files] = Terminal::completeInteractive(*editor().engine, left, editor().continuing, editor().fresh);
-    if (editor().allowDrop && !editor().continuing && !files) {
-        const auto prefix = left.mid(start);
-        if ((left.left(start).trimmed().isEmpty() || left.left(start).trimmed() == "/help") &&
-            prefix.startsWith('/') && QString("/ask").startsWith(prefix)) matches.prepend("/ask");
-    }
     const bool repeated = editor().pendingCompletion == left;
     editor().pendingCompletion.clear();
     if (matches.isEmpty()) return CC_REFRESH_BEEP;

@@ -103,6 +103,7 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
             app.view.scroll = 0;
         }
         if (!app.input(event, screen, output, messages)) break;
+        app.privateInput(screen);
     }
     if (sessions.finish([&](const QString &message, QString &answer) {
             output.flush();

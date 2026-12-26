@@ -681,7 +681,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 Reuse the [shared conversation controller](#interactive-conversation-lifecycle). Keep the CLI prompt, JSON format, restricted evaluator, reasoning settings and repair policy unchanged. Render the interface locally without extra model calls. Evaluate solver improvements separately.
 
-- [ ] **7A — Conversation.** Open `/ask` in a dedicated, scrollable overlay that adapts to the terminal size.
+- [x] **7A — Conversation.** Open `/ask` in a dedicated, scrollable overlay that adapts to the terminal size.
   - Preserve the underlying workspace and restore its layout and focus on exit. Suspend unrelated calculator changes during the conversation.
   - Show consent, an animated activity indicator, elapsed time and the current operation or clarification round. Keep resizing and scrolling responsive. Escape or Ctrl+C cancels immediately. Ignore late replies.
   - Keep questions, follow-ups and draft edits out of history, search, completion, saved drafts, sessions and logs. Copy private text only on explicit request.

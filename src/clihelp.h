@@ -11,13 +11,13 @@ struct CommandHelp {
     QString note = {};
 };
 
-// Keep the CLI-only entry out of the TUI palette until its review panel ships.
 inline CommandHelp askHelp() {
     return {"/ask QUESTION", "/ask What is half of 42?",
             QObject::tr("Ask the configured solver. Questions stay out of history.")};
 }
 
 inline CommandHelp commandHelp(const QString &topic) {
+    if (topic == "/ask") return askHelp();
     static const auto complexAngles = QObject::tr("Complex inputs use radians in every angle mode. Inverse functions return principal values.");
     static const QHash<QString, CommandHelp> topics{
         {"start", {"first last start … next     first last start … increment step", "<< 1 1 3 start 2 * next >> tripleDouble sto tripleDouble → 8",

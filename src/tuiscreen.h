@@ -107,6 +107,9 @@ public:
     bool ask(const QString &message, QString &answer, bool cancellable = true);
     bool confirm(const QString &message);
     bool confirmModel(const QString &message);
+    bool freshInput();
+    Event storyEvent(const QString &body, const QString &footer, int &scroll,
+                     const Draft *input = nullptr, bool waiting = false, bool consent = false);
 
 private:
     struct Pointer {

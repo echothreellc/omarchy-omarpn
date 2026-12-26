@@ -826,8 +826,69 @@ static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
     return styles;
 }
 
+bool Screen::freshInput() {
+    return !pasting && flushinp() != ERR;
+}
+
+Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll,
+                         const Draft *input, bool waiting, bool consent) {
+    bool atEnd = false;
+    if (!pasting) {
+        erase();
+        track(false);
+        curs_set(input && !small() ? 1 : 0);
+        if (small()) resizeNotice();
+        else {
+            const int width = COLS - 4;
+            const int height = LINES - 5 - int(input != nullptr);
+            std::vector<std::wstring> rows;
+            for (const auto &line : body.split('\n')) {
+                const auto text = printable(line);
+                size_t start = 0;
+                do {
+                    size_t end = start;
+                    int used = 0;
+                    while (end < text.size() && used + wcwidth(text[end]) <= width)
+                        used += wcwidth(text[end++]);
+                    rows.push_back(text.substr(start, end - start));
+                    start = end;
+                } while (start < text.size());
+            }
+            const int last = qMax(0, int(rows.size()) - height);
+            scroll = qBound(0, scroll, last);
+            atEnd = scroll == last;
+            appHeader();
+            frame(1, 0, height + 2, COLS, "/ask");
+            if (last) right(1, 8, COLS - 11, QString(" ↑↓ %1/%2 ").arg(scroll + 1).arg(last + 1));
+            for (int i = 0; i < height && i + scroll < int(rows.size()); ++i) {
+                const auto &row = rows[i + scroll];
+                put(i + 2, 2, row, width, row.rfind(L"RPN:", 0) == 0 || row.rfind(L"OmaRPN:", 0) == 0 ? A_BOLD : A_NORMAL);
+            }
+            put(LINES - 1, 1, printable(footer), COLS - 2, A_BOLD);
+            if (input) inputLine(LINES - 2, *input, L">");
+        }
+        if (refresh() == ERR) return {Key::Error};
+    }
+    auto event = next(waiting ? 25 : 75);
+    switch (event.key) {
+    case Key::Error: case Key::Close: stopping = 1; return {Key::Cancel};
+    case Key::Interrupt: case Key::Quit: case Key::Escape: case Key::External: return {Key::Cancel};
+    case Key::Up: case Key::PageUp:
+        scroll = qMax(0, scroll - (event.key == Key::Up ? 1 : panelHeight()));
+        break;
+    case Key::Down: case Key::PageDown:
+        scroll += event.key == Key::Down ? 1 : panelHeight();
+        break;
+    default: break;
+    }
+    // Require the destination and warning to have scrolled into view.
+    if (consent && !atEnd && (event.key == Key::Text || event.key == Key::Enter)) return {Key::Idle};
+    return small() ? Event{Key::Idle} : event;
+}
+
 static QString commandLabel(const QString &command) {
     if (command == "/") return QObject::tr("Division");
+    if (command == "/ask") return askHelp().note;
     if (command == "/llm") return QObject::tr("Inspect model settings.");
     if (command == "/config") return QObject::tr("Manage terminal preferences.");
     if (command == "/full") return QObject::tr("Show stored precision");
@@ -1006,7 +1067,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     const int height = view.search || !view.frozen.isEmpty() ? 1 :
         qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
     const int top = LINES - height - 1 - int(boxed);
-    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette == View::Commands ? 12 : view.palette ? 9 : 5));
+    const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette == View::Commands ? 13 : view.palette ? 9 : 5));
     const int extra = view.search ? qMin(3, LINES - 10) : 0;
     const int last = top - 2 - (view.search ? extra + int(boxed) : choices) - int(LINES >= 24);
     curs_set(1);

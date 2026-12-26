@@ -785,6 +785,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Commands")
         assert 0.48 <= time.monotonic() - started < 1.0
         t.expect(b"Division")
+        t.expect(b"/ask")
         t.expect(b"/full")
         t.expect(b"/help")
         t.expect(b"/history")
