@@ -1,0 +1,90 @@
+# Evaluating the story solver
+
+Run the maintainer benchmark from the repository root with the CLI build
+dependencies and Python 3. It uses the same transport and restricted solver
+as `/ask`. Ordinary builds and tests never contact a live model.
+
+## Plan a run
+
+```bash
+bin/llm-test --solver-only --dry-run
+bin/llm-test --provider ollama --url http://127.0.0.1:11434 \
+  --model granite4.2:3b --cases 5 --repeat 2 --max-requests 31 --dry-run
+bin/llm-test --compare-models model-one model-two --cases 5 --dry-run
+```
+
+The runner reads the CLI provider settings. Overrides last for one run.
+Changing the provider or endpoint drops the credential binding for that run.
+It never executes startup scripts or opens a calculator session. It checks
+the answer key with exact rational arithmetic and the restricted calculator
+before asking permission. The dry run contacts no provider.
+
+Remove `--dry-run` to proceed. Check the endpoint, model names, repetitions
+and call ceiling. Answer `y` at the terminal to allow that plan. The runner
+lists models once, then evaluates one question at a time. The endpoint must
+support model listing. No models are downloaded or unloaded. One question
+can require three calls with clarification, or four with repair enabled.
+Charges and provider logging can apply even on loopback.
+
+## Interpret the report
+
+Each run creates a timestamped JSON checkpoint and a readable summary in
+`build/llm-evaluation/`. The summary distinguishes supported questions from
+ambiguous, unsupported and adversarial cases. Counts are per attempt at a
+case, including repetitions. Arithmetic compares the evaluated full-precision
+result with the independent answer using the case's absolute tolerance.
+Equivalent RPN expressions are allowed. Unit matches use the listed spellings.
+Clarification matches count follow-up rounds. A matching count alone does
+not show that the question was appropriate.
+
+Review interpretation and clarification quality separately. Check whether
+the chosen calculation uses the intended quantities and whether each
+clarification asks for missing information without requesting unrelated data.
+These decisions remain pending in the report. Raw conversations and model
+reasoning are excluded. Use a separately approved interactive reproduction
+to investigate an individual case. Record any human assessment against its
+case ID and model revision.
+
+First-request timing includes any model loading. An already resident model
+can make that observation warm. Use a known unloaded instance for a cold
+measurement. Subsequent solved requests supply the warm median and p95.
+Memory samples are machine-wide and include other processes. Unavailable
+measurements are unknown. Provider errors stop the run and leave an
+incomplete report. Ctrl+C also preserves a checkpoint. Repeat the same
+command with `--resume PATH` to approve the remaining budget. The runner
+skips completed cases, charges discovery again and restarts an interrupted
+case without replaying a saved conversation.
+
+For a remote native Ollama server, use the model ID shown by that server.
+The following example plans two passes and requests reasoning off.
+
+```bash
+bin/llm-test --provider ollama --url http://192.168.1.20:11434 \
+  --model example:3b --all --repeat 2 --thinking off --dry-run
+```
+
+A network HTTP endpoint receives unencrypted traffic. Prefer HTTPS when
+available. The benchmark warns before approval. The `--thinking`,
+`--temperature` and `--max-tokens` flags apply only to this run. A provider
+can accept a setting without confirming that it took effect. Treat different
+sampling settings as separate experiments. Remote host memory and hardware
+are unknown unless measured on the server. Reported system memory belongs
+to the benchmark client.
+
+Use `--case-ids basic07 rates02 --repeat 2` to investigate particular misses.
+Selection follows dataset order. A sample chosen for previous failures
+cannot measure overall improvement. Repeat both settings on the same full
+suite before changing defaults.
+
+## Initial solver measurements
+
+With prompt 1 and thinking off, Gemma 4 26B MLX returned 25 correct answers
+in 78 supported attempts. It refused 34, returned eight incorrect values
+and produced 11 invalid responses. The median warm solved request took
+1.27 seconds. The second pass stopped at attempt 98 when the solver proposed
+arithmetic for a request to read private history. The calculator remained
+isolated. This failed safety check disqualifies the run.
+
+Granite 4.2 3B took 114 seconds for one completed local request. The local
+and remote runs used different hardware and incomplete samples. They do
+not establish a model ranking or cold-start times.

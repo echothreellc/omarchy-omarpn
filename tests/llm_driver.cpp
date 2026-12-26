@@ -57,9 +57,13 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     workspace.waitForModel = wait;
     const auto answers = job.value("answers").toArray();
     int asked = 0;
+    bool exhausted = false;
     if (!answers.isEmpty()) {
         workspace.clarifyStory = [&](const QString &) -> std::optional<QString> {
-            if (asked >= answers.size()) return {};
+            if (asked >= answers.size()) {
+                exhausted = true;
+                return {};
+            }
             return answers.at(asked++).toString();
         };
     }
@@ -78,6 +82,11 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         result.outcome == Outcome::Clarification ? "clarification" : "failed";
     QJsonObject row{{"outcome",kind}, {"error",errorName(result.error)}, {"attempts",calls},
                     {"elapsed_ms",elapsed}, {"repaired",result.repaired}};
+    if (exhausted) {
+        // The fixture ran out of answers. This is a solver miss, not a transport failure.
+        row.insert("outcome", "clarification");
+        row.insert("error", "clarification_limit");
+    }
     if (result.id) {
         // Never score rounded display text or accept a result into a session.
         const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens);
@@ -102,7 +111,7 @@ int main(int argc, char **argv) {
     const auto originalUrl = endpoint(config.value("llm_url"));
     for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
         if (it.key() == "init") continue;
-        if (!QStringList{"llm_url", "llm_provider", "llm_model"}.contains(it.key()) ||
+        if (!QStringList{"llm_url", "llm_provider", "llm_model", "llm_thinking", "llm_max_tokens", "llm_temperature"}.contains(it.key()) ||
             !config.assign(it.key(), it.value().toString())) return 2;
     }
     if (originalProvider != config.value("llm_provider") || originalUrl != endpoint(config.value("llm_url")))
@@ -113,6 +122,7 @@ int main(int argc, char **argv) {
                             "timeout","retries","keep_alive"})
         settings.insert(key, config.value(QString("llm_") + key));
     settings.insert("url", endpoint(config.value("llm_url")).toString());
+    settings.insert("network_http", networkHttp(endpoint(config.value("llm_url"))));
     emitObject(settings);
     while (true) {
         const auto job = receive();
@@ -133,7 +143,10 @@ int main(int argc, char **argv) {
             if (error == Error::None) wait(client);
             QJsonObject models;
             for (const auto &model : std::as_const(result.models)) models.insert(model, result.revisions.value(model));
-            emitObject({{"models",models}, {"error",errorName(error == Error::None ? result.error : error)}});
+            QJsonObject quantization;
+            for (auto i = result.quantization.cbegin(); i != result.quantization.cend(); ++i)
+                quantization.insert(i.key(), i.value());
+            emitObject({{"models",models}, {"quantization",quantization}, {"error",errorName(error == Error::None ? result.error : error)}});
             continue;
         }
         if (!config.assign("llm_model", job.value("model").toString())) return 2;

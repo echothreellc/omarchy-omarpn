@@ -53,7 +53,8 @@ def fixture():
 
 
 def run(*args, answer="y", interrupt=False):
-    with patch.object(sys, "argv", ["llm-test", "--cases", "1", *args]), \
+    selection = [] if "--case-ids" in args else ["--cases", "1"]
+    with patch.object(sys, "argv", ["llm-test", *selection, *args]), \
             patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value=answer), \
             redirect_stdout(StringIO()), bench.driver() as send:
         def request(job, reserve=None):
@@ -98,6 +99,9 @@ def main():
             return max(bench.OUTPUT.glob("*.json"))
         before = snapshot()
         assert run("--dry-run") and not run(answer="n")
+        assert run("--dry-run", "--case-ids", "basic07", "rates02")
+        assert not run("--case-ids", "unknown")
+        assert not run("--case-ids", "basic02", "basic02")
         assert server.calls == 0 and not bench.OUTPUT.exists()
         assert not run("--max-requests", "1") and server.calls == 1
         assert not run(interrupt=True) and server.calls == 2
@@ -110,6 +114,9 @@ def main():
         result = json.loads(latest().read_text())
         assert result["complete"] and len(result["rows"]) == 4
         assert all(row["correct"] for row in result["rows"])
+        for stats in result["summary"].values():
+            assert stats["total_tokens"] == 22 and stats["warm_median_ms"] >= 0
+            assert len(stats["first_ms"]) == 1 and stats["pending_reviews"] == 2
         assert not run("--model", "missing") and server.calls == 10
         assert snapshot() == before
         assert all("private-" not in p.read_text() for p in bench.OUTPUT.iterdir())
