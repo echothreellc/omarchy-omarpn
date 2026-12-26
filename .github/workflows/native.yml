@@ -52,6 +52,30 @@ jobs:
       - name: Install dependencies, validate desktop files and prepare tester
         run: .github/ci/setup
 
+      - name: Identify compiler and build configuration
+        if: inputs.task != 'package'
+        id: compiler
+        run: |
+          pacman -S --noconfirm --needed ccache
+          runuser -u tester -- mkdir -p build/ccache
+          toolchain=$(pacman -Q gcc ccache | sha256sum | cut -d' ' -f1)
+          echo "prefix=omarpn-ccache-v1-$PACKAGE_ARCH-$TASK-$toolchain-" >> "$GITHUB_OUTPUT"
+          echo "CCACHE_DIR=$PWD/build/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+
+      - name: Restore compiled objects
+        if: inputs.task != 'package'
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ccache
+          key: ${{ steps.compiler.outputs.prefix }}${{ github.sha }}
+          restore-keys: ${{ steps.compiler.outputs.prefix }}
+
+      - name: Give the build user access to restored objects
+        if: inputs.task != 'package'
+        run: chown -R tester build/ccache
+
       - name: Build and test
         if: inputs.task == 'test'
         run: .github/ci/test-session bin/test
@@ -120,3 +144,12 @@ jobs:
       - name: Check for memory leaks, address errors and undefined behavior
         if: inputs.task == 'sanitize'
         run: .github/ci/test-session bin/sanitize
+
+      - name: Save compiled objects from successful main builds
+        if: >-
+          success() && inputs.task != 'package' && github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ccache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
