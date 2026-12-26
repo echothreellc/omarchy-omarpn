@@ -195,11 +195,19 @@ Nomic model, try these commands.
 /llm retrieval status
 /llm retrieval build
 /llm retrieval test What is the sale price after a discount?
+/llm retrieval verify
+/llm retrieval repair
 /llm retrieval rebuild
 /llm retrieval clear
 ```
 
-Status is local. Build sends missing bundled documents in batches
+Status is local. Verify opens the file read-only and checks SQLite integrity,
+document identities, hashes, dimensions and normalized finite values.
+Repair uses the incremental build path. It embeds missing or damaged
+documents and drops obsolete rows. A healthy cache needs no provider
+calls. If dimensions disagree without a majority, the affected catalog
+needs a full build. Structural corruption may require rebuilding all
+namespaces. Build sends missing bundled documents in batches
 of up to eight. Rebuild replaces the entire index after validation. Test builds
 on demand and sends the inline query to the embedding provider. The query
 stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores

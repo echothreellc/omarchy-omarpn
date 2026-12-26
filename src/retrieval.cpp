@@ -15,6 +15,25 @@ static QString prefixFor(const QString &model, bool query) {
     return {};
 }
 
+static QStringList catalogDocuments(const QString &model, bool catalog, QStringList &ids,
+                                    QMap<QString,QByteArray> &hashes) {
+    QStringList documents;
+    if (catalog) {
+        for (const auto &op : Restricted::functions()) {
+            ids << op.id;
+            documents << prefixFor(model, false) + op.id + ". " + op.description + ". " +
+                op.aliases.join(", ") + ". RPN " + op.inputs() + op.token;
+        }
+    } else for (const auto &e : Knowledge::library()) {
+        if (!e.supported) continue;
+        ids << e.id;
+        documents << prefixFor(model, false) + e.id.section('.', 0, 0) + ". " +
+            e.title + ". " + e.phrases.join(", ") + ". " + e.question;
+    }
+    for (int i = 0; i < documents.size(); ++i) hashes.insert(ids.at(i), Cache::digest(documents.at(i)));
+    return documents;
+}
+
 QByteArray Client::cacheKey(bool functions) const {
     if (!canEmbed()) return {};
     return Cache::digest(QStringList{Cache::Formats{}.tag(functions), "en", settings.value("llm_provider"),
@@ -60,23 +79,10 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         auto &active = catalog ? functionIndex : index;
         Index next;
         next.revision = revision;
-        QStringList documents;
-        if (catalog) {
-            for (const auto &op : Restricted::functions()) {
-                next.ids << op.id;
-                documents << prefixFor(model, false) + op.id + ". " + op.description + ". " +
-                    op.aliases.join(", ") + ". RPN " + op.inputs() + op.token;
-            }
-        } else for (const auto &e : Knowledge::library()) {
-            if (!e.supported) continue;
-            next.ids << e.id;
-            documents << prefixFor(model, false) + e.id.section('.', 0, 0) + ". " +
-                e.title + ". " + e.phrases.join(", ") + ". " + e.question;
-        }
+        QMap<QString,QByteArray> hashes;
+        const auto documents = catalogDocuments(model, catalog, next.ids, hashes);
         if (documents.isEmpty() || documents.size() > 1024) return Error::Invalid;
         const auto key = cacheKey(catalog);
-        QMap<QString, QByteArray> hashes;
-        for (int i = 0; i < documents.size(); ++i) hashes.insert(next.ids.at(i), Cache::digest(documents.at(i)));
         Cache::Snapshot snapshot;
         if (!Cache::read(key, hashes, snapshot)) {
             active = {};
@@ -170,6 +176,24 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
 }
 
 QString Client::retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait) {
+    if (action == "verify") {
+        if (!canEmbed()) return failure(Error::Disabled);
+        QStringList report;
+        for (bool functions : {false,true}) {
+            QStringList ids;
+            QMap<QString,QByteArray> hashes;
+            catalogDocuments(settings.value("llm_embedding_model"), functions, ids, hashes);
+            Cache::Snapshot snapshot;
+            const auto state = Cache::verify(cacheKey(functions), hashes, snapshot);
+            if (state == Cache::Health::Unavailable) return failure(Error::CacheUnavailable);
+            if (state == Cache::Health::Unsupported) return "verify = unsupported schema";
+            if (state == Cache::Health::Corrupt) return "verify = structural corruption";
+            report << QString("%1 = %2  valid = %3/%4  stale = %5")
+                .arg(functions ? "functions" : "examples", state == Cache::Health::Healthy ? "healthy" : "repair needed")
+                .arg(snapshot.rows.size()).arg(ids.size()).arg(snapshot.stale);
+        }
+        return report.join('\n');
+    }
     const auto probeKey = Cache::digest("probe1:" + QString::fromLatin1(cacheKey().toHex()));
     if (action == "probe") {
         if (!canEmbed()) return failure(Error::Disabled);

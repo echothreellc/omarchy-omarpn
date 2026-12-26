@@ -20,6 +20,8 @@ struct Snapshot {
     QString reason;
 };
 QByteArray digest(const QString &text);
+enum class Health { Healthy, Stale, Corrupt, Unavailable, Unsupported };
+Health verify(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out);
 bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out);
 bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index);
 qint64 fileSize();

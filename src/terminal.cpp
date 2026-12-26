@@ -274,7 +274,7 @@ Reply Workspace::submit(QString line) {
     } else if (command == "/llm") {
         const auto sub = argument.section(' ', 1, 1);
         if (argument.section(' ', 0, 0) == "retrieval" &&
-            (sub == "test" || (argument.count(' ') == 1 && QStringList{"build", "rebuild", "status", "clear", "probe"}.contains(sub)))) {
+            (sub == "test" || (argument.count(' ') == 1 && QStringList{"build", "rebuild", "status", "clear", "probe", "verify", "repair"}.contains(sub)))) {
             static const QRegularExpression testPrefix(R"(^/llm\s+retrieval\s+test\s+)");
             const auto end = testPrefix.match(line).capturedEnd();
             const auto query = end < 0 ? QString() : line.mid(end);
@@ -283,7 +283,7 @@ Reply Workspace::submit(QString line) {
         }
         if (!QStringList{"status", "usage", "models", "test", "capabilities", "capabilities test",
                          "inspect", "inspect on", "inspect off"}.contains(argument))
-            return fail("/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|test TEXT");
+            return fail("/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|test TEXT");
         if (argument == "status") reply.action = Action::LlmStatus;
         output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {

@@ -80,8 +80,11 @@ int main(int argc, char **argv) {
     CHECK(number("SELECT max(built) FROM vectors_v1") == built);
     CHECK(Cache::read(other, hashes, snapshot) && snapshot.rows.isEmpty());
     execute("UPDATE vectors_v1 SET data=zeroblob(8) WHERE id='example.one'");
+    CHECK(Cache::verify(key,hashes,snapshot) == Cache::Health::Stale && snapshot.stale == 1);
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.dirty && snapshot.rows.size() == 1);
     CHECK(snapshot.rows.contains("example.two"));
+    execute("UPDATE vectors_v1 SET data=x'0000c07f00000000' WHERE id='example.one'");
+    CHECK(Cache::verify(key, hashes, snapshot) == Cache::Health::Stale && snapshot.rows.size() == 1);
     CHECK(Cache::save(key, hashes, index));
     sqlite3_close(db);
     CHECK(Cache::clear(key));
@@ -92,6 +95,9 @@ int main(int argc, char **argv) {
     QFile file(path);
     CHECK(file.open(QIODevice::WriteOnly));
     file.write("broken");
+    file.close();
+    CHECK(Cache::verify(key, hashes, snapshot) == Cache::Health::Corrupt);
+    CHECK(file.open(QIODevice::ReadOnly) && file.readAll() == "broken");
     file.close();
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.isEmpty());
     CHECK(Cache::save(key, hashes, index));

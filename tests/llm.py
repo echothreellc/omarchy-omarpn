@@ -1137,6 +1137,38 @@ highlight = {highlight}
                 if tui:
                     term.send("\x1b")
                     time.sleep(.1)
+            import sqlite3
+            with terminal(private_env) as term:
+                term.send("/llm retrieval verify\r")
+                term.expect("examples = healthy")
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
+                term.send("/llm retrieval repair\r")
+                term.expect("ready")
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
+                assert len(server.calls) == count
+            db = sqlite3.connect(cache)
+            db.execute("UPDATE vectors_v1 SET data=zeroblob(length(data)) WHERE id='percent.discount'")
+            db.commit()
+            db.close()
+            damaged = cache.read_bytes()
+            with terminal(private_env) as term:
+                term.send("/llm retrieval verify\r")
+                term.expect("repair needed")
+                assert cache.read_bytes() == damaged and len(server.calls) == count
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
+                term.send("/llm retrieval repair\r")
+                term.expect("ready")
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
+                assert len(server.calls) == count + 1 and len(server.calls[-1][3]["input"]) == 1
+            count = len(server.calls)
             cache.write_bytes(b"broken database")
             with terminal(private_env) as term:
                 term.send("/llm retrieval build\r")

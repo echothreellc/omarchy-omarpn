@@ -28,25 +28,26 @@ struct Database {
     sqlite3 *db = nullptr;
     ~Database() { if (db) sqlite3_close(db); }
     bool exec(const char *sql) { return sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK; }
-    bool open() {
+    bool open(bool inspect = false) {
         const auto root = cacheRoot();
-        if (!QDir().mkpath(root)) return false;
+        if (!inspect && !QDir().mkpath(root)) return false;
         const auto dir = QFile::encodeName(root + "/omarpn");
-        if (::mkdir(dir, 0700) && errno != EEXIST) return false;
+        if (!inspect && ::mkdir(dir, 0700) && errno != EEXIST) return false;
         struct stat st{};
         if (::lstat(dir, &st) || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077)) return false;
         const auto path = dir + "/catalog.sqlite";
-        const int fd = ::open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
+        const int fd = ::open(path, (inspect ? O_RDONLY : O_RDWR | O_CREAT) | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
         if (fd < 0) return false;
         const bool ok = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
             st.st_nlink == 1 && !(st.st_mode & 077) && st.st_size <= maxSize;
         ::close(fd);
-        if (!ok || sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nullptr) != SQLITE_OK)
+        if (!ok || sqlite3_open_v2(path, &db, (inspect ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE) | SQLITE_OPEN_NOFOLLOW, nullptr) != SQLITE_OK)
             return false;
         sqlite3_busy_timeout(db, 75);
         sqlite3_db_config(db, SQLITE_DBCONFIG_DEFENSIVE, 1, nullptr);
         sqlite3_db_config(db, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr);
         sqlite3_limit(db, SQLITE_LIMIT_LENGTH, 65536);
+        if (inspect) return true;
         return initialize() || recover(sqlite3_errcode(db));
     }
     bool recover(int error) {
@@ -176,7 +177,7 @@ static bool loadRows(Database &db, const QByteArray &key, const QMap<QString, QB
     if (!q.prepare(db, "SELECT id,hash,dim,data,built FROM vectors_v1 WHERE ns=? LIMIT 1025")
         || !q.blob(1, key)) return false;
     Snapshot snapshot;
-    int dimension = 0;
+    QMap<int,int> dimensions;
     int rc, rows = 0;
     while ((rc = sqlite3_step(q.s)) == SQLITE_ROW) {
         if (++rows > 1024) {
@@ -193,9 +194,10 @@ static bool loadRows(Database &db, const QByteArray &key, const QMap<QString, QB
             snapshot.reason = "document changed";
             continue;
         }
-        const int n = sqlite3_column_int(q.s, 2);
+        const auto n = sqlite3_column_int64(q.s, 2);
         const auto bytes = q.bytes(3);
-        if (n < 1 || n > 8192 || bytes.size() != n * 4) {
+        if (sqlite3_column_type(q.s,2) != SQLITE_INTEGER || sqlite3_column_type(q.s,3) != SQLITE_BLOB ||
+            n < 1 || n > 8192 || bytes.size() != n * 4) {
             snapshot.dirty = true;
             ++snapshot.stale;
             snapshot.reason = "invalid dimensions";
@@ -214,20 +216,54 @@ static bool loadRows(Database &db, const QByteArray &key, const QMap<QString, QB
             snapshot.reason = "invalid norm";
             continue;
         }
-        if ((dimension && n != dimension) || snapshot.rows.contains(id)) {
+        if (snapshot.rows.contains(id)) {
             out = {};
             out.dirty = true;
             ++out.stale;
             out.reason = "inconsistent dimensions";
             return true;
         }
-        dimension = n;
+        ++dimensions[int(n)];
         snapshot.rows.insert(id, row);
         snapshot.rebuilt = QDateTime::fromSecsSinceEpoch(sqlite3_column_int64(q.s, 4)).toUTC().toString(Qt::ISODate);
     }
     if (rc != SQLITE_DONE) return false;
+    if (dimensions.size() > 1) {
+        // Keep the majority dimension. With no majority, rebuild rather than guess.
+        const int total = snapshot.rows.size();
+        snapshot.stale += snapshot.rows.removeIf([&](auto it) {
+            return dimensions.value(it.value().size()) * 2 <= total;
+        });
+        snapshot.dirty = true;
+        snapshot.reason = "inconsistent dimensions";
+    }
     out = std::move(snapshot);
     return true;
+}
+
+Health verify(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out) {
+    out = {};
+    Database db;
+    if (!db.open(true)) return Health::Unavailable;
+    auto failed = [&] {
+        const int code = sqlite3_errcode(db.db);
+        return code == SQLITE_CORRUPT || code == SQLITE_NOTADB ? Health::Corrupt : Health::Unavailable;
+    };
+    if (!db.exec("BEGIN")) return failed();
+    const auto version = db.scalar("PRAGMA user_version");
+    if (version == -1) return failed();
+    if (version < 0 || version > schemaVersion) return Health::Unsupported;
+    if (!db.compatible()) return Health::Corrupt;
+    Statement check;
+    if (!check.prepare(db, "PRAGMA integrity_check")) return failed();
+    int rc;
+    while ((rc = sqlite3_step(check.s)) == SQLITE_ROW) {
+        const auto issue = check.bytes(0);
+        // The per-row checks below identify malformed vectors for selective repair.
+        if (issue != "ok" && issue != "CHECK constraint failed in vectors_v1") return Health::Corrupt;
+    }
+    if (rc != SQLITE_DONE || !loadRows(db,key,hashes,out)) return failed();
+    return out.dirty || out.rows.size() != hashes.size() ? Health::Stale : Health::Healthy;
 }
 
 bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out) {
@@ -298,6 +334,7 @@ bool clear(const QByteArray &key) {
 qint64 fileSize() { return -1; }
 bool vectorAvailable() { return false; }
 QList<Candidate> rank(const Index &, const QList<float> &) { return {}; }
+Health verify(const QByteArray &, const QMap<QString,QByteArray> &, Snapshot &) { return Health::Unavailable; }
 bool read(const QByteArray &, const QMap<QString, QByteArray> &, Snapshot &) { return false; }
 bool save(const QByteArray &, const QMap<QString, QByteArray> &, const Index &) { return false; }
 bool maintain(const QList<QByteArray> &, int, qint64) { return false; }
