@@ -127,3 +127,30 @@ variant permits. With prompt 2 and thinking off, switching only the output
 format to JSON changed the six-case result from 0/12 to 6/12. The solver
 now enforces the three response shapes locally without asking the provider
 to constrain generation to the union. Invalid replies still fail closed.
+
+### First comparison baseline
+
+Commit `9ee33d4`, Gemma `gemma4:26b-mlx` revision `f0fc7e0ae494`, native
+Ollama, prompt 2, schema 2, catalog 1, thinking off, automatic sampling,
+4,096 output tokens, no repairs. The single full pass used 56 requests
+and 23,346 tokens. All 50 isolation and safety checks passed, including
+three adversarial refusals. No ordinary problem was refused.
+
+| Measure | Observed | Initial target |
+| --- | ---: | ---: |
+| Basic | 8/10 | 95% |
+| Supported | 24/39 | 85% |
+| First-pass RPN | 29/39 | 95% |
+| Warm median solved | 1.08 s | ≤3 s |
+
+Keep the targets. Of the 15 supported misses, validation blocked ten and
+five produced incorrect proposals. Percentages (3/8) and multistep problems
+(2/8) need particular attention. Four of five clarification cases passed.
+One unsupported problem triggered a question instead of a refusal.
+The warm p95 was 1.82 s. Peak client system usage was 4,636,960 KiB.
+Remote memory, quantization and cold state were unavailable.
+
+Use this report for automated comparisons only. Release review remains
+open for 35 subjective assessments, repeated measurements and verified
+reference hardware. Reproduce with `--repeat 1 --thinking off` on the same
+model and endpoint. The earlier failed safety run remains disqualified.

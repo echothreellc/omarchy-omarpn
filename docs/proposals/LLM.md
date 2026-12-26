@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–5 complete.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. TUI question entry is planned for Phase 7. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–6 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. TUI question entry is planned for Phase 7. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Phase 7 will bring the same interaction to the TUI. The desktop, batch modes and calculator library need no model or network service.
 
@@ -666,8 +666,8 @@ Each phase groups related milestones in development order. Add regression tests,
 
 - [x] **6A** Build the [offline runner and request controls](#plan-and-bound-each-run) for `bin/llm-test`. Test isolation, consent, budgets, cancellation, resume and sanitized reports with fixtures.
 - [x] **6B** [Validate the 50-case dataset](#version-and-validate-the-dataset) and scoring rules offline, including scripted clarifications and human review criteria.
-- [ ] **6C** Run [live solver-only evaluation](#score-and-report-results) on reference hardware. Compare selected models, quality, token use, latency and memory.
-- [ ] **6D** Review and explicitly promote the first baseline. Verify [release comparisons](#required-live-release-evaluation), incompatible reports and baseline resets. Revisit the initial targets.
+- [x] **6C** Run [live solver-only evaluation](#score-and-report-results) on reference hardware. Compare selected models, quality, token use, latency and memory.
+- [x] **6D** Review and explicitly promote the first baseline. Verify [release comparisons](#required-live-release-evaluation), incompatible reports and baseline resets. Revisit the initial targets. See the [first automated baseline and remaining review](../manual/llm-evaluation.md#first-comparison-baseline).
 
 ### LLM-7 — Interactive TUI
 
