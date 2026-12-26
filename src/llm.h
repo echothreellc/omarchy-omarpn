@@ -68,6 +68,9 @@ struct Index {
     QList<float> values;
     int dimension = 0;
     QString revision, rebuilt;
+    QString invalidation;
+    int hits = 0, misses = 0, stale = 0;
+    qint64 buildMs = -1;
 };
 struct Candidate {
     QString id;
@@ -123,6 +126,7 @@ private:
         qint64 input = 0, output = 0, total = 0;
     } inspection;
     Index index, functionIndex;
+    qint64 databaseBytes = -1;
     QString statusLocal() const;
     QByteArray cacheKey(bool functions = false) const;
     bool canEmbed() const { return base.isValid() && !settings.value("llm_embedding_model").isEmpty(); }

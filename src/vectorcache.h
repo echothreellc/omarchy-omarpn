@@ -16,10 +16,13 @@ struct Snapshot {
     QMap<QString, QList<float>> rows;
     QString rebuilt;
     bool dirty = false;
+    int stale = 0;
+    QString reason;
 };
 QByteArray digest(const QString &text);
 bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out);
 bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index);
+qint64 fileSize();
 bool maintain(const QList<QByteArray> &active, int days, qint64 now);
 bool clear(const QByteArray &key);
 }

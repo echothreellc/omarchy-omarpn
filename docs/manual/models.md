@@ -323,7 +323,12 @@ A busy database can defer cleanup until a later use.
 
 Use `/llm retrieval clear` for the configured namespace. With the embedding
 model unset, confirm to clear all catalog vectors. Status reports the last
-active snapshot without opening the database.
+active snapshot without opening the database. Each catalog shows the last
+lookup's hits, misses, stale rows and reason, plus build time when known.
+`database_bytes` covers the shared file. `fingerprint` hashes the example
+namespace, including provider, endpoint, model, revision and format.
+`rebuild_requests` estimates full batches for both catalogs, excluding queries.
+Unknown fields have no observation in this session.
 
 ## Keyword examples
 

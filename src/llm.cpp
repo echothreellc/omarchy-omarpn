@@ -53,6 +53,7 @@ void Client::configure(const Config &config) {
     clearInspection();
     ++generation;
     index = functionIndex = {};
+    databaseBytes = -1;
     approved = false;
     evidence.clear();
     settings.clear();

@@ -20,13 +20,16 @@ QByteArray digest(const QString &text) {
 #ifdef OMARPN_SQLITE
 namespace {
 constexpr int maxSize = 64 * 1024 * 1024;
+QString cacheRoot() {
+    const auto root = qEnvironmentVariable("XDG_CACHE_HOME");
+    return QDir::isAbsolutePath(root) ? root : QDir::homePath() + "/.cache";
+}
 struct Database {
     sqlite3 *db = nullptr;
     ~Database() { if (db) sqlite3_close(db); }
     bool exec(const char *sql) { return sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK; }
     bool open() {
-        auto root = qEnvironmentVariable("XDG_CACHE_HOME");
-        if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.cache";
+        const auto root = cacheRoot();
         if (!QDir().mkpath(root)) return false;
         const auto dir = QFile::encodeName(root + "/omarpn");
         if (::mkdir(dir, 0700) && errno != EEXIST) return false;
@@ -136,6 +139,11 @@ bool erase(Database &db, const QByteArray &key) {
 }
 }
 
+qint64 fileSize() {
+    const QFileInfo file(cacheRoot() + "/omarpn/catalog.sqlite");
+    return file.isFile() && !file.isSymLink() ? file.size() : -1;
+}
+
 bool vectorAvailable() { return vectorDatabase().db != nullptr; }
 
 QList<Candidate> rank(const Index &index, const QList<float> &query) {
@@ -174,17 +182,23 @@ static bool loadRows(Database &db, const QByteArray &key, const QMap<QString, QB
         if (++rows > 1024) {
             out = {};
             out.dirty = true;
+            ++out.stale;
+            out.reason = "row limit";
             return true;
         }
         const auto id = QString::fromUtf8(q.bytes(0));
         if (!hashes.contains(id) || hashes.value(id) != q.bytes(1)) {
             snapshot.dirty = true;
+            ++snapshot.stale;
+            snapshot.reason = "document changed";
             continue;
         }
         const int n = sqlite3_column_int(q.s, 2);
         const auto bytes = q.bytes(3);
         if (n < 1 || n > 8192 || bytes.size() != n * 4) {
             snapshot.dirty = true;
+            ++snapshot.stale;
+            snapshot.reason = "invalid dimensions";
             continue;
         }
         QList<float> row(n);
@@ -196,11 +210,15 @@ static bool loadRows(Database &db, const QByteArray &key, const QMap<QString, QB
         }
         if (!std::isfinite(norm) || std::abs(norm - 1.) > .0001) {
             snapshot.dirty = true;
+            ++snapshot.stale;
+            snapshot.reason = "invalid norm";
             continue;
         }
         if ((dimension && n != dimension) || snapshot.rows.contains(id)) {
             out = {};
             out.dirty = true;
+            ++out.stale;
+            out.reason = "inconsistent dimensions";
             return true;
         }
         dimension = n;
@@ -277,6 +295,7 @@ bool clear(const QByteArray &key) {
     return db.open() && db.exec("BEGIN IMMEDIATE") && erase(db, key) && db.exec("COMMIT");
 }
 #else
+qint64 fileSize() { return -1; }
 bool vectorAvailable() { return false; }
 QList<Candidate> rank(const Index &, const QList<float> &) { return {}; }
 bool read(const QByteArray &, const QMap<QString, QByteArray> &, Snapshot &) { return false; }

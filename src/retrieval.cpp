@@ -6,6 +6,8 @@
 #include <algorithm>
 
 namespace Terminal::Llm {
+static constexpr int batch = 8;
+
 static QString prefixFor(const QString &model, bool query) {
     const auto name = model.section('/', -1).section(':', 0, 0).toLower();
     if (name.startsWith("nomic-embed-text")) return query ? "search_query: " : "search_document: ";
@@ -88,7 +90,12 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
             missing << documents.at(i);
             ids << id;
         }
-        constexpr int batch = 8;
+        next.hits = snapshot.rows.size();
+        next.misses = missing.size();
+        next.stale = snapshot.stale;
+        next.invalidation = rebuild ? "forced" : snapshot.dirty ? snapshot.reason : next.misses ? "missing" : "none";
+        QElapsedTimer building;
+        building.start();
         const int calls = (missing.size() + batch - 1) / batch;
         next.dimension = snapshot.rows.isEmpty() ? 0 : snapshot.rows.first().size();
         for (int i = 0; i < missing.size(); i += batch) {
@@ -113,11 +120,14 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
             active = {};
             return Error::CacheUnavailable;
         }
+        if (calls) next.buildMs = building.elapsed();
+        else if (active.rebuilt == next.rebuilt) next.buildMs = active.buildMs;
         active = std::move(next);
     }
     // Maintenance is best effort. A busy writer must not invalidate a usable index.
     Cache::maintain({cacheKey(), cacheKey(true)}, settings.value("llm_cache_days").toInt(),
                     QDateTime::currentSecsSinceEpoch());
+    databaseBytes = Cache::fileSize();
     if (question.isEmpty()) return Error::None;
     QElapsedTimer timer;
     timer.start();
@@ -128,6 +138,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     if ((examples && response.dimension != index.dimension) ||
         (functions && response.dimension != functionIndex.dimension)) {
         index = functionIndex = {};
+        databaseBytes = -1;
         if (!Cache::clear(cacheKey()) || !Cache::clear(cacheKey(true))) return Error::CacheUnavailable;
         return Error::Invalid;
     }
@@ -209,6 +220,7 @@ QString Client::retrieval(const QString &action, const QString &question, const 
         if (key.isEmpty() && (!confirm || !confirm(QObject::tr("Clear all cached catalog vectors? [y/N]"))))
             return statusLocal();
         index = functionIndex = {};
+        databaseBytes = -1;
         if (!Cache::clear(key) || (!key.isEmpty() && (!Cache::clear(cacheKey(true)) || !Cache::clear(probeKey)))) return failure(Error::CacheUnavailable);
     } else if (action != "status") {
         if (action == "test" && question.trimmed().isEmpty()) return "/llm retrieval test TEXT";
@@ -226,15 +238,32 @@ QString Client::retrieval(const QString &action, const QString &question, const 
 }
 
 QString Client::statusLocal() const {
+    const auto revision = evidence.value(Role::Embedding).revision;
+    const auto stats = [](const QString &name, const Index &catalog) {
+        if (catalog.invalidation.isEmpty()) return "\n" + name + "_stats = unknown";
+        return QString("\n%1_hits = %2  misses = %3  stale = %4  invalidation = %5"
+                       "\n%1_rebuilt = %6  build_ms = %7")
+            .arg(name).arg(catalog.hits).arg(catalog.misses).arg(catalog.stale)
+            .arg(catalog.invalidation, catalog.rebuilt.isEmpty() ? "unknown" : catalog.rebuilt,
+                 catalog.buildMs < 0 ? "unknown" : QString::number(catalog.buildMs));
+    };
+    const auto calls = [](int size) { return (size + batch - 1) / batch; };
+    const auto &entries = Knowledge::library();
+    const int documents = std::count_if(entries.begin(), entries.end(), [](const auto &e) { return e.supported; });
     return QString("llm_embedding_model = %1\nrevision = %2\ncache = disk\nbackend = %9\n"
                    "status = %3\nentries = %4/%5\ndimensions = %6\nbytes = %7\nrebuilt = %8")
-        .arg(settings.value("llm_embedding_model"), index.revision,
+        .arg(settings.value("llm_embedding_model"), revision.isEmpty() ? "unknown" : revision,
              !canEmbed() ? "disabled" : index.ids.isEmpty() ? "not initialized" : "ready")
         .arg(index.ids.size()).arg(Knowledge::library().size()).arg(index.dimension)
         .arg((index.values.size() + functionIndex.values.size()) * sizeof(float)).arg(index.rebuilt)
         .arg(Cache::vectorAvailable() ? "sqlite-vec" : "sqlite-vec unavailable") +
         QString("\nfunctions = %1/%2").arg(functionIndex.ids.size()).arg(Restricted::functions().size()) +
-        "\npending = " + QString::number(Knowledge::library().size() - index.ids.size());
+        "\npending = " + QString::number(documents - index.ids.size()) +
+        "\nschema = " + (databaseBytes < 0 ? QString("unknown") : QString::number(Cache::schemaVersion)) +
+        "\ndatabase_bytes = " + (databaseBytes < 0 ? QString("unknown") : QString::number(databaseBytes)) +
+        "\nfingerprint = " + (canEmbed() ? QString::fromLatin1(cacheKey().toHex()) : QString("unknown")) +
+        "\nrebuild_requests = " + QString::number(calls(documents) + calls(Restricted::functions().size())) +
+        stats("examples", index) + stats("functions", functionIndex);
 }
 }
 

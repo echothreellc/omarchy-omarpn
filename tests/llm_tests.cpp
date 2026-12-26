@@ -248,6 +248,9 @@ int main(int argc, char **argv) {
     CHECK(!config.assign("llm_retrieval_backend", "cpp"));
     const bool vectors = Cache::vectorAvailable();
     CHECK(client.retrieval("status", {}, {}, {}).contains("sqlite-vec unavailable") == !vectors);
+    const auto initialStatus = client.retrieval("status", {}, {}, {});
+    CHECK(initialStatus.contains("database_bytes = unknown") && initialStatus.contains("rebuild_requests = 14"));
+    CHECK(!initialStatus.contains("fixture-only"));
     Request models;
     models.operation = Operation::Models;
     const auto tags = QByteArray("{\"models\":[{\"name\":\"test:latest\",\"digest\":\"") + QByteArray(64, 'a') + "\"}]}";

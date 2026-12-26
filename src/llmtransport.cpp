@@ -364,7 +364,10 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
                     auto revision = result.revisions.value(name);
                     if (native && !name.contains(':')) revision = result.revisions.value(name + ":latest", revision);
                     auto &item = evidence[r];
-                    if (r == Role::Embedding && revision != item.revision) index = functionIndex = {};
+                    if (r == Role::Embedding && revision != item.revision) {
+                        index = functionIndex = {};
+                        databaseBytes = -1;
+                    }
                     if (revision.isEmpty() || revision != item.revision) item = {};
                     item.revision = revision;
                 }
