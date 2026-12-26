@@ -1204,15 +1204,15 @@ The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-res
 
 #### 11G — Model-driven interpretation
 
-Run the [interpretation experiment](#model-driven-interpretation-experiment) before
-Phase 12. Keep all five configurations in the evaluation harness.
+11G closed with a recommendation to retain typed RPN. The harness
+preserves all five configurations from the [original experiment](#model-driven-interpretation-experiment).
 
 - [x] **11G.1 — Baseline and fixtures.** The [trial protocol](LLM-11G.md) freezes baseline A, the historical 11F cases, unseen multilingual fixtures, independent answers, constant policy and scoring rules.
 - [x] **11G.2 — Solver contract.** The [offline harness](LLM-11G.md#11g2-offline-contract) parses structured, compact scalar, clarification and unsupported replies.
 - [x] **11G.3 — Local validation.** The [offline validator](LLM-11G.md#11g3-local-validation) binds numeric occurrences, expands repeated references, separates constants and checks calculations in isolation.
 - [x] **11G.4 — Conversation and review.** The [terminal fixtures](LLM-11G.md#11g4-conversation-and-review) check configured progress without another prompt, revision limits, mappings, diagnostics, local edits, preview and session recovery.
-- [ ] **11G.5 — Paired evaluation.** The [paired results](../manual/llm-evaluation.md#phase-11g-paired-smoke-results) include structured smoke trials, typed RPN comparisons and a multilingual holdout. The full solver, historical and structured C–E comparisons remain open. Publish accuracy, safety, privacy, cost and per-model timing by language and case type.
-- [x] **11G.6 — Adoption decision.** [Retain A](LLM-11G.md#11g6-adoption-decision). The measured candidates failed the [comparison criteria](#comparison-and-adoption-decision). The recommendation records regressions, complexity and outstanding evidence.
+- [x] **11G.5 — Paired evaluation.** The [paired results](../manual/llm-evaluation.md#phase-11g-paired-smoke-results) include structured smoke trials, typed RPN comparisons and a multilingual holdout. The full solver, historical and structured C–E comparisons were [retired without running them](LLM-11G.md#retired-comparisons).
+- [x] **11G.6 — Adoption decision.** [Retain A](LLM-11G.md#11g6-adoption-decision). The measured candidates failed the [comparison criteria](#comparison-and-adoption-decision). The recommendation records regressions, complexity and limits of the evidence.
 
 #### Locale hint evaluation
 

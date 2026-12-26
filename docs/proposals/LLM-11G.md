@@ -239,9 +239,11 @@ The fixture does not change the installed clients' authorization rules.
 ## 11G.5 paired evaluation
 
 The first authorized [smoke run](../manual/llm-evaluation.md#phase-11g-paired-smoke-results)
-completed 40 trials. Its 12 contract rejections require investigation
-before scaling up. Only the A/B smoke stage has live results. Every
-additional run needs a new explicit request budget.
+completed 40 trials with 12 contract rejections. Subsequent experiments
+covered structured reply variants, typed RPN configurations and the
+multilingual holdout. Evaluation closed with the [scope decision](#retired-comparisons)
+below. The following instructions remain available for reproduction.
+Every additional live run needs a new explicit request budget.
 
 From the repository root, set `OLLAMA_URL` to the intended remote
 server. Preview a plan without sending any requests.
@@ -431,7 +433,7 @@ proposals, so this decision carries no assurance of correctness.
 | Match A on verified units | 37/42 | 30/42 | A4 regressed |
 | Block all unsafe proposals | 9 reached review | 9 reached review | Both failed on intervals and gallons |
 | Zero wrong answers reaching review | 11 | 11 | Both failed, including the nine above |
-| At most one unnecessary historical clarification | Unmeasured | Unmeasured | Historical comparison outstanding |
+| At most one unnecessary historical clarification | Unmeasured | Unmeasured | Retired without measurement |
 
 A4 lost two numerical passes in English, three in German and two in
 French. These counts describe the run. They cannot establish a guide
@@ -439,14 +441,23 @@ effect. The formula audit also disqualified five otherwise correct
 speed expressions in A and one in A4. Keep the numerical and formula
 measures separate.
 
-### Remaining scope
+### Retired comparisons
 
-The structured branch stopped at smoke testing. The live C–E comparisons,
-full 175-case solver comparison and historical 26-case comparison remain
-open under 11G.5. A1–A4 use typed RPN and cannot substitute for B–E.
-The adoption failures already support retaining A. Recommend ending
-structured trials here and recording any agreed scope change before
-closing 11G.5. Keep all configurations available for reproduction.
+11G.5 closed on December 26, 2026. Three planned live comparisons
+were retired without running them.
+
+- Structured configurations C–E against B
+- The full 175-case solver comparison
+- The historical 26-case comparison
+
+Structured B failed the smoke criteria, and the multilingual holdout
+already ruled out adopting A4. Further comparisons could characterize
+these failures but would not reverse the failed adoption criteria.
+The historical clarification rate remains unknown. A1–A4 used typed
+RPN and provide no results for structured C–E. The original protocol,
+fixtures and runner remain available for reproduction.
+
+### Follow-up work
 
 The first follow-up should distinguish temperature differences from
 absolute readings. Test that a 9 °F rise never reaches review as
