@@ -299,7 +299,15 @@ actually sent to the model are accepted. Use `/llm inspect` to see the list.
 The disk cache lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.
 Queries, matches, credentials and calculator state stay out of this file.
-Changed documents are embedded again. Use `/llm retrieval rebuild` when a
+Changed documents are embedded again. After `/llm models`, the cache key
+includes the reported digest, revision or compatible creation timestamp.
+Without discovery it uses the configured endpoint and model identity.
+When no revision is known, `/llm retrieval probe` asks before sending
+one embedding request for “OmaRPN. A square has four equal sides.” with
+the model's document prefix. The first call saves a reference. A later
+dimension change or Euclidean distance above 0.01 between normalized
+vectors suggests a model change. The probe never discards catalog rows.
+Clear the namespace to reset the sample. Use `/llm retrieval rebuild` when a
 server changes a model behind the same tag without reporting a revision.
 
 OmaRPN replaces invalid vectors and resets a corrupt database on the next

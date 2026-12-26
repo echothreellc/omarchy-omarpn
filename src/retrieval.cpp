@@ -156,12 +156,55 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
 }
 
 QString Client::retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait) {
+    const auto probeKey = Cache::digest("probe1:" + QString::fromLatin1(cacheKey().toHex()));
+    if (action == "probe") {
+        if (!canEmbed()) return failure(Error::Disabled);
+        if (busy() || !wait) return failure(Error::Busy);
+        if (!evidence.value(Role::Embedding).revision.isEmpty()) return "probe = revision available";
+        const auto requested = generation;
+        const auto model = settings.value("llm_embedding_model");
+        const auto prompt = QObject::tr("Send one public embedding request to %1 (%2)? Charges may apply. [y/N]");
+        if (!confirm || !confirm(prompt.arg(base.toString(), model)) || generation != requested)
+            return failure(Error::Consent);
+        Request req;
+        req.role = Role::Embedding;
+        req.operation = Operation::Embed;
+        req.batch = {prefixFor(model, false) + "OmaRPN. A square has four equal sides."};
+        req.deadline = QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000);
+        const QMap<QString,QByteArray> hashes{{"probe", Cache::digest(req.batch.first())}};
+        Cache::Snapshot previous;
+        if (!Cache::read(probeKey, hashes, previous)) return failure(Error::CacheUnavailable);
+        Response reply;
+        const auto error = send(req, {}, [&](Response r) { reply = std::move(r); }, true);
+        if (error != Error::None) return failure(error);
+        wait(*this);
+        if (busy()) cancel();
+        if (generation != requested) return failure(Error::Cancelled);
+        if (reply.error != Error::None) return failure(reply.error);
+        if (previous.rows.isEmpty()) {
+            Index sample;
+            sample.ids = {"probe"};
+            sample.values = reply.vectors;
+            sample.dimension = reply.dimension;
+            return Cache::save(probeKey, hashes, sample) ? "probe = recorded" : failure(Error::CacheUnavailable);
+        }
+        const auto &saved = previous.rows.first();
+        double squared = 0;
+        if (saved.size() == reply.vectors.size()) {
+            for (int i = 0; i < saved.size(); ++i) {
+                const double delta = saved[i] - reply.vectors[i];
+                squared += delta * delta;
+            }
+            if (squared <= 0.0001) return "probe = match";
+        }
+        return "probe = model change suspected";
+    }
     if (action == "clear") {
         const auto key = cacheKey();
         if (key.isEmpty() && (!confirm || !confirm(QObject::tr("Clear all cached catalog vectors? [y/N]"))))
             return statusLocal();
         index = functionIndex = {};
-        if (!Cache::clear(key) || (!key.isEmpty() && !Cache::clear(cacheKey(true)))) return failure(Error::CacheUnavailable);
+        if (!Cache::clear(key) || (!key.isEmpty() && (!Cache::clear(cacheKey(true)) || !Cache::clear(probeKey)))) return failure(Error::CacheUnavailable);
     } else if (action != "status") {
         if (action == "test" && question.trimmed().isEmpty()) return "/llm retrieval test TEXT";
         Knowledge::Selection selection;

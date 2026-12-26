@@ -109,7 +109,7 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
     if (!continuing && before == "/llm")
         return {start, query.size(), ranked(engine, {"status", "usage", "models", "test", "capabilities", "inspect", "retrieval"}, query)};
     if (!continuing && before == "/llm retrieval")
-        return {start, query.size(), ranked(engine, {"status", "build", "rebuild", "clear", "test"}, query)};
+        return {start, query.size(), ranked(engine, {"status", "build", "rebuild", "clear", "probe", "test"}, query)};
     if (!continuing && before == "/llm inspect")
         return {start, query.size(), ranked(engine, {"on", "off"}, query)};
     if (!continuing && before == "/llm capabilities")

@@ -1,4 +1,5 @@
 {
+  "Send one public embedding request to %1 (%2)? Charges may apply. [y/N]": "Send one public embedding request to %1 (%2)? Charges may apply. [y/N]",
   "Invalid or unsupported token: %1": "Invalid or unsupported token: %1",
   "Expected 1 result, got %1": "Expected 1 result, got %1",
   "Change the rejected RPN": "Change the rejected RPN",

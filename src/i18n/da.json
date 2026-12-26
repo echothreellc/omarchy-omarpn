@@ -1,4 +1,5 @@
 {
+  "Send one public embedding request to %1 (%2)? Charges may apply. [y/N]": "Send én offentlig embeddingforespørgsel til %1 (%2)? Det kan koste penge. [y/N]",
   "Invalid or unsupported token: %1": "Ugyldigt eller ukendt tegn: %1",
   "Expected 1 result, got %1": "Forventede 1 resultat, fik %1",
   "Change the rejected RPN": "Ret det afviste RPN-udtryk",

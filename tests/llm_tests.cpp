@@ -511,6 +511,26 @@ int main(int argc, char **argv) {
     qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
     qputenv("XDG_STATE_HOME", root.path().toUtf8());
     qputenv("XDG_CACHE_HOME", root.path().toUtf8());
+    if (vectors) {
+        client.configure(config);
+        auto probe = [&](QByteArray values) {
+            return client.retrieval("probe", {}, yes, [&](Client &pending) {
+                wire.clear();
+                response = R"({"data":[{"embedding":)" + values + "}]}";
+                QDeadlineTimer limit(2000);
+                while (pending.busy() && !limit.hasExpired()) QCoreApplication::processEvents();
+            });
+        };
+        CHECK(probe("[1,0]") == "probe = recorded");
+        CHECK(probe("[1,0.001]") == "probe = match");
+        CHECK(probe("[0,1]") == "probe = model change suspected");
+        CHECK(probe("[1,0]") == "probe = match");
+        const auto listing = QByteArray(R"({"data":[{"id":"embed","revision":"v2","digest":")") + QByteArray(64,'a') + R"("}]})";
+        CHECK(run(models,listing).revisions.value("embed") == QString(64,'a'));
+        CHECK(probe("[]") == "probe = revision available");
+        CHECK(run(models,QByteArray(listing).replace(QByteArray(64,'a'),QByteArray(64,'b'))).revisions.value("embed") == QString(64,'b'));
+        CHECK(run(models,R"({"data":[{"id":"embed","revision":"v2","created":1}]})").revisions.value("embed") == "v2");
+    }
     using Terminal::Workspace;
     using Status = Workspace::StoryStatus;
     CHECK(config.assign("llm_retrieval_mode", "keywords"));

@@ -1,4 +1,5 @@
 {
+  "Send one public embedding request to %1 (%2)? Charges may apply. [y/N]": "¿Enviar una solicitud de vectorización de texto público a %1 (%2)? Puede haber cargos. [y/N]",
   "Invalid or unsupported token: %1": "No válido o no admitido: %1",
   "Expected 1 result, got %1": "Se esperaba 1 resultado, hay %1",
   "Change the rejected RPN": "Modifica la RPN rechazada",

@@ -101,6 +101,9 @@ Response decode(const QByteArray &bytes, Operation op, bool native, int count, i
             const auto digest = entry.toObject().value("digest").toString();
             if (QRegularExpression(R"(\A(?:sha256:)?[0-9a-f]{64}\z)").match(digest).hasMatch())
                 response.revisions.insert(name, digest);
+            else if (const auto revision = entry.toObject().value("revision").toString();
+                     QRegularExpression(R"(\A[A-Za-z0-9._:+-]{1,128}\z)").match(revision).hasMatch())
+                response.revisions.insert(name, revision);
             else if (!native && entry.toObject().value("created").isDouble())
                 response.revisions.insert(name, QString::number(entry.toObject().value("created").toInteger()));
         }
@@ -361,6 +364,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
                     auto revision = result.revisions.value(name);
                     if (native && !name.contains(':')) revision = result.revisions.value(name + ":latest", revision);
                     auto &item = evidence[r];
+                    if (r == Role::Embedding && revision != item.revision) index = functionIndex = {};
                     if (revision.isEmpty() || revision != item.revision) item = {};
                     item.revision = revision;
                 }
