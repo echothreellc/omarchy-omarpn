@@ -4,7 +4,7 @@ OmaRPN is a scientific RPN calculator for Omarchy. The desktop app (`omarpn`),
 CLI (`omarpn-cli`) and TUI (`omarpn-tui`) share `omarpn_core`. Both terminal
 clients use `omarpn_terminal`. Start with the [README](README.md) and the
 [CLI](docs/manual/cli.md) and [TUI](docs/manual/tui.md) manuals. See
-[DEVELOPMENT.md](DEVELOPMENT.md) for build dependencies, testing, and releases.
+[DEVELOPMENT.md](docs/development/DEVELOPMENT.md) for build dependencies, testing, and releases.
 
 Omarchy is the primary platform. When a portability change conflicts with the
 Omarchy experience, adapt the port. Preserve theme and language integration,
@@ -54,7 +54,7 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   exponent entry, `euler` for the constant, `fact` for factorial and `regs` for
   register inspection. Leave `mem` unassigned. The CLI uses `!` for history expansion.
 - For commands modeled on an existing calculator, follow the
-  [command verification guide](DEVELOPMENT.md#command-verification).
+  [command verification guide](docs/development/DEVELOPMENT.md#command-verification).
   Cite the reference page in regression tests and document intentional
   extensions in help. Check operand order, result levels and error recovery.
 - Keep CLI requests scoped to the CLI and shared engine. Flag any proposed GUI
@@ -136,7 +136,7 @@ Run commands from the repository root. Keep generated files under `build/`.
 | `bin/build` | Build desktop, CLI and TUI executables |
 | `bin/test` | Rebuild and run shared terminal, CLI, TUI, completion, headless and offscreen Qt tests |
 | `bin/sanitize` | Run the suites with address, leak and undefined behavior checks |
-| `bin/numeric-test` | [Compare mathematical results](DEVELOPMENT.md#numerical-differential-testing) against independent references |
+| `bin/numeric-test` | [Compare mathematical results](docs/development/DEVELOPMENT.md#numerical-differential-testing) against independent references |
 | `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, `restricted.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |
@@ -145,7 +145,7 @@ Add engine and GUI regressions in `tests/omarpn_tests.cpp`, shared terminal
 checks in `tests/terminal_tests.cpp`, CLI cases in `tests/cli.sh` and TUI
 pseudo-terminal cases in `tests/tui.py`. Check shell integrations with
 `tests/completion.py` and `tests/shell_completion.py`. For a CLI-only build, follow the
-[headless build instructions](DEVELOPMENT.md#building-another-frontend).
+[headless build instructions](docs/development/DEVELOPMENT.md#building-another-frontend).
 Run `bin/test` after code changes
 and `bin/coverage` when changing math or backend behavior. Inspect
 `build/coverage/coverage.txt` for file-level results. Line coverage alone does not

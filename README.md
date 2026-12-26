@@ -95,4 +95,4 @@ and the way the interface scales with the window.
 
 OmaRPN is an independent project by Echo Three, LLC. No affiliation with or endorsement by the creators of these products is implied.
 
-[MIT license](LICENSE) · [Development guide](DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
+[MIT license](LICENSE) · [Development guide](docs/development/DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)

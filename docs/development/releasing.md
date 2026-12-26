@@ -3,7 +3,7 @@
 **Pushing a version tag publishes a release automatically.** Merging into
 `main` runs the full packaging checks without publishing. See the
 [Test workflow](../../.github/workflows/test.yml) and
-[packaging overview](../../DEVELOPMENT.md#packaging-and-releases).
+[packaging overview](DEVELOPMENT.md#packaging-and-releases).
 
 Run each block from the repository root in the same Bash session. Stop at
 any failed check. The examples use the 0.7.0 development branch. Substitute
@@ -16,8 +16,8 @@ the intended version and branch for later releases.
   Record the commit, sanitized summary and regression review. Block sign-off
   on incomplete runs, safety failures or unresolved regressions.
 
-- [ ] Install the [build and test dependencies](../../DEVELOPMENT.md#building-and-testing)
-  and [packaging dependencies](../../DEVELOPMENT.md#packaging-and-releases)
+- [ ] Install the [build and test dependencies](DEVELOPMENT.md#building-and-testing)
+  and [packaging dependencies](DEVELOPMENT.md#packaging-and-releases)
   on Arch. Check GitHub CLI authentication, push access and release immutability.
 - [ ] Set the project version in [CMakeLists.txt](../../CMakeLists.txt) without
   the leading `v`. Check that the tag is unused locally and on GitHub.

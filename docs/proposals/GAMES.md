@@ -286,5 +286,5 @@ Use descriptive working titles and avoid references to branded games.
 For each new idea, include the objective, mathematics, calculator features,
 HP 48 considerations, difficulty and status. When a game becomes playable,
 link its instructions in [the examples guide](../examples/README.md).
-Record [HP 48 transfer checks](../../DEVELOPMENT.md#hp-48-transfer-checks)
+Record [HP 48 transfer checks](../development/DEVELOPMENT.md#hp-48-transfer-checks)
 separately so readers can tell which versions have been tested.

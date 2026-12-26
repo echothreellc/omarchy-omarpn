@@ -327,7 +327,7 @@ or `--json` for a final display snapshot. A failed operation stops batch input
 with exit status 1. In the prompt, the operands remain available for correction.
 
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
-protocol. See [the command-line examples](../../DEVELOPMENT.md) for details.
+protocol. See [the command-line examples](../development/DEVELOPMENT.md) for details.
 
 ## Multiline editing
 

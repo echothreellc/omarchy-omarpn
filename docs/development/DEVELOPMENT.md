@@ -2,7 +2,7 @@
 
 ## Building and testing
 
-The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw (Arch package `ncurses`), GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Build from source](docs/manual/install.md#build-from-source).
+The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw (Arch package `ncurses`), GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Build from source](../manual/install.md#build-from-source).
 
 | Command | Purpose |
 | --- | --- |
@@ -13,7 +13,7 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw 
 | `bin/sanitize` | Run the same suites under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-For live model comparisons, follow the [story solver evaluation guide](docs/development/llm-evaluation.md).
+For live model comparisons, follow the [story solver evaluation guide](llm-evaluation.md).
 
 The model tests use synthetic credentials and ephemeral loopback ports.
 Run `bin/test -R '^llm'` for the Qt transport checks and Python standard-library
@@ -28,11 +28,11 @@ The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and 
 
 `bin/sanitize` builds separately under `build/sanitize/` and accepts CTest arguments such as `-R cli`. CI runs this extra pass on x86_64. Leak detection is enabled by default. Run `bin/sanitize --repeat until-fail:2` to check each suite twice. CTest selects the compose input method for the offscreen Qt tests so desktop input plugins do not affect the results. The installed application keeps the desktop’s input method.
 
-See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
+See the [roadmap](../../ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
 ## Contributing terminal changes
 
-Start with the [CLI](docs/manual/cli.md) and [TUI](docs/manual/tui.md)
+Start with the [CLI](../manual/cli.md) and [TUI](../manual/tui.md)
 manuals. Reproduce the behavior with `--fresh --no-config` in each client.
 For changes involving persistence, set both `XDG_CONFIG_HOME` and
 `XDG_STATE_HOME` to fresh absolute directories under `build/`. The clients
@@ -40,16 +40,16 @@ share interactive settings, startup scripts, history and session locks.
 
 | Change | Where to test |
 | --- | --- |
-| Commands, reports, session transitions and rollback | [Shared terminal tests](tests/terminal_tests.cpp) |
-| CLI editing, raw history, pipes, JSON and script arguments | [CLI tests](tests/cli.sh) |
-| Palette delay, keys, paste, clipboard, resize and terminal restoration | [TUI tests](tests/tui.py) |
-| Shell completion protocol and real Bash, Zsh and Fish interactions | [Protocol](tests/completion.py) and [shell](tests/shell_completion.py) tests |
+| Commands, reports, session transitions and rollback | [Shared terminal tests](../../tests/terminal_tests.cpp) |
+| CLI editing, raw history, pipes, JSON and script arguments | [CLI tests](../../tests/cli.sh) |
+| Palette delay, keys, paste, clipboard, resize and terminal restoration | [TUI tests](../../tests/tui.py) |
+| Shell completion protocol and real Bash, Zsh and Fish interactions | [Protocol](../../tests/completion.py) and [shell](../../tests/shell_completion.py) tests |
 
 Test a new slash command in both clients. Check partial input, help,
 highlighting and completion, including names containing spaces. Keep
 bare `/` available for division. Check cancellations and failures against
 the original draft, stack and undo history. For save changes, load a
-fixture from [tests/fixtures](tests/fixtures), reopen it after a change
+fixture from [tests/fixtures](../../tests/fixtures), reopen it after a change
 and check that interrupted writes and unsupported records preserve data.
 
 Run `bin/test` first. These additional checks use a private tmux server
@@ -69,12 +69,12 @@ The terminal timings report the first sample and median of ten further
 runs. They cover a full 100-level stack, F11 on a 32 × 32 matrix,
 10,000 history entries and immediate Tab completion. The separate shell
 measurements include process startup and compare zero and 500 sessions.
-The timings have no speed threshold. Follow the [release checks](docs/development/releasing.md)
+The timings have no speed threshold. Follow the [release checks](releasing.md)
 for live emulators, SSH and native packages.
 
 ## Numerical differential testing
 
-See the [design proposal](docs/proposals/NUMERICAL_TESTING.md) for the comparison rules, case selection and the first rounding defect found.
+See the [design proposal](../proposals/NUMERICAL_TESTING.md) for the comparison rules, case selection and the first rounding defect found.
 
 Install `python-mpmath` for this test only. Alternatively, use
 `uv pip install --target build/numeric-deps mpmath` from the repository root.
@@ -131,7 +131,7 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 SQLite 3.31 or later enables the optional terminal embedding cache. Use `-DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON` to build without it.
 
-The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
+The [design proposals](../proposals/README.md) cover [local MCP access](../proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](../proposals/CROSS_PLATFORM.md).
 
 All three calculators share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick and window management stay in the desktop client. Both terminal clients use Qt Network for optional model requests. The TUI uses ncursesw and optionally calls `wl-copy` for local Wayland copies. The desktop and TUI use the same Omarchy language catalogs.
 
@@ -153,16 +153,16 @@ or `-DOMARPN_BUILD_TUI=OFF` to skip ncurses discovery. The TUI test uses
 Python 3.11 or later, `script` from util-linux and a pseudo-terminal. Run `bin/test -R '^tui$'` or
 `python3 tests/tui.py /usr/bin/omarpn-tui` to check an installed binary.
 
-The [TUI event loop](src/tui.cpp) submits commands through
-[the workspace](src/tuiworkspace.cpp). Keep ncurses drawing, terminal
-modes and key decoding in [tuiscreen.cpp](src/tuiscreen.cpp). Route
-program pauses through [tuiprogram.cpp](src/tuiprogram.cpp) and keep
-help, actions and footer bindings together in [tuimenu.cpp](src/tuimenu.cpp).
-The TUI and desktop load the same [catalogs](src/catalogs.qrc).
+The [TUI event loop](../../src/tui.cpp) submits commands through
+[the workspace](../../src/tuiworkspace.cpp). Keep ncurses drawing, terminal
+modes and key decoding in [tuiscreen.cpp](../../src/tuiscreen.cpp). Route
+program pauses through [tuiprogram.cpp](../../src/tuiprogram.cpp) and keep
+help, actions and footer bindings together in [tuimenu.cpp](../../src/tuimenu.cpp).
+The TUI and desktop load the same [catalogs](../../src/catalogs.qrc).
 
-[tuieditor.cpp](src/tuieditor.cpp) keeps draft text, character offsets,
+[tuieditor.cpp](../../src/tuieditor.cpp) keeps draft text, character offsets,
 selection and edit history independent of the calculator. The layout
-maps character positions to terminal cells. [tuiexternal.cpp](src/tuiexternal.cpp)
+maps character positions to terminal cells. [tuiexternal.cpp](../../src/tuiexternal.cpp)
 handles the private editor file. The terminal tests use isolated editor
 scripts and check file permissions, failure recovery and import without
 submission.
@@ -170,23 +170,23 @@ submission.
 For a terminal frontend, link `omarpn_terminal`. This internal library depends
 on `omarpn_core` and works without a terminal editor or display server.
 
-- [terminal.h](src/terminal.h) exposes configuration, help, evaluation and
+- [terminal.h](../../src/terminal.h) exposes configuration, help, evaluation and
   `Terminal::Workspace`. Open the session before running startup. Attach
   interactive program callbacks after startup. Submit each completed command
   once and render the returned action and diagnostics. Read the backend
   directly for redraws. Session messages go to caller-supplied text streams.
-- [terminalinput.h](src/terminalinput.h) provides completion, continuation
+- [terminalinput.h](../../src/terminalinput.h) provides completion, continuation
   detection, semantic highlighting and program key codes. Convert QString
   offsets to display columns in the frontend.
   Use `completeInteractive()` only for local terminal editors. It may read
   directory entries for `/run`, `/import` and `/export`, and saved session names
   for `/session` and `/config set default_session`. Ordinary `complete()` and highlighting do
   not enumerate paths.
-- [terminal_tests.cpp](tests/terminal_tests.cpp) exercises the library directly
+- [terminal_tests.cpp](../../tests/terminal_tests.cpp) exercises the library directly
   and compares a saved CLI session when `script` is installed. Run it with
   `bin/test -R '^terminal$'`.
 
-For a C++ client, link `omarpn_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
+For a C++ client, link `omarpn_core` and include [backend.h](../../src/backend.h). Create one `Backend` per independent calculator.
 
 ```cpp
 Backend calc;
@@ -216,7 +216,7 @@ Send `angles` to toggle the angle selector and `deg`, `rad` or `grad` to set the
 
 To select a one-word base, send `# base D` for HEX or use the lowercase suffix actions `b`, `o`, `d` and `h`. A keyboard frontend can send `word` followed by one character as a single key ID to preserve case and defer digit validation until a suffix or commit. For example, `./build/omarpn-cli --keys bin '#' wordF wordF wordh enter` returns `#11111111b`. Touch digits follow the active input base.
 
-The [keypad](src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
+The [keypad](../../src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](../../src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
 ### Command verification
 
@@ -248,13 +248,13 @@ For arrays and statistics, pay particular attention to these cases.
 
 ### Named programs
 
-The [shared instruction parser](src/program.cpp) maps expression tokens to
+The [shared instruction parser](../../src/program.cpp) maps expression tokens to
 backend actions. For a direct client, use `press("program", "cube << 3 ^ >>")`
 to define a program and `press("call", "cube")` to execute it. Inspect the
 source with `program("cube")`. Nested operations use `apply()` so the outer
 call owns rollback, undo and the change notification.
 
-[Algebraic expressions](src/algebra.cpp) use the same backend. Send
+[Algebraic expressions](../../src/algebra.cpp) use the same backend. Send
 `press("paste", "'cube(x)=x^3'")` followed by `press("define")` to store a
 function. Use `press("call", "cube")` to invoke it or paste a quoted
 expression and send `press("eval")`. Use `Backend::tokenize()` for CLI lines
@@ -262,7 +262,7 @@ so quoted expressions containing spaces remain one operand.
 
 For interactive programs, register a `setProgramPrompt` callback. It receives
 a prompt, an editable string pointer (null for `msgbox`) and
-`Backend::InputOptions`. The engine resolves [input options](docs/manual/interactive.md#interactive-programs)
+`Backend::InputOptions`. The engine resolves [input options](../manual/interactive.md#interactive-programs)
 before calling the frontend. The cursor is a zero-based Unicode character
 offset, with −1 for end of line. Return false to cancel. When syntax
 verification fails, the engine calls again with `retry` set and the previous
@@ -270,7 +270,7 @@ reply ready for editing. Keep responses out of command history.
 
 ### HP 48 transfer checks
 
-[The translator](src/hp48.cpp) targets the ASCII transfer format in
+[The translator](../../src/hp48.cpp) targets the ASCII transfer format in
 [The HP 48 Handbook, pp. 46–47](https://literature.hpcalc.org/community/hp48-handbook-ed1.pdf#page=46).
 Add a round trip in `tests/cli.sh` for each new spelling. Check the encoded
 bytes independently, since two matching translation errors can cancel out.
@@ -289,7 +289,7 @@ after input. Use a clean directory for each game to isolate its helpers.
 
 ### Programmer and stack keys
 
-Send the physical key ID after `left` or `right`. The table lists the resolved actions in [keypad.cpp](src/keypad.cpp). For example, **#B** is `right` followed by `shl`.
+Send the physical key ID after `left` or `right`. The table lists the resolved actions in [keypad.cpp](../../src/keypad.cpp). For example, **#B** is `right` followed by `shl`.
 
 | Physical key | After `left` | After `right` |
 | --- | --- | --- |
@@ -308,7 +308,7 @@ Send the physical key ID after `left` or `right`. The table lists the resolved a
 
 Refresh `disabled` after each shift. During BIN word entry, for example, pressing `left` enables keys 7–9 for OVER, DROP and %. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
 
-AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitwise logic if any operand is a word. Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. For `+`, `-`, `*` and `/`, a word operand triggers `r2b` conversion of its real counterpart. Two real operands keep full precision in every base. See [Programmer keys](docs/manual/bases.md#programmer-keys) for details.
+AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitwise logic if any operand is a word. Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. For `+`, `-`, `*` and `/`, a word operand triggers `r2b` conversion of its real counterpart. Two real operands keep full precision in every base. See [Programmer keys](../manual/bases.md#programmer-keys) for details.
 
 Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `#3h` in HEX and the second returns `#2h`.
 
@@ -319,7 +319,7 @@ Try an 8-bit rotate followed by a population count in the headless frontend. The
 
 ### Restricted calculations
 
-For proposed calculations, use [restricted.h](src/restricted.h). Capture a
+For proposed calculations, use [restricted.h](../../src/restricted.h). Capture a
 `Restricted::Target` on the backend thread **before** submitting a request.
 Evaluate the complete token list in isolation and show the preview only on
 success. Keep the original target through review. After explicit approval,
@@ -339,16 +339,16 @@ owns request identity and consent. The evaluator has no network or session I/O.
 
 ## Packaging and releases
 
-Follow the [release checklist](docs/development/releasing.md) from preparation through post-release verification.
+Follow the [release checklist](releasing.md) from preparation through post-release verification.
 
 The standard install and the `omarpn` Arch package include all three executables.
-The Arch package installs the [manual](docs/manual/README.md) under
+The Arch package installs the [manual](../manual/README.md) under
 `/usr/share/doc/omarpn/docs/manual/`. Verify the packaged examples with
 `omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4` (expected 5).
 Keep libedit and ncurses in the package runtime dependencies. The
 [headless build](#building-another-frontend) installs only `omarpn-cli`.
 
-Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
+Before tagging each release, update the [roadmap](../../ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
 
 On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.7.0` with the version in `CMakeLists.txt`.
 
@@ -358,7 +358,7 @@ bin/package v0.7.0
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 
-`bin/package` fills in the version and source checksum in [the Arch recipe](packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
+`bin/package` fills in the version and source checksum in [the Arch recipe](../../packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
 
 **Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.7.0 from the current commit, run `git tag v0.7.0` followed by `git push origin v0.7.0`.
 

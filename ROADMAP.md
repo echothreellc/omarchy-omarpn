@@ -113,7 +113,7 @@ back the invocation.
 
 The CLI [imports and exports a subset of HP 48 User RPL](docs/manual/transfer.md#hp-48-user-rpl-files).
 All seven [games](docs/examples/README.md) passed a first-turn check on an
-[emulated HP 48GX revision R](DEVELOPMENT.md#hp-48-transfer-checks).
+[emulated HP 48GX revision R](docs/development/DEVELOPMENT.md#hp-48-transfer-checks).
 Physical file transfer and hardware execution remain unverified.
 
 ## Optional story problem assistant
@@ -151,7 +151,7 @@ Let an AI assistant use the running calculator through the Model Context Protoco
 
 - [ ] Add an opt-in setting, off by default. Connect a separate MCP stdio bridge to the running app through a local Unix socket restricted to the current user.
 - [ ] Expose tools to read the display, stack, and memory, send key sequences, evaluate RPN expressions, select the base and angle unit, and undo a calculation.
-- [ ] Use the [shared calculator engine](DEVELOPMENT.md#building-another-frontend) and return stored values as full-precision strings alongside formatted display values and errors.
+- [ ] Use the [shared calculator engine](docs/development/DEVELOPMENT.md#building-another-frontend) and return stored values as full-precision strings alongside formatted display values and errors.
 - [ ] Show an activity indicator during shared calculations. Apply each sequence as one undoable action and restore the prior state if any step fails.
 - [ ] Offer an isolated mode with its own stack, registers, modes, and history so an assistant can calculate without touching the user's session.
 - [ ] Limit tools to calculator operations. Exclude arbitrary code execution and unrestricted clipboard access.

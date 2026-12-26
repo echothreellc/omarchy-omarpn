@@ -2,7 +2,7 @@
 
 **Design proposal · Implemented in the development branch.** See the
 [roadmap](../../ROADMAP.md#v070) and
-[developer instructions](../../DEVELOPMENT.md#numerical-differential-testing).
+[developer instructions](../development/DEVELOPMENT.md#numerical-differential-testing).
 
 OmaRPN stores up to 64 significant decimal digits. A calculation can look
 correct at the default 10-digit display precision and still change the
@@ -119,7 +119,7 @@ one-based case number, so a single replay can skip all preceding cases.
 ## Running and investigating a test
 
 Install `python-mpmath` on Arch or follow the
-[local installation instructions](../../DEVELOPMENT.md#numerical-differential-testing).
+[local installation instructions](../development/DEVELOPMENT.md#numerical-differential-testing).
 Run the launcher from the repository root.
 
 | Command | Cases | Intended use |

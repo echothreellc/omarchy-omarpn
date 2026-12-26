@@ -177,7 +177,7 @@ supports multivariable data.
 ### 7. Advanced linear algebra
 
 All four stages operate on real inputs and return real results. The
-[command verification guide](../../DEVELOPMENT.md#command-verification)
+[command verification guide](../development/DEVELOPMENT.md#command-verification)
 covers HP 48GX command names, operand order, result levels and error
 recovery. See the README for normalization, singular cases and limits.
 
@@ -242,7 +242,7 @@ Both eigenvalue commands reject complex pairs until Phase 8.
 Phase 8 is a separate extension to the completed seven-phase plan.
 All six stages are open. Before assigning semantics to DOT or TRN,
 verify both on the HP 48GX and record the results using the
-[command verification guide](../../DEVELOPMENT.md#command-verification).
+[command verification guide](../development/DEVELOPMENT.md#command-verification).
 
 Prefer existing keys and shortcuts throughout Phase 8. Keep the balanced
 three-column F7 layout and adapt Matrix Writer for complex cell entry.
