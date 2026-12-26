@@ -51,7 +51,8 @@ if(OMARPN_BUILD_TUI)
   install(TARGETS omarpn-tui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   add_test(NAME tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)
   add_test(NAME completion-tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/completion.py $<TARGET_FILE:omarpn-tui>)
-  set_tests_properties(tui PROPERTIES TIMEOUT 30)
+  # Allow for process startup under emulation. Individual PTY waits stay bounded.
+  set_tests_properties(tui PROPERTIES TIMEOUT 60)
 endif()
 
 # Generate independent adapters so CLI-only installs never advertise the TUI.
