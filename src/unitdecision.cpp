@@ -73,16 +73,24 @@ QJsonObject questions(const QStringList &finalists) {
             options.insert(name, table.value(name).description);
         }
         if (options.size() < 2 || options.size() != finalists.size()) return {};
+        QString instruction = "Choose the primary unit category for the requested result. ";
+        if (options.contains("no_units_used"))
+            instruction += "Choose no_units_used for plain arithmetic with numbers and operators alone. ";
+        instruction += "Choose ambiguous if different meanings of a unit would change the answer.";
         return {{"units", QJsonObject{
             {"type","choice"},
-            {"instructions","Choose the primary unit category for the requested result. "
-                            "Choose ambiguous if different meanings of a unit would change the answer."},
+            {"instructions",instruction},
             {"criteria",options}}}};
     }
     for (auto it = table.cbegin(); it != table.cend(); ++it) {
         const bool ambiguous = it.key() == "ambiguous";
-        const QString prompt = ambiguous ? "Does a unit in the question have multiple plausible meanings?" :
+        QString prompt = ambiguous ? "Does a unit in the question have multiple plausible meanings?" :
             "Is the primary unit category " + it.value().description + "? Prefer the requested result over intermediate inputs.";
+        if (it.key() == "no_units_used")
+            prompt = "Is this plain arithmetic or counting without measurements, money, percentages or ratios? "
+                     "Numbers and operators alone, such as 3 * 8 or 7 plus 2, fit.";
+        else if (isPhysical(it.key()))
+            prompt += " Require a measurement context. Numbers and operators alone do not fit.";
         const auto levels = ambiguous ?
             QJsonArray{"No ambiguity or no units", "Different meanings would change the answer"} :
             QJsonArray{"Does not fit","Fits"};

@@ -246,11 +246,17 @@ int main(int argc, char **argv) {
     system.operation = Operation::SystemOne;
     const auto questions = UnitDecision::questions();
     CHECK(questions.size() == 17 && questions.contains("ambiguous") && questions.contains("no_units_used"));
+    CHECK(questions["no_units_used"].toObject()["instructions"].toString().contains("3 * 8"));
+    const auto plainChoice = UnitDecision::questions({"area", "no_units_used"});
+    CHECK(plainChoice["units"].toObject()["instructions"].toString().contains("Choose no_units_used"));
+    const auto physicalChoice = UnitDecision::questions({"length", "area"});
+    CHECK(!physicalChoice["units"].toObject()["instructions"].toString().contains("no_units_used"));
     QStringList symbols;
     for (auto it = questions.begin(); it != questions.end(); ++it) {
         CHECK(it.value().toObject().value("type") == "score");
         CHECK(it.value().toObject().value("criteria").toArray().size() == 2);
         if (!UnitDecision::isPhysical(it.key())) continue;
+        CHECK(it.value().toObject()["instructions"].toString().contains("Require a measurement context"));
         const auto hint = UnitDecision::hint(it.key());
         CHECK(hint.contains("Problem category: " + it.key()));
         CHECK(hint.contains("every given number") && hint.contains("interpretation field"));
@@ -503,6 +509,8 @@ int main(int argc, char **argv) {
             CHECK(wire.contains("kilometers per hour = km/hr") && wire.contains("Copy each symbol exactly"));
             CHECK(!wire.contains("degC") && !wire.contains("Possible topic:"));
             CHECK(solve({scored(scores("no_units_used",.95,.2)),R"({"rpn":"7 2 +"})"},"7 plus 2?").id);
+            CHECK(wire.contains("No physical units used") && !wire.contains("Allowed units:"));
+            CHECK(solve({scored(scores("no_units_used",.955,.1)),R"({"rpn":"5 20 *"})"},"5 * 20").result == "100");
             CHECK(wire.contains("No physical units used") && !wire.contains("Allowed units:"));
             CHECK(!wire.contains("320 15 % +"));
             const auto checkPercentGuide = [&] {

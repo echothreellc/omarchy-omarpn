@@ -73,6 +73,8 @@ and solving, with the original question as the input.
 1. One request scores 17 options. These include the 13 physical
    [unit categories](numbers.md#units), **currency**, **percentages and ratios**,
    **no units used** and **ambiguous**. Each score is independent.
+   The instructions classify plain arithmetic such as `5 * 20` as **no units used**.
+   Physical categories require measurement context, as in `5 m * 20 m`.
 2. Keep scores strictly above 0.75. If one category qualifies, use it directly.
    If several qualify, send one `choice` question with just those options.
    The final probability must be at least 0.70 and lead the runner-up by at least 0.15.
