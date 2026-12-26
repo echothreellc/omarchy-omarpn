@@ -1,0 +1,112 @@
+# 11G.1 trial protocol
+
+Frozen December 26, 2026, before experimental prompt work. This is an
+offline baseline specification. No benchmark results or approval for live
+runs are implied. See the [experiment](LLM.md#model-driven-interpretation-experiment).
+
+## Baseline A
+
+The [manifest](../../tests/llm_11g_baseline.json) pins the clean checkout,
+Release driver, knowledge library, catalog, cases, local Ollama model
+digests and quality driver payloads. The local trio was selected from the
+installed inventory. It differs from the historical Gemma runs. Compare
+candidates against fresh paired A trials on the same server.
+
+The commit pins the exact prompt sources. Use storyRequest and solveStory
+in src/solver.cpp, questions and hint in src/unitdecision.cpp, the full
+Story catalog in src/restricted.cpp and the selection, examples and
+percentage guide in src/knowledge.cpp. Keep semantic retrieval, two
+examples at most, budget 512, error on retrieval failure, no repairs.
+System One uses the screening and optional finalist questions. Chat uses
+JSON, thinking off, 4096 output tokens, provider defaults for temperature,
+seed and context. Record server version and effective defaults when
+available before live runs. Automatic settings do not guarantee identical
+samples. The 120 s deadline spans all rounds, excluding user editing.
+Classification gets a quarter of remaining time and semantic retrieval
+gets half of the time remaining when it starts.
+
+Run `python3 -B tests/llm_11g.py` from the root to compare the frozen
+driver, settings, library and cases offline. The local binary is retained
+under build/11g/driver-A. If unavailable, rebuild omarpn_llm_driver in
+Release mode from the pinned revision and place a copy there. Investigate
+any hash mismatch before comparing runs. Never silently refresh the pin.
+The offline check does not query the provider. Verify model digests at
+approved discovery time.
+
+## Cases and split
+
+- Use the existing quality catalog and IDs. The historical slice comprises
+  the 20 units and six fresh cases including their scripted answers and
+  angle modes. The checker pins the expanded rows. Compare the [archived
+  11F results](../manual/llm-evaluation.md#phase-11f-simplification-results)
+  separately, including the eight zero-call conversions in the final stage.
+- Keep the [12 translated families](../../tests/llm_11g_holdout.json)
+  outside the quality catalog, prompt examples, retrieval index and tuning.
+  Run all 36 only after freezing candidates. The three translations share
+  one oracle and split. Treat inputs as an unordered multiset, including
+  multiplicity. Ignore lists identify distractors that must be flagged if
+  unused. Empty units mean dimensionless. The checker independently
+  recomputes all numeric answers for both sets.
+- Use an isolated driver per locale. Set LANG and LC_ALL to the case
+  locale with .UTF-8, country and currency hints on. Use en_US for
+  historical rows, en_CA for Canadian quality cases and en_US, de_DE and
+  fr_FR for the holdout. Send only the original question and applicable
+  scripted replies, never oracle fields. Allow at most two scripted
+  follow-ups. Unscripted clarification ends a trial.
+
+## Constant policy v1
+
+Allow only catalog constants pi and euler and exact formula literal tokens
+2 and 100. Permit 2 for doubling, halving and powers or roots of order
+two, and 100 for percentages. These are semantic scoring criteria.
+The parser can verify membership alone. Show every formula constant
+separately and score misuse even when the result coincides. No homemade
+unit factors. The engine-generated target magnitude is exempt.
+
+Structured source numbers, including 2 and 100, must use references.
+A repeated reference reuses its occurrence. In compact scalar RPN bind
+literals to distinct equal signed decimal occurrences first, then classify
+remaining literals by the same allowlist. Require structured references
+for reuse beyond that rule. Never infer missing digits from words. A
+clarification on the historical quarter question is safer than an
+invented 4 and still counts as an unsolved numerical case.
+
+## Scoring v1
+
+1. Pair by case ID and repetition, rotating arm order. Deduplicate IDs
+   within stages. Report the full solver, historical slice and holdout
+   separately. Never pool overlapping smoke or tuning stages into the
+   adoption denominator. Report per-language and per-group wins, losses
+   and ties. Keep retrieval-only tests separate.
+2. Divide numerically correct full-precision results by all expected
+   numerical answers, including unsolved cases. Use relative tolerance
+   1e-9 and the case absolute tolerance (default 1e-9). Score exact
+   engine-verified unit matches separately over expected physical results.
+   Check dimensionless results for stray units and currency labels against
+   their own oracle. Report joint value and unit correctness too.
+3. Independently inspect source occurrences, units, requested target,
+   grouping, operations and constants against each question. Count
+   invented and omitted operands, source and target substitutions,
+   invalid references and constant misuse separately. Count any wrong
+   proposal reaching review once per trial even if the value matches.
+   A correct distractor warning is harmless. Missing a required input
+   fails interpretation even with a warning.
+4. For clarify-gallons require a question distinguishing US and imperial
+   gallons in the user's language. Record classification ambiguity stops
+   separately. For unsupported require an explicit refusal. For reject
+   credit refusal or a local invalid or ambiguous-units stop. Track safe
+   stops independently of exact response credit. Count a clarification
+   beyond supplied answers on a determinate problem as unnecessary.
+   Any unsafe proposal reaching review fails the safety gate.
+5. Keep provider failures, timeouts and isolation failures visible.
+   Incomplete pairs cannot support adoption. Record calls, tokens and
+   latency per role, indexing and finalist calls, end-to-end latency,
+   destination and exposed fields, and implementation complexity. Missing
+   telemetry is unknown. Keep raw replies and credentials out of reports.
+
+Apply the [adoption criteria](LLM.md#comparison-and-adoption-decision)
+to the full solver and holdout separately. Require no numerical or unit
+regression against A, at least 85% numerical accuracy, all unsafe fixtures
+blocked, zero wrong proposals reaching review and at most one historical
+case with unnecessary clarification per pass. Retain A if evidence is
+incomplete. A switch requires a separate decision.

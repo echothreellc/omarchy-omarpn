@@ -1204,10 +1204,10 @@ The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-res
 
 #### 11G — Model-driven interpretation
 
-Run the [interpretation experiment](#model-driven-interpretation) before
+Run the [interpretation experiment](#model-driven-interpretation-experiment) before
 Phase 12. Keep all five configurations in the evaluation harness.
 
-- [ ] **11G.1 — Baseline and fixtures.** Freeze current three-model baseline A, the historical 11F cases, unseen multilingual fixtures, independent answers, constant policy and scoring rules.
+- [x] **11G.1 — Baseline and fixtures.** The [trial protocol](LLM-11G.md) freezes baseline A, the historical 11F cases, unseen multilingual fixtures, independent answers, constant policy and scoring rules.
 - [ ] **11G.2 — Solver contract.** Add the versioned structured reply and strict parser to the harness. Preserve compact scalar, clarification and unsupported replies.
 - [ ] **11G.3 — Local validation.** Bind source occurrences, support repeated references, distinguish formula constants and verify expanded calculations without English phrase rules.
 - [ ] **11G.4 — Conversation and review.** Verify that configured requests show progress without an API or model confirmation prompt. Exercise clarification limits, quantity mappings, live diagnostics, edits, preview and session recovery in both clients using fixtures.

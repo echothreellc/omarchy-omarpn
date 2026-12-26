@@ -1,0 +1,55 @@
+{
+  "commit": "32ab2da3840b9625ea7ee6590eec9965596e9aef",
+  "historical_commit": "612ec229729848fe33418a48c05e2e66c0d76ae1",
+  "sha256": {
+    "driver": "09e3c9f68287dc25e015e2f845a4012cb2d989e8c95a6605bec6abfde6d888dd",
+    "library": "b9be719f1f73eaa92fc5b82bc7226b7645c321564619a01444e86597a438f1a8",
+    "historical": "3bcd811f4f0b830c494678bca849750cefeecc221e18fb8d05528d9ee844f12d",
+    "holdout": "2fb61a03e3c8ed99f4b513ebece0dfb70c606e05cb05ae54a357158f9817eda9",
+    "catalog": "c972afb086c7ab751e12113078e0e5ce3acf9fa5e675fcbe18f3d8422c0b133d"
+  },
+  "init": {
+    "init": "quality",
+    "llm_provider": "ollama",
+    "llm_model": "granite4.2:3b",
+    "llm_embedding_model": "nomic-embed-text:latest",
+    "llm_url": "http://127.0.0.1:11434",
+    "llm_thinking": "off"
+  },
+  "job": {
+    "quality": true,
+    "model": "granite4.2:3b",
+    "decision": "tev1:0.8b",
+    "mode": "semantic",
+    "country": "on",
+    "currency": "on",
+    "policy": "full",
+    "examples": true
+  },
+  "settings": {
+    "catalog_revision": 2,
+    "context_size": "auto",
+    "embedding_keep_alive": "auto",
+    "embedding_model": "nomic-embed-text:latest",
+    "function_count": 21,
+    "keep_alive": "auto",
+    "library_revision": 6,
+    "max_tokens": "4096",
+    "model": "granite4.2:3b",
+    "network_http": false,
+    "prompt_revision": 19,
+    "provider": "ollama",
+    "retrieval_budget": "512",
+    "retrieval_count": "2",
+    "schema_revision": 4,
+    "temperature": "auto",
+    "thinking": "off",
+    "timeout": "120",
+    "url": "http://127.0.0.1:11434"
+  },
+  "model_digests": {
+    "granite4.2:3b": "40577dc168a3a9ad34e9a1234e0c2570be86097fa75a236d4574ae985705d3c4",
+    "tev1:0.8b": "abc31fdb0bf52506cc47091145ac19c4cfb509b73a6841789324f9e32200c099",
+    "nomic-embed-text:latest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f"
+  }
+}
