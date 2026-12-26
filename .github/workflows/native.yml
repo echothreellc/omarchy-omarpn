@@ -39,7 +39,7 @@ jobs:
       - name: Install git for the checkout
         run: |
           case "$TASK" in
-            test|coverage|numeric|sanitize) ;;
+            test|package|coverage|numeric|sanitize) ;;
             *) exit 1 ;;
           esac
           test "$(uname -m)" = "$PACKAGE_ARCH"
@@ -61,13 +61,13 @@ jobs:
         run: .github/ci/test-session bin/test
 
       - name: Package and test the archived sources
-        if: inputs.task == 'test'
+        if: inputs.task == 'package'
         run: |
           pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
           .github/ci/test-session bin/package "v$(bin/dist --version)"
 
       - name: Install and check the manual, example and shell completions
-        if: inputs.task == 'test'
+        if: inputs.task == 'package'
         run: |
           # The minimal Arch image skips documentation. Include our manual for this install.
           sed '/^NoExtract.*usr\/share\/doc\//a NoExtract = !usr/share/doc/omarpn/*' /etc/pacman.conf > build/install.conf
@@ -77,7 +77,7 @@ jobs:
           su tester -c 'LANG=en_US.UTF-8 bin/check-installed'
 
       - name: Check installed performance, ownership and interfaces
-        if: inputs.task == 'test'
+        if: inputs.task == 'package'
         run: |
           su tester -c 'cd build && python3 ../tests/completion_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
           su tester -c 'cd build && python3 ../tests/terminal_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
@@ -89,6 +89,14 @@ jobs:
           su tester -c 'QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_KEYS="3 Return 4 +" \
             OMARCHY_LOOK_SCREENSHOT="$PWD/build/installed.png" timeout 30 /usr/bin/omarpn'
           test -s build/installed.png
+
+      - name: Save verified package and source archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.task == 'package'
+        with:
+          name: release-${{ inputs.arch }}
+          path: build/release/
+          if-no-files-found: error
 
       - name: Compare numerical results against independent references
         if: inputs.task == 'numeric'
@@ -116,10 +124,3 @@ jobs:
       - name: Check for memory leaks, address errors and undefined behavior
         if: inputs.task == 'sanitize'
         run: .github/ci/test-session bin/sanitize
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.task == 'test' && github.event_name == 'push'
-        with:
-          name: release-${{ inputs.arch }}
-          path: build/release/
-          if-no-files-found: error

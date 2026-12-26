@@ -37,6 +37,18 @@ jobs:
       arch: ${{ matrix.arch }}
       task: test
 
+  package:
+    needs: preflight
+    name: Package and install (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: ${{ matrix.arch }}
+      task: package
+
   coverage:
     needs: preflight
     name: Coverage (${{ matrix.arch }})
@@ -71,7 +83,7 @@ jobs:
 
   release:
     if: github.event_name == 'push'
-    needs: [test, coverage, numeric, sanitize]
+    needs: [test, package, coverage, numeric, sanitize]
     runs-on: ubuntu-latest
     permissions:
       contents: write
