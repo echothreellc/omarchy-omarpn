@@ -203,8 +203,9 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
     };
     QDeadlineTimer deadline(preferences.value("llm_timeout").toInt() * 1000);
 #ifdef OMARPN_11G_FIXTURE
-    if (!Interpretation::fixtureEndpoint(preferences)) return fail(Error::Consent);
-    QScopedValueRollback fixtureApproval(llm.approved, true);
+    const bool structured = interactive || benchmarkInterpretation;
+    if (interactive && !Interpretation::fixtureEndpoint(preferences)) return fail(Error::Consent);
+    QScopedValueRollback fixtureApproval(llm.approved, interactive);
 #endif
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     QString solverCountry, countryHint;
@@ -224,6 +225,9 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
     int solverCalls = 0;
     for (int round = 1; round <= maxRounds; ++round) {
         auto request = storyRequest(question);
+#ifdef OMARPN_11G_FIXTURE
+        if (structured) request.instructions.clear();
+#endif
         if (!solverCountry.isEmpty())
             request.instructions += "Use local conventions (" + solverCountry + ") for regional units unless otherwise specified.\n";
         request.deadline = deadline;
@@ -274,7 +278,10 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
                             if (status == "ambiguous") error = Error::AmbiguousUnits;
                             else {
                                 category = status;
-                                request.instructions += UnitDecision::hint(status);
+#ifdef OMARPN_11G_FIXTURE
+                                if (!structured)
+#endif
+                                    request.instructions += UnitDecision::hint(status);
                             }
                         }
                     }
@@ -372,7 +379,10 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
         };
         if (auto error = retrieve(); error != Error::None) return fail(error);
         references.functions = Knowledge::discover(question, references.functionScores, policy, angle);
-        references.adaptExamples(physicalCategory, preferences.value("llm_retrieval_budget").toInt());
+#ifdef OMARPN_11G_FIXTURE
+        if (!structured)
+#endif
+            references.adaptExamples(physicalCategory, preferences.value("llm_retrieval_budget").toInt());
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;
         // Budget rejection is local. Drop whole optional examples before
@@ -384,18 +394,23 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
         while (true) {
             const auto guide = omitGuide ? QString() : attempt.references.percentageGuide(category);
 #ifdef OMARPN_11G_FIXTURE
-            attempt = Interpretation::request(question, attempt.references, category, angle,
-                preferences.value("llm_retrieval_budget").toInt());
-            attempt.deadline = request.deadline;
-#else
-            attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
-                                   attempt.references.hints.join("") + guide;
+            if (structured) {
+                attempt = Interpretation::request(question, attempt.references, category, angle,
+                    preferences.value("llm_retrieval_budget").toInt());
+                attempt.instructions += request.instructions;
+                attempt.schema = benchmarkSchema;
+                attempt.deadline = request.deadline;
+            } else
 #endif
+            {
+                attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
+                                       attempt.references.hints.join("") + guide;
+            }
             error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
             if (error != Error::Budget) break;
 #ifdef OMARPN_11G_FIXTURE
             // Fixture prompts always advertise the complete catalog.
-            if (attempt.references.ids.isEmpty()) break;
+            if (structured && attempt.references.ids.isEmpty()) break;
 #endif
             if (!attempt.references.ids.isEmpty()) attempt.references.dropLast();
             else if (!guide.isEmpty()) omitGuide = true;
@@ -430,7 +445,8 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             if (attempt.references.ids.contains(entry.id)) titles << entry.title;
         if (!titles.isEmpty()) context << QObject::tr("Related examples: %1").arg(titles.join(", "));
 #ifdef OMARPN_11G_FIXTURE
-        auto proposal = Interpretation::fixtureProposal(response.content, question, category, angle);
+        auto proposal = structured ? Interpretation::structuredProposal(response.content, question, category, angle)
+                                   : parseProposal(response.content, physical);
 #else
         auto proposal = parseProposal(response.content, physical);
 #endif
@@ -468,7 +484,7 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
         };
 #ifdef OMARPN_11G_FIXTURE
         if (!proposal.correction.isEmpty()) {
-            record("rejected interpretation");
+            record(proposal.correction);
             return correct(proposal.correction);
         }
 #endif
@@ -483,9 +499,13 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
                 return correct(QObject::tr("Missing input units."));
             }
         }
+        bool quantities = physical;
+#ifdef OMARPN_11G_FIXTURE
+        quantities |= structured;
+#endif
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,
             {}, request.deadline, attempt.references.functions.tokens,
-            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0, physical);
+            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0, quantities);
         if (request.deadline.hasExpired() || calculation.error() == Restricted::Error::Timeout) {
             record("timeout");
             return fail(Error::Timeout);

@@ -3,8 +3,16 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 build_driver() {
     cmake -S "$root" -B "$root/build" >/dev/null
-    cmake --build "$root/build" --target omarpn_llm_driver -j"$(nproc)" >/dev/null
+    cmake --build "$root/build" --target "${1:-omarpn_llm_driver}" -j"$(nproc)" >/dev/null
 }
+if [[ ${1:-} == --paired ]]; then
+    shift
+    case ${1:-} in
+        --help|-h|"") ;;
+        *) build_driver omarpn_llm_paired ;;
+    esac
+    exec python3 -B "$root/tests/llm_paired.py" "$@"
+fi
 if [[ ${1:-} == --quality ]]; then
     shift
     case ${1:-} in

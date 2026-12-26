@@ -159,7 +159,7 @@ llm_execution = {execution}
 
     assert server.decisions == submitted
     assert [call[3]["messages"][1]["content"] for call in solver_calls(server)] == submitted
-    assert all("11G prompt=1 schema=1" in call[3]["messages"][0]["content"]
+    assert all("11G prompt=2 schema=1" in call[3]["messages"][0]["content"]
                for call in solver_calls(server))
     assert not server.answers
     for call in server.calls:

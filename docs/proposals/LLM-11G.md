@@ -139,14 +139,14 @@ Supply already selected library IDs in retrieval order. The harness
 applies the category filter and counts UTF-8 bytes after rendering each
 example. It drops examples that exceed the reference budget. The index
 and original library stay frozen. Physical examples use typed quantities.
-Some scalar examples use references to repeat an operand. Examples with
+Prompt 2 also renders scalar examples with letter references. Examples with
 spelled-out operands or a missing explicit count request digits. The
 temperature-change example declines the calculation.
 
 The remaining jobs return structured, scalar and invalid respectively.
 Pass replies as strings to preserve duplicate keys for inspection.
 [Schema 1](../../tests/llm_interpretation.schema.json) describes the four
-reply shapes. [Prompt 1 and the parser](../../tests/llm_interpretation.cpp)
+reply shapes. [The experimental prompt and parser](../../tests/llm_interpretation.cpp)
 are versioned independently of baseline A. As in A, use JSON mode with
 local checking. The parser also checks safe text, decimal syntax,
 canonical symbols, allowed operations and A–P reference syntax.
@@ -235,3 +235,94 @@ clients continue to request first-use consent for HTTP loopback, including
 `localhost` (normalized to `127.0.0.1`) and `[::1]`. A non-loopback HTTP
 endpoint already reports automatic consent and a cleartext warning.
 The fixture does not change the installed clients' authorization rules.
+
+## 11G.5 paired evaluation
+
+The first authorized [smoke run](../manual/llm-evaluation.md#phase-11g-paired-smoke-results)
+completed 40 trials. Its 12 contract rejections require investigation
+before scaling up. Only the A/B smoke stage has live results. Every
+additional run needs a new explicit request budget.
+
+From the repository root, set `OLLAMA_URL` to the intended remote
+server. Preview a plan without sending any requests.
+
+```sh
+bin/llm-test --paired --url "$OLLAMA_URL" --stage smoke10 --arms AB --repeat 2 --max-requests 175 --dry-run
+```
+
+Removing `--dry-run` displays the plan and prompts for approval. The
+runner uses the remote model names listed above by default. It checks
+the frozen cases and library, reserves each request before dispatch
+and writes a private journal under `build/llm-evaluation/`. It requires
+model digests before sending questions. A single driver per locale
+shares the index across arms. Run the offline role and ceiling checks
+with `python3 -B tests/llm_paired_checks.py` after building the paired
+driver. These use a scripted loopback server.
+
+Use `python3 -B tests/llm_paired_report.py PATH` on a finished journal
+for paired changes, per-role totals and per-group timing. Groups overlap.
+A group summary includes only the IDs in that run. Inspect validated
+expressions and targets independently for interpretation errors before
+publishing results. The automatic wrong-review count covers scored
+failures and cannot detect every semantic substitution.
+
+The planned stages are `smoke10`, the deduplicated
+`core30+percent15+physical`, `historical`, `solver` and `holdout`.
+The runner supports AB, BCDE and ABCDE. C and E omit classification
+and its glossary and currency hints. D and E omit embedding retrieval
+and its examples. The held-out cases remain reserved until candidates
+are frozen. No live retrieval-only checks run here.
+
+### Smoke run manifest
+
+Run ID `20261226T204243.267433Z` used the working tree based on
+`89b75c8` and the paired driver. A used the baseline solver path with
+prompt 19 and schema 4. B used prompt 1 and schema 1. Both used catalog
+2, library 6, en_US, country and currency hints on, thinking off,
+automatic temperature and context, 4096 output tokens, a 120 s deadline
+and two semantic references at most within a 512-byte budget. Server
+defaults and version were unavailable through the approved discovery call.
+
+| Artifact | SHA-256 |
+|---|---|
+| gemma4:26b-mlx | `f0fc7e0ae4947d382989b1f57db3d098a86b87c5b6e9523b9561ba81a2a64879` |
+| nimble:latest | `13ae0a50610239c7cc52589608fc86f8405c5cf1daddd98798771a159e549792` |
+| nomic-embed-text:v1.5 | `0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f` |
+| Paired driver | `1bda30b10b07ad36ef2e7735b04cc2fbbc8e9697ca055def221a73c94ccd007c` |
+| Runner | `6574e0e0bafecf085e86acc019b99f487de4fa3aa11c1a496768dafa13ad81fe` |
+| Knowledge | `b9be719f1f73eaa92fc5b82bc7226b7645c321564619a01444e86597a438f1a8` |
+| Private journal | `39230859dd24f481fba31b149e0f5cd75e0e3dcc27b89f4ceb95750f026d6e02` |
+
+### Structured-only prompt trial
+
+Prompt 2 requests a quantities array, letter-based RPN and a target for
+every solved question. The scalar example uses an empty target. The
+percentage guide and retrieved calculations follow the same convention.
+Currency amounts use unitless quantities. The indexed documents, model
+settings, baseline prompt and constant policy stay fixed. Schema 1 still
+accepts compact scalar replies. Check the recorded quantities and formula
+to distinguish adherence to the prompt from a successful compact reply.
+Clarification and unsupported replies remain available.
+
+### Schema-constrained generation trial
+
+Add `--constrain` to the paired command to send an Ollama JSON Schema
+for the experimental solver calls. A keeps its original JSON mode.
+Classification and embedding requests are unchanged. The runner saves
+the exact generation schema in the private journal. The switch is off
+by default and applies only to the manual evaluation harness.
+
+The schema requests one of three forms, a structured calculation,
+clarification or refusal. It requires all fields of the chosen form and
+disallows additional properties. The RPN pattern permits A through P,
+the formula literals 2 and 100, lowercase operation names and operator
+symbols. The local parser and evaluator still check the operation
+catalog, symbols, source occurrences, stack and dimensions. A schema
+cannot verify that the model chose the right formula. A provider may
+also ignore or only partially enforce constraints. Check observed
+responses and truncations independently.
+
+Run `python3 -B tests/llm_paired_checks.py` after building the paired
+driver. The loopback test checks the format sent for each role, verifies
+the unchanged JSON mode for A, and supplies a deliberately malformed
+structured response to test local rejection even with the switch on.

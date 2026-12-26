@@ -110,6 +110,8 @@ public:
     std::function<bool()> reserveStoryCall;
     std::optional<Knowledge::FunctionMode> benchmarkFunctions;
     bool benchmarkSkipExamples = false;
+    bool benchmarkInterpretation = false;
+    QJsonObject benchmarkSchema;
     std::function<void(const QString &, const Llm::Response &, const Knowledge::Selection &)> storyAttempt;
     Llm::Solution solveStory(QString question, bool interactive = false);
     quint64 beginStory();

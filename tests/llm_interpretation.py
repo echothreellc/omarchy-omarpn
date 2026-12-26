@@ -52,7 +52,10 @@ def check(proc):
     req = send(question=question, ids=["rate.speed", "convert.height"], category="speed")
     prompt = req["instructions"]
     assert req["input"] == question and question not in prompt
-    assert "11G prompt=1 schema=1" in prompt and "sqrt" in prompt and "sin " in prompt
+    assert "11G prompt=2 schema=1" in prompt and "sqrt" in prompt and "sin " in prompt
+    assert '7 plus 2: {"quantities":["7","2"],"rpn":"A B +","target":""}' in prompt
+    money = send(category="currency")["instructions"]
+    assert "A B % -" in money and "320 15" not in money and "scalar RPN" not in money
     assert "kilometers per hour = km/hr" in prompt and "If requested, target" in prompt
     assert "Allowed units:" not in send(question=question)["instructions"]
     assert "imperial" in send(category="volume")["instructions"]
@@ -67,7 +70,7 @@ def check(proc):
         hint, = row["hints"]
         assert row["estimate"] == len(hint.encode()) and entry["example"]["question"] in hint
         result = send(reply=hint.splitlines()[2])
-        assert result["kind"] != "invalid", entry["id"]
+        assert result["kind"] in ("structured", "clarification", "unsupported"), entry["id"]
         if "target" in entry.get("native", {}):
             assert result["kind"] == "structured" and result["target"] == entry["native"]["target"]
     print("11G contract and", len(entries), "example renderings passed")

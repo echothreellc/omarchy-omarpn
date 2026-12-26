@@ -67,6 +67,13 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         else return {};
         workspace.benchmarkSkipExamples = !job.value("examples").toBool();
     }
+#ifdef OMARPN_PAIRED_DRIVER
+    workspace.benchmarkInterpretation = job.value("structured").toBool();
+    if (workspace.benchmarkInterpretation)
+        workspace.benchmarkSchema = job.value("generation_schema").toObject();
+    QElapsedTimer solverTime;
+    workspace.storyProgress = [&](int, int) { solverTime.start(); };
+#endif
     QJsonArray decisions;
     workspace.decisionAttempt = [&](const QString &status, const Response &r, qint64 ms) {
         decisions.append(QJsonObject{{"status",status},{"input",r.inputTokens},{"output",r.outputTokens},
@@ -110,11 +117,33 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
             attempt.insert("gallons", text.contains("imperial") &&
                            text.contains(QRegularExpression(R"(\b(?:us|u\.s|united states)\b)")));
         }
+#ifdef OMARPN_PAIRED_DRIVER
+        attempt.insert("ms", solverTime.elapsed());
+        if (workspace.benchmarkInterpretation && status == "invalid JSON contract") {
+            QString reason;
+            Interpretation::parse(r.content, &reason);
+            attempt.insert("contract_error", reason);
+        }
+        if (workspace.benchmarkInterpretation && status == "OK") {
+            const auto parsed = Interpretation::parse(r.content);
+            attempt.insert("quantities", QJsonArray::fromStringList(parsed.quantities));
+            attempt.insert("formula", parsed.tokens.join(' '));
+            attempt.insert("target", parsed.target);
+        }
+#endif
         calls.append(attempt);
     };
     QElapsedTimer timer;
     timer.start();
-    const auto result = workspace.solveStory(job.value("question").toString());
+    Solution result;
+    try {
+        result = workspace.solveStory(job.value("question").toString());
+    } catch (const std::invalid_argument &) {
+        // Preserve isolation and fail the trial on a unary quantity exception.
+        workspace.discardStory();
+        result.error = Error::Invalid;
+        calls.append(QJsonObject{{"status","evaluator_error"}});
+    }
     const auto elapsed = timer.elapsed();
     const auto kind = result.outcome == Outcome::Solved ? "solved" :
         result.outcome == Outcome::Unsupported ? "unsupported" :
@@ -136,6 +165,10 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         QJsonArray numbers;
         for (const auto &token : result.tokens)
             if (token.size() && token.back().isDigit()) numbers.append(token);
+#ifdef OMARPN_PAIRED_DRIVER
+        row.insert("expression", result.tokens.join(' '));
+        row.insert("result_unit", checked.unit());
+#endif
         row.insert("numbers", numbers);
         row.insert("value", checked.fullText());
         row.insert("unit", checked.unit().isEmpty() ? result.unit : checked.unit());
@@ -215,6 +248,11 @@ int main(int argc, char **argv) {
     settings.insert("function_count", int(Restricted::functions().size()));
     if (options.value("init").toString() == "quality")
         settings.insert("locale", QLocale::system().name());
+#ifdef OMARPN_PAIRED_DRIVER
+    settings.insert("generation_schema_supported", true);
+    settings.insert("interpretation_prompt", Interpretation::promptRevision);
+    settings.insert("interpretation_schema", Interpretation::schemaRevision);
+#endif
     emitObject(settings);
     Client retrieval(config);
     retrieval.reserveEmbedding = reserve;

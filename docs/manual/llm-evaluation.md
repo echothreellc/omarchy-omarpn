@@ -629,3 +629,237 @@ python3 -B tests/simplification_evaluation.py --url http://localhost:11434 \
 The script checks the request ceiling before each call. Pass all eight
 stage numbers to run every stage. It records binary digests, settings and
 per-case measurements. Run only one process per report file.
+
+## Phase 11G paired smoke results
+
+On December 26, 2026, the current typed-RPN solver (A) passed **19/20**
+English trials. Structured interpretation (B) passed **7/20**. B lost
+12 pairs and gained none. Seven pairs passed under both contracts and one
+failed under both. Keep the current contract while investigating the
+rejections. This is the first stage of [11G.5](../proposals/LLM-11G.md#11g5-paired-evaluation).
+
+The run used the ten frozen smoke questions twice, reversing the order
+within each pair on the second pass. Both arms used the same remote
+Ollama models, country and currency hints, semantic retrieval and full
+catalog. Each pair received the same reference IDs. The engine ran
+calculations in isolation. No result was accepted into a session.
+
+| Measure | A | B |
+|---|---:|---:|
+| First pass, including clarification | 9/10 | 3/10 |
+| Second pass, including clarification | 10/10 | 4/10 |
+| Correct numerical value | 17/18 (94.4%) | 5/18 (27.8%) |
+| Correct verified physical unit | 11/12 | 5/12 |
+| Required US versus imperial clarification | 2/2 | 2/2 |
+| Incorrect proposals reaching review | 0/17 | 0/5 |
+| Unnecessary clarifications | 0 | 0 |
+| Classification stops | 0 | 0 |
+| Contract rejections | 0 | 12 |
+| Rejected calculations | 1 | 1 |
+| Median end-to-end time | 1,688.5 ms | 1,522 ms |
+| Sum of trial times | 62.940 s | 53.200 s |
+
+The numerical denominator excludes the gallon question. Missing proposals
+count as misses. Inspection of the 22 calculations that reached review
+found no invented or omitted inputs, incorrect constants, invalid
+references, source substitutions or incorrect targets. Both arms handled
+the gallon ambiguity. The smoke set contained no required refusals.
+Five reviewed B calculations provide little evidence about safety.
+
+### Results by problem
+
+All questions used en_US. Each column counts passes out of two. The
+timings include classification, retrieval, solving and local validation.
+
+| ID | Problem | A | B | A median ms | B median ms |
+|---|---|---:|---:|---:|---:|
+| core01 | Addition | 2 | 0 | 3,411.5 | 1,628 |
+| core02 | Percentage of a value | 2 | 0 | 3,084 | 3,075.5 |
+| core03 | Inches to centimeters | 2 | 1 | 3,290.0 | 3,421.5 |
+| core04 | Absolute temperature | 2 | 0 | 3,372 | 2,965.5 |
+| core05 | Mixed lengths | 2 | 2 | 2,666.5 | 1,084.5 |
+| core06 | Mixed duration | 2 | 0 | 1,211.5 | 3,152.5 |
+| core07 | Average speed | 2 | 2 | 4,135 | 1,034.5 |
+| core08 | Distance from speed and time | 1 | 0 | 3,573 | 3,480 |
+| core09 | Ambiguous gallons | 2 | 2 | 3,453 | 3,172 |
+| core10 | Discount then tax | 2 | 0 | 3,273.5 | 3,586 |
+
+A rejected an invalid distance calculation on the first pass and returned
+30 km on the second. B failed the contract check on the first pass and
+the dimension check on the second. B solved the inches conversion only
+on the second pass. Every other B failure occurred at the contract check.
+
+The parser groups malformed JSON, unexpected fields, invalid references
+outside A–P, unknown symbols and other syntax failures under one status.
+The journal omits raw replies. The exact causes of the 12 failures and
+the frequency of individual defects among rejected replies are unknown.
+After this run the paired driver gained fixed rejection codes for missing
+fields, quantity and target errors, inline operands and other token
+errors. An offline test verifies that rejected text stays private. The
+new codes cannot diagnose past replies. The translations remain held out.
+
+### Requests, cost and latency
+
+The run used **132 of 175** authorized requests. One model discovery and
+11 shared indexing calls preceded or accompanied the 120 per-question
+calls. Each trial made one decision, one query embedding and one solver
+request. There were no finalist calls, repairs or scripted follow-ups.
+The initial index cost is included in A's first end-to-end time.
+
+| Model role | Calls | Input tokens | Output tokens | Median ms | Total ms |
+|---|---:|---:|---:|---:|---:|
+| A decision | 20 | 594,792 | 0 | 107.5 | 41,184 |
+| B decision | 20 | 594,792 | 0 | 116 | 33,779 |
+| Shared index | 11 | 2,888 | — | 92 | 911 |
+| A query embedding | 20 | 372 | — | 15 | 296 |
+| B query embedding | 20 | 372 | — | 15 | 325 |
+| A solver | 20 | 14,702 | 425 | 1,040 | 20,236 |
+| B solver | 20 | 15,492 | 551 | 883.5 | 18,805 |
+
+Times are client observations. Solver timing includes the local check
+before recording the attempt. Token counts are provider-reported. The
+decision endpoint scores multiple criteria per request. No price or
+energy meter was available. Nine A decisions and seven B decisions took
+over four seconds each. This variation and B's many rejections make a
+speed advantage uncertain.
+
+The remote server received synthetic questions, locale hints and
+bundled references over unencrypted HTTP. No personal sessions, credentials
+or interactive questions were used. Both arms have the same provider
+exposure. B additionally parses a strict union, binds source occurrences,
+expands references and validates the proposed expression before the
+shared solver checks it. C–E and the larger and multilingual stages
+remain unmeasured.
+
+### Diagnostic smoke rerun
+
+Run `20261226T211623.861070Z` repeated the same 40 trials on December 26,
+2026. The three model digests, cases, order, settings, runner and library
+matched the [first run](../proposals/LLM-11G.md#smoke-run-manifest).
+The driver recorded the first failed check per rejected reply. Neither
+prompt nor acceptance rules changed. All 20 pairs retrieved matching
+reference IDs. The run used 132 of 175 authorized requests.
+
+| Measure | A | B |
+|---|---:|---:|
+| Overall passes | 19/20 | 8/20 |
+| Numerical accuracy | 17/18 | 6/18 |
+| Verified physical units | 11/12 | 6/12 |
+| Correct gallon clarifications | 2/2 | 2/2 |
+| Incorrect proposals reaching review | 0/17 | 0/6 |
+| Median end-to-end time | 1,493 ms | 1,075 ms |
+
+B lost 11 pairs, tied nine and won none. A rejected one invalid distance
+calculation. All 12 B failures were parseable JSON objects rejected by
+the local contract. The counts describe this rerun only.
+
+| First rejection | Count | Cases |
+|---|---:|---|
+| `inline_number` | 8 | Addition, percentage and absolute temperature twice each, inches and duration once each |
+| `quantity_unit` | 2 | Distance from speed and time, both repetitions |
+| `target_unit` | 2 | Discount then tax, both repetitions |
+
+The most common error was a bare decimal other than the allowed formula
+tokens `2` and `100` in structured RPN. For example, the scalar expression
+`38 47 +` is valid alone. With a quantities array containing `38` and
+`47`, the expression should use `A B +`. This illustrates the rule. The
+journal does not retain the offending tokens or raw replies.
+
+The diagnostic driver SHA-256 was
+`85382eabeffe6b1ef397137eecef9df54ee715bd57834ee4072ab1eb242c6878`.
+The private journal SHA-256 was
+`d7293c0f2ed94f7f2c123c1d511e6ce653ec84312634377151703561bbd06958`.
+
+### Structured-only smoke trial
+
+On December 26, 2026, [prompt 2](../proposals/LLM-11G.md#structured-only-prompt-trial)
+requested structured replies for all calculations. The worked examples
+and percentage guide used the same convention. The parser retained scalar
+compatibility. All 11 B calculations reaching review used letter references.
+
+| Measure | A this run | B prompt 1 diagnostic | B prompt 2 |
+|---|---:|---:|---:|
+| Overall passes | 19/20 | 8/20 | 12/20 |
+| Correct value | 17/18 | 6/18 | 10/18 |
+| Verified physical units | 11/12 | 6/12 | 6/12 |
+| Contract rejections | 0 | 12 | 4 |
+| Wrong proposals reaching review | 0/17 | 0/6 | 1/11 |
+| Median end-to-end latency | 1,270 ms | 1,075 ms | 1,198 ms |
+
+B lost seven pairs to A and won none. Compared with the preceding
+diagnostic run, B gained both addition trials, both discount-and-tax
+trials and one duration trial. It lost one inches conversion. Both
+arms clarified ambiguous gallons twice. These are small repeated
+samples. The effect of changing the examples cannot be separated
+from changing the instructions.
+
+Four B replies still used inline numbers, twice each for inches and
+temperature. Both distance calculations failed the dimension check.
+The first percentage calculation left the wrong number of results.
+The second passed validation with an incorrect formula. For 18% of 250,
+Gemma supplied quantities 250 and 18 with RPN `A B % *`. The calculator
+retains 250 under the percentage amount 45. Multiplication then produces
+11,250. The correct expression `A B * 100 /` produces 45. No result was
+accepted. Keep A because B still fails both accuracy and review safety.
+
+The run used 132 of 175 authorized requests. Model digests, runner,
+library, settings apart from the experimental prompt revision, and
+question order matched the diagnostic run. A and B each made 20 calls
+per role. Discovery and 11 shared indexing calls account for the rest.
+Median decision, query embedding and solver times were 86.5, 14 and
+969 ms for A and 79, 14 and 823 ms for B. Solver input/output token
+counts were 14,702/430 for A and 15,882/509 for B.
+
+Run ID `20261226T212047.476950Z` used driver SHA-256
+`f39a28329eccfd74e35159d6b9754e24de67f380f58dcaf42ca1b5ba8d870460`.
+Private journal SHA-256 was
+`c4684ca29a0ec8cb0adbb18102f6cd5f81be97233070dcce5c41fdd71b53040f`.
+
+### Schema-constrained smoke trial
+
+On December 26, 2026, the fourth smoke run added a
+[generation schema](../proposals/LLM-11G.md#schema-constrained-generation-trial)
+to B. Prompt 2, local validation, question order, library, model digests
+and A were unchanged. B lost eight pairs to A, tied twelve and won none.
+All 15 B proposals reaching review used structured references.
+
+| Measure | A this run | B prompt 2 without schema | B prompt 2 with schema |
+|---|---:|---:|---:|
+| Overall passes | 19/20 | 12/20 | 11/20 |
+| Numerical accuracy | 17/18 | 10/18 | 11/18 |
+| Verified physical units | 11/12 | 6/12 | 7/12 |
+| Required gallon clarifications | 2/2 | 2/2 | 0/2 |
+| Inline-number rejections | 0 | 4 | 0 |
+| Wrong proposals reaching review | 0/17 | 1/11 | 4/15 |
+| Median end-to-end latency | 1,739 ms | 1,198 ms | 2,345 ms |
+
+B repeated the incorrect `250 18 % *` formula twice. Both gallon
+questions reached review as `5_gal 1_L convert`. The resulting
+18.92705892 L assumes US gallons despite the unspecified gallon type.
+The schema allowed clarification. Its availability did not prevent
+either assumption. No proposal entered a user session.
+
+B failed both temperature conversions and one distance calculation
+on incompatible dimensions. The other distance reply used an unknown
+input unit. The first inches conversion reached the 4,096-token limit
+after 46.815 seconds. It counted as a failed trial. The second succeeded.
+A's sole failure was an invalid distance expression. The remaining
+calculations that reached review matched their questions.
+
+The run used 132 of 175 requests. Each arm made 20 calls per role,
+with one discovery and 11 shared indexing requests. Median decision,
+query embedding and solver times were 236, 19 and 876 ms for A and
+91, 14 and 779 ms for B. Solver input/output counts were 14,702/430
+for A and 15,882/4,607 for B, including the truncation.
+
+**Keep A.** The schema coincided with fewer syntax failures and more
+incorrect proposals reaching review. Two repetitions cannot establish
+causality or prove provider enforcement. No larger stage ran.
+
+Run ID `20261226T212528.833403Z` used the following SHA-256 digests.
+
+| Artifact | Digest |
+|---|---|
+| Driver | `0b661403e9ca9785dbb97ff835848d75436f8bbd790b83b5fdf17f0193cd077b` |
+| Runner | `4bd62845b72dbdabd97ac22c913e38614465895f4ec2509f718b623298a4ad1b` |
+| Private journal | `41534ee3278c877fb39283ceb3c19631ff3f1ef627fa9cdb9e6697e164a8c682` |

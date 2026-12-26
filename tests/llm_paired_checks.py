@@ -1,0 +1,111 @@
+"""Loopback tests of pairing, contract selection and hard request limits."""
+from contextlib import redirect_stdout
+from http.server import ThreadingHTTPServer
+from io import StringIO
+import json
+import re
+from pathlib import Path
+import sys
+import tempfile
+import threading
+from unittest.mock import patch
+
+import llm_paired as paired
+from llm_quality_checks import Provider
+from llm_paired_report import report as summary
+
+
+class Fixture(Provider):
+    def do_GET(self):
+        self.reply(dict(models=[dict(name=m, digest="1"*64) for m in
+                               ("gemma4:26b-mlx", "nimble:latest", "nomic-embed-text:v1.5")]))
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path != "/api/chat":
+            assert "format" not in body
+        if self.path == "/api/chat":
+            prompt = body["messages"][0]["content"]
+            assert "United States" in prompt
+            structured = "11G prompt=" in prompt
+            self.server.structured.append(structured)
+            expected = paired.generation_schema() if structured and self.server.constrain else "json"
+            assert body["format"] == expected
+            reply = dict(quantities=["35_in"], rpn="A", target="cm") if structured else dict(rpn="35_in", target="cm")
+            if structured and self.server.malformed:
+                reply = dict(quantities=["35_in"], rpn="private-expression")
+            self.reply(dict(done=True, done_reason="stop",
+                            message=dict(role="assistant", content=json.dumps(reply), thinking="private")))
+        elif self.path == "/v1/systemone":
+            answers = {k: dict(type="score", score=.95 if k == "length" else .1) for k in body["questions"]}
+            answers["plain_arithmetic"] = dict(type="noul", noul=.1)
+            self.reply(dict(answers=answers))
+        elif self.path == "/api/embed":
+            self.reply(dict(embeddings=[[1., 0.] for _ in body["input"]]))
+        else:
+            self.send_error(404)
+
+
+def run(server, folder, cap, constrain=False):
+    server.constrain = constrain
+    server.calls, server.structured = 0, []
+    args = ["paired", "--url", f"http://127.0.0.1:{server.server_port}", "--output", folder,
+            "--max-requests", str(cap), "--arms", "ABCDE"]
+    if constrain:
+        args.append("--constrain")
+    cases = [c for c in paired.cases_for("smoke10") if c["id"] == "core03"]
+    with patch.object(sys, "argv", args), patch("builtins.input", return_value="y"), \
+            patch.object(sys.stdin, "isatty", return_value=True), patch.object(paired, "cases_for", return_value=cases), \
+            redirect_stdout(StringIO()):
+        paired.main()
+
+
+if __name__ == "__main__":
+    with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.TemporaryDirectory() as folder:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            server.malformed = False
+            run(server, folder, 100)
+            report = json.loads(next(Path(folder).glob("*.json")).read_bytes())
+            assert report["complete"] and report["requests"] == server.calls
+            assert "".join(r["arm"] for r in report["rows"]) == "ABCDEBCDEA"
+            assert server.structured == [r["arm"] != "A" for r in report["rows"]]
+            assert "private" not in str(report)
+            result = summary(report)
+            assert result["all"]["comparisons"]["AB"]["ties"] == 2
+            assert result["en_US"]["metrics"]["C"]["roles"]["decisions"]["calls"] == 0
+            assert result["length"]["metrics"]["B"]["counts"]["correct_units"] == 2
+            try:
+                summary(dict(report, rows=report["rows"][:-1]))
+                raise AssertionError("missing trial accepted")
+            except ValueError:
+                pass
+            for row in report["rows"]:
+                assert row["score"] == "pass", row
+                assert bool(row["decisions"]) == (row["arm"] in "ABD")
+                assert bool(row["embeddings"]) == (row["arm"] in "ABC")
+            variants = paired.generation_schema()["oneOf"]
+            assert [v["required"] for v in variants] == [
+                ["quantities", "rpn", "target"], ["status", "question"], ["status", "reason"]]
+            pattern = variants[0]["properties"]["rpn"]["pattern"]
+            assert all(re.fullmatch(pattern, t) for t in ("A", "A B +", "A B * 100 /", "A 2 *", "A B % -"))
+            assert not any(re.fullmatch(pattern, t) for t in ("35", "35_in", "A B 3 *", "Q", "A 1_cm convert"))
+            with tempfile.TemporaryDirectory() as other:
+                run(server, other, 100, constrain=True)
+                constrained = json.loads(next(Path(other).glob("*.json")).read_bytes())
+                assert constrained["generation_schema"] == paired.generation_schema()
+                assert all(r["score"] == "pass" for r in constrained["rows"])
+            server.malformed = True
+            with tempfile.TemporaryDirectory() as other:
+                run(server, other, 100, constrain=True)
+                bad = json.loads(next(Path(other).glob("*.json")).read_bytes())
+                assert "private-expression" not in str(bad)
+                assert all(r["attempts"][0]["contract_error"] == "missing_target"
+                           for r in bad["rows"] if r["arm"] != "A")
+            try:
+                run(server, folder, 2)
+                raise AssertionError("budget ignored")
+            except paired.bench.Stop as exc:
+                assert "ceiling" in str(exc) and server.calls == 2
+        finally:
+            server.shutdown()

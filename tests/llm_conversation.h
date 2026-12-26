@@ -2,8 +2,7 @@
 #include "terminal.h"
 #include "llm_interpretation.h"
 
-// Only linked into the fixture clients. Exercise the real conversation,
-// review and persistence paths with structured replies from loopback.
+// Linked only into the fixture clients and manual paired evaluation driver.
 namespace Interpretation {
 // Explicit opt-in for a credential-free test server at exactly the port
 // opened by the parent. Never authorize a user-configured destination.
@@ -16,7 +15,7 @@ inline bool fixtureEndpoint(const Terminal::Config &config) {
         config.value("llm_embedding_model") == "embed";
 }
 
-inline Terminal::Llm::Solution fixtureProposal(const QString &content, const QString &question,
+inline Terminal::Llm::Solution structuredProposal(const QString &content, const QString &question,
                                                const QString &category, const QString &angle) {
     using namespace Terminal::Llm;
     const auto parsed = parse(content);
