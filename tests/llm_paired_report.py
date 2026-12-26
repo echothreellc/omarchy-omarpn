@@ -63,7 +63,8 @@ def report(data):
     for group, trials in groups.items():
         metrics = {arm: summarize([trial[arm] for trial in trials], cases) for arm in arms}
         comparisons = {}
-        for first, second in ("AB", "BC", "BD", "BE"):
+        for first, second in ("AB", "BC", "BD", "BE", ("A", "A1"), ("A", "A2"),
+                              ("A", "A3"), ("A1", "A3"), ("A2", "A3")):
             if first not in arms or second not in arms:
                 continue
             changes = dict(gains=[], losses=[], ties=0)
@@ -73,7 +74,7 @@ def report(data):
                     changes["ties"] += 1
                 else:
                     changes["gains" if b["score"] == "pass" else "losses"].append([a["id"], a["rep"]])
-            comparisons[first+second] = changes
+            comparisons[first+second if len(second) == 1 else first+"-"+second] = changes
         result[group] = dict(metrics=metrics, comparisons=comparisons)
     return result
 

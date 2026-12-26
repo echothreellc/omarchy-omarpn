@@ -326,3 +326,47 @@ Run `python3 -B tests/llm_paired_checks.py` after building the paired
 driver. The loopback test checks the format sent for each role, verifies
 the unchanged JSON mode for A, and supplies a deliberately malformed
 structured response to test local rejection even with the switch on.
+
+### Typed RPN comparison
+
+This additional 11G.5 experiment measures the effect of switching off
+each auxiliary role in A. It leaves B through E and their structured
+reply contract unchanged.
+
+| Arm | Classification | Semantic retrieval |
+|---|---|---|
+| A | On | On |
+| A1 | Off | On |
+| A2 | On | Off |
+| A3 | Off | Off |
+
+```sh
+bin/llm-test --paired --url "$OLLAMA_URL" --stage smoke10 --arms typed --repeat 2 --max-requests 215 --dry-run
+```
+
+Review the plan and obtain approval for each live run before removing
+`--dry-run`. All four arms use A's solver and JSON mode. The first pass
+rotates the starting arm by case. The second reverses each case's order.
+The report pairs each variant with A and compares A1 and A2 with A3.
+
+The classifier supplies the category that activates physical unit
+instructions, conversion targets and local evaluation of measured inputs.
+A1 and A3 receive no substitute category. Interpret their results as a
+test of the current pipeline with classification disabled. They cannot
+establish how well Gemma could classify units given a different prompt
+or evaluator. A2 and A3 retain the solver's function catalog.
+
+### Retrieval comparison
+
+Use `--arms retrieval` to pair A with A2 on the combined English stage.
+Both use typed RPN and classification. Only A uses semantic retrieval.
+The runner alternates the first arm by case and reverses each pair on
+the second pass. The 47 distinct questions include the smoke cases.
+
+```sh
+bin/llm-test --paired --url "$OLLAMA_URL" --stage core30+percent15+physical --arms retrieval --repeat 2 --max-requests 673 --dry-run
+```
+
+Review the plan and obtain approval before removing `--dry-run`.
+Compare the same question and repetition in each arm. Count wrong
+proposals reaching review separately from rejected expressions.

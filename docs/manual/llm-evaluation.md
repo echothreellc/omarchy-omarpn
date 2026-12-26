@@ -863,3 +863,98 @@ Run ID `20261226T212528.833403Z` used the following SHA-256 digests.
 | Driver | `0b661403e9ca9785dbb97ff835848d75436f8bbd790b83b5fdf17f0193cd077b` |
 | Runner | `4bd62845b72dbdabd97ac22c913e38614465895f4ec2509f718b623298a4ad1b` |
 | Private journal | `41534ee3278c877fb39283ceb3c19631ff3f1ef627fa9cdb9e6697e164a8c682` |
+
+### Typed RPN comparison
+
+On December 26, 2026, the [four-way comparison](../proposals/LLM-11G.md#typed-rpn-comparison)
+ran smoke10 twice in en_US with the same driver and model revisions as
+the schema trial. A full pass requires verified units where applicable
+and a clarification for ambiguous gallons.
+
+| Arm | Auxiliary roles | Pass / 20 | Numeric / 18 | Verified units / 12 | Clarified / 2 | Median end-to-end |
+|---|---|---:|---:|---:|---:|---:|
+| A | Nimble and Nomic | 19 | 17 | 11 | 2 | 1,398 ms |
+| A1 | Nomic | 5 | 17 | 0 | 0 | 521.5 ms |
+| A2 | Nimble | 17 | 17 | 11 | 0 | 1,746.5 ms |
+| A3 | Neither | 2 | 14 | 0 | 0 | 410.5 ms |
+
+A and A2 each failed the distance calculation once, on opposite passes.
+The difference in total passes came from gallons. A asked twice. A2
+returned invalid RPN once and assumed US gallons once. A1 assumed US
+gallons twice and computed 112.5 for 18% of 250 once. A3 declined both
+gallon questions and produced invalid RPN twice each for the percentage
+and discounted purchase.
+
+A1 and A3 got all 12 physical values numerically right using scalar
+arithmetic. Neither supplied verified units. The current solver relies
+on the classifier to enable measured inputs. This explains why the
+full pass rate drops so much when classification is disabled.
+
+The run used 172 of 215 requests, including discovery, 11 shared index
+calls, 80 solver calls, 40 classifications and 40 query embeddings.
+Disabled roles made zero calls. The first A trial includes index setup.
+Query embeddings took a median 15 ms for A and 17 ms for A1.
+Classification took 34.46 seconds total for A and 42.55 seconds for A2.
+The variation makes the latency difference between A and A2 uncertain.
+
+**Keep both roles for now.** Compare A and A2 on more questions before
+deciding whether retrieval improves clarification reliably. The two
+gallon trials repeat one question.
+
+Run ID `20261226T213455.372342Z` used the following SHA-256 digests.
+
+| Artifact | Digest |
+|---|---|
+| Driver | `0b661403e9ca9785dbb97ff835848d75436f8bbd790b83b5fdf17f0193cd077b` |
+| Runner | `b93466aa947823fe837a9e8d1756c1f0938a8692d5766453835875c1661e2f7d` |
+| Private journal | `ff43d5107b10f40df5517d320117f40c5a1707c7a66c573a82781f6c74324996` |
+
+### Retrieval on the combined English stage
+
+On December 26, 2026, the [retrieval comparison](../proposals/LLM-11G.md#retrieval-comparison)
+repeated 47 distinct en_US questions twice with the same models and
+driver as the four-way run. The groups overlap and include smoke10.
+
+| Measure | A with Nomic | A2 without Nomic |
+|---|---:|---:|
+| Full passes | 81/94 (86.2%) | 73/94 (77.7%) |
+| Core | 57/60 | 51/60 |
+| Physical | 49/54 | 43/54 |
+| Percentage | 22/30 | 20/30 |
+| Correct numeric value | 78/90 | 73/90 |
+| Correct verified unit | 45/50 | 43/50 |
+| Gallon clarifications | 4/4 | 0/4 |
+| Incorrect proposals reaching review | 7 | 8 |
+| Rejected replies | 6 | 13 |
+| Median end-to-end latency | 1,268.5 ms | 1,442 ms |
+
+A alone passed 10 pairs, A2 alone passed two and 82 tied on pass status.
+A won both repetitions of the mixed-unit rectangle, cycling speed,
+pre-tax price and two gallon questions. A2 assumed US gallons twice
+and failed twice. A2 won the first pass of `5 m * 20 m` and `5 * 20 km`.
+A returned square kilometers for the latter.
+
+Both arms repeated three wrong percentage answers on both passes.
+They returned 1,600 instead of 25 for percentage increase, 4 instead
+of 72 for the original price before a discount and 14.7 instead of
+120 for the base of a percentage. These account for six of A's seven
+incorrect proposals reaching review.
+
+The run used 486 of 673 requests. Discovery took one request, each arm
+made 96 classification and 94 solver calls, and A added 11 index and
+94 query embedding calls. Median query embedding time was 17 ms.
+Median solver times were 590 ms with retrieval and 706 ms without it.
+Timing varies across trials. This run establishes no general speedup.
+
+**Retain retrieval.** Most of the improvement came from fewer rejected
+replies. Check percentage formulas separately. The two repetitions
+share questions and the English results do not establish multilingual
+performance.
+
+Run ID `20261226T213919.183016Z` used the following SHA-256 digests.
+
+| Artifact | Digest |
+|---|---|
+| Driver | `0b661403e9ca9785dbb97ff835848d75436f8bbd790b83b5fdf17f0193cd077b` |
+| Runner | `5deb5446d6756decd8a3fc579289c1fb888afce5b71e16de8e9204f2387ff4a8` |
+| Private journal | `3e439c3adaea35ca08c3faa8f3e59c0f4b19b99bc1bc5f8f3fa43ce813686ea4` |

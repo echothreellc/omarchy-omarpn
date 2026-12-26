@@ -46,11 +46,11 @@ class Fixture(Provider):
             self.send_error(404)
 
 
-def run(server, folder, cap, constrain=False):
+def run(server, folder, cap, constrain=False, arms="ABCDE"):
     server.constrain = constrain
     server.calls, server.structured = 0, []
     args = ["paired", "--url", f"http://127.0.0.1:{server.server_port}", "--output", folder,
-            "--max-requests", str(cap), "--arms", "ABCDE"]
+            "--max-requests", str(cap), "--arms", arms]
     if constrain:
         args.append("--constrain")
     cases = [c for c in paired.cases_for("smoke10") if c["id"] == "core03"]
@@ -95,6 +95,24 @@ if __name__ == "__main__":
                 constrained = json.loads(next(Path(other).glob("*.json")).read_bytes())
                 assert constrained["generation_schema"] == paired.generation_schema()
                 assert all(r["score"] == "pass" for r in constrained["rows"])
+            with tempfile.TemporaryDirectory() as other:
+                run(server, other, 100, arms="typed")
+                typed = json.loads(next(Path(other).glob("*.json")).read_bytes())
+                assert typed["requests"] == server.calls and server.structured == [False]*8
+                assert [r["arm"] for r in typed["rows"]] == paired.TYPED + paired.TYPED[::-1]
+                assert set(summary(typed)["all"]["comparisons"]) == {"A-A1", "A-A2", "A-A3", "A1-A3", "A2-A3"}
+                for row in typed["rows"]:
+                    assert bool(row["decisions"]) == (row["arm"] in {"A", "A2"})
+                    assert bool(row["embeddings"]) == (row["arm"] in {"A", "A1"})
+            with tempfile.TemporaryDirectory() as other:
+                run(server, other, 100, arms="retrieval")
+                comparison = json.loads(next(Path(other).glob("*.json")).read_bytes())
+                assert [r["arm"] for r in comparison["rows"]] == ["A", "A2", "A2", "A"]
+                assert server.structured == [False]*4 and comparison["requests"] == server.calls
+                assert summary(comparison)["all"]["comparisons"]["A-A2"]["ties"] == 2
+                for row in comparison["rows"]:
+                    assert row["decisions"] and row["score"] == "pass"
+                    assert bool(row["embeddings"]) == (row["arm"] == "A")
             server.malformed = True
             with tempfile.TemporaryDirectory() as other:
                 run(server, other, 100, constrain=True)

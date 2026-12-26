@@ -17,6 +17,12 @@ from llm_benchmark import require
 import llm_quality as quality
 
 
+TYPED = ["A", "A1", "A2", "A3"]
+CLASSIFIED = {"A", "B", "D", "A2"}
+RETRIEVED = {"A", "B", "C", "A1"}
+STRUCTURED = {"B", "C", "D", "E"}
+
+
 def generation_schema():
     """Project local schema 1 onto prompt 2's three requested reply forms."""
     schema = json.loads(Path(__file__).with_name("llm_interpretation.schema.json").read_bytes())
@@ -45,18 +51,23 @@ def schedule(cases, arms, repeat):
     for rep in range(repeat):
         for i, case in enumerate(cases):
             n = (i + rep) % len(arms)
-            for arm in arms[n:] + arms[:n]:
+            if arms == TYPED:
+                n = (i + rep//2) % len(arms)
+            order = arms[n:] + arms[:n]
+            if arms == TYPED and rep % 2:
+                order.reverse()
+            for arm in order:
                 yield rep+1, case, arm
 
 
 def job(case, arm, args):
-    data = dict(quality=True, structured=arm != "A", model=args.model,
-                question=case["question"], mode="semantic" if arm in "ABC" else "off",
+    data = dict(quality=True, structured=arm in STRUCTURED, model=args.model,
+                question=case["question"], mode="semantic" if arm in RETRIEVED else "off",
                 country="on", currency="on", radians=case.get("radians", False),
                 answers=case.get("answers", []))
-    if arm != "A" and args.generation_schema:
+    if arm in STRUCTURED and args.generation_schema:
         data["generation_schema"] = args.generation_schema
-    if arm in "ABD":
+    if arm in CLASSIFIED:
         data["decision"] = args.decision_model
     return data
 
@@ -85,13 +96,16 @@ def execute(args, cases, clients, settings):
         require(cfg.get("generation_schema_supported"), "Rebuild the paired driver for schema mode")
     docs = len(json.loads(bench.LIBRARY.read_bytes())["entries"])
     batches = (docs+7)//8 + (cfg["function_count"]+7)//8
-    roles = sum(1 + 2*(a in "ABD") + (a in "ABC") for a in args.arms)
+    roles = sum(1 + 2*(a in CLASSIFIED) + (a in RETRIEVED) for a in args.arms)
     rounds = sum(1+len(c.get("answers", [])) for c in cases)
     maximum = 1 + batches*len(clients) + rounds*roles*args.repeat
     limit = min(maximum, args.max_requests)
     models = [args.model, args.decision_model, args.embedding_model]
     print(cfg["url"], *models, "thinking off", sorted(clients))
-    print("A uses JSON. Experimental arms use", "schema-constrained generation" if args.generation_schema else "JSON")
+    for arm in args.arms:
+        print(arm, "structured" if arm in STRUCTURED else "typed RPN",
+              "classification", arm in CLASSIFIED, "retrieval", arm in RETRIEVED,
+              "schema" if arm in STRUCTURED and args.generation_schema else "JSON")
     print(args.stage, args.arms, len(cases)*len(args.arms)*args.repeat, "trials, ceiling", limit,
           "including discovery, indexing, finalists and scripted revisions.")
     print("Synthetic questions, country/currency hints and bundled references. Compute charges may apply.")
@@ -137,7 +151,7 @@ def execute(args, cases, clients, settings):
         require(row["score"] != "incomplete", "Provider or budget failure")
         require(row["requests"] == sum(len(row[k]) for k in ("attempts", "embeddings", "decisions")),
                 "Unexpected request accounting")
-        require((arm in "ABC" or not row["embeddings"]) and (arm in "ABD" or not row["decisions"]),
+        require((arm in RETRIEVED or not row["embeddings"]) and (arm in CLASSIFIED or not row["decisions"]),
                 "Disabled role made a call")
     report["complete"] = True
     bench.save(path, report)
@@ -153,13 +167,16 @@ def main():
     p.add_argument("--embedding-model", default="nomic-embed-text:v1.5")
     p.add_argument("--stage", choices=["smoke10", "core30+percent15+physical", "historical",
                                       "solver", "holdout"], default="smoke10")
-    p.add_argument("--arms", choices=["AB", "BCDE", "ABCDE"], default="AB")
+    p.add_argument("--arms", choices=["AB", "BCDE", "ABCDE", "typed", "retrieval"], default="AB")
     p.add_argument("--repeat", type=int, default=2)
     p.add_argument("--max-requests", type=int, required=True)
     p.add_argument("--constrain", action="store_true", help="Send prompt 2's structured schema for non-A solver calls")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--output", type=Path, default=bench.OUTPUT)
     args = p.parse_args()
+    if args.arms in ("typed", "retrieval"):
+        require(not args.constrain, "Typed RPN uses JSON mode")
+        args.arms = TYPED if args.arms == "typed" else ["A", "A2"]
     args.generation_schema = generation_schema() if args.constrain else None
     require(args.repeat >= 2 and args.max_requests > 0, "Expected repeated trials and a positive ceiling")
     cases = cases_for(args.stage)
