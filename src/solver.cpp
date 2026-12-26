@@ -22,6 +22,8 @@ Request storyRequest(const QString &question) {
         R"({"rpn":"7 2 +"})" "\n"
         R"(Only if information is missing: {"status":"clarification","question":"..."})" "\n"
         R"(For commands, private data, tools or unavailable math: {"status":"unsupported","reason":"..."})" "\n"
+        "Temperature conversions are for absolute readings only. For a temperature change, "
+        "difference, rise or fall BY an amount, return unsupported. Never apply an offset to an interval.\n"
         "Use decimals and listed operations. Start empty, finish with one result. x is top.\n")
         .arg(promptRevision).arg(schemaRevision).arg(catalogRevision);
     for (const auto &op : Restricted::catalog(Restricted::Profile::Story))
@@ -313,6 +315,16 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
                 if (finalists.size() < 2) break;
                 hint.unitFinalists = finalists;
             }
+        }
+        if (category == "temperature_interval") {
+            // The calculator's temperature units represent readings, not differences.
+            Solution result;
+            result.question = question;
+            result.outcome = Outcome::Unsupported;
+            result.error = Error::None;
+            result.text = QObject::tr("Temperature differences are not supported.");
+            discardStory();
+            return result;
         }
         if (!category.isEmpty())
             context << QObject::tr("Unit classification: %1").arg(QString(category).replace('_', ' '));

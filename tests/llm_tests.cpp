@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=19 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=20 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -274,7 +274,7 @@ int main(int argc, char **argv) {
     auto system = decision;
     system.operation = Operation::SystemOne;
     const auto questions = UnitDecision::questions();
-    CHECK(questions.size() == 18 && questions.contains("ambiguous") && questions.contains("no_units_used"));
+    CHECK(questions.size() == 19 && questions.contains("ambiguous") && questions.contains("no_units_used"));
     CHECK(questions["no_units_used"].toObject()["instructions"].toString().contains("3 * 8"));
     const auto plainChoice = UnitDecision::questions({"area", "no_units_used"});
     CHECK(plainChoice["units"].toObject()["instructions"].toString().contains("Choose no_units_used"));
@@ -632,7 +632,27 @@ int main(int argc, char **argv) {
             solver.llm.configure(config);
             const auto timeScore = scored(scores("time",.99,.1));
             CHECK(solve({timeScore,R"({"rpn":"1_hr 45_min +","target":"s"})"}).result == "6300_s");
-            CHECK(solve({scored(scores("temperature",.99,.1)),R"({"rpn":"77_degF","target":"degC"})"}).result == "25_degC");
+            const auto reading = scored(scores("temperature",.99,.1));
+            const auto interval = scored(scores("temperature_interval",.99,.1));
+            for (const auto &question : {"Temperature rose by 9 °F. In °C?",
+                                         "Die Temperatur sank um 9 °F. In °C?",
+                                         "Une hausse de 9 °F en °C ?"}) {
+                const auto refused = solve({interval}, question);
+                CHECK(refused.outcome == Outcome::Unsupported && refused.error == Error::None);
+                CHECK(!refused.id && refused.tokens.isEmpty() && refused.result.isEmpty());
+                CHECK(refused.review().contains("Temperature differences"));
+            }
+            auto temperatures = scores("temperature",.98,.1);
+            temperatures.insert("temperature_interval", scores("temperature_interval",.97,.1).value("temperature_interval"));
+            const auto pickInterval = scored({{"units", QJsonObject{{"type","choice"},{"choice","temperature_interval"},
+                {"probabilities", QJsonObject{{"temperature",.05},{"temperature_interval",.95}}}}}});
+            CHECK(solve({scored(temperatures),pickInterval}, "It got 9 °F warmer. In °C?").outcome == Outcome::Unsupported);
+            CHECK(wire.contains("absolute temperature reading") && wire.contains("temperature difference"));
+            CHECK(solve({reading,R"({"rpn":"77_degF","target":"degC"})"}, "It rose to 77 °F. In °C?").result == "25_degC");
+            CHECK(wire.contains("Never apply an offset to an interval"));
+            CHECK(solve({reading,R"({"rpn":"9_degF","target":"degC"})"}, "9 °F in °C?").verifiedUnit == "degC");
+            CHECK(solve({reading,R"({"status":"unsupported","reason":"Interval"})"},
+                        "A rise of 9 °F in °C?").outcome == Outcome::Unsupported);
             CHECK(solve({scored(length),R"({"rpn":"72_km/hr 25_min *","target":"km"})"}).result == "30_km");
             for (const auto &bad : {"1 45 60 / + 60 *","1 1_s convert","1_hr 1_m convert","1_hr 2_s convert",
                                     "1_hr 1_min convert 1_s convert","1_bogus","1_hr clear"})

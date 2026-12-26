@@ -33,9 +33,10 @@ and session execution. HTTP sends question data unencrypted. Interactive `/ask` 
 /ask QUESTION
       │
       ▼
-Nimble · check plain arithmetic and score 17 options
+Nimble · check plain arithmetic and score 18 options
       ├── Plain arithmetic ≥ 0.90 ──► No units used, proceed to Nomic
       ├── Multiple finalists ──► Choose among finalists
+      ├── Temperature interval ──► Unsupported, stop before retrieval
       ├── No clear category ──► Edit question and restart at Nimble
       └── Unit category or no units used
       │
@@ -296,8 +297,9 @@ All three models can receive the question and incur provider costs. The
 calculator and individual diagnostics remain usable without full setup.
 
 **Decision model.** For [System One unit classification](../manual/models.md#unit-classification-with-system-one),
-ask one `noul` question and 17 independent `score` questions in a single request. Use the 13 menu
-categories plus `currency`, `percentage_ratio`, `no_units_used` and `ambiguous`.
+ask one `noul` question and 18 independent `score` questions in a single request. Use the 13 menu
+categories plus `currency`, `percentage_ratio`, `no_units_used`, `temperature_interval` and `ambiguous`.
+A winning `temperature_interval` returns an unsupported response before retrieval.
 If `plain_arithmetic` returns a probability of at least 0.90, select
 `no_units_used` directly. Otherwise, ignore that probability and keep
 category scores strictly above 0.75. Validate every answer before choosing.

@@ -52,7 +52,7 @@ class Provider(BaseHTTPRequestHandler):
                                                 for i, v in reversed(list(enumerate(vectors)))]}
         if self.path == "/v1/systemone" and self.server.mode == "units":
             questions = body["questions"]
-            if len(questions) == 18:
+            if len(questions) == 19:
                 assert questions["plain_arithmetic"]["type"] == "noul"
                 candidates = {"no_units_used", "time"} if body["state"] == "18 plus 27?" else {"ambiguous"}
                 if body["state"] == "Total of $12 and $7?":

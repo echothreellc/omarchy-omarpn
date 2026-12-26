@@ -1101,3 +1101,19 @@ The private journal for `20261226T220955.180807Z` has SHA-256
 **Retain A pending further evidence.** Neither arm met the 85% numerical
 threshold or the safety criteria. Prioritize temperature intervals
 and ambiguous gallons before considering a guide change.
+
+## Temperature differences after 11G
+
+On December 26, 2026, a focused regression check used prompt 20 with
+the same three model revisions as the multilingual holdout. The two
+temperature questions ran twice each in English, German and French.
+
+All six absolute readings converted −13 °F to −25 °C. On all six rises
+of 9 °F, System One shortlisted both temperature categories and selected
+`temperature_interval` on the second call. OmaRPN returned unsupported
+without retrieval or generation. The previous holdout treated every
+rise as an absolute reading.
+
+Run `20261226T222533.569961Z` used 64 of 91 requests. These repeated
+questions check the observed failure. They do not establish accuracy
+on unfamiliar wording or with other models.

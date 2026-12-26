@@ -133,6 +133,7 @@
   "Check whether the calculation answers your question.": "Check whether the calculation answers your question.",
   "Assumption": "Assumption",
   "Interpretation": "Interpretation",
+  "Temperature differences are not supported.": "Temperature differences are not supported.",
   "Unsupported": "Unsupported",
   "Evaluating: %1": "Evaluating: %1",
   "EXPERIMENTAL - CHECK RESULTS": "EXPERIMENTAL - CHECK RESULTS",

@@ -133,6 +133,7 @@
   "Check whether the calculation answers your question.": "Kontrollér, om beregningen besvarer dit spørgsmål.",
   "Assumption": "Antagelse",
   "Interpretation": "Fortolkning",
+  "Temperature differences are not supported.": "Temperaturforskelle understøttes ikke.",
   "Unsupported": "Ikke understøttet",
   "Evaluating: %1": "Beregner: %1",
   "EXPERIMENTAL - CHECK RESULTS": "FORSØG - TJEK RESULTATER",

@@ -123,9 +123,9 @@ Leave decision thinking at auto or off. Classification runs before retrieval
 and solving, with the original question as the input.
 
 1. One request asks a yes/no question (`plain_arithmetic`, type `noul`)
-   and scores 17 options. These include the 13 physical
+   and scores 18 options. These include the 13 physical
    [unit categories](numbers.md#units), **currency**, **percentages and ratios**,
-   **no units used** and **ambiguous**. Each score is independent.
+   **no units used**, **temperature interval** and **ambiguous**. Each score is independent.
    The instructions classify plain arithmetic such as `5 * 20` as **no units used**.
    Physical categories require measurement context, as in `5 m * 20 m`.
 2. If the probability of plain arithmetic is at least 0.90, choose **no units used**
@@ -137,6 +137,8 @@ and solving, with the original question as the input.
    scalar RPN. The requested result matters. A price after a discount is
    monetary, while the discount rate is a percentage. Currency amounts are
    plain numbers. OmaRPN does not look up exchange rates.
+   A **temperature interval** decision stops the request before retrieval
+   or solving. OmaRPN reports that temperature differences are unsupported.
    For a physical category, the solver gets unit names
    paired with exact symbols for that category and common inputs. For example,
    speed includes distance and time. A separate list of target symbols
@@ -217,6 +219,10 @@ For example, `{"rpn":"77_degF","target":"degC"}` becomes
 `77_degF 1_degC convert` in review and, on acceptance in session mode, history.
 OmaRPN appends the conversion after the arithmetic. An omitted or empty
 target keeps the calculated unit. Absolute temperatures support conversion only.
+A rise **to** 77 °F gives a reading of 25 °C. A rise **by** 9 °F is a
+difference. Applying the offset for a reading would give a wrong result.
+The solver is also instructed to decline temperature differences. Check
+the interpretation in review because models can misclassify a question.
 OmaRPN checks unit compatibility and stores the calculated unit on acceptance.
 Check the original quantities, formula and target during review. The engine
 cannot tell whether the model interpreted the question correctly.

@@ -97,7 +97,8 @@ const QMap<QString, Category> &categories() {
                 {QT_TR_NOOP("knot"), "knot"}
             },
             {"length","time"}}},
-        {"temperature", {"temperature",
+        {"temperature_interval", {"a temperature difference or change (rise or fall BY an amount)", {}}},
+        {"temperature", {"an absolute temperature reading (including a rise or fall TO a reading)",
             {
                 {QT_TR_NOOP("degree Celsius"), "degC"},
                 {QT_TR_NOOP("degree Fahrenheit"), "degF"},

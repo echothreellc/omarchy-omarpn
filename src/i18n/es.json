@@ -133,6 +133,7 @@
   "Check whether the calculation answers your question.": "Compruebe si el cálculo responde a su pregunta.",
   "Assumption": "Suposición",
   "Interpretation": "Interpretación",
+  "Temperature differences are not supported.": "No se admiten diferencias de temperatura.",
   "Unsupported": "No compatible",
   "Evaluating: %1": "Evaluando: %1",
   "EXPERIMENTAL - CHECK RESULTS": "EXPERIMENTAL - REVISAR CÁLCULO",
