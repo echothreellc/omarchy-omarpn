@@ -130,7 +130,7 @@ QStringList hints(bool editing, bool report) {
     const auto all = bindings(report, true);
     QStringList labels;
     for (Action action : {report ? Action::Back : Action::Run,
-                          editing ? Action::Clear : Action::Quit, Action::Help, Action::Actions, Action::Redraw}) {
+                          editing ? Action::Clear : Action::Quit, Action::Help, Action::Actions}) {
         if (report && (action == Action::Clear || action == Action::Quit)) continue;
         for (const auto &item : all)
             if (item.action == action) labels << item.hint();

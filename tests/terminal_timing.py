@@ -42,7 +42,7 @@ def terminal(*args):
         start = time.monotonic()
         proc = subprocess.Popen([tui, "--no-color", *args], env=env, stdin=slave,
                                 stdout=slave, stderr=slave, start_new_session=True)
-        expect(b"Redraw")
+        expect(b"Actions")
         label = "TUI first screen" if args else "TUI with 10000 history entries"
         samples.setdefault(label, []).append((time.monotonic() - start) * 1000)
         yield expect
@@ -78,11 +78,11 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
             expect(b"Stack [1]", b"clear 32 idn\r\x0c")
             with measure("Inspect 32x32 identity"):
                 expect(b"Cell [1,1]", b"\033[23~ \x0c")
-            expect(b"Redraw", b"\033\033\x0c")
+            expect(b"Actions", b"\033\033\x0c")
         with terminal() as expect:
             with measure("Search 10000 entries for oldest match"):
                 expect(b"49 sqrt", b"\x12sqrt\x0c")
-            expect(b"Redraw", b"\x07\x0c")
+            expect(b"Actions", b"\x07\x0c")
             with measure("Complete /qu with Tab"):
                 expect(b"/quit", b"/qu\t\x0c")
 

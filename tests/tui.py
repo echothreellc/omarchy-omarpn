@@ -655,7 +655,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Run")
         t.expect(b"Ctrl+O")
         t.expect(b"Actions")
-        t.expect(b"Shift+Enter")
+        assert b"Redraw" not in t.expect(b"Shift+Enter")
         t.expect(b"Insert newline")
         t.send(b"\x0fzzzzzz\x0c")
         t.expect(b"No matches")
