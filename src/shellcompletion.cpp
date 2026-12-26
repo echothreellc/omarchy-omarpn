@@ -81,6 +81,19 @@ QList<Candidate> candidates(const Request &r) {
     const bool cli = r.client == ShellClient::Cli;
     const auto previous = r.before.value(r.before.size() - 1);
     const auto first = r.before.value(0);
+    const auto end = r.before.indexOf("--");
+    if (end >= 0) {
+        const auto options = r.before.mid(0, end);
+        if (!cli || options.contains("--keys") || options.contains("--list-sessions") ||
+            options.contains("--version") || options.contains("-v")) return {};
+        if (first == "--import-hp48" || first == "--export-hp48")
+            return end == 1 && r.before.size() == 2 && r.after.isEmpty()
+                ? QList<Candidate>{{"path", {}, {}}} : QList<Candidate>{};
+        return vocabulary(r, false, options.contains("-f") || options.contains("--file"));
+    }
+    // Offer an explicit version query even after a path or expression.
+    if (r.prefix.startsWith("--v") && matches(r, "--version"))
+        return {{"option", "--version", QObject::tr("Show version")}};
     if (cli && (first == "help" || first == "/help" || first == "--help" || first == "-h"))
         return r.before.size() == 1 && r.after.isEmpty() ? vocabulary(r, true) : QList<Candidate>{};
     if (cli && (first == "--import-hp48" || first == "--export-hp48")) {
@@ -113,7 +126,8 @@ QList<Candidate> candidates(const Request &r) {
         {"--help", Exclusive | Interactive, QObject::tr("Show help")},
         {"-h", Exclusive | Interactive, QObject::tr("Show help")}
     };
-    const auto words = r.before + r.after;
+    const auto marker = r.after.indexOf("--");
+    const auto words = r.before + r.after.mid(0, marker);
     int modes = cli ? Interactive | Script | Expression | Listing | Exclusive : Interactive;
     QStringList used;
     bool expression = false, script = false;

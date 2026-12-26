@@ -1,5 +1,6 @@
 #include "shellcompletion.h"
 #include "version.h"
+#include "launchoptions.h"
 #include "backend.h"
 #include "terminal.h"
 #include "terminalinput.h"
@@ -7,7 +8,6 @@
 #include "hp48.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
-#include <QRegularExpression>
 #include <QTextStream>
 #include <QThread>
 
@@ -245,10 +245,10 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
     }
     out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
            "omarpn-cli (--version | -v)\n"
-           "omarpn-cli [--full | --json] (--file | -f) PATH [LITERAL ...]\n"
+           "omarpn-cli [--full | --json] (--file | -f) PATH [--] [LITERAL ...]\n"
            "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
-           "omarpn-cli [--full | --json] 12 3 / ...\n"
+           "omarpn-cli [--full | --json] [--] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
            "omarpn-cli '3 sq 4 sq + sqrt'  →  5\n\n";
@@ -273,55 +273,37 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     Backend engine;
     QTextStream input(stdin), output(stdout), errors(stderr);
-    auto args = app.arguments().mid(1);
-    if (args.value(0) == "--export-hp48" || args.value(0) == "--import-hp48") {
-        if (args.size() != 2) {
-            errors << "omarpn-cli " << args.first() << " PATH" << Qt::endl;
-            return 1;
-        }
-        return translateHp48(args.last(), args.first() == "--import-hp48", output, errors);
+    auto raw = app.arguments().mid(1);
+    if (raw.value(0) == "--keys") {
+        raw.removeOne("--");
+        return keySession(engine, raw.mid(1), input, output);
     }
-    if (args.value(0) == "--keys")
-        return keySession(engine, args.mid(1), input, output);
-    const bool noConfig = args.removeAll("--no-config") > 0;
-    const bool noStartup = args.removeAll("--no-startup") > 0;
-    QString scriptPath;
-    QStringList scriptArguments;
-    const auto fileOption = args.indexOf(QRegularExpression("^(--file|-f)$"));
-    if (fileOption >= 0) {
-        const auto path = args.value(fileOption + 1);
-        if (path.isEmpty() || path.startsWith("--") || path == "-f") {
-            errors << "omarpn-cli [--full | --json] --file PATH [LITERAL ...]" << Qt::endl;
+    if (raw.value(0) == "--export-hp48" || raw.value(0) == "--import-hp48") {
+        if (raw.value(1) == "--") raw.removeAt(1);
+        if (raw.size() != 2) {
+            errors << "omarpn-cli " << raw.first() << " PATH" << Qt::endl;
             return 1;
         }
-        // Preserve launch options after PATH, including the existing -f PATH --json form.
-        const auto tail = args.mid(fileOption + 2);
-        args = args.mid(0, fileOption);
-        for (const auto &arg : tail) {
-            if (arg.startsWith("--") || arg == "-f")
-                args.append(arg);
-            else
-                scriptArguments.append(arg);
-        }
-        args.removeAll("--no-color");
-        args.removeAll("--fresh");
-        if (!args.isEmpty() && !(args.size() == 1 && (args.first() == "--json" || args.first() == "--full"))) {
-            errors << "omarpn-cli [--full | --json] --file PATH [LITERAL ...]" << Qt::endl;
-            return 1;
-        }
-        scriptPath = path;
+        return translateHp48(raw.last(), raw.first() == "--import-hp48", output, errors);
     }
-    if (args.contains("--list-sessions")) {
-        const bool asJson = args.removeOne("--json");
-        if (args != QStringList{"--list-sessions"}) {
-            errors << "omarpn-cli --list-sessions [--json] [--no-config]" << Qt::endl;
-            return 1;
-        }
+    Terminal::LaunchOptions options;
+    const auto error = options.parse(raw, Terminal::LaunchOptions::Cli);
+    if (!error.isEmpty()) {
+        errors << error << Qt::endl;
+        return 1;
+    }
+    const auto &args = options.operands;
+    const auto &scriptPath = options.scriptPath;
+    const bool noConfig = options.noConfig, noStartup = options.noStartup;
+    const bool json = options.json, full = options.full, noColor = options.noColor;
+    if (options.help)
+        return help(engine, output, errors, args.join(' ').simplified()) ? 0 : 1;
+    if (options.list) {
         Terminal::Config settings;
         if (!noConfig) settings.load(errors);
         const auto names = CliSessions::names();
         const auto &preferred = settings.session;
-        if (asJson) {
+        if (json) {
             // Null represents the unnamed session without reserving a user name.
             QVariantList entries{QVariant{}};
             for (const auto &name : names) entries.append(name);
@@ -339,24 +321,8 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
-    QString sessionName;
-    const auto sessionOption = args.indexOf("--session");
-    if (sessionOption >= 0) {
-        sessionName = args.value(sessionOption + 1);
-        if (!CliSessions::validName(sessionName)) {
-            errors << QObject::tr("Invalid session name") << ": --session NAME" << Qt::endl;
-            return 1;
-        }
-        args.remove(sessionOption, 2);
-    }
-    bool fresh = args.removeAll("--fresh") > 0;
-    const bool noColor = args.removeAll("--no-color") > 0;
-    const auto first = args.value(0).simplified().section(' ', 0, 0);
-    if (first == "--help" || first == "-h" || first == "help" || first == "/help")
-        return help(engine, output, errors, args.join(' ').simplified().section(' ', 1)) ? 0 : 1;
-    const bool full = args.value(0) == "--full";
-    const bool json = args.value(0) == "--json";
-    if (full || json) args.removeFirst();
+    auto &sessionName = options.name;
+    auto &fresh = options.fresh;
     const bool terminal = !json && isatty(fileno(stdin)) && isatty(fileno(stdout));
     const bool interactive = terminal && scriptPath.isEmpty() && args.isEmpty();
     if (!sessionName.isEmpty() && (fresh || !interactive)) {
@@ -516,8 +482,8 @@ int main(int argc, char **argv) {
     };
     if (!scriptPath.isEmpty()) {
         // Parse each shell argument as one object, never as a command line.
-        for (qsizetype i = 0; i < scriptArguments.size(); ++i) {
-            engine.press("paste", scriptArguments.at(i));
+        for (qsizetype i = 0; i < args.size(); ++i) {
+            engine.press("paste", args.at(i));
             if (!engine.error().isEmpty()) {
                 errors << scriptPath << ": " << QObject::tr("Argument %1").arg(i + 1)
                        << ": " << engine.error() << Qt::endl;

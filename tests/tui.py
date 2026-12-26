@@ -78,7 +78,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         with launch(term=term, status=1) as t:
             t.expect(b"omarpn-cli")
     for args in [("--json",), ("--keys",), ("--file", "x"), ("--list-sessions",),
-                 ("--session", "work", "--fresh"), ("1", "2", "+")]:
+                 ("--session", "work", "--fresh"), ("--", "-v"), ("--", "--version"),
+                 ("--session", "one", "--session", "two"), ("1", "2", "+")]:
         with launch(*args, status=1) as t:
             t.expect(b"omarpn-cli")
     assert not state.exists()

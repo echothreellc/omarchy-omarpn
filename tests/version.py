@@ -12,8 +12,9 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as home:
     for key in ("DISPLAY", "WAYLAND_DISPLAY", "OMARCHY_LOOK_SCREENSHOT"):
         env.pop(key, None)
     for flag in ("--version", "-v"):
-        for extra in ([], ["5"], ["--session", "ignored"]):
-            result = subprocess.run([binary, flag, *extra], env=env, input=b"1 2 +\n",
+        for args in ([flag], [flag, "5"], [flag, "--session", "ignored"],
+                     ["-f", "5", flag], ["--fresh", flag, "--", "5"], ["--session", flag]):
+            result = subprocess.run([binary, *args], env=env, input=b"1 2 +\n",
                                     capture_output=True, timeout=5, check=True)
             assert result.stdout == f"{binary.name} {sys.argv[2]}\n".encode(), result
             assert not result.stderr, result

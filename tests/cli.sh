@@ -831,6 +831,23 @@ snapshots=$(printf 'paste 5\nenter\n+\n' | "$cli" --keys)
 
 # Script files share one isolated stack across lines.
 script_file="$XDG_STATE_HOME/test script.rpn"
+[[ $("$cli" -f 5 -v) == "$("$cli" --version)" ]]
+[[ $("$cli" -- -7 3 -) == -10 ]]
+[[ $("$cli" 5 -- 7) == 7 ]]
+[[ $("$cli" 5 -- 7 stack) == $'Y 2  5\nX 1  7' ]]
+[[ $("$cli" 5 -- 7 +) == 12 ]]
+[[ $("$cli" 3 4 + --json) == *'"rows":["7"]'* ]]
+[[ $("$cli" --keys -- 3 enter 4 +) == "$("$cli" --keys 3 enter 4 +)" ]]
+for flag in --version -v --json --fresh --no-config --help; do
+    if error=$("$cli" -- "$flag" 2>&1); then exit 1; fi
+    [[ $error == "$flag:"* ]]
+    if error=$("$cli" -f "$script_file" -- "$flag" 2>&1); then exit 1; fi
+    [[ $error == "$script_file: Argument 1:"* ]]
+done
+if "$cli" --full --json 42 2>/dev/null; then exit 1; fi
+if "$cli" --session a --session b 2>/dev/null; then exit 1; fi
+if error=$("$cli" --bogus 2>&1); then exit 1; fi
+[[ $error == *'Invalid option: --bogus'* ]]
 printf '<< 1_°C convert >> celsius sto\n212_°F celsius\n' > "$script_file"
 [[ $("$cli" -f "$script_file") == 100_degC ]]
 printf '#!/usr/bin/env -S omarpn-cli -f\n# Hypotenuse\n\n3 square\n4 square # second side\n+ sqrt\n' > "$script_file"
@@ -841,6 +858,7 @@ printf 'square swap square + sqrt\n' > "$script_file"
 [[ $("$cli" --file "$script_file" 5 12 --json) == *'"rows":["13"]'* ]]
 printf '%s\n' '-' > "$script_file"
 [[ $("$cli" -f "$script_file" -7 3) == -10 ]]
+[[ $("$cli" --no-color -f "$script_file" -- -7 3) == -10 ]]
 [[ $("$cli" -f "$script_file" 1/2 1/3) == 1/6 ]]
 [[ $("$cli" -f "$script_file" 5_m 2_m) == 3_m ]]
 [[ $("$cli" --full -f "$script_file" 1.00000000000000000001 1) == "$("$cli" --full 1e-20)" ]]

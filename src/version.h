@@ -5,9 +5,13 @@
 
 // Handle shell queries before Qt, the display, or a session is initialized.
 inline bool printVersionIfRequested(int argc, char **argv, const char *name) {
-    if (argc < 2) return false;
-    const std::string_view option(argv[1]);
-    if (option != "--version" && option != "-v") return false;
-    std::printf("%s %s\n", name, OMARPN_VERSION);
-    return true;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view option(argv[i]);
+        if (option == "--") break;
+        if (option == "--version" || option == "-v") {
+            std::printf("%s %s\n", name, OMARPN_VERSION);
+            return true;
+        }
+    }
+    return false;
 }

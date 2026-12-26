@@ -5,7 +5,7 @@
 [Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
 
 To check the desktop version from a shell, run `omarpn --version` or
-`omarpn -v`. This works without a graphical display.
+`omarpn -v`. Either flag works anywhere before `--` without a graphical display.
 
 ## Keypad
 

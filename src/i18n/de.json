@@ -308,6 +308,7 @@
   "Cannot rename session": "Sitzung kann nicht umbenannt werden",
   "Renamed session": "Sitzung umbenannt",
   "Invalid command. Try /session help.": "Ungültiger Befehl. Versuchen Sie /session help.",
+  "Invalid option": "Ungültige Option",
   "Invalid session name": "Ungültiger Sitzungsname",
   "Named sessions require an interactive terminal without --fresh.": "Benannte Sitzungen erfordern ein interaktives Terminal ohne --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Eine RPN-Datei mit dem aktuellen Stapel ausführen. Bei einem Fehler wird der vorige Zustand wiederhergestellt.",

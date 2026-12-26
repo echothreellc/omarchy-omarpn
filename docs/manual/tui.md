@@ -8,6 +8,7 @@ For a trial with an empty stack, no saved settings and no startup script, run
 
 The upper-right corner shows the version when space permits. Run
 `omarpn-tui --version` or `omarpn-tui -v` to check it without starting the TUI.
+Either flag works anywhere before `--`. The TUI accepts no positional arguments.
 
 For Unicode input over SSH, run `locale charmap` on the remote host and
 check that it reports UTF-8. If the host provides `C.UTF-8`, try

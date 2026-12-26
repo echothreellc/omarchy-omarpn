@@ -9,6 +9,13 @@ to open the interactive calculator. Desktop and CLI sessions stay separate.
 
 Run `omarpn-cli --version` or `omarpn-cli -v` to print the executable name
 and version on one line and exit without reading input or opening a session.
+Either flag takes precedence anywhere before the first standalone `--`.
+
+Use `--` to end option processing. Operands on either side stay in order.
+For example, `omarpn-cli 5 -- 7` prints 7 because the CLI shows X by default.
+Run `omarpn-cli 5 -- 7 stack` to see both values or `omarpn-cli 5 -- 7 +`
+to add them. Negative values and subtraction work with or without the
+separator. Choose either `--json` or `--full` for output.
 
 <img src="../screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
 

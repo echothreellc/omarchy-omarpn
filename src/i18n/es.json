@@ -308,6 +308,7 @@
   "Cannot rename session": "No se puede renombrar la sesión",
   "Renamed session": "Sesión renombrada",
   "Invalid command. Try /session help.": "Comando no válido. Prueba /session help.",
+  "Invalid option": "Opción no válida",
   "Invalid session name": "Nombre de sesión no válido",
   "Named sessions require an interactive terminal without --fresh.": "Las sesiones con nombre requieren una terminal interactiva sin --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Ejecuta un archivo RPN en la pila actual. Si falla, se restaura el estado anterior.",

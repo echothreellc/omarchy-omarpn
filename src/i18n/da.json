@@ -308,6 +308,7 @@
   "Cannot rename session": "Kan ikke omdøbe sessionen",
   "Renamed session": "Omdøbte session",
   "Invalid command. Try /session help.": "Ugyldig kommando. Prøv /session help.",
+  "Invalid option": "Ugyldigt tilvalg",
   "Invalid session name": "Ugyldigt sessionsnavn",
   "Named sessions require an interactive terminal without --fresh.": "Navngivne sessioner kræver en interaktiv terminal uden --fresh.",
   "Run an RPN file on the current stack. A failure restores the previous state.": "Kør en RPN-fil på den aktuelle stak. Ved fejl gendannes den tidligere tilstand.",
