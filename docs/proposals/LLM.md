@@ -1,8 +1,8 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–10 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–11 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
-A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Phase 7 will bring the same interaction to the TUI. The desktop, batch modes and calculator library need no model or network service.
+A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. The desktop, batch modes and calculator library need no model or network service.
 
 See [security risks and mitigations](#security-risks-and-mitigations) for the threat model and release checks.
 
@@ -16,23 +16,134 @@ Keep prompts short and direct. Use flat JSON with only the fields needed for the
 
 Before adding instructions, fields or examples, compare accuracy, refusals and latency on a local model against the [solver baseline](../manual/llm-evaluation.md#first-comparison-baseline).
 
-## A first calculation
+## How `/ask` works in the CLI and TUI
+
+Both clients share the same pipeline. This example uses one native Ollama endpoint
+(`http://OLLAMA_HOST:11434`), semantic retrieval, solver thinking off, repairs
+off and session execution. HTTP sends question data unencrypted. The decision
+and embedding models are optional. By default classification and retrieval are off.
+
+| Role | Example | What it receives and returns |
+| --- | --- | --- |
+| Decision | `nimble:latest` | The original question goes to `/v1/systemone` once. Two fixed choices describe the action and topic. Only a recognized topic reaches the solver. |
+| Embedding | `nomic-embed-text:v1.5` | The question and any follow-up answers become a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
+| Solver | `gemma4:26b-mlx` | Instructions, the question, quantity references, available operations and any topic hint or examples. It returns RPN, a clarification question or an unsupported response. |
+| Calculator | OmaRPN | The restricted evaluator checks the expanded expression on an empty, isolated stack. Only explicit acceptance can change the session. |
 
 ```text
-> /ask A car covers 180 miles in 2 hours and 30 minutes. What is its average speed?
+/ask QUESTION
+      │
+      ▼
+Recognize quantities and target locally
+      ├── Ambiguous unit ──► Ask locally and recheck
+      ├── Direct conversion ─────────────────────────┐
+      ▼                                              │
+Nimble · classify once (optional)                     │
+      │                                              │
+      ▼                                              │
+Nomic · embed query (optional) ◄── Follow-up answer   │
+      │                                  ▲           │
+      ▼                                  │           │
+OmaRPN · build prompt with examples      │           │
+      │                                  │           │
+      ▼                                  │           │
+Gemma · propose RPN ────── Clarification ┘           │
+      ├── Unsupported ──► Stop                       │
+      ▼                                              │
+Expand references and check source quantities        │
+Append the confirmed target conversion               │
+      │                                              │
+      ▼                                              ▼
+OmaRPN · validate and evaluate locally ◄─────────────┘
+      │
+      ▼
+Review the complete expression and result
+      ├── Enter ──► Accept once in session mode
+      ├── E ──────► Edit locally, revalidate and review
+      └── Esc ────► Discard
+```
 
-Model interpretation    Divide distance by total elapsed hours.
-Model assumptions       The 30 minutes are part of the trip.
-RPN                     180 2 30 60 / + /
-OmaRPN result           72
-Suggested unit          miles per hour
+A configured solver is required to use `/ask`. A complete conversion such as
+`/ask Convert 5 feet 8 inches to centimeters` goes straight to local evaluation
+and review without contacting any model. An unresolved choice such as US or
+Imperial gallons can require a local answer first.
+
+### A speed calculation from question to review
+
+```text
+/ask A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?
+```
+
+1. OmaRPN groups the two time components and keeps the target separate.
+2. Nimble might return choices that normalize to `{"action":"calculate","topic":"speed"}`. The action cannot route, refuse or authorize the calculation. The topic is advice for Gemma and does not control retrieval.
+3. Nomic embeds the original question. Semantic retrieval can supply up to two worked examples within the default budget of 512 estimated tokens. The interactive solver gets the full reviewed function catalog independently of example retrieval, subject to context limits.
+4. OmaRPN substitutes letters in the question and includes the definitions in the instructions. The original wording stays available for review.
+
+```text
+A = 180 mi
+B = 2 hr + 30 min
+Final target: km/hr
+
+A car travels A in B. What is its average speed in kilometers per hour?
+```
+
+Gemma can reply with `{"rpn":"A B /"}`. OmaRPN expands that expression to
+`180_mi 2_hr 30_min + /`, checks the source measurements and appends
+`1_km/hr convert` once. The evaluator checks the permitted operations, stack
+depth and dimensions. Multiplying distance by time would fail the target
+conversion. A valid expression can still answer the wrong question.
+
+```text
+Quantities: 180_mi; 2_hr 30_min +
+Target: km/hr
+
+RPN: 180_mi 2_hr 30_min + / 1_km/hr convert
+OmaRPN: 115.872768_km/hr
+
+Units verified: km/hr
+
+Check whether the calculation answers your question.
 
 Enter Accept • E Edit RPN • Esc Discard
 ```
 
-The first version calculates real scalars. The unit is a model suggestion. In the default session mode, accepting pushes 72 and records the reviewed expression. Preview mode omits the accept action. A future unit-aware version should derive units from typed engine values. Test the arithmetic independently with `./build/omarpn-cli --no-config '180 2 30 60 / + /'`.
+Verify the arithmetic locally with
+`./build/omarpn-cli --no-config '180_mi 2_hr 30_min + / 1_km/hr convert'`.
 
-If the question says “I drove 180 miles. How fast was I going?”, ask for elapsed time. Show a clarification prompt with a cancel option. Send only the original question and the bounded clarification exchange on resubmission. After two rounds, invite the user to restate the problem. If a problem needs unsupported mathematics, explain the limitation and leave the stack alone.
+In `session` mode Enter pushes the full value with its unit, adds one undo
+step and records the reviewed expression in results and command history.
+The question, clarification answers and model commentary stay out of saved
+sessions and command history. In `preview` mode there is no acceptance action.
+Local edits never go to a model.
+
+### Requests per question
+
+These counts assume all three models above, a ready index, successful calls
+and no repairs. The two clarification rounds are shared between local unit
+questions and solver follow-ups.
+
+| Path | Decision | Embedding | Solver | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Direct local conversion | 0 | 0 | 0 | 0 |
+| One proposal | 1 | 1 | 1 | 3 |
+| One answered solver clarification | 1 | 2 | 2 | 5 |
+| Two answered solver clarifications | 1 | 3 | 3 | 7 |
+| Edit, accept or discard an existing review | 0 | 0 | 0 | 0 |
+
+For example, “I drove 180 miles. How fast was I going?” needs elapsed time.
+After an answer, OmaRPN rechecks quantities, refreshes retrieval and sends
+the original task with the clarification exchange to the solver. It skips
+repeat classification. Local unit questions add no requests themselves.
+Building or refreshing the index can add embedding batches for bundled
+references. Enabling repair allows one extra solver call within the shared
+timeout. Use [request inspection](#request-inspection) to check a conversation.
+
+The [Phase 11F comparison](../manual/llm-evaluation.md#phase-11f-simplification-results)
+measured 19 correct numerical answers out of 21 (90.5%) with Gemma alone,
+including eight local conversions. The solver handled 11 of the remaining
+13 correctly. The earlier five-way comparison used Tev1 before simplification.
+Repeat the comparison with Nimble and Nomic on the simplified pipeline
+before drawing conclusions about their combined benefit.
 
 ## Setup
 
@@ -185,7 +296,7 @@ For the native Ollama setup above, the following model names illustrate the opti
 
 Accept only `calculate`, `clarify`, `unsupported` or `uncertain` as actions. Limit the response to 64 tokens. Prefer thinking off where supported and honor explicit reasoning settings. Verify the actual model interface before use. A dedicated classifier needs an adapter and a documented mapping from labels.
 
-Treat every label as advice. A topic may prioritize examples or help interpret a question. A label alone cannot refuse a question, interrupt the user, execute RPN, authorize a command, change the endpoint or override the evaluator. Measure false refusals and unnecessary clarifications before considering any shortcut. Skip invalid or unavailable hints within the original deadline and [failure recovery rules](#failure-recovery).
+Treat every label as advice. A recognized topic gives the solver an interpretation hint. Retrieval uses the question and follow-up answers. A label alone cannot refuse a question, interrupt the user, execute RPN, authorize a command, change the endpoint or override the evaluator. Measure false refusals and unnecessary clarifications before considering any shortcut. Skip invalid or unavailable hints within the original deadline and [failure recovery rules](#failure-recovery).
 
 **Embedding model.** Use semantic search to select reviewed references for the solver. Each auxiliary model is optional. Unless the user explicitly requires an unavailable backend, report any fallback and continue with the compact reference if time remains.
 
@@ -429,7 +540,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 Phase 5 puts consent, clarification limits, timing, cancellation, review and acceptance in the shared terminal library. The CLI handles libedit input and presentation. Phase 7 connects the TUI to the same controller.
 
 1. **Collect private input.** Keep the question inline after `/ask ` in the normal CLI and TUI input area. Enter submits and Esc cancels. Reserve `?` for clarification. Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
-2. **Track one conversation.** Show progress for each call. In Phase 5, allow one initial solver call, up to two clarification resubmissions and at most one optional arithmetic repair. That gives a ceiling of three calls by default or four with repair enabled. If more information is still needed after two rounds, invite the user to restate the problem. Carry the remaining `llm_timeout` budget, repair allowance and [inspection](#request-inspection) across all calls. Pause the clock for user input and resume with the remaining time.
+2. **Track one conversation.** Show progress for each call. In Phase 5, allow one initial solver call, up to two clarification resubmissions and at most one optional arithmetic repair. That gives a ceiling of three solver calls by default or four with repair enabled. See [requests per question](#requests-per-question) for auxiliary calls. If more information is still needed after two rounds, invite the user to restate the problem. Carry the remaining `llm_timeout` budget, repair allowance and [inspection](#request-inspection) across all calls. Pause the clock for user input and resume with the remaining time.
 3. **Review the interpretation.** Show the interpretation, assumptions, evaluated RPN and result using the [unit review states](#unit-aware-review-and-acceptance). Remind the user to check whether the expression answers the question.
 4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
 5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Use Enter in both clients. Review must never trigger idle stack shortcuts. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
