@@ -38,7 +38,9 @@ public:
     static Calculation evaluate(Profile profile, QStringList tokens,
                                 const std::function<bool()> &cancelled = {},
                                 QDeadlineTimer deadline = QDeadlineTimer::Forever,
-                                const QStringList &advertised = {}, unsigned long turn = 360);
+                                const QStringList &advertised = {}, unsigned long turn = 360,
+                                bool quantities = false);
+    QString unit() const { return value.unit; }
     Error error() const { return failure; }
     Decimal::Error arithmeticError() const { return reason; }
     QString fullText() const { return value.text; }

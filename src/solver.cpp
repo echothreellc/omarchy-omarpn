@@ -267,7 +267,16 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             if (auto error = identify(); error != Error::None) return fail(error);
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
-            const bool compatible = angleCompatible(discoveryText, angle);
+            const bool compatible = std::any_of(quantities.inputs.begin(), quantities.inputs.end(),
+                [](const Measurement &m) { return QStringList{"deg","grad","rad"}.contains(m.unit); }) ||
+                angleCompatible(discoveryText, angle);
+            if (!quantities.inputs.isEmpty()) {
+                request.instructions += "Use these exact quantity tokens once each, including units. "
+                    "Mixed groups are shown in RPN: " + quantities.groups().join("; ") +
+                    ". Do not convert or add unit factors. OmaRPN converts the final result.\n";
+                if (!quantities.target.isEmpty())
+                    request.instructions += "Final target: " + quantities.target + ".\n";
+            }
             references.functions = Knowledge::discover(discoveryText, references.functionScores, policy,
                                                        compatible ? angle : QString());
             if (!compatible)
@@ -342,9 +351,16 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             discardStory();
             return proposal;
         }
+        if (!quantities.binds(proposal.tokens)) {
+            record("invalid source quantities");
+            return fail(Error::Invalid);
+        }
+        const auto original = proposal.tokens;
+        if (!quantities.target.isEmpty())
+            proposal.tokens << "1_" + quantities.target << "convert";
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,
             {}, request.deadline, attempt.references.functions.tokens,
-            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0);
+            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0, true);
         if (request.deadline.hasExpired() || calculation.error() == Restricted::Error::Timeout) {
             record("timeout");
             return fail(Error::Timeout);
@@ -361,11 +377,13 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         QString reason;
         if (calculation.arithmeticError() == Decimal::Error::DivisionByZero) reason = "division by zero";
         if (calculation.arithmeticError() == Decimal::Error::NegativeSquareRoot) reason = "negative square root";
+        if (calculation.arithmeticError() == Decimal::Error::IncompatibleUnits)
+            reason = "incompatible units";
         if (reason.isEmpty()) record("invalid RPN");
         else record(reason, proposal.tokens);
         if (usedRepair || reason.isEmpty() || !allowRepair) return fail(Error::Invalid);
         usedRepair = repairing = true;
-        request.instructions += "Repair " + compact(QJsonArray::fromStringList(proposal.tokens)) + ": " + reason + '\n';
+        request.instructions += "Repair " + compact(QJsonArray::fromStringList(original)) + ": " + reason + '\n';
     }
     return fail(Error::ClarificationLimit);
 }

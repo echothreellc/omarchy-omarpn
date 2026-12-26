@@ -253,6 +253,26 @@ private slots:
         QCOMPARE(b.rows().size(), 100);
     }
 
+    void restrictedUnits() {
+        using namespace Restricted;
+        auto run = [](QStringList tokens) {
+            return Calculation::evaluate(Profile::Story, tokens, {}, QDeadlineTimer::Forever, {"sin"}, 0, true);
+        };
+        const auto speed = run({"180_mi","2_hr","30_min","+","/","1_km/hr","convert"});
+        QCOMPARE(speed.unit(), "km/hr");
+        QCOMPARE(speed.fullText(), "115.872768");
+        QCOMPARE(run({"1_m","1_s","+ "}).error(), Error::InvalidToken);
+        QCOMPARE(run({"1_m","1_s","+"}).error(), Error::Arithmetic);
+        QCOMPARE(run({"1_m","sin"}).error(), Error::Arithmetic);
+        QCOMPARE(run({"1_m","100_cm","/"}).fullText(), "1");
+        QCOMPARE(run({"30_deg","sin"}).display(), "0.5");
+        QCOMPARE(run({"32_degF","1_degC","convert"}).fullText(), "0");
+        QCOMPARE(run({"32_degF","1_degF","-"}).error(), Error::Arithmetic);
+        QCOMPARE(run({"1_bad"}).error(), Error::InvalidToken);
+        QCOMPARE(run({"1_m","1_cm","convert","1_ft","convert"}).error(), Error::InvalidToken);
+        QCOMPARE(Calculation::evaluate(Profile::MCP, {"1_m"}, {}, QDeadlineTimer::Forever, {}, 360, true).error(), Error::InvalidToken);
+    }
+
     void restrictedEvaluation() {
         using namespace Restricted;
         for (auto profile : {Profile::Story, Profile::MCP}) {

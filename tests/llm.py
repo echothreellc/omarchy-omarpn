@@ -437,7 +437,7 @@ def check_parity(env, server):
     server.answers = [dict(status="solved", interpretation="Multiply", assumptions=[],
                            unit="liters", tokens=["18", "25", "*"]),
                       dict(status="solved", interpretation="Take the sine", assumptions=[],
-                           unit="", tokens=["30", "sin"])] * 2
+                           unit="", tokens=["30_deg", "sin"])] * 2
     for client in (binary.with_name("omarpn-cli"), binary):
         with terminal(env, "--fresh", client=client) as term:
             term.send("/ask private pump\r")

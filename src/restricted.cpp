@@ -52,7 +52,7 @@ const QList<Restricted::Operation> &Restricted::catalog(Profile profile) {
 
 Restricted::Calculation Restricted::Calculation::evaluate(
         Profile profile, QStringList tokens, const std::function<bool()> &cancelled,
-        QDeadlineTimer deadline, const QStringList &advertised, unsigned long turn) {
+        QDeadlineTimer deadline, const QStringList &advertised, unsigned long turn, bool quantities) {
     deadline = std::min(deadline, QDeadlineTimer(250, Qt::PreciseTimer));
     auto operations = catalog(profile);
     // The request may narrow this independent allowlist. It cannot add tokens.
@@ -60,6 +60,10 @@ Restricted::Calculation Restricted::Calculation::evaluate(
         for (const auto &op : functions())
             if (advertised.contains(op.token)) operations << op;
     }
+    quantities = quantities && profile == Profile::Story;
+    if (quantities && tokens.size() >= 3 && tokens.last() == "convert" &&
+        tokens.at(tokens.size()-2).startsWith("1_") && tokens.count("convert") == 1)
+        operations << Operation{"convert", {Type::Real, Type::Real}, Type::Real, {}, {}, {}, {}, {}};
     if (operations.isEmpty()) return Error::InvalidProfile;
     if (tokens.size() > 128) return Error::TokenLimit;
 
@@ -72,8 +76,11 @@ Restricted::Calculation Restricted::Calculation::evaluate(
         const auto op = std::find_if(operations.begin(), operations.end(),
                                      [&](const Operation &item) { return item.token == token; });
         if (op == operations.end()) {
-            const int digits = token.size() - token.contains('.') - token.startsWith('+') - token.startsWith('-');
-            if (digits > 64 || !literal.match(token).hasMatch()) return Error::InvalidToken;
+            const auto number = token.section('_',0,0);
+            if (number != token && (!quantities || token.endsWith('_') ||
+                !Decimal::validUnit(token.mid(number.size()+1)))) return Error::InvalidToken;
+            const int digits = number.size() - number.contains('.') - number.startsWith('+') - number.startsWith('-');
+            if (digits > 64 || !literal.match(number).hasMatch()) return Error::InvalidToken;
             plan.append(nullptr);
         } else {
             if (depth < op->operands.size()) return Error::Underflow;
@@ -92,7 +99,8 @@ Restricted::Calculation Restricted::Calculation::evaluate(
         if (i == plan.size()) break;
         const auto *op = plan.at(i);
         if (!op) {
-            stack.append(Backend::Value::real(Decimal::parse(tokens.at(i)).value));
+            stack.append(Backend::Value::real(Decimal::parse(tokens.at(i).section('_',0,0)).value));
+            stack.last().unit = tokens.at(i).section('_',1);
             continue;
         }
         const auto &key = op->token;
@@ -101,7 +109,7 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             stack.append(Backend::Value::real(value));
             continue;
         }
-        const auto x = stack.takeLast();
+        auto x = stack.takeLast();
         const auto y = op->operands.size() == 2 ? (op->keepsY ? stack.last() : stack.takeLast()) : Backend::Value{};
         // Bound expensive operations before entering MPFR, including values
         // computed by earlier tokens. Check exact decimals, never display text.
@@ -112,8 +120,28 @@ Restricted::Calculation Restricted::Calculation::evaluate(
                 (key == "root" && magnitude != "0" && Decimal::compare("<", magnitude, "0.0001")))
                 return Error::Magnitude;
         }
-        const auto result = key == "abs" ? Decimal::magnitude(x.text, "0")
-                                         : Decimal::calculate(key, x.text, y.text, turn);
+        auto mode = turn;
+        if (!x.unit.isEmpty() && (key == "sin" || key == "cos" || key == "tan")) {
+            static const QHash<QString,unsigned long> angles{
+                {"rad",0},{"deg",360},{"grad",400},{"arcmin",21600},{"arcsec",1296000}};
+            if (!angles.contains(x.unit)) return {Error::Arithmetic, Decimal::Error::IncompatibleUnits};
+            mode = angles.value(x.unit);
+            x.unit.clear();
+        }
+        Decimal::Result result;
+        QString unit;
+        if (!x.unit.isEmpty() || !y.unit.isEmpty()) {
+            // Offset scales support absolute conversion only.
+            static const QStringList temperatures{"degC","degF","K","degR"};
+            if (key != "convert" && (temperatures.contains(x.unit) || temperatures.contains(y.unit)))
+                return {Error::Arithmetic, Decimal::Error::IncompatibleUnits};
+            const auto quantity = Decimal::quantity(key, x.text, x.unit, y.text, y.unit);
+            result = quantity.number;
+            unit = quantity.unit;
+        } else {
+            result = key == "abs" ? Decimal::magnitude(x.text, "0")
+                                  : Decimal::calculate(key, x.text, y.text, mode);
+        }
         if (result.error != Decimal::Error::None) return {Error::Arithmetic, result.error};
         // Canonical real text uses scientific notation outside the fixed range.
         // Bound the next operation's MPFR precision and rational rounding work.
@@ -121,6 +149,7 @@ Restricted::Calculation Restricted::Calculation::evaluate(
         if (marker >= 0 && qAbs(result.value.mid(marker + 1).toInt()) > 256)
             return Error::Magnitude;
         stack.append(Backend::Value::real(result.value));
+        stack.last().unit = unit;
     }
     Calculation result(Error::None);
     result.value = stack.first();

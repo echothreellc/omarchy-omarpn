@@ -113,6 +113,12 @@ Measurements recognize(const QString &text, const QHash<QString, QString> &answe
         out.inputs.append({match.captured(), number, unit, match.capturedStart(), group});
         end = match.capturedEnd();
     }
+    static const QRegularExpression interval(
+        R"(\b(difference|change|interval|increase|decrease|rise|drop|warmer|cooler|delta|rises|drops|falls)\b)",
+        QRegularExpression::CaseInsensitiveOption);
+    if (interval.match(text).hasMatch())
+        for (const auto &item : out.inputs)
+            if (QStringList{"degC","degF","degR","K"}.contains(item.unit)) out.invalid = true;
     if (out.inputs.size() > 16) out.invalid = true;
     return out;
 }
