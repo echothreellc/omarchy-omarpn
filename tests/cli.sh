@@ -918,11 +918,29 @@ if command -v script >/dev/null; then
     [[ $session == *$'  3  [5 6]\r\nY 2  [[5 2][2 3]]\r\nX 1  0.8333333333\r\n'* ]]
     # Wait until libedit owns Backspace so the terminal driver cannot consume it.
     coproc ERASE { XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null; }
-    read -r -d '>' -t 4 -u "${ERASE[0]}" prompt
-    printf '\1777\n89\177\ntest\177\177\177\177\177\010\010' >&"${ERASE[1]}"
+    session=
+    erase_prompt() {
+        local output
+        IFS= read -r -d '>' -t 4 -u "${ERASE[0]}" output
+        session+="$output>"
+    }
+    erase_prompt
+    printf '\1777\n' >&"${ERASE[1]}"
+    erase_prompt
+    printf '89\177\n' >&"${ERASE[1]}"
+    erase_prompt
+    # Wait for the marker and its erase redraw before timing a fresh press.
+    printf 'test\177\177\177\177\177\010\010z\177' >&"${ERASE[1]}"
+    IFS= read -r -d z -t 4 -u "${ERASE[0]}" erased
+    [[ $erased != *'>'* ]]
+    IFS= read -r -N 1 -t 4 -u "${ERASE[0]}" redraw
     sleep 0.85
-    printf '\177stack\nundo\n\010stack\n/quit\n' >&"${ERASE[1]}"
-    session=$(cat <&"${ERASE[0]}")
+    for input in $'\177' $'stack\n' $'undo\n' $'\010' $'stack\n'; do
+        printf '%s' "$input" >&"${ERASE[1]}"
+        erase_prompt
+    done
+    printf '/quit\n' >&"${ERASE[1]}"
+    cat <&"${ERASE[0]}" >/dev/null
     [[ $session == *$'stack\r\nX 1  7\r\n'*$'undo\r\nY 2  7\r\nX 1  8\r\n'*$'stack\r\nX 1  7\r\n'* ]]
     [[ $(cat "$XDG_STATE_HOME/backspace/omarpn-cli/history") == $'7\n8\nstack\nundo\nstack' ]]
     session=$(printf '%s\n' "\"it's  X\" ->st"$'\t' '/quit' |
