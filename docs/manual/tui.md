@@ -6,6 +6,12 @@ Run `omarpn-tui` in a terminal at least 40 columns wide and 10 rows high.
 For a trial with an empty stack, no saved settings and no startup script, run
 `omarpn-tui --fresh --no-config`. For batch input, use [omarpn-cli](cli.md).
 
+For Unicode input over SSH, run `locale charmap` on the remote host and
+check that it reports UTF-8. If the host provides `C.UTF-8`, try
+`LC_ALL=C.UTF-8 omarpn-tui --fresh --no-config`. Check `infocmp "$TERM"`
+inside SSH or tmux if function keys behave unexpectedly. Ctrl+O opens
+Actions when the emulator intercepts a key.
+
 [Shortcuts](#finding-an-action) · [Editing](#editing-and-completion) · [Command palette](#command-palette) · [Panels](#calculator-panels) · [Stack Inspector](#stack-inspector) · [Programs](#programs-and-debugging) · [Sessions](#returning-to-work)
 
 Before launching, type `omarpn-tui --` and press Tab for options, or

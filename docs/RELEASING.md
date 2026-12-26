@@ -63,6 +63,17 @@ awk -v tag="$tag" '
   Check that Bash, Zsh and Fish complete both installed clients on both architectures.
   Check F1, F7, F8, F11, terminal resizing and shell restoration
   against the [TUI verification guide](proposals/TUI.md#verification).
+  With tmux installed, run `(cd build && python3 ../tests/tmux_smoke.py ./omarpn-tui)`.
+  This uses a private server and checks the TUI exit status.
+  In Ghostty, Kitty, Alacritty and an SSH terminal with a UTF-8 locale,
+  launch `omarpn-tui --fresh --no-config`. Paste `« 6 7 * » eval`, press
+  Enter and verify X is 42. Open F11, shrink below 40 × 10 and enlarge
+  again. Check that the inspector still shows 42. In a disposable
+  Wayland session with wl-copy, verify Y copies 42. Over SSH, check the
+  selectable fallback. Exit and confirm normal shell input.
+  Keep automated compositor tests isolated from the login clipboard and
+  desktop portal. Avoid launching Hyprland portal services under a different
+  compositor through a private session bus.
   Use the existing login session for local checks. The offscreen tests
   select Qt’s generic platform theme so they do not start another
   desktop portal. CI uses a private bus in its container.
