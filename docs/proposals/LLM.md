@@ -357,7 +357,9 @@ still computes the complete score list against the shared index. Filter it
 before hybrid bonuses, selection and the runner-up margin check. For example,
 a density reference cannot block a mass conversion. Keep the minimum score
 even for a single candidate. If there are no matching entries, send the unit
-glossary without a worked example. Retain the full candidate set for scalar
+glossary without a worked example. For Nomic semantic retrieval, use a 0.620 minimum and 0.015 margin
+within a physical category. Keep 0.650 and 0.025 for other Nomic semantic
+queries. Retain the full candidate set for scalar
 requests and unclassified retrieval diagnostics.
 
 After retrieval and function selection, render the example for the current

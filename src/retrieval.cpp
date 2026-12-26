@@ -225,8 +225,16 @@ Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &quest
     });
     if (ordered) *ordered = candidates;
     const bool nomic = model.section('/', -1).startsWith("nomic-embed-text");
-    const double minimum = nomic && hybrid ? .55 : .65;
-    const double margin = nomic ? (hybrid ? .04 : .025) : .03;
+    double minimum = .65, margin = .03;
+    if (nomic && hybrid) {
+        minimum = .55;
+        margin = .04;
+    } else if (nomic && !physicalCategory.isEmpty()) {
+        minimum = .62;
+        margin = .015;
+    } else if (nomic) {
+        margin = .025;
+    }
     result.details = QString("%1  minimum = %2  margin = %3").arg(result.mode).arg(minimum).arg(margin);
     if (!physicalCategory.isEmpty())
         result.details += QString("  category = %1  eligible = %2").arg(physicalCategory).arg(candidates.size());

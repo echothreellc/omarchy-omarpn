@@ -351,6 +351,15 @@ int main(int argc, char **argv) {
         CHECK(choose({{"rate.speed", .8},{"multi.roundtrip", .79}}, {}, hybrid, 512,
                      "nomic-embed-text", nullptr, "speed").reason == "ambiguous");
     }
+    const QList<Candidate> threshold{{"rate.speed", .620}, {"multi.roundtrip", .605}};
+    CHECK(choose(threshold, {}, false, 512, "nomic-embed-text:v1.5", nullptr, "speed").ids == QStringList{"rate.speed"});
+    CHECK(choose({{"rate.speed", .6199}}, {}, false, 512, "nomic-embed-text", nullptr, "speed").reason == "low similarity");
+    CHECK(choose({{"rate.speed", .620}, {"multi.roundtrip", .6051}}, {}, false, 512,
+                 "nomic-embed-text", nullptr, "speed").reason == "ambiguous");
+    CHECK(choose(threshold, {}, false, 512, "nomic-embed-text").reason == "low similarity");
+    CHECK(choose(threshold, {}, true, 512, "nomic-embed-text", nullptr, "speed").reason == "ambiguous");
+    CHECK(choose(threshold, {}, false, 512, "other", nullptr, "speed").reason == "low similarity");
+    CHECK(choose({{"percent.of", .70}, {"percent.more", .68}}, {}, false, 512, "nomic-embed-text").reason == "ambiguous");
     auto sale = choose({{"multi.sale", .9}}, "discount then tax", false, 512, "nomic-embed-text");
     CHECK(sale.percentageGuide("currency").isEmpty());
     sale.adaptExamples({}, 512);

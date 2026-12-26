@@ -168,6 +168,11 @@ gets the glossary when a physical category wins. Use `/llm inspect` to see
 the category and eligible count for a vector search during `/ask`.
 The separate `/llm retrieval test` command searches without classification.
 
+For `nomic-embed-text` in semantic mode, a physical category requires a
+similarity of at least 0.620 and a lead of at least 0.015 over the next
+eligible example. Scalar and unclassified searches retain 0.650 and 0.025.
+Hybrid search and the System One decision thresholds are unchanged.
+
 When `%` is available, the solver gets a short guide for currency and
 percentage/ratio classifications, even when no example matches. A retrieved
 percentage example also triggers the guide. The guide distinguishes three
