@@ -1,0 +1,1 @@
+{"version":0,"cases":[{"id":"basic01","category":"basic","question":"Three boxes contain eight tiles apiece. How many tiles are there?","expected":"solved","value":"24","reference":["3","8","*"],"units":["tiles","tile"]}]}

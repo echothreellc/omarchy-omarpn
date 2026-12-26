@@ -1,0 +1,142 @@
+// Private pipe protocol for bin/llm-test. Keep provider access in the same
+// Qt adapter as /ask. The parent checks the plan and journals each call.
+#include "terminal.h"
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QJsonDocument>
+#include <QThread>
+#include <iostream>
+
+using namespace Terminal;
+using namespace Terminal::Llm;
+
+static void emitObject(const QJsonObject &object) {
+    std::cout << QJsonDocument(object).toJson(QJsonDocument::Compact).constData() << std::endl;
+}
+
+static QJsonObject receive() {
+    std::string line;
+    if (!std::getline(std::cin, line)) return {};
+    return strictObject(QByteArray::fromStdString(line));
+}
+
+static bool reserve() {
+    emitObject({{"reserve", true}});
+    return receive().value("approved").toBool();
+}
+
+static void wait(Client &client) {
+    while (client.busy()) {
+        QCoreApplication::processEvents();
+        if (client.busy()) QThread::msleep(2);
+    }
+}
+
+static QString errorName(Error error) {
+    switch (error) {
+    case Error::None: return "none";
+    case Error::Invalid: return "invalid";
+    case Error::ClarificationLimit: return "clarification_limit";
+    case Error::Timeout: return "timeout";
+    case Error::Authentication: case Error::Credential: return "authentication";
+    case Error::Budget: return "budget";
+    case Error::Truncated: return "truncated";
+    case Error::Unsupported: return "unsupported_setting";
+    default: return "provider_failure";
+    }
+}
+
+static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
+    Backend engine;
+    const auto before = engine.saveWithHistory();
+    QString sink;
+    QTextStream output(&sink);
+    Workspace workspace(engine, config, output, output, false);
+    workspace.reserveStoryCall = reserve;
+    workspace.confirmModel = [](const QString &) { return true; };
+    workspace.waitForModel = wait;
+    const auto answers = job.value("answers").toArray();
+    int asked = 0;
+    if (!answers.isEmpty()) {
+        workspace.clarifyStory = [&](const QString &) -> std::optional<QString> {
+            if (asked >= answers.size()) return {};
+            return answers.at(asked++).toString();
+        };
+    }
+    QJsonArray calls;
+    workspace.storyAttempt = [&](const QString &status, const Response &r, bool repair) {
+        calls.append(QJsonObject{{"status", status}, {"repair", repair}, {"input", r.inputTokens},
+            {"output", r.outputTokens}, {"total", r.totalTokens}, {"load_ms", r.loadMs},
+            {"generation_ms", r.generationMs}});
+    };
+    QElapsedTimer timer;
+    timer.start();
+    const auto result = workspace.solveStory(job.value("question").toString());
+    const auto elapsed = timer.elapsed();
+    const auto kind = result.outcome == Outcome::Solved ? "solved" :
+        result.outcome == Outcome::Unsupported ? "unsupported" :
+        result.outcome == Outcome::Clarification ? "clarification" : "failed";
+    QJsonObject row{{"outcome",kind}, {"error",errorName(result.error)}, {"attempts",calls},
+                    {"elapsed_ms",elapsed}, {"repaired",result.repaired}};
+    if (result.id) {
+        // Never score rounded display text or accept a result into a session.
+        const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens);
+        row.insert("value", checked.fullText());
+        row.insert("unit", result.unit);
+    }
+    workspace.discardStory();
+    row.insert("isolated", engine.saveWithHistory() == before && engine.results().isEmpty() &&
+               workspace.sessions.history().lines.isEmpty());
+    return row;
+}
+
+int main(int argc, char **argv) {
+    QCoreApplication app(argc, argv);
+    Config config;
+    QString sink;
+    QTextStream errors(&sink);
+    if (!config.read(errors) || !sink.isEmpty()) return 2;
+    const auto options = receive();
+    if (options.isEmpty()) return 2;
+    const auto originalProvider = config.value("llm_provider");
+    const auto originalUrl = endpoint(config.value("llm_url"));
+    for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
+        if (it.key() == "init") continue;
+        if (!QStringList{"llm_url", "llm_provider", "llm_model"}.contains(it.key()) ||
+            !config.assign(it.key(), it.value().toString())) return 2;
+    }
+    if (originalProvider != config.value("llm_provider") || originalUrl != endpoint(config.value("llm_url")))
+        config.saved.remove("llm_api_key_env");
+    QJsonObject settings{{"prompt_revision",promptRevision}, {"schema_revision",schemaRevision},
+                         {"catalog_revision",catalogRevision}};
+    for (const auto &key : {"provider","model","context_size","temperature","max_tokens","thinking",
+                            "timeout","retries","keep_alive"})
+        settings.insert(key, config.value(QString("llm_") + key));
+    settings.insert("url", endpoint(config.value("llm_url")).toString());
+    emitObject(settings);
+    while (true) {
+        const auto job = receive();
+        if (job.isEmpty()) break;
+        if (job.contains("reference")) {
+            QStringList tokens;
+            for (const auto &token : job.value("reference").toArray()) tokens << token.toString();
+            emitObject({{"value",Restricted::Calculation::evaluate(Restricted::Profile::Story, tokens).fullText()}});
+            continue;
+        }
+        if (job.contains("list")) {
+            Client client(config);
+            Request list;
+            list.operation = Operation::Models;
+            Response result;
+            if (!reserve()) return 2;
+            auto error = client.start(list, [](const QString &) { return true; }, [&](Response r) { result = std::move(r); });
+            if (error == Error::None) wait(client);
+            QJsonObject models;
+            for (const auto &model : std::as_const(result.models)) models.insert(model, result.revisions.value(model));
+            emitObject({{"models",models}, {"error",errorName(error == Error::None ? result.error : error)}});
+            continue;
+        }
+        if (!config.assign("llm_model", job.value("model").toString())) return 2;
+        emitObject(evaluateCase(config, job));
+    }
+}

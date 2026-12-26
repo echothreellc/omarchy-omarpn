@@ -1,0 +1,107 @@
+"""Offline regression checks for the benchmark, using an isolated loopback provider."""
+from contextlib import contextmanager, redirect_stdout
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+from unittest.mock import patch
+
+import llm_benchmark as bench
+
+
+class Fixture(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        assert self.path == "/api/tags"
+        self.reply({"models": [{"name": name, "digest": "a" * 64} for name in ["one", "two"]]})
+
+    def do_POST(self):
+        assert self.path == "/api/chat"
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert "private-session" not in json.dumps(body)
+        proposal = dict(status="solved", interpretation="private-explanation",
+                        tokens=["3", "8", "*"], assumptions=[], unit="tiles")
+        self.reply(dict(done=True, done_reason="stop", prompt_eval_count=7, eval_count=4,
+                        message=dict(role="assistant", content=json.dumps(proposal), thinking="private-trace")))
+
+    def reply(self, data):
+        self.server.calls += 1
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+@contextmanager
+def fixture():
+    with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+        server.calls = 0
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def run(*args, answer="y", interrupt=False):
+    with patch.object(sys, "argv", ["llm-test", "--cases", "1", *args]), \
+            patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value=answer), \
+            redirect_stdout(StringIO()), bench.driver() as send:
+        def request(job, reserve=None):
+            if interrupt and "question" in job:
+                reserve()
+                raise KeyboardInterrupt
+            return send(job, reserve)
+        try:
+            bench.evaluate(bench.arguments(), request)
+        except (bench.Stop, KeyboardInterrupt):
+            return False
+        return True
+
+
+def main():
+    bench.DRIVER = Path(sys.argv[1])
+    with fixture() as server, tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
+        root = Path(temp)
+        bench.OUTPUT = root / "reports"
+        os.environ.update(XDG_CONFIG_HOME=temp, XDG_STATE_HOME=temp, HOME=temp, TEST_KEY="private-key")
+        state = root / "omarpn-cli"
+        state.mkdir()
+        (state / "config").write_text(f"llm_url = http://127.0.0.1:{server.server_port}\n"
+                                      "llm_provider = ollama\nllm_model = one\nllm_api_key_env = TEST_KEY\n")
+        for name in ("session", "history", "startup.rpn"):
+            (state / name).write_text("private-session")
+        def snapshot():
+            return {f.name: f.read_bytes() for f in state.iterdir()}
+        def latest():
+            return max(bench.OUTPUT.glob("*.json"))
+        before = snapshot()
+        assert run("--dry-run") and not run(answer="n")
+        assert server.calls == 0 and not bench.OUTPUT.exists()
+        assert not run("--max-requests", "1") and server.calls == 1
+        assert not run(interrupt=True) and server.calls == 2
+        partial = latest()
+        assert json.loads(partial.read_text())["requests"] == 2
+        assert not run("--repeat", "2", "--resume", str(partial)) and server.calls == 2
+        assert run("--resume", str(partial)) and server.calls == 4
+        assert json.loads(latest().read_text())["requests"] == 4
+        assert run("--compare-models", "one", "two", "--repeat", "2") and server.calls == 9
+        result = json.loads(latest().read_text())
+        assert result["complete"] and len(result["rows"]) == 4
+        assert all(row["correct"] for row in result["rows"])
+        assert not run("--model", "missing") and server.calls == 10
+        assert snapshot() == before
+        assert all("private-" not in p.read_text() for p in bench.OUTPUT.iterdir())
+
+
+if __name__ == "__main__":
+    main()

@@ -159,6 +159,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     const int maxCalls = allowRepair ? 4 : 3;
     for (int call = 1; call <= maxCalls; ++call) {
         if (!current()) return fail(Error::Cancelled);
+        if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;
         const auto error = llm.start(request, confirmModel, [&](Response reply) { response = std::move(reply); });
         if (error != Error::None) return fail(error);
@@ -172,6 +173,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         auto record = [&](const QString &status, const QStringList &tokens = {}) {
             response.validationMs = timer.elapsed();
             llm.record(request, response, status, elapsed, tokens, repairing);
+            if (storyAttempt) storyAttempt(status, response, repairing);
         };
         if (response.error != Error::None) {
             record("transport error");

@@ -664,7 +664,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-6 — Live evaluation
 
-- [ ] **6A** Build the [offline runner and request controls](#plan-and-bound-each-run) for `bin/llm-test`. Test isolation, consent, budgets, cancellation, resume and sanitized reports with fixtures.
+- [x] **6A** Build the [offline runner and request controls](#plan-and-bound-each-run) for `bin/llm-test`. Test isolation, consent, budgets, cancellation, resume and sanitized reports with fixtures.
 - [ ] **6B** [Validate the 50-case dataset](#version-and-validate-the-dataset) and scoring rules offline, including scripted clarifications and human review criteria.
 - [ ] **6C** Run [live solver-only evaluation](#score-and-report-results) on reference hardware. Compare selected models, quality, token use, latency and memory.
 - [ ] **6D** Review and explicitly promote the first baseline. Verify [release comparisons](#required-live-release-evaluation), incompatible reports and baseline resets. Revisit the initial targets.

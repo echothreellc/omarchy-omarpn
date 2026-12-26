@@ -101,6 +101,10 @@ public:
     // reach history, and only after the corresponding value has been pushed.
     std::function<std::optional<QString>(const QString &)> clarifyStory;
     std::function<void(int, int)> storyProgress;
+    // Benchmarks reserve a call before dispatch and observe only validated
+    // status and usage. Interactive clients leave these hooks empty.
+    std::function<bool()> reserveStoryCall;
+    std::function<void(const QString &, const Llm::Response &, bool)> storyAttempt;
     Llm::Solution solveStory(const QString &question);
     quint64 beginStory();
     enum class StorySource { Provider, Edit };
