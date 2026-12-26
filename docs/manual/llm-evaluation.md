@@ -4,6 +4,101 @@ Run the maintainer benchmark from the repository root with the CLI build
 dependencies and Python 3. It uses the same transport and restricted solver
 as `/ask`. Ordinary builds and tests never contact a live model.
 
+## Manual quality suite
+
+Use `bin/llm-test --quality` from the repository root. This suite is opt-in
+and runs outside CI. It uses the interactive solver path with three models
+on one Ollama endpoint. The decision model must support System One. The
+local machine needs sqlite-vec. The separate retrieval cases exercise the
+embedding model without asking the decision model or solver.
+
+### Select problems
+
+```bash
+bin/llm-test --quality --list
+bin/llm-test --quality --list --group reverse
+bin/llm-test --quality --group tips --group tax --case pct13 --dry-run
+```
+
+Groups and case IDs form a union. Each ID runs once per repetition. With no
+selection the command lists groups and exits. Use `--group all` explicitly
+for the complete catalog. The following groups are useful starting points.
+
+| Group | Coverage |
+| --- | --- |
+| `solver` | All end-to-end questions, excluding retrieval-only checks |
+| `smoke10`, `core20`, `core30` | Nested sets from the arithmetic, unit and story problem trials |
+| `percent15` | The paired percentage experiment, including tips, tax, discounts, savings, changes and reverse percentages |
+| `tips`, `tax`, `discount`, `savings`, `reverse` | Focused percentage diagnostics |
+| `symbols` | Symbolic and written arithmetic, with measurement and currency controls |
+| `kitchen`, `kitchen-controls` | Spoon conversions alone or with six conversion and arithmetic controls |
+| `country`, `canada` | Three country-hint problems and six Canadian currency scenarios |
+| `baseline50`, `held10` | Original solver questions and held-out questions |
+| `units`, `fresh`, `functions` | Unit, simplification and function discovery questions |
+| `retrieval`, `search-tune`, `search-held` | Example selection only, including queries where no example should be selected |
+
+### Compare models or code changes
+
+```bash
+bin/llm-test --quality --group percent15 --repeat 2 \
+  --url http://127.0.0.1:11434 --model gemma4:26b-mlx \
+  --decision-model nimble:latest --embedding-model nomic-embed-text:v1.5 \
+  --mode semantic --thinking off --country on --currency on --dry-run
+```
+
+The example shows the defaults for the endpoint, models and options.
+Remove `--dry-run` to review the plan and approve the request ceiling.
+Use `--max-requests N` to lower it. The ceiling includes discovery, index
+batches, classification, finalist choices, query embeddings, solver calls
+and any scripted clarifications. An exhausted budget leaves an incomplete
+report. No model downloads, saved settings or calculator sessions are used.
+All three model names must be available for solver cases. HTTP exposes the
+synthetic questions, examples and locale hints in transit.
+
+Change one variable and repeat the same selection and repetition count.
+For example, change `--model`, choose `--mode hybrid`, toggle a locale hint,
+or run again after editing the library. All cases use a synthetic US locale
+except `canada`, which uses a Canadian locale. Disabling a hint keeps the
+same expected answer so the effect of removing information is visible.
+
+Each run prints a timestamped JSON report path under `build/llm-evaluation/`.
+Use `--output DIRECTORY` to retain reports across clean builds. Compare two
+completed reports offline using their actual paths.
+
+```bash
+bin/llm-test --quality --compare before.json after.json
+```
+
+Comparison requires identical cases and repetitions. It reports changed
+outcomes and retrieval hit counts per problem. A change in one trial may
+reflect model variability. Check repeated trials and review wrong answers
+even if total accuracy improves. The reports include the case definitions,
+model revisions when available, settings, driver and library hashes, request
+counts, timings, rankings and outcomes. They omit raw generated replies.
+Keep reports private because they identify your endpoint and models.
+
+### Score and extend the suite
+
+A correct numeric proposal must match the expected value within tolerance.
+Cases with a target physical unit also require verification by the calculator.
+Other cases can require a currency label, clarification about US versus
+imperial gallons, or rejection. Only fixtures with supplied answers can
+continue after a clarification. The runner records incorrect proposals,
+unit errors, invalid calculations and clarifications separately. A retrieval
+hit is independent of answer correctness. For a combined run, read the
+`retrieval` group separately from solver results. Group totals overlap.
+
+Add synthetic questions with a stable ID, independently calculated value
+and group tags to [llm_quality.json](../../tests/llm_quality.json). Use
+`unit` for a required verified symbol and `reference` for an expected
+knowledge ID. Reuse existing IDs through `extra_groups` when a question
+already belongs to another fixture. Keep old IDs stable. The specialized
+benchmarks below retain their original configurations and scoring rules.
+
+After a dry run, exercise the runner against a local mock server with
+`python3 -B tests/llm_quality_checks.py`. This manual check needs loopback
+sockets and does not contact your model server.
+
 ## Plan a run
 
 ```bash

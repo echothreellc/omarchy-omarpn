@@ -1,9 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-if [[ ${1:-} != --help && ${1:-} != -h ]]; then
+build_driver() {
     cmake -S "$root" -B "$root/build" >/dev/null
     cmake --build "$root/build" --target omarpn_llm_driver -j"$(nproc)" >/dev/null
+}
+if [[ ${1:-} == --quality ]]; then
+    shift
+    case ${1:-} in
+        --help|-h|--list|--compare|"") ;;
+        *) build_driver ;;
+    esac
+    exec python3 -B "$root/tests/llm_quality.py" "$@"
+fi
+if [[ ${1:-} != --help && ${1:-} != -h ]]; then
+    build_driver
 fi
 if [[ ${1:-} == --compare-units ]]; then
     shift

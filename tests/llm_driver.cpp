@@ -5,6 +5,8 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QJsonDocument>
+#include <QLocale>
+#include <QRegularExpression>
 #include <QThread>
 #include <QTemporaryDir>
 #include <iostream>
@@ -90,15 +92,24 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
             return question + " " + answers.at(asked++).toString();
         };
     }
+    const bool quality = job.value("quality").toBool();
     QJsonArray calls;
     QStringList advertised;
     workspace.storyAttempt = [&](const QString &status, const Response &r, const Knowledge::Selection &refs) {
         advertised = refs.functions.tokens;
-        calls.append(QJsonObject{{"status", status}, {"input", r.inputTokens},
+        QJsonObject attempt{{"status", status}, {"input", r.inputTokens},
             {"output", r.outputTokens}, {"total", r.totalTokens}, {"load_ms", r.loadMs},
             {"generation_ms", r.generationMs}, {"references", QJsonArray::fromStringList(refs.ids)},
             {"functions", QJsonArray::fromStringList(advertised)}, {"function_estimate", refs.functions.estimate},
-            {"mode", refs.mode}, {"search_us", refs.searchUs}, {"reference_estimate", refs.estimate}, {"skip", refs.reason}});
+            {"mode", refs.mode}, {"search_us", refs.searchUs}, {"reference_estimate", refs.estimate}, {"skip", refs.reason}};
+        if (quality) {
+            attempt.insert("ranking", refs.details);
+            // Retain the distinction being asked about, never the model's reply.
+            const auto text = r.content.toLower();
+            attempt.insert("gallons", text.contains("imperial") &&
+                           text.contains(QRegularExpression(R"(\b(?:us|u\.s|united states)\b)")));
+        }
+        calls.append(attempt);
     };
     QElapsedTimer timer;
     timer.start();
@@ -167,6 +178,8 @@ int main(int argc, char **argv) {
     settings.insert("network_http", networkHttp(endpoint(config.value("llm_url"))));
     settings.insert("embedding_model", config.value("llm_embedding_model"));
     settings.insert("function_count", int(Restricted::functions().size()));
+    if (options.value("init").toString() == "quality")
+        settings.insert("locale", QLocale::system().name());
     emitObject(settings);
     Client retrieval(config);
     retrieval.reserveEmbedding = reserve;
@@ -223,6 +236,9 @@ int main(int argc, char **argv) {
         if (mode == "off") config.saved.insert("llm_retrieval_mode", mode);
         else if (!config.assign("llm_retrieval_mode", mode)) return 2;
         if (!config.assign("llm_retrieval_fallback", "error")) return 2;
+        if (job.value("quality").toBool() &&
+            (!config.assign("llm_share_country", job.value("country").toString()) ||
+             !config.assign("llm_share_currency", job.value("currency").toString()))) return 2;
         emitObject(evaluateCase(config, job));
     }
 }
