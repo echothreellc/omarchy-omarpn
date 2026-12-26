@@ -127,7 +127,9 @@ Keep the report local. Offer `/llm capabilities test` for consented probes using
 
 `/llm inspect on` arms the next interactive request only. Warn that the screen and terminal scrollback may expose question text. Use `/llm inspect` to view that request's sanitized prompt, retrieved reference IDs, proposed tokens, validation errors, aggregate usage, model settings and time spent loading, retrieving, generating and validating. Mark unavailable measurements unknown.
 
-Build the view from allowlisted fields in bounded process memory. Exclude credentials, headers, raw error bodies, private reasoning traces and unrelated calculator state. Never write the view to logs, history, sessions or benchmark reports. Clear it on `/llm inspect off`, the next request, cancellation, session or configuration change, or exit. Test redaction with synthetic secrets in both clients.
+An armed inspection covers the original proposal and its optional repair as one request. Show them separately, each with its own tokens, validation outcome, input and output token counts, and generation and validation times. Keep the rejected proposal available only in this temporary view. If the provider reports only totals, show those totals and mark per-attempt usage unknown.
+
+Build the view from allowlisted fields in bounded process memory. Exclude credentials, headers, raw error bodies, private reasoning traces and unrelated calculator state. Never write the view to logs, history, sessions or benchmark reports. Clear it on `/llm inspect off`, the next request, cancellation, session or configuration change, or exit. In both the CLI and TUI, use synthetic secrets to test redaction on both attempts. Exercise every cleanup trigger and verify that neither attempt can be recalled afterward. Confirm that an unarmed request leaves no inspection data.
 
 ### Model residency
 
@@ -358,7 +360,9 @@ For typed results, replace the scalar response's suggested unit with the engine'
 
 ## Response contract
 
-The solver receives a fixed task description, a versioned list of permitted operations with operand order and examples, and the user's question as data. Request one JSON object. For the first example:
+Version the prompt template, response schema and restricted operation catalog independently. Generate the permitted operations, operand order and examples from the active profile. With fixed revisions and inputs, test that repeated generation produces identical prompts. Run every embedded RPN example through the restricted evaluator and compare its full-precision result with an independently checked expectation.
+
+Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. For the first example:
 
 ```json
 {
@@ -371,6 +375,10 @@ The solver receives a fixed task description, a versioned list of permitted oper
 ```
 
 Alternatively return exactly `{"status":"clarification","question":"How long did the trip take?"}` or `{"status":"unsupported","reason":"This requires symbolic integration."}`. Require the fields for one variant only. Reject duplicate keys, unknown fields, mixed variants, tool calls, embedded scripts and incomplete responses. Never extract executable text from prose. A solved reply contains no authoritative numeric answer.
+
+Before converting JSON into a Qt object, detect duplicate keys in each object at every nesting level. Compare decoded names so `"tokens"` and `"\u0074okens"` count as duplicates. Test literal and escaped duplicates, nested duplicates and the valid reuse of a key in separate objects. Reject duplicates before evaluation or repair.
+
+Show the model's interpretation and assumptions alongside the evaluated RPN and OmaRPN result. Arithmetic validation establishes that the expression ran successfully. The user still needs to check whether it answers the question. For example, `100 20 100 / *` correctly computes a discount of 20, but the requested price after the discount is 80. Include this distinction in preview tests and score interpretation and arithmetic separately.
 
 Limit the question to 8 KiB, the entire HTTP response to 128 KiB after decompression, each displayed field to 512 characters and assumptions to eight. Bound nesting and response buffering while reading. Sanitize control characters, terminal escapes and bidirectional overrides in all provider text. Render it as plain text with application-owned labels and controls.
 
@@ -393,7 +401,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 - The evaluator has no file operations. The terminal still reads preferences and saves accepted results. This API boundary provides no OS sandbox for the terminal or the model server. A strict filesystem confinement requirement would need a separately sandboxed process.
 - Share an asynchronous request controller across libedit and ncurses. Keep the UI responsive, allow Ctrl+C to cancel and ignore late replies. Use a request ID and session revision. Keep Qt Network in the terminal adapter. Reject requests from startup scripts, files, pipes, one-shot arguments, JSON and keypad modes. Preserve existing machine output.
 - Require a deliberate accept action. Empty Enter never accepts a preview. Edit opens an in-memory token editor with the same restrictions and re-evaluates locally. Clear model commentary and unit suggestions after editing. Cancel, EOF, timeout and failure leave state and undo untouched.
-- When repair is enabled for a model-generated proposal, send only the original task, rejected tokens and a short application-defined arithmetic error to the same solver. Never retry permission violations, authentication errors, cancellations or malformed responses. Show the revised proposal for review.
+- When repair is enabled for a model-generated proposal, send only the original task, rejected tokens and a short application-defined arithmetic error to the same solver. Never retry permission violations, authentication errors, cancellations or malformed responses. Keep `llm_retries` at 0 by default. At 1, allow a single repair within the original deadline. Never send user edits for repair. Revalidate the revised proposal, label it as repaired and require explicit acceptance in session mode. Retain the original only for [opt-in inspection](#request-inspection).
 
 ## Security risks and mitigations
 
@@ -450,6 +458,18 @@ Before each release, follow the documented steps with temporary preferences in b
 ## Testing without installed models
 
 GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The [transport tests](../../tests/llm_tests.cpp), [terminal fixtures](../../tests/llm.py) and [session checks](../../tests/terminal_tests.cpp) cover the features available through Phase 3. Extend these checks as each later feature ships.
+
+### Solver contract regression tests
+
+Run every response variant and failure path in both `llm_execution` modes. Compare the stack, undo and redo history, command history, `/results` and saved session before and after each case. Reopen saved sessions to verify persistence.
+
+| Case | Expected behavior |
+| --- | --- |
+| Solved, clarified or repaired proposal awaiting review | No state change. Display a repaired proposal distinctly. |
+| Clarification request or unsupported problem | No state change or automatic arithmetic repair. |
+| Malformed or forbidden reply, cancellation, timeout, discard, stale reply or failed repair | No state change. Verify the exact request count and reject late replies. |
+| Eligible arithmetic error | With retries off, stop after the first attempt. With retries on, allow at most one repair. A local edit never triggers a request. |
+| Final reviewed calculation | In `preview`, leave all records unchanged. In `session`, explicit acceptance pushes the full-precision result once with one undo step. Record only the final reviewed RPN and result under normal history rules. |
 
 ### Required GitHub Actions checks
 
@@ -563,9 +583,9 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-4 — Solver contract
 
-- [ ] **4A** Generate versioned prompts and examples from the restricted operation registry.
-- [ ] **4B** Validate solved, clarification and unsupported replies. Reject malformed responses and limit arithmetic repair to one configured retry.
-- [ ] **4C** Add opt-in request inspection and verify redaction, terminal sanitization and cleanup.
+- [x] **4A** Version the prompt, schema and operation catalog independently. Test deterministic [prompt generation](#response-contract) and verify every embedded example.
+- [ ] **4B** Validate all three reply types and reject duplicate keys before object parsing. Separate arithmetic checks from interpretation review, label the single optional repair and [test both execution modes](#solver-contract-regression-tests).
+- [ ] **4C** Add [one-request inspection](#request-inspection) with separate original and repair details, usage and timing. Verify redaction, terminal sanitization and automatic cleanup in both clients.
 
 ### LLM-5 — Interactive CLI
 
@@ -634,7 +654,7 @@ Treat the performance and quality numbers as starting targets to review after LL
 
 Report case counts and failures alongside percentages. Keep ambiguity and unsupported cases separate. Measure both clients on the same hardware with repeated cold and warm runs. Record disabled startup deltas and establish a regression tolerance from baseline variability.
 
-Version the knowledge library, individual entries, prompt templates, restricted operation catalog and evaluation dataset independently. Include their revisions and embedding model identity in benchmark manifests. Invalidate affected index entries when their inputs change. Flag incompatible comparisons and preserve prior reports for investigation.
+Version the knowledge library, individual entries, prompt templates, response schema, restricted operation catalog and evaluation dataset independently. Include their revisions and embedding model identity in benchmark manifests. Invalidate affected index entries when their inputs change. Flag incompatible comparisons and preserve prior reports for investigation.
 
 ## Delivery and verification
 

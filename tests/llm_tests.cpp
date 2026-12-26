@@ -1,3 +1,4 @@
+#include "solver.h"
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -17,6 +18,24 @@ using namespace Terminal::Llm;
 // Capture real Qt requests on a private, ephemeral loopback port. No user settings.
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    const auto prompt = storyRequest("private question");
+    CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
+    CHECK(prompt.instructions == storyRequest("other").instructions);
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=1 schema=1 catalog=1\n"));
+    const QStringList answers{"9", "5", "14", "3.5", "3"};
+    int example = 0;
+    for (const auto &line : prompt.instructions.split('\n')) {
+        if (!line.contains(" example ")) continue;
+        const auto json = line.section(" example ", 1).section(" = ", 0, 0);
+        const auto tokens = QJsonDocument::fromJson(json.toUtf8()).array().toVariantList();
+        QStringList rpn;
+        for (const auto &token : tokens) rpn << token.toString();
+        CHECK(line.startsWith((rpn.size() == 3 ? "y x " : "x ") + rpn.last()));
+        const auto result = Restricted::Calculation::evaluate(Restricted::Profile::Story, rpn);
+        CHECK(example < answers.size() && result.fullText() == answers[example]);
+        CHECK(line.endsWith(" = " + answers[example++]));
+    }
+    CHECK(example == answers.size());
     Terminal::Config config;
     Client client(config);
     Request chat;
