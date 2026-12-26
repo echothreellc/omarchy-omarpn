@@ -4,6 +4,8 @@
 #include <QFile>
 #include <sqlite3.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 using namespace Terminal::Llm;
 #define CHECK(x) do { if (!(x)) qFatal("line %d: %s", __LINE__, #x); } while (false)
 
@@ -87,6 +89,25 @@ int main(int argc, char **argv) {
     CHECK(Cache::verify(key, hashes, snapshot) == Cache::Health::Stale && snapshot.rows.size() == 1);
     CHECK(Cache::save(key, hashes, index));
     sqlite3_close(db);
+    {
+        Cache::Lease writer, waiter;
+        CHECK(writer.open(key) && waiter.open(key));
+        CHECK(writer.acquire(QDeadlineTimer(0)) && !waiter.acquire(QDeadlineTimer(0)));
+        CHECK(Cache::save(key,hashes,index,&writer));
+        writer.release();
+        CHECK(waiter.acquire(QDeadlineTimer(0)) && waiter.refreshed());
+        CHECK(Cache::clear(key) && !Cache::save(key,hashes,index,&waiter));
+    }
+    // Exit without running destructors to simulate a killed builder.
+    const auto child = fork();
+    CHECK(child >= 0);
+    if (!child) {
+        Cache::Lease abandoned;
+        _exit(abandoned.open(key) && abandoned.acquire(QDeadlineTimer(0)) ? 0 : 1);
+    }
+    int status;
+    CHECK(waitpid(child,&status,0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    CHECK(Cache::save(key, hashes, index));
     CHECK(Cache::clear(key));
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.isEmpty());
     CHECK(Cache::save(key, hashes, index));

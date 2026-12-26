@@ -23,7 +23,25 @@ QByteArray digest(const QString &text);
 enum class Health { Healthy, Stale, Corrupt, Unavailable, Unsupported };
 Health verify(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out);
 bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out);
-bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index);
+// Each catalog has a separate process-owned reservation. No SQLite connection
+// survives a provider call. Opening before waiting records the build generation.
+class Lease {
+    Q_DISABLE_COPY_MOVE(Lease)
+    int fd = -1;
+    bool held = false;
+    quint64 initial = 0;
+    QByteArray name;
+public:
+    Lease() = default;
+    ~Lease();
+    bool open(const QByteArray &key);
+    bool acquire(QDeadlineTimer deadline);
+    bool current(const QByteArray &key) const;
+    bool refreshed() const;
+    bool publish();
+    void release();
+};
+bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index, Lease *lease = nullptr);
 qint64 fileSize();
 bool maintain(const QList<QByteArray> &active, int days, qint64 now);
 bool clear(const QByteArray &key);

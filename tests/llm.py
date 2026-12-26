@@ -44,6 +44,9 @@ class Provider(BaseHTTPRequestHandler):
             "/api/chat": {"done": True, "done_reason": "stop", "message": message},
         }
         if body and isinstance(body.get("input"), list):
+            if self.server.mode == "overlap":
+                self.server.started.set()
+                assert self.server.release.wait(5)
             vectors = [[1, 0] if ("Price after discount" in text or "private price" in text
                                    or "private discount" in text or "RPN y x %" in text)
                        else [0, 1] for text in body["input"]]
@@ -1169,6 +1172,28 @@ highlight = {highlight}
                     time.sleep(.1)
                 assert len(server.calls) == count + 1 and len(server.calls[-1][3]["input"]) == 1
             count = len(server.calls)
+            if tui and native:
+                server.started, server.release = threading.Event(), threading.Event()
+                server.mode = "overlap"
+                with terminal(private_env, "--fresh", client=binary.with_name("omarpn-cli")) as first, \
+                        terminal(private_env, "--fresh") as second:
+                    first.send("/llm retrieval rebuild\r")
+                    assert server.started.wait(3)
+                    # SQLite remains writable while the first provider call is blocked.
+                    db = sqlite3.connect(cache, timeout=0)
+                    db.execute("BEGIN IMMEDIATE")
+                    db.rollback()
+                    db.close()
+                    second.send("/llm retrieval rebuild\r")
+                    time.sleep(.25)
+                    server.release.set()
+                    first.expect("ready")
+                    second.expect("ready")
+                    second.send("\x1b")
+                    time.sleep(.1)
+                assert len(server.calls) == count + 14
+                count = len(server.calls)
+                server.mode = "normal"
             cache.write_bytes(b"broken database")
             with terminal(private_env) as term:
                 term.send("/llm retrieval build\r")

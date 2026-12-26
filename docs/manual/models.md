@@ -324,6 +324,11 @@ briefly for locks. If the file remains busy or inaccessible, check permissions
 and free space, then retry. Diagnostics report the error and `/ask` follows
 `llm_retrieval_fallback`.
 
+Concurrent CLI and TUI builds coordinate through private per-catalog
+lock files. A waiting client rechecks the cache after the builder finishes.
+The operating system releases the lock if a builder exits. Clearing the
+cache invalidates pending writes. Provider calls hold no SQLite transaction.
+
 Both clients record last use separately from build time. Cache use
 expires inactive model indexes after 90 days by default. Set
 `llm_cache_days` to 1–3650 days or 0 to disable age-based expiry.

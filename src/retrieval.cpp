@@ -74,6 +74,10 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         if (embeddingAttempt) embeddingAttempt(building, timer.elapsed(), response);
         return requested == generation ? response.error : Error::Cancelled;
     };
+    Cache::Lease leases[2];
+    // Open both before waiting so a concurrent rebuild can satisfy both.
+    if ((examples && !leases[0].open(cacheKey())) ||
+        (functions && !leases[1].open(cacheKey(true)))) return Error::CacheUnavailable;
     for (bool catalog : {false, true}) {
         if (catalog ? !functions : !examples) continue;
         auto &active = catalog ? functionIndex : index;
@@ -83,12 +87,15 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         const auto documents = catalogDocuments(model, catalog, next.ids, hashes);
         if (documents.isEmpty() || documents.size() > 1024) return Error::Invalid;
         const auto key = cacheKey(catalog);
+        auto &lease = leases[catalog];
+        if (!lease.acquire(deadline)) return deadline.hasExpired() ? Error::Timeout : Error::CacheUnavailable;
         Cache::Snapshot snapshot;
         if (!Cache::read(key, hashes, snapshot)) {
             active = {};
             return Error::CacheUnavailable;
         }
-        if (rebuild) snapshot = {};
+        const bool force = rebuild && !lease.refreshed();
+        if (force) snapshot = {};
         QStringList missing, ids;
         for (int i = 0; i < documents.size(); ++i) {
             const auto &id = next.ids.at(i);
@@ -99,7 +106,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         next.hits = snapshot.rows.size();
         next.misses = missing.size();
         next.stale = snapshot.stale;
-        next.invalidation = rebuild ? "forced" : snapshot.dirty ? snapshot.reason : next.misses ? "missing" : "none";
+        next.invalidation = force ? "forced" : snapshot.dirty ? snapshot.reason : next.misses ? "missing" : "none";
         QElapsedTimer building;
         building.start();
         const int calls = (missing.size() + batch - 1) / batch;
@@ -110,10 +117,14 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
                          (catalog ? " [functions]" : " [examples]"));
             Response response;
             const auto inputs = missing.mid(i, batch);
+            if (!lease.current(key)) return Error::CacheUnavailable;
             auto error = embed(inputs, response, true);
             if (error != Error::None) return error;
             if (next.dimension && response.dimension != next.dimension) {
-                if (!rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline, examples, functions, physicalCategory);
+                if (!rebuild && i == 0) {
+                    for (auto &held : leases) held.release();
+                    return search(question, true, confirm, wait, selection, deadline, examples, functions, physicalCategory);
+                }
                 return Error::Invalid;
             }
             next.dimension = response.dimension;
@@ -122,7 +133,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         }
         for (const auto &id : std::as_const(next.ids)) next.values.append(snapshot.rows.value(id));
         next.rebuilt = calls ? QDateTime::currentDateTimeUtc().toString(Qt::ISODate) : snapshot.rebuilt;
-        if ((calls || snapshot.dirty) && !Cache::save(key, hashes, next)) {
+        if ((calls || snapshot.dirty) && !Cache::save(key, hashes, next, &lease)) {
             active = {};
             return Error::CacheUnavailable;
         }
@@ -134,6 +145,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     Cache::maintain({cacheKey(), cacheKey(true)}, settings.value("llm_cache_days").toInt(),
                     QDateTime::currentSecsSinceEpoch());
     databaseBytes = Cache::fileSize();
+    for (auto &held : leases) held.release();
     if (question.isEmpty()) return Error::None;
     QElapsedTimer timer;
     timer.start();
@@ -210,6 +222,8 @@ QString Client::retrieval(const QString &action, const QString &question, const 
         req.batch = {prefixFor(model, false) + "OmaRPN. A square has four equal sides."};
         req.deadline = QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000);
         const QMap<QString,QByteArray> hashes{{"probe", Cache::digest(req.batch.first())}};
+        Cache::Lease probe;
+        if (!probe.open(probeKey) || !probe.acquire(req.deadline)) return failure(Error::CacheUnavailable);
         Cache::Snapshot previous;
         if (!Cache::read(probeKey, hashes, previous)) return failure(Error::CacheUnavailable);
         Response reply;
@@ -224,7 +238,7 @@ QString Client::retrieval(const QString &action, const QString &question, const 
             sample.ids = {"probe"};
             sample.values = reply.vectors;
             sample.dimension = reply.dimension;
-            return Cache::save(probeKey, hashes, sample) ? "probe = recorded" : failure(Error::CacheUnavailable);
+            return Cache::save(probeKey, hashes, sample, &probe) ? "probe = recorded" : failure(Error::CacheUnavailable);
         }
         Cache::maintain({probeKey, cacheKey(), cacheKey(true)}, settings.value("llm_cache_days").toInt(),
                         QDateTime::currentSecsSinceEpoch());

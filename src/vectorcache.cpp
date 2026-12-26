@@ -8,6 +8,9 @@
 #ifdef OMARPN_SQLITE
 #include <sqlite3.h>
 #include <fcntl.h>
+#include <sys/file.h>
+#include <QThread>
+#include <QRegularExpression>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -23,6 +26,9 @@ constexpr int maxSize = 64 * 1024 * 1024;
 QString cacheRoot() {
     const auto root = qEnvironmentVariable("XDG_CACHE_HOME");
     return QDir::isAbsolutePath(root) ? root : QDir::homePath() + "/.cache";
+}
+QByteArray lockPath(const QByteArray &key) {
+    return QFile::encodeName(cacheRoot() + "/omarpn/build-" + QString::fromLatin1(key.toHex()) + ".lock");
 }
 struct Database {
     sqlite3 *db = nullptr;
@@ -138,6 +144,48 @@ bool erase(Database &db, const QByteArray &key) {
     return q.prepare(db, "DELETE FROM vectors_v1 WHERE ns=?") && q.blob(1, key) &&
            sqlite3_step(q.s) == SQLITE_DONE;
 }
+}
+
+Lease::~Lease() { release(); }
+void Lease::release() {
+    if (fd >= 0) ::close(fd);
+    fd = -1;
+    held = false;
+}
+bool Lease::open(const QByteArray &key) {
+    if (fd >= 0 || key.size() != 32) return false;
+    Database db;
+    if (!db.open()) return false;
+    name = key;
+    fd = ::open(lockPath(key), O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
+    struct stat st{};
+    if (fd < 0 || fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_nlink != 1 ||
+        st.st_uid != geteuid() || (st.st_mode & 077)) return false;
+    initial = 0;
+    return pread(fd,&initial,sizeof initial,0) >= 0;
+}
+bool Lease::acquire(QDeadlineTimer deadline) {
+    if (fd < 0) return false;
+    while (flock(fd, LOCK_EX | LOCK_NB)) {
+        if (errno != EWOULDBLOCK || deadline.hasExpired()) return false;
+        QThread::msleep(15);
+    }
+    held = true;
+    return current(name);
+}
+bool Lease::current(const QByteArray &key) const {
+    struct stat st{};
+    return held && name == key && fd >= 0 && !fstat(fd,&st) && st.st_nlink == 1;
+}
+bool Lease::refreshed() const {
+    quint64 value = 0;
+    return pread(fd,&value,sizeof value,0) == sizeof value && value != initial;
+}
+bool Lease::publish() {
+    quint64 value = 0;
+    if (pread(fd,&value,sizeof value,0) < 0) return false;
+    ++value;
+    return pwrite(fd,&value,sizeof value,0) == sizeof value;
 }
 
 qint64 fileSize() {
@@ -275,12 +323,17 @@ bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapsh
     return true;
 }
 
-bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index) {
+bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index, Lease *lease) {
+    Lease local;
+    if (!lease) {
+        if (!local.open(key) || !local.acquire(QDeadlineTimer(0))) return false;
+        lease = &local;
+    }
     Database db;
     Statement insert;
     if (key.isEmpty() || index.dimension <= 0 || index.dimension > 8192 ||
         index.values.size() != index.ids.size() * index.dimension ||
-        !db.open() || !db.exec("BEGIN IMMEDIATE") || !erase(db, key) ||
+        !db.open() || !db.exec("BEGIN IMMEDIATE") || !lease->current(key) || !erase(db, key) ||
         !insert.prepare(db, "INSERT INTO vectors_v1 VALUES(?,?,?,?,?,?)")) return false;
     const auto now = QDateTime::currentSecsSinceEpoch();
     QByteArray bytes(index.dimension * 4, Qt::Uninitialized);
@@ -299,7 +352,7 @@ bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const 
     }
     Statement usage;
     return usage.prepare(db, "INSERT INTO cache_usage(ns,used) VALUES(?,?)") && usage.blob(1,key) &&
-        sqlite3_bind_int64(usage.s,2,now) == SQLITE_OK && sqlite3_step(usage.s) == SQLITE_DONE && db.exec("COMMIT");
+        sqlite3_bind_int64(usage.s,2,now) == SQLITE_OK && sqlite3_step(usage.s) == SQLITE_DONE && db.exec("COMMIT") && lease->publish();
 }
 
 bool maintain(const QList<QByteArray> &active, int days, qint64 now) {
@@ -328,7 +381,17 @@ bool maintain(const QList<QByteArray> &active, int days, qint64 now) {
 
 bool clear(const QByteArray &key) {
     Database db;
-    return db.open() && db.exec("BEGIN IMMEDIATE") && erase(db, key) && db.exec("COMMIT");
+    if (!db.open() || !db.exec("BEGIN IMMEDIATE") || !erase(db,key)) return false;
+    // Unlink only reservations. A writer checks its open descriptor after
+    // taking the SQLite write lock, so a pre-clear response cannot repopulate it.
+    if (key.isEmpty()) {
+        const QDir dir(cacheRoot() + "/omarpn");
+        for (const auto &file : dir.entryList({"build-*.lock"}, QDir::Files | QDir::NoSymLinks)) {
+            if (!QRegularExpression("^build-[0-9a-f]{64}\\.lock$").match(file).hasMatch()) continue;
+            if (::unlink(QFile::encodeName(dir.filePath(file))) && errno != ENOENT) return false;
+        }
+    } else if (::unlink(lockPath(key)) && errno != ENOENT) return false;
+    return db.exec("COMMIT");
 }
 #else
 qint64 fileSize() { return -1; }
@@ -336,7 +399,14 @@ bool vectorAvailable() { return false; }
 QList<Candidate> rank(const Index &, const QList<float> &) { return {}; }
 Health verify(const QByteArray &, const QMap<QString,QByteArray> &, Snapshot &) { return Health::Unavailable; }
 bool read(const QByteArray &, const QMap<QString, QByteArray> &, Snapshot &) { return false; }
-bool save(const QByteArray &, const QMap<QString, QByteArray> &, const Index &) { return false; }
+bool save(const QByteArray &, const QMap<QString, QByteArray> &, const Index &, Lease *) { return false; }
+Lease::~Lease() = default;
+bool Lease::open(const QByteArray &) { return false; }
+bool Lease::acquire(QDeadlineTimer) { return false; }
+bool Lease::current(const QByteArray &) const { return false; }
+bool Lease::refreshed() const { return false; }
+bool Lease::publish() { return false; }
+void Lease::release() {}
 bool maintain(const QList<QByteArray> &, int, qint64) { return false; }
 bool clear(const QByteArray &) { return false; }
 #endif
