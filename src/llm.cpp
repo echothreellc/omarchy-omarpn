@@ -23,18 +23,18 @@ QUrl endpoint(const QString &text) {
 }
 
 bool validSetting(const QString &key, const QString &text) {
-    if (key == "llm-url") return endpoint(text).isValid();
+    if (key == "llm_url") return endpoint(text).isValid();
     if (text.size() > 128) return false;
-    if (key.endsWith("-model"))
+    if (key.endsWith("_model"))
         return QRegularExpression(R"(\A[A-Za-z0-9][A-Za-z0-9._:/@+-]*\z)").match(text).hasMatch();
-    if (key == "llm-api-key-env")
+    if (key == "llm_api_key_env")
         return QRegularExpression(R"(\A[A-Za-z_][A-Za-z0-9_]*\z)").match(text).hasMatch();
-    if (key.endsWith("-keep-alive"))
+    if (key.endsWith("_keep_alive"))
         return QRegularExpression(R"(\A(?:auto|0|[1-9][0-9]{0,5}[sm])\z)").match(text).hasMatch();
-    if (key == "llm-temperature")
+    if (key == "llm_temperature")
         return text == "auto" || (QRegularExpression(R"(\A[0-2](?:\.[0-9]{1,6})?\z)").match(text).hasMatch()
                                   && text.toDouble() <= 2);
-    if (key == "llm-context-size") return text == "auto" || (text.toInt() > 0 && text.toInt() <= 10000000);
+    if (key == "llm_context_size") return text == "auto" || (text.toInt() > 0 && text.toInt() <= 10000000);
     return false;
 }
 
@@ -42,15 +42,15 @@ void Client::configure(const Config &config) {
     approved = false;
     settings.clear();
     for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
-        if (it.key().startsWith("llm-")) settings.insert(it.key(), config.value(it.key()));
-    base = config.enabled ? endpoint(settings.value("llm-url")) : QUrl{};
+        if (it.key().startsWith("llm_")) settings.insert(it.key(), config.value(it.key()));
+    base = config.enabled ? endpoint(settings.value("llm_url")) : QUrl{};
 }
 
 QString Client::status() const {
     QStringList lines{"llm = " + QString(enabled() ? "on" : "off"),
-                      "llm-consent = " + QString(approved ? "yes" : "no")};
+                      "llm_consent = " + QString(approved ? "yes" : "no")};
     for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
-        const auto value = it.key() == "llm-url" ? base.toString(QUrl::FullyEncoded) : it.value();
+        const auto value = it.key() == "llm_url" ? base.toString(QUrl::FullyEncoded) : it.value();
         lines << it.key() + " = " + (value.isEmpty() ? "—" : value);
     }
     return lines.join('\n');
@@ -60,7 +60,7 @@ bool Client::authorize(const Confirm &confirm) {
     if (!enabled()) return false;
     if (approved) return true;
     QStringList binding{base.toString(QUrl::FullyEncoded)};
-    for (const auto &key : {"llm-provider", "llm-model", "llm-decision-model", "llm-embedding-model", "llm-api-key-env"})
+    for (const auto &key : {"llm_provider", "llm_model", "llm_decision_model", "llm_embedding_model", "llm_api_key_env"})
         if (!settings.value(key).isEmpty()) binding << key + QString("=") + settings.value(key);
     approved = confirm && confirm(QObject::tr("Allow requests to %1? [y/N]").arg(binding.join("  ")));
     return approved;

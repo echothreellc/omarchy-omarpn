@@ -228,16 +228,16 @@ int main(int argc, char **argv) try {
         for (const auto &url : {"http://localhost.evil", "http://example.org", "http://127.1",
                                 "http://localhost:0", "https://user:pass@host", "https://host?a",
                                 "https://host#x", "https://host/../api", "file:///tmp/test"})
-            CHECK(!prefs.assign("llm-url", url));
-        CHECK(prefs.assign("llm-url", "http://[::1]:11434"));
-        CHECK(!prefs.assign("llm-temperature", "nan") && !prefs.assign("llm-temperature", "2.1"));
-        CHECK(!prefs.assign("llm-model", "bad\nmodel") && !prefs.assign("llm-timeout", "0"));
-        CHECK(!prefs.assign("llm-api-key-env", "secret-path"));
-        CHECK(prefs.write("llm-url", "http://localhost:11434/v1/", out));
-        CHECK(prefs.write("llm-model", "granite4.2:3b", out));
-        CHECK(prefs.write("llm-api-key-env", "TEST_LLM_KEY", out));
-        CHECK(prefs.write("llm-decision-model", "classifier", out));
-        CHECK(prefs.write("llm-embedding-model", "embed", out));
+            CHECK(!prefs.assign("llm_url", url));
+        CHECK(prefs.assign("llm_url", "http://[::1]:11434"));
+        CHECK(!prefs.assign("llm_temperature", "nan") && !prefs.assign("llm_temperature", "2.1"));
+        CHECK(!prefs.assign("llm_model", "bad\nmodel") && !prefs.assign("llm_timeout", "0"));
+        CHECK(!prefs.assign("llm_api_key_env", "secret-path"));
+        CHECK(prefs.write("llm_url", "http://localhost:11434/v1/", out));
+        CHECK(prefs.write("llm_model", "granite4.2:3b", out));
+        CHECK(prefs.write("llm_api_key_env", "TEST_LLM_KEY", out));
+        CHECK(prefs.write("llm_decision_model", "classifier", out));
+        CHECK(prefs.write("llm_embedding_model", "embed", out));
         qputenv("TEST_LLM_KEY", "private-canary");
         Backend calc;
         Terminal::Workspace shell(calc, prefs, out, out, false);
@@ -248,13 +248,13 @@ int main(int argc, char **argv) try {
         }));
         CHECK(shell.llm.authorize({}));
         shell.submit("/llm status");
-        CHECK(messages.contains("llm-consent = yes") && !messages.contains("private-canary"));
+        CHECK(messages.contains("llm_consent = yes") && !messages.contains("private-canary"));
         shell.submit("/config reload");
         CHECK(!shell.llm.authorize({}));
-        shell.submit("/config set llm-url https://example.org/v1");
-        CHECK(prefs.value("llm-url") == "https://example.org/v1");
-        CHECK(prefs.value("llm-api-key-env").isEmpty() && prefs.value("llm-decision-model").isEmpty() &&
-              prefs.value("llm-embedding-model").isEmpty());
+        shell.submit("/config set llm_url https://example.org/v1");
+        CHECK(prefs.value("llm_url") == "https://example.org/v1");
+        CHECK(prefs.value("llm_api_key_env").isEmpty() && prefs.value("llm_decision_model").isEmpty() &&
+              prefs.value("llm_embedding_model").isEmpty());
         CHECK(!shell.submit("/llm bogus").evaluation.ok() && shell.sessions.history().lines.isEmpty());
         CHECK(prefs.write({}, {}, out));
         CHECK(QFile::remove(prefs.path()));

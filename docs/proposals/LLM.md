@@ -31,17 +31,17 @@ If the question says “I drove 180 miles. How fast was I going?”, ask for ela
 Use the [shared terminal preferences](../manual/sessions.md#configuration-commands). Only the base URL and installed model name are required for a local OpenAI-compatible server. For example, with Ollama serving that model locally:
 
 ```text
-/config set llm-url http://localhost:11434/v1
-/config set llm-model granite4.2:3b
+/config set llm_url http://localhost:11434/v1
+/config set llm_model granite4.2:3b
 ```
 
 For direct OpenAI access, supply an available Chat Completions model and set the secret in the environment before launching the terminal client. Replace the placeholder below.
 
 ```text
-/config set llm-provider openai
-/config set llm-url https://api.openai.com/v1
-/config set llm-model MODEL_NAME
-/config set llm-api-key-env OPENAI_API_KEY
+/config set llm_provider openai
+/config set llm_url https://api.openai.com/v1
+/config set llm_model MODEL_NAME
+/config set llm_api_key_env OPENAI_API_KEY
 ```
 
 The key is optional for unauthenticated servers and required for OpenAI. Read the named variable at request time and use [Bearer authentication](https://platform.openai.com/docs/api-reference/authentication). Never accept a literal key in a command. Reject invalid variable names, missing or empty configured secrets and header control characters before connecting. Show only the variable name and whether it is set. Never log headers, credentials, raw error bodies or request text.
@@ -49,36 +49,36 @@ The key is optional for unauthenticated servers and required for OpenAI. Read th
 For direct control over Ollama's context allocation, use the native adapter:
 
 ```text
-/config set llm-provider ollama
-/config set llm-url http://localhost:11434
-/config set llm-model granite4.2:3b
-/config set llm-context-size 16384
+/config set llm_provider ollama
+/config set llm_url http://localhost:11434
+/config set llm_model granite4.2:3b
+/config set llm_context_size 16384
 ```
 
 ### Proposed preferences
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `llm-url` | unset | Base URL, including any provider prefix. Unset to disable. |
-| `llm-model` | unset | Solver model name. Unset to disable. |
-| `llm-provider` | `openai` | OpenAI-compatible Chat Completions or native `ollama`. |
-| `llm-api-key-env` | unset | Environment variable holding the endpoint credential. |
-| `llm-context-size` | `auto` | Total context budget in tokens. A positive integer sets an explicit budget. |
-| `llm-max-tokens` | `4096` | Maximum generated tokens per solver response. |
-| `llm-timeout` | `120` | Seconds for the entire submission, including optional calls and retry. |
-| `llm-temperature` | `auto` | Provider default. Allow 0 for models supporting low-temperature sampling. |
-| `llm-keep-alive` | `auto` | Native Ollama solver residency after a request. |
-| `llm-decision-keep-alive` | `auto` | Native Ollama classifier residency. |
-| `llm-embedding-keep-alive` | `auto` | Native Ollama embedding model residency. |
-| `llm-thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
-| `llm-decision-thinking` | `auto` | Independent reasoning request for the optional decision model. Same choices. |
-| `llm-retries` | `0` | Allow at most one repair request when explicitly set to 1. |
-| `llm-decision-model` | unset | Optional classifier on the configured server. |
-| `llm-embedding-model` | unset | Optional retrieval model on the configured server. |
-| `llm-retrieval-count` | `4` | Positive integer limiting reference entries per question. |
-| `llm-retrieval-budget` | `2048` | Positive integer limiting prompt tokens for retrieved references. |
-| `llm-retrieval-cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
-| `llm-retrieval-backend` | `auto` | Search with `auto`, `cpp` or `sqlite-vec` as described [below](#storage-and-search-selection). |
+| `llm_url` | unset | Base URL, including any provider prefix. Unset to disable. |
+| `llm_model` | unset | Solver model name. Unset to disable. |
+| `llm_provider` | `openai` | OpenAI-compatible Chat Completions or native `ollama`. |
+| `llm_api_key_env` | unset | Environment variable holding the endpoint credential. |
+| `llm_context_size` | `auto` | Total context budget in tokens. A positive integer sets an explicit budget. |
+| `llm_max_tokens` | `4096` | Maximum generated tokens per solver response. |
+| `llm_timeout` | `120` | Seconds for the entire submission, including optional calls and retry. |
+| `llm_temperature` | `auto` | Provider default. Allow 0 for models supporting low-temperature sampling. |
+| `llm_keep_alive` | `auto` | Native Ollama solver residency after a request. |
+| `llm_decision_keep_alive` | `auto` | Native Ollama classifier residency. |
+| `llm_embedding_keep_alive` | `auto` | Native Ollama embedding model residency. |
+| `llm_thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
+| `llm_decision_thinking` | `auto` | Independent reasoning request for the optional decision model. Same choices. |
+| `llm_retries` | `0` | Allow at most one repair request when explicitly set to 1. |
+| `llm_decision_model` | unset | Optional classifier on the configured server. |
+| `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
+| `llm_retrieval_count` | `4` | Positive integer limiting reference entries per question. |
+| `llm_retrieval_budget` | `2048` | Positive integer limiting prompt tokens for retrieved references. |
+| `llm_retrieval_cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
+| `llm_retrieval_backend` | `auto` | Search with `auto`, `cpp` or `sqlite-vec` as described [below](#storage-and-search-selection). |
 
 Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
 
@@ -96,8 +96,8 @@ No network activity on startup, preference changes, completion or help. Respect 
 Both terminal clients share these preferences. For example, request reasoning for the solver and disable it for a short classification task when both models support those choices.
 
 ```text
-/config set llm-thinking on
-/config set llm-decision-thinking off
+/config set llm_thinking on
+/config set llm_decision_thinking off
 /llm status
 ```
 
@@ -133,9 +133,9 @@ Build the view from allowlisted fields in bounded process memory. Exclude creden
 Example native Ollama preferences:
 
 ```text
-/config set llm-keep-alive 5m
-/config set llm-decision-keep-alive 1m
-/config set llm-embedding-keep-alive 1m
+/config set llm_keep_alive 5m
+/config set llm_decision_keep_alive 1m
+/config set llm_embedding_keep_alive 1m
 ```
 
 For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs.ollama.com/api/embed) requests, omit `keep_alive` in auto mode. Accept positive durations in seconds or minutes and `0` to request unloading after use. Explain that residency affects a shared server and is provider-controlled. Never send separate unload requests at shutdown. Show these controls as inactive for other adapters. Start with sequential calls. Benchmark cold loading, warm latency and peak RAM and VRAM against concurrent independent classifier and retrieval calls before enabling concurrency.
@@ -160,8 +160,8 @@ Apply these rules within the original deadline and consent scope. Security viola
 For the native Ollama setup above, the following model names illustrate the optional roles. Verify the classifier interface before enabling it. Start with a single solver and a short curated reference. Compare each addition against that baseline. Each enabled model can see the question and may incur cost or displace another model from GPU memory.
 
 ```text
-/config set llm-decision-model tev1:0.8b
-/config set llm-embedding-model nomic-embed-text:latest
+/config set llm_decision_model tev1:0.8b
+/config set llm_embedding_model nomic-embed-text:latest
 ```
 
 **Decision model.** If the small model supports classification through chat, ask for one of `calculate`, `clarify`, `unsupported` or `uncertain` and an optional topic from a fixed list. Cap its reply at 64 tokens. A missing trip duration might produce `clarify` and `rates`. Let the solver check that suggestion against the question. Initially use labels only to prioritize examples. Measure false refusals and unnecessary clarifications before allowing a shortcut. A dedicated classifier with a different input or label format needs an adapter and a documented label mapping. Never let a label authorize a command, select a URL or grant access to data.
@@ -174,7 +174,7 @@ Retrieval-augmented generation (RAG) gives the solver a few relevant references 
 
 ### Opt-in behavior
 
-Ordinary calculator use requires no model, index, SQLite cache or network access. Configuring only the solver leaves both auxiliary models disabled. The bundled reference can support local keyword lookup without generating embeddings. Only setting `llm-embedding-model` enables vector retrieval on an authorized request. Selecting `sqlite` alone never enables embeddings or opens a cache. Unsetting the embedding model stops indexing and releases the in-memory index. Clear any previously persisted vectors explicitly before disabling persistence. The decision model works independently. Neither terminal feature requires MCP.
+Ordinary calculator use requires no model, index, SQLite cache or network access. Configuring only the solver leaves both auxiliary models disabled. The bundled reference can support local keyword lookup without generating embeddings. Only setting `llm_embedding_model` enables vector retrieval on an authorized request. Selecting `sqlite` alone never enables embeddings or opens a cache. Unsetting the embedding model stops indexing and releases the in-memory index. Clear any previously persisted vectors explicitly before disabling persistence. The decision model works independently. Neither terminal feature requires MCP.
 
 ### Reviewed content
 
@@ -206,23 +206,23 @@ Validate IDs, references, units and operation dependencies at build or test time
 Storage controls where catalog vectors live. The backend controls how OmaRPN ranks them. The following example assumes the [R3 evaluation](#evaluate-sqlite-vec-during-r3) supports shipping the extension. The decision model can be omitted.
 
 ```text
-/config set llm-provider ollama
-/config set llm-url http://localhost:11434
-/config set llm-model granite4.2:3b
-/config set llm-context-size 16384
-/config set llm-decision-model tev1:0.8b
-/config set llm-embedding-model nomic-embed-text:latest
-/config set llm-retrieval-count 4
-/config set llm-retrieval-budget 2048
-/config set llm-retrieval-cache sqlite
-/config set llm-retrieval-backend auto
+/config set llm_provider ollama
+/config set llm_url http://localhost:11434
+/config set llm_model granite4.2:3b
+/config set llm_context_size 16384
+/config set llm_decision_model tev1:0.8b
+/config set llm_embedding_model nomic-embed-text:latest
+/config set llm_retrieval_count 4
+/config set llm_retrieval_budget 2048
+/config set llm_retrieval_cache sqlite
+/config set llm_retrieval_backend auto
 ```
 
 | Requested backend | Memory cache | SQLite cache |
 | --- | --- | --- |
 | `auto` | C++ cosine search | Prefer compatible `sqlite-vec`. Fall back to C++ and report why. |
 | `cpp` | C++ cosine search | C++ cosine search over cached vectors. Never load the extension. |
-| `sqlite-vec` | Report that `llm-retrieval-cache sqlite` is required. | Require working SQLite storage and a compatible extension. |
+| `sqlite-vec` | Report that `llm_retrieval_cache sqlite` is required. | Require working SQLite storage and a compatible extension. |
 
 Resolve the combination on an authorized retrieval request so users can set preferences in either order. With no embedding model, keep vector retrieval disabled regardless of these settings. Reject unknown choices and nonpositive or fractional limits. With an explicit `sqlite-vec` request, check availability before sending the question and stop on any backend error. Explain how to enable SQLite or switch to `auto`. Leave ordinary calculator use available. Database and extension paths stay application-controlled.
 
@@ -316,7 +316,7 @@ Only probe the trusted system extension path during authorized SQLite retrieval 
 
 ## Unit identification and dimensional analysis
 
-After the scalar milestone, let the decision model help identify quantities, mixed units, the requested output and ambiguities. Reuse `llm-decision-model`. Unit checks run whenever the evaluator accepts typed quantities, even with both auxiliary models disabled.
+After the scalar milestone, let the decision model help identify quantities, mixed units, the requested output and ambiguities. Reuse `llm_decision_model`. Unit checks run whenever the evaluator accepts typed quantities, even with both auxiliary models disabled.
 
 Suppose the user asks “A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?” A model capable of structured extraction could suggest the following interpretation.
 

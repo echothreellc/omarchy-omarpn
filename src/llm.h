@@ -16,7 +16,7 @@ public:
     void configure(const Config &config);
     bool authorize(const Confirm &confirm);
     QString status() const;
-    bool enabled() const { return base.isValid() && !settings.value("llm-model").isEmpty(); }
+    bool enabled() const { return base.isValid() && !settings.value("llm_model").isEmpty(); }
 
 private:
     QMap<QString, QString> settings;

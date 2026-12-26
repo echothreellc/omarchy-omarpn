@@ -122,7 +122,7 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
             // Keep existing infix completions unambiguous within ordinary settings.
             if (!query.isEmpty() && !query.startsWith("l", Qt::CaseInsensitive)) {
                 auto ordinary = words;
-                ordinary.removeIf([](const QString &key) { return key.startsWith("llm-"); });
+                ordinary.removeIf([](const QString &key) { return key.startsWith("llm_"); });
                 if (!ordinary.filter(query, Qt::CaseInsensitive).isEmpty()) words = ordinary;
             }
         } else if (before.startsWith("/config set ") && before.count(' ') == 2) {
