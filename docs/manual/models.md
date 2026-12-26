@@ -45,7 +45,10 @@ Neither authorizes sending personal questions. The `llm_consent` field in
 
 Use `/config help` for supported values. Unset `llm_url` to disable requests. Unsetting only `llm_model` disables
 the solver but leaves separate embedding diagnostics available. `--fresh` still loads settings. Use `--no-config` to skip
-settings and startup scripts. Classification is reserved for a later phase.
+settings and startup scripts. Set `llm_decision_model` to request a short classification before solving.
+Only a recognized topic reaches the solver. A classification cannot block a question
+or approve execution. Leave this setting unset to skip the extra call. Use
+`llm_decision_thinking off` for models supporting that option.
 
 ## Retrieval diagnostics
 

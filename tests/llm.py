@@ -797,6 +797,7 @@ highlight = {highlight}
                                         {"role": "user", "content": "2 + 2"}]
             assert set(body) == {"model", "messages", "stream"} | (
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
+    config.write_text(config.read_text().replace("llm_decision_model = classifier\n", ""))
     if highlight == "on":
         server.calls.clear()
         retrieval = root / "retrieval"

@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–7 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–10 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Phase 7 will bring the same interaction to the TUI. The desktop, batch modes and calculator library need no model or network service.
 
@@ -80,7 +80,7 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_decision_keep_alive` | `auto` | Native Ollama classifier residency. |
 | `llm_embedding_keep_alive` | `auto` | Native Ollama embedding model residency. |
 | `llm_thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
-| `llm_decision_thinking` | `auto` | Independent reasoning request for the optional decision model. Same choices. |
+| `llm_decision_thinking` | `auto` | Current default. Phase 11 proposes `off` for classification where supported. Honor explicit choices and preserve `auto` elsewhere. |
 | `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
 | `llm_decision_model` | unset | Optional classifier on the configured server. |
 | `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
@@ -135,7 +135,7 @@ Keep the report local. Offer `/llm capabilities test` for consented probes using
 
 `/llm inspect on` arms the next interactive request only. Warn that the screen and terminal scrollback may expose question text. Use `/llm inspect` to view that request's sanitized prompt, retrieved reference IDs, proposed tokens, validation errors, aggregate usage, model settings and time spent loading, retrieving, generating and validating. Mark unavailable measurements unknown.
 
-For `/ask`, one armed inspection covers the initial call, all clarification exchanges and the optional repair. Append each attempt to the same report and aggregate usage across the conversation. Show attempts separately, each with its own tokens, validation outcome, input and output token counts, and generation and validation times. Keep the rejected proposal available only in this temporary view. If the provider reports only totals, show those totals and mark per-attempt usage unknown.
+For `/ask`, one armed inspection covers the initial call, all clarification exchanges and the optional repair. In Phase 11 include the sanitized decision request, validated response, elapsed time, token usage and whether the hint was used, ignored or unavailable. Record a bounded error category for malformed replies. Append each attempt to the same report and aggregate usage across the conversation. Show attempts separately, each with its own tokens, validation outcome, input and output token counts, and generation and validation times. Keep the rejected proposal available only in this temporary view. If the provider reports only totals, show those totals and mark per-attempt usage unknown.
 
 Build the view from allowlisted fields in bounded process memory. Exclude credentials, headers, raw error bodies, private reasoning traces and unrelated calculator state. Never write the view to logs, history, sessions or benchmark reports. Clear it on `/llm inspect off`, the next request, cancellation, session or configuration change, or exit. In both the CLI and TUI, use synthetic secrets to test redaction on both attempts. Exercise every cleanup trigger and verify that neither attempt can be recalled afterward. Confirm that an unarmed request leaves no inspection data.
 
@@ -156,7 +156,7 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | Failure | Interactive behavior |
 | --- | --- |
 | Solver unavailable or authentication rejected | Stop and identify the affected role without revealing credentials. Never retry rejected credentials. |
-| Decision service unavailable | Skip classification and use the original question. |
+| Decision service unavailable | Continue with the original question and locally verified quantities if the solver still has time. Never bypass cancellation, authentication or security failures. |
 | Embedding service unavailable | Apply `llm_retrieval_fallback` and report what happened. Never switch providers or models. |
 | SQLite or sqlite-vec unavailable | Stop vector retrieval before contacting the provider. Offer keywords or solver-only mode. |
 | Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
@@ -177,7 +177,15 @@ For the native Ollama setup above, the following model names illustrate the opti
 /config set llm_embedding_model nomic-embed-text:latest
 ```
 
-**Decision model.** If the small model supports classification through chat, ask for one of `calculate`, `clarify`, `unsupported` or `uncertain` and an optional topic from a fixed list. Cap its reply at 64 tokens. A missing trip duration might produce `clarify` and `rates`. Let the solver check that suggestion against the question. Initially use labels only to prioritize examples. Measure false refusals and unnecessary clarifications before allowing a shortcut. A dedicated classifier with a different input or label format needs an adapter and a documented label mapping. Never let a label authorize a command, select a URL or grant access to data.
+**Decision model.** Leave `llm_decision_model` unset to skip classification entirely. When configured, request a single short label and an optional topic from a reviewed list. For example, a speed question could produce the following reply.
+
+```json
+{"action":"calculate","topic":"speed"}
+```
+
+Accept only `calculate`, `clarify`, `unsupported` or `uncertain` as actions. Limit the response to 64 tokens. Prefer thinking off where supported and honor explicit reasoning settings. Verify the actual model interface before use. A dedicated classifier needs an adapter and a documented mapping from labels.
+
+Treat every label as advice. A topic may prioritize examples or help interpret a question. A label alone cannot refuse a question, interrupt the user, execute RPN, authorize a command, change the endpoint or override the evaluator. Measure false refusals and unnecessary clarifications before considering any shortcut. Skip invalid or unavailable hints within the original deadline and [failure recovery rules](#failure-recovery).
 
 **Embedding model.** Use semantic search to select reviewed references for the solver. Each auxiliary model is optional. Unless the user explicitly requires an unavailable backend, report any fallback and continue with the compact reference if time remains.
 
@@ -312,48 +320,79 @@ List `sqlite-vec` as an optional Arch dependency. Load only `/usr/lib/vec0.so` o
 
 ## Unit identification and dimensional analysis
 
-After the scalar milestone, let the decision model help identify quantities, mixed units, the requested output and ambiguities. Reuse `llm_decision_model`. Unit checks run whenever the evaluator accepts typed quantities, even with both auxiliary models disabled.
+**Phase 11 must support typed calculations with the solver alone.** Run local recognition and dimensional checks even when both auxiliary models are disabled. Preserve the full reviewed catalog from Phase 10. Reuse current settings and add no preferences unless the evaluation demonstrates a need.
 
-Suppose the user asks “A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?” A model capable of structured extraction could suggest the following interpretation.
-
-```json
-{
-  "topic": "rates",
-  "quantities": [
-    {"source": "180 miles", "value": "180", "unit": "mi"},
-    {"source": "2 hours", "value": "2", "unit": "hr"},
-    {"source": "30 minutes", "value": "30", "unit": "min"}
-  ],
-  "output_unit": "km/hr",
-  "ambiguities": []
-}
-```
+For example, someone asks “A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?” OmaRPN should identify three quantities, group the two time components and keep the requested target separate from the solver proposal.
 
 ### From words to quantities
 
-1. Recognize explicit literals and unambiguous words with a reviewed mapping to [OmaRPN units](../manual/numbers.md#units). Preserve case and compound units. Keep “6 feet 3 inches” as two quantities belonging to one measurement.
-2. Use the small model for contextual hints where supported. Verify each source phrase against the question, check its number and parse the proposed symbol with the engine. Derive dimensions and conversion needs from validated units. For a label-only classifier, keep the 64-token limit and let the solver handle extraction. Test a separate bounded response of up to 512 tokens and 16 quantities before enabling structured extraction for `tev1:0.8b`.
-3. Ask for clarification when interpretations change the answer, such as US or Imperial gallons (`gal` or `galUK`), or whether “32 degrees” means an angle or a temperature. Never silently substitute a supported unit for an unsupported one.
-4. Send the original wording and checked hints to the solver. Optional embeddings can retrieve reviewed examples of mixed durations and speed conversions. Show the interpreted quantities and target in the preview so the user can correct a mistaken reading.
+1. Recognize quantities locally first. Build a shared dictionary of names, plurals, abbreviations and compound phrases from the [engine unit registry](../manual/numbers.md#units) and reviewed aliases. Preserve symbol case. Record each matched source span, exact number, canonical unit and measurement group.
+2. Bind each proposed measurement to text in the question or a user clarification. Check its value and unit independently against the source, including repeated numbers and mixed measurements. Reject changed values, invented measurements, unsupported units and substitutions such as kilometers for miles. Keep formula constants and engine-generated conversion targets distinct from source measurements.
+3. Use an optional decision hint only where context helps. Keep classification separate from quantity extraction. If a model supports structured extraction, test a separate bounded reply of at most 512 tokens and 16 quantities before enabling it. Verify all fields locally. Label-only models need no extraction call.
+4. Clarify only unresolved choices that materially change the answer. Examples include US versus Imperial gallons, degrees as angle or temperature, pounds as mass or currency, short versus long or metric tons, weight versus fluid ounces and meters versus minutes. Respect explicit OmaRPN literals. Recheck the interpretation after each answer within the existing two-round limit.
+5. Send the original wording and compact, verified hints to the solver. Include a target only when explicit or confirmed. Show inferred dimensions as assumptions. Keep example retrieval optional.
+
+| Source | Interpretation |
+| --- | --- |
+| 180 miles | `180_mi` |
+| 2 hours and 30 minutes | `2_hr 30_min +` |
+| 6 feet 3 inches | `6_ft 3_in +` |
+| 32°F | `32_degF` |
+| 90 degrees in an angle calculation | `90_deg` |
+| kilometers per hour | Target `km/hr` |
 
 ### Engine verification
 
-Extend the restricted profile to allow validated quantity literals and `convert`. Preserve typed operands through each step. Follow the engine's rules for offset temperatures, compatible addition and cancellation of like dimensions. For an explicit or user-confirmed target, keep it independent of the solver's answer and have the evaluator append the target and conversion. Show the complete calculation in the preview.
+Extend the restricted story profile with validated quantity literals and controlled conversion. Reuse the shared engine's unit parser and arithmetic. Preserve full-precision values and units at every step. Check compatible addition, compound dimensions, cancellation of like dimensions and the supported operations for each quantity. Reject unknown units and invalid combinations. Never attach a label to a bare result to satisfy a requested dimension.
+
+Distinguish absolute temperatures from temperature differences. Apply offsets only to absolute conversions. If the engine cannot represent a requested interval correctly, reject it. For typed trigonometric inputs, an explicit validated angle unit takes precedence over DEG, RAD or GRAD without changing the session mode. Keep the active mode for untyped inputs.
+
+For the speed problem, have the solver propose `180_mi 2_hr 30_min + /`. Keep the target independent of the solver and let OmaRPN append `1_km/hr convert` exactly once. Multiplication in place of division yields length times time and must fail conversion to speed. Preserve the live stack and undo history. If enabled, the existing single repair may include the expected and actual dimensions. Never send manual edits for repair.
+
+### Unit-aware review and acceptance
+
+Use the current review layout, keyboard controls and footer in both clients. Show the verified source quantities, grouping and target alongside the interpretation and assumptions. Display the complete expression, including any engine-added conversion. For example, in session mode the review could read as follows.
 
 ```text
+Question
+A car travels 180 miles in 2 hours and 30 minutes.
+What is its average speed in kilometers per hour?
+
+Interpretation
+Divide distance by the total elapsed time.
+
+Quantities
+Distance    180 mi
+Duration    2 hr + 30 min
+Target      km/hr
+
+RPN
 180_mi 2_hr 30_min + / 1_km/hr convert
+OmaRPN
 115.872768_km/hr
+
+Units verified
+
+Check whether the calculation answers your question.
+
+Enter Accept • E Edit RPN • Esc Discard
 ```
 
-Replacing `/` with `*` yields length times time. Conversion to speed fails with `convert: Incompatible units`. Reject the preview and leave the live stack untouched. If repair is enabled, allow the same single retry with the expected and actual dimensions. Repeat validation after any edit. Never attach a unit label to a bare result to make it pass.
+| Review state | Meaning |
+| --- | --- |
+| Verified | The engine calculated a typed result and checked any confirmed target. Display the stored unit. |
+| Suggested | A descriptive label such as apples or employees comes from the model. Mark it unverified and keep it out of the stored value. |
+| Dimensionless | No unit is needed, including when compatible dimensions cancel. |
 
-For typed results, replace the scalar response's suggested unit with the engine's stored unit. Accept the complete value. Where the question gives no definite target, show any inferred dimension as an assumption. Dimensional consistency alone cannot detect a wrong distance, a missing time interval or a mistaken interpretation.
+Unit verification cannot detect every missing input or incorrect interpretation. After each local edit, clear stale model annotations, recheck the typed calculation against the confirmed target and refresh the review. Keep acceptance disabled on failure. Accept the full value once, preserve its unit through undo, redo and session restoration, and record the reviewed expression with units in history and results. Keep source text and clarification answers private. Preview mode remains isolated.
 
 ## Response contract
 
 Version the prompt template, response schema and restricted operation catalog independently. Generate the permitted operations, operand order and examples from the active profile. With fixed revisions and inputs, test that repeated generation produces identical prompts. Run every embedded RPN example through the restricted evaluator and compare its full-precision result with an independently checked expectation.
 
-Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. For the first example:
+Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. In Phase 11 keep the same flat solver reply. Express validated measurements as single RPN tokens such as `180_mi`. A model-supplied `unit` field cannot set or override the target or the engine's stored unit.
+
+The original scalar example uses this reply.
 
 ```json
 {
@@ -378,8 +417,8 @@ Limit the question to 8 KiB, the entire HTTP response to 128 KiB after decompres
 Share a small in-memory evaluator with the [MCP calculate tool](MCP.md#shared-transactions-and-recovery). Either feature can ship independently. Keep networking, credentials, session access and user interaction outside `omarpn_core`.
 
 1. Define a reviewed catalog with canonical token, operand and result types, stack effect, examples and allowed profiles. Derive the model reference and MCP calculation descriptions from it. New engine commands remain unavailable until explicitly reviewed.
-2. Start the story profile with an empty backend, decimal input and real literals, `+`, `-`, `*`, `/` and `sqrt`. Accept only complete signed decimal strings with an optional fractional part. Limit literals to 64 digits. Use engine precision throughout. Phase 10 adds reviewed scalar functions with explicit angle handling and operand limits. Keep fractions, typed units and statistics outside this profile.
-3. Validate the complete array first. Require one token per string, at most 128 tokens, stack depth at most 32, no underflow and exactly one final scalar. Check operand order with subtraction and division. Dispatch directly to reviewed engine operations. Reject aliases, names, quotes, programs, loops, shifts, registers, mode changes and terminal commands.
+2. Start the story profile with an empty backend, decimal input and real literals, `+`, `-`, `*`, `/` and `sqrt`. Accept only complete signed decimal strings with an optional fractional part. Limit literals to 64 digits. Use engine precision throughout. Phase 10 adds reviewed scalar functions with explicit angle handling and operand limits. Phase 11 extends only the story profile with validated quantity literals and controlled conversion. Apply the same numeric limits to each magnitude. Keep fractions and statistics outside this profile.
+3. Validate the complete array first. Require one token per string, at most 128 tokens, stack depth at most 32, no underflow and exactly one final real value, optionally carrying a verified unit in Phase 11. Count any application-added conversion against these limits. Check operand order with subtraction and division. Dispatch directly to reviewed engine operations. Reject aliases, names, quotes, programs, loops, shifts, registers, mode changes and terminal commands.
 4. Evaluate on private state with a 250 ms calculation deadline. Require each nonzero intermediate and final magnitude to be at least 10⁻²⁵⁶ and less than 10²⁵⁷. Check cancellation between operations and bound individual operation costs before dispatch. A deadline alone cannot interrupt a running arithmetic call. Reject errors and nonfinite results. Return a typed `Backend::Value` and display information.
 5. On explicit acceptance push the complete value once through a shared backend operation. Preserve prior stack values, modes, registers and LAST X. Record one undo step. Never parse the rounded preview. Discard stale results if the session, entry or revision changed. Reject acceptance during entry or with all 100 stack levels occupied, preserving undo and redo.
 
@@ -398,7 +437,7 @@ Phase 5 puts consent, clarification limits, timing, cancellation, review and acc
 
 1. **Collect private input.** Keep the question inline after `/ask ` in the normal CLI and TUI input area. Enter submits and Esc cancels. Reserve `?` for clarification. Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
 2. **Track one conversation.** Show progress for each call. In Phase 5, allow one initial solver call, up to two clarification resubmissions and at most one optional arithmetic repair. That gives a ceiling of three calls by default or four with repair enabled. If more information is still needed after two rounds, invite the user to restate the problem. Carry the remaining `llm_timeout` budget, repair allowance and [inspection](#request-inspection) across all calls. Pause the clock for user input and resume with the remaining time.
-3. **Review the interpretation.** Show the model's interpretation, assumptions and suggested unit alongside the evaluated RPN and OmaRPN result. Label suggested units as unverified. Remind the user to check whether the expression answers the question.
+3. **Review the interpretation.** Show the interpretation, assumptions, evaluated RPN and result using the [unit review states](#unit-aware-review-and-acceptance). Remind the user to check whether the expression answers the question.
 4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
 5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Use Enter in both clients. Review must never trigger idle stack shortcuts. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
 6. **Recover safely.** Ctrl+C, Escape or EOF cancels the active interaction. Restore terminal settings, invalidate pending replies and preserve calculator state and undo history on cancellation, timeout or failure before acceptance. Allow ordinary calculations and new requests immediately after returning to the prompt.
@@ -548,8 +587,25 @@ Record the application commit, dataset, prompt, schema and operation catalog rev
 | 7 | CLI and TUI parity on the same hardware |
 | 8 | Keyword examples from the knowledge library |
 | 9 | Compare all four retrieval modes with `--with-retrieval`. Measure relevance, accuracy, latency, model residency and cost. |
-| 10 | Classifier hints with `--with-decision`, combined retrieval and decision models, and unit checks |
-| 11 | Paired reasoning comparisons and bounded configuration optimization |
+| 10 | Compare base, full and dynamic operation catalogs with `--compare-functions`. |
+| 11 | Compare [typed calculations and optional hints](#phase-11-unit-evaluation), including `--with-decision`. |
+| 12 | Paired reasoning comparisons and bounded configuration optimization |
+
+### Phase 11 unit evaluation
+
+Run an approved, bounded comparison with the same solver, full function catalog, questions, sampling and context limits. Rotate order and record actual calls and fallbacks. Keep the scalar baseline in the benchmark harness only. All interactive typed calculations must pass engine validation.
+
+| Configuration | What it measures |
+| --- | --- |
+| Phase 10 solver alone | Scalar answer and suggested-unit baseline |
+| Solver with local quantity recognition and typed evaluation | Benefit of deterministic handling without auxiliary models |
+| Typed solver and decision model | Added value of classification |
+| Typed solver and embeddings | Added value of retrieved examples |
+| Typed solver with both auxiliary models | Combined accuracy, latency and resource use |
+
+Include held-out cases for mixed measurements, compound units, absolute temperatures and intervals, rates, explicit angles across calculator modes, ambiguous terms, changed or omitted quantities, unsupported units and incompatible dimensions. Keep scalar regression cases. Use independent reference answers and specify when clarification or refusal is expected.
+
+Report numeric accuracy, unit and target accuracy, incorrect proposals that passed validation, false refusals and unnecessary clarifications separately. Record extra API calls, prompt and output tokens, end-to-end latency, model loads and peak GPU memory where observable. Mark unknown measurements explicitly. Compare each auxiliary configuration against the typed solver alone before recommending changes to defaults.
 
 ### Required live release evaluation
 
@@ -742,9 +798,11 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 
 ### LLM-11 — Decision model and units
 
-- [ ] **11A** Add optional classification and topic hints. Measure false refusals and unnecessary clarifications.
-- [ ] **11B** Extract quantities and targets, verify hints against the question and clarify ambiguous units.
-- [ ] **11C** Extend the evaluator with typed quantities and conversion. Check dimensions independently and preserve units through acceptance and undo.
+- [x] **11A — Optional decision model.** Add [advisory classification](#optional-small-models), bounded replies, inspection and safe fallback. Verify that an unset model makes no calls.
+- [ ] **11B — Quantity recognition.** [Recognize and group quantities locally](#from-words-to-quantities), verify model hints against source text, identify targets and clarify material ambiguities.
+- [ ] **11C — Typed execution.** [Validate units and dimensions](#engine-verification) in the restricted evaluator, handle angles and temperatures and append confirmed conversions independently.
+- [ ] **11D — Review and session integration.** Implement [unit-aware review](#unit-aware-review-and-acceptance) in both clients. Test edits, preview isolation, history, acceptance, undo, redo and session restoration.
+- [ ] **11E — Comparative evaluation.** Run the [five configurations](#phase-11-unit-evaluation) with approval. Report correctness, safety, inference costs and resource use before recommending defaults.
 
 ### LLM-12 — Reasoning and configuration optimization
 

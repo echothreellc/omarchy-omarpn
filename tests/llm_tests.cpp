@@ -375,6 +375,13 @@ int main(int argc, char **argv) {
                 CHECK(calc.results(true).isEmpty());
                 return answer;
             };
+            CHECK(config.assign("llm_decision_model", "classifier"));
+            solver.llm.configure(config);
+            CHECK(solve({R"({"action":"unsupported","topic":"speed"})", solved}).id);
+            CHECK(wire.contains("Possible topic: speed"));
+            CHECK(solve({R"({"action":"calculate","topic":"inject"})", solved}).id);
+            CHECK(!wire.contains("Possible topic:"));
+            config.saved.remove("llm_decision_model");
             config.saved.remove("llm_retrieval_mode");
             config.saved.remove("llm_embedding_model");
             solver.llm.configure(config);

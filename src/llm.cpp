@@ -170,7 +170,8 @@ void Client::record(const Request &request, const Response &response, const QStr
         lines << "thinking = " + settings.value(role + "thinking") +
                  "  temperature = " + settings.value("llm_temperature") +
                  "  context = " + settings.value("llm_context_size") +
-                 "  max_tokens = " + settings.value("llm_max_tokens");
+                 "  max_tokens = " + (request.role == Role::Decision ?
+                     QString::number(qMin(64, settings.value("llm_max_tokens").toInt())) : settings.value("llm_max_tokens"));
         const auto &refs = request.references;
         lines << QString("functions = [%1]  function_tokens_estimate = %2")
             .arg(refs.functions.tokens.join(", ")).arg(refs.functions.estimate);

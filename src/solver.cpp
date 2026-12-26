@@ -158,7 +158,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                generation == llm.generation;
     };
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
-    const auto initial = storyRequest(question);
+    auto initial = storyRequest(question);
     const auto mode = preferences.value("llm_retrieval_mode");
     const auto policy = benchmarkFunctions.value_or(Knowledge::FunctionMode::Full);
     QString discoveryText = question;
@@ -170,6 +170,48 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     QJsonArray exchanges;
     // Leave at least half of the inference deadline for solving.
     request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
+    if (!preferences.value("llm_decision_model").isEmpty()) {
+        Request hint;
+        hint.role = Role::Decision;
+        hint.input = question;
+        hint.deadline = QDeadlineTimer(request.deadline.remainingTime() / 4);
+        const QStringList topics{"speed","time","distance","area","volume","temperature",
+                                 "conversion","arithmetic","percent","geometry","other"};
+        hint.instructions = R"(Classify only. Return JSON {"action":"calculate","topic":"speed"}. )"
+            "Actions: calculate, clarify, unsupported, uncertain. Optional topic: " + topics.join(", ");
+        if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
+        Response reply;
+        QElapsedTimer timer;
+        timer.start();
+        auto error = llm.start(hint, confirmModel, [&](Response r) { reply = std::move(r); });
+        if (error == Error::None) {
+            waitForModel(llm);
+            if (llm.busy()) llm.cancel();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            error = reply.error;
+        } else reply.error = error;
+        if (!current()) return fail(Error::Cancelled);
+        const auto object = strictObject(reply.content.toUtf8());
+        const auto action = object.value("action").toString();
+        const auto topic = object.value("topic").toString();
+        QString status = "fallback";
+        if (error == Error::None && !hint.deadline.hasExpired() &&
+            QStringList{"calculate","clarify","unsupported","uncertain"}.contains(action) &&
+            (object.size() == 1 || (object.size() == 2 && topics.contains(topic)))) {
+            status = action;
+            if (!topic.isEmpty()) {
+                status += " " + topic;
+                initial.instructions += "Possible topic: " + topic + ".\n";
+                request.instructions = initial.instructions;
+            }
+        }
+        const auto elapsed = timer.elapsed();
+        llm.record(hint, reply, status, elapsed);
+        if (decisionAttempt) decisionAttempt(status, reply, elapsed);
+        if (error == Error::Cancelled || error == Error::Consent || error == Error::Credential ||
+            error == Error::Authentication || error == Error::Redirect || error == Error::Unsupported)
+            return fail(error);
+    }
     auto retrieve = [&]() -> Error {
         if (mode != "semantic" && mode != "hybrid") {
             references = Knowledge::select(discoveryText, preferences);

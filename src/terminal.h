@@ -103,6 +103,7 @@ public:
     std::function<void(int, int)> storyProgress;
     // Benchmarks reserve a call before dispatch and observe only validated
     // status and usage. Interactive clients leave these hooks empty.
+    std::function<void(const QString &, const Llm::Response &, qint64)> decisionAttempt;
     std::function<bool()> reserveStoryCall;
     std::optional<Knowledge::FunctionMode> benchmarkFunctions;
     bool benchmarkSkipExamples = false;
