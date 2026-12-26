@@ -84,8 +84,9 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
 | `llm_decision_model` | unset | Optional classifier on the configured server. |
 | `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
-| `llm_retrieval_count` | `4` | Positive integer limiting reference entries per question. |
-| `llm_retrieval_budget` | `2048` | Positive integer limiting prompt tokens for retrieved references. |
+| `llm_retrieval_keywords` | `on` | Enable local keyword examples for the solver. Turning this off leaves offline help available. |
+| `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
+| `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
 | `llm_retrieval_cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
 | `llm_retrieval_backend` | `auto` | Search with `auto`, `cpp` or `sqlite-vec` as described [below](#storage-and-search-selection). |
 
@@ -157,7 +158,7 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | --- | --- |
 | Solver unavailable or authentication rejected | Stop and identify the affected role without revealing credentials. Never retry rejected credentials. |
 | Decision service unavailable | Skip classification and use the original question. |
-| Embedding service unavailable | Use local keyword lookup and identify the fallback. |
+| Embedding service unavailable | Use local keyword lookup when enabled, otherwise the compact prompt. Identify the fallback. |
 | SQLite unavailable | Use memory for `auto` or `cpp`. Stop if `sqlite-vec` was explicitly required. |
 | Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
 | Context too small | Remove optional references before sending. If still too large or rejected by the server, explain how to adjust the budget. |
@@ -225,8 +226,8 @@ Storage controls where catalog vectors live. The backend controls how OmaRPN ran
 /config set llm_context_size 16384
 /config set llm_decision_model tev1:0.8b
 /config set llm_embedding_model nomic-embed-text:latest
-/config set llm_retrieval_count 4
-/config set llm_retrieval_budget 2048
+/config set llm_retrieval_count 2
+/config set llm_retrieval_budget 512
 /config set llm_retrieval_cache sqlite
 /config set llm_retrieval_backend auto
 ```
@@ -318,7 +319,7 @@ Only probe the trusted system extension path during authorized SQLite retrieval 
 2. Filter unsupported entries using the active profile. Compute the dot product of the normalized query and each normalized document. Rank descending with stable ID tie-breaking. A flat scan costs O(entries × dimensions). At 768 dimensions, 1,000 vectors occupy about 2.93 MiB before metadata. Benchmark larger libraries before considering approximate search.
 3. Preserve exact command and unit matches. Remove duplicate examples, skip low-quality matches using thresholds calibrated per model and allow fewer than four results. Optional classifier topics can boost relevance. Never exclude all other topics based on a predicted label.
 4. Reserve room for instructions, question, clarification and output first. Include whole entries up to the smaller of the remaining context and retrieval budget, subject to the count limit. Skip oversized entries. Show reference IDs in the preview for inspection. Similarity is a ranking signal and cannot establish correctness.
-5. Send the assembled prompt to `granite4.2:3b` in the example setup. Apply the same independent token and dimensional checks even when a retrieved example looks identical. If embeddings are disabled or unavailable, use local keyword matches or the compact reference. Never switch servers.
+5. Send the assembled prompt to `granite4.2:3b` in the example setup. Apply the same independent token and dimensional checks even when a retrieved example looks identical. If embeddings are disabled or unavailable, use local keyword matches when enabled or the compact reference. Never switch servers.
 
 ### Diagnostics and implementation milestones
 
@@ -696,8 +697,33 @@ Reuse the [shared conversation controller](#interactive-conversation-lifecycle).
 
 ### LLM-8 — Mathematical knowledge library
 
-- [ ] **8A (R1)** Define versioned reference entries with stable IDs and verify examples against the engine.
-- [ ] **8B (R1)** Bundle the library and add deterministic keyword lookup for solver prompts and conventional help.
+Keep the solver response schema unchanged. Keyword lookup runs locally in both terminal clients without embeddings, a database, a classifier or additional API requests.
+
+- [ ] **8A (R1) — Build and verify the library.**
+  - Start with 30–50 [reviewed entries](#reviewed-content) with stable IDs and versions. Prioritize percentages, discounts, taxes, markups, reverse percentages and multistep problems. Include rates, consumption, production, time, distance, speed, ratios, proportions, averages, weighted averages and basic geometry.
+  - Validate the schema, unique IDs and operation dependencies. Derive syntax and operand order from the operation catalog. Run executable examples against the engine and check stored results against independent references. Fail tests on stale or invalid entries.
+  - Keep entries requiring unsupported operations or units available for offline help only. The cylinder conversion example must wait for a compatible unit-aware solver profile.
+
+- [ ] **8B (R1) — Integrate keyword lookup and inspection.**
+  - Bundle the library for both clients, including headless builds. Reuse it for conventional offline help. Add `llm_retrieval_keywords` to switch solver examples on or off independently of help and embeddings.
+  - Prefer meaningful phrases over isolated words. Support exclusion phrases and a tested minimum score. Break equivalent ties by stable ID. Omit weak, ambiguous, duplicate or contradictory matches. Test “20% of 450”, “20% off 450”, “20 is what percentage of 450?” and “percentage increase from 20 to 450” separately.
+  - Change the configurable defaults from four references and 2,048 tokens to two references and 512 tokens total. Preserve explicit settings. Normally include one worked example. Reserve space for instructions, the question, clarifications and output first. Skip entire entries that do not fit.
+  - Send only a compact hint and example. Keep library JSON and ranking metadata out of the prompt. Use the question’s values and apply normal RPN validation and approval rules.
+  - Show retrieval mode, reference count, stable IDs and reference token use in `/llm inspect`. Label estimates and explain when no match was used. Update command help and both terminal manuals.
+
+  The solver receives a short example like this.
+
+  ```text
+  Discounted price
+  Example: $120 with 25% off
+  RPN: 120 1 25 100 / - *
+  ```
+
+- [ ] **8C (R1) — Measure the benefit before Phase 9.**
+  - Keep benchmark questions separate from bundled examples. Reserve unseen scenarios, paraphrases and changed values for evaluation. Include unrelated questions, misleading keyword overlaps and cases that expose copying of example numbers.
+  - Run paired, approved `bin/llm-test` comparisons with keywords off and on. Disable embeddings and decision hints in both runs. Hold the model, reasoning, sampling, base prompt, hardware and cases constant. Record library and prompt revisions.
+  - Report relevant, missed and irrelevant matches, copied values, first-pass validity, answer accuracy by category, regressions, prompt tokens, request counts and latency. Compare percentages and multistep results with the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline).
+  - Record whether to keep, tune or disable keyword examples by default. Identify remaining retrieval failures that might justify embeddings. Defer Phase 9 if the expected improvement does not justify its hardware, latency and maintenance costs.
 
 ### LLM-9 — Semantic retrieval
 
@@ -749,7 +775,7 @@ Version the knowledge library, individual entries, prompt templates, response sc
 
 1. Build the shared evaluator and catalog. Test invalid tokens in every position, hidden commands, malformed numbers, domain errors, operand order, cancellation and limits. Verify stored precision, LAST X, undo, redo and stale-session rejection. Run engine coverage.
 2. Deliver the two-setting OpenAI-compatible path in both terminals. Add native Ollama context control and explicit authentication tests. Use a local mock server in CI. Check exact payloads, secret redaction, redirects, timeout, late responses, oversized replies, injection attempts and zero requests while disabled. Exercise both terminals through pseudo-terminals with highlighting on and off. Inspect raw history and saved sessions. Update help, completion, translations, README and manuals at implementation time.
-3. Complete [retrieval milestones R1–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Reuse the [versioned evaluation dataset](#version-and-validate-the-dataset) as each configuration ships. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
+3. Complete R1 and record the Phase 8C decision. If semantic retrieval proceeds, complete [R2–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Reuse the [versioned evaluation dataset](#version-and-validate-the-dataset) as each configuration ships. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
 4. Test the [unit-aware profile](#unit-identification-and-dimensional-analysis) with mixed measurements, compound units, temperature offsets, dimensionless ratios, ambiguous gallons and deliberately incompatible results. Compare deterministic parsing alone with classifier hints and structured extraction. Score quantity recognition, target selection, unnecessary clarification and incorrect acceptance separately. Verify typed values survive acceptance and undo/redo.
 5. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
 
