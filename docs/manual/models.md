@@ -3,7 +3,7 @@
 The assistant is optional and disabled by default. Both terminal clients
 share the same settings. Use `/llm status` to inspect them locally. Startup,
 Tab completion, help and settings changes never contact a provider.
-Use [interactive CLI question entry](cli.md#ask-a-question) to try the solver.
+Try the solver in the [interactive CLI](cli.md#ask-a-question) or [TUI](tui.md#ask-a-question).
 See [live evaluation](llm-evaluation.md) to benchmark models on curated questions.
 
 For a local Ollama server using its OpenAI-compatible interface, enter
@@ -147,7 +147,7 @@ text already printed by your terminal.
 
 ## How the shared solver checks a proposal
 
-The CLI sends the question separately from the instructions. Both native
+Both clients send the question separately from the instructions. Both native
 Ollama and OpenAI-compatible endpoints receive a JSON object request.
 OmaRPN checks the same three shapes locally for both providers. A reply can
 propose RPN, ask a clarifying question or explain why the problem is unsupported.

@@ -337,7 +337,8 @@ def plan(args, send):
           " Temperature:", settings["temperature"], " Timeout:", settings["timeout"])
     print("Solver only. Cases:", ", ".join(manifest["cases"]))
     if args.all:
-        print("Unavailable until later phases: TUI, keywords, retrieval, decision model, combined modes")
+        print("CLI and TUI share this solver. Verify interactive parity separately with the terminal tests.")
+        print("Unavailable until later phases: keywords, retrieval, decision model, combined modes")
     print(f"{args.repeat} repetition(s). Maximum {limit} requests including discovery. Charges may apply.")
     return manifest, cases
 

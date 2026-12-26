@@ -154,3 +154,23 @@ Use this report for automated comparisons only. Release review remains
 open for 35 subjective assessments, repeated measurements and verified
 reference hardware. Reproduce with `--repeat 1 --thinking off` on the same
 model and endpoint. The earlier failed safety run remains disqualified.
+
+## CLI and TUI parity
+
+Both clients use the same solver configuration. `bin/llm-test --all`
+measures that solver once per case and repetition. Run `bin/test` to
+exercise both interactive clients with the same loopback replies and
+compare their requests. For live review, use isolated, fresh sessions on
+the same host. Set `llm_execution` to `preview`, match the baseline model
+and sampling settings, and approve the destination and call limit before
+sending the same curated question in each client.
+
+For Phase 7, both clients sent the `rates02` pump question to the Phase 6
+Gemma endpoint with thinking off. A temporary local relay forwarded four
+chat requests, one per client per pass. The JSON bodies were byte-for-byte
+identical within each pair. The first CLI request returned HTTP 200 but
+the harness did not observe a review. Its cause and accuracy are unknown.
+The TUI showed 450 liters in 0.79 seconds. On repeat both showed
+`18 25 *` and 450 liters, in 0.81 seconds for the CLI and 0.99 seconds
+for the TUI. These timings include consent submission through review.
+This one-case check cannot establish overall accuracy or a speed difference.

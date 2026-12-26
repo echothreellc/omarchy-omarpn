@@ -7,7 +7,9 @@ namespace Tui {
 // Hand off at the first separator, before recall, history expansion or
 // multiline parsing can see question text. This also handles bracketed paste.
 void Workspace::privateInput(Screen &screen) {
-    if (draft.text.size() < 5 || draft.text.find(L'/') == std::wstring::npos) return;
+    if (draft.text.size() < 5) return;
+    const auto start = draft.text.find_first_not_of(L" \t\n");
+    if (start == std::wstring::npos || draft.text[start] != L'/') return;
     static const QRegularExpression prefix(R"(^\s*/ask\s+)");
     const auto line = QString::fromStdWString(draft.text);
     const auto end = prefix.match(line).capturedEnd();
@@ -94,10 +96,9 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
     int scroll = 0;
     bool burst = false;
     while (screen.freshInput()) {
-        QString footer = "Esc  " + QObject::tr("Close");
-        if (solved) footer = storyHints(session, screen.draftWidth());
         const auto body = proposal.review() + "\n\n" + QObject::tr("Question") + ": " + *question;
         while (true) {
+            const auto footer = solved ? storyHints(session, screen.draftWidth()) : "Esc  " + QObject::tr("Close");
             const auto event = screen.storyEvent(body, footer, scroll);
             if (event.key == Key::Cancel) {
                 commands.discardStory();

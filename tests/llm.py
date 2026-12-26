@@ -121,15 +121,15 @@ class Terminal:
 
 
 @contextmanager
-def terminal(env, *args):
+def terminal(env, *args, client=binary):
     master, slave = pty.openpty()
     termios.tcsetwinsize(slave, (45, 300))
     saved = termios.tcgetattr(slave)
-    with subprocess.Popen([binary, *args], stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
+    with subprocess.Popen([client, *args], stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
         try:
             term = Terminal(master)
             term.proc = proc
-            term.expect("OmaRPN" if tui else "omarpn>")
+            term.expect("OmaRPN" if client.name.endswith("-tui") else "omarpn>")
             yield term
             term.send("/quit\r")
             assert proc.wait(5) == 0
@@ -309,6 +309,99 @@ def check_tls(root, env, config):
         finally:
             tls.shutdown()
             thread.join()
+
+
+def check_tui_recovery(env, server, config):
+    server.calls.clear()
+    config.write_text(config.read_text() + "llm_timeout = 1\n")
+    solved = dict(status="solved", interpretation="long explanation " * 24,
+                  unit="liters", assumptions=[], tokens=["18", "25", "*"])
+    with terminal(env) as term:
+        def resize(cols, rows):
+            termios.tcsetwinsize(term.fd, (rows, cols))
+            term.proc.send_signal(signal.SIGWINCH)
+
+        term.send("46379\r\x0c")
+        term.expect("Stack [1]")
+        files = [config.parent / name for name in ("history", "session")]
+        before = [p.read_bytes() for p in files]
+        for mode in ("cancel", "timeout"):
+            server.mode = mode
+            ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
+            term.send("/ask private slow\r")
+            if mode == "cancel":
+                term.expect("[y/N]")
+                term.send("y\r")
+            try:
+                assert ready.wait(3)
+                term.expect("Solver request")
+                if mode == "cancel":
+                    resize(30, 8)
+                    term.expect("40 x 10")
+                    term.proc.send_signal(signal.SIGINT)
+                    time.sleep(.1)
+                    resize(80, 24)
+                    term.expect("Cancelled")
+                else:
+                    term.expect("llm_timeout")
+            finally:
+                release.set()
+            assert finished.wait(2)
+
+        server.mode = "story"
+        server.answers = [{"status": "clarification", "question": "Private follow-up?"}, solved, solved]
+        term.send("/ask private clarification\r")
+        term.expect("Private follow-up?")
+        term.send("\x04")
+        term.expect("Cancelled")
+        term.send("/ask private resize\r")
+        term.expect("[Esc] Discard")
+        resize(40, 10)
+        term.expect("long explanation")
+        term.expect("[a]   [e]   [Esc]")
+        term.send("\x1b[6~" * 5)
+        term.expect("OmaRPN: 450")
+        resize(30, 8)
+        term.expect("40 x 10")
+        term.send("a")
+        time.sleep(.1)
+        resize(90, 24)
+        term.expect("[Esc] Discard")
+        term.send("e")
+        term.expect("Review")
+        term.proc.send_signal(signal.SIGINT)
+        term.expect("Stack [1]")
+        term.send("65432\x0f/ask\r")
+        term.expect("Submit")
+        term.send("private action\r")
+        term.expect("[Esc] Discard")
+        term.send("\x1b")
+        term.expect("65432")
+        assert [p.read_bytes() for p in files] == before
+        term.send("\x01\x0b12 34 +\r\x0c")
+        term.expect("Stack [2]")
+        term.expect("46")
+    assert len(server.calls) == 5
+    assert all(b"private" not in p.read_bytes() for p in files)
+    server.mode = "normal"
+
+
+def check_parity(env, server):
+    server.mode = "story"
+    server.calls.clear()
+    server.answers = [dict(status="solved", interpretation="Multiply", assumptions=[],
+                           unit="liters", tokens=["18", "25", "*"])] * 2
+    for client in (binary.with_name("omarpn-cli"), binary):
+        with terminal(env, "--fresh", client=client) as term:
+            term.send("/ask private pump\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            term.expect("OmaRPN: 450")
+            term.expect("[Esc] Discard")
+            term.send("\x1b")
+            time.sleep(.12)
+    assert len(server.calls) == 2 and server.calls[0] == server.calls[1]
+    server.mode = "normal"
 
 
 def check_tui_ask(env, server):
@@ -639,6 +732,14 @@ highlight = {highlight}
     review_check = check_tui_review if tui else check_review
     review_check(dict(env, XDG_CONFIG_HOME=str(review), XDG_STATE_HOME=str(review)),
                  server, review_config, "preview" if native == (highlight == "off") else "session")
+    if tui and highlight == "on":
+        check_parity(env, server)
+        recovery = root / "recovery"
+        test_config = recovery / "omarpn-cli/config"
+        test_config.parent.mkdir(parents=True)
+        test_config.write_text(config.read_text())
+        check_tui_recovery(dict(env, XDG_CONFIG_HOME=str(recovery), XDG_STATE_HOME=str(recovery)),
+                           server, test_config)
     check_recovery(env, server, config, native, "preview" if highlight == "off" else "session")
     if highlight == "off":
         check_inspection_lifetime(env, server)

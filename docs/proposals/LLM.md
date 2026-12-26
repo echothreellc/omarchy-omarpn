@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–6 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and review keys. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–7 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and review keys. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Phase 7 will bring the same interaction to the TUI. The desktop, batch modes and calculator library need no model or network service.
 
@@ -689,10 +689,10 @@ Reuse the [shared conversation controller](#interactive-conversation-lifecycle).
   - Match the CLI review keys in menus, help and footer hints. Use **e** to edit and **Esc** to discard. In `session` mode, require a fresh **a** keystroke to accept once. Ignore queued or pasted confirmations. Enter and Backspace must never accept or change the stack during review. Omit acceptance in `preview` mode.
   - Reuse the TUI editor with syntax highlighting. Revalidate and recalculate locally as the expression changes. Clear stale interpretation, assumptions and units on edit. Disable acceptance until validation succeeds.
   - Document that accepted RPN can reveal sensitive quantities. Only the final accepted expression enters command history.
-- [ ] **7C — Verification.** Test both terminal clients against the same fixtures and compare the requests they send under identical settings.
+- [x] **7C — Verification.** Test both terminal clients against the same fixtures and compare the requests they send under identical settings.
   - Exercise live resizing at 40 × 10, below the minimum and back to a larger window. Verify scrolling, focus, workspace recovery and terminal restoration.
   - Test cancellation at every stage, timeouts, late replies, pasted and queued input, privacy and recovery. Compare stack, results, history, undo and saved sessions after acceptance, preview and discard.
-  - Run a bounded, approved live CLI/TUI comparison on the same hardware using the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline). Record accuracy, latency and any differences in request counts or behavior.
+  - Run a bounded, approved live CLI/TUI comparison on the same hardware using the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline). Record [accuracy, latency and any differences in request counts or behavior](../manual/llm-evaluation.md#cli-and-tui-parity).
 
 ### LLM-8 — Mathematical knowledge library
 
