@@ -9,6 +9,7 @@ void resetHistory(int limit, const QList<QByteArray> &lines);
 void remember(const QByteArray &command);
 bool isQuestion(const QString &line);
 bool readPrivate(QString &text);
+char reviewKey(bool accept);
 bool confirmModel(const QString &prompt);
 int readKey(bool blocking);
 bool readResponse(QString &text, int cursor, bool overwrite);

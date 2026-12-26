@@ -101,10 +101,10 @@ QString Solution::review() const {
     if (outcome == Outcome::Clarification) lines << QObject::tr("Question") + ": " + text;
     if (outcome == Outcome::Unsupported) lines << QObject::tr("Unsupported") + ": " + text;
     if (outcome == Outcome::Solved && id) {
-        lines << QObject::tr("Interpretation") + ": " + text;
+        if (!text.isEmpty()) lines << QObject::tr("Interpretation") + ": " + text;
         for (const auto &item : assumptions) lines << QObject::tr("Assumption") + ": " + item;
         lines << "RPN: " + tokens.join(' ') << "OmaRPN: " + result;
-        if (!unit.isEmpty()) lines << QObject::tr("Proposed unit") + ": " + unit;
+        if (!unit.isEmpty()) lines << QObject::tr("Suggested unit (unverified)") + ": " + unit;
         lines << QObject::tr("Check whether the calculation answers your question.");
     }
     return lines.join('\n');
@@ -112,6 +112,21 @@ QString Solution::review() const {
 }
 
 namespace Terminal {
+Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QString &expression) {
+    const auto tokens = expression.simplified().split(' ', Qt::SkipEmptyParts);
+    const auto calculation = reviewStory(proposal.id, tokens, StorySource::Edit);
+    if (!calculation) return StoryStatus::Stale;
+    if (tokens != proposal.tokens) {
+        proposal.text.clear();
+        proposal.assumptions.clear();
+        proposal.unit.clear();
+        proposal.repaired = false;
+    }
+    proposal.tokens = tokens;
+    proposal.result = calculation->display();
+    return calculation->error() == Restricted::Error::None ? StoryStatus::Reviewed : StoryStatus::Invalid;
+}
+
 Llm::Solution Workspace::solveStory(const QString &question) {
     using namespace Llm;
     llm.beginInspection();

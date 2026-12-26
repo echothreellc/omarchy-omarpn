@@ -308,13 +308,19 @@ def check_ask(env, server, config):
     with terminal(env) as term:
         term.send("/ask\r")
         term.expect("/ask QUESTION")
-        term.send("/ask private-denied\r")
+        for key in ("\x03", "\x04", "\x1b"):
+            term.send("/ask private-consent\r")
+            term.expect("[y/N]")
+            term.send(key)
+            term.expect("Cancelled")
+            term.expect("omarpn>")
+        term.send("/ask killed-secret\x01\x0bprivate-denied\r")
         term.expect("Allow sending your questions")
         term.expect("[y/N]")
         term.send("n\r")
         term.expect("Cancelled")
         assert not server.calls
-        term.send("/as\t" + question + "\r")
+        term.send("/as\t\x19" + question + "\r")
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("fixture unsupported")
@@ -362,6 +368,112 @@ def check_ask(env, server, config):
     assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
     assert b"private-denied" not in (config.parent / "session").read_bytes()
     assert b"fixture unsupported" not in (config.parent / "session").read_bytes()
+    server.mode = "normal"
+
+
+def check_review(env, server, config, execution):
+    server.calls.clear()
+    server.mode = "story"
+    config.write_text(config.read_text() + f"llm_execution = {execution}\nllm_retries = 1\n")
+    solved = dict(status="solved", interpretation="private discount", assumptions=["before tax"],
+                  unit="USD", tokens=["100", "20", "100", "/", "*"])
+    broken = dict(solved, tokens=["100", "0", "/"])
+    history, state = config.parent / "history", config.parent / "session"
+    session = execution == "session"
+    with terminal(env) as term:
+        term.send("87\r")
+        term.expect("omarpn>")
+        before = history.read_bytes(), state.read_bytes()
+        server.answers = [broken, solved]
+        term.send("/llm inspect on\r")
+        term.expect("scrollback")
+        term.send("/ask private price\r")
+        term.expect("[y/N]")
+        term.send("y\r")
+        term.expect("Repaired proposal")
+        term.expect("Interpretation: private discount")
+        term.expect("Assumption: before tax")
+        term.expect("OmaRPN: 20")
+        term.expect("Suggested unit (unverified): USD")
+        assert (b"[a] Accept" in term.expect("[Esc] Discard")) == session
+        term.send("\r\x7f\x1b[200~a\r\x1b[201~")
+        term.send("pasted-a")
+        if not session:
+            term.send("a")
+        time.sleep(.1)
+        term.send("e")
+        term.expect("100 20 100 / *")
+        term.send("\x011\x0b")  # move home, insert 1, kill the suffix
+        term.send(" 0 /\r")
+        term.expect("Invalid expression")
+        term.expect("1 0 /")
+        term.send("\x01\x0b1 2 /\r")
+        output = term.expect("[Esc] Discard")
+        assert b"OmaRPN: 0.5" in output and b"Interpretation" not in output and b"USD" not in output
+        term.send("e")
+        term.expect("1 2 /")
+        term.send("\x01\x0b1 3 /\r")
+        term.expect("OmaRPN: 0.3333333333")
+        term.expect("[Esc] Discard")
+        assert len(server.calls) == 2 and (history.read_bytes(), state.read_bytes()) == before
+        term.send("a" if session else "\x1b")
+        term.expect("omarpn>")
+        if session:
+            assert history.read_bytes().splitlines() == [b"87", b"1 3 /"]
+            term.send("/full\r")
+            term.expect("0." + "3" * 64)
+            term.send("/results\r")
+            term.expect("1 3 /")
+        else:
+            assert (history.read_bytes(), state.read_bytes()) == before
+        term.send("/llm inspect\r")
+        report = term.expect("calls = 2")
+        assert b"repair 2" in report and b"1 3 /" not in report and b"private-trace" not in report
+        term.expect("omarpn>")
+        for key in ("\x1b", "\x04", "\x03"):
+            for editing in (False, True):
+                server.answers = [solved]
+                term.send("/ask private cancel\r")
+                term.expect("[Esc] Discard")
+                if editing:
+                    term.send("e")
+                    term.expect("100 20 100 / *")
+                term.send(key)
+                term.expect("omarpn>")
+        assert len(server.calls) == 8
+        # The search query is visible, but no question should be recalled.
+        # On a failed search Ctrl+G first clears the query, then exits.
+        term.send("\x12private\x07\x07\x01\x0b/history\r")
+        recovered = term.expect("omarpn>")
+        assert b"bck?" in recovered and b"87" in recovered
+        assert b"private price" not in recovered and b"private cancel" not in recovered
+        assert b"100 20" not in recovered
+        for data in (history.read_bytes(), state.read_bytes()):
+            assert all(secret not in data for secret in (b"private", b"before tax", b"1 0 /", b"100 20"))
+    with terminal(env) as term:
+        if session:
+            term.send("undo\r")
+            assert b"0.333333" not in term.expect("omarpn>")
+        term.send("stack\r")
+        stack = term.expect("omarpn>")
+        assert b"87" in stack and b"0.333333" not in stack
+        if session:
+            server.answers = [solved]
+            term.send("/ask fail save\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            term.expect("[Esc] Discard")
+            lock = config.parent / "history.lock"
+            lock.mkdir()
+            try:
+                term.send("a")
+                term.expect("Result added to the stack, but the session could not be saved.")
+                term.expect("omarpn>")
+            finally:
+                lock.rmdir()
+            term.send("undo\r")
+            result = term.expect("omarpn>")
+            assert b"87" in result and b"20" not in result
     server.mode = "normal"
 
 
@@ -428,6 +540,12 @@ highlight = {highlight}
         ask_config.parent.mkdir(parents=True)
         ask_config.write_text(config.read_text())
         check_ask(dict(env, XDG_CONFIG_HOME=str(private), XDG_STATE_HOME=str(private)), server, ask_config)
+        review = root / "review"
+        review_config = review / "omarpn-cli/config"
+        review_config.parent.mkdir(parents=True)
+        review_config.write_text(config.read_text())
+        check_review(dict(env, XDG_CONFIG_HOME=str(review), XDG_STATE_HOME=str(review)),
+                     server, review_config, "preview" if native == (highlight == "off") else "session")
     check_recovery(env, server, config, native, "preview" if highlight == "off" else "session")
     if highlight == "off":
         check_inspection_lifetime(env, server)

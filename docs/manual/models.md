@@ -39,8 +39,9 @@ reserved for later phases.
 
 ## Session or preview
 
-Both clients share `llm_execution`. The setting is available now for the
-planned `/ask` interface. It does not change the diagnostic commands.
+Both clients share `llm_execution`. It controls [CLI review](cli.md#review-and-edit).
+The TUI supports diagnostics, with question entry planned for Phase 7.
+This setting does not change diagnostic commands.
 
 - **Session** is the default. After you explicitly accept a calculation,
   OmaRPN pushes the full-precision value as one undo step. It records the
@@ -63,7 +64,8 @@ proposals and earlier edits stay out of both records.
 
 ## Provider limits
 
-Both adapters use nonstreaming requests. The default timeout is 120 seconds.
+Both adapters use nonstreaming requests. The default timeout is 120 seconds
+across the entire conversation, excluding time spent waiting for user input.
 Set `llm_timeout` in seconds and `llm_max_tokens` for the output reserve
 (default 4096). With `llm_context_size = auto` the server sets the context.
 An explicit size enables a conservative local estimate using UTF-8 bytes
@@ -121,7 +123,8 @@ Run these commands in order and approve the public example when prompted.
 /llm inspect off
 ```
 
-Inspection is off by default. Arming it covers one question and its follow-ups or one network diagnostic,
+Inspection is off by default. Arming it covers one question and its follow-ups
+or one network diagnostic,
 including all calls in a capabilities test. Local status and capabilities
 reports leave it armed. The view shows the prompt, model settings, validation
 outcome, token counts and timings. A question mark means the measurement
@@ -138,9 +141,8 @@ text already printed by your terminal.
 
 ## How the shared solver checks a proposal
 
-The CLI solver sends the question
-separately from the instructions. Native Ollama receives a schema for the
-three reply types. OpenAI-compatible endpoints receive a JSON object request.
+The CLI sends the question separately from the instructions. Native Ollama
+receives a schema for the three reply types. OpenAI-compatible endpoints receive a JSON object request.
 OmaRPN checks the same three shapes locally for both providers. A reply can
 propose RPN, ask a clarifying question or explain why the problem is unsupported.
 Only the restricted calculator evaluates the tokens. Check the interpretation,
@@ -148,8 +150,8 @@ assumptions and proposed unit yourself. A valid calculation can still answer
 the wrong question.
 
 The default `llm_retries = 0` stops on errors. Setting it to `1` allows
-one extra, potentially billable call for division by zero or a negative
-square root. The solver receives the original task, rejected tokens and
-a short arithmetic error within the original timeout. Local edits stay local.
+one extra, potentially billable call per conversation for division by zero or a negative
+square root. The solver receives the task, any clarification exchanges,
+rejected tokens and a short arithmetic error within the original timeout. Local edits stay local.
 Inspection shows the original and repair separately, followed by combined
 usage. A repaired calculation still requires explicit acceptance in session mode.

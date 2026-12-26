@@ -270,17 +270,65 @@ static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt
     }
 }
 
-static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, const QString &topic) {
-    if (topic == "/ask") {
-        out << "/ask QUESTION" << Qt::endl << QObject::tr("Ask the configured solver. Questions stay out of history.") << Qt::endl;
-        return true;
+// Return true only when the stack changed, including an unsaved push.
+static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
+    using namespace Terminal;
+    using Status = Workspace::StoryStatus;
+    auto &out = workspace.output;
+    auto &err = workspace.errors;
+    auto proposal = workspace.solveStory(question);
+    if (proposal.error != Llm::Error::None) {
+        err << "llm_model: " << Llm::failure(proposal.error) << Qt::endl;
+        return false;
     }
+    const bool session = workspace.preferences.value("llm_execution") == "session";
+    while (true) {
+        out << proposal.review() << Qt::endl;
+        if (proposal.outcome != Llm::Outcome::Solved) return false;
+        const auto key = CliEditor::reviewKey(session);
+        if (key == 'a') {
+            const auto status = workspace.acceptStory(proposal.id);
+            if (status == Status::Accepted) return true;
+            if (status == Status::SaveFailed) {
+                err << QObject::tr("Result added to the stack, but the session could not be saved.") << Qt::endl;
+                return true;
+            }
+            err << (status == Status::Full ? QObject::tr("Stack full") : QObject::tr("Calculation unavailable")) << Qt::endl;
+            return false;
+        }
+        if (key == 'e') {
+            QString expression = proposal.tokens.join(' ');
+            bool reviewed = false;
+            while (CliEditor::readPrivate(expression)) {
+                const auto status = workspace.editStory(proposal, expression);
+                if (status == Status::Stale) {
+                    err << QObject::tr("Calculation unavailable") << Qt::endl;
+                    return false;
+                }
+                if (status == Status::Reviewed) {
+                    reviewed = true;
+                    break;
+                }
+                err << QObject::tr("Invalid expression") << Qt::endl;
+            }
+            if (reviewed) continue;
+        }
+        workspace.discardStory();
+        if (key != 'd') {
+            workspace.llm.clearInspection();
+            out << QObject::tr("Cancelled") << Qt::endl;
+        }
+        return false;
+    }
+}
+
+static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, const QString &topic) {
     if (topic == "/session") {
         CliSessions::help(out);
         return true;
     }
     if (!topic.isEmpty()) {
-        const auto entry = Terminal::lookupHelp(engine, topic);
+        const auto entry = topic == "/ask" ? askHelp() : Terminal::lookupHelp(engine, topic);
         if (entry.usage.isEmpty()) {
             errors << QObject::tr("Unknown help topic: %1").arg(topic) << Qt::endl;
             return false;
@@ -598,11 +646,7 @@ int main(int argc, char **argv) {
                     errors << "/ask QUESTION" << Qt::endl;
                     continue;
                 }
-                const auto solution = workspace.solveStory(question);
-                if (solution.error != Terminal::Llm::Error::None)
-                    errors << "llm_model: " << Terminal::Llm::failure(solution.error) << Qt::endl;
-                else output << solution.review() << Qt::endl;
-                workspace.discardStory();
+                if (askSolver(workspace, question)) print({}, full);
                 continue;
             }
             screen.reset();

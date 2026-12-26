@@ -13,6 +13,25 @@
 #include <csignal>
 
 namespace {
+volatile std::sig_atomic_t cancelled = 0;
+void interruptEditor(int) { cancelled = 1; }
+
+// A delivered SIGINT must restore the terminal just like a typed Ctrl+C.
+struct InterruptGuard {
+    struct sigaction previous{};
+    bool active;
+    InterruptGuard() {
+        struct sigaction handler{};
+        handler.sa_handler = interruptEditor;
+        sigemptyset(&handler.sa_mask);
+        cancelled = 0;
+        active = sigaction(SIGINT, &handler, &previous) == 0;
+    }
+    ~InterruptGuard() {
+        if (active) sigaction(SIGINT, &previous, nullptr);
+    }
+};
+
 struct Editor {
     EditLine *line = el_init("omarpn-cli", stdin, stdout, stderr);
     History *history = history_init();
@@ -185,24 +204,46 @@ void CliEditor::resetHistory(int limit, const QList<QByteArray> &lines) {
     for (const auto &line : lines) remember(line);
 }
 
+namespace {
+struct PromptMode {
+    InterruptGuard guard;
+    termios saved{};
+    bool active = false;
+    const bool bracketed = qgetenv("TERM") != "dumb";
+
+    PromptMode() {
+        if (!guard.active || tcgetattr(STDIN_FILENO, &saved)) return;
+        auto mode = saved;
+        mode.c_lflag &= ~(ICANON | ECHO | ISIG);
+        mode.c_cc[VMIN] = 1;
+        mode.c_cc[VTIME] = 0;
+        active = tcsetattr(STDIN_FILENO, TCSAFLUSH, &mode) == 0;
+        if (active && bracketed) fputs("\033[?2004h", stdout);
+    }
+
+    bool restore() {
+        if (!active) return false;
+        if (bracketed) fputs("\033[?2004l", stdout);
+        fflush(stdout);
+        active = tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved) != 0;
+        return !active;
+    }
+
+    ~PromptMode() { if (active) restore(); }
+};
+}
+
 // Keep consent out of libedit macros, history and completion. Discard typeahead
 // and reject bracketed paste or any escape sequence at this prompt.
 bool CliEditor::confirmModel(const QString &prompt) {
-    termios saved{};
-    if (tcgetattr(STDIN_FILENO, &saved)) return false;
-    auto mode = saved;
-    mode.c_lflag &= ~(ICANON | ECHO | ISIG);
-    mode.c_cc[VMIN] = 1;
-    mode.c_cc[VTIME] = 0;
-    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &mode)) return false;
-    const bool bracketed = qgetenv("TERM") != "dumb";
-    if (bracketed) fputs("\033[?2004h", stdout);
+    PromptMode mode;
+    if (!mode.active) return false;
     fprintf(stdout, "%s ", prompt.toUtf8().constData());
     fflush(stdout);
     QByteArray answer;
     bool accepted = false;
     char c;
-    while (::read(STDIN_FILENO, &c, 1) == 1) {
+    while (!cancelled && ::read(STDIN_FILENO, &c, 1) == 1) {
         if (c == '\n' || c == '\r') {
             accepted = answer.toLower() == "y" || answer.toLower() == "yes";
             break;
@@ -212,10 +253,62 @@ bool CliEditor::confirmModel(const QString &prompt) {
         putchar(c);
         fflush(stdout);
     }
-    if (bracketed) fputs("\033[?2004l", stdout);
     putchar('\n');
     fflush(stdout);
-    return tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved) == 0 && accepted;
+    return mode.restore() && accepted && !cancelled;
+}
+
+// The review has its own input boundary. Flush typeahead before printing
+// choices, and consume a whole bracketed paste even across multiple reads.
+char CliEditor::reviewKey(bool accept) {
+    PromptMode mode;
+    if (!mode.active) return 0;
+    if (accept) printf("%s  ", qPrintable(QObject::tr("[a] Accept")));
+    puts(qPrintable(QObject::tr("[e] Edit RPN  [Esc] Discard")));
+    fflush(stdout);
+    char choice = 0;
+    bool pasting = false, burst = false;
+    QByteArray marker;
+    while (!choice && !cancelled) {
+        char c;
+        if (::read(STDIN_FILENO, &c, 1) != 1 || c == 3 || c == 4) break;
+        if (pasting) {
+            marker = marker.right(5) + c;
+            if (marker.endsWith("\033[201~")) {
+                marker.clear();
+                pasting = burst = false;
+            }
+            continue;
+        }
+        if (c == 27) {
+            pollfd input{STDIN_FILENO, POLLIN, 0};
+            if (poll(&input, 1, 50) <= 0) {
+                choice = 'd';
+                break;
+            }
+            // Only a complete paste opener may enter paste mode. Other
+            // escape sequences cannot contribute a confirmation key.
+            QByteArray sequence;
+            while (sequence.size() < 5 && poll(&input, 1, 50) > 0 && ::read(STDIN_FILENO, &c, 1) == 1) {
+                sequence += c;
+                if (!QByteArrayLiteral("[200~").startsWith(sequence)) break;
+            }
+            if (sequence != "[200~") break;
+            pasting = true;
+        } else {
+            // Reject an entire unframed burst, including a trailing 'a'.
+            // A terminal without paste framing cannot distinguish one
+            // pasted character from a single physical keystroke.
+            pollfd input{STDIN_FILENO, POLLIN, 0};
+            const bool more = poll(&input, 1, 0) > 0;
+            const bool isolated = !burst && !more;
+            burst = more;
+            if (!isolated) continue;
+            if (c == 'e' || (accept && c == 'a')) choice = c;
+        }
+    }
+    fflush(stdout);
+    return mode.restore() && !cancelled ? choice : 0;
 }
 
 int CliEditor::readKey(bool blocking) {
@@ -258,8 +351,6 @@ bool CliEditor::isQuestion(const QString &line) {
 }
 
 namespace {
-volatile std::sig_atomic_t cancelled = 0;
-void interruptEditor(int) { cancelled = 1; }
 
 int privateCharacter(EditLine *, wchar_t *ch) {
     std::mbstate_t state{};
@@ -280,36 +371,38 @@ int privateCharacter(EditLine *, wchar_t *ch) {
 struct Initial { std::wstring text; int cursor; };
 using Line = std::unique_ptr<EditLine, decltype(&el_end)>;
 Line responseEditor(bool privateInput) {
-    return Line([&] {
-        EditLine *line = el_init("omarpn-input", stdin, stdout, stderr);
-        if (!line) return line;
-        el_set(line, EL_EDITOR, "emacs");
-        el_set(line, EL_SIGNAL, privateInput ? 0 : 1);
-        if (privateInput) {
-            el_set(line, EL_SETTY, "-d", "-isig", nullptr);
-            el_wset(line, EL_GETCFN, privateCharacter);
-        }
-        el_set(line, EL_PROMPT, +[](EditLine *) -> const char * { return "> "; });
-        el_set(line, EL_ADDFN, "cancel-input", "Cancel input",
-               +[](EditLine *, int) -> unsigned char { return CC_EOF; });
-        el_set(line, EL_BIND, "^G", "cancel-input", nullptr);
-        // Insert data as text, never as editor keystrokes. libedit resets the
-        // line at the start of el_wgets, so initialize it from a bound action.
-        el_set(line, EL_ADDFN, "initial-text", "Initial text",
-               +[](EditLine *editor, int) -> unsigned char {
-                   void *data = nullptr;
-                   el_get(editor, EL_CLIENTDATA, &data);
-                   el_set(editor, EL_CLIENTDATA, nullptr);
-                   const auto *initial = static_cast<Initial *>(data);
-                   if (!initial || (!initial->text.empty() && el_winsertstr(editor, initial->text.c_str()) < 0)) return CC_ERROR;
-                   if (initial->cursor >= 0)
-                       el_cursor(editor, initial->cursor - int(initial->text.size()));
-                   return CC_REFRESH;
-               });
-        el_set(line, EL_BIND, "^X", "initial-text", nullptr);
-        el_set(line, EL_BIND, "^]", "em-toggle-overwrite", nullptr);
-        return line;
-    }(), el_end);
+    Line owner(el_init("omarpn-input", stdin, stdout, stderr), el_end);
+    auto *line = owner.get();
+    if (!line) return owner;
+    el_set(line, EL_EDITOR, "emacs");
+    el_set(line, EL_SIGNAL, privateInput ? 0 : 1);
+    if (privateInput) {
+        el_set(line, EL_SETTY, "-d", "-isig", nullptr);
+        el_wset(line, EL_GETCFN, privateCharacter);
+        // Do not expose a previous private line through yank or search.
+        for (const char *key : {"^Y", "^R", "^S", "^P", "^N"})
+            el_set(line, EL_BIND, key, "ed-unassigned", nullptr);
+    }
+    el_set(line, EL_PROMPT, +[](EditLine *) -> const char * { return "> "; });
+    el_set(line, EL_ADDFN, "cancel-input", "Cancel input",
+           +[](EditLine *, int) -> unsigned char { return CC_EOF; });
+    el_set(line, EL_BIND, "^G", "cancel-input", nullptr);
+    // Insert data as text, never as editor keystrokes. libedit resets the
+    // line at the start of el_wgets, so initialize it from a bound action.
+    el_set(line, EL_ADDFN, "initial-text", "Initial text",
+           +[](EditLine *editor, int) -> unsigned char {
+               void *data = nullptr;
+               el_get(editor, EL_CLIENTDATA, &data);
+               el_set(editor, EL_CLIENTDATA, nullptr);
+               const auto *initial = static_cast<Initial *>(data);
+               if (!initial || (!initial->text.empty() && el_winsertstr(editor, initial->text.c_str()) < 0)) return CC_ERROR;
+               if (initial->cursor >= 0)
+                   el_cursor(editor, initial->cursor - int(initial->text.size()));
+               return CC_REFRESH;
+           });
+    el_set(line, EL_BIND, "^X", "initial-text", nullptr);
+    el_set(line, EL_BIND, "^]", "em-toggle-overwrite", nullptr);
+    return owner;
 }
 
 bool responseLine(EditLine *line, QString &text, int cursor, bool overwrite) {
@@ -337,13 +430,17 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
 }
 
 bool CliEditor::readPrivate(QString &text) {
-    struct sigaction handler{}, previous{};
-    handler.sa_handler = interruptEditor;
-    sigemptyset(&handler.sa_mask);
-    cancelled = 0;
-    if (sigaction(SIGINT, &handler, &previous)) return false;
-    const bool submitted = responseLine(responseEditor(true).get(), text, text.toUcs4().size(), false);
-    sigaction(SIGINT, &previous, nullptr);
+    InterruptGuard guard;
+    if (!guard.active) return false;
+    // Reuse one isolated editor. Repeated el_init calls allocate terminal
+    // capability data in ncurses which outlives the individual editor.
+    static auto input = responseEditor(true);
+    // Activate edit mode before the prompt becomes visible. Otherwise a
+    // fast Ctrl+C can be swallowed by the terminal's line discipline.
+    if (!input || el_set(input.get(), EL_PREP_TERM, 1) < 0) return false;
+    const bool submitted = responseLine(input.get(), text, text.toUcs4().size(), false);
+    el_set(input.get(), EL_PREP_TERM, 0);
+    el_reset(input.get());
     if (!submitted || cancelled) {
         tcflush(STDIN_FILENO, TCIFLUSH);
         puts("");
@@ -364,7 +461,10 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
     auto visible = QString::fromUtf8(prompt).remove(QRegularExpression("\001[^\001]*\001")).toStdWString();
     e.columns = wcswidth(visible.data(), visible.size());
     int count = 0;
+    // Enable editing before announcing the prompt, including Ctrl+R.
+    el_set(e.line, EL_PREP_TERM, 1);
     const char *input = el_gets(e.line, &count);
+    el_set(e.line, EL_PREP_TERM, 0);
     if (!input) return false;
     if (backspace) *backspace = e.dropped;
     if (e.question) {

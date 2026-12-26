@@ -392,3 +392,41 @@ answering prompts is excluded. With the default settings there are at most
 three provider calls, or four with repair enabled. Each call may incur a
 charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
 `/llm inspect on` before asking to inspect all calls together.
+
+### Review and edit
+
+For example, ask `/ask I drove 180 miles. What was my average speed?`
+If prompted for elapsed time, enter `2 hours 30 minutes`. A possible review
+looks like this.
+
+```text
+Interpretation: Divide distance by elapsed hours.
+Assumption: All 30 minutes count toward the journey.
+RPN: 180 2 30 60 / + /
+OmaRPN: 72
+Suggested unit (unverified): miles per hour
+Check whether the calculation answers your question.
+[a] Accept  [e] Edit RPN  [Esc] Discard
+```
+
+Read the interpretation and assumptions. OmaRPN evaluates the expression on
+an empty stack. It cannot verify that the model chose the right formula or
+unit. For example, a discount amount may be correct even when you asked for
+the final price.
+
+- Press **e** to edit the current RPN. Use the arrow keys or Ctrl+A and
+  Ctrl+K to replace the line. Press Enter to evaluate locally. A change
+  removes the model's explanation and unit. Invalid input stays in the
+  editor for correction. Edits never go to the provider.
+- Press **a** once to accept in the default `session` mode. Only the final
+  RPN enters history. The full-precision value goes onto the stack and into
+  `/results`. Type `undo` to remove the push. Undo leaves history and results
+  intact. If saving fails, the value is already on the stack. Use the normal
+  session recovery prompts instead of submitting it again.
+- Press **Esc** at review to discard. In `preview` mode you can edit and
+  discard only. No stack, history or results changes occur.
+
+Empty Enter and Backspace do nothing during review. Type the choice after
+the controls appear. The CLI flushes queued input and ignores bracketed
+pastes. A terminal without paste framing cannot distinguish a single pasted
+character from a typed key.

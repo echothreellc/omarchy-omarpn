@@ -1,8 +1,8 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–4 complete.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. Interactive question entry is available in the CLI. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–5 complete.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. TUI question entry is planned for Phase 7. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
-A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Both terminal clients share this behavior. The desktop, batch modes and calculator library need no model or network service.
+A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Phase 7 will bring the same interaction to the TUI. The desktop, batch modes and calculator library need no model or network service.
 
 See [security risks and mitigations](#security-risks-and-mitigations) for the threat model and release checks.
 
@@ -470,7 +470,7 @@ Before each release, follow the documented steps with temporary preferences in b
 
 ## Testing without installed models
 
-GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The [transport tests](../../tests/llm_tests.cpp), [terminal fixtures](../../tests/llm.py) and [session checks](../../tests/terminal_tests.cpp) cover the features available through Phase 4. Extend these checks as each later feature ships.
+GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The [transport tests](../../tests/llm_tests.cpp), [terminal fixtures](../../tests/llm.py) and [session checks](../../tests/terminal_tests.cpp) cover the features available through Phase 5. Extend these checks as each later feature ships.
 
 ### Solver contract regression tests
 
@@ -614,7 +614,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 - [x] **5A** Route `/ask` before history expansion and program collection. Isolate private input and handle consent.
 - [x] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, two clarification rounds and shared timeout, repair and inspection limits.
-- [ ] **5C** Review interpretation and arithmetic, edit locally, then accept once or discard. Report save failures and run the [CLI regression tests](#phase-5-cli-regression-tests).
+- [x] **5C** Review interpretation and arithmetic, edit locally, then accept once or discard. Report save failures and run the [CLI regression tests](#phase-5-cli-regression-tests).
 
 ### LLM-6 — Live evaluation
 
