@@ -37,7 +37,7 @@ static bool plain(const QJsonValue &value, bool optional = false) {
         text.size() <= 512 && text.isValidUtf16() && !unsafe.match(text).hasMatch();
 }
 
-Solution parseProposal(const QString &content) {
+Solution parseProposal(const QString &content, bool physical) {
     const auto object = strictObject(content.toUtf8());
     const auto status = object.value("status");
     Solution proposal;
@@ -49,7 +49,8 @@ Solution parseProposal(const QString &content) {
         proposal.text = field.toString();
     } else {
         const bool expression = object.contains("rpn");
-        const QStringList keys{"status","interpretation","unit","assumptions", expression ? "rpn" : "tokens"};
+        QStringList keys{"status","interpretation","unit","assumptions", expression ? "rpn" : "tokens"};
+        if (physical) keys << "target";
         for (auto it = object.begin(); it != object.end(); ++it)
             if (!keys.contains(it.key())) return {};
         if ((!status.isUndefined() || !expression) && status != "solved") return {};
@@ -80,6 +81,17 @@ Solution parseProposal(const QString &content) {
         for (const auto &item : tokens.toArray()) {
             if (!plain(item)) return {};
             proposal.tokens << item.toString();
+        }
+        // Only the calculator may add a conversion to a provider expression.
+        if (proposal.tokens.contains("convert")) return {};
+        if (object.contains("target")) {
+            const auto target = object.value("target");
+            if (!target.isString()) return {};
+            const auto symbol = target.toString();
+            if (!symbol.isEmpty()) {
+                if (!Decimal::unitSymbols().contains(symbol) || proposal.tokens.size() > 126) return {};
+                proposal.tokens << "1_" + symbol << "convert";
+            }
         }
         proposal.text = object.value("interpretation").toString();
         proposal.unit = object.value("unit").toString();
@@ -325,7 +337,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             request.instructions += "Repair: " + feedback + '\n';
             return true;
         };
-        auto proposal = parseProposal(response.content);
+        auto proposal = parseProposal(response.content, physical);
         if (request.deadline.hasExpired()) {
             record("timeout");
             return fail(Error::Timeout);

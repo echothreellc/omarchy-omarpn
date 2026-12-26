@@ -75,14 +75,20 @@ If speed wins, Gemma receives the speed category and a glossary of speed,
 distance and time units. Entries include `mile=mi`, `hour=hr`, `minute=min` and
 `kilometers per hour=km/hr`. Nomic embeds the question for example retrieval.
 OmaRPN sends the original question with the reviewed function catalog and
-any hints. The solver describes each input and requests the target unit in RPN. For example, it might return
+any hints. The solver describes each input and returns the requested output
+unit separately from the arithmetic. For example, it might return
 
 ```json
 {
   "interpretation": "Divide 180 mi by 2 hr plus 30 min converted to hours. Convert mph to km/hr.",
-  "rpn": "180_mi 2_hr 30_min + / 1_km/hr convert"
+  "rpn": "180_mi 2_hr 30_min + /",
+  "target": "km/hr"
 }
 ```
+
+OmaRPN checks the target symbol, appends `1_km/hr convert` and evaluates the
+complete expression on the isolated stack. Review shows the expression that
+will be recorded on acceptance.
 
 ```text
 Interpretation: Divide 180 mi by 2 hr plus 30 min converted to hours. Convert mph to km/hr.
@@ -294,7 +300,8 @@ The solver must identify each given number's unit or unitless role in the
 interpretation and explain how it uses that value. Ask for clarification
 when a necessary unit is unclear. For a physical winner require at least one
 measured operand in native `number_symbol` syntax. A target alone does not count.
-Allow one optional final `1_symbol convert`. Reject unknown units, incompatible
+Only OmaRPN may append `1_symbol convert` for a requested `target`.
+Reject unknown units, incompatible
 operations and labels conflicting with the computed unit. A valid expression
 can still omit or misidentify a measurement. No local parsing of the original
 question is involved. Other paths retain scalar proposals.
@@ -623,7 +630,15 @@ Version the prompt template, response schema and restricted operation catalog in
 Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. The preferred solved reply is `{"rpn":"7 2 +"}`.
 A solved reply can include interpretation, assumptions and a descriptive
 unit. Legacy solved token arrays remain accepted. Never combine both
-representations. A model-supplied unit is only an unverified label.
+representations. A model-supplied `unit` is only an unverified label.
+
+For a physical System One category, a solved reply may include `target`.
+An omitted or empty target keeps the calculated unit. Otherwise require one
+exact symbol from the unit registry. Reject provider expressions containing
+`convert`. Append `1_symbol convert` locally, counting both tokens toward the
+128-token limit. The engine checks dimensional compatibility before review.
+Scalar proposals cannot specify a target. Local edits operate on the complete
+expression and never reapply the original target.
 
 Alternatively return exactly `{"status":"clarification","question":"How long did the trip take?"}` or `{"status":"unsupported","reason":"This requires symbolic integration."}`. Require the fields for one variant only. Reject duplicate keys, unknown fields, mixed variants, tool calls, embedded scripts and incomplete responses. Never extract executable text from prose. A solved reply contains no authoritative numeric answer.
 

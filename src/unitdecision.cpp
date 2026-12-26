@@ -153,8 +153,8 @@ QString hint(const QString &category) {
         "the JSON interpretation field. Ask for clarification if a unit is unclear.\n"
         "In rpn write each measurement as number_symbol using its ORIGINAL value and unit. "
         "Leave unitless numbers bare. Never supply conversion factors or offsets. "
-        "For a requested output unit, end with 1_symbol convert exactly once. "
-        "Omit the unit field. OmaRPN handles conversions.\n"
-        R"(Example: {"rpn":"3_hr 15_min + 1_s convert","interpretation":"Add 3 hours and 15 minutes in seconds."})" "\n";
+        "Put the requested output symbol in target. Omit target if no output unit is requested. "
+        "Never put convert in rpn. Omit the unit field. OmaRPN handles conversions.\n"
+        R"(Example: {"rpn":"3_hr 15_min +","target":"s","interpretation":"Add 3 hours and 15 minutes in seconds."})" "\n";
 }
 }

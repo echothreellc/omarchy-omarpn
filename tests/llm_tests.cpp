@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=7 schema=3 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=8 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -453,7 +453,7 @@ int main(int argc, char **argv) {
             CHECK(config.assign("llm_decision_model", "nimble:latest"));
             solver.llm.configure(config);
             CHECK(!solve({scored(length),solved}).id);
-            CHECK(solve({scored(length),R"({"rpn":"35_in 1_cm convert"})"}).result == "88.9_cm");
+            CHECK(solve({scored(length),R"({"rpn":"35_in","target":"cm"})"}).result == "88.9_cm");
             CHECK(wire.contains("Problem category: length") && wire.contains("kilometer=km"));
             CHECK(!wire.contains("degC") && !wire.contains("Possible topic:"));
             CHECK(solve({scored(scores("no_units_used",.95,.2)),solved}).id);
@@ -461,35 +461,44 @@ int main(int argc, char **argv) {
             for (const auto &bad : {scores("ambiguous",.96,.1), scores("length",.75,.1)})
                 CHECK(solve({scored(bad)}).error == Error::AmbiguousUnits);
             const auto multiple = scored(scores("length",.95,.81));
-            CHECK(solve({multiple,choiceReply("area",.30,.70),R"({"rpn":"2_m 3_m * 1_m^2 convert"})"}).id);
+            CHECK(solve({multiple,choiceReply("area",.30,.70),R"({"rpn":"2_m 3_m *","target":"m^2"})"}).id);
             CHECK(wire.contains("Problem category: area") && wire.contains("square kilometer=km^2") && !wire.contains("hertz=Hz"));
             CHECK(solve({multiple,choiceReply("length",.69,.31)}).error == Error::AmbiguousUnits);
             CHECK(solve({multiple,choiceReply("length",.5,.5)}).error == Error::AmbiguousUnits);
             CHECK(solve({multiple,choiceReply("speed",.95,.05)}).error == Error::Invalid);
             const QString journey = "180 miles in 2 hours and 30 minutes. Speed in mph?";
             const auto speed = solve({scored(scores("speed",.98,.1)),
-                R"({"rpn":"180_mi 2_hr 30_min + / 1_mph convert","interpretation":"Divide 180 mi by 2 hr plus 30 min converted to hours.","unit":"mph"})"}, journey);
+                R"({"rpn":"180_mi 2_hr 30_min + /","target":"mph","interpretation":"Divide 180 mi by 2 hr plus 30 min converted to hours."})"}, journey);
             CHECK(wire.contains(journey.toUtf8()));
             CHECK(speed.id && speed.result == "72_mph" && speed.verifiedUnit == "mph" && speed.review().contains("180 mi"));
             CHECK(wire.contains("miles per hour=mph") && wire.contains("mile=mi") &&
                   wire.contains("hour=hr") && wire.contains("minute=min") && !wire.contains("gallon=gal"));
-            CHECK(wire.contains("every given number") && wire.contains("1_symbol convert"));
+            CHECK(wire.contains("every given number") && wire.contains("Never put convert in rpn") && wire.contains("target"));
             CHECK(speed.review().contains("Units verified: mph"));
+            CHECK(speed.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_mph convert");
             const auto timeScore = scored(scores("time",.99,.1));
-            CHECK(solve({timeScore,R"({"rpn":"1_hr 45_min + 1_s convert"})"}).result == "6300_s");
-            CHECK(solve({scored(scores("temperature",.99,.1)),R"({"rpn":"77_degF 1_degC convert"})"}).result == "25_degC");
-            CHECK(solve({scored(length),R"({"rpn":"72_km/hr 25_min * 1_km convert"})"}).result == "30_km");
+            CHECK(solve({timeScore,R"({"rpn":"1_hr 45_min +","target":"s"})"}).result == "6300_s");
+            CHECK(solve({scored(scores("temperature",.99,.1)),R"({"rpn":"77_degF","target":"degC"})"}).result == "25_degC");
+            CHECK(solve({scored(length),R"({"rpn":"72_km/hr 25_min *","target":"km"})"}).result == "30_km");
             for (const auto &bad : {"1 45 60 / + 60 *","1 1_s convert","1_hr 1_m convert","1_hr 2_s convert",
                                     "1_hr 1_min convert 1_s convert","1_bogus","1_hr clear"})
                 CHECK(!solve({timeScore,QString(R"({"rpn":"%1"})").arg(bad)}).id);
             CHECK(!solve({timeScore,R"({"rpn":"105_min","unit":"s"})"}).id);
+            CHECK(solve({timeScore,R"({"rpn":"2_hr","target":""})"}).result == "2_hr");
+            for (const auto &bad : {R"({"rpn":"1_hr","target":"m"})", R"({"rpn":"1_hr","target":"unknown"})",
+                                    R"({"rpn":"1_hr","target":"s convert clear"})", R"({"rpn":"1_hr","target":1})",
+                                    R"({"rpn":"1_hr","target":"s","unit":"min"})", R"({"rpn":"1","target":"s"})",
+                                    R"({"rpn":"1_hr 1_s convert"})", R"({"rpn":"1_hr 1_s convert","target":"s"})",
+                                    R"({"status":"solved","tokens":["1_hr","1_s","convert"]})"})
+                CHECK(!solve({timeScore,bad}).id);
+            CHECK(parseProposal(R"({"rpn":"1","target":"s"})").error == Error::Invalid);
             CHECK(!solve({scored(scores("no_units_used",.95,.2)),R"({"rpn":"1_m"})"}).id);
             const auto volume = scored(scores("volume",.99,.1));
             CHECK(!solve({volume,R"({"rpn":"5 72.9135 *","unit":"L"})"}).id);
             CHECK(wire.contains("US or imperial"));
             solver.clarifyStory = [](const QString &) { return std::optional<QString>("Imperial"); };
             auto gallons = solve({volume,R"({"status":"clarification","question":"US or imperial?"})",
-                                  R"({"rpn":"5_galUK 1_L convert"})"}, "Convert 5 gallons to liters.");
+                                  R"({"rpn":"5_galUK","target":"L"})"}, "Convert 5 gallons to liters.");
             solver.clarifyStory = {};
             CHECK(gallons.result == "22.73045_L" && gallons.verifiedUnit == "L");
             CHECK(solver.editStory(gallons, "1_m 1_cm convert") == Status::Reviewed);
@@ -682,7 +691,7 @@ int main(int argc, char **argv) {
             CHECK(calc.undoDepth() == (mode == "session" ? 1 : 0));
             CHECK(config.assign("llm_decision_model", "nimble:latest"));
             solver.llm.configure(config);
-            replies = {scored(scores("speed",.99,.1)), R"({"rpn":"180_mi 2_hr 30_min + / 1_km/hr convert"})"};
+            replies = {scored(scores("speed",.99,.1)), R"({"rpn":"180_mi 2_hr 30_min + /","target":"km/hr"})"};
             auto typed = solver.solveStory(tripQuestion);
             CHECK(typed.id && typed.verifiedUnit == "km/hr");
             config.saved.remove("llm_decision_model");

@@ -2,8 +2,8 @@
 #include "llm.h"
 
 namespace Terminal::Llm {
-inline constexpr int promptRevision = 7;
-inline constexpr int schemaRevision = 3;
+inline constexpr int promptRevision = 8;
+inline constexpr int schemaRevision = 4;
 inline constexpr int catalogRevision = 2;
 
 enum class Outcome { Failed, Solved, Clarification, Unsupported };
@@ -17,6 +17,6 @@ struct Solution {
     QString verifiedUnit;
     QString review(const QString &question = {}) const;
 };
-Solution parseProposal(const QString &content);
+Solution parseProposal(const QString &content, bool physical = false);
 Request storyRequest(const QString &question);
 }

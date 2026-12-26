@@ -126,8 +126,11 @@ The five basic operations are `+`, `-`, `*`, `/` and `sqrt`. The other 21 are `^
 
 An explicit angle overrides the active DEG, RAD or GRAD mode for that operation.
 The solver receives the original question. With a physical System One category,
-it can use native quantities and one optional final conversion, such as
-`77_degF 1_degC convert`. Absolute temperatures support conversion only.
+the solver supplies native quantities and a separate optional output symbol.
+For example, `{"rpn":"77_degF","target":"degC"}` becomes
+`77_degF 1_degC convert` in review and, on acceptance in session mode, history.
+OmaRPN appends the conversion after the arithmetic. An omitted or empty
+target keeps the calculated unit. Absolute temperatures support conversion only.
 OmaRPN checks unit compatibility and stores the calculated unit on acceptance.
 Check the original quantities, formula and target during review. The engine
 cannot tell whether the model interpreted the question correctly.
