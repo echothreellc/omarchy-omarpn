@@ -116,8 +116,13 @@ git push origin "$branch"
 gh pr view "$branch"
 ```
 
-- [ ] Mark a draft ready with `gh pr ready "$branch"`. Wait for both
-  `x86_64` and `aarch64` jobs and required reviews before merging.
+- [ ] Mark a draft ready with `gh pr ready "$branch"`. Wait for
+  **All checks passed** and required reviews before merging. The gate requires
+  one preflight, tests, packaging, coverage and numerical comparisons on
+  both architectures, plus x86_64 sanitizers. Inspect failed
+  jobs and rerun just those checks after a transient runner failure. A skipped
+  or cancelled group blocks publication. Use **All checks passed** as the
+  required status check when configuring branch protection.
 
 ```bash
 gh pr checks "$branch" --watch

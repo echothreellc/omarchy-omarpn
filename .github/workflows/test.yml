@@ -81,9 +81,23 @@ jobs:
       arch: x86_64
       task: sanitize
 
+  checks:
+    name: All checks passed
+    if: always() && github.event.deleted != true
+    needs: [preflight, test, package, coverage, numeric, sanitize]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job group to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key) = \(.value.result)"' <<< "$RESULTS"
+          jq -e 'keys == ["coverage","numeric","package","preflight","sanitize","test"]
+                 and all(.[]; .result == "success")' <<< "$RESULTS"
+
   release:
-    if: github.event_name == 'push'
-    needs: [test, package, coverage, numeric, sanitize]
+    if: github.event_name == 'push' && github.event.deleted != true && needs.checks.result == 'success'
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: write
