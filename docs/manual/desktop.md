@@ -7,6 +7,8 @@
 To check the desktop version from a shell, run `omarpn --version` or
 `omarpn -v`. Either flag works anywhere before `--` without a graphical display.
 
+On Hyprland, the calculator requests a centered 416 × 620 floating window with seven visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+
 ## Keypad
 
 Press **F1** or **?** to open **OmaRPN introduction**, the first item in Settings. Choose **RPN introduction** for five worked calculations. Try `3 Enter 4 + 2 Enter 1 + *` to calculate **(3 + 4) × (2 + 1)**. The stack keeps 7 while you make 3, then multiplication gives **21**.
@@ -84,6 +86,11 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | ?, Esc, Q | Help, cancel a mode or dismiss help, quit |
 
 ## Stack and memory
+
+Operators finish the current entry automatically. **Enter** finishes an entry
+or duplicates the top value, including zero. With an empty stack and no entry,
+**Enter** does nothing. For subtraction and division, order matters.
+`12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
 - SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.

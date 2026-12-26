@@ -50,8 +50,8 @@ awk -v tag="$tag" '
 
 - [ ] Update [README.md](../../README.md#install-on-omarchy) with both package
   links, filenames, bundled executables and the matching `SHA256SUMS` link.
-  Update the tag and package filename in the optional GitHub CLI verification
-  command. Remove outdated version caveats. CI supplies the hashes at publication.
+  Update the tag and package filename in the [optional GitHub CLI verification
+  command](../manual/install.md#verify-a-release-asset). Remove outdated version caveats. CI supplies the hashes at publication.
 
 ## 2. Run local checks
 

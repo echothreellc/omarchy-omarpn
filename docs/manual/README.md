@@ -2,6 +2,8 @@
 
 Start with [your first calculation](../../README.md#first-calculation) or [install OmaRPN](../../README.md#install-on-omarchy). The desktop and terminal share the same math engine and keep separate sessions.
 
+[Installation options](install.md) · [Build from source](install.md#build-from-source) · [Launcher icon](install.md#match-the-launcher-icon-to-your-theme)
+
 ## Using OmaRPN
 
 **[Desktop calculator](desktop.md)**
