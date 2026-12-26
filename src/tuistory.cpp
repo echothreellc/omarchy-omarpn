@@ -115,9 +115,9 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
             const bool more = screen.pendingInput();
             const bool isolated = !burst && !more;
             burst = more;
-            if (!solved || !isolated || event.key != Key::Text) continue;
-            if (event.character == L'e') break;
-            if (event.character != L'a' || !session) continue;
+            if (!solved || !isolated) continue;
+            if (event.key == Key::Text && (event.character == L'e' || event.character == L'E')) break;
+            if (event.key != Key::Enter || !session) continue;
             const auto status = commands.acceptStory(proposal.id);
             if (status == Status::Accepted || status == Status::SaveFailed) {
                 refresh();

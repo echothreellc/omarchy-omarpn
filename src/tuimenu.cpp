@@ -10,12 +10,13 @@ QString Binding::hint() const {
 }
 
 QStringList storyHints(bool session, int width) {
-    QStringList actions{"e  " + QObject::tr("Edit RPN"), "Esc  " + QObject::tr("Discard")};
-    if (session) actions.prepend("a  " + QObject::tr("Accept"));
+    QStringList actions{"E  " + QObject::tr("Edit RPN"), "Esc  " + QObject::tr("Discard")};
+    if (session) actions.prepend("Enter  " + QObject::tr("Accept"));
     // Prefer a shorter label over dropping the last shortcut at minimum width.
     const auto fits = [&] { return actions.join(" • ").simplified().size() <= width; };
-    if (!fits()) actions[session ? 1 : 0] = "e  " + QObject::tr("Edit");
-    if (session && !fits()) actions.first() = "a  " + QObject::tr("OK");
+    if (!fits()) actions[session ? 1 : 0] = "E  " + QObject::tr("Edit");
+    if (session && !fits()) actions.first() = "Enter  " + QObject::tr("OK");
+    if (!fits()) actions.last() = QObject::tr("Esc  Back");
     return actions;
 }
 
