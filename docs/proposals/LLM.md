@@ -538,22 +538,81 @@ Test the optimizer in CI with fixed synthetic reports covering each profile, noi
 
 ## Implementation phases
 
-These phases describe development order. Ship the first assistant release only after both terminal clients, the live benchmark and applicable security and documentation checks are ready. Add regression tests, security checks and manual updates with every phase.
+Each phase groups related milestones in development order. Add regression tests, security checks and manual updates with each milestone. The first assistant release requires both terminal clients, a live benchmark and all applicable security and documentation checks.
 
-| Phase | Deliverable |
-| --- | --- |
-| LLM-1 | Restricted calculator API, operation registry and isolated evaluation tests |
-| LLM-2 | Shared preferences, provider adapters, consent, capability discovery and residency controls |
-| LLM-3 | Loopback fixtures, security regression suite and failure recovery tests |
-| LLM-4 | Versioned prompts, response validation and opt-in inspection |
-| LLM-5 | Interactive CLI previews, editing, acceptance and cancellation |
-| LLM-6 | Live evaluation harness, reference hardware measurements and first baseline |
-| LLM-7 | TUI integration and cross-client behavior checks |
-| LLM-8 | Reviewed mathematical library and keyword search (R1) |
-| LLM-9 | Embedding index, SQLite persistence, extension evaluation and retrieval benchmarks (R2–R4) |
-| LLM-10 | Decision model, quantity extraction and dimensional checks |
-| LLM-11 | Reasoning comparisons and validated configuration optimization |
-| LLM-12 | Full integration review, hardening, manual walkthroughs and release qualification |
+### LLM-1 — Restricted calculation API
+
+- [ ] **1A** Define the shared operation registry and separate story and MCP profiles.
+- [ ] **1B** Validate complete token arrays and evaluate them on private state within resource limits.
+- [ ] **1C** Accept a full-precision value once. Verify undo, redo, LAST X, full-stack rejection and stale-session protection.
+
+### LLM-2 — Configuration and providers
+
+- [ ] **2A** Add shared preferences, local status, destination consent and credential binding.
+- [ ] **2B** Implement asynchronous OpenAI-compatible and native Ollama requests with deadlines, cancellation and context budgets.
+- [ ] **2C** Add explicit model and capability probes, reasoning settings and Ollama residency controls.
+
+### LLM-3 — Model-free testing and security
+
+- [ ] **3A** Add loopback provider fixtures and isolated test settings to `bin/test` and CI.
+- [ ] **3B** Verify consent, credential isolation, destination restrictions and zero requests while disabled.
+- [ ] **3C** Simulate provider failures, oversized replies, timeouts and cancellation. Verify recovery and rejection of late replies.
+
+### LLM-4 — Solver contract
+
+- [ ] **4A** Generate versioned prompts and examples from the restricted operation registry.
+- [ ] **4B** Validate solved, clarification and unsupported replies. Reject malformed responses and limit arithmetic repair to one configured retry.
+- [ ] **4C** Add opt-in request inspection and verify redaction, terminal sanitization and cleanup.
+
+### LLM-5 — Interactive CLI
+
+- [ ] **5A** Route `/ask` before history expansion and program collection. Keep questions and follow-ups private.
+- [ ] **5B** Show progress, handle cancellation and support up to two clarification rounds.
+- [ ] **5C** Preview the calculation, edit and reevaluate locally, then accept or discard. Test the complete flow in a pseudo-terminal.
+
+### LLM-6 — Live evaluation
+
+- [ ] **6A** Build `bin/llm-test` with independently checked problems, model overrides and sanitized reports.
+- [ ] **6B** Measure solver accuracy, clarification quality, token use, cold and warm latency and memory on reference hardware.
+- [ ] **6C** Save the first baseline, verify report comparisons and review the initial targets below.
+
+### LLM-7 — Interactive TUI
+
+- [ ] **7A** Connect the TUI workspace to the shared request controller for consent, progress, clarification and cancellation.
+- [ ] **7B** Add preview, editing, acceptance and discard with matching menus and footer hints.
+- [ ] **7C** Test resize recovery, terminal restoration and CLI/TUI parity for privacy, results and undo.
+
+### LLM-8 — Mathematical knowledge library
+
+- [ ] **8A (R1)** Define versioned reference entries with stable IDs and verify examples against the engine.
+- [ ] **8B (R1)** Bundle the library and add deterministic keyword lookup for solver prompts and conventional help.
+
+### LLM-9 — Semantic retrieval
+
+Follow the [retrieval milestones](#diagnostics-and-implementation-milestones) for detailed checks.
+
+- [ ] **9A (R2)** Build the in-memory embedding index, exact cosine ranking and standalone retrieval diagnostics.
+- [ ] **9B (R3)** Add optional SQLite persistence, cache maintenance and cross-client invalidation. Test concurrency, corruption and privacy.
+- [ ] **9C (R3)** Evaluate `sqlite-vec` against C++ ranking for correctness, speed, packaging and fallback.
+- [ ] **9D (R4)** Integrate retrieval within prompt budgets. Compare relevance, accuracy and cost against keyword and solver-only baselines before adding classifier hints.
+
+### LLM-10 — Decision model and units
+
+- [ ] **10A** Add optional classification and topic hints. Measure false refusals and unnecessary clarifications.
+- [ ] **10B** Extract quantities and targets, verify hints against the question and clarify ambiguous units.
+- [ ] **10C** Extend the evaluator with typed quantities and conversion. Check dimensions independently and preserve units through acceptance and undo.
+
+### LLM-11 — Reasoning and configuration optimization
+
+- [ ] **11A** Compare solver and decision reasoning modes across retrieval configurations with `bin/llm-test --compare-thinking`.
+- [ ] **11B** Implement bounded `--optimize` searches for balanced, accuracy, speed and low-memory profiles.
+- [ ] **11C** Validate recommendations against the baseline on untouched cases and report measured trade-offs without changing preferences.
+
+### LLM-12 — Release qualification
+
+- [ ] **12A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
+- [ ] **12B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
+- [ ] **12C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
 
 ### Initial targets and reproducibility
 
