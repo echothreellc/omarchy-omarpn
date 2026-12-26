@@ -38,6 +38,11 @@ retaining the checks in the [release checklist](docs/RELEASING.md).
 
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
+- [ ] Support temperature differences in the shared engine, desktop, CLI and TUI.
+  Consider `ddegC`, `ddegF`, `dK` and `ddegR` as unit symbols. Convert
+  differences using scale factors alone so a rise of 9 °F equals a rise of
+  5 °C. Reject conversions between differences and absolute readings.
+  Use these units in `/ask` when it identifies a temperature change.
 
 ## Vectors and matrices
 
