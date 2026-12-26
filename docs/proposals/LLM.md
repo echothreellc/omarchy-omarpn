@@ -81,7 +81,7 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_retrieval_cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
 | `llm_retrieval_backend` | `auto` | Search with `auto`, `cpp` or `sqlite-vec` as described [below](#storage-and-search-selection). |
 
-Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
+Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Report when the saved credential name was cleared. Model listing and public tests have separate, single-use consent and never authorize personal questions. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
 
 No network activity on startup, preference changes, completion or help. Respect `--no-config` and the existing `--fresh` preference behavior. Keep `/llm status` local. Show destination, models, budgets and credential status. Optional `/llm models` and `/llm test` explicitly contact the server, with a fixed public arithmetic example for the test. Never pull models automatically.
 
@@ -556,7 +556,7 @@ Each phase groups related milestones in development order. Add regression tests,
 ### LLM-3 — Model-free testing and security
 
 - [x] **3A** Run isolated loopback fixtures through both clients in `bin/test` and CI. Report fixture failures with a normal nonzero exit, without aborting or generating a core dump.
-- [ ] **3B** Separate model listing, public diagnostic probes and personal question consent. Verify credential clearing and notification on provider changes, destination restrictions and zero requests while disabled.
+- [x] **3B** Separate model listing, public diagnostic probes and personal question consent. Verify credential clearing and notification on provider changes, destination restrictions and zero requests while disabled.
 - [ ] **3C** Simulate provider failures, oversized replies, timeouts and cancellation. Verify recovery, persistence and rejection of late replies in both `session` and `preview` modes.
 
 ### LLM-4 — Solver contract

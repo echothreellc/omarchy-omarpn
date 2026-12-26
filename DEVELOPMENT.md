@@ -15,7 +15,8 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw 
 
 The model tests use synthetic credentials and ephemeral loopback ports.
 Run `bin/test -R '^llm'` for the Qt transport checks and Python standard-library
-fixtures driving each built terminal client. CI runs these through the normal
+fixtures driving each built terminal client. The TLS test uses the OpenSSL CLI
+to generate a temporary untrusted certificate. CI runs these through the normal
 test suite. Socket restrictions cause a test failure. No provider, model,
 personal settings or internet access is required.
 

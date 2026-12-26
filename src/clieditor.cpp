@@ -167,6 +167,39 @@ void CliEditor::resetHistory(int limit, const QList<QByteArray> &lines) {
     for (const auto &line : lines) remember(line);
 }
 
+// Keep consent out of libedit macros, history and completion. Discard typeahead
+// and reject bracketed paste or any escape sequence at this prompt.
+bool CliEditor::confirmModel(const QString &prompt) {
+    termios saved{};
+    if (tcgetattr(STDIN_FILENO, &saved)) return false;
+    auto mode = saved;
+    mode.c_lflag &= ~(ICANON | ECHO | ISIG);
+    mode.c_cc[VMIN] = 1;
+    mode.c_cc[VTIME] = 0;
+    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &mode)) return false;
+    const bool bracketed = qgetenv("TERM") != "dumb";
+    if (bracketed) fputs("\033[?2004h", stdout);
+    fprintf(stdout, "%s ", prompt.toUtf8().constData());
+    fflush(stdout);
+    QByteArray answer;
+    bool accepted = false;
+    char c;
+    while (::read(STDIN_FILENO, &c, 1) == 1) {
+        if (c == '\n' || c == '\r') {
+            accepted = answer.toLower() == "y" || answer.toLower() == "yes";
+            break;
+        }
+        if (c < 32 || c > 126 || answer.size() == 3) break;
+        answer += c;
+        putchar(c);
+        fflush(stdout);
+    }
+    if (bracketed) fputs("\033[?2004l", stdout);
+    putchar('\n');
+    fflush(stdout);
+    return tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved) == 0 && accepted;
+}
+
 int CliEditor::readKey(bool blocking) {
     termios saved{};
     if (tcgetattr(STDIN_FILENO, &saved)) return -1;

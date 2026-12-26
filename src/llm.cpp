@@ -42,6 +42,7 @@ bool validSetting(const QString &key, const QString &text) {
 }
 
 void Client::configure(const Config &config) {
+    ++generation;
     approved = false;
     evidence.clear();
     settings.clear();
@@ -72,15 +73,19 @@ QString Client::status() const {
     return lines.join('\n');
 }
 
-bool Client::authorize(const Confirm &confirm) {
-    if (!enabled()) return false;
-    if (approved) return true;
+QString Client::binding() const {
     QStringList binding{base.toString(QUrl::FullyEncoded)};
     for (const auto &key : {"llm_provider", "llm_model", "llm_decision_model", "llm_embedding_model", "llm_api_key_env"})
         if (!settings.value(key).isEmpty()) binding << key + QString("=") + settings.value(key);
-    const auto requested = settings;
-    approved = confirm && confirm(QObject::tr("Allow requests to %1? [y/N]").arg(binding.join("  "))) &&
-               enabled() && requested == settings;
+    return binding.join("  ");
+}
+
+bool Client::authorize(const Confirm &confirm) {
+    if (!enabled()) return false;
+    if (approved) return true;
+    const auto requested = generation;
+    approved = confirm && confirm(QObject::tr("Allow sending your questions to %1? [y/N]").arg(binding())) &&
+               requested == generation;
     return approved;
 }
 
@@ -154,15 +159,19 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
     }
     if (plan.isEmpty()) return failure(Error::Invalid);
     const auto cost = QObject::tr("Up to %1 requests. Charges may apply.").arg(plan.size());
-    // Ask once per diagnostic batch, including when prior consent is still valid.
-    approved = false;
-    if (!authorize([&](const QString &prompt) { return confirm(cost + " " + prompt); }))
+    // Approval is valid only for this fixed plan and never grants question consent.
+    const auto requested = generation;
+    const auto purpose = action == "models" ? QObject::tr("List models at %1? [y/N]")
+        : probe ? QObject::tr("List models and test public examples at %1? [y/N]")
+                : QObject::tr("Test a public example at %1? [y/N]");
+    if (!confirm(cost + " " + purpose.arg(binding())) || generation != requested)
         return failure(Error::Consent);
     const QDeadlineTimer deadline(settings.value("llm_timeout").toInt() * 1000);
     for (auto &request : plan) {
         request.deadline = deadline;
         Response response;
-        const auto error = start(request, {}, [&](Response r) { response = std::move(r); });
+        if (generation != requested) return failure(Error::Consent);
+        const auto error = send(request, {}, [&](Response r) { response = std::move(r); }, true);
         if (error != Error::None) return prefix(request.role) + "model: " + failure(error);
         wait(*this);
         if (busy()) cancel();

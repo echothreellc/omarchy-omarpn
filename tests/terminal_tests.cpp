@@ -255,6 +255,26 @@ int main(int argc, char **argv) try {
         CHECK(prefs.value("llm_url") == "https://example.org/v1");
         CHECK(prefs.value("llm_api_key_env").isEmpty() && prefs.value("llm_decision_model").isEmpty() &&
               prefs.value("llm_embedding_model").isEmpty());
+        const auto cleared = "Provider or URL changed. Cleared llm_api_key_env.";
+        CHECK(messages.count(cleared) == 1);
+        CHECK(shell.configure("set llm_api_key_env TEST_LLM_KEY"));
+        CHECK(shell.configure("set llm_provider openai"));
+        CHECK(messages.count(cleared) == 1 && prefs.value("llm_api_key_env") == "TEST_LLM_KEY");
+        CHECK(shell.configure("set llm_provider ollama"));
+        CHECK(messages.count(cleared) == 2 && prefs.value("llm_api_key_env").isEmpty());
+        CHECK(qgetenv("TEST_LLM_KEY") == "private-canary");
+        Terminal::Config reopened;
+        CHECK(reopened.read(out) && reopened.value("llm_api_key_env").isEmpty());
+        CHECK(shell.configure("set llm_api_key_env TEST_LLM_KEY"));
+        QFile external(prefs.path());
+        CHECK(external.open(QIODevice::Append));
+        external.write("llm_provider = openai\nllm_api_key_env = TEST_LLM_KEY\n");
+        external.close();
+        CHECK(!shell.configure("set llm_api_key_env UNEXPECTED_KEY"));
+        CHECK(shell.configure("reload") && messages.count(cleared) == 3);
+        CHECK(reopened.read(out) && reopened.value("llm_provider") == "openai" &&
+              reopened.value("llm_api_key_env").isEmpty() && !messages.contains("private-canary"));
+        CHECK(shell.configure("set llm_provider ollama") && messages.count(cleared) == 3);
         CHECK(!shell.submit("/llm bogus").evaluation.ok() && shell.sessions.history().lines.isEmpty());
         CHECK(prefs.write({}, {}, out));
         CHECK(QFile::remove(prefs.path()));

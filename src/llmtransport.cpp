@@ -82,6 +82,10 @@ Response decode(const QByteArray &bytes, Operation op, bool native) {
 }
 
 Error Client::start(const Request &request, const Confirm &confirm, Completion done) {
+    return send(request, confirm, std::move(done), false);
+}
+
+Error Client::send(const Request &request, const Confirm &confirm, Completion done, bool diagnostic) {
     if (active) return Error::Busy;
     if (!enabled()) return Error::Disabled;
     const bool native = settings.value("llm_provider") == "ollama";
@@ -169,7 +173,13 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
     const auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
     if (payload.size() > maxBytes) return Error::Budget;
     if (deadline.hasExpired()) return Error::Timeout;
-    if (!authorize(confirm)) return Error::Consent;
+    if (!diagnostic) {
+        if (op == Operation::Models || op == Operation::Show) {
+            const auto requested = generation;
+            if (!confirm || !confirm(QObject::tr("List models at %1? [y/N]").arg(binding())) ||
+                requested != generation) return Error::Consent;
+        } else if (!authorize(confirm)) return Error::Consent;
+    }
     if (deadline.hasExpired()) return Error::Timeout;
     if (active) return Error::Busy;
     url.setPath(path);

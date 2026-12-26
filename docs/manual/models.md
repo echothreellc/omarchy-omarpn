@@ -22,8 +22,15 @@ Set `llm_api_key_env` to the **name** of a dedicated environment variable,
 such as `OPENAI_API_KEY`. Never paste a secret into the calculator. Check
 the destination, model names and variable name before granting access.
 The server can log or forward requests. Consent lasts only in memory and
-is cleared by configuration changes or reload. Changing provider or URL
-through `/config` clears credential and auxiliary model bindings.
+is cleared by configuration changes or reload. Changing `llm_provider` or
+`llm_url` clears the saved credential variable name and auxiliary models.
+Both clients report when they clear `llm_api_key_env`, including when
+`/config reload` detects a changed destination. The environment variable
+itself is unchanged. Check the new destination before setting the name again.
+
+Listing models and running public tests each require their own approval.
+Neither authorizes sending personal questions. The `llm_consent` field in
+`/llm status` refers to question consent only.
 
 Use `/config help` for supported values. Unset `llm_url` or `llm_model` to
 disable requests. `--fresh` still loads settings. Use `--no-config` to skip

@@ -179,6 +179,18 @@ int main(int argc, char **argv) {
     CHECK(requests == count);
     workspace.submit("/llm capabilities test");
     CHECK(requests == count + 4 && text.contains("schema = example verified") && text.contains("embeddings = verified"));
+    // The public batch grants neither personal-question nor model-list consent.
+    auto question = chat;
+    question.input = "private-question";
+    CHECK(workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
+    CHECK(workspace.llm.start(embed, {}, [](Response) {}) == Error::Consent);
+    CHECK(workspace.llm.start(models, {}, [](Response) {}) == Error::Consent);
+    CHECK(workspace.llm.authorize([](const QString &prompt) { return prompt.contains("your questions"); }));
+    CHECK(workspace.llm.start(models, {}, [](Response) {}) == Error::Consent);
+    CHECK(workspace.llm.start(question, {}, [](Response r) { CHECK(r.error == Error::Cancelled); }) == Error::None);
+    workspace.llm.configure(config);
+    CHECK(!workspace.llm.busy() && workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
+    CHECK(!workspace.llm.authorize([&](const QString &) { workspace.llm.configure(config); return true; }));
     CHECK(engine.saveWithHistory() == original && workspace.sessions.history().lines.isEmpty() && engine.results().isEmpty());
 
     auto slow = chat;

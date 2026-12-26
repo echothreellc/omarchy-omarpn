@@ -17,7 +17,8 @@ struct Config {
     QMap<QString, QString> saved;
     QString value(const QString &key) const;
     bool read(QTextStream &errors);
-    bool write(const QString &key, const QString &value, QTextStream &errors);
+    bool write(const QString &key, const QString &value, QTextStream &errors,
+               bool reload = false, bool *credentialCleared = nullptr);
     void displayOptions(Backend &engine) const;
     Backend::SessionDefaults defaults;
     QString session;
@@ -115,7 +116,6 @@ private:
     };
     quint64 storyId = 0;
     std::optional<Story> story;
-    QStringList revokedBindings;
     Backend &engine;
     Reply transfer(const QString &line);
     bool enableStartup, full;

@@ -124,7 +124,21 @@ bool Config::read(QTextStream &errors) {
 void Config::load(QTextStream &errors) { read(errors); }
 
 // An empty key resets recognized assignments. A null value unsets one key.
-bool Config::write(const QString &key, const QString &text, QTextStream &errors) {
+bool Config::write(const QString &key, const QString &text, QTextStream &errors,
+                   bool reload, bool *credentialCleared) {
+    const auto changedDestination = [&](const Config &other) {
+        return value("llm_provider") != other.value("llm_provider") ||
+               value("llm_url") != other.value("llm_url");
+    };
+    if (reload) {
+        Config next;
+        if (!next.read(errors)) return false;
+        if (!changedDestination(next)) {
+            *this = next;
+            return true;
+        }
+        // Re-read under the write lock before removing any old bindings.
+    }
     if ((!key.isEmpty() && !registry().contains(key)) || (!text.isNull() && !Config().assign(key, text))) {
         errors << QObject::tr("Invalid setting") << ": " << key << Qt::endl;
         return false;
@@ -139,8 +153,18 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
     bool exists;
     if (!lock.tryLock(500) || !contents(old, exists)) return fail();
     auto lines = old.split('\n');
-    const bool rebind = (key == "llm_provider" || key == "llm_url") &&
-        parse(old, errors).value(key) != (text.isNull() ? registry().value(key).initial : text);
+    QString diagnostics;
+    QTextStream ignored(&diagnostics);
+    const auto disk = parse(old, ignored);
+    const QStringList bindings{"llm_api_key_env", "llm_decision_model", "llm_embedding_model"};
+    // Do not attach a new credential to a destination changed by another client.
+    if (changedDestination(disk) && bindings.contains(key) && !text.isNull()) {
+        errors << QObject::tr("File changed. Try again.") << "  /config reload" << Qt::endl;
+        return false;
+    }
+    const bool rebind = changedDestination(disk) ||
+        ((key == "llm_provider" || key == "llm_url") &&
+         disk.value(key) != (text.isNull() ? registry().value(key).initial : text));
     bool replaced = false;
     for (int i = lines.size() - 1; i >= 0; --i) {
         auto &line = lines[i];
@@ -148,9 +172,8 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
         const auto equal = body.indexOf('=');
         if (equal < 1) continue;
         const auto name = QString::fromUtf8(body.left(equal).trimmed());
-        const bool clear = rebind && (name == "llm_api_key_env" || name == "llm_decision_model" ||
-                                      name == "llm_embedding_model");
-        if (!clear && (key.isEmpty() ? !registry().contains(name) : key != name)) continue;
+        const bool clear = rebind && bindings.contains(name);
+        if (!clear && (reload || (key.isEmpty() ? !registry().contains(name) : key != name))) continue;
         if (clear || text.isNull()) {
             if (line.contains('#')) line = line.mid(body.size());
             else lines.removeAt(i);
@@ -177,6 +200,9 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
             file.write(data) != data.size() || !contents(check, stillExists) ||
             exists != stillExists || check != old || !file.commit()) return fail();
     }
+    if (credentialCleared)
+        *credentialCleared = (rebind || changedDestination(next)) && next.value("llm_api_key_env").isEmpty() &&
+            (!value("llm_api_key_env").isEmpty() || !disk.value("llm_api_key_env").isEmpty());
     *this = next;
     return true;
 }
@@ -234,14 +260,10 @@ bool Workspace::configure(const QString &args) {
         args == "reset" || args == "reload") {
         if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences? [y/N]")))) return false;
         const auto previous = preferences;
-        if (op == "reload" ? !preferences.read(errors) : !preferences.write(key, value, errors)) return false;
-        // A reload or concurrent writer may have changed the destination without
-        // using our atomic binding cleanup. Require explicit reconfiguration.
-        if (previous.value("llm_provider") != preferences.value("llm_provider") ||
-            previous.value("llm_url") != preferences.value("llm_url"))
-            revokedBindings = {"llm_api_key_env", "llm_decision_model", "llm_embedding_model"};
-        if (op == "set") revokedBindings.removeAll(key);
-        for (const auto &name : revokedBindings) preferences.saved.remove(name);
+        bool cleared = false;
+        if (!preferences.write(key, value, errors, op == "reload", &cleared)) return false;
+        if (cleared)
+            output << QObject::tr("Provider or URL changed. Cleared llm_api_key_env.") << '\n';
         discardStory();
         llm.configure(preferences);
         sessions.updateDefaults(preferences.defaults, preferences.session);

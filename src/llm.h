@@ -66,6 +66,9 @@ public:
     bool enabled() const { return base.isValid() && !settings.value("llm_model").isEmpty(); }
 
 private:
+    QString binding() const;
+    Error send(const Request &request, const Confirm &confirm, Completion done, bool diagnostic);
+    quint64 generation = 0;
     void cancel(Error reason);
     void finish(Response result);
     QNetworkReply *active = nullptr;

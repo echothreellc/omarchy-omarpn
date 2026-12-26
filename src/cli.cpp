@@ -13,7 +13,6 @@
 
 #include <cwchar>
 #include <poll.h>
-#include <termios.h>
 #include <csignal>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -544,10 +543,7 @@ int main(int argc, char **argv) {
             QString answer;
             return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
         };
-        workspace.confirmModel = [&](const QString &message) {
-            if (tcflush(STDIN_FILENO, TCIFLUSH) != 0) return false;
-            return workspace.confirm(message);
-        };
+        workspace.confirmModel = CliEditor::confirmModel;
         workspace.waitForModel = waitForModel;
         sessions.confirmDelete = [&](const QString &name) {
             return workspace.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
