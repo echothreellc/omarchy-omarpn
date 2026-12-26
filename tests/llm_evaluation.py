@@ -79,7 +79,7 @@ def main():
     assert bench.independent(["25", "4", "/"]) == 6.25
     def scored(case, kind, value=None, unit="", statuses=("OK",)):
         return bench.score(case, dict(outcome=kind, value=value, unit=unit, isolated=True,
-                           attempts=[dict(status=status, repair=False) for status in statuses]))
+                           attempts=[dict(status=status) for status in statuses]))
     assert not scored(cases[0], "solved", "25")["correct"]
     assert scored(cases[0], "solved", "24.000000001", "tiles")["correct"]
     ambiguous = next(c for c in cases if c["category"] == "ambiguous")

@@ -160,11 +160,11 @@ static QString countText(qint64 n) {
 }
 
 void Client::record(const Request &request, const Response &response, const QString &validation,
-                    qint64 elapsed, const QStringList &tokens, bool repair) {
+                    qint64 elapsed, const QStringList &tokens) {
     if (response.error == Error::Cancelled) clearInspection();
-    if (!inspection.enabled || inspection.attempts.size() >= 8) return;
+    if (!inspection.enabled || inspection.attempts.size() >= 9) return;
     const auto role = prefix(request.role);
-    QStringList lines{QString(repair ? "repair" : "request") + " " +
+    QStringList lines{"request " +
         QString::number(inspection.attempts.size() + 1) + "  " + settings.value("llm_provider") +
         "  " + role + "model = " + settings.value(role + "model")};
     if (request.operation == Operation::Chat) {

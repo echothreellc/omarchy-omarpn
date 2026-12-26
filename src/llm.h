@@ -119,7 +119,7 @@ private:
     void beginInspection();
     QString inspect(const QString &action);
     void record(const Request &request, const Response &response, const QString &validation,
-                qint64 elapsed, const QStringList &tokens = {}, bool repair = false);
+                qint64 elapsed, const QStringList &tokens = {});
     QString binding() const;
     Error send(const Request &request, const Confirm &confirm, Completion done, bool diagnostic);
     quint64 generation = 0;

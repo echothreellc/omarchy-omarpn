@@ -63,7 +63,7 @@ def summarize(rows):
 def evaluate(send, args):
     settings = send(dict(init=True, llm_url=args.url, llm_provider="ollama", llm_model=args.model,
                          llm_embedding_model=args.embedding_model, llm_thinking="off"))
-    require(settings["retries"] == "0" and settings["network_http"] in (True, False), "Unexpected settings")
+    require(settings["network_http"] in (True, False), "Unexpected settings")
     # One solver call per arm. Four arms use the embedding model. No follow-ups.
     import json
     docs = len(json.loads(LIBRARY.read_bytes())["entries"])

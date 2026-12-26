@@ -176,7 +176,11 @@ question text without recalling history. Follow-up questions use a `?` prompt.
 Check `/llm status` before asking. Conversion questions also go to the
 provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Network HTTP sends them immediately.
 HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
-request number and elapsed time. Answer up to two clarification questions.
+request number and elapsed time.
+For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
+the prefilled question and press Enter to submit it. You can revise it twice.
+PgUp and PgDn scroll the explanation. Invalid RPN opens a separate editor.
+Use ↑ and ↓ to scroll the explanation and Enter to review your local correction.
 Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
 stay out of history, completion and saved drafts.
 

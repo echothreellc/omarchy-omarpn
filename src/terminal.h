@@ -102,7 +102,7 @@ public:
     EditResult editDefinition(const QString &session, const Backend::DefinitionEdit &edit);
     // Capture the destination before inference. Only the reviewed tokens can
     // reach history, and only after the corresponding value has been pushed.
-    std::function<std::optional<QString>(const QString &)> clarifyStory;
+    std::function<std::optional<QString>(const QString &, const QString &)> clarifyStory;
     std::function<void(int, int)> storyProgress;
     // Benchmarks reserve a call before dispatch and observe only validated
     // status and usage. Interactive clients leave these hooks empty.
@@ -110,8 +110,8 @@ public:
     std::function<bool()> reserveStoryCall;
     std::optional<Knowledge::FunctionMode> benchmarkFunctions;
     bool benchmarkSkipExamples = false;
-    std::function<void(const QString &, const Llm::Response &, bool, const Knowledge::Selection &)> storyAttempt;
-    Llm::Solution solveStory(const QString &question);
+    std::function<void(const QString &, const Llm::Response &, const Knowledge::Selection &)> storyAttempt;
+    Llm::Solution solveStory(QString question, bool interactive = false);
     quint64 beginStory();
     enum class StorySource { Provider, Edit };
     std::optional<Restricted::Calculation> reviewStory(quint64 id, const QStringList &tokens,
@@ -130,6 +130,7 @@ private:
         QString session;
         std::optional<Restricted::Calculation> calculation;
         QString expression;
+        QStringList rejected = {};
     };
     quint64 storyId = 0;
     std::optional<Story> story;

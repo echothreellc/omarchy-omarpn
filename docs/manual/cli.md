@@ -397,11 +397,12 @@ in each process. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 
-The CLI shows progress and accepts up to two clarification answers. Each
-answer resends the question and earlier exchanges to the same solver. The
-whole conversation shares one timeout and one optional repair. Time spent
-answering prompts is excluded. Classification uses one or two requests. Each question and follow-up can
-add an embedding request and a solver request. Indexing can add more calls. Each call may incur a
+For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
+the prefilled question at the `?` prompt. Enter submits the whole revision.
+Each of up to two revisions restarts classification, retrieval and solving.
+The timeout pauses while you edit. If the RPN fails validation, the `>`
+prompt lets you correct it locally and press Enter to review it.
+Indexing can add more calls. Each call may incur a
 charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
 `/llm inspect on` before asking to inspect all calls together.
 

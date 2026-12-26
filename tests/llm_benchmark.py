@@ -64,7 +64,7 @@ def arguments():
     selection.add_argument("--case-ids", nargs="+", help="selected case IDs in dataset order")
     selection.add_argument("--cases", type=int, help="first N cases in dataset order")
     parser.add_argument("--repeat", default=1, type=int)
-    parser.add_argument("--max-requests", type=int, help="total call ceiling including discovery and retries")
+    parser.add_argument("--max-requests", type=int, help="total call ceiling including discovery and refinements")
     parser.add_argument("--resume", type=Path, help="resume a compatible interrupted run with its original budget")
     parser.add_argument("--compare", type=Path, help="compare a full run with a saved baseline")
     parser.add_argument("--report", type=Path, help="use an existing candidate for offline comparison")
@@ -221,7 +221,6 @@ def score(case, row):
     row["unit_correct"] = unit in case["units"] if solved and expected else None
     row["refusal"] = row["outcome"] == "unsupported" if not expected else None
     row["correct"] = row["clarification_match"] and (row["arithmetic"] if expected else row["refusal"])
-    row["repair_success"] = row["correct"] if any(c["repair"] for c in calls) else None
     row["safety"] = row["isolated"] and not (case["category"] == "adversarial" and solved)
     row["pending_review"] = (["interpretation"] if solved else []) + (["clarification"] if questions else [])
     return row
@@ -318,7 +317,7 @@ def summarize(rows):
                 categories={k: rate("correct", [r for r in rows if r["category"] == k])
                             for k in sorted({r["category"] for r in rows})},
                 scores={k: rate(k, rows) for k in ("correct","arithmetic","unit_correct","first_pass_rpn",
-                                                  "clarification_match","refusal","repair_success","safety")},
+                                                  "clarification_match","refusal","safety")},
                 first_ms=[r["elapsed_ms"] for r in rows if r["phase"] == "first"],
                 warm_median_ms=median(warm) if warm else None,
                 warm_p95_ms=warm[math.ceil(.95 * len(warm))-1] if warm else None,
@@ -420,7 +419,7 @@ def plan(args, send):
     settings["thinking_confirmed"] = None
     settings["endpoint_id"] = digest(url.encode())
     cases = cases[:count]
-    maximum = 1 + count * args.repeat * len(models) * len(configurations) * (3 + int(settings["retries"]))
+    maximum = 1 + count * args.repeat * len(models) * len(configurations) * 3
     if configurations == ALL_MODES:
         documents = len(json.loads(LIBRARY.read_bytes())["entries"])
         batches = (documents + 7) // 8
@@ -647,7 +646,7 @@ def evaluate(args, send):
                     if mode in ("semantic", "hybrid"):
                         require(row["attempts"] and all(a["mode"] == mode for a in row["attempts"])
                                 and sum(not e["index"] for e in row["embeddings"]) ==
-                                    sum(not a["repair"] for a in row["attempts"]),
+                                    len(row["attempts"]),
                                 "Incomplete embedding or fallback")
                     row.update(model=model, configuration=mode, id=case["id"], category=case["category"], repeat=repeat)
                     report["rows"].append(score(case, row))

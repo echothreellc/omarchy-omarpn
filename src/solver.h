@@ -11,7 +11,7 @@ struct Solution {
     Outcome outcome = Outcome::Failed;
     Error error = Error::Invalid;
     quint64 id = 0;
-    bool repaired = false;
+    QString correction;
     QString text, unit, result, angle;
     QStringList assumptions, tokens;
     QString verifiedUnit;

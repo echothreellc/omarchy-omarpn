@@ -201,7 +201,7 @@ std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const 
                                                              StorySource source) {
     if (!story || id != storyId || story->session != sessions.name() || !story->target.current()) return {};
     // Only local edits can replace a proposal already shown to the user.
-    if (story->calculation.has_value() != (source == StorySource::Edit)) return {};
+    if ((story->calculation.has_value() || !story->rejected.isEmpty()) != (source == StorySource::Edit)) return {};
     QStringList permitted;
     if (source == StorySource::Edit)
         for (const auto &op : Restricted::functions()) permitted << op.token;

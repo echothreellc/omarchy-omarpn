@@ -24,7 +24,8 @@ Remove `--dry-run` to proceed. Check the endpoint, model names, repetitions
 and call ceiling. Answer `y` at the terminal to allow that plan. The runner
 lists models once, then evaluates one question at a time. The endpoint must
 support model listing. No models are downloaded or unloaded. One question
-can require three calls with clarification, or four with repair enabled.
+can require three solver calls with two clarifications. The runner appends
+each supplied answer to the current question before resubmitting it.
 Charges and provider logging can apply even on loopback.
 
 ## Compare keyword examples
@@ -36,7 +37,7 @@ on for the 50 original questions and 10 held-out questions. The first mode
 alternates by case and repetition. Neither configuration calls an embedding
 or decision model. Both use the same output limit and reasoning settings.
 
-One full pair with repairs disabled costs at most 361 requests including
+One full pair costs at most 361 requests including
 one model listing. Use `--case-ids held01 held10` to check changed values
 and misleading wording. A resumed run skips completed case and mode pairs.
 Use the same modes and dataset when comparing reports.

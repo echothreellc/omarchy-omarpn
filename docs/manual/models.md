@@ -94,13 +94,13 @@ and solving, with the original question as the input.
    produces `6300_s`. A physical category requires at least one measured input.
    A scalar answer with a unit label is rejected.
 4. No qualifying option, an ambiguous winner or an unclear final choice stops
-   the question. Restate it with more detail. A failed or malformed System One
+   that attempt before retrieval. Edit the question to make the units clear. A failed or malformed System One
    response also stops the request before retrieval or solving.
 
 Use `/llm inspect on` before asking and `/llm inspect` afterward to see the scores,
 any final probabilities and the solver prompt. Both classification calls share
 one deadline. Classification adds one or two requests and the provider can bill
-for each question in the batch. Clarification and repair reuse the selected hint.
+for each question in the batch. Each submitted revision starts classification again.
 
 Unsetting `llm_decision_model` disables `/ask`. Other model names retain
 the advisory JSON chat classifier with a 64-token output limit.
@@ -393,9 +393,35 @@ Only the restricted calculator evaluates the tokens. Check the interpretation,
 assumptions and proposed unit yourself. A valid calculation can still answer
 the wrong question.
 
-The default `llm_retries = 0` stops on errors. Setting it to `1` allows
-one extra, potentially billable call per conversation. Repairs cover arithmetic
-errors, missing operands and extra results. The original timeout applies.
-A repair cannot approve execution. Local edits stay local.
-Inspection shows the original and repair separately, followed by combined
-usage. A repaired calculation still requires explicit acceptance in session mode.
+## Clarifying a question or correcting RPN
+
+When units are unclear, the solver needs more information or the question is
+unsupported, the private editor opens with your latest question. For example,
+the screen might show
+
+```text
+Question: I drove 180 miles. How fast was I going?
+
+LLM: How long did the trip take?
+
+Unit classification: speed
+
+Edit your question to clarify it.
+
+? I drove 180 miles. How fast was I going?
+```
+
+Add “The trip took 2 hours and 30 minutes.” to the draft. Enter submits the
+whole revised question. Esc cancels. The editor shows only the information
+available, including related example titles when present. An unclear unit
+classification can stop the attempt before the solver receives anything.
+
+You can submit two revisions. Each replaces the previous question and
+restarts classification, retrieval and solving. The shared timeout pauses
+while you edit. Each provider request may incur charges.
+
+If the solver supplies an invalid expression, a separate editor shows the
+question, proposed RPN, available context and the reason it failed. Correct
+the prefilled RPN and press Enter to review it, or press Esc to discard it.
+RPN corrections stay local. Only explicit acceptance in session mode adds a
+result. OmaRPN never asks the model to repair an expression automatically.

@@ -82,19 +82,19 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     int asked = 0;
     bool exhausted = false;
     if (!answers.isEmpty()) {
-        workspace.clarifyStory = [&](const QString &) -> std::optional<QString> {
+        workspace.clarifyStory = [&](const QString &, const QString &question) -> std::optional<QString> {
             if (asked >= answers.size()) {
                 exhausted = true;
                 return {};
             }
-            return answers.at(asked++).toString();
+            return question + " " + answers.at(asked++).toString();
         };
     }
     QJsonArray calls;
     QStringList advertised;
-    workspace.storyAttempt = [&](const QString &status, const Response &r, bool repair, const Knowledge::Selection &refs) {
+    workspace.storyAttempt = [&](const QString &status, const Response &r, const Knowledge::Selection &refs) {
         advertised = refs.functions.tokens;
-        calls.append(QJsonObject{{"status", status}, {"repair", repair}, {"input", r.inputTokens},
+        calls.append(QJsonObject{{"status", status}, {"input", r.inputTokens},
             {"output", r.outputTokens}, {"total", r.totalTokens}, {"load_ms", r.loadMs},
             {"generation_ms", r.generationMs}, {"references", QJsonArray::fromStringList(refs.ids)},
             {"functions", QJsonArray::fromStringList(advertised)}, {"function_estimate", refs.functions.estimate},
@@ -108,7 +108,7 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         result.outcome == Outcome::Unsupported ? "unsupported" :
         result.outcome == Outcome::Clarification ? "clarification" : "failed";
     QJsonObject row{{"outcome",kind}, {"error",errorName(result.error)}, {"attempts",calls}, {"embeddings",embeddings},
-                    {"elapsed_ms",elapsed}, {"repaired",result.repaired}};
+                    {"elapsed_ms",elapsed}};
     row.insert("decisions", decisions);
     row.insert("decision", decisions.isEmpty() ? QJsonObject{} : decisions.last().toObject());
     row.insert("answered", asked);
@@ -159,7 +159,7 @@ int main(int argc, char **argv) {
     QJsonObject settings{{"prompt_revision",promptRevision}, {"schema_revision",schemaRevision},
                          {"catalog_revision",catalogRevision}, {"library_revision",Knowledge::revision}};
     for (const auto &key : {"provider","model","context_size","temperature","max_tokens","thinking",
-                            "timeout","retries","keep_alive","embedding_keep_alive","retrieval_count","retrieval_budget"})
+                            "timeout","keep_alive","embedding_keep_alive","retrieval_count","retrieval_budget"})
         settings.insert(key, config.value(QString("llm_") + key));
     settings.insert("url", endpoint(config.value("llm_url")).toString());
     settings.insert("network_http", networkHttp(endpoint(config.value("llm_url"))));

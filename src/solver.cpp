@@ -3,13 +3,8 @@
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
-#include <QJsonDocument>
 
 namespace Terminal::Llm {
-static QString compact(const QJsonArray &array) {
-    return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
-}
-
 Request storyRequest(const QString &question) {
     // Request JSON and enforce the union locally. With constrained decoding
     // an opening "reason" field can force an unsupported result.
@@ -105,7 +100,6 @@ QString Solution::review(const QString &question) const {
     QStringList sections;
     if (!question.isEmpty()) sections << QObject::tr("Question") + ": " + question;
     QStringList explanation;
-    if (repaired) explanation << QObject::tr("Repaired proposal");
     if (outcome == Outcome::Clarification) explanation << QObject::tr("Question") + ": " + text;
     if (outcome == Outcome::Unsupported) explanation << QObject::tr("Unsupported") + ": " + text;
     const bool solved = outcome == Outcome::Solved && id;
@@ -141,13 +135,17 @@ static QString angleLabel(const QStringList &tokens, const QString &angle) {
 
 Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QString &expression) {
     const auto tokens = expression.simplified().split(' ', Qt::SkipEmptyParts);
+    if (story && storyId == proposal.id && !story->rejected.isEmpty() && tokens == story->rejected) {
+        story->calculation.reset();
+        story->expression.clear();
+        return StoryStatus::Invalid;
+    }
     const auto calculation = reviewStory(proposal.id, tokens, StorySource::Edit);
     if (!calculation) return StoryStatus::Stale;
     if (tokens != proposal.tokens) {
         proposal.text.clear();
         proposal.assumptions.clear();
         proposal.unit.clear();
-        proposal.repaired = false;
     }
     proposal.tokens = tokens;
     proposal.verifiedUnit = calculation->unit();
@@ -156,7 +154,7 @@ Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QStri
     return calculation->error() == Restricted::Error::None ? StoryStatus::Reviewed : StoryStatus::Invalid;
 }
 
-Llm::Solution Workspace::solveStory(const QString &question) {
+Llm::Solution Workspace::solveStory(QString question, bool interactive) {
     using namespace Llm;
     llm.beginInspection();
     const auto id = beginStory();
@@ -177,128 +175,152 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         return story && id == storyId && story->target.current() && story->session == sessions.name() &&
                generation == llm.generation;
     };
-    auto initial = storyRequest(question);
-    const auto mode = preferences.value("llm_retrieval_mode");
-    const auto policy = benchmarkFunctions.value_or(Knowledge::FunctionMode::Full);
-    QString discoveryText = question;
-    const auto angle = engine.angleUnit();
-    Knowledge::Selection references;
-    auto request = initial;
-    const bool allowRepair = preferences.value("llm_retries") == "1";
-    QString category;
-    bool usedRepair = false, repairing = false;
-    QJsonArray exchanges;
-    // Leave at least half of the inference deadline for solving.
-    request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
+    QDeadlineTimer deadline(preferences.value("llm_timeout").toInt() * 1000);
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
-    if (!preferences.value("llm_decision_model").isEmpty()) {
-        Request hint;
-        hint.role = Role::Decision;
-        hint.input = question;
-        hint.deadline = QDeadlineTimer(request.deadline.remainingTime() / 4);
-        const bool systemOne = systemOneModel(preferences.value("llm_decision_model"));
-        if (systemOne) hint.operation = Operation::SystemOne;
-        else {
-            hint.instructions = R"(Classify only. Return JSON {"action":"calculate","topic":"speed"}. )"
-                "Actions: calculate, clarify, unsupported, uncertain. Optional topic: " + decisionTopics().join(", ");
-        }
-        // Both stages share the decision deadline. Only a multi-category
-        // shortlist can cause a second request, before retrieval or solving.
-        for (;;) {
-            if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
-            Response reply;
-            QElapsedTimer timer;
-            timer.start();
-            auto error = llm.start(hint, confirmModel, [&](Response r) { reply = std::move(r); });
-            if (error == Error::None) {
-                waitForModel(llm);
-                if (llm.busy()) llm.cancel();
-                QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-                error = reply.error;
-            } else reply.error = error;
-            if (!current()) return fail(Error::Cancelled);
-            QString status = "fallback";
-            QStringList finalists;
-            if (systemOne) {
-                if (error == Error::None && hint.deadline.hasExpired()) error = Error::Timeout;
-                if (error != Error::None) status = failure(error);
-                else {
-                    const bool screening = hint.unitFinalists.isEmpty();
-                    if (screening) finalists = UnitDecision::shortlist(reply.unitScores);
-                    if (finalists.size() > 1) status = "shortlist: " + finalists.join(", ");
+    constexpr int maxCalls = 3;
+    int solverCalls = 0;
+    for (int round = 1; round <= maxCalls; ++round) {
+        auto request = storyRequest(question);
+        request.deadline = deadline;
+        QString category;
+        QStringList context;
+        bool ambiguous = false;
+        if (!preferences.value("llm_decision_model").isEmpty()) {
+            Request hint;
+            hint.role = Role::Decision;
+            hint.input = question;
+            hint.deadline = QDeadlineTimer(request.deadline.remainingTime() / 4);
+            const bool systemOne = systemOneModel(preferences.value("llm_decision_model"));
+            if (systemOne) hint.operation = Operation::SystemOne;
+            else {
+                hint.instructions = R"(Classify only. Return JSON {"action":"calculate","topic":"speed"}. )"
+                    "Actions: calculate, clarify, unsupported, uncertain. Optional topic: " + decisionTopics().join(", ");
+            }
+            // Both stages share the decision deadline. Only a multi-category
+            // shortlist can cause a second request, before retrieval or solving.
+            for (;;) {
+                if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
+                Response reply;
+                QElapsedTimer timer;
+                timer.start();
+                auto error = llm.start(hint, confirmModel, [&](Response r) { reply = std::move(r); });
+                if (error == Error::None) {
+                    waitForModel(llm);
+                    if (llm.busy()) llm.cancel();
+                    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                    error = reply.error;
+                } else reply.error = error;
+                if (!current()) return fail(Error::Cancelled);
+                QString status = "fallback";
+                QStringList finalists;
+                if (systemOne) {
+                    if (error == Error::None && hint.deadline.hasExpired()) error = Error::Timeout;
+                    if (error != Error::None) status = failure(error);
                     else {
-                        status = screening ? finalists.value(0, "ambiguous") :
-                                             UnitDecision::winner(reply.unitScores);
-                        if (status == "ambiguous") error = Error::AmbiguousUnits;
+                        const bool screening = hint.unitFinalists.isEmpty();
+                        if (screening) finalists = UnitDecision::shortlist(reply.unitScores);
+                        if (finalists.size() > 1) status = "shortlist: " + finalists.join(", ");
                         else {
-                            category = status;
-                            initial.instructions += UnitDecision::hint(status);
+                            status = screening ? finalists.value(0, "ambiguous") :
+                                                 UnitDecision::winner(reply.unitScores);
+                            if (status == "ambiguous") error = Error::AmbiguousUnits;
+                            else {
+                                category = status;
+                                request.instructions += UnitDecision::hint(status);
+                            }
+                        }
+                    }
+                } else if (error == Error::None && !hint.deadline.hasExpired()) {
+                    const auto object = strictObject(reply.content.toUtf8());
+                    const auto action = object.value("action").toString();
+                    const auto topic = object.value("topic").toString();
+                    if (QStringList{"calculate","clarify","unsupported","uncertain"}.contains(action) &&
+                        (object.size() == 1 || (object.size() == 2 && decisionTopics().contains(topic)))) {
+                        status = action;
+                        if (!topic.isEmpty()) {
+                            status += " " + topic;
+                            context << QObject::tr("Possible topic: %1").arg(topic);
+                            request.instructions += "Possible topic: " + topic + ".\n";
                         }
                     }
                 }
-            } else if (error == Error::None && !hint.deadline.hasExpired()) {
-                const auto object = strictObject(reply.content.toUtf8());
-                const auto action = object.value("action").toString();
-                const auto topic = object.value("topic").toString();
-                if (QStringList{"calculate","clarify","unsupported","uncertain"}.contains(action) &&
-                    (object.size() == 1 || (object.size() == 2 && decisionTopics().contains(topic)))) {
-                    status = action;
-                    if (!topic.isEmpty()) {
-                        status += " " + topic;
-                        initial.instructions += "Possible topic: " + topic + ".\n";
-                    }
+                const auto elapsed = timer.elapsed();
+                llm.record(hint, reply, status, elapsed);
+                if (decisionAttempt) decisionAttempt(status, reply, elapsed);
+                if (error == Error::AmbiguousUnits) {
+                    ambiguous = true;
+                    context << failure(error);
+                    break;
                 }
+                if ((systemOne && error != Error::None) || error == Error::Cancelled || error == Error::Consent ||
+                    error == Error::Credential || error == Error::Authentication ||
+                    error == Error::Redirect || error == Error::Unsupported) return fail(error);
+                if (finalists.size() < 2) break;
+                hint.unitFinalists = finalists;
             }
-            const auto elapsed = timer.elapsed();
-            llm.record(hint, reply, status, elapsed);
-            if (decisionAttempt) decisionAttempt(status, reply, elapsed);
-            if ((systemOne && error != Error::None) || error == Error::Cancelled || error == Error::Consent ||
-                error == Error::Credential || error == Error::Authentication ||
-                error == Error::Redirect || error == Error::Unsupported) return fail(error);
-            if (finalists.size() < 2) break;
-            hint.unitFinalists = finalists;
         }
-        request.instructions = initial.instructions;
-    }
-    const bool physical = UnitDecision::isPhysical(category);
-    const QString physicalCategory = physical ? category : QString();
-    auto retrieve = [&]() -> Error {
-        if (mode != "semantic" && mode != "hybrid") {
-            references = Knowledge::select(discoveryText, preferences);
+        if (!category.isEmpty())
+            context << QObject::tr("Unit classification: %1").arg(QString(category).replace('_', ' '));
+        auto recap = [&](const QString &response, const QString &instruction) {
+            QStringList parts{QObject::tr("Question") + ": " + question};
+            if (!response.isEmpty()) parts << response;
+            if (!context.isEmpty()) parts << context.join('\n');
+            parts << instruction;
+            return parts.join("\n\n");
+        };
+        auto refine = [&](const QString &response) {
+            if (round == maxCalls) return Error::ClarificationLimit;
+            const auto remaining = deadline.remainingTimeNSecs();
+            if (remaining <= 0) return Error::Timeout;
+            const auto answer = clarifyStory(recap(response, QObject::tr("Edit your question to clarify it.")), question);
+            deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
+            if (!current() || !answer || answer->trimmed().isEmpty()) return Error::Cancelled;
+            question = answer->trimmed();
+            if (question.toUtf8().size() > 8192) return Error::Budget;
             return Error::None;
+        };
+        if (ambiguous) {
+            if (!interactive || !clarifyStory) return fail(Error::AmbiguousUnits);
+            if (auto error = refine({}); error != Error::None) return fail(error);
+            continue;
         }
-        references.mode = mode;
-        const auto timeout = request.deadline.remainingTime();
-        const bool functions = policy == Knowledge::FunctionMode::Dynamic;
-        const auto error = llm.search(discoveryText, false, confirmModel, waitForModel, references,
-                                      QDeadlineTimer(timeout / 2), !benchmarkSkipExamples, functions, physicalCategory);
-        if (!current()) return Error::Cancelled;
-        if (error != Error::None) {
-            const auto fallback = preferences.value("llm_retrieval_fallback");
-            if (fallback == "error" || error == Error::BackendUnavailable || error == Error::Consent || error == Error::Cancelled ||
-                error == Error::Credential || error == Error::Authentication || error == Error::Redirect ||
-                error == Error::Unsupported || error == Error::Budget) return error;
-            auto config = preferences;
-            if (fallback == "keywords") config.assign("llm_retrieval_mode", fallback);
-            references = Knowledge::select(discoveryText, config);
-            references.details = "retrieval_fallback = " + failure(error);
-            if (llm.progress) llm.progress(references.details + " / " + references.mode);
-        }
-        return Error::None;
-    };
-    const int maxCalls = allowRepair ? 4 : 3;
-    for (int call = 1; call <= maxCalls; ++call) {
-        if (!current()) return fail(Error::Cancelled);
-        if (!repairing) {
-            references = {};
-            if (auto error = retrieve(); error != Error::None) return fail(error);
-            references.functions = Knowledge::discover(discoveryText, references.functionScores, policy, angle);
-            references.adaptExamples(physicalCategory, preferences.value("llm_retrieval_budget").toInt());
-        }
+        const auto mode = preferences.value("llm_retrieval_mode");
+        const auto policy = benchmarkFunctions.value_or(Knowledge::FunctionMode::Full);
+        const auto angle = engine.angleUnit();
+        Knowledge::Selection references;
+        const bool physical = UnitDecision::isPhysical(category);
+        const QString physicalCategory = physical ? category : QString();
+        auto retrieve = [&]() -> Error {
+            if (mode != "semantic" && mode != "hybrid") {
+                references = Knowledge::select(question, preferences);
+                return Error::None;
+            }
+            references.mode = mode;
+            const auto timeout = request.deadline.remainingTime();
+            const bool functions = policy == Knowledge::FunctionMode::Dynamic;
+            const auto error = llm.search(question, false, confirmModel, waitForModel, references,
+                                          QDeadlineTimer(timeout / 2), !benchmarkSkipExamples, functions, physicalCategory);
+            if (!current()) return Error::Cancelled;
+            if (error != Error::None) {
+                const auto fallback = preferences.value("llm_retrieval_fallback");
+                if (fallback == "error" || error == Error::BackendUnavailable || error == Error::Consent || error == Error::Cancelled ||
+                    error == Error::Credential || error == Error::Authentication || error == Error::Redirect ||
+                    error == Error::Unsupported || error == Error::Budget) return error;
+                auto config = preferences;
+                if (fallback == "keywords") config.assign("llm_retrieval_mode", fallback);
+                references = Knowledge::select(question, config);
+                references.details = "retrieval_fallback = " + failure(error);
+                if (llm.progress) llm.progress(references.details + " / " + references.mode);
+            }
+            return Error::None;
+        };
+        if (auto error = retrieve(); error != Error::None) return fail(error);
+        references.functions = Knowledge::discover(question, references.functionScores, policy, angle);
+        references.adaptExamples(physicalCategory, preferences.value("llm_retrieval_budget").toInt());
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;
         // Budget rejection is local. Drop whole optional examples before
-        // sacrificing any question, clarification, repair or output space.
+        // sacrificing any question or output space.
         auto attempt = request;
         attempt.references = references;
         bool reducedCatalog = false, omitGuide = false;
@@ -314,64 +336,65 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             else if (!benchmarkFunctions && !reducedCatalog) {
                 // Preserve explicitly requested functions before trimming by size.
                 reducedCatalog = true;
-                attempt.references.functions = Knowledge::discover(discoveryText, {}, Knowledge::FunctionMode::Lexical, angle);
+                attempt.references.functions = Knowledge::discover(question, {}, Knowledge::FunctionMode::Lexical, angle);
             } else if (!attempt.references.functions.tokens.isEmpty()) attempt.references.functions.dropLast();
             else break;
         }
         if (error != Error::None) return fail(error);
         QElapsedTimer timer;
         timer.start();
-        if (storyProgress) storyProgress(call, maxCalls);
+        ++solverCalls;
+        if (storyProgress) storyProgress(solverCalls, maxCalls);
         waitForModel(llm);
         if (llm.busy()) llm.cancel();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         const auto elapsed = timer.restart();
         auto record = [&](const QString &status, const QStringList &tokens = {}) {
             response.validationMs = timer.elapsed();
-            llm.record(attempt, response, status, elapsed, tokens, repairing);
-            if (storyAttempt) storyAttempt(status, response, repairing, attempt.references);
+            llm.record(attempt, response, status, elapsed, tokens);
+            if (storyAttempt) storyAttempt(status, response, attempt.references);
         };
         if (response.error != Error::None) {
             record("transport error");
             return fail(response.error);
         }
         if (!current()) return fail(Error::Cancelled);
-        auto retry = [&](const QString &feedback) {
-            if (usedRepair || !allowRepair) return false;
-            usedRepair = repairing = true;
-            request.instructions += "Repair: " + feedback + '\n';
-            return true;
-        };
+        QStringList titles;
+        for (const auto &entry : Knowledge::library())
+            if (attempt.references.ids.contains(entry.id)) titles << entry.title;
+        if (!titles.isEmpty()) context << QObject::tr("Related examples: %1").arg(titles.join(", "));
         auto proposal = parseProposal(response.content, physical);
         if (request.deadline.hasExpired()) {
             record("timeout");
             return fail(Error::Timeout);
         }
-        proposal.repaired = repairing && proposal.error == Error::None;
         if (proposal.outcome != Outcome::Solved) {
             record(proposal.error != Error::None ? "invalid JSON contract" :
                    proposal.outcome == Outcome::Clarification ? "clarification" : "unsupported");
-            if (proposal.outcome == Outcome::Clarification && clarifyStory) {
-                if (exchanges.size() >= 2) return fail(Error::ClarificationLimit);
-                const auto remaining = request.deadline.remainingTimeNSecs();
-                if (remaining <= 0) return fail(Error::Timeout);
-                const auto answer = clarifyStory(proposal.text);
-                request.deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
-                if (!current() || !answer || answer->trimmed().isEmpty()) return fail(Error::Cancelled);
-                if (answer->toUtf8().size() > 8192) return fail(Error::Budget);
-                discoveryText += " " + *answer;
-                exchanges.append(QJsonObject{{"question", proposal.text}, {"answer", *answer}});
-                request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
-                    {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
-                // Keep untrusted follow-ups in the user message. A repair hint
-                // belongs only to the one call following the arithmetic error.
-                request.instructions = initial.instructions;
-                repairing = false;
+            if (clarifyStory && (proposal.outcome == Outcome::Clarification ||
+                (interactive && round < maxCalls))) {
+                const auto responseText = proposal.error == Error::None
+                    ? (proposal.outcome == Outcome::Unsupported ? QObject::tr("Unsupported") + ": " : "LLM: ") + proposal.text
+                    : failure(proposal.error);
+                if (auto error = refine(responseText); error != Error::None) return fail(error);
                 continue;
             }
             discardStory();
             return proposal;
         }
+        auto correct = [&](const QString &reason) {
+            if (!interactive) return fail(Error::Invalid);
+            // An invalid proposal never supplies an acceptable calculation.
+            story->rejected = proposal.tokens;
+            proposal.id = id;
+            QStringList response;
+            if (!proposal.text.isEmpty()) response << QObject::tr("Interpretation") + ": " + proposal.text;
+            for (const auto &item : proposal.assumptions) response << QObject::tr("Assumption") + ": " + item;
+            response << "RPN: " + proposal.tokens.join(' ');
+            if (!proposal.unit.isEmpty()) response << QObject::tr("Suggested unit (unverified)") + ": " + proposal.unit;
+            proposal.correction = recap(response.join('\n'), reason + "\n\n" + QObject::tr("Edit the RPN and review the result."));
+            return proposal;
+        };
         // A conversion target alone is not a measured input.
         if (physical) {
             const auto &tokens = proposal.tokens;
@@ -380,8 +403,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             for (qsizetype i = 0; i < inputs; ++i) measured |= tokens.at(i).contains('_');
             if (!measured) {
                 record("missing input units");
-                if (retry("Write each measurement as number_symbol in its original unit.")) continue;
-                return fail(Error::Invalid);
+                return correct(QObject::tr("Missing input units."));
             }
         }
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,
@@ -394,7 +416,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (calculation.error() == Restricted::Error::None) {
             if (physical && !proposal.unit.isEmpty() && proposal.unit != calculation.unit()) {
                 record("conflicting result unit");
-                return fail(Error::Invalid);
+                return correct(QObject::tr("Incompatible units"));
             }
             proposal.verifiedUnit = calculation.unit();
             record("OK", proposal.tokens);
@@ -410,12 +432,19 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (calculation.arithmeticError() == Decimal::Error::NegativeSquareRoot) reason = "negative square root";
         if (reason.isEmpty()) record("invalid RPN");
         else record(reason, proposal.tokens);
-        if (!reason.isEmpty() && retry(compact(QJsonArray::fromStringList(proposal.tokens)) + ": " + reason)) continue;
-        if (calculation.error() == Restricted::Error::Underflow &&
-            retry("Missing operand. Put both operands before a binary operator.")) continue;
-        if (calculation.error() == Restricted::Error::ResultCount &&
-            retry("Leave exactly one result. For a percentage alone use amount rate 100 / *.")) continue;
-        return fail(Error::Invalid);
+        if (calculation.arithmeticError() == Decimal::Error::DivisionByZero)
+            return correct(QObject::tr("Division by zero"));
+        if (calculation.arithmeticError() == Decimal::Error::NegativeSquareRoot)
+            return correct(QObject::tr("Square root of negative number"));
+        if (calculation.arithmeticError() == Decimal::Error::IncompatibleUnits)
+            return correct(QObject::tr("Incompatible units"));
+        if (calculation.arithmeticError() == Decimal::Error::InvalidUnit)
+            return correct(QObject::tr("Invalid unit"));
+        if (calculation.error() == Restricted::Error::Underflow)
+            return correct(QObject::tr("Missing operand."));
+        if (calculation.error() == Restricted::Error::ResultCount)
+            return correct(QObject::tr("The expression must leave one result."));
+        return correct(QObject::tr("Invalid expression"));
     }
     return fail(Error::ClarificationLimit);
 }

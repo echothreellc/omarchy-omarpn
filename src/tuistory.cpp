@@ -36,7 +36,8 @@ std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prom
     Draft input;
     input.set(initial);
     int scroll = 0;
-    const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel")};
+    QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel")};
+    if (!prompt.isEmpty()) footer << "PgUp/PgDn  " + QObject::tr("Scroll");
     while (true) {
         auto event = prompt.isEmpty() ? screen.questionEvent(view, input, engine, retrieval)
                                       : screen.storyEvent(prompt, footer, scroll, &input);
@@ -91,7 +92,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
         }
         return;
     }
-    const auto question = readAnswer(screen, {}, initial);
+    auto question = readAnswer(screen, {}, initial);
     if (!question || question->isEmpty()) return;
 
     // Limit these callbacks to the conversation. Diagnostics retain their own UI.
@@ -137,16 +138,24 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
                 break;
         }
     };
-    commands.clarifyStory = [&](const QString &prompt) -> std::optional<QString> {
+    commands.clarifyStory = [&](const QString &prompt, const QString &current) -> std::optional<QString> {
         if (!screen.freshInput()) return {};
-        return readAnswer(screen, prompt + "\n" + *question);
+        status.clear();
+        fallback.clear();
+        question = readAnswer(screen, prompt, current);
+        return question;
     };
-    auto proposal = commands.solveStory(*question);
+    auto proposal = commands.solveStory(*question, true);
     if (proposal.error != Error::None) {
         view.message = failure(proposal.error);
         return;
     }
     using Status = Terminal::Workspace::StoryStatus;
+    if (!proposal.correction.isEmpty() && (!screen.freshInput() || !editProposal(screen, proposal))) {
+        commands.discardStory();
+        commands.llm.clearInspection();
+        return;
+    }
     const bool solved = proposal.outcome == Outcome::Solved;
     const bool session = config.value("llm_execution") == "session";
     int scroll = 0;
@@ -190,14 +199,20 @@ bool Workspace::editProposal(Screen &screen, Terminal::Llm::Solution &proposal) 
     Draft editor;
     editor.set(proposal.tokens.join(' '));
     int scroll = 0;
-    auto status = Status::Reviewed;
-    const QStringList footer{QObject::tr("Enter  Review"), "Esc  " + QObject::tr("Cancel")};
+    auto status = proposal.correction.isEmpty() ? Status::Reviewed : Status::Invalid;
+    const QStringList footer{QObject::tr("Enter  Review"), "Esc  " + QObject::tr("Cancel"),
+                             "↑↓  " + QObject::tr("Scroll")};
     while (true) {
-        const auto text = status == Status::Reviewed ? proposal.review() : QObject::tr("Invalid expression");
+        auto text = status == Status::Reviewed ? proposal.review() : QObject::tr("Invalid expression");
+        if (!proposal.correction.isEmpty())
+            text = status == Status::Reviewed ? proposal.correction + "\n\n" + text : proposal.correction;
         auto event = screen.storyEvent(text, footer, scroll, &editor, Screen::StoryMode::Edit, &engine);
         if (event.key == Key::Cancel) return false;
         if (event.key == Key::Enter) {
-            if (status == Status::Reviewed) return true;
+            if (status == Status::Reviewed) {
+                proposal.correction.clear();
+                return true;
+            }
             continue;
         }
         if (event.key == Key::Newline || event.key == Key::Idle) continue;

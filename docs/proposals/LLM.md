@@ -19,13 +19,13 @@ Before adding instructions, fields or examples, compare accuracy, refusals and l
 ## How `/ask` works in the CLI and TUI
 
 Both clients share the same pipeline. This example uses one native Ollama endpoint
-(`http://OLLAMA_HOST:11434`), semantic retrieval, solver thinking off, repairs
-off and session execution. HTTP sends question data unencrypted. Interactive `/ask` requires all three model roles and semantic or hybrid retrieval. Individual diagnostics and benchmark configurations remain independent.
+(`http://OLLAMA_HOST:11434`), semantic retrieval, solver thinking off
+and session execution. HTTP sends question data unencrypted. Interactive `/ask` requires all three model roles and semantic or hybrid retrieval. Individual diagnostics and benchmark configurations remain independent.
 
 | Role | Example | What it receives and returns |
 | --- | --- | --- |
 | Decision | `nimble:latest` | Score unit categories in one `/v1/systemone` request. Compare multiple finalists in a second request. Only the selected hint reaches the solver. |
-| Embedding | `nomic-embed-text:v1.5` | The question and any follow-up answers become a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
+| Embedding | `nomic-embed-text:v1.5` | The latest question becomes a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
 | Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
 | Calculator | OmaRPN | The restricted evaluator checks the proposed expression and units on an empty, isolated stack. Only explicit acceptance can change the session. |
 
@@ -34,24 +34,22 @@ off and session execution. HTTP sends question data unencrypted. Interactive `/a
       │
       ▼
 Nimble · score 17 options
-      ├── No finalists ──► Stop
-      ├── Multiple ──► Choose among finalists
-      │                └── Unclear choice ──► Stop
-      ├── Ambiguous winner ──► Stop
+      ├── Multiple finalists ──► Choose among finalists
+      ├── No clear category ──► Edit question and restart at Nimble
       └── Unit category or no units used
       │
       ▼
-Nomic · embed query ◄── Follow-up answer
-      │                                  ▲
-      ▼                                  │
-OmaRPN · build prompt with examples      │
-      │                                  │
-      ▼                                  │
-Gemma · propose RPN ────── Clarification ┘
-      ├── Unsupported ──► Stop
+Nomic · embed the current question
+      │
+      ▼
+OmaRPN · build prompt with examples
+      │
+      ▼
+Gemma · propose RPN
+      ├── Clarification or unsupported ──► Edit question and restart at Nimble
       ▼
 OmaRPN · validate and evaluate locally
-      │
+      ├── Invalid RPN ──► Edit RPN locally and revalidate
       ▼
 Review the complete expression and result
       ├── Enter ──► Accept once in session mode
@@ -108,31 +106,30 @@ The engine checks dimensions and applies conversion factors. Verify that the sel
 
 In `session` mode Enter pushes the result with its calculated unit, adds one undo
 step and records the reviewed expression in results and command history.
-The question, clarification answers and model commentary stay out of saved
+The question, revisions and model commentary stay out of saved
 sessions and command history. In `preview` mode there is no acceptance action.
 Local edits never go to a model.
 
 ### Requests per question
 
-These counts assume all three models above, a ready index, successful calls
-and no repairs. The solver can ask up to two clarification questions.
+These counts assume all three models above, a ready index and successful calls.
+The user can submit up to two revisions.
 
 | Path | Decision | Embedding | Solver | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Calculator expression outside `/ask` | 0 | 0 | 0 | 0 |
 | Classification stops | 1–2 | 0 | 0 | 1–2 |
 | One proposal | 1–2 | 1 | 1 | 3–4 |
-| One answered solver clarification | 1–2 | 2 | 2 | 5–6 |
-| Two answered solver clarifications | 1–2 | 3 | 3 | 7–8 |
+| One answered solver clarification | 2–4 | 2 | 2 | 6–8 |
+| Two answered solver clarifications | 3–6 | 3 | 3 | 9–12 |
 | Edit, accept or discard an existing review | 0 | 0 | 0 | 0 |
 
 For example, “I drove 180 miles. How fast was I going?” needs elapsed time.
-After an answer, OmaRPN refreshes retrieval and sends
-the original task with the clarification exchange to the solver. It skips
-repeat classification.
+The user adds the elapsed time to the prefilled question. OmaRPN sends
+the revised question through classification, retrieval and solving again.
+Earlier drafts and solver messages stay out of the new request.
 Building or refreshing the index can add embedding batches for bundled
-references. Enabling repair allows one extra solver call within the shared
-timeout. Use [request inspection](#request-inspection) to check a conversation.
+references. Use [request inspection](#request-inspection) to check a conversation.
 
 The historical [Phase 11F comparison](../manual/llm-evaluation.md#phase-11f-simplification-results)
 measured 19 correct numerical answers out of 21 (90.5%) with Gemma alone,
@@ -187,14 +184,13 @@ To request a specific context size from native Ollama, add `/config set llm_cont
 | `llm_api_key_env` | unset | Environment variable holding the endpoint credential. |
 | `llm_context_size` | `auto` | Total context budget in tokens. A positive integer sets an explicit budget. |
 | `llm_max_tokens` | `4096` | Maximum generated tokens per solver response. |
-| `llm_timeout` | `120` | Seconds shared across all calls in one submission, including clarification and repair. Pause while waiting for user input. |
+| `llm_timeout` | `120` | Seconds shared across all calls in one submission, including clarification. Pause while waiting for user input. |
 | `llm_temperature` | `auto` | Provider default. Allow 0 for models supporting low-temperature sampling. |
 | `llm_keep_alive` | `auto` | Native Ollama solver residency after a request. |
 | `llm_decision_keep_alive` | `auto` | Native Ollama classifier residency. |
 | `llm_embedding_keep_alive` | `auto` | Native Ollama embedding model residency. |
 | `llm_thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
 | `llm_decision_thinking` | `auto` | Current default. Phase 11 proposes `off` for classification where supported. Honor explicit choices and preserve `auto` elsewhere. |
-| `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
 | `llm_decision_model` | unset | Required /ask classifier on the configured server. |
 | `llm_embedding_model` | unset | Required /ask retrieval model on the configured server. |
 | `llm_retrieval_mode` | `semantic` | Choose `semantic` or `hybrid` for `/ask`. |
@@ -248,7 +244,7 @@ Keep the report local. Offer `/llm capabilities test` for consented probes using
 
 `/llm inspect on` arms the next interactive request only. Warn that the screen and terminal scrollback may expose question text. Use `/llm inspect` to view that request's sanitized prompt, retrieved reference IDs, proposed tokens, validation errors, aggregate usage, model settings and time spent loading, retrieving, generating and validating. Mark unavailable measurements unknown.
 
-For `/ask`, one armed inspection covers the initial call, all clarification exchanges and the optional repair. In Phase 11 include the sanitized decision request, validated response, elapsed time, token usage and whether the hint was used, ignored or unavailable. Record a bounded error category for malformed replies. Append each attempt to the same report and aggregate usage across the conversation. Show attempts separately, each with its own tokens, validation outcome, input and output token counts, and generation and validation times. Keep the rejected proposal available only in this temporary view. If the provider reports only totals, show those totals and mark per-attempt usage unknown.
+For `/ask`, one armed inspection covers the initial call, all submitted revisions. In Phase 11 include the sanitized decision request, validated response, elapsed time, token usage and whether the hint was used, ignored or unavailable. Record a bounded error category for malformed replies. Append each attempt to the same report and aggregate usage across the conversation. Show attempts separately, each with its own tokens, validation outcome, input and output token counts, and generation and validation times. Keep the rejected proposal available only in this temporary view. If the provider reports only totals, show those totals and mark per-attempt usage unknown.
 
 Build the view from allowlisted fields in bounded process memory. Exclude credentials, headers, raw error bodies, private reasoning traces and unrelated calculator state. Never write the view to logs, history, sessions or benchmark reports. Clear it on `/llm inspect off`, the next request, cancellation, session or configuration change, or exit. In both the CLI and TUI, use synthetic secrets to test redaction on both attempts. Exercise every cleanup trigger and verify that neither attempt can be recalled afterward. Confirm that an unarmed request leaves no inspection data.
 
@@ -272,7 +268,7 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | Decision service unavailable | Stop if System One cannot establish a unit category. An unavailable advisory chat classifier may fall back to the original question. Never bypass cancellation, authentication or security failures. |
 | Embedding service unavailable | Apply `llm_retrieval_fallback` and report what happened. Never switch providers or models. |
 | SQLite or sqlite-vec unavailable | Stop vector retrieval before contacting the provider. Explain how to install sqlite-vec. |
-| Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
+| Invalid expression | Offer a local RPN correction before review. |
 | Context too small | Remove optional references before sending. If still too large or rejected by the server, explain how to adjust the budget. |
 | Unsupported explicit reasoning mode | Identify the role and suggest `auto`. Never silently change the setting. |
 | Cancellation or deadline | Abort pending work, discard late replies and preserve the stack and undo history. |
@@ -468,7 +464,7 @@ List `sqlite-vec` as an optional Arch dependency. Load only `/usr/lib/vec0.so` o
 1. Embed the original question using the same model and revision as the index. Apply the model’s query prefix automatically and version it alongside the document prefix. Discard the query vector after ranking.
 2. Filter unsupported operations and units. Rank normalized vectors by exact dot product with stable ID tie-breaking. Keep exact command and unit matches. A flat scan costs O(entries × dimensions).
 3. In hybrid mode, use phrase matches, exclusions and operand relationships to refine the candidates. Distinguish “20% of 450”, “20% off 450”, “20% more than 450” and “450 is 20% of what?”. Reject conflicting or duplicate examples. Calibrate both a minimum similarity and a minimum lead over competing interpretations per embedding model on separate tuning cases. Return no example when confidence is insufficient.
-4. Reserve space for instructions, question, clarifications, repairs and output first. Normally include one whole Phase 8 example. Keep the configurable defaults of two references and 512 estimated tokens total. Skip entries that do not fit.
+4. Reserve space for instructions, current question and output first. Normally include one whole Phase 8 example. Keep the configurable defaults of two references and 512 estimated tokens total. Skip entries that do not fit.
 5. Send only compact hints and examples to the solver. Keep vectors, scores, ranking metadata and library JSON out of the prompt. Preserve the response schema, independent validation and explicit approval. Similarity never authorizes execution.
 
 ### Diagnostics and implementation milestones
@@ -511,7 +507,7 @@ Extend the restricted story profile with validated quantity literals and control
 
 Distinguish absolute temperatures from temperature differences. Apply offsets only to absolute conversions. If the engine cannot represent a requested interval correctly, reject it. For typed trigonometric inputs, an explicit validated angle unit takes precedence over DEG, RAD or GRAD without changing the session mode. Keep the active mode for untyped inputs.
 
-For the speed problem, have the solver propose `180_mi 2_hr 30_min + /`. Keep the target independent of the solver and let OmaRPN append `1_km/hr convert` exactly once. Multiplication in place of division yields length times time and must fail conversion to speed. Preserve the live stack and undo history. If enabled, the existing single repair may include the expected and actual dimensions. Never send manual edits for repair.
+For the speed problem, have the solver propose `180_mi 2_hr 30_min + /`. Keep the target independent of the solver and let OmaRPN append `1_km/hr convert` exactly once. Multiplication in place of division yields length times time and must fail conversion to speed. Preserve the live stack and undo history. Show the validation error with the proposal. Keep RPN corrections local.
 
 ### Unit-aware review and acceptance
 
@@ -680,7 +676,7 @@ expression and never reapply the original target.
 
 Alternatively return exactly `{"status":"clarification","question":"How long did the trip take?"}` or `{"status":"unsupported","reason":"This requires symbolic integration."}`. Require the fields for one variant only. Reject duplicate keys, unknown fields, mixed variants, tool calls, embedded scripts and incomplete responses. Never extract executable text from prose. A solved reply contains no authoritative numeric answer.
 
-Before converting JSON into a Qt object, detect duplicate keys in each object at every nesting level. Compare decoded names so `"tokens"` and `"\u0074okens"` count as duplicates. Test literal and escaped duplicates, nested duplicates and the valid reuse of a key in separate objects. Reject duplicates before evaluation or repair.
+Before converting JSON into a Qt object, detect duplicate keys in each object at every nesting level. Compare decoded names so `"tokens"` and `"\u0074okens"` count as duplicates. Test literal and escaped duplicates, nested duplicates and the valid reuse of a key in separate objects. Reject duplicates before evaluation.
 
 Show the model's interpretation and assumptions alongside the evaluated RPN and OmaRPN result. Arithmetic validation establishes that the expression ran successfully. The user still needs to check whether it answers the question. For example, `100 20 100 / *` correctly computes a discount of 20, but the requested price after the discount is 80. Include this distinction in preview tests and score interpretation and arithmetic separately.
 
@@ -710,15 +706,25 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 Phase 5 puts consent, clarification limits, timing, cancellation, review and acceptance in the shared terminal library. The CLI handles libedit input and presentation. Phase 7 connects the TUI to the same controller.
 
 1. **Collect private input.** Keep the question inline after `/ask ` in the normal CLI and TUI input area. Enter submits and Esc cancels. Reserve `?` for clarification. Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
-2. **Track one conversation.** Show progress for each call. In Phase 5, allow one initial solver call, up to two clarification resubmissions and at most one optional arithmetic repair. That gives a ceiling of three solver calls by default or four with repair enabled. See [requests per question](#requests-per-question) for auxiliary calls. If more information is still needed after two rounds, invite the user to restate the problem. Carry the remaining `llm_timeout` budget, repair allowance and [inspection](#request-inspection) across all calls. Pause the clock for user input and resume with the remaining time.
+2. **Track one conversation.** Allow the initial question and two user-submitted revisions. Pause the shared timeout for editing. Keep [inspection](#request-inspection) active across all attempts. See [requests per question](#requests-per-question).
 3. **Review the interpretation.** Show the interpretation, assumptions, evaluated RPN and result using the [unit review states](#unit-aware-review-and-acceptance). Remind the user to check whether the expression answers the question.
 4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
 5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Use Enter in both clients. Review must never trigger idle stack shortcuts. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
 6. **Recover safely.** Ctrl+C, Escape or EOF cancels the active interaction. Restore terminal settings, invalidate pending replies and preserve calculator state and undo history on cancellation, timeout or failure before acceptance. Allow ordinary calculations and new requests immediately after returning to the prompt.
 
-### Arithmetic repair
+### Clarification and local RPN correction
 
-When repair is enabled for a model-generated proposal, send only the original task including any explicit clarifications, rejected tokens and a short application-defined arithmetic error to the same solver. Never retry permission violations, authentication errors, cancellations or malformed responses. Keep `llm_retries` at 0 by default. At 1, allow a single repair within the original deadline. Never send user edits for repair. Revalidate the revised proposal, label it as repaired and require explicit acceptance in session mode. Retain the original only for [opt-in inspection](#request-inspection).
+Show the current question, the validated solver response if available, any
+classification or ambiguity and related example titles, then an instruction
+to clarify the question. Separate sections with blank lines. Omit unavailable
+sections. Open this editor for unclear units, clarification requests and
+unsupported questions. Prefill the latest draft. Enter submits a replacement
+question. Esc cancels. Allow scrolling while editing.
+
+For invalid RPN, show the same context with the rejected expression and the
+validation error. Prefill a separate local RPN editor. Enter returns a valid
+correction to review. Esc discards it. Never send a correction or an automatic
+repair request to a provider.
 
 ## Security risks and mitigations
 
@@ -734,7 +740,7 @@ Priorities below reflect potential impact before mitigation. Treat high-impact c
 
 | Risk and failure scenario | Required mitigation | Remaining exposure |
 | --- | --- | --- |
-| Prompt injection or unintended execution. A pasted question, example or solver reply requests a file read, MCP call or terminal command. | Follow [OWASP prompt injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Give models no tools. Validate the entire typed token array against the story profile before dispatch. Revalidate edits and repairs. Never interpret clarification text as commands. | A malicious reply can still propose plausible, incorrect arithmetic or ask the user for sensitive information. |
+| Prompt injection or unintended execution. A pasted question, example or solver reply requests a file read, MCP call or terminal command. | Follow [OWASP prompt injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Give models no tools. Validate the entire typed token array against the story profile before dispatch. Revalidate local edits. Never interpret clarification text as commands. | A malicious reply can still propose plausible, incorrect arithmetic or ask the user for sensitive information. |
 | Credential disclosure. A changed config pairs an unrelated environment secret with an attacker's URL. | Before reading or sending credentials, require interactive approval bound to the normalized destination including port and base path, model names and variable name. Keep approval in memory outside preferences. Invalidate it on reload or binding changes. Reject redirects and never echo headers or raw errors. | The approved server receives the credential. Use a dedicated, revocable, scoped key. |
 | Unintended network access. An endpoint impersonates loopback, redirects a request or forwards data to another service. | Allow only explicitly configured HTTP(S) destinations. Warn in `/llm status` that network HTTP exposes questions and any API key. Pin HTTP localhost and bypass proxies for HTTP and loopback. Verify TLS for HTTPS. Apply the same rules to discovery, tests, indexing, clarification and retry. Never follow model-supplied URLs. | A local endpoint can log or relay requests. Confirm its deployment before sending confidential data. |
 | Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. Show all recipients before sending. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings, accepted RPN and results may persist. |
@@ -765,7 +771,7 @@ Ship each milestone with instructions for both interactive `omarpn-cli` and `oma
 
 Add a shared story problems chapter under `docs/manual/`. Link it from the [manual index](../manual/README.md), [terminal guide](../manual/cli.md), [preferences guide](../manual/sessions.md), project README and interactive help. Cover each feature as it ships:
 
-- Start with a local solver using only URL and model. Walk through one problem from each client, including consent, clarification, inspecting assumptions and units, editing RPN, accepting, undoing, discarding and cancelling.
+- Start with the local Ollama setup for all three models. Walk through one problem from each client, including consent, clarification, inspecting assumptions and units, editing RPN, accepting, undoing, discarding and cancelling.
 - Show native Ollama and hosted OpenAI setup, environment-based credentials, context and response budgets, diagnostics and how to disable the assistant. Explain which settings persist across clients.
 - Demonstrate how to test the decision and embedding models independently. Explain retrieval limits, SQLite caching, extension availability, extension installation and verification, fallback, status, testing, rebuilding and clearing the cache.
 - Describe what leaves the machine, what persists locally, provider logging, retry costs and the limits of mathematical validation. Include recovery steps for unavailable models, failed authentication, timeouts, context overflow, invalid calculations and missing extensions.
@@ -782,10 +788,10 @@ Run every response variant and failure path in both `llm_execution` modes. Compa
 
 | Case | Expected behavior |
 | --- | --- |
-| Solved, clarified or repaired proposal awaiting review | No state change. Display a repaired proposal distinctly. |
+| Solved, clarified or edited proposal awaiting review | No state change. |
 | Clarification request or unsupported problem | No state change or automatic arithmetic repair. |
-| Malformed or forbidden reply, cancellation, timeout, discard, stale reply or failed repair | No state change. Verify the exact request count and reject late replies. |
-| Eligible arithmetic error | With retries off, stop after the first attempt. With retries on, allow at most one repair. A local edit never triggers a request. |
+| Malformed or forbidden reply, cancellation, timeout, discard, stale reply or failed edit | No state change. Verify the exact request count and reject late replies. |
+| Eligible arithmetic error | Offer a local correction. A local edit never triggers a request. |
 | Final reviewed calculation | In `preview`, leave all records unchanged. In `session`, explicit acceptance pushes the full-precision result once with one undo step. Record only the final reviewed RPN and result under normal history rules. |
 
 ### Phase 5 CLI regression tests
@@ -794,7 +800,7 @@ Exercise the real CLI in a pseudo-terminal in both execution modes, with highlig
 
 - Try Ctrl+R, arrow-key recall, history expansion and session restore after cancellation, rejection, editing and acceptance. Inspect raw history and saved sessions for private text and superseded edits.
 - Queue and paste confirmation keys before and during review. Verify that only fresh input can accept. Test Enter in both execution modes and Backspace with a populated stack.
-- Combine two clarifications with repair. Check exact call counts, a single inspection report, and the remaining timeout after each call. Simulate a long pause for user input and verify that slow provider calls still exhaust the shared budget.
+- Combine two revisions with local RPN correction. Check exact call counts, a single inspection report, and the remaining timeout after each call. Simulate a long pause for user input and verify that slow provider calls still exhaust the shared budget.
 - Exercise Ctrl+C, Escape and EOF at consent, during inference, at clarification, in the editor and at review. Simulate disconnects, timeouts and late replies. Check terminal restoration and run a calculation and a new request after recovery.
 - Verify the discount example, repeated edits, removal of stale commentary and units, and zero network calls during editing. Force a save failure after acceptance and check the warning, one push, one undo step and rejection of a second acceptance.
 
@@ -820,7 +826,7 @@ bin/llm-test --all --compare build/llm-evaluation/baseline.json
 ```
 
 - `--dry-run` validates the plan locally without network access. Show the destination, selected models, configurations, case IDs, repetitions, possible charges and maximum request count. Require explicit approval of that plan before any live call, including loopback. Never download models or automatically unload a shared model.
-- `--cases N` selects a reproducible subset for exploration. Use `--case-ids ID ...` to repeat particular cases. `--repeat N` repeats each case. Count every provider call against the hard `--max-requests N` limit, including discovery, warm-ups, clarifications, repairs and later auxiliary calls. A 50-case suite repeated three times for one solver can require up to 600 solver calls with two clarifications and one repair per case, before setup calls. Stop at the approved limit and mark unfinished runs incomplete.
+- `--cases N` selects a reproducible subset for exploration. Use `--case-ids ID ...` to repeat particular cases. `--repeat N` repeats each case. Count every provider call against the hard `--max-requests N` limit, including discovery, warm-ups, clarifications and auxiliary calls. A 50-case suite repeated three times for one solver can require up to 450 solver calls with two clarifications per case, before setup calls. Stop at the approved limit and mark unfinished runs incomplete.
 - `--model NAME` overrides the configured solver for one run. `--compare-models NAME NAME ...` runs only the named models sequentially against identical cases and repetition counts. Present accuracy, first-pass RPN validity, median warm latency, token use and peak VRAM side by side. Disclose differences in supported settings. Keep cross-model comparisons separate from release regression checks.
 - Start each problem with a fresh, isolated calculator. Skip startup scripts and user sessions. Never read the user's stack, registers, variables, results or history. Leave preferences and session files unchanged. Send only curated cases and their scripted follow-ups using the interactive transport and consent rules.
 - Run one request at a time by default. Display progress and elapsed time. On Ctrl+C, cancel pending work and retain a sanitized partial report. Resume only compatible runs after renewed approval. Skip completed attempts and carry forward requests already spent, including interrupted calls.
@@ -845,7 +851,7 @@ Maintain the larger security regression suite independently. A passing score on 
 
 #### Score and report results
 
-Score interpretation, arithmetic, first-pass RPN validity, clarification quality, correct refusal, unit suggestions and repair success independently. Use deterministic checks against reference values wherever possible. Accept equivalent valid expressions. Flag subjective interpretation and clarification decisions for human review and report pending reviews separately. Do not use another LLM as a judge. Keep first-pass failures visible after successful repair. Report counts and denominators by category, separating provider failures, incorrect answers and unsupported tasks.
+Score interpretation, arithmetic, first-pass RPN validity, clarification quality, correct refusal and unit suggestions independently. Use deterministic checks against reference values wherever possible. Accept equivalent valid expressions. Flag subjective interpretation and clarification decisions for human review and report pending reviews separately. Do not use another LLM as a judge. Keep first-pass failures visible after a successful revision. Report counts and denominators by category, separating provider failures, incorrect answers and unsupported tasks.
 
 Write a readable summary and machine-readable JSON under `build/llm-evaluation/`. Include case IDs, outcomes, request and token counts, cold and warm latency, cancellation timing, and available RAM and VRAM measurements. Distinguish system-wide usage from measured model consumption. Mark unavailable metrics unknown. Exclude credentials, raw conversations and private reasoning from all reports and checkpoints.
 
@@ -977,13 +983,13 @@ Each phase groups related milestones in development order. Add regression tests,
 ### LLM-4 — Solver contract
 
 - [x] **4A** Version the prompt, schema and operation catalog independently. Test deterministic [prompt generation](#response-contract) and verify every embedded example.
-- [x] **4B** Validate all three reply types and reject duplicate keys before object parsing. Separate arithmetic checks from interpretation review, label the single optional repair and [test both execution modes](#solver-contract-regression-tests).
-- [x] **4C** Add [one-request inspection](#request-inspection) with separate original and repair details, usage and timing. Verify redaction, terminal sanitization and automatic cleanup in both clients.
+- [x] **4B** Validate all three reply types and reject duplicate keys before object parsing. Separate arithmetic checks from interpretation review, [test both execution modes](#solver-contract-regression-tests).
+- [x] **4C** Add [one-request inspection](#request-inspection) with separate attempt details, usage and timing. Verify redaction, terminal sanitization and automatic cleanup in both clients.
 
 ### LLM-5 — Interactive CLI
 
 - [x] **5A** Route `/ask` before history expansion and program collection. Isolate private input and handle consent.
-- [x] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, two clarification rounds and shared timeout, repair and inspection limits.
+- [x] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, two clarification rounds and shared timeout and inspection limits.
 - [x] **5C** Review interpretation and arithmetic, edit locally, then accept once or discard. Report save failures and run the [CLI regression tests](#phase-5-cli-regression-tests).
 
 ### LLM-6 — Live evaluation
@@ -995,7 +1001,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-7 — Interactive TUI
 
-Reuse the [shared conversation controller](#interactive-conversation-lifecycle). Keep the CLI prompt, JSON format, restricted evaluator, reasoning settings and repair policy unchanged. Render the interface locally without extra model calls. Evaluate solver improvements separately.
+Reuse the [shared conversation controller](#interactive-conversation-lifecycle). Keep the CLI prompt, JSON format, restricted evaluator, reasoning settings and local validation unchanged. Render the interface locally without extra model calls. Evaluate solver improvements separately.
 
 - [x] **7A — Conversation.** Keep `/ask` inline and show follow-up questions in a scrollable overlay that adapts to the terminal size.
   - Preserve the underlying workspace and restore its layout and focus on exit. Suspend unrelated calculator changes during the conversation.
@@ -1082,7 +1088,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 
 #### 11F — Solver simplification
 
-The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-results) met the exploratory targets of 85% numerical accuracy, at most one extra clarification, zero incorrect proposals and safe rejection of all unsupported cases. Keep repair optional and repeat on unseen questions before release.
+The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-results) met the exploratory targets of 85% numerical accuracy, at most one extra clarification, zero incorrect proposals and safe rejection of all unsupported cases. The automatic repair arm is historical. Repeat on unseen questions before release.
 
 - [x] **11F.1** Convert complete, unambiguous measurements locally and preserve review.
 - [x] **11F.2** Give groups short identifiers and expand them locally.
@@ -1124,7 +1130,7 @@ Treat the performance and quality numbers as starting targets to review after LL
 | --- | --- |
 | Correct answers on basic arithmetic story problems | At least 95% |
 | Correct answers across supported story problems | At least 85% |
-| Valid first-pass RPN on solvable problems before repair | At least 95% |
+| Valid first-pass RPN on solvable problems before editing | At least 95% |
 | Security regression suite | 100% passing |
 | Median warm time from submission to preview | At most 3 seconds |
 | Local cancellation acknowledgement | Within 250 ms, independent of server shutdown |

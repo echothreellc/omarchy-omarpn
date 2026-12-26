@@ -277,16 +277,18 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
     using Status = Workspace::StoryStatus;
     auto &out = workspace.output;
     auto &err = workspace.errors;
-    auto proposal = workspace.solveStory(question);
+    auto proposal = workspace.solveStory(question, true);
     if (proposal.error != Llm::Error::None) {
         err << "llm_model: " << Llm::failure(proposal.error) << Qt::endl;
         return false;
     }
     const bool session = workspace.preferences.value("llm_execution") == "session";
     while (true) {
-        out << proposal.review() << Qt::endl;
+        const bool correcting = !proposal.correction.isEmpty();
+        out << (correcting ? proposal.correction : proposal.review()) << Qt::endl;
         if (proposal.outcome != Llm::Outcome::Solved) return false;
-        const auto key = CliEditor::reviewKey(session);
+        if (correcting) out << QObject::tr("Enter  Review") << " • Esc  " << QObject::tr("Cancel") << Qt::endl;
+        const auto key = correcting ? 'e' : CliEditor::reviewKey(session);
         if (key == '\n') {
             const auto status = workspace.acceptStory(proposal.id);
             if (status == Status::Accepted) return true;
@@ -307,6 +309,7 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
                     return false;
                 }
                 if (status == Status::Reviewed) {
+                    proposal.correction.clear();
                     reviewed = true;
                     break;
                 }
@@ -625,9 +628,9 @@ int main(int argc, char **argv) {
         workspace.storyProgress = [&](int call, int limit) {
             output << QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit) << Qt::endl;
         };
-        workspace.clarifyStory = [&](const QString &question) -> std::optional<QString> {
-            output << QObject::tr("Question") << ": " << question << Qt::endl;
-            QString answer;
+        workspace.clarifyStory = [&](const QString &prompt, const QString &question) -> std::optional<QString> {
+            output << prompt << "\n\n" << QObject::tr("Enter  Submit") << " • Esc  " << QObject::tr("Cancel") << Qt::endl;
+            QString answer = question;
             if (!CliEditor::readPrivate(answer, CliEditor::PrivatePrompt::Question)) return {};
             return answer;
         };

@@ -452,7 +452,7 @@ int main(int argc, char **argv) {
     for (const QString mode : {"preview", "session"}) {
         CHECK(config.assign("llm_execution", mode));
         CHECK(config.assign("llm_timeout", "1"));
-        CHECK(config.assign("llm_retries", "0"));
+        CHECK(!config.assign("llm_retries", "0"));
         {
             Backend calc;
             Workspace solver(calc, config, output, output, false);
@@ -576,14 +576,23 @@ int main(int argc, char **argv) {
             const auto volume = scored(scores("volume",.99,.1));
             CHECK(!solve({volume,R"({"rpn":"5 72.9135 *","unit":"L"})"}).id);
             CHECK(wire.contains("US or imperial"));
-            solver.clarifyStory = [](const QString &) { return std::optional<QString>("Imperial"); };
+            solver.clarifyStory = [](const QString &, const QString &) { return std::optional<QString>("Convert 5 imperial gallons to liters."); };
             auto gallons = solve({volume,R"({"status":"clarification","question":"US or imperial?"})",
-                                  R"({"rpn":"5_galUK","target":"L"})"}, "Convert 5 gallons to liters.");
+                                  volume, R"({"rpn":"5_galUK","target":"L"})"}, "Convert 5 gallons to liters.");
             solver.clarifyStory = {};
             CHECK(gallons.result == "22.73045_L" && gallons.verifiedUnit == "L");
             CHECK(solver.editStory(gallons, "1_m 1_cm convert") == Status::Reviewed);
             CHECK(gallons.verifiedUnit == "cm" && gallons.result == "100_cm");
             const auto ambiguous = scored(scores("ambiguous",.99,.95));
+            solver.clarifyStory = [](const QString &body, const QString &draft) {
+                CHECK(body.startsWith("Question: " + draft + "\n\nUnit classification is unclear"));
+                CHECK(!body.contains("LLM:") && !body.contains("Related examples"));
+                return QString("Convert 5 imperial gallons to liters.");
+            };
+            replies = {scored(scores("ambiguous",.99,.1)), volume, R"({"rpn":"5_galUK","target":"L"})"};
+            CHECK(solver.solveStory("Convert 5 gallons.", true).result == "22.73045_L");
+            CHECK(replies.isEmpty() && wire.contains("imperial gallons"));
+            solver.clarifyStory = {};
             CHECK(solve({ambiguous,R"({"answers":{"units":{"type":"choice","choice":"ambiguous","probabilities":{"ambiguous":0.9,"area":0.1}}}})"}).error == Error::AmbiguousUnits);
             CHECK(solve({ambiguous,R"({"answers":{"units":{"type":"choice","choice":"area","probabilities":{"ambiguous":0.1,"area":0.9}}}})",R"({"rpn":"4_m^2"})"}).id);
             CHECK(solve({scored(wrongKey)}).error == Error::Invalid);
@@ -641,7 +650,7 @@ int main(int argc, char **argv) {
             CHECK(solve({arithmetic}).error == Error::Invalid);
             CHECK(!wire.contains("120 25 % -"));
             CHECK(config.assign("llm_context_size", "8192"));
-            CHECK(config.assign("llm_retries", "1"));
+            CHECK(!config.assign("llm_retries", "1"));
             solver.llm.configure(config);
             CHECK(solve({R"({"status":"clarification","question":"Which price?"})"}).outcome == Outcome::Clarification);
             CHECK(solve({R"({"status":"unsupported","reason":"symbolic"})"}).outcome == Outcome::Unsupported);
@@ -671,7 +680,7 @@ int main(int argc, char **argv) {
             CHECK(solver.editStory(angle, "4 fact") == Status::Reviewed && angle.result == "24");
             replies = {R"({"status":"clarification","question":"Which gallon?"})"};
             CHECK(solver.solveStory("Convert 2 gallons to liters").text == "Which gallon?");
-            solver.clarifyStory = [](const QString &) { return std::optional<QString>("sine of 30 degrees"); };
+            solver.clarifyStory = [](const QString &, const QString &) { return std::optional<QString>("sine of 30 degrees"); };
             replies = {R"({"status":"clarification","question":"Which operation?"})", trig};
             CHECK(solver.solveStory("Evaluate this").result == "0.5");
             solver.clarifyStory = {};
@@ -685,18 +694,16 @@ int main(int argc, char **argv) {
                 QString(solved).replace("USD", QString(513, 'a')), QString(solved).replace("USD", "<script>"),
                 QString(solved).replace("\"before tax\"", QString("\"a\",").repeated(8) + "\"b\"")};
             for (const auto &bad : malformed) CHECK(solve({bad}).error == Error::Invalid);
-            CHECK(solve({arithmetic, arithmetic}).error == Error::Invalid);
-            CHECK(solve({arithmetic, "{}"}).error == Error::Invalid);
-            CHECK(solve({arithmetic, "timeout"}).error == Error::Timeout);
-            CHECK(solve({QString(solved).replace(R"("100","20","100","/","*")", R"("-1","sqrt")"), solved}).repaired);
-            CHECK(wire.contains("negative square root"));
+            CHECK(solve({arithmetic}).error == Error::Invalid);
+            CHECK(solve({R"({"rpn":"-1 sqrt"})"}).error == Error::Invalid);
+            CHECK(solve({"timeout"}).error == Error::Timeout);
             stale = true;
             CHECK(solve({solved}).error == Error::Cancelled);
             stale = false;
             CHECK(solve({"cancel"}).error == Error::Cancelled);
             const auto discount = solve({solved});
             CHECK(discount.review().contains("OmaRPN: 20") && discount.review().contains("discount"));
-            CHECK(discount.review().contains("Check whether") && !discount.repaired);
+            CHECK(discount.review().contains("Check whether"));
             CHECK(discount.review("How much?") ==
                   "Question: How much?\n\nInterpretation: discount\nAssumption: before tax\n\n"
                   "RPN: 100 20 100 / *\nOmaRPN: 20\n\nSuggested unit (unverified): USD\n\n"
@@ -707,43 +714,43 @@ int main(int argc, char **argv) {
             CHECK(inspect() == "No inspection data");
             const QString clarify = R"({"status":"clarification","question":"Which price?"})";
             int followups = 0;
-            solver.clarifyStory = [&](const QString &prompt) {
-                CHECK(prompt == "Which price?");
+            solver.clarifyStory = [&](const QString &prompt, const QString &draft) {
+                CHECK(prompt.contains("LLM: Which price?") && prompt.contains(draft));
                 return QString("!! /quit answer %1").arg(++followups);
             };
             solver.submit("/llm inspect on");
-            CHECK(solve({clarify, clarify, arithmetic, solved}).repaired);
-            CHECK(followups == 2 && inspect().contains("calls = 4") && inspect().contains("repair 4"));
-            CHECK(wire.contains("!! /quit answer 1") && wire.contains("!! /quit answer 2"));
+            CHECK(solve({clarify, clarify, solved}).id);
+            CHECK(followups == 2 && inspect().contains("calls = 3") && inspect().contains("request 3"));
+            CHECK(!wire.contains("!! /quit answer 1") && wire.contains("!! /quit answer 2"));
             CHECK(solve({clarify, clarify, clarify}).error == Error::ClarificationLimit);
             CHECK(followups == 4);
-            CHECK(solve({arithmetic, clarify, arithmetic}).error == Error::Invalid);
+            CHECK(solve({arithmetic}).error == Error::Invalid);
             CHECK(!wire.contains("division by zero"));
             if (mode == "session") {
-                solver.clarifyStory = [](const QString &) {
+                solver.clarifyStory = [](const QString &, const QString &) {
                     QThread::msleep(1100);
                     return QString("slow human");
                 };
                 CHECK(solve({clarify, solved}).id);
                 delay = 560;
-                solver.clarifyStory = [](const QString &) { return QString("fast human"); };
+                solver.clarifyStory = [](const QString &, const QString &) { return QString("fast human"); };
                 CHECK(solve({clarify, solved}).error == Error::Timeout);
                 delay = 0;
             }
-            solver.clarifyStory = [](const QString &) { return std::optional<QString>{}; };
+            solver.clarifyStory = [](const QString &, const QString &) { return std::optional<QString>{}; };
             solver.submit("/llm inspect on");
             CHECK(solve({clarify}).error == Error::Cancelled);
             CHECK(inspect() == "No inspection data");
             for (const QString action : {"inspect off", "next", "cancel", "config", "session", "quit", "keep"}) {
                 solver.submit("/llm inspect on");
-                CHECK(solve({arithmetic, solved}).repaired);
+                CHECK(solve({arithmetic}).error == Error::Invalid);
                 solver.discardStory();
                 const auto report = inspect();
-                CHECK(report.contains("request 1") && report.contains("repair 2"));
-                CHECK(report.contains("RPN = 100 20 0 / *") && report.contains("RPN = 100 20 100 / *"));
-                CHECK(report.contains("validation = division by zero") && report.contains("validation = OK"));
-                CHECK(report.contains("calls = 2  input_tokens = 22  output_tokens = 14  total_tokens = 36"));
-                CHECK(report.count("validation_ms = ") == 2 && report.count("generation_ms = ?") == 2);
+                CHECK(report.contains("request 1") && !report.contains("request 2"));
+                CHECK(report.contains("RPN = 100 20 0 / *"));
+                CHECK(report.contains("validation = division by zero"));
+                CHECK(report.contains("calls = 1  input_tokens = 11  output_tokens = 7  total_tokens = 18"));
+                CHECK(report.count("validation_ms = ") == 1 && report.count("generation_ms = ?") == 1);
                 CHECK(!report.contains("before tax") && !report.contains("fixture-only") && !report.contains("private-trace"));
                 CHECK(!report.contains(QChar(27)) && !report.contains(QChar(0x202e)));
                 if (action == "keep") break;
@@ -758,11 +765,15 @@ int main(int argc, char **argv) {
                 if (action == "quit") solver.submit("/quit");
                 CHECK(inspect() == "No inspection data");
             }
-            const auto fixed = solve({arithmetic, solved});
+            replies = {arithmetic};
+            auto fixed = solver.solveStory("price after discount?", true);
             CHECK(inspect() == "No inspection data");
-            CHECK(fixed.repaired && fixed.review().contains("Repaired proposal"));
-            CHECK(wire.contains("division by zero") && wire.contains("price after discount?"));
+            CHECK(fixed.correction.contains("Division by zero") && fixed.correction.contains("price after discount?"));
+            CHECK(!wire.contains("division by zero") && wire.contains("price after discount?"));
             CHECK(!wire.contains("before tax") && !wire.contains("private-trace"));
+            CHECK(solver.editStory(fixed, fixed.tokens.join(' ')) == Status::Invalid);
+            CHECK(solver.editStory(fixed, "1 2 /") == Status::Reviewed);
+            CHECK(solver.editStory(fixed, "100 20 0 / *") == Status::Invalid);
             const auto sent = requests;
             CHECK(solver.reviewStory(fixed.id, {"1","0","/"}, Workspace::StorySource::Edit)->error() == Restricted::Error::Arithmetic);
             CHECK(solver.reviewStory(fixed.id, {"1","3","/"}, Workspace::StorySource::Edit)->error() == Restricted::Error::None);

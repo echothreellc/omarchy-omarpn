@@ -54,7 +54,7 @@ def summarize(rows):
 def evaluate(send, args):
     settings = send(dict(init=True, llm_url=args.url, llm_provider="ollama", llm_model=args.model,
                          llm_embedding_model=args.embedding_model, llm_thinking="off"))
-    require(settings["retries"] == "0" and args.max_requests > 0, "Unexpected settings")
+    require(args.max_requests > 0, "Unexpected settings")
     limit = min(330, args.max_requests)
     print(settings["url"], args.model, args.embedding_model, args.decision_model, "Max requests:", limit,
           "including indexing. Thinking off. No repairs. At most two clarifications.")

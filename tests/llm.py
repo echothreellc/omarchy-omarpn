@@ -228,7 +228,7 @@ def check_recovery(env, server, config, native, execution):
 def check_inspection_lifetime(env, server):
     server.calls.clear()
     with terminal(env) as term:
-        for change in ("/config set llm_retries 1", "/session new inspection", None):
+        for change in ("/config set llm_timeout 119", "/session new inspection", None):
             term.send("/llm inspect on\r")
             term.expect("scrollback")
             term.send("/llm test\r")
@@ -409,6 +409,15 @@ def check_tui_recovery(env, server, config):
         server.answers = [{"status": "clarification", "question": "Private follow-up?"}, solved, solved]
         term.send("/ask private clarification\r")
         term.expect("Private follow-up?")
+        term.expect("Scroll")
+        resize(40, 10)
+        term.expect("Question: private clarification")
+        term.send("\x1b[6~" * 3)
+        term.expect("Edit your question to clarify it.")
+        term.send("\x1b[5~" * 3)
+        term.expect("Question: private clarification")
+        resize(80, 24)
+        term.expect("Private follow-up?")
         term.send("\x04")
         term.expect("Cancelled")
         term.send("/ask private resize\r")
@@ -470,6 +479,9 @@ def check_unit_decision(env, server):
         time.sleep(.12)
         term.send("/ask Which gallon?\r")
         term.expect("Unit classification is unclear")
+        term.expect("Edit your question to clarify it.")
+        term.send("\x1b")
+        term.expect("Cancelled")
     assert any(call[1] == "/api/embed" for call in server.calls)
     calls = [call for call in server.calls if call[1] != "/api/embed"]
     assert [call[1] for call in calls] == ["/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone"]
@@ -528,16 +540,16 @@ def check_tui_ask(env, server):
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("How many hours?")
-        term.send("!! /quit\r")
+        term.expect("Edit your question to clarify it.")
+        term.expect("Scroll")
+        term.send(" !! /quit\r")
         term.expect("fixture unsupported")
         term.send("\x1b")
         time.sleep(.12)
         term.send("45678 1 +\r")
         term.expect("45679")
     assert len(solver_calls(server)) == 2
-    final = json.loads(server.calls[-1][3]["messages"][1]["content"])
-    assert final == {"task": "private trip", "clarifications": [
-        {"question": "How many hours?", "answer": "!! /quit"}]}
+    assert server.calls[-1][3]["messages"][1]["content"] == "private trip !! /quit"
     server.mode = "normal"
 
 
@@ -572,20 +584,24 @@ def check_ask(env, server, config):
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("fixture unsupported")
+        term.expect("Edit your question to clarify it.")
+        term.expect("? ")
+        term.send("\x1b")
+        term.expect("Cancelled")
         clarify = {"status": "clarification", "question": "How many hours?"}
         stop = {"status": "unsupported", "reason": "end of exchange"}
         server.answers = [clarify, clarify, stop]
         term.send("/ask private trip\r")
-        for answer in ["!! /quit", "2.5 hours"]:
+        draft = "private trip"
+        for answer in [" !! /quit", " 2.5 hours"]:
             term.expect("How many hours?")
             term.expect("\n? ")
+            term.expect(draft)
             term.send(answer + "\r")
+            draft += answer
         term.expect("end of exchange")
         assert len(solver_calls(server)) == 4
-        final = json.loads(server.calls[-1][3]["messages"][1]["content"])
-        assert final == {"task": "private trip", "clarifications": [
-            {"question": "How many hours?", "answer": "!! /quit"},
-            {"question": "How many hours?", "answer": "2.5 hours"}]}
+        assert server.calls[-1][3]["messages"][1]["content"] == draft
         for key in ("\x1b", "\x04", "\x03"):
             server.answers = [clarify]
             term.send("/ask another trip\r")
@@ -631,10 +647,20 @@ def check_tui_review(env, server, config, execution):
         term.send("873410\r\x0c")
         term.expect("Stack [1]")
         before = history.read_bytes(), state.read_bytes()
+        server.answers = [dict(rpn="100 0 /")]
+        term.send("/ask private invalid\r")
+        term.expect("[y/N]")
+        term.send("y\r")
+        term.expect("Division by zero")
+        term.expect("Edit the RPN and review the result.")
+        term.expect("Review")
+        term.send("\x01\x0b1 2 /\r")
+        term.expect("Discard")
+        term.send("\x1b")
+        time.sleep(.15)
+        assert len(solver_calls(server)) == 1
         server.answers = [solved]
         term.send("/ask private price 20% off\r")
-        term.expect("[y/N]")
-        term.send("y\r\r")
         term.expect("Question: private price 20% off")
         assert "120 25 % -" in server.calls[-1][3]["messages"][0]["content"]
         term.expect("Interpretation: private discount")
@@ -671,7 +697,7 @@ def check_tui_review(env, server, config, execution):
             term.expect("Stack [1]")
         else:
             assert (history.read_bytes(), state.read_bytes()) == before
-    assert len(solver_calls(server)) == 1
+    assert len(solver_calls(server)) == 2
     assert b"private" not in history.read_bytes() + state.read_bytes()
     server.mode = "normal"
 
@@ -679,7 +705,7 @@ def check_tui_review(env, server, config, execution):
 def check_review(env, server, config, execution):
     server.calls.clear()
     server.mode = "story"
-    config.write_text(config.read_text() + f"llm_execution = {execution}\nllm_retries = 1\n")
+    config.write_text(config.read_text() + f"llm_execution = {execution}\n")
     solved = dict(status="solved", interpretation="private discount", assumptions=["before tax"],
                   unit="USD", tokens=["100", "20", "100", "/", "*"])
     broken = dict(solved, tokens=["100", "0", "/"])
@@ -689,17 +715,23 @@ def check_review(env, server, config, execution):
         term.send("87\r")
         term.expect("omarpn>")
         before = history.read_bytes(), state.read_bytes()
-        server.answers = [broken, solved]
+        server.answers = [broken]
         term.send("/llm inspect on\r")
         term.expect("scrollback")
         term.send("/ask private price 20% off\r")
         term.expect("[y/N]")
         term.send("y\r\r")
-        term.expect("Repaired proposal")
+        term.expect("Question: private price 20% off")
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
+        term.expect("RPN: 100 0 /")
+        term.expect("Related examples:")
+        term.expect("Division by zero")
+        term.expect("Edit the RPN and review the result.")
+        term.expect("> 100 0 /")
+        assert len(solver_calls(server)) == 1
+        term.send("\x01\x0b100 20 100 / *\r")
         term.expect("OmaRPN: 20")
-        term.expect("Suggested unit (unverified): USD")
         footer = term.expect("E Edit RPN • Esc Discard")
         assert ("Enter Accept • ".encode() in footer) == session
         term.send("a")
@@ -724,7 +756,7 @@ def check_review(env, server, config, execution):
         term.send("\x01\x0b1 3 /\r")
         term.expect("OmaRPN: 0.3333333333")
         term.expect("Esc Discard")
-        assert len(solver_calls(server)) == 2 and (history.read_bytes(), state.read_bytes()) == before
+        assert len(solver_calls(server)) == 1 and (history.read_bytes(), state.read_bytes()) == before
         term.send("\r" if session else "\x1b")
         term.expect("omarpn>")
         if session:
@@ -736,9 +768,9 @@ def check_review(env, server, config, execution):
         else:
             assert (history.read_bytes(), state.read_bytes()) == before
         term.send("/llm inspect\r")
-        report = term.expect("calls = 3")
+        report = term.expect("calls = 2")
         assert b"retrieval = semantic  count = 1  references = [percent.discount]" in report
-        assert b"repair 3" in report and b"1 3 /" not in report and b"private-trace" not in report
+        assert b"validation = division by zero" in report and b"1 3 /" not in report and b"private-trace" not in report
         term.expect("omarpn>")
         for key in ("\x1b", "\x04", "\x03"):
             for editing in (False, True):
@@ -750,7 +782,7 @@ def check_review(env, server, config, execution):
                     term.expect("100 20 100 / *")
                 term.send(key)
                 term.expect("omarpn>")
-        assert len(solver_calls(server)) == 8
+        assert len(solver_calls(server)) == 7
         # The search query is visible, but no question should be recalled.
         # On a failed search Ctrl+G first clears the query, then exits.
         term.send("\x12private\x07\x07\x01\x0b/history\r")
