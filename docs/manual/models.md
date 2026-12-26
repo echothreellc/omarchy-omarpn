@@ -156,7 +156,18 @@ and a separate target when available. For example, an average speed question
 could receive `{"rpn":"165_km 2_hr 30_min + /","target":"km/hr"}`.
 OmaRPN skips matches without an example for that physical category.
 
-When the solver can use `%`, a discount example shows `120 25 % -`. The
+When `%` is available, the solver gets a short guide for currency and
+percentage/ratio classifications, even when no example matches. A retrieved
+percentage example also triggers the guide. The guide distinguishes three
+requests using the same starting amount and rate.
+
+| Requested result | RPN | Result |
+| --- | --- | --- |
+| Tax, tip or savings alone | `320 15 * 100 /` | 48 |
+| Total including tax or tip | `320 15 % +` | 368 |
+| Price after a discount | `320 15 % -` | 272 |
+
+A retrieved discount example may also show `120 25 % -`. The
 operator leaves the original price below the discount amount, so subtraction
 returns the sale price. A discount followed by tax uses `200 10 % - 5 % +`.
 Offline help and requests with a reduced catalog that omits `%` retain the

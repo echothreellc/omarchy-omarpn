@@ -39,6 +39,7 @@ struct Selection {
     QMap<QString, double> functionScores;
     int estimate = 0;
     qint64 searchUs = 0;
+    QString percentageGuide(const QString &category) const;
     void adaptExamples(const QString &physicalCategory, int budget);
     void dropLast();
 };

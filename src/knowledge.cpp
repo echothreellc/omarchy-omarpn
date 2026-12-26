@@ -112,6 +112,20 @@ FunctionSet discover(QString question, const QMap<QString, double> &scores, Func
     return result;
 }
 
+QString Selection::percentageGuide(const QString &category) const {
+    if (!functions.tokens.contains("%")) return {};
+    const bool relevant = category == "currency" || category == "percentage_ratio" ||
+        (!ids.isEmpty() && std::any_of(library().cbegin(), library().cend(), [&](const Entry &entry) {
+            return (entry.category == "percent" || entry.id.startsWith("percent.")) && ids.contains(entry.id);
+        }));
+    if (!relevant) return {};
+    return "Choose by the requested result. Use the user's numbers.\n"
+           "15% of 320 (tax, tip or savings alone): 320 15 * 100 /\n"
+           "Total including 15% tax or tip: 320 15 % +\n"
+           "Price after 15% off: 320 15 % -\n"
+           "% keeps the original amount. Never use % for the percentage amount alone.\n";
+}
+
 // Apply the same prompt contract to keyword and vector matches. Keep the
 // original scalar example when the percent operation is unavailable.
 void Selection::adaptExamples(const QString &physicalCategory, int budget) {
@@ -133,8 +147,7 @@ void Selection::adaptExamples(const QString &physicalCategory, int budget) {
             if (physical) reply.insert("target",entry->target);
             const auto hint = entry->title + "\nExample: " + entry->question + "\n" +
                 QString::fromUtf8(QJsonDocument(reply).toJson(QJsonDocument::Compact)) +
-                (physical ? "\n" : "\n% keeps the amount. Subtract the discount or add the tax or tip.\n") +
-                "Use the values in the user's question.\n";
+                "\nUse the values in the user's question.\n";
             const int cost = hint.toUtf8().size();
             if (estimate + cost <= budget) {
                 hints[i++] = hint;

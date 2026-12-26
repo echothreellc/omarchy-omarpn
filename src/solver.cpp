@@ -185,7 +185,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     Knowledge::Selection references;
     auto request = initial;
     const bool allowRepair = preferences.value("llm_retries") == "1";
-    QString physicalCategory;
+    QString category;
     bool usedRepair = false, repairing = false;
     QJsonArray exchanges;
     // Leave at least half of the inference deadline for solving.
@@ -231,7 +231,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                                              UnitDecision::winner(reply.unitScores);
                         if (status == "ambiguous") error = Error::AmbiguousUnits;
                         else {
-                            if (UnitDecision::isPhysical(status)) physicalCategory = status;
+                            category = status;
                             initial.instructions += UnitDecision::hint(status);
                         }
                     }
@@ -260,7 +260,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         }
         request.instructions = initial.instructions;
     }
-    const bool physical = !physicalCategory.isEmpty();
+    const bool physical = UnitDecision::isPhysical(category);
     auto retrieve = [&]() -> Error {
         if (mode != "semantic" && mode != "hybrid") {
             references = Knowledge::select(discoveryText, preferences);
@@ -292,7 +292,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
             references.functions = Knowledge::discover(discoveryText, references.functionScores, policy, angle);
-            references.adaptExamples(physicalCategory, preferences.value("llm_retrieval_budget").toInt());
+            references.adaptExamples(physical ? category : QString(), preferences.value("llm_retrieval_budget").toInt());
         }
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;
@@ -300,14 +300,16 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         // sacrificing any question, clarification, repair or output space.
         auto attempt = request;
         attempt.references = references;
-        bool reducedCatalog = false;
+        bool reducedCatalog = false, omitGuide = false;
         Error error;
         while (true) {
+            const auto guide = omitGuide ? QString() : attempt.references.percentageGuide(category);
             attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
-                                   attempt.references.hints.join("");
+                                   attempt.references.hints.join("") + guide;
             error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
             if (error != Error::Budget) break;
             if (!attempt.references.ids.isEmpty()) attempt.references.dropLast();
+            else if (!guide.isEmpty()) omitGuide = true;
             else if (!benchmarkFunctions && !reducedCatalog) {
                 // Preserve explicitly requested functions before trimming by size.
                 reducedCatalog = true;

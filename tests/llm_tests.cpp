@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=9 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=10 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -335,9 +335,12 @@ int main(int argc, char **argv) {
     CHECK(choose(close, "20% off", true, 1, "nomic-embed-text").ids.isEmpty());
     CHECK(choose({{"percent.of", .1}}, "20% of", true, 512, "nomic-embed-text").ids.isEmpty());
     auto sale = choose({{"multi.sale", .9}}, "discount then tax", false, 512, "nomic-embed-text");
+    CHECK(sale.percentageGuide("currency").isEmpty());
     sale.adaptExamples({}, 512);
     CHECK(sale.hints.first().contains("200 1 10 100 / - *"));
     sale.functions.tokens << "%";
+    CHECK(!sale.percentageGuide({}).isEmpty());
+    CHECK(sale.percentageGuide("currency") == sale.percentageGuide({}));
     sale.adaptExamples({}, 512);
     CHECK(sale.hints.first().contains("200 10 % - 5 % +") && sale.estimate == sale.hints.first().toUtf8().size());
     auto travel = choose({{"rate.speed", .9}}, "average speed", true, 512, "nomic-embed-text");
@@ -471,16 +474,25 @@ int main(int argc, char **argv) {
             CHECK(solve({scored(length),R"({"rpn":"35_in","target":"cm"})"}).result == "88.9_cm");
             CHECK(wire.contains("Problem category: length") && wire.contains("kilometer=km"));
             CHECK(!wire.contains("degC") && !wire.contains("Possible topic:"));
-            CHECK(solve({scored(scores("no_units_used",.95,.2)),solved}).id);
+            CHECK(solve({scored(scores("no_units_used",.95,.2)),R"({"rpn":"7 2 +"})"},"7 plus 2?").id);
             CHECK(wire.contains("No physical units used") && !wire.contains("Relevant units:"));
+            CHECK(!wire.contains("320 15 % +"));
+            const auto checkPercentGuide = [&] {
+                for (const auto &rpn : {"320 15 * 100 /","320 15 % +","320 15 % -"})
+                    CHECK(wire.count(rpn) == 1);
+            };
             const auto money = scores("currency",.97,.1);
             const auto percent = scores("percentage_ratio",.96,.1);
             const QString purchase = "Three $40 items, 20% off then 5% tax. Total in dollars?";
             const QString price = R"({"rpn":"3 40 * 0.8 * 1.05 *"})";
             CHECK(solve({scored(money),price},purchase).result == "100.8");
+            checkPercentGuide();
             CHECK(wire.contains("currency. Use scalar RPN") && !wire.contains("Relevant units:"));
-            CHECK(solve({scored(percent),R"({"rpn":"250 18 * 100 /"})"},"18% of 250?").result == "45");
+            CHECK(solve({scored(percent),R"({"rpn":"320 15 * 100 /"})"},"15% of 320?").result == "48");
             CHECK(wire.contains("percentages and ratios. Use scalar RPN"));
+            checkPercentGuide();
+            CHECK(solve({scored(money),R"({"rpn":"320 15 % +"})"},"Total with tax?").result == "368");
+            CHECK(solve({scored(money),R"({"rpn":"320 15 % -"})"},"Discounted price?").result == "272");
             CHECK(!solve({scored(money),R"({"rpn":"1_m"})"}).id);
             CHECK(!solve({scored(percent),R"({"rpn":"1","target":"s"})"}).id);
             auto competing = money;
@@ -591,6 +603,7 @@ int main(int argc, char **argv) {
             solver.llm.configure(config);
             CHECK(solve({arithmetic}).error == Error::Invalid);
             CHECK(wire.contains("120 25 % -"));
+            checkPercentGuide();
             if (!embedding.isEmpty()) CHECK(config.assign("llm_embedding_model", embedding));
             CHECK(config.assign("llm_retrieval_mode", "keywords"));
             solver.llm.configure(config);

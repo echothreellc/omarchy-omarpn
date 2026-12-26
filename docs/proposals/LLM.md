@@ -361,6 +361,15 @@ followed by tax. Keep scalar alternatives for offline help and the base
 catalog. Recheck the prompt budget after choosing the variant. Omit an
 incompatible or oversized example as a whole.
 
+Prompt revision 10 adds one short guide when the function catalog includes
+`%` and either System One selects `currency` or `percentage_ratio`, or retrieval
+selects a percentage example. Use the same operands to contrast the amount
+alone (`320 15 * 100 /`), the total with tax or tip (`320 15 % +`) and the
+discounted price (`320 15 % -`). The classification can trigger this guide
+even if retrieval skips an ambiguous match. No extra provider call or
+question parsing is needed. Under context pressure, drop retrieved examples
+first and then the guide before reducing the function catalog.
+
 Validate IDs and operation dependencies in tests. Parse each generated
 example reply through the solver contract and execute it using the restricted
 calculator. Compare the stored magnitude and unit with the reference answer.
