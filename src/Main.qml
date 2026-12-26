@@ -84,7 +84,13 @@ ApplicationWindow {
         return labels[k] || k.toUpperCase()
     }
     function run(key: string) {
-        if (calculator.press(key)) stack.positionViewAtBeginning()
+        const count = screenData.rows.length
+        const singleLine = stack.topLines === 1
+        const action = screenData.commands[key] || key
+        if (calculator.press(key)) {
+            stack.positionViewAtBeginning()
+            stack.feedback(action, count, singleLine)
+        }
         if (key === "menu") settings.open()
     }
     Shortcut {
@@ -610,6 +616,50 @@ ApplicationWindow {
                 }
                 onHeightChanged: Qt.callLater(alignX)
 
+                // Animate surviving values from a fraction of a row away.
+                // Labels, hit targets and the new result stay in place.
+                property real displacement: 0
+                property real resultGlow: 0
+                property int firstMovingLevel: 1
+                NumberAnimation {
+                    id: settle
+                    target: stack
+                    property: "displacement"
+                    to: 0
+                    duration: 120
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    id: fadeResult
+                    target: stack
+                    property: "resultGlow"
+                    from: 0.18
+                    to: 0
+                    duration: 150
+                    easing.type: Easing.OutQuad
+                }
+                function feedback(action: string, previous: int, singleLine: bool) {
+                    settle.stop()
+                    fadeResult.stop()
+                    displacement = 0
+                    resultGlow = 0
+                    if (win.screenData.error || !calculator.motionEnabled()) return
+
+                    const count = win.screenData.rows.length
+                    const delta = count - previous
+                    const dropped = action === "drop" || action === "back" || action === "cancel"
+                    const calculated = ["+", "-", "*", "/", "^", "root", "mod", "%", "sqrt",
+                        "square", "inv", "fact", "log", "logx", "ln", "exp", "ten",
+                        "sin", "cos", "tan", "asin", "acos", "atan"].includes(action)
+                    if (calculated && count && !win.screenData.editing) fadeResult.start()
+                    if (!singleLine || topLines !== 1 || Math.abs(delta) !== 1) return
+                    if (delta < 0 && !dropped && !calculated) return
+                    firstMovingLevel = delta < 0 && dropped ? 0 : 1
+                    if (count <= firstMovingLevel) return
+                    displacement = delta * rowHeight * 0.38
+                    settle.start()
+                }
+
                 component StackText: Label {
                     Layout.fillHeight: true
                     Layout.minimumWidth: 0
@@ -635,7 +685,7 @@ ApplicationWindow {
                     readonly property int lineCount: index === 0 ? stack.topLines : 1
                     height: stack.rowHeight * lineCount
                     radius: win.scaled(3)
-                    color: index === 0 ? Qt.alpha(win.accent, 0.14)
+                    color: index === 0 ? Qt.alpha(win.accent, 0.14 + stack.resultGlow)
                          : index % 2 === 0 ? Qt.alpha(win.ink, 0.055) : "transparent"
                     RowLayout {
                         anchors.fill: parent
@@ -668,6 +718,9 @@ ApplicationWindow {
                             font.bold: level.index === 0
                             color: level.index || win.light ? win.ink : win.accent
                             id: stackValue
+                            transform: Translate {
+                                y: level.index >= stack.firstMovingLevel ? stack.displacement : 0
+                            }
                             Layout.preferredWidth: 1
                             readonly property int rowIndex: win.screenData.rows.length - 1 - level.index
                             readonly property var variants: win.screenData.complexRows[rowIndex]

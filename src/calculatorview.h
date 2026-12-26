@@ -32,6 +32,7 @@ class CalculatorView : public QObject {
     Q_PROPERTY(QVariantMap display READ display NOTIFY displayChanged)
 public:
     explicit CalculatorView(Backend &engine);
+    Q_INVOKABLE bool motionEnabled() const;
     QStringList matrixKeys() const { return matrixMenuKeys; }
     MatrixDraft *draft() { return &grid; }
     Q_INVOKABLE QString beginArray(const QString &mode);

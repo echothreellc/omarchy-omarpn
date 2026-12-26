@@ -92,6 +92,10 @@ or duplicates the top value, including zero. With an empty stack and no entry,
 **Enter** does nothing. For subtraction and division, order matters.
 `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+Stack values slide briefly as levels shift. The X row brightens after arithmetic.
+To disable these effects, launch with `OMARPN_NO_ANIMATIONS=1 omarpn`.
+On Qt 6.12 and later, OmaRPN also honors the system reduced-motion preference.
+
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
 - SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.
 - ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 → x↔y` to bring 10 to the top.
