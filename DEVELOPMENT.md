@@ -21,6 +21,48 @@ The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and 
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
+## Contributing terminal changes
+
+Start with the [CLI](docs/manual/cli.md) and [TUI](docs/manual/tui.md)
+manuals. Reproduce the behavior with `--fresh --no-config` in each client.
+For changes involving persistence, set both `XDG_CONFIG_HOME` and
+`XDG_STATE_HOME` to fresh absolute directories under `build/`. The clients
+share interactive settings, startup scripts, history and session locks.
+
+| Change | Where to test |
+| --- | --- |
+| Commands, reports, session transitions and rollback | [Shared terminal tests](tests/terminal_tests.cpp) |
+| CLI editing, raw history, pipes, JSON and script arguments | [CLI tests](tests/cli.sh) |
+| Palette delay, keys, paste, clipboard, resize and terminal restoration | [TUI tests](tests/tui.py) |
+| Shell completion protocol and real Bash, Zsh and Fish interactions | [Protocol](tests/completion.py) and [shell](tests/shell_completion.py) tests |
+
+Test a new slash command in both clients. Check partial input, help,
+highlighting and completion, including names containing spaces. Keep
+bare `/` available for division. Check cancellations and failures against
+the original draft, stack and undo history. For save changes, load a
+fixture from [tests/fixtures](tests/fixtures), reopen it after a change
+and check that interrupted writes and unsupported records preserve data.
+
+Run `bin/test` first. These additional checks use a private tmux server
+and temporary terminal profiles. Run the timing scripts on a quiet machine
+and compare the same build type, architecture and terminal dimensions.
+
+```sh
+(
+  cd build || exit 1
+  python3 ../tests/tmux_smoke.py ./omarpn-tui
+  python3 ../tests/terminal_timing.py ./omarpn-cli ./omarpn-tui
+  python3 ../tests/completion_timing.py ./omarpn-cli ./omarpn-tui
+)
+```
+
+The terminal timings report the first sample and median of ten further
+runs. They cover a full 100-level stack, F11 on a 32 × 32 matrix,
+10,000 history entries and immediate Tab completion. The separate shell
+measurements include process startup and compare zero and 500 sessions.
+The timings have no speed threshold. Follow the [release checks](docs/RELEASING.md)
+for live emulators, SSH and native packages.
+
 ## Numerical differential testing
 
 See the [design proposal](docs/proposals/NUMERICAL_TESTING.md) for the comparison rules, case selection and the first rounding defect found.
@@ -80,7 +122,7 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
 
-All three calculators share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick, the system clipboard and window management stay in the desktop client. The desktop and TUI use the same Omarchy language catalogs.
+All three calculators share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick and window management stay in the desktop client. The TUI uses ncursesw and optionally calls `wl-copy` for local Wayland copies. The desktop and TUI use the same Omarchy language catalogs.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 
@@ -126,7 +168,8 @@ on `omarpn_core` and works without a terminal editor or display server.
   detection, semantic highlighting and program key codes. Convert QString
   offsets to display columns in the frontend.
   Use `completeInteractive()` only for local terminal editors. It may read
-  directory entries for `/run` and session names for `/session`. Ordinary `complete()` and highlighting do
+  directory entries for `/run`, `/import` and `/export`, and saved session names
+  for `/session` and `/config set default_session`. Ordinary `complete()` and highlighting do
   not enumerate paths.
 - [terminal_tests.cpp](tests/terminal_tests.cpp) exercises the library directly
   and compares a saved CLI session when `script` is installed. Run it with
@@ -268,6 +311,9 @@ Try an 8-bit rotate followed by a population count in the headless frontend. The
 Follow the [release checklist](docs/RELEASING.md) from preparation through post-release verification.
 
 The standard install and the `omarpn` Arch package include all three executables.
+The Arch package installs the [manual](docs/manual/README.md) under
+`/usr/share/doc/omarpn/docs/manual/`. Verify the packaged examples with
+`omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4` (expected 5).
 Keep libedit and ncurses in the package runtime dependencies. The
 [headless build](#building-another-frontend) installs only `omarpn-cli`.
 
