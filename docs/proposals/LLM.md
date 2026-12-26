@@ -542,7 +542,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-1 — Restricted calculation API
 
-- [ ] **1A** Define the shared operation registry and separate story and MCP profiles.
+- [x] **1A** Define the shared operation registry and separate story and MCP profiles.
 - [ ] **1B** Validate complete token arrays and evaluate them on private state within resource limits.
 - [ ] **1C** Accept a full-precision value once. Verify undo, redo, LAST X, full-stack rejection and stale-session protection.
 

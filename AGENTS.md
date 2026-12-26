@@ -121,6 +121,12 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   as entries fall off and restart at 1 when loading the file. Preserve concurrent
   history merging and private file permissions.
 
+## Proposal milestones
+
+Commit each completed milestone separately. Start the commit subject with the
+proposal, phase and milestone separated by periods, followed by a short summary.
+For example, use `LLM.1.1A Define restricted operation profiles`.
+
 ## Verification
 
 Run commands from the repository root. Keep generated files under `build/`.
@@ -131,7 +137,7 @@ Run commands from the repository root. Keep generated files under `build/`.
 | `bin/test` | Rebuild and run shared terminal, CLI, TUI, completion, headless and offscreen Qt tests |
 | `bin/sanitize` | Run the suites with address, leak and undefined behavior checks |
 | `bin/numeric-test` | [Compare mathematical results](DEVELOPMENT.md#numerical-differential-testing) against independent references |
-| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, and `keypad.cpp` |
+| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, `restricted.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |
 

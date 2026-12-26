@@ -20,6 +20,7 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "restricted.h"
 #include "calculatorview.h"
 #include "desktopsession.h"
 #include "floating.h"
@@ -185,6 +186,22 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void restrictedCatalog() {
+        using namespace Restricted;
+        for (auto profile : {Profile::Story, Profile::MCP}) {
+            QStringList tokens;
+            for (const auto &op : catalog(profile)) {
+                tokens << op.token;
+                QCOMPARE(op.example.last(), op.token);
+                QCOMPARE(op.operands.size(), op.example.size() - 1);
+                QCOMPARE(op.result, Type::Real);
+                for (auto type : op.operands) QCOMPARE(type, Type::Real);
+            }
+            QCOMPARE(tokens, QStringList({"+", "-", "*", "/", "sqrt"}));
+        }
+        QVERIFY(catalog(static_cast<Profile>(99)).isEmpty());
+    }
+
     void floatingTargetsOnlyThisProcessOnce() {
         QTemporaryDir dir;
         const QString command = dir.filePath("hyprctl");

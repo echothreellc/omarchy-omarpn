@@ -19,7 +19,7 @@ find_library(MPC_LIBRARY NAMES mpc REQUIRED)
 pkg_check_modules(GMPXX REQUIRED IMPORTED_TARGET gmpxx)
 pkg_check_modules(LIBEDIT REQUIRED IMPORTED_TARGET libedit)
 
-add_library(omarpn_core STATIC src/backend.cpp src/program.cpp src/algebra.cpp src/decimal.cpp src/keypad.cpp)
+add_library(omarpn_core STATIC src/restricted.cpp src/backend.cpp src/program.cpp src/algebra.cpp src/decimal.cpp src/keypad.cpp)
 target_include_directories(omarpn_core PUBLIC src PRIVATE ${MPC_INCLUDE_DIR})
 target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE ${MPC_LIBRARY} PkgConfig::MPFR PkgConfig::GMPXX)
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
