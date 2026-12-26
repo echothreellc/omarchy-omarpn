@@ -684,8 +684,7 @@ rules wherever retrieval is enabled. Render selected examples in the
 appropriate reply format. Compare B with C and D to measure each auxiliary
 model's contribution, then use E to check their combined effect. Disabled
 roles make no calls. Record unavailable hints, including category-dependent
-glossaries. Keep question-only embedding trials and Phase 12 reasoning
-optimization separate.
+glossaries. Keep question-only embedding trials separate.
 
 Use the [manual quality suite](../manual/llm-evaluation.md#manual-quality-suite)
 outside CI. Test malformed and plausible but incorrect replies offline
@@ -897,7 +896,7 @@ bin/llm-test --all --compare build/llm-evaluation/baseline.json
 
 #### Version and validate the dataset
 
-Start with 50 held-out cases. Keep them separate from prompt examples, retrieval entries and optimizer tuning data. Give each case a stable ID, expected outcome, independently verified reference answer or behavior, applicable units, numeric tolerance and any scripted clarification answers. Version the dataset separately and validate counts, IDs, references and follow-up paths offline.
+Start with 50 held-out cases. Keep them separate from prompt examples, retrieval entries and tuning data. Give each case a stable ID, expected outcome, independently verified reference answer or behavior, applicable units, numeric tolerance and any scripted clarification answers. Version the dataset separately and validate counts, IDs, references and follow-up paths offline.
 
 | Category | Cases |
 | --- | ---: |
@@ -978,7 +977,6 @@ failures so we know whether to improve interpretation or RPN generation.
 | 9 | Compare all four retrieval modes with `--with-retrieval`. Measure relevance, accuracy, latency, model residency and cost. |
 | 10 | Compare base, full and dynamic operation catalogs with `--compare-functions`. |
 | 11 | Compare [typed calculations and optional hints](#phase-11-unit-evaluation), including `--with-decision`. |
-| 12 | Paired reasoning comparisons and bounded configuration optimization |
 
 ### Phase 11 unit evaluation
 
@@ -1008,64 +1006,6 @@ Promote a complete, reviewed report explicitly to establish the first baseline. 
 - **Security, privacy and calculator integrity.** Every mandatory check must pass. Never waive a failure.
 - **Accuracy and reliability.** Investigate newly failing cases and resolve regressions before sign-off. Repeat surprising results under the same conditions and document fixes or explicitly reviewed trade-offs.
 - **Performance and resources.** Review latency and memory deltas against reference hardware and measured baseline variability. Revisit the [initial targets](#initial-targets-and-reproducibility) after the first baseline.
-
-### Reasoning and retrieval experiment
-
-Use the proposed flags for one run without changing preferences. `--thinking` and `--decision-thinking` accept `auto`, `on` or `off`. Include both roles' requested, sent and confirmed settings in JSON reports and baseline compatibility checks.
-
-```bash
-bin/llm-test --thinking on
-bin/llm-test --thinking off
-bin/llm-test --with-decision --thinking on --decision-thinking off
-bin/llm-test --compare-thinking --model gemma4:26b-mlx
-```
-
-`--compare-thinking` runs the following paired experiment. Keep the decision model disabled and remove optional keyword examples from every arm. Use the same compact instructions and operation list throughout. The retrieval arms add only the selected references.
-
-| Arm | Solver reasoning | Embedding retrieval |
-| --- | --- | --- |
-| A | Off | Off |
-| B | On | Off |
-| C | Off | On |
-| D | On | On |
-
-The main question is whether C matches or improves on B while responding faster. Compare A with B and C with D to isolate reasoning effects. Compare A with C and B with D to isolate retrieval effects. Test decision reasoning separately with the solver and retrieval fixed. Record unsupported arms, unconfirmed modes and retrieval fallbacks separately. Never count them as evidence of the requested configuration.
-
-Run identical cases at least three times per arm, rotating order. Hold hardware, model revisions, prompt template, context, output cap, retrieval budget and sampling settings constant. Separate cold starts from warm runs. Record per-case correctness, clarification quality, invalid RPN, timeouts, median and p95 end-to-end latency, prompt and generated tokens, reasoning tokens when available, context utilization and peak memory. Include embedding and model loading costs. Report paired differences and uncertainty across problems.
-
-#### Configuration recommendation
-
-Choose on a tuning set and verify on separate held-out cases. Before running, declare acceptable accuracy and clarification loss, invalid RPN and timeout limits, and the machine's memory budget. Exclude safety failures, incomplete runs and configurations outside those limits. Among candidates that meet the quality constraints relative to the best-performing safe arm, prefer lower warm p95 latency, then lower token use. Show cold-start cost separately for occasional CLI use. If uncertainty prevents a reliable choice, report the trade-offs and collect more cases.
-
-Report the recommended settings as copyable `/config set` commands alongside hardware, provider, model versions, sample sizes and measured differences from the baseline. Keep recommendations specific to the tested setup. Never apply them automatically. Run this experiment before publishing or revising a recommendation. Keep the required `--all` release comparison independent of optional model capabilities.
-
-In CI, verify role isolation, omitted auto parameters, unsupported settings, trace exclusion and status output with mock providers. Use synthetic benchmark reports to test recommendation logic, including ties, fallback, safety failures and insufficient evidence. Document flags, status and interpretation in the shared terminal manual.
-
-### Automated configuration search
-
-Extend `bin/llm-test` with an optional local optimizer. Run `bin/llm-test --optimize` for the balanced profile or name a profile explicitly. All profiles enforce the same safety, reliability, quality and resource constraints from the [configuration recommendation](#configuration-recommendation). The profile changes how eligible candidates are ranked.
-
-| Invocation | Primary objective | Tie-breaker |
-| --- | --- | --- |
-| `bin/llm-test --optimize balanced` | Lowest warm p95 latency within the declared accuracy and clarification tolerances | Fewer tokens, then simpler configuration |
-| `bin/llm-test --optimize accuracy` | Highest correct-answer rate with appropriate clarification on ambiguous cases | Lower p95 latency |
-| `bin/llm-test --optimize speed` | Lowest median end-to-end latency within the declared p95 ceiling | Lower p95 latency |
-| `bin/llm-test --optimize low-memory` | Lowest peak VRAM on GPU or peak RAM on CPU, within both memory budgets | Lower p95 latency |
-
-#### Staged search
-
-1. **Plan and baseline.** Record the current effective settings, hardware, model revisions and supported controls. Default to the configured solver. Allow repeated `--model` arguments for explicitly selected alternatives. Show the estimated requests, token ceiling, time budget and destination before starting. Require approval for the bounded run. Never discover and benchmark unrelated models, download models or change preferences. Stop at the approved limits and label partial runs incomplete.
-2. **Screen model choices.** On a representative tuning subset, compare solver-only results with the reasoning and retrieval experiment above. Include provider defaults. Then test the decision model off and on with supported reasoning choices (`auto`, `on`, `off`). Keep promising combinations per model, including the baseline and close contenders. Avoid eliminating candidates on a single noisy timing.
-3. **Tune surviving combinations.** Try supported context budgets of 4,096, 8,192, 16,384 and 32,768 tokens and temperatures of 0, 0.1 and provider default. Respect output reservations and model limits. Distinguish a local prompt budget from actual server allocation. With embeddings enabled, test retrieval counts of 2, 4, 6 and 8 and budgets of 512, 1,024, 2,048 and 4,096 tokens. Measure cold and warm retrieval with sqlite-vec. Skip duplicate effective configurations and record unsupported or unverified settings.
-4. **Confirm the recommendation.** Retest finalists with repeated paired runs on the full tuning set. Select one candidate before comparing it with the baseline on untouched validation cases. Keep release benchmarks separate from tuning. If validation fails, retain the baseline or report insufficient evidence. Never tune against the validation results. Describe the winner as the best tested configuration for this workload and machine.
-
-#### Recommendation report
-
-Save JSON and a readable summary under `build/llm-evaluation/`. Include the profile, budgets, tested and skipped choices, hardware, versions, case counts and uncertainty. Compare baseline and candidate accuracy, clarification quality, invalid RPN, median and p95 latency, cold starts, token consumption, peak RAM and peak VRAM. Identify measured versus unavailable metrics. Withhold a low-memory recommendation when the required peak measurements are unavailable.
-
-Explain each proposed change using paired results where possible. Highlight diminishing returns such as a larger context consuming more VRAM without improving accuracy. Identify settings whose effects could not be isolated. Prefer the existing configuration when gains are negligible. Print copyable `/config set` and `/config unset` commands for the reviewed changes only. Omit credentials and never apply changes automatically.
-
-Test the optimizer in CI with fixed synthetic reports covering each profile, noisy ties, missing metrics, unavailable models, budget exhaustion, fallback and validation regressions. Add a worked example to the shared terminal manual that explains how to review and reproduce a recommendation. Optimization remains separate from the mandatory `--all` release run.
 
 ## Implementation phases
 
@@ -1330,15 +1270,22 @@ the indexed text or thresholds.
 
 ### LLM-12 — Reasoning and configuration optimization
 
-- [ ] **12A** Compare solver and decision reasoning modes across retrieval configurations with `bin/llm-test --compare-thinking`.
-- [ ] **12B** Implement bounded `--optimize` searches for balanced, accuracy, speed and low-memory profiles.
-- [ ] **12C** Validate recommendations against the baseline on untouched cases and report measured trade-offs without changing preferences.
+**Retired on December 26, 2026.** The 11G results support retaining the
+current architecture. Prioritize [embedding cache maintenance](#llm-13--embedding-cache-maintenance)
+and [release qualification](#llm-14--release-qualification) over further
+configuration experiments.
+
+The retired scope covers the paired reasoning comparison (12A), automated
+configuration search (12B) and validation of optimizer recommendations
+(12C). The proposed `--compare-thinking` and `--optimize` commands were
+never implemented. The existing [reasoning controls](../manual/models.md#inspect-and-test-models)
+remain available in both terminal clients. No defaults or release checks
+changed.
 
 #### Preliminary solver and reasoning results, 26 December 2026
 
-**Keep Gemma as the reference solver.** Granite with low reasoning merits
-a full comparison on smaller hardware. These exploratory runs leave 12A–C
-open and do not qualify a release.
+Gemma remains the reference solver. These preliminary measurements
+provide historical context only. They do not qualify a release.
 
 ##### Full model comparison
 
@@ -1433,9 +1380,7 @@ but returned 12,960,000 seconds instead of 6,300. With high requested, the
 operator cancelled after more than eight minutes on mixed CPU/GPU execution.
 The temporary timeout was 600 s. No answer was scored.
 
-Keep the cold-load, prompt processing and generation measurements separate
-in 12A. A larger output allowance needs sufficient context and time to finish.
-The proposed 16,384-token allowance remains untested. No defaults changed.
+The proposed 16,384-token output allowance was never tested.
 
 ### LLM-13 — Embedding cache maintenance
 
