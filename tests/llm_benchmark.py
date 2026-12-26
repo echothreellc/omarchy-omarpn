@@ -44,7 +44,7 @@ def require(condition, message):
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.epilog = "For standalone diagnostics use bin/llm-test --test-retrieval --help."
+    parser.epilog = "Use --test-retrieval --help or --compare-functions --help for dedicated comparisons."
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--solver-only", action="store_true", help="evaluate the shared solver (default)")
     mode.add_argument("--all", action="store_true", help="include every shipped configuration")

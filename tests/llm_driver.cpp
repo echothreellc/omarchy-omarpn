@@ -54,6 +54,14 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     QString sink;
     QTextStream output(&sink);
     Workspace workspace(engine, config, output, output, false);
+    if (job.contains("policy")) {
+        const auto policy = job.value("policy").toString();
+        if (policy == "base") workspace.benchmarkFunctions = Knowledge::FunctionMode::Base;
+        else if (policy == "full") workspace.benchmarkFunctions = Knowledge::FunctionMode::Full;
+        else if (policy == "dynamic") workspace.benchmarkFunctions = Knowledge::FunctionMode::Dynamic;
+        else return {};
+        workspace.benchmarkSkipExamples = !job.value("examples").toBool();
+    }
     workspace.reserveStoryCall = reserve;
     workspace.llm.reserveEmbedding = reserve;
     QJsonArray embeddings;
@@ -82,6 +90,7 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         calls.append(QJsonObject{{"status", status}, {"repair", repair}, {"input", r.inputTokens},
             {"output", r.outputTokens}, {"total", r.totalTokens}, {"load_ms", r.loadMs},
             {"generation_ms", r.generationMs}, {"references", QJsonArray::fromStringList(refs.ids)},
+            {"functions", QJsonArray::fromStringList(advertised)}, {"function_estimate", refs.functions.estimate},
             {"mode", refs.mode}, {"search_us", refs.searchUs}, {"reference_estimate", refs.estimate}, {"skip", refs.reason}});
     };
     QElapsedTimer timer;

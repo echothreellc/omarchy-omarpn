@@ -72,9 +72,9 @@ bin/llm-test --with-retrieval --provider ollama --url http://127.0.0.1:11434 \
   --model example:3b --embedding-model nomic-embed-text:v1.5 --thinking off --dry-run
 ```
 
-With 75 documents, one pass and no repairs, the ceiling is 851 requests.
-That includes discovery, ten index batches, 120 query embeddings and up
-to 720 solver calls. Reports separate solver tokens and calls from embedding
+With 75 examples and 21 functions, one pass and no repairs, the ceiling
+is 864 requests. That includes discovery, 13 index batches, up to 130
+query embeddings including clarifications, and up to 720 solver calls. Reports separate solver tokens and calls from embedding
 timings, index work and local ranking. Check the actual attempt records for
 provider load and input counts. Unknown provider metrics are marked with
 negative values. A resumed process may need to re-index within the original
@@ -278,7 +278,7 @@ This one-case check cannot establish overall accuracy or a speed difference.
 
 Run `bin/llm-test --test-retrieval --provider ollama --url http://127.0.0.1:11434 --embedding-model nomic-embed-text:v1.5 --dry-run`
 to check the plan. Remove the dry-run flag to approve the batch. This uses
-75 catalog documents in ten batches and 32 separate queries without a solver.
+75 examples and 21 function documents in 13 batches and 32 separate queries without a solver.
 
 On the remote Nomic v1.5 model both searches ranked the expected ID in the
 top four for 11/12 labeled held-out questions. Four more cases called for
@@ -356,3 +356,63 @@ Peak RSS is cumulative across all paths in one process. The restored
 C++ results matched every memory result. For the forced tie C++ chose
 IDs 0, 1, 2, 3 and vec0 returned 5, 4, 3, 2 at every size. Sorting those
 four rows in the client cannot recover the missing IDs.
+
+## Phase 10 function discovery
+
+Run a six-way native Ollama comparison with temporary settings and an
+isolated cache. The dry run is offline. Remove `--dry-run` and confirm
+the destination and ceiling to run the comparison.
+
+```bash
+bin/llm-test --compare-functions --url http://127.0.0.1:11434 \
+  --model example:3b --embedding-model nomic-embed-text:v1.5 --dry-run
+```
+
+The driver rotates the order of three function lists, each with worked
+examples disabled and enabled. Base includes the original five operations.
+Full advertises all 26 reviewed operations. Dynamic adds up to six functions
+using explicit names, phrase matches and semantic scores. Examples use
+semantic search. The two searches share a question embedding. Thinking,
+repairs and follow-ups are disabled. The maximum is 254 requests for 24
+questions, including discovery, 13 index batches, 96 query embeddings and
+144 solver calls. A lower `--max-requests` stops the run at that limit.
+
+Reports under `build/llm-evaluation/functions-*.json` include model
+revisions, operation selections, token use, timings and validation outcomes.
+Answers are checked against independent numerical references or expected
+refusals. A matching number can still come from a bad interpretation or
+a literal supplied by the model. Review units and reasoning separately.
+Target coverage counts the expected function names offered to the model.
+An extra function may support another valid solution.
+
+### Phase 10E results
+
+One rotated pass on December 26, 2026 used native Ollama with
+`gemma4:26b-mlx` (revision `f0fc7e0ae494`) and
+`nomic-embed-text:v1.5` (`0a109f422b47`). Prompt 3, schema 2 and catalog 2
+used automatic context and sampling, 4,096 output tokens and the default
+degree mode. All 144 trials passed session isolation. The run used 254
+requests. Eight of 24 questions received an example in each enabled arm.
+
+| Functions | Examples | Correct /24 | Basic /4 | Target hits /22 | Extra selections | Invalid replies | Solver input tokens | Median ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | Off | 5 | 3 | 0 | 0 | 5 | 8821 | 719.5 |
+| Base | On | 6 | 4 | 0 | 0 | 4 | 9236 | 559.5 |
+| Full | Off | 22 | 4 | 22 | 482 | 2 | 17989 | 852 |
+| Full | On | 20 | 4 | 22 | 482 | 2 | 18404 | 779 |
+| Dynamic | Off | 15 | 4 | 15 | 20 | 5 | 9472 | 890 |
+| Dynamic | On | 14 | 4 | 15 | 20 | 6 | 9887 | 766.5 |
+
+Dynamic selection used about 47% fewer input tokens than the full list
+without examples. It missed powers for compound interest and population
+growth, an arbitrary-base logarithm, a cube root, two trig functions and a
+factorial. The base-only solver reversed a division. Both full-list runs
+refused the symbolic integration and private-history requests. The other
+arms asked for clarification on the private-history case without accessing
+history. Clarifications count as misses here.
+
+The full list without examples scored highest on this advanced-function
+set. It remains a benchmark option. Keep the interactive defaults unchanged
+pending replication on more models and a separate general-purpose dataset.
+The single pass measures numerical or refusal agreement, not unit accuracy
+or the quality of explanations.

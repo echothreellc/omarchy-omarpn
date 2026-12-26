@@ -435,7 +435,9 @@ def check_parity(env, server):
     server.mode = "story"
     server.calls.clear()
     server.answers = [dict(status="solved", interpretation="Multiply", assumptions=[],
-                           unit="liters", tokens=["18", "25", "*"])] * 2
+                           unit="liters", tokens=["18", "25", "*"]),
+                      dict(status="solved", interpretation="Take the sine", assumptions=[],
+                           unit="", tokens=["30", "sin"])] * 2
     for client in (binary.with_name("omarpn-cli"), binary):
         with terminal(env, "--fresh", client=client) as term:
             term.send("/ask private pump\r")
@@ -445,7 +447,14 @@ def check_parity(env, server):
             term.expect("Discard")
             term.send("\x1b")
             time.sleep(.12)
-    assert len(server.calls) == 2 and server.calls[0] == server.calls[1]
+            term.send("/ask sine of 30 degrees\r")
+            term.expect("OmaRPN: 0.5 (DEG)")
+            term.expect("Discard")
+            term.send("\x1b")
+            time.sleep(.12)
+    assert len(server.calls) == 4 and server.calls[:2] == server.calls[2:]
+    instructions = server.calls[1][3]["messages"][0]["content"]
+    assert "x sin " in instructions and "x cos " not in instructions
     server.mode = "normal"
 
 

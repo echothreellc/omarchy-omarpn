@@ -736,7 +736,9 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 - [x] **10B — Function embeddings.** Index function descriptions in a separate namespace of the existing SQLite cache. Reuse the embedding provider, query vector and `sqlite-vec` ranking when searching both catalogs. Test cache invalidation and retrieval against paraphrases and unrelated questions.
 - [x] **10C — Prompt assembly.** Select only relevant functions allowed by the active story profile. Apply a separate function budget within the total context limit, break ties deterministically and retain the base list when there is no match. Show selected functions and token estimates in `/llm inspect`.
 - [x] **10D — Restricted execution.** Enable reviewed mathematical operations individually. Enforce the advertised subset locally against the story allowlist. Test operand order, domain errors, resource limits and rejection of unlisted tokens. Preserve isolated previews, explicit acceptance and the separate MCP profile.
-- [ ] **10E — Live evaluation.** With approval, compare the fixed base list, the full reviewed list and dynamic selection on identical held-out questions, with worked examples off and on. Measure required-function recall, irrelevant selections, answer accuracy, invalid proposals, latency and prompt tokens. Check basic arithmetic for regressions before changing defaults.
+- [x] **10E — Live evaluation.** With approval, compare the fixed base list, the full reviewed list and dynamic selection on identical held-out questions, with worked examples off and on. Measure required-function recall, irrelevant selections, answer accuracy, invalid proposals, latency and prompt tokens. Check basic arithmetic for regressions before changing defaults.
+
+**10E outcome.** In the [six-way comparison](../manual/llm-evaluation.md#phase-10e-results), the full catalog scored 22/24 and dynamic selection 15/24 without worked examples. Keep the full list available for benchmarks. Repeat on other models and general arithmetic before changing interactive defaults.
 
 ### LLM-11 — Decision model and units
 

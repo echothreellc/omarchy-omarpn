@@ -3,6 +3,7 @@ from contextlib import contextmanager, redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import StringIO
 import json
+import argparse
 import os
 from pathlib import Path
 import sys
@@ -207,6 +208,21 @@ def main():
             assert full["requests"] == 20 and full["manifest"]["limit"] == 28
             assert full["summary"]["one + semantic"]["embedding_calls"] == 14
             assert full["summary"]["one + hybrid"]["embedding_calls"] == 1
+            # Run all six arms on one fixed case. Check the actual driver,
+            # request accounting, and isolation of every new catalog cache.
+            import function_evaluation as functions
+            args = argparse.Namespace(url=f"http://127.0.0.1:{server.server_port}",
+                model="one", embedding_model="two", dry_run=False, max_requests=24)
+            initial = server.calls
+            with patch.object(functions, "CASES", [("basic1", "Factorial of 4?", 24, "fact")]), \
+                    patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value="y"), \
+                    redirect_stdout(StringIO()), bench.driver() as send:
+                functions.evaluate(send, args)
+            report = json.loads(next(bench.OUTPUT.glob("functions-*.json")).read_text())
+            assert report["complete"] and report["requests"] == server.calls - initial == 24
+            assert len(report["summary"]) == 6 and all(a["correct"] == 1 for a in report["summary"].values())
+            assert report["summary"]["dynamic"]["hits"] == 1 and report["summary"]["base"]["hits"] == 0
+            assert "private-" not in json.dumps(report)
         assert snapshot() == before
 
 
