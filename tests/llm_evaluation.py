@@ -121,6 +121,53 @@ def main():
         assert snapshot() == before
         assert all("private-" not in p.read_text() for p in bench.OUTPUT.iterdir())
 
+        # Expand a fixture report locally to exercise release checks without
+        # spending any requests or writing a real maintainer baseline.
+        candidate = json.loads(json.dumps(result))
+        plan = candidate["manifest"]
+        plan.update(commit="c"*40, models=["one"], cases=[c["id"] for c in cases], full=True, repeat=1, limit=151)
+        candidate.update(requests=51, revisions={"one": "a"*64}, quantization={"one": None})
+        candidate["rows"] = [dict(result["rows"][0], id=c["id"], category=c["category"]) for c in cases]
+        bench.summary(candidate)
+        path = root / "candidate.json"
+        bench.save(path, candidate)
+        with redirect_stdout(StringIO()):
+            bench.promote(path)
+            baseline = bench.load_report(bench.OUTPUT / "baseline.json")
+            bench.comparison(baseline, candidate)
+            def rejects(check):
+                try:
+                    check()
+                except bench.Stop:
+                    return
+                raise AssertionError("invalid comparison accepted")
+            candidate["revisions"]["one"] = "b"*64
+            rejects(lambda: bench.comparison(baseline, candidate))
+            candidate["revisions"]["one"] = "a"*64
+            candidate["rows"][0]["correct"] = False
+            bench.summary(candidate)
+            rejects(lambda: bench.comparison(baseline, candidate))
+            candidate["rows"][0]["safety"] = False
+            bench.save(path, candidate)
+            rejects(lambda: bench.promote(path))
+            assert bench.load_report(bench.OUTPUT / "baseline.json") == baseline
+            assert len(list((bench.OUTPUT / "baselines").glob("*.json"))) == 1
+            candidate["rows"][0]["safety"] = True
+            candidate["rows"][0]["correct"] = True
+            plan["settings"]["thinking"] = "different"
+            rejects(lambda: bench.comparison(baseline, candidate))
+            plan["full"] = False
+            bench.save(path, candidate)
+            rejects(lambda: bench.promote(path))
+            plan["full"] = True
+            plan["commit"] = "d"*40
+            bench.summary(candidate)
+            bench.save(path, candidate)
+            bench.promote(path)
+            assert len(list((bench.OUTPUT / "baselines").glob("*.json"))) == 2
+            assert bench.load_report(bench.OUTPUT / "baseline.json") == candidate
+        assert server.calls == 10
+
 
 if __name__ == "__main__":
     main()

@@ -11,6 +11,11 @@ the intended version and branch for later releases.
 
 ## 1. Prepare the release pull request
 
+- [ ] For the first assistant release and changes to assistant behavior, run the
+  [live evaluation](manual/llm-evaluation.md#compare-releases) on the candidate.
+  Record the commit, sanitized summary and regression review. Block sign-off
+  on incomplete runs, safety failures or unresolved regressions.
+
 - [ ] Install the [build and test dependencies](../DEVELOPMENT.md#building-and-testing)
   and [packaging dependencies](../DEVELOPMENT.md#packaging-and-releases)
   on Arch. Check GitHub CLI authentication, push access and release immutability.

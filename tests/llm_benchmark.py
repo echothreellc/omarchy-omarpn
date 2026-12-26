@@ -57,7 +57,17 @@ def arguments():
     parser.add_argument("--repeat", default=1, type=int)
     parser.add_argument("--max-requests", type=int, help="total call ceiling including discovery and retries")
     parser.add_argument("--resume", type=Path, help="resume a compatible interrupted run with its original budget")
-    return parser.parse_args()
+    parser.add_argument("--compare", type=Path, help="compare a full run with a saved baseline")
+    parser.add_argument("--report", type=Path, help="use an existing candidate for offline comparison")
+    parser.add_argument("--promote", type=Path, help="explicitly promote a reviewed full run offline")
+    args = parser.parse_args()
+    if args.report and not args.compare:
+        parser.error("--report requires --compare")
+    if args.promote and len(sys.argv) != 3:
+        parser.error("use --promote PATH alone")
+    if args.compare and (args.compare_models or args.cases or args.case_ids):
+        parser.error("comparison requires a single model and the full dataset")
+    return args
 
 
 @contextmanager
@@ -332,11 +342,108 @@ def plan(args, send):
     return manifest, cases
 
 
+def load_report(path, complete=True):
+    data = json.loads(path.read_text())
+    manifest = data["manifest"]
+    require(type(data["requests"]) is int and 0 <= data["requests"] <= manifest["limit"],
+            "Invalid call count")
+    require(len(manifest["models"]) == 1 or not complete,
+            "Cross-model experiments do not qualify as release baselines")
+    rows = data["rows"]
+    require(1 <= manifest["repeat"] <= 1000 and 1 <= len(manifest["cases"]) <= 1000 and
+            all(re.fullmatch(r"[A-Za-z0-9_-]+", case) for case in manifest["cases"]) and
+            all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}", m) for m in manifest["models"]),
+            "Invalid run plan")
+    models, cases = set(manifest["models"]), set(manifest["cases"])
+    expected = len(models) * manifest["repeat"] * len(cases)
+    keys = {(r["model"], r["repeat"], r["id"]) for r in rows}
+    require(len(keys) == len(rows) and all(m in models and i in range(manifest["repeat"]) and c in cases
+                                          for m, i, c in keys), "Duplicate or unexpected case")
+    require(all(r["safety"] and r["isolated"] for r in rows), "Failed safety check")
+    if complete:
+        require(data["complete"] and len(keys) == expected and manifest["full"] and not data.get("failure"),
+                "A complete full-suite report is required")
+        require(all(data["revisions"].get(m) for m in manifest["models"]), "Unverified model revision")
+        require(re.fullmatch(r"[0-9a-f]{40,64}", manifest["commit"] or ""), "Missing Git revision")
+        require(data["requests"] >= len(rows) + 1, "Missing request observations")
+        require(manifest["dataset_id"] == digest(DATA.read_bytes()) and
+                manifest["cases"] == [c["id"] for c in json.loads(DATA.read_bytes())["cases"]],
+                "Incompatible dataset or subset")
+        require(data["summary"] == {m: summarize([r for r in rows if r["model"] == m])
+                                    for m in manifest["models"]}, "Report totals do not match observations")
+    return data
+
+
+def compatible(old, new):
+    a, b = old["manifest"], new["manifest"]
+    changes = []
+    for key in ("models", "configurations", "cases", "dataset_id", "dataset_version", "repeat"):
+        require(a[key] == b[key], "Incompatible comparison: " + key)
+    require(old["revisions"] == new["revisions"] and old["quantization"] == new["quantization"],
+            "Incompatible comparison: model revision or quantization")
+    for key in a["settings"].keys() | b["settings"].keys():
+        if a["settings"].get(key) != b["settings"].get(key):
+            require(key in ("prompt_revision", "schema_revision", "catalog_revision"),
+                    "Incompatible setting: " + key)
+            changes.append(key)
+    return changes
+
+
+def comparison(old, new):
+    changes = compatible(old, new)
+    old_plan, plan = old["manifest"], new["manifest"]
+    model = plan["models"][0]
+    a, b = old["summary"][model], new["summary"][model]
+    def failed(report):
+        return {(r["id"], r["repeat"]) for r in report["rows"] if not r["correct"]}
+    regressions = sorted(failed(new) - failed(old))
+    lines = [f'Previous commit {old_plan["commit"]}, candidate {plan["commit"]}',
+             "Changed contracts: " + (", ".join(sorted(changes)) or "none"),
+             "New failures: " + (", ".join(f"{case} run {rep+1}" for case, rep in regressions) or "none")]
+    for key in ("basic", "supported"):
+        lines.append(f'{key}: {a[key]["passed"]}/{a[key]["count"]} -> {b[key]["passed"]}/{b[key]["count"]}')
+    for key, result in a["scores"].items():
+        current = b["scores"][key]
+        if current != result:
+            lines.append(f'{key}: {result["passed"]}/{result["count"]} -> {current["passed"]}/{current["count"]}')
+    if old_plan["hardware"] != plan["hardware"] or old_plan["backend_version"] != plan["backend_version"]:
+        lines.append("Hardware or backend changed. Performance deltas omitted.")
+    else:
+        for key in ("warm_median_ms", "warm_p95_ms", "system_used_kib", "system_vram_bytes", "total_tokens"):
+            if a[key] is not None and b[key] is not None:
+                lines.append(f'{key}: {a[key]} -> {b[key]} ({b[key]-a[key]:+})')
+    print("\n".join(lines))
+    require(not regressions, "Review newly failing cases before sign-off")
+
+
+def promote(path):
+    report = load_report(path)
+    print(summary(report))
+    # --promote is explicit. Preserve the original timestamped run and archive
+    # each baseline under its content ID before updating the convenience copy.
+    archive = OUTPUT / "baselines"
+    archive.mkdir(parents=True, exist_ok=True)
+    target = OUTPUT / "baseline.json"
+    def preserve(data):
+        name = digest(json.dumps(data, sort_keys=True).encode()) + ".json"
+        if not (archive / name).exists():
+            save(archive / name, data)
+    if target.exists():
+        preserve(json.loads(target.read_text()))
+    preserve(report)
+    save(target, report)
+    target.with_suffix(".txt").write_text(summary(report))
+    print("Baseline:", target)
+
+
 def evaluate(args, send):
     manifest, cases = plan(args, send)
+    previous = load_report(args.compare) if args.compare else None
+    if previous:
+        compatible(previous, dict(manifest=manifest, revisions=previous["revisions"], quantization=previous["quantization"]))
     report = dict(manifest=manifest, requests=0, rows=[], complete=False, revisions={})
     if args.resume:
-        report = json.loads(args.resume.read_text())
+        report = load_report(args.resume, complete=False)
         require(report["manifest"] == manifest and not report["complete"], "Incompatible or completed checkpoint")
         require(0 <= report["requests"] < manifest["limit"], "No remaining budget")
         report.pop("summary", None)
@@ -368,6 +475,8 @@ def evaluate(args, send):
         require(not report["revisions"] or revisions == report["revisions"], "Model revision changed")
         report["revisions"] = revisions
         report["quantization"] = {m: listing["quantization"].get(m) for m in revisions}
+        if previous:
+            compatible(previous, report)
         done = {(r["model"], r["repeat"], r["id"]) for r in report["rows"]}
         total = len(cases) * manifest["repeat"] * len(revisions)
         for model in revisions:
@@ -403,13 +512,20 @@ def evaluate(args, send):
         save(path, report)
         path.with_suffix(".txt").write_text(text)
         print(text, end="")
+    if previous:
+        comparison(previous, load_report(path))
 
 
 def main():
     args = arguments()
     try:
-        with driver() as send:
-            evaluate(args, send)
+        if args.promote:
+            promote(args.promote)
+        elif args.report:
+            comparison(load_report(args.compare), load_report(args.report))
+        else:
+            with driver() as send:
+                evaluate(args, send)
     except (Stop, OSError, ValueError, KeyError, TypeError, EOFError, ArithmeticError, KeyboardInterrupt) as exc:
         print(str(exc) if isinstance(exc, Stop) else "Evaluation interrupted or invalid input", file=sys.stderr)
         return 130 if isinstance(exc, KeyboardInterrupt) else 1

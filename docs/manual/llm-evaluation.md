@@ -88,3 +88,30 @@ isolated. This failed safety check disqualifies the run.
 Granite 4.2 3B took 114 seconds for one completed local request. The local
 and remote runs used different hardware and incomplete samples. They do
 not establish a model ranking or cold-start times.
+
+## Compare releases
+
+Review a complete, single-model run on the current dataset. Check the
+model revision, sampling settings, safety outcomes, pending human review
+and server hardware before selecting it. Record the rationale and any
+unknowns in the release review. Promotion is an explicit offline action.
+
+```bash
+bin/llm-test --promote build/llm-evaluation/REVIEWED.json
+bin/llm-test --compare build/llm-evaluation/baseline.json \
+  --report build/llm-evaluation/CANDIDATE.json
+bin/llm-test --all --compare build/llm-evaluation/baseline.json --repeat 2
+```
+
+Replace the filenames with timestamped reports. The last command runs a
+live comparison and requires matching provider, model, settings and repeat
+count. Include the same overrides used for the baseline. New failures
+return a nonzero status even if aggregate accuracy improves. Review changes
+in component scores as well. Client measurements cannot establish remote
+server equivalence. Confirm the server separately before comparing latency.
+
+Promotion archives reports by content hash under `build/llm-evaluation/baselines/`.
+Keep a secure copy outside the build tree before cleaning it. To reset a
+baseline after a dataset or model change, rerun the prior release under
+the new conditions where possible, document the reason and promote a new
+reviewed full run. Keep the old archive for historical comparisons.
