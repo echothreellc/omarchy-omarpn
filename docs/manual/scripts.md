@@ -46,7 +46,7 @@ omarpn-cli -f docs/examples/hypot.rpn 3 4      # 5
 omarpn-cli --file docs/examples/hypot.rpn 5 12 # 13
 ```
 
-With the shebang above and execute permission, `./hypot.rpn 3 4` works too.
+With `omarpn-cli` on your PATH, run `./docs/examples/hypot.rpn 3 4` directly from the repository root.
 Use one calculator literal per shell argument. Quote values with spaces
 or shell metacharacters, for example `'[1 2 3]'`, `'(3,4)'`, `'#FFh'` or
 `'"hello world"'`. The inner double quotes identify a calculator string.
