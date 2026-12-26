@@ -1,13 +1,20 @@
 #include "unitdecision.h"
 #include <QJsonArray>
+#include <QCoreApplication>
 #include <cmath>
 #include <utility>
 
 namespace Terminal::Llm::UnitDecision {
 namespace {
 const QString arithmeticKey = "plain_arithmetic";
+struct Unit {
+    const char *name;
+    QString symbol;
+};
+
 struct Category {
-    QString description, glossary;
+    QString description;
+    QList<Unit> glossary;
     QStringList inputCategories{};
 };
 
@@ -15,39 +22,147 @@ struct Category {
 const QMap<QString, Category> &categories() {
     static const QMap<QString, Category> table{
         {"length", {"length or distance",
-            "nanometer=nm, micrometer=um, millimeter=mm, centimeter=cm, meter=m, kilometer=km, "
-            "inch=in, foot=ft, yard=yd, mile=mi, nautical mile=nmi", {"speed","time"}}},
+            {
+                {QT_TR_NOOP("nanometer"), "nm"},
+                {QT_TR_NOOP("micrometer"), "um"},
+                {QT_TR_NOOP("millimeter"), "mm"},
+                {QT_TR_NOOP("centimeter"), "cm"},
+                {QT_TR_NOOP("meter"), "m"},
+                {QT_TR_NOOP("kilometer"), "km"},
+                {QT_TR_NOOP("inch"), "in"},
+                {QT_TR_NOOP("foot"), "ft"},
+                {QT_TR_NOOP("yard"), "yd"},
+                {QT_TR_NOOP("mile"), "mi"},
+                {QT_TR_NOOP("nautical mile"), "nmi"}
+            }, {"speed","time"}}},
         {"area", {"area",
-            "square millimeter=mm^2, square centimeter=cm^2, square meter=m^2, square kilometer=km^2, "
-            "square inch=in^2, square foot=ft^2, square yard=yd^2, square mile=mi^2, hectare=ha, acre=acre",
+            {
+                {QT_TR_NOOP("square millimeter"), "mm^2"},
+                {QT_TR_NOOP("square centimeter"), "cm^2"},
+                {QT_TR_NOOP("square meter"), "m^2"},
+                {QT_TR_NOOP("square kilometer"), "km^2"},
+                {QT_TR_NOOP("square inch"), "in^2"},
+                {QT_TR_NOOP("square foot"), "ft^2"},
+                {QT_TR_NOOP("square yard"), "yd^2"},
+                {QT_TR_NOOP("square mile"), "mi^2"},
+                {QT_TR_NOOP("hectare"), "ha"},
+                {QT_TR_NOOP("acre"), "acre"}
+            },
             {"length"}}},
         {"volume", {"volume or liquid capacity",
-            "cubic centimeter=cm^3, cubic meter=m^3, cubic inch=in^3, cubic foot=ft^3, "
-            "milliliter=mL, liter=L, US teaspoon=tsp, US tablespoon=tbsp, US fluid ounce=floz, "
-            "US cup=cup, US pint=pt, US quart=qt, US gallon=gal, imperial gallon=galUK", {"length"}}},
+            {
+                {QT_TR_NOOP("cubic centimeter"), "cm^3"},
+                {QT_TR_NOOP("cubic meter"), "m^3"},
+                {QT_TR_NOOP("cubic inch"), "in^3"},
+                {QT_TR_NOOP("cubic foot"), "ft^3"},
+                {QT_TR_NOOP("milliliter"), "mL"},
+                {QT_TR_NOOP("liter"), "L"},
+                {QT_TR_NOOP("US teaspoon"), "tsp"},
+                {QT_TR_NOOP("US tablespoon"), "tbsp"},
+                {QT_TR_NOOP("US fluid ounce"), "floz"},
+                {QT_TR_NOOP("US cup"), "cup"},
+                {QT_TR_NOOP("US pint"), "pt"},
+                {QT_TR_NOOP("US quart"), "qt"},
+                {QT_TR_NOOP("US gallon"), "gal"},
+                {QT_TR_NOOP("imperial gallon"), "galUK"}
+            }, {"length"}}},
         {"mass", {"mass or weight",
-            "microgram=ug, milligram=mg, gram=g, kilogram=kg, metric ton=t, ounce=oz, pound=lb, stone=st"}},
+            {
+                {QT_TR_NOOP("microgram"), "ug"},
+                {QT_TR_NOOP("milligram"), "mg"},
+                {QT_TR_NOOP("gram"), "g"},
+                {QT_TR_NOOP("kilogram"), "kg"},
+                {QT_TR_NOOP("metric ton"), "t"},
+                {QT_TR_NOOP("ounce"), "oz"},
+                {QT_TR_NOOP("pound"), "lb"},
+                {QT_TR_NOOP("stone"), "st"}
+            }}},
         {"time", {"time or duration",
-            "nanosecond=ns, microsecond=us, millisecond=ms, second=s, minute=min, hour=hr, day=d, week=wk", {"length","speed"}}},
+            {
+                {QT_TR_NOOP("nanosecond"), "ns"},
+                {QT_TR_NOOP("microsecond"), "us"},
+                {QT_TR_NOOP("millisecond"), "ms"},
+                {QT_TR_NOOP("second"), "s"},
+                {QT_TR_NOOP("minute"), "min"},
+                {QT_TR_NOOP("hour"), "hr"},
+                {QT_TR_NOOP("day"), "d"},
+                {QT_TR_NOOP("week"), "wk"}
+            }, {"length","speed"}}},
         {"speed", {"speed or distance per time",
-            "meters per second=m/s, kilometers per hour=km/hr, feet per second=ft/s, miles per hour=mph, knot=knot",
+            {
+                {QT_TR_NOOP("meters per second"), "m/s"},
+                {QT_TR_NOOP("kilometers per hour"), "km/hr"},
+                {QT_TR_NOOP("feet per second"), "ft/s"},
+                {QT_TR_NOOP("miles per hour"), "mph"},
+                {QT_TR_NOOP("knot"), "knot"}
+            },
             {"length","time"}}},
         {"temperature", {"temperature",
-            "degree Celsius=degC, degree Fahrenheit=degF, kelvin=K, degree Rankine=degR"}},
+            {
+                {QT_TR_NOOP("degree Celsius"), "degC"},
+                {QT_TR_NOOP("degree Fahrenheit"), "degF"},
+                {QT_TR_NOOP("kelvin"), "K"},
+                {QT_TR_NOOP("degree Rankine"), "degR"}
+            }}},
         {"angle", {"plane angle",
-            "degree=deg, radian=rad, gradian=grad, arcminute=arcmin, arcsecond=arcsec"}},
+            {
+                {QT_TR_NOOP("degree"), "deg"},
+                {QT_TR_NOOP("radian"), "rad"},
+                {QT_TR_NOOP("gradian"), "grad"},
+                {QT_TR_NOOP("arcminute"), "arcmin"},
+                {QT_TR_NOOP("arcsecond"), "arcsec"}
+            }}},
         {"force_pressure", {"force or pressure",
-            "newton=N, kilonewton=kN, pound-force=lbf, pascal=Pa, kilopascal=kPa, megapascal=MPa, "
-            "bar=bar, standard atmosphere=atm, pounds per square inch=psi, torr=torr", {"mass","area"}}},
+            {
+                {QT_TR_NOOP("newton"), "N"},
+                {QT_TR_NOOP("kilonewton"), "kN"},
+                {QT_TR_NOOP("pound-force"), "lbf"},
+                {QT_TR_NOOP("pascal"), "Pa"},
+                {QT_TR_NOOP("kilopascal"), "kPa"},
+                {QT_TR_NOOP("megapascal"), "MPa"},
+                {QT_TR_NOOP("bar"), "bar"},
+                {QT_TR_NOOP("standard atmosphere"), "atm"},
+                {QT_TR_NOOP("pounds per square inch"), "psi"},
+                {QT_TR_NOOP("torr"), "torr"}
+            }, {"mass","area"}}},
         {"energy_power", {"energy or power",
-            "joule=J, kilojoule=kJ, calorie=cal, kilocalorie=kcal, watt-hour=Wh, kilowatt-hour=kWh, "
-            "watt=W, kilowatt=kW, megawatt=MW, mechanical horsepower=hp", {"time"}}},
+            {
+                {QT_TR_NOOP("joule"), "J"},
+                {QT_TR_NOOP("kilojoule"), "kJ"},
+                {QT_TR_NOOP("calorie"), "cal"},
+                {QT_TR_NOOP("kilocalorie"), "kcal"},
+                {QT_TR_NOOP("watt-hour"), "Wh"},
+                {QT_TR_NOOP("kilowatt-hour"), "kWh"},
+                {QT_TR_NOOP("watt"), "W"},
+                {QT_TR_NOOP("kilowatt"), "kW"},
+                {QT_TR_NOOP("megawatt"), "MW"},
+                {QT_TR_NOOP("mechanical horsepower"), "hp"}
+            }, {"time"}}},
         {"frequency", {"frequency",
-            "hertz=Hz, kilohertz=kHz, megahertz=MHz, gigahertz=GHz", {"time"}}},
+            {
+                {QT_TR_NOOP("hertz"), "Hz"},
+                {QT_TR_NOOP("kilohertz"), "kHz"},
+                {QT_TR_NOOP("megahertz"), "MHz"},
+                {QT_TR_NOOP("gigahertz"), "GHz"}
+            }, {"time"}}},
         {"electrical", {"electrical quantities",
-            "ampere=A, milliampere=mA, volt=V, millivolt=mV, kilovolt=kV, ohm=ohm, kilohm=kohm, "
-            "farad=F, microfarad=uF, coulomb=C, henry=H"}},
-        {"other_si", {"amount of substance (moles) or luminous intensity (candela)", "mole=mol, candela=cd"}},
+            {
+                {QT_TR_NOOP("ampere"), "A"},
+                {QT_TR_NOOP("milliampere"), "mA"},
+                {QT_TR_NOOP("volt"), "V"},
+                {QT_TR_NOOP("millivolt"), "mV"},
+                {QT_TR_NOOP("kilovolt"), "kV"},
+                {QT_TR_NOOP("ohm"), "ohm"},
+                {QT_TR_NOOP("kilohm"), "kohm"},
+                {QT_TR_NOOP("farad"), "F"},
+                {QT_TR_NOOP("microfarad"), "uF"},
+                {QT_TR_NOOP("coulomb"), "C"},
+                {QT_TR_NOOP("henry"), "H"}
+            }}},
+        {"other_si", {"amount of substance (moles) or luminous intensity (candela)", {
+                {QT_TR_NOOP("mole"), "mol"},
+                {QT_TR_NOOP("candela"), "cd"}
+            }}},
         {"currency", {"money, e.g. a price, cost, tax amount or total after discounts", {}}},
         {"percentage_ratio", {"a percentage, ratio or fraction, including a percent of a plain number", {}}},
         {"no_units_used", {"plain arithmetic or counting without measurements, money, percentages or ratios", {}}},
@@ -163,6 +278,13 @@ bool isPhysical(const QString &category) {
     return !categories().value(category).glossary.isEmpty();
 }
 
+QString unitName(const QString &symbol) {
+    for (const auto &category : categories())
+        for (const auto &unit : category.glossary)
+            if (unit.symbol == symbol) return QCoreApplication::translate("QObject", unit.name);
+    return {};
+}
+
 QString hint(const QString &category) {
     if (category == "currency")
         return "Problem category: currency. Use scalar RPN for money. Omit currency signs and target.\n";
@@ -171,8 +293,12 @@ QString hint(const QString &category) {
     if (category == "no_units_used") return "No physical units used. Use scalar RPN.\n";
     const auto entry = categories().value(category);
     if (entry.glossary.isEmpty()) return {};
-    const auto glossary = [](QString list) {
-        return list.replace(", ", "\n").replace("=", " = ") + "\n\n";
+    // Keep model instructions in English regardless of the display language.
+    const auto glossary = [](const QList<Unit> &units) {
+        QString list;
+        for (const auto &unit : units)
+            list += QString::fromUtf8(unit.name) + " = " + unit.symbol + '\n';
+        return list + '\n';
     };
     QString instructions = "Problem category: " + category + " (" + entry.description + ").\n"
         "For rpn and target use ONLY symbols to the right of = below. "

@@ -89,12 +89,13 @@ complete expression on the isolated stack. Review shows the expression that
 will be recorded on acceptance.
 
 ```text
-Interpretation: Divide 180 mi by 2 hr plus 30 min converted to hours. Convert mph to km/hr.
+Question: A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?
 
 RPN: 180_mi 2_hr 30_min + / 1_km/hr convert
-OmaRPN: 115.872768_km/hr
 
-Units verified: km/hr
+Result unit: kilometers per hour (km/hr)
+
+Answer: 115.872768_km/hr
 
 Check whether the calculation answers your question.
 
@@ -514,32 +515,9 @@ For the speed problem, have the solver propose `180_mi 2_hr 30_min + /`. Keep th
 
 ### Unit-aware review and acceptance
 
-Use the current review layout, keyboard controls and footer in both clients. Show the verified source quantities, grouping and target alongside the interpretation and assumptions. Display the complete expression, including any engine-added conversion. For example, in session mode the review could read as follows.
-
-```text
-Question
-A car travels 180 miles in 2 hours and 30 minutes.
-What is its average speed in kilometers per hour?
-
-Interpretation
-Divide distance by the total elapsed time.
-
-Quantities
-Distance    180 mi
-Duration    2 hr + 30 min
-Target      km/hr
-
-RPN
-180_mi 2_hr 30_min + / 1_km/hr convert
-OmaRPN
-115.872768_km/hr
-
-Units verified
-
-Check whether the calculation answers your question.
-
-Enter Accept • E Edit RPN • Esc Discard
-```
+Use the [speed calculation review](#a-speed-calculation-from-question-to-review)
+in both clients. Show the full expression, including any engine-added
+conversion. Keep the answer value in normal weight and bold only the label.
 
 | Review state | Meaning |
 | --- | --- |
@@ -710,7 +688,7 @@ Phase 5 puts consent, clarification limits, timing, cancellation, review and acc
 
 1. **Collect private input.** Keep the question inline after `/ask ` in the normal CLI and TUI input area. Enter submits and Esc cancels. Use `?` for clarification and RPN editing. Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
 2. **Track one conversation.** Allow the initial question and two user-submitted revisions. Pause the shared timeout for editing. Keep [inspection](#request-inspection) active across all attempts. See [requests per question](#requests-per-question).
-3. **Review the interpretation.** Show the interpretation, assumptions, evaluated RPN and result using the [unit review states](#unit-aware-review-and-acceptance). Remind the user to check whether the expression answers the question.
+3. **Review the calculation.** Show the latest question, RPN, [unit status](#unit-aware-review-and-acceptance), answer and check message in that order. Separate sections with one blank line. Bold only the `Answer:` label in the review body.
 4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
 5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Use Enter in both clients. Review must never trigger idle stack shortcuts. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
 6. **Recover safely.** Ctrl+C, Escape or EOF cancels the active interaction. Restore terminal settings, invalidate pending replies and preserve calculator state and undo history on cancellation, timeout or failure before acceptance. Allow ordinary calculations and new requests immediately after returning to the prompt.

@@ -918,10 +918,12 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             appHeader();
             frame(1, 0, height + 2, COLS, "/ask");
             if (last) right(1, 8, COLS - 11, QString(" ↑↓ %1/%2 ").arg(scroll + 1).arg(last + 1));
+            const auto answerLabel = printable(QObject::tr("Answer:"));
             for (int i = 0; i < height && i + scroll < int(rows.size()); ++i) {
                 const auto &[row, dim] = rows[i + scroll];
-                const bool bold = row.rfind(L"RPN:", 0) == 0 || row.rfind(L"OmaRPN:", 0) == 0;
-                put(i + 2, 2, row, width, dim ? A_DIM : bold ? A_BOLD : A_NORMAL);
+                put(i + 2, 2, row, width, dim ? A_DIM : A_NORMAL);
+                if (!input && mode == StoryMode::Normal && row.rfind(answerLabel, 0) == 0)
+                    put(i + 2, 2, answerLabel, width, A_BOLD);
             }
             drawHints(footer);
             if (input) {

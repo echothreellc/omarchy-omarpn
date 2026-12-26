@@ -163,7 +163,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
     int scroll = 0;
     bool burst = false;
     while (screen.freshInput()) {
-        const auto body = proposal.review(*question);
+        const auto body = proposal.review();
         while (true) {
             const auto footer = solved ? storyHints(session, screen.draftWidth() + 2)
                                        : QStringList{"Esc  " + QObject::tr("Close")};

@@ -394,8 +394,8 @@ propose RPN, ask a clarifying question or explain why the problem is unsupported
 Conversion questions use the same provider path as other questions.
 To convert locally, enter a calculator expression without `/ask`.
 
-Only the restricted calculator evaluates the tokens. Check the interpretation,
-assumptions and proposed unit yourself. A valid calculation can still answer
+Only the restricted calculator evaluates the tokens. Check the formula and units
+against your question. A valid calculation can still answer
 the wrong question.
 
 ## Clarifying a question or correcting RPN

@@ -185,11 +185,13 @@ Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
 stay out of history, completion and saved drafts.
 
 You can also choose `/ask` in **Ctrl+O** while keeping an ordinary draft.
-Review the RPN, result and any explanation. Descriptive labels are unverified.
+Review the question, RPN, units and answer. Only **Answer:** is bold in the review text.
+The result unit includes its name when available, such as `miles per hour (mph)`.
+Other calculated units use the symbol alone. Model suggestions are marked unverified.
 Check the math against the question. A valid expression can still be wrong.
 
 - **E** or **e** opens the RPN editor. Changes recalculate locally and clear
-  the original explanation and unit. Press Enter to review a valid revision.
+  any suggested unit. Press Enter to review a valid revision.
 - **Enter** (Return) accepts once in the default `session` mode. After editing,
   press Enter again when the review appears. This adds one undo step,
   saves the expression and value in `/results` and records the RPN in history.

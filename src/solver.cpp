@@ -96,27 +96,25 @@ Solution parseProposal(const QString &content, bool physical) {
     return proposal;
 }
 
-QString Solution::review(const QString &question) const {
+QString Solution::review(const QString &answerLabel) const {
     QStringList sections;
     if (!question.isEmpty()) sections << QObject::tr("Question") + ": " + question;
-    QStringList explanation;
-    if (outcome == Outcome::Clarification) explanation << QObject::tr("Question") + ": " + text;
-    if (outcome == Outcome::Unsupported) explanation << QObject::tr("Unsupported") + ": " + text;
-    const bool solved = outcome == Outcome::Solved && id;
-    if (solved) {
-        if (!text.isEmpty()) explanation << QObject::tr("Interpretation") + ": " + text;
-        for (const auto &item : assumptions) explanation << QObject::tr("Assumption") + ": " + item;
-    }
-    if (!explanation.isEmpty()) sections << explanation.join('\n');
-    if (solved) {
-        sections << "RPN: " + tokens.join(' ') + "\nOmaRPN: " + result;
-        if (!angle.isEmpty()) sections.last() += " (" + angle + ")";
-        if (!verifiedUnit.isEmpty()) sections << QObject::tr("Units verified") + ": " + verifiedUnit;
-        else if (!unit.isEmpty()) sections << QObject::tr("Suggested unit (unverified)") + ": " + unit;
+    if (outcome == Outcome::Clarification) sections << QObject::tr("Question") + ": " + text;
+    if (outcome == Outcome::Unsupported) sections << QObject::tr("Unsupported") + ": " + text;
+    if (outcome == Outcome::Solved && id) {
+        sections << "RPN: " + tokens.join(' ');
+        if (!verifiedUnit.isEmpty()) {
+            const auto name = UnitDecision::unitName(verifiedUnit);
+            const auto label = name.isEmpty() ? verifiedUnit
+                : name + " (" + verifiedUnit + ")";
+            sections << QObject::tr("Result unit") + ": " + label;
+        } else if (!unit.isEmpty()) sections << QObject::tr("Suggested unit (unverified)") + ": " + unit;
         else sections << QObject::tr("Dimensionless");
+        sections << answerLabel + " " + result;
+        if (!angle.isEmpty()) sections.last() += " (" + angle + ")";
         sections << QObject::tr("Check whether the calculation answers your question.");
     }
-    return sections.join(question.isEmpty() ? "\n" : "\n\n");
+    return sections.join("\n\n");
 }
 }
 
@@ -364,6 +362,7 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             if (attempt.references.ids.contains(entry.id)) titles << entry.title;
         if (!titles.isEmpty()) context << QObject::tr("Related examples: %1").arg(titles.join(", "));
         auto proposal = parseProposal(response.content, physical);
+        proposal.question = question;
         if (request.deadline.hasExpired()) {
             record("timeout");
             return fail(Error::Timeout);

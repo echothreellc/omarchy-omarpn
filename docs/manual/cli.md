@@ -409,25 +409,31 @@ charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
 ### Review and edit
 
 For example, ask `/ask I drove 180 miles. What was my average speed in miles per hour?`
-If prompted for elapsed time, enter `2 hours 30 minutes`. A possible review
+If prompted for elapsed time, add it to the question. A possible review
 looks like this.
 
 ```text
-RPN: 180 2 30 60 / + /
-OmaRPN: 72
-Suggested unit (unverified): mi/hr
+Question: I drove 180 miles in 2 hours 30 minutes. What was my average speed in miles per hour?
+
+RPN: 180_mi 2_hr 30_min + / 1_mph convert
+
+Result unit: miles per hour (mph)
+
+Answer: 72_mph
+
 Check whether the calculation answers your question.
+
 Enter Accept • E Edit RPN • Esc Discard
 ```
 
-Check the quantities and any interpretation or assumptions. OmaRPN evaluates the expression on
+Check the quantities, units and formula against your question. OmaRPN evaluates the expression on
 an empty stack. It cannot verify that the model chose the right formula or
 unit. For example, a discount amount may be correct even when you asked for
 the final price.
 
 - Press **E** or **e** to edit the current RPN. Use the arrow keys or Ctrl+A and
   Ctrl+K to replace the line. Press Enter to evaluate locally. A change
-  removes the model's explanation and unit. Invalid input stays in the
+  removes the model's suggested unit. Invalid input stays in the
   editor for correction. Edits never go to the provider.
 - Press **Enter** at review to accept in the default `session` mode. Only the final
   RPN enters history. The full-precision value goes onto the stack and into

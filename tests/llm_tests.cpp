@@ -272,6 +272,7 @@ int main(int argc, char **argv) {
         for (const auto &pair : list.split('\n')) {
             CHECK(pair.count(" = ") == 1 && !pair.startsWith(' '));
             symbols << pair.section(" = ",1);
+            CHECK(UnitDecision::unitName(symbols.last()) == pair.section(" = ",0,0));
         }
     }
     auto registry = Decimal::unitSymbols();
@@ -575,7 +576,10 @@ int main(int argc, char **argv) {
             CHECK(wire.contains("miles per hour = mph") && wire.contains("mile = mi") &&
                   wire.contains("hour = hr") && wire.contains("minute = min") && !wire.contains("gallon = gal"));
             CHECK(wire.contains("every given number") && wire.contains("Never put convert in rpn") && wire.contains("target"));
-            CHECK(speed.review().contains("Units verified: mph"));
+            CHECK(speed.review().contains("Result unit: miles per hour (mph)"));
+            auto compound = speed;
+            compound.verifiedUnit = "m/s^2";
+            CHECK(compound.review().contains("Result unit: m/s^2\n\n"));
             CHECK(speed.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_mph convert");
             CHECK(config.assign("llm_retrieval_mode", "keywords"));
             solver.llm.configure(config);
@@ -729,12 +733,10 @@ int main(int argc, char **argv) {
             CHECK(solve({solved}).error == Error::Cancelled);
             stale = false;
             CHECK(solve({"cancel"}).error == Error::Cancelled);
-            const auto discount = solve({solved});
-            CHECK(discount.review().contains("OmaRPN: 20") && discount.review().contains("discount"));
-            CHECK(discount.review().contains("Check whether"));
-            CHECK(discount.review("How much?") ==
-                  "Question: How much?\n\nInterpretation: discount\nAssumption: before tax\n\n"
-                  "RPN: 100 20 100 / *\nOmaRPN: 20\n\nSuggested unit (unverified): USD\n\n"
+            const auto discount = solve({solved}, "How much?");
+            CHECK(discount.review() ==
+                  "Question: How much?\n\nRPN: 100 20 100 / *\n\n"
+                  "Suggested unit (unverified): USD\n\nAnswer: 20\n\n"
                   "Check whether the calculation answers your question.");
             solver.discardStory();
             CHECK(solver.acceptStory(discount.id) == Status::Stale);

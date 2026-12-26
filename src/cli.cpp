@@ -84,6 +84,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
 struct Palette {
     bool enabled;
 
+    QString bold(const QString &text) const { return style(text, "\033[1m"); }
     QString dim(const QString &text) const { return style(text, "\033[2m"); }
     QString label(const QString &text) const { return style(text, "\033[36m"); }
     QString hidden(qsizetype count) const {
@@ -272,7 +273,7 @@ static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt
 }
 
 // Return true only when the stack changed, including an unsaved push.
-static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
+static bool askSolver(Terminal::Workspace &workspace, const QString &question, const Palette &colors) {
     using namespace Terminal;
     using Status = Workspace::StoryStatus;
     auto &out = workspace.output;
@@ -285,7 +286,7 @@ static bool askSolver(Terminal::Workspace &workspace, const QString &question) {
     const bool session = workspace.preferences.value("llm_execution") == "session";
     while (true) {
         const bool correcting = !proposal.correction.isEmpty();
-        out << (correcting ? proposal.correction : proposal.review()) << Qt::endl;
+        out << (correcting ? proposal.correction : proposal.review(colors.bold(QObject::tr("Answer:")))) << Qt::endl;
         if (proposal.outcome != Llm::Outcome::Solved) return false;
         if (correcting) out << QObject::tr("Enter  Review") << " • Esc  " << QObject::tr("Cancel") << Qt::endl;
         const auto key = correcting ? 'e' : CliEditor::reviewKey(session);
@@ -673,7 +674,7 @@ int main(int argc, char **argv) {
                     errors << "/ask QUESTION" << Qt::endl;
                     continue;
                 }
-                if (askSolver(workspace, question)) print({}, full);
+                if (askSolver(workspace, question, colors)) print({}, full);
                 continue;
             }
             screen.reset();
