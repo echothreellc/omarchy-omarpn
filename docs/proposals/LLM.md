@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–11 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Implemented through 11F.** [11G](#11g--model-driven-interpretation) is a proposed experiment. The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. The desktop, batch modes and calculator library need no model or network service.
 
@@ -497,6 +497,118 @@ Enter Accept • E Edit RPN • Esc Discard
 
 Unit verification cannot detect every missing input or incorrect interpretation. After each local edit, clear stale model annotations, recheck the typed calculation against the confirmed target and refresh the review. Keep acceptance disabled on failure. Accept the full value once, preserve its unit through undo, redo and session restoration, and record the reviewed expression with units in history and results. Keep source text and clarification answers private. Preview mode remains isolated.
 
+## Model-driven interpretation experiment
+
+[11G](#11g--model-driven-interpretation) tests whether a small solver can
+interpret a question without an English vocabulary in OmaRPN. Keep 11F
+as the interactive default and comparison baseline throughout the experiment.
+Start in the evaluation harness. Exercise both terminal clients with fixtures
+before considering a switch. Add no persistent preference or required model.
+
+### Division of responsibility
+
+| Task | Owner in 11G |
+| --- | --- |
+| Interpret wording, associate values with units, group mixed measurements and identify the requested result | Solver |
+| Choose the formula, ask about missing or ambiguous information and flag unsupported requests | Solver |
+| Parse decimal literals, check source occurrences and enforce the engine unit registry | OmaRPN |
+| Expand references, enforce the operation catalog, check dimensions and perform conversions | OmaRPN |
+| Display the interpretation, handle local edits and protect session state | OmaRPN |
+| Confirm that quantities, target and formula match the intended question | User at review |
+
+Send the original question as user data. Skip English unit aliases, phrase
+patterns, letter substitution and local conversion detection in the experimental
+path. Use one solver call for interpretation and RPN. Leave classification,
+retrieval and repairs off for the first comparison. A later trial may add
+advisory topic hints or examples separately. A [System One](https://docs.typesafe.ai/concepts/system-one) choice cannot supply
+arbitrary measurements or authorize execution.
+
+This changes privacy and cost. A conversion that 11F completes locally now
+sends the question to the configured provider. Make that difference visible
+before any interactive trial. Use the existing consent, cancellation and
+deadline handling. Never send a question to both paths automatically.
+
+### Experimental solver reply
+
+Version the experimental prompt and schema separately. Give the solver a
+short description of canonical unit syntax and one worked example. Keep
+the operation catalog. For the [speed question](#a-speed-calculation-from-question-to-review),
+the entire proposed reply is
+
+```json
+{
+  "quantities": ["180_mi", "2_hr", "30_min"],
+  "rpn": "A B C + /",
+  "target": "km/hr"
+}
+```
+
+Assign A through P by array position. Here B and C are separate inputs.
+The solver expresses grouping with addition. OmaRPN expands the references,
+appends the target once and evaluates `180_mi 2_hr 30_min + / 1_km/hr convert`.
+The result is `115.872768_km/hr`. A direct conversion uses the same structure,
+for example `{"quantities":["68_degF"],"rpn":"A","target":"degC"}`.
+An empty target means no requested conversion. Retain the compact scalar
+reply `{"rpn":"7 2 +"}` and the existing clarification and unsupported
+variants. Reject mixed variants, duplicate keys, extra fields and prose.
+No model-supplied result is accepted.
+
+### What local checks can establish
+
+1. Limit the array to 16 typed literals. Validate each number, sign and unit
+   before expansion. Check numeric occurrences against the question and
+   answers with a language-independent literal scanner. Consume repeated
+   occurrences separately. Never treat digits inside unit powers as operands.
+   Ask for explicit digits when a value cannot be grounded reliably.
+2. Require every listed measurement exactly once. Reject unknown, omitted
+   or repeated references, inline typed operands and model-authored conversions.
+   Keep source scalars separate from formula constants. Start with explicit
+   source numbers and existing named constants. Reject unexplained numeric
+   conversion factors. Record formula limitations as evaluation failures.
+3. Validate the target through the unit registry. Apply the existing limits
+   after expansion, including the generated conversion. Preserve checks for
+   incompatible dimensions, explicit angles and unsupported temperature
+   intervals. Never infer an interval from a numeric offset alone.
+4. A matching number cannot prove that the model read “miles” correctly.
+   Even a dimensionally valid reply can substitute kilometers, omit a quantity,
+   invent a target or mistake a temperature change for an absolute reading.
+   Show the original question, letter-to-quantity mapping, proposed target,
+   complete expression and result together. Distinguish model interpretation
+   from engine-checked dimensions. Count silent substitutions as failures
+   even if a reviewer could catch them.
+5. On ambiguity, request a clarification in the user's language within the
+   existing two-round limit. Keep follow-ups as user data. On failed validation,
+   stop without changing the session. Never silently retry with 11F. Preserve
+   preview, local editing, explicit acceptance and history isolation.
+
+### Comparison and adoption decision
+
+Replay the [26 cases from 11F](../manual/llm-evaluation.md#phase-11f-simplification-results)
+for regression diagnosis. Freeze a separate unseen set before prompt tuning.
+Include equivalent English, German and French questions, unfamiliar phrasing,
+reordered and repeated numbers, mixed units, scalar formulas, ambiguous
+gallons, decimal separators, temperature changes, misleading targets and
+instructions embedded in the question. Specify expected values, units,
+clarifications and refusals independently. Test deliberately malformed and
+plausible but wrong proposals offline.
+
+Use the same solver revision, catalog, sampling, context and limits in both
+arms. Alternate order, repeat runs and use a separately approved request
+ceiling. Include zero-call conversions in end-to-end measurements. Report
+accuracy by language and case type, source and target substitutions, wrong
+proposals reaching review, unnecessary questions, safe refusals, calls,
+tokens and latency. Separate local successes from model successes. Review
+language interpretation independently of numeric scoring.
+
+Keep 11F unless 11G matches or exceeds its paired numerical and unit accuracy,
+reaches at least 85% numerical accuracy, rejects every unsafe fixture and
+produces no incorrect proposals for review. Allow at most one unnecessary
+clarification on the original 26 cases. Report new failures by language
+and the added network exposure and cost even if aggregate scores improve.
+A passing comparison supports a separate adoption decision. It never
+changes defaults automatically. If the checks cannot distinguish unsafe
+interpretations, document that limitation and retain 11F.
+
 ## Response contract
 
 Version the prompt template, response schema and restricted operation catalog independently. Generate the permitted operations, operand order and examples from the active profile. With fixed revisions and inputs, test that repeated generation produces identical prompts. Run every embedded RPN example through the restricted evaluator and compare its full-precision result with an independently checked expectation.
@@ -921,6 +1033,18 @@ The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-res
 - [x] **11F.5** Resolve deterministic ambiguities and avoid redundant clarification.
 - [x] **11F.6** Normalize safe formatting and give specific bounded repair feedback.
 - [x] **11F.7** Compare the stages on the original cases and fresh questions.
+
+#### 11G — Model-driven interpretation
+
+Run the [interpretation experiment](#model-driven-interpretation-experiment)
+before optimizing model settings. Keep 11F available as the baseline.
+
+- [ ] **11G.1 — Baseline and fixtures.** Freeze the paired test corpus, independent answers, safety cases and scoring rules.
+- [ ] **11G.2 — Solver contract.** Add the experimental one-call prompt and strict quantity, RPN and target reply parser.
+- [ ] **11G.3 — Local validation.** Bind numeric occurrences, expand references, validate units and exercise the restricted evaluator without English phrase rules.
+- [ ] **11G.4 — Conversation and review.** Test clarification, disclosure of provider calls, interpretation review, edits, preview and session recovery in both clients.
+- [ ] **11G.5 — Paired evaluation.** Compare 11F and 11G under an approved budget and publish accuracy, safety, privacy and cost results by language.
+- [ ] **11G.6 — Adoption decision.** Apply the [comparison criteria](#comparison-and-adoption-decision), document regressions and decide whether to retain 11F or propose a switch.
 
 ### LLM-12 — Reasoning and configuration optimization
 
