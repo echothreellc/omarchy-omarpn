@@ -22,7 +22,7 @@ Suggested unit          miles per hour
 [a] Accept   [e] Edit RPN   [Esc] Discard
 ```
 
-The first version calculates real scalars. The unit is a model suggestion. Accept pushes the number 72. A future unit-aware version should derive units from typed engine values. Test the arithmetic independently with `./build/omarpn-cli --no-config '180 2 30 60 / + /'`.
+The first version calculates real scalars. The unit is a model suggestion. In the default session mode, accepting pushes 72 and records the reviewed expression. Preview mode omits the accept action. A future unit-aware version should derive units from typed engine values. Test the arithmetic independently with `./build/omarpn-cli --no-config '180 2 30 60 / + /'`.
 
 If the question says “I drove 180 miles. How fast was I going?”, ask for elapsed time. Show a clarification prompt with a cancel option. Send only the original question and the bounded clarification exchange on resubmission. After two rounds, invite the user to restate the problem. If a problem needs unsupported mathematics, explain the limitation and leave the stack alone.
 
@@ -59,6 +59,7 @@ For direct control over Ollama's context allocation, use the native adapter:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `llm_execution` | `session` | Accept reviewed RPN into the current session or use `preview` for private evaluation only. |
 | `llm_url` | unset | Base URL, including any provider prefix. Unset to disable. |
 | `llm_model` | unset | Solver model name. Unset to disable. |
 | `llm_provider` | `openai` | OpenAI-compatible Chat Completions or native `ollama`. |
@@ -385,7 +386,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 
 ## Terminal and privacy boundaries
 
-- Recognize `/ask` only at an interactive top-level prompt with idle entry. Treat the question as opaque text before history expansion, program collection, completion or highlighting. Exclude questions, clarification, generated text and edits from history, saved results metadata, transcripts and session files. Normal persistence applies to accepted values. Terminal scrollback and server logs are outside OmaRPN's control.
+- Recognize `/ask` only at an interactive top-level prompt with idle entry. Treat the question as opaque text before history expansion, program collection, completion or highlighting. Exclude questions, clarification, model commentary, rejected proposals and superseded edits from history, results and session files. In `session` mode, explicit acceptance records the validated final RPN in history and pairs it with the full-precision value in results. Normal session persistence applies. In `preview` mode no calculation is committed or recorded. Terminal scrollback and server logs are outside OmaRPN's control.
 - Send only the question, explicit follow-ups and bundled instructions or examples. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models before first transmission, including loopback. Require HTTPS beyond loopback, validate certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
 - The evaluator has no file operations. The terminal still reads preferences and saves accepted results. This API boundary provides no OS sandbox for the terminal or the model server. A strict filesystem confinement requirement would need a separately sandboxed process.
 - Share an asynchronous request controller across libedit and ncurses. Keep the UI responsive, allow Ctrl+C to cancel and ignore late replies. Use a request ID and session revision. Keep Qt Network in the terminal adapter. Reject requests from startup scripts, files, pipes, one-shot arguments, JSON and keypad modes. Preserve existing machine output.
@@ -398,7 +399,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 
 Protect questions, credentials, calculator values, session integrity, terminal control, local files and the user's compute and API budget. Assume a pasted problem, model, embedding endpoint, retrieved match or cache file can be malicious. Treat provider errors and model names as untrusted too. Trust the installed application, reviewed operation registry and explicitly approved native dependencies. A compromised local account or provider is outside the protection of an in-process evaluator.
 
-There are three separate decisions. Authorizing transmission allows disclosure to the specified endpoint. Passing validation permits a private calculation. Accepting a preview permits one stack change. None grants the other two. Cancellation cannot recall a transmitted question. Undo cannot erase provider logs.
+There are three separate decisions. Authorizing transmission allows disclosure to the specified endpoint. Passing validation permits a private calculation. Accepting in session mode permits one stack change and its usual history and results records. None grants the other two. Cancellation cannot recall a transmitted question. Undo cannot erase provider logs.
 
 Priorities below reflect potential impact before mitigation. Treat high-impact controls as release gates for the feature that introduces the risk.
 
@@ -409,7 +410,7 @@ Priorities below reflect potential impact before mitigation. Treat high-impact c
 | Prompt injection or unintended execution. A pasted question, example or solver reply requests a file read, MCP call or terminal command. | Follow [OWASP prompt injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Give models no tools. Validate the entire typed token array against the story profile before dispatch. Revalidate edits and repairs. Never interpret clarification text as commands. | A malicious reply can still propose plausible, incorrect arithmetic or ask the user for sensitive information. |
 | Credential disclosure. A changed config pairs an unrelated environment secret with an attacker's URL. | Before reading or sending credentials, require interactive approval bound to the normalized destination including port and base path, model names and variable name. Keep approval in memory outside preferences. Invalidate it on reload or binding changes. Reject redirects and never echo headers or raw errors. | The approved server receives the credential. Use a dedicated, revocable, scoped key. |
 | Unintended network access. An endpoint impersonates loopback, redirects a request or forwards data to another service. | Allow only explicitly configured HTTP(S) destinations. Permit cleartext only for direct literal loopback or locally pinned localhost. Bypass proxies for loopback. Verify TLS elsewhere. Apply the same rules to discovery, tests, indexing, clarification and retry. Never follow model-supplied URLs. | A local endpoint can log or relay requests. Confirm its deployment before sending confidential data. |
-| Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. Show all recipients before sending. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings and accepted values may persist. |
+| Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. Show all recipients before sending. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings, accepted RPN and results may persist. |
 | Terminal manipulation. Escape sequences alter the clipboard, forge an approval prompt or hide text. | Sanitize every untrusted display field before rendering, including errors and diagnostics. Keep prompts separate and application-owned. Discard pending input when entering confirmation. Require a fresh explicit action and reject stale or duplicate replies. | Plain language can still mislead the user. |
 | Native code execution through a substituted SQLite extension. | Prefer a trusted build or an absolute, system-owned package path with trusted parent directories. Never accept user-writable overrides. Use [SQLite C API loading controls](https://www.sqlite.org/c3ref/enable_load_extension.html) only on the private cache connection. Keep SQL `load_extension()` disabled and close the loading window on every exit path. Offer `cpp` to avoid loading native extensions. | Loaded code has the terminal process's permissions. Package provenance and updates matter even when the feature is optional. |
 
@@ -548,7 +549,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-2 — Configuration and providers
 
-- [x] **2A** Add shared preferences, local status, destination consent and credential binding.
+- [x] **2A** Add shared preferences, session or preview mode, local status, destination consent and credential binding.
 - [x] **2B** Implement asynchronous OpenAI-compatible and native Ollama requests with deadlines, cancellation and context budgets.
 - [x] **2C** Add explicit model and capability probes, reasoning settings and Ollama residency controls.
 

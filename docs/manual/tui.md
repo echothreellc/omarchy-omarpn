@@ -23,6 +23,8 @@ type `omarpn-tui --session ` with the trailing space and press Tab for
 saved names. See [shell completion](cli.md#shell-completion) for Bash,
 Zsh and Fish setup. Once the TUI opens, Tab uses its own editor.
 
+See [model settings](models.md) for local status, provider tests and the session or preview preference.
+
 ## First calculation
 
 Type `3 4 +` and press Enter. X shows 7. Press Enter with the prompt

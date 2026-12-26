@@ -3,6 +3,7 @@
 #include "clisessions.h"
 #include "clihelp.h"
 #include "llm.h"
+#include "restricted.h"
 
 namespace Terminal {
 QString configDirectory();
@@ -95,10 +96,25 @@ public:
     Evaluation startup(Backend &target) const;
     struct EditResult { QString error; bool persisted = false; };
     EditResult editDefinition(const QString &session, const Backend::DefinitionEdit &edit);
+    // Capture the destination before inference. Only the reviewed tokens can
+    // reach history, and only after the corresponding value has been pushed.
+    quint64 beginStory();
+    std::optional<Restricted::Calculation> reviewStory(quint64 id, const QStringList &tokens);
+    enum class StoryStatus { Accepted, PreviewOnly, Invalid, Stale, Editing, Full, SaveFailed };
+    StoryStatus acceptStory(quint64 id);
+    void discardStory();
     Reply idle(IdleKey key);
     Reply submit(QString line);
 
 private:
+    struct Story {
+        Restricted::Target target;
+        QString session;
+        std::optional<Restricted::Calculation> calculation;
+        QString expression;
+    };
+    quint64 storyId = 0;
+    std::optional<Story> story;
     QStringList revokedBindings;
     Backend &engine;
     Reply transfer(const QString &line);

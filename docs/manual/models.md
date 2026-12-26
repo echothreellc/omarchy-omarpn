@@ -30,6 +30,30 @@ disable requests. `--fresh` still loads settings. Use `--no-config` to skip
 settings and startup scripts. Retrieval and classifier preferences are
 reserved for later phases.
 
+## Session or preview
+
+Both clients share `llm_execution`. The setting is available now for the
+planned `/ask` interface. It does not change the diagnostic commands.
+
+- **Session** is the default. After you explicitly accept a calculation,
+  OmaRPN pushes the full-precision value as one undo step. It records the
+  final reviewed RPN and value in `/results` and puts the RPN in command
+  history for local replay. For example, accepting `180 2 30 60 / + /`
+  adds 72 to the stack. Replaying the expression makes no model request.
+- **Preview** evaluates privately and leaves the stack, undo, results,
+  history and saved session unchanged.
+
+```text
+/config set llm_execution preview
+/config set llm_execution session
+```
+
+The numbers in accepted RPN can reveal information about the question.
+Undo restores the stack but does not erase history or results. The usual
+history limits and duplicate suppression apply. `--fresh` keeps accepted
+calculations in memory only. Questions, model explanations, rejected
+proposals and earlier edits stay out of both records.
+
 ## Provider limits
 
 Both adapters use nonstreaming requests. The default timeout is 120 seconds.

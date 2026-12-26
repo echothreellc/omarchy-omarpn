@@ -261,6 +261,86 @@ int main(int argc, char **argv) try {
         messages.clear();
         out.seek(0);
     }
+    {
+        using Status = Terminal::Workspace::StoryStatus;
+        Terminal::Config settings;
+        CHECK(settings.value("llm_execution") == "session");
+        CHECK(!settings.assign("llm_execution", "always"));
+        Backend calc;
+        Terminal::Workspace prompt(calc, settings, out, out, false);
+        CHECK(prompt.sessions.open("review", [](const QString &, QString &) { return true; }));
+        const auto empty = calc.saveWithHistory();
+        auto id = prompt.beginStory();
+        CHECK(prompt.reviewStory(id, {"1", "3", "/"})->display() == "0.3333333333");
+        CHECK(prompt.configure("set llm_execution preview"));
+        CHECK(prompt.acceptStory(id) == Status::Stale);
+        id = prompt.beginStory();
+        CHECK(prompt.reviewStory(id, {"1", "3", "/"})->error() == Restricted::Error::None);
+        CHECK(prompt.acceptStory(id) == Status::PreviewOnly);
+        CHECK(prompt.configure("unset llm_execution"));
+        id = prompt.beginStory();
+        prompt.reviewStory(id, {"42"});
+        prompt.reviewStory(id, {"42", "/save"});
+        CHECK(prompt.acceptStory(id) == Status::Invalid);
+        id = prompt.beginStory();
+        prompt.reviewStory(id, {"42"});
+        prompt.discardStory();
+        CHECK(prompt.acceptStory(id) == Status::Stale);
+        CHECK(calc.saveWithHistory() == empty && prompt.sessions.history().lines.isEmpty());
+        id = prompt.beginStory();
+        CHECK(!prompt.reviewStory(id - 1, {"99"}));
+        prompt.reviewStory(id, {"1", "2", "/"});
+        prompt.reviewStory(id, {"1", "3", "/"});
+        CHECK(prompt.acceptStory(id) == Status::Accepted);
+        CHECK(prompt.acceptStory(id) == Status::Stale);
+        CHECK(calc.undoDepth() == 1 && calc.results(true).size() == 1);
+        CHECK(calc.results(true).first().expression == "1 3 /");
+        CHECK(calc.results(true).first().value == "0." + QString(64, '3'));
+        CHECK(prompt.sessions.history().lines == QList<QByteArray>{"1 3 /"});
+    }
+    {
+        Backend calc;
+        Terminal::Config settings;
+        Terminal::Workspace prompt(calc, settings, out, out, false);
+        CHECK(prompt.sessions.open("review"));
+        CHECK(calc.results(true).first().expression == "1 3 /");
+        CHECK(prompt.sessions.history().lines == QList<QByteArray>{"1 3 /"});
+        CHECK(prompt.submit("!!").evaluation.ok());
+        CHECK(calc.rows(true).size() == 2 && calc.rows(true).first() == calc.rows(true).last());
+        const auto id = prompt.beginStory();
+        prompt.reviewStory(id, {"42"});
+        CHECK(prompt.submit("3").evaluation.ok());
+        const auto before = calc.saveWithHistory();
+        CHECK(prompt.acceptStory(id) == Terminal::Workspace::StoryStatus::Stale);
+        CHECK(calc.saveWithHistory() == before && prompt.sessions.history().lines.last() == "3");
+        messages.clear();
+        out.seek(0);
+    }
+    {
+        // An unlocked --fresh workspace keeps both records in memory only.
+        Backend calc;
+        Terminal::Config settings;
+        Terminal::Workspace prompt(calc, settings, out, out, false);
+        using Status = Terminal::Workspace::StoryStatus;
+        calc.press("7");
+        CHECK(prompt.beginStory() == 0);
+        calc.press("undo");
+        auto id = prompt.beginStory();
+        CHECK(prompt.acceptStory(id) == Status::Invalid);
+        for (int repeat = 0; repeat < 2; ++repeat) {
+            id = prompt.beginStory();
+            prompt.reviewStory(id, {"3", "2", "-"});
+            CHECK(prompt.acceptStory(id) == Status::Accepted);
+        }
+        CHECK(prompt.sessions.history().lines == QList<QByteArray>{"3 2 -"});
+        CHECK(calc.results().size() == 2);
+        for (int i = 2; i < 100; ++i) calc.press("enter");
+        const auto full = calc.saveWithHistory();
+        id = prompt.beginStory();
+        prompt.reviewStory(id, {"100"});
+        CHECK(prompt.acceptStory(id) == Status::Full);
+        CHECK(calc.saveWithHistory() == full && prompt.sessions.history().lines.size() == 1);
+    }
     Terminal::Config config;
     {
         Backend calculator;

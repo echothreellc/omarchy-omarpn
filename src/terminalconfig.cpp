@@ -7,6 +7,7 @@
 namespace Terminal {
 const QMap<QString, Setting> &Config::registry() {
     static const QMap<QString, Setting> keys{
+        {"llm_execution", {"session", "session|preview"}},
         {"llm_provider", {"openai", "openai|ollama"}}, {"llm_url", {{}, "URL"}},
         {"llm_model", {{}, "MODEL"}}, {"llm_api_key_env", {{}, "ENV"}},
         {"llm_context_size", {"auto", "auto / 1–10000000"}}, {"llm_max_tokens", {"4096", "1–1000000"}},
@@ -241,6 +242,7 @@ bool Workspace::configure(const QString &args) {
             revokedBindings = {"llm_api_key_env", "llm_decision_model", "llm_embedding_model"};
         if (op == "set") revokedBindings.removeAll(key);
         for (const auto &name : revokedBindings) preferences.saved.remove(name);
+        discardStory();
         llm.configure(preferences);
         sessions.updateDefaults(preferences.defaults, preferences.session);
         if (preferences.historySize < previous.historySize ||

@@ -1,5 +1,6 @@
 #include "terminal.h"
 #include <algorithm>
+#include <utility>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
@@ -183,6 +184,42 @@ Workspace::EditResult Workspace::editDefinition(const QString &session, const Ba
     return {error, error.isEmpty() && sessions.persist()};
 }
 
+quint64 Workspace::beginStory() {
+    discardStory();
+    if (engine.editing()) return 0;
+    story.emplace(Story{Restricted::Target(engine), sessions.name(), {}, {}});
+    return ++storyId;
+}
+
+void Workspace::discardStory() {
+    story.reset();
+}
+
+std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const QStringList &tokens) {
+    if (!story || id != storyId || story->session != sessions.name()) return {};
+    story->calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, tokens);
+    story->expression = story->calculation->error() == Restricted::Error::None ? tokens.join(' ') : QString();
+    return story->calculation;
+}
+
+Workspace::StoryStatus Workspace::acceptStory(quint64 id) {
+    if (!story || id != storyId) return StoryStatus::Stale;
+    const auto reviewed = std::exchange(story, std::nullopt);
+    if (reviewed->session != sessions.name()) return StoryStatus::Stale;
+    if (preferences.value("llm_execution") != "session") return StoryStatus::PreviewOnly;
+    if (!reviewed->calculation) return StoryStatus::Invalid;
+    switch (reviewed->target.accept(*reviewed->calculation)) {
+    case Restricted::Acceptance::Invalid: return StoryStatus::Invalid;
+    case Restricted::Acceptance::Stale: return StoryStatus::Stale;
+    case Restricted::Acceptance::Editing: return StoryStatus::Editing;
+    case Restricted::Acceptance::Full: return StoryStatus::Full;
+    case Restricted::Acceptance::Accepted: break;
+    }
+    engine.recordResult(reviewed->expression);
+    sessions.remember(reviewed->expression.toUtf8());
+    return sessions.persist() ? StoryStatus::Accepted : StoryStatus::SaveFailed;
+}
+
 Reply Workspace::idle(IdleKey key) {
     Reply reply;
     if (!engine.hasX()) return reply;
@@ -229,6 +266,7 @@ Reply Workspace::submit(QString line) {
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {
+        discardStory();
         const bool changed = sessions.manage(argument, [&](Backend &target) {
             reply.evaluation = startup(target);
             return reply.evaluation.ok();

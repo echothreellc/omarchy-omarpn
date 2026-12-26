@@ -69,6 +69,8 @@ value. It must be an integer from 0 through 4000.
 Quote expressions containing `*` so the shell leaves it intact. Run
 `omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
 
+See [model settings](models.md) for local status, provider tests and the session or preview preference.
+
 ## Shell completion
 
 In Bash, Zsh or Fish, type one of these lines and press Tab before
