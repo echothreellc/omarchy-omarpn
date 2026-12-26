@@ -841,6 +841,51 @@ Write a readable summary and machine-readable JSON under `build/llm-evaluation/`
 
 Record the application commit, dataset, prompt, schema and operation catalog revisions, provider and backend versions, model name, revision and quantization, context size, temperature, reasoning and other sampling settings, CPU, RAM, GPU and VRAM. Identify unknown values explicitly. Include library, retrieval and auxiliary model revisions as they ship.
 
+#### Grade-level story problem benchmark
+
+**Working estimate: Grades 6–7**, with some success on tasks grouped here
+under Grades 8–9. This estimate describes the kinds of stories the tested
+Nimble, Nomic and Gemma configuration can translate into RPN. No grade has
+been verified against a representative set of unseen problems. The groupings
+below are approximate and may differ across school systems.
+
+| Grades | Skills to sample | Evidence so far |
+|---|---|---|
+| 3–4 | Whole-number arithmetic, purchases, change and elapsed time | Successful examples in the existing suite |
+| 5 | Fractions, decimals and measurement conversions | More evidence for decimals and conversions than for fractions |
+| 6 | Ratios, rates, percentages and mixed measurements | Successful rate and measurement cases, inconsistent percentages |
+| 7 | Multistep discounts, tax and proportional reasoning | Solved combined discount and tax problems, with limited coverage of new wording |
+| 8–9 | Geometry, compound units, formula selection and introductory algebra | Selected area, speed and energy problems solved. Algebra remains largely untested |
+| 10–12 | Multistep algebra, trigonometry, logarithms and physics applications | Insufficient evidence for a grade estimate |
+
+The challenge is deciding which quantities matter, how they relate and in
+what order to apply operations. The calculator can execute a valid program
+that models the wrong relationship. In the [locale trials](#locale-hint-evaluation),
+one proposal produced $7.605 for an 18% tip on $65 instead of $11.70.
+Conversely, the solver selected the correct speed formula but sometimes
+returned an invalid target symbol. A grade score should distinguish these
+failures so we know whether to improve interpretation or RPN generation.
+
+**Proposed method**
+
+1. Build a separate held-out set for each grade from 3 through 12. Balance
+   the skills within each grade. Include unfamiliar wording, irrelevant
+   quantities and similar stories requiring different operations. Keep these
+   cases out of prompts, retrieval examples and tuning. Reserve fresh cases
+   to confirm improvements after investigating failures.
+2. Follow the [dataset checks](#version-and-validate-the-dataset) and
+   [scoring rules](#score-and-report-results). For each grade, divide correct
+   first-pass answers by all supported, unambiguous questions in that grade.
+   Require the right value and applicable units before user edits. Count
+   invalid RPN, wrong answers and unnecessary clarification as misses.
+   Report genuinely ambiguous and unsupported cases separately.
+3. Use **90% per grade** as the proposed mastery threshold. Report counts
+   by grade and skill, and identify the highest consecutive grade meeting
+   the threshold starting at Grade 3. Repeat trials to measure consistency
+   and report variation separately. Ten runs of one story still represent
+   one distinct problem. Keep the existing [release targets](#initial-targets-and-reproducibility)
+   separate from this exploratory benchmark.
+
 #### Extend evaluation with each phase
 
 `--all` runs the solver baseline and every shipped configuration separately. List future configurations as unavailable. A missing model or capability for a required shipped configuration makes the run incomplete.
@@ -1096,15 +1141,51 @@ before optimizing model settings. Use the archived 11F build as the baseline.
 
 #### Locale hint evaluation
 
-Keep both [locale privacy settings](../manual/models.md#currency-sharing-and-privacy)
-on by default. In a small Canadian trial, the combination resolved ambiguous
-dollar amounts most consistently. Both hints can disclose regional information.
-Users can disable them independently.
+**Why both hints default to on.** Country supplies context for regional
+units and terms such as “local dollars.” The currency code distinguishes
+currencies that share a symbol. In the Canadian trial, adding currency to
+country improved the score from 8/12 to 12/12. Adding country to currency
+improved it from 10/12 to 12/12. All four configurations respected explicit
+USD requests. The US trials below also show why we give the solver an
+explicit list of valid target units.
 
-With prompt 19 and library 4, we used `nimble:latest`, `nomic-embed-text:v1.5`
-and `gemma4:26b-mlx` with semantic retrieval, thinking off and no follow-ups.
-The standard benchmark driver disables both hints. For this comparison, an
-isolated driver used `en_CA` and varied both settings. Each question ran twice
+These defaults prioritize interpreting regional shorthand. A locale can
+differ from the user's intent, and either hint can disclose regional
+information to the provider. Explicit units and currencies take precedence.
+Users can [disable either hint independently](../manual/models.md#currency-sharing-and-privacy).
+The small samples and variation across runs limit what we can infer about
+other questions, locales or models.
+
+The trials used library 4, `nimble:latest`, `nomic-embed-text:v1.5` and
+`gemma4:26b-mlx` with semantic retrieval, thinking off and no follow-ups.
+The standard benchmark driver disables both hints.
+
+##### US country sharing before and after explicit target lists
+
+We repeated three previously failing questions with an `en_US` locale.
+Each prompt version ran each question ten times per country setting,
+alternating which setting went first. Each 60-trial run used 190 requests.
+Country sharing affected both the decision and solver instructions.
+Currency sharing had yet to be introduced.
+
+| Expected result | Prompt 17, country on | Prompt 17, country off | Prompt 18, country on | Prompt 18, country off |
+|---|---:|---:|---:|---:|
+| 18% tip on $65 → $11.70 | 7/10 | 10/10 | 9/10 | 10/10 |
+| 48 km in 1 hour 36 minutes → 30 km/hr | 3/10 | 10/10 | 10/10 | 10/10 |
+| 1.5 kWh → 5,400,000 J | 4/10 | 4/10 | 10/10 | 10/10 |
+| **Correct** | **14/30** | **24/30** | **29/30** | **30/30** |
+
+With prompt 17, all seven speed failures used `km/h` instead of the accepted
+`km/hr`. OmaRPN rejected every failed proposal in that run. Prompt 18 added
+a separate list of valid target symbols for the result category. All 40
+physical conversions and calculations then passed across both settings.
+The one remaining miss was a valid RPN expression that yielded $7.605 for
+the tip. The tip instructions were unchanged. Country sharing showed no
+accuracy advantage on these three questions.
+
+##### Canadian currency and country sharing
+
+With prompt 19, an isolated driver used `en_CA` and varied both settings. Each question ran twice
 per combination, reversing the order for the second pass. The 48 trials used
 154 requests including indexing.
 

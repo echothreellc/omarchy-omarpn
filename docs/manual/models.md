@@ -95,6 +95,11 @@ instruction reads “Use CAD unless another currency is specified.”
 Explicit currencies take precedence. The calculator uses scalar amounts and
 does no exchange-rate lookup. Decision and embedding requests omit this hint.
 
+Both hints default to on because they can help distinguish local dollars
+from other currencies that use `$`. In our [locale trials](../proposals/LLM.md#locale-hint-evaluation),
+the two hints together gave the most consistent results for Canadian dollar
+questions. They did not reliably improve tip calculations.
+
 Country and currency sharing are independent. **A currency code can suggest
 your country even when country sharing is off.** To withhold both automatic
 hints, run both commands before asking a question.
