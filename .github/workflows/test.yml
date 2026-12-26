@@ -10,8 +10,23 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  preflight:
     if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release metadata before installing build dependencies
+        run: |
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            bin/release-check --metadata "$GITHUB_REF_NAME"
+          else
+            bin/release-check --metadata
+          fi
+
+  test:
+    needs: preflight
     name: Build and test (${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -20,10 +35,43 @@ jobs:
     uses: ./.github/workflows/native.yml
     with:
       arch: ${{ matrix.arch }}
+      task: test
+
+  coverage:
+    needs: preflight
+    name: Coverage (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: ${{ matrix.arch }}
+      task: coverage
+
+  numeric:
+    needs: preflight
+    name: Numerical comparisons (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: ${{ matrix.arch }}
+      task: numeric
+
+  sanitize:
+    needs: preflight
+    name: Sanitizers (x86_64)
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: x86_64
+      task: sanitize
 
   release:
     if: github.event_name == 'push'
-    needs: test
+    needs: [test, coverage, numeric, sanitize]
     runs-on: ubuntu-latest
     permissions:
       contents: write

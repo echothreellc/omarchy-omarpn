@@ -3,6 +3,9 @@ name: Native Arch checks
 on:
   workflow_call:
     inputs:
+      task:
+        required: true
+        type: string
       arch:
         required: true
         type: string
@@ -17,6 +20,7 @@ jobs:
     # Same Arch Linux ARM image as omacom/omarchy-iso.
     container: ${{ inputs.arch == 'aarch64' && 'ghcr.io/menci/archlinuxarm@sha256:3e1074c407fc1a57c2a2117af6920c96a7cc906fa6f1f2da8a4a7fd3aa2c2f4e' || 'archlinux:latest' }}
     env:
+      TASK: ${{ inputs.task }}
       PACKAGE_ARCH: ${{ inputs.arch }}
     defaults:
       run:
@@ -34,6 +38,10 @@ jobs:
 
       - name: Install git for the checkout
         run: |
+          case "$TASK" in
+            test|coverage|numeric|sanitize) ;;
+            *) exit 1 ;;
+          esac
           test "$(uname -m)" = "$PACKAGE_ARCH"
           pacman -Syu --noconfirm --needed git
 
@@ -41,29 +49,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check release metadata before installing build dependencies
-        run: |
-          if [[ $GITHUB_REF_TYPE == tag ]]; then
-            bin/release-check --metadata "$GITHUB_REF_NAME"
-          else
-            bin/release-check --metadata
-          fi
-
       - name: Install dependencies, validate desktop files and prepare tester
         run: .github/ci/setup
 
       - name: Build
+        if: inputs.task == 'test'
         run: su tester -c bin/build
 
       - name: Test
+        if: inputs.task == 'test'
         run: .github/ci/test-session bin/test
 
       - name: Package and test the archived sources
+        if: inputs.task == 'test'
         run: |
           pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
           .github/ci/test-session bin/package "v$(bin/dist --version)"
 
       - name: Install and check the manual, example and shell completions
+        if: inputs.task == 'test'
         run: |
           # The minimal Arch image skips documentation. Include our manual for this install.
           sed '/^NoExtract.*usr\/share\/doc\//a NoExtract = !usr/share/doc/omarpn/*' /etc/pacman.conf > build/install.conf
@@ -73,6 +77,7 @@ jobs:
           su tester -c 'LANG=en_US.UTF-8 bin/check-installed'
 
       - name: Check installed performance, ownership and interfaces
+        if: inputs.task == 'test'
         run: |
           su tester -c 'cd build && python3 ../tests/completion_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
           su tester -c 'cd build && python3 ../tests/terminal_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
@@ -86,10 +91,11 @@ jobs:
           test -s build/installed.png
 
       - name: Compare numerical results against independent references
+        if: inputs.task == 'numeric'
         run: su tester -c 'bin/numeric-test --extended --seed 4829107'
 
       - name: Save numerical discrepancies
-        if: failure()
+        if: failure() && inputs.task == 'numeric'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: numeric-failures-${{ inputs.arch }}
@@ -97,21 +103,22 @@ jobs:
           if-no-files-found: ignore
 
       - name: Check calculator coverage
+        if: inputs.task == 'coverage'
         run: .github/ci/test-session bin/coverage
 
       - name: Save line and branch coverage
-        if: always() && hashFiles('build/coverage/coverage.txt') != ''
+        if: always() && inputs.task == 'coverage' && hashFiles('build/coverage/coverage.txt') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ inputs.arch }}
           path: build/coverage/coverage.txt
 
       - name: Check for memory leaks, address errors and undefined behavior
-        if: inputs.arch == 'x86_64'
+        if: inputs.task == 'sanitize'
         run: .github/ci/test-session bin/sanitize
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push'
+        if: inputs.task == 'test' && github.event_name == 'push'
         with:
           name: release-${{ inputs.arch }}
           path: build/release/
