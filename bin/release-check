@@ -1,0 +1,47 @@
+#!/bin/bash
+# Offline checks for a release candidate, split so CI can defer Qt dependencies.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+metadata() {
+  local version tag revision base url arch
+  version=$(bin/dist --version)
+  tag=${1-v$version}
+  bin/package "$tag" --check-tag
+  bin/release-notes "$tag" < ROADMAP.md > /dev/null
+
+  revision=$(sed -nE 's/^pkgrel=([0-9]+)$/\1/p' packaging/PKGBUILD.in)
+  [[ $revision =~ ^[0-9]+$ ]] || { echo "Invalid pkgrel in packaging/PKGBUILD.in" >&2; exit 1; }
+  base="omarpn-$version-$revision"
+  url="https://github.com/echothreellc/omarchy-omarpn/releases/download/$tag"
+  require README.md "**$tag**"
+  for arch in x86_64 aarch64; do
+    require README.md "]($url/$base-$arch.pkg.tar.zst)" "| \`$arch\`"
+  done
+  require README.md "[SHA256SUMS]($url/SHA256SUMS)"
+  require README.md "package=\"$base-\$arch.pkg.tar.zst\""
+  require docs/manual/install.md "gh release verify-asset $tag \"$base-\$(uname -m).pkg.tar.zst\" --repo echothreellc/omarchy-omarpn"
+}
+
+require() {
+  if ! grep -F -- "$2" "$1" | grep -Fq -- "${3-}"; then
+    echo "$1 needs $2 ${3:+on the $3 row}" >&2
+    exit 1
+  fi
+}
+
+desktop() {
+  /usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
+  desktop-file-validate share/omarpn.desktop
+}
+
+usage() {
+  echo "Usage: bin/release-check [--metadata] [vX.Y.Z] | --desktop" >&2
+  exit 2
+}
+
+case ${1-} in
+  --desktop) (( $# == 1 )) || usage; desktop ;;
+  --metadata) shift; (( $# <= 1 )) || usage; metadata "$@" ;;
+  *) (( $# <= 1 )) || usage; metadata "$@"; desktop ;;
+esac

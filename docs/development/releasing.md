@@ -42,10 +42,7 @@ git ls-remote --tags origin "refs/tags/$tag"
   top-level checked item and stops collecting at the next subheading.
 
 ```bash
-awk -v tag="$tag" '
-  /^##+ / { selected = (index($2, "[" tag "](") == 1) }
-  selected && /^- \[x\] / { sub(/^- \[x\] /, "- "); print }
-' ROADMAP.md
+bin/release-notes "$tag" < ROADMAP.md
 ```
 
 - [ ] Update [README.md](../../README.md#install-on-omarchy) with both package
@@ -54,6 +51,12 @@ awk -v tag="$tag" '
   command](../manual/install.md#verify-a-release-asset). Remove outdated version caveats. CI supplies the hashes at publication.
 
 ## 2. Run local checks
+
+- [ ] Run `bin/release-check "$tag"` before starting expensive checks. It checks
+  the release notes, download URLs and commands offline, then validates QML
+  and the launcher. Without a tag it uses the version in CMakeLists.txt.
+  Use `--metadata` to skip Qt or `--desktop` to run only the desktop checks.
+  Verify actual downloads after publication.
 
 - [ ] For the first release shipping the story problem assistant and any release
   affecting its behavior, complete the [required live evaluation](../proposals/LLM.md#required-live-release-evaluation)
@@ -85,8 +88,7 @@ awk -v tag="$tag" '
 
 ```bash
 git diff --check
-/usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
-desktop-file-validate share/omarpn.desktop
+bin/release-check "$tag"
 bin/build
 LANG=en_US.UTF-8 bin/test
 bin/numeric-test --extended --seed 4829107

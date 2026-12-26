@@ -1,0 +1,28 @@
+#!/bin/bash
+# Read ROADMAP.md from the checkout or the release archive on stdin.
+set -euo pipefail
+awk -v tag="${1:?Expected a release tag}" '
+  BEGIN {
+    heading = "### [" tag "](https://github.com/echothreellc/omarchy-omarpn/releases/tag/" tag ")"
+  }
+  /^## / { completed = ($0 == "## Completed") }
+  /^#+ / {
+    selected = completed && $0 == heading
+    if (selected) matches++
+  }
+  selected && /^- \[x\] [[:space:]]*[^[:space:]]/ {
+    sub(/^- \[x\] /, "- ")
+    notes[++count] = $0
+  }
+  END {
+    if (matches != 1) {
+      print "ROADMAP.md needs exactly one heading under Completed: " heading > "/dev/stderr"
+      exit 1
+    }
+    if (!count) {
+      print "ROADMAP.md needs a checked release item for " tag > "/dev/stderr"
+      exit 1
+    }
+    for (i = 1; i <= count; i++) print notes[i]
+  }
+'
