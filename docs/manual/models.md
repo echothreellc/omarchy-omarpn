@@ -14,7 +14,7 @@ For a local Ollama server using its OpenAI-compatible interface, enter
 
 ```text
 /config set llm_url http://localhost:11434/v1
-/config set llm_model granite4.2:3b
+/config set llm_model gemma4:26b-mlx
 /llm status
 ```
 

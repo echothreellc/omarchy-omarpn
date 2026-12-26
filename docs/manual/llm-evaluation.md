@@ -10,7 +10,7 @@ as `/ask`. Ordinary builds and tests never contact a live model.
 bin/llm-test --solver-only --dry-run
 bin/llm-test --compare-keywords --thinking off --dry-run
 bin/llm-test --provider ollama --url http://127.0.0.1:11434 \
-  --model granite4.2:3b --cases 5 --repeat 2 --max-requests 31 --dry-run
+  --model gemma4:26b-mlx --cases 5 --repeat 2 --max-requests 31 --dry-run
 bin/llm-test --compare-models model-one model-two --cases 5 --dry-run
 ```
 
