@@ -28,7 +28,7 @@ static std::optional<QString> readAnswer(Screen &screen, const QString &prompt, 
     Draft input;
     input.set(initial);
     int scroll = 0;
-    const auto footer = QObject::tr("Enter  Submit") + "   Esc  " + QObject::tr("Cancel");
+    const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel")};
     while (true) {
         auto event = screen.storyEvent(prompt, footer, scroll, &input);
         if (event.key == Key::Cancel) return {};
@@ -56,9 +56,10 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
         if (!screen.freshInput()) return false;
         Draft answer;
         int scroll = 0;
+        const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
+                                 "↑↓  " + QObject::tr("Scroll")};
         while (true) {
-            const auto event = screen.storyEvent(prompt, "↑↓  " + QObject::tr("Scroll") + "   Esc  " +
-                                                QObject::tr("Cancel"), scroll, &answer, Mode::Consent);
+            const auto event = screen.storyEvent(prompt, footer, scroll, &answer, Mode::Consent);
             if (event.key == Key::Cancel || event.key == Key::Paste) return false;
             if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
             if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
@@ -79,8 +80,9 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
             QCoreApplication::processEvents();
             if (!client.busy()) break;
             const auto ms = timer.elapsed();
-            const auto footer = QString("%1  %2 s   Esc  %3").arg(QString("|/-\\")[(ms / 125) % 4])
-                .arg(ms / 1000., 0, 'f', 1).arg(QObject::tr("Cancel"));
+            const auto elapsed = QString("%1  %2 s").arg(QString("|/-\\")[(ms / 125) % 4])
+                .arg(ms / 1000., 0, 'f', 1);
+            const QStringList footer{elapsed, "Esc  " + QObject::tr("Cancel")};
             if (screen.storyEvent(status + "\n" + *question, footer, scroll, nullptr, Mode::Waiting).key == Key::Cancel)
                 break;
         }
@@ -102,7 +104,8 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
     while (screen.freshInput()) {
         const auto body = proposal.review(*question);
         while (true) {
-            const auto footer = solved ? storyHints(session, screen.draftWidth()) : "Esc  " + QObject::tr("Close");
+            const auto footer = solved ? storyHints(session, screen.draftWidth() + 2)
+                                       : QStringList{"Esc  " + QObject::tr("Close")};
             const auto event = screen.storyEvent(body, footer, scroll);
             if (event.key == Key::Cancel) {
                 commands.discardStory();
@@ -138,7 +141,7 @@ bool Workspace::editProposal(Screen &screen, Terminal::Llm::Solution &proposal) 
     editor.set(proposal.tokens.join(' '));
     int scroll = 0;
     auto status = Status::Reviewed;
-    const auto footer = QObject::tr("Enter  Review") + "   Esc  " + QObject::tr("Cancel");
+    const QStringList footer{QObject::tr("Enter  Review"), "Esc  " + QObject::tr("Cancel")};
     while (true) {
         const auto text = status == Status::Reviewed ? proposal.review() : QObject::tr("Invalid expression");
         auto event = screen.storyEvent(text, footer, scroll, &editor, Screen::StoryMode::Edit, &engine);

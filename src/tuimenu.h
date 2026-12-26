@@ -33,7 +33,7 @@ struct Menu {
     QString title() const;
 };
 
-QString storyHints(bool session, int width);
+QStringList storyHints(bool session, int width);
 QStringList hints(bool editing, bool report);
 QString topicSummary(const Backend &engine, const QString &topic);
 QStringList helpText(const Backend &engine, const QString &topic);

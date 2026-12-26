@@ -884,7 +884,7 @@ bool Screen::pendingInput() const {
     return pasting || poll(&fd, 1, 0) != 0;
 }
 
-Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll,
+Event Screen::storyEvent(const QString &body, const QStringList &footer, int &scroll,
                          const Draft *input, StoryMode mode, const Backend *engine) {
     bool atEnd = false;
     if (!pasting) {
@@ -920,7 +920,7 @@ Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll
                 const auto &row = rows[i + scroll];
                 put(i + 2, 2, row, width, row.rfind(L"RPN:", 0) == 0 || row.rfind(L"OmaRPN:", 0) == 0 ? A_BOLD : A_NORMAL);
             }
-            put(LINES - 1, 1, printable(footer), COLS - 2, A_BOLD);
+            drawHints(footer);
             if (input) {
                 const bool color = mode == StoryMode::Edit && engine && highlightInput;
                 const int top = LINES - lines - 2;

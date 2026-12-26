@@ -1,4 +1,7 @@
 {
+  "Accept": "Accept",
+  "Edit RPN": "Edit RPN",
+  "Discard": "Discard",
   "LLM Status": "LLM Status",
   "Using unencrypted communications to API": "Using unencrypted communications to API",
   "Using encrypted communications to API": "Using encrypted communications to API",

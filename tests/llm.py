@@ -381,10 +381,14 @@ def check_tui_recovery(env, server, config):
         term.send("\x04")
         term.expect("Cancelled")
         term.send("/ask private resize\r")
-        term.expect("[Esc] Discard")
+        term.expect("Discard")
         resize(40, 10)
         term.expect("long explanation")
-        term.expect("[a]   [e]   [Esc]")
+        term.expect("Accept")
+        term.expect("•")
+        term.expect("Edit RPN")
+        term.expect("•")
+        term.expect("Discard")
         term.send("\x1b[6~" * 8)
         term.expect("OmaRPN: 450")
         resize(30, 8)
@@ -392,13 +396,13 @@ def check_tui_recovery(env, server, config):
         term.send("a")
         time.sleep(.1)
         resize(90, 24)
-        term.expect("[Esc] Discard")
+        term.expect("Discard")
         term.send("e")
         term.expect("Review")
         term.proc.send_signal(signal.SIGINT)
         term.expect("Stack [1]")
         term.send("65432\x0f/ask\r")
-        term.expect("Submit")
+        term.expect("?")
         term.send("private action " + "x" * 90 + "\x0c")
         term.expect("/ask")
         term.expect("Question")
@@ -408,7 +412,7 @@ def check_tui_recovery(env, server, config):
         term.expect("╰")
         term.expect("Submit")
         term.send("\r")
-        term.expect("[Esc] Discard")
+        term.expect("Discard")
         term.send("\x1b")
         term.expect("65432")
         assert [p.read_bytes() for p in files] == before
@@ -431,7 +435,7 @@ def check_parity(env, server):
             term.expect("[y/N]")
             term.send("y\r")
             term.expect("OmaRPN: 450")
-            term.expect("[Esc] Discard")
+            term.expect("Discard" if client == binary else "[Esc] Discard")
             term.send("\x1b")
             time.sleep(.12)
     assert len(server.calls) == 2 and server.calls[0] == server.calls[1]
@@ -444,8 +448,15 @@ def check_tui_ask(env, server):
     server.answers = [{"status": "clarification", "question": "How many hours?"},
                       {"status": "unsupported", "reason": "fixture unsupported"}]
     with terminal(env, "--fresh") as term:
-        term.send("/as\tprivate denied\r")
+        term.send("/as\t\x0c")
+        term.expect("Question")
+        term.expect("Submit")
+        term.expect("•")
+        term.expect("Cancel")
+        term.send("private denied\r")
         term.expect("[y/N]")
+        term.expect("•")
+        term.expect("Scroll")
         term.send("n\r")
         term.expect("Cancelled")
         assert not server.calls
@@ -558,7 +569,9 @@ def check_tui_review(env, server, config, execution):
         term.expect("Assumption: before tax")
         term.expect("OmaRPN: 20")
         term.expect("Suggested unit (unverified): USD")
-        assert (b"[a] Accept" in term.expect("[Esc] Discard")) == session
+        assert (b"Accept" in term.expect("Edit RPN")) == session
+        term.expect("•")
+        term.expect("Discard")
         term.send("\r\x7f\x1b[200~a\r\x1b[201~pasted-a")
         time.sleep(.12)
         term.send("e")
@@ -567,7 +580,7 @@ def check_tui_review(env, server, config, execution):
         term.expect("Invalid expression")
         term.send("\x01\x0b1 3 /\r")
         term.expect("OmaRPN: 0.3333333333")
-        term.expect("[Esc] Discard")
+        term.expect("Discard")
         assert (history.read_bytes(), state.read_bytes()) == before
         term.send("a")
         if not session:

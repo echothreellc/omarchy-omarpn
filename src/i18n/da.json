@@ -1,4 +1,7 @@
 {
+  "Accept": "Acceptér",
+  "Edit RPN": "Rediger RPN",
+  "Discard": "Forkast",
   "LLM Status": "LLM-status",
   "Using unencrypted communications to API": "Ukrypteret kommunikation med API’et",
   "Using encrypted communications to API": "Krypteret kommunikation med API’et",

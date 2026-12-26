@@ -1,4 +1,7 @@
 {
+  "Accept": "Aceptar",
+  "Edit RPN": "Editar RPN",
+  "Discard": "Descartar",
   "LLM Status": "Estado del LLM",
   "Using unencrypted communications to API": "Comunicación sin cifrar con la API",
   "Using encrypted communications to API": "Comunicación cifrada con la API",

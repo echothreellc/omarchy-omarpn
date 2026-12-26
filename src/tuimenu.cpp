@@ -9,11 +9,14 @@ QString Binding::hint() const {
     return key.isEmpty() ? label : key + "  " + label;
 }
 
-QString storyHints(bool session, int width) {
-    auto text = QObject::tr("[e] Edit RPN  [Esc] Discard");
-    if (session) text.prepend(QObject::tr("[a] Accept") + "  ");
-    if (text.size() > width) return session ? "[a]   [e]   [Esc]" : "[e]   [Esc]";
-    return text;
+QStringList storyHints(bool session, int width) {
+    QStringList actions{"e  " + QObject::tr("Edit RPN"), "Esc  " + QObject::tr("Discard")};
+    if (session) actions.prepend("a  " + QObject::tr("Accept"));
+    // Prefer a shorter label over dropping the last shortcut at minimum width.
+    const auto fits = [&] { return actions.join(" • ").simplified().size() <= width; };
+    if (!fits()) actions[session ? 1 : 0] = "e  " + QObject::tr("Edit");
+    if (session && !fits()) actions.first() = "a  " + QObject::tr("OK");
+    return actions;
 }
 
 static QList<Binding> bindings(bool report, bool activeOnly = false) {
