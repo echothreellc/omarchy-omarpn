@@ -75,6 +75,19 @@ Response decode(const QByteArray &bytes, Operation op, bool native, int count, i
     response.error = Error::Invalid;
     const auto object = parseObject(bytes, limit);
     if (object.isEmpty() || object.contains("error")) return response;
+    // Truncated or invalid replies can still report billable tokens.
+    const auto usage = native ? object : object.value("usage").toObject();
+    response.inputTokens = usage.value(native ? "prompt_eval_count" : "prompt_tokens").toInteger(-1);
+    response.outputTokens = usage.value(native ? "eval_count" : "completion_tokens").toInteger(-1);
+    if (op == Operation::SystemOne) {
+        const auto counts = object.value("usage").toObject();
+        response.inputTokens = counts.value("input_tokens").toInteger(-1);
+        response.outputTokens = counts.value("output_tokens").toInteger(-1);
+    }
+    response.totalTokens = usage.value("total_tokens").toInteger(-1);
+    if (response.totalTokens < 0 && response.inputTokens >= 0 && response.outputTokens >= 0 &&
+        response.outputTokens <= std::numeric_limits<qint64>::max() - response.inputTokens)
+        response.totalTokens = response.inputTokens + response.outputTokens;
     if (op == Operation::Models) {
         const auto array = object.value(native ? "models" : "data");
         if (!array.isArray()) return response;
@@ -149,18 +162,6 @@ Response decode(const QByteArray &bytes, Operation op, bool native, int count, i
             message.value("content").toString().isEmpty()) return response;
         response.content = message.value("content").toString();
     }
-    const auto usage = native ? object : object.value("usage").toObject();
-    response.inputTokens = usage.value(native ? "prompt_eval_count" : "prompt_tokens").toInteger(-1);
-    response.outputTokens = usage.value(native ? "eval_count" : "completion_tokens").toInteger(-1);
-    if (op == Operation::SystemOne) {
-        const auto counts = object.value("usage").toObject();
-        response.inputTokens = counts.value("input_tokens").toInteger(-1);
-        response.outputTokens = counts.value("output_tokens").toInteger(-1);
-    }
-    response.totalTokens = usage.value("total_tokens").toInteger(-1);
-    if (response.totalTokens < 0 && response.inputTokens >= 0 && response.outputTokens >= 0 &&
-        response.outputTokens <= std::numeric_limits<qint64>::max() - response.inputTokens)
-        response.totalTokens = response.inputTokens + response.outputTokens;
     if (native) {
         auto milliseconds = [&](const QString &key) {
             const auto ns = object.value(key).toInteger(-1);
@@ -316,7 +317,16 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
         http.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
         active = network->post(http, payload);
     }
-    completion = std::move(done);
+    // Only dispatched requests reach this point. finish() also handles cancellation and timeout.
+    completion = [this, op, name = listing ? QString() : model, done = std::move(done)](Response result) {
+        auto &row = usage[name];
+        ++row.requests;
+        if (op != Operation::Models && op != Operation::Show) {
+            row.input.add(result.inputTokens);
+            row.output.add(result.outputTokens);
+        }
+        done(std::move(result));
+    };
     if (op == Operation::Chat) evidence[request.role].sent = sent;
     auto *reply = active;
     reply->setReadBufferSize(limitBytes + 1);

@@ -618,6 +618,7 @@ int main(int argc, char **argv) try {
     CHECK(Terminal::complete(engine, partial, false).candidates.isEmpty());
     CHECK(!Terminal::completeInteractive(engine, partial, true, false).files);
     CHECK(Terminal::completeInteractive(engine, "/session use THE", false, false).candidates.contains("other"));
+    CHECK(Terminal::completeInteractive(engine, "/llm us", false, false).candidates == QStringList({"usage", "status"}));
     CHECK(Terminal::completeInteractive(engine, "/full ACK", false, false).candidates == QStringList{"stack"});
     CHECK(Terminal::completeInteractive(engine, "/help square root", false, false).candidates.contains("sqrt"));
     CHECK(Terminal::completeInteractive(engine, "/help SIN", false, false).candidates.first() == "sin");

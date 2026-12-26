@@ -107,7 +107,7 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
     if (before.isEmpty() && query.startsWith('/'))
         return {start, query.size(), commandMatches(engine, query, continuing)};
     if (!continuing && before == "/llm")
-        return {start, query.size(), ranked(engine, {"status", "models", "test", "capabilities", "inspect", "retrieval"}, query)};
+        return {start, query.size(), ranked(engine, {"status", "usage", "models", "test", "capabilities", "inspect", "retrieval"}, query)};
     if (!continuing && before == "/llm retrieval")
         return {start, query.size(), ranked(engine, {"status", "build", "rebuild", "clear", "test"}, query)};
     if (!continuing && before == "/llm inspect")

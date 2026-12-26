@@ -180,6 +180,7 @@ Check `/llm status` before asking. Conversion questions also go to the
 provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Network HTTP sends them immediately.
 HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
 request number and elapsed time.
+Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question and press Enter to submit it. The panel counts only
 revisions, starting at `Round 1 of 4`.

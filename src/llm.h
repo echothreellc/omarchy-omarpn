@@ -105,6 +105,18 @@ public:
 
 private:
     friend class Terminal::Workspace;
+    struct TokenCount {
+        qint64 sum = 0;
+        bool known = false, missing = false;
+        void add(qint64 value);
+        QString display() const;
+    };
+    struct Usage {
+        qint64 requests = 0;
+        TokenCount input, output;
+    };
+    QMap<QString, Usage> usage;
+    QString usageReport() const;
     struct Inspection {
         bool enabled = false;
         QStringList attempts;

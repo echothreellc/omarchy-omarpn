@@ -228,8 +228,62 @@ QString Client::inspect(const QString &action) {
         "  total_tokens = " + countText(inspection.total);
 }
 
+void Client::TokenCount::add(qint64 value) {
+    if (value < 0 || value > std::numeric_limits<qint64>::max() - sum) {
+        missing = true;
+        return;
+    }
+    known = true;
+    sum += value;
+}
+
+QString Client::TokenCount::display() const {
+    if (!known) return missing ? "?" : "—";
+    return QString::number(sum) + (missing ? "+" : "");
+}
+
+QString Client::usageReport() const {
+    QStringList lines{QObject::tr("LLM Usage — Current Session"), ""};
+    if (usage.isEmpty()) {
+        lines << QObject::tr("No requests yet.");
+        return lines.join('\n');
+    }
+    QList<QStringList> rows{{QObject::tr("Model"), QObject::tr("Requests"),
+                             QObject::tr("Input tokens"), QObject::tr("Output tokens")}};
+    Usage total;
+    auto append = [&](const QString &name, const Usage &row) {
+        rows.append({name, QString::number(row.requests), row.input.display(), row.output.display()});
+    };
+    auto combine = [](TokenCount &sum, const TokenCount &part) {
+        if (part.known) sum.add(part.sum);
+        if (part.missing) sum.missing = true;
+    };
+    for (auto it = usage.cbegin(); it != usage.cend(); ++it) {
+        const auto &row = it.value();
+        append(it.key().isEmpty() ? QObject::tr("Model listing") : it.key(), row);
+        total.requests += row.requests;
+        combine(total.input, row.input);
+        combine(total.output, row.output);
+    }
+    append(QObject::tr("Total"), total);
+    QList<qsizetype> widths(4, 0);
+    for (const auto &row : std::as_const(rows))
+        for (int i = 0; i < row.size(); ++i) widths[i] = qMax(widths[i], row[i].size());
+    for (qsizetype index = 0; index < rows.size(); ++index) {
+        const auto &row = rows.at(index);
+        if (index == rows.size() - 1) lines << "";
+        QString line = row.first().leftJustified(widths.first());
+        for (int i = 1; i < row.size(); ++i) line += "  " + row[i].rightJustified(widths[i]);
+        lines << line;
+    }
+    if (total.input.missing || total.output.missing)
+        lines << "" << QObject::tr("? unavailable   + partial count");
+    return lines.join('\n');
+}
+
 QString Client::diagnostics(const QString &action, const Confirm &confirm, const Wait &wait) {
     if (action == "status") return status();
+    if (action == "usage") return usageReport();
     if (action == "capabilities") return capabilities();
     if (action.startsWith("inspect")) return inspect(action);
     beginInspection();

@@ -193,14 +193,19 @@ int main(int argc, char **argv) {
     };
     auto body = [&] { return QJsonDocument::fromJson(wire.mid(wire.indexOf("\r\n\r\n") + 4)).object(); };
     const auto openai = R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{}","reasoning":"hidden"}}],"usage":{"completion_tokens":5}})";
+    auto usage = [&] { return client.diagnostics("usage", {}, {}).simplified(); };
+    CHECK(usage().contains("No requests yet."));
     auto answer = run(chat, openai);
+    CHECK(usage().contains("test 1 ? 5") && usage().contains("Total 1 ? 5"));
     CHECK(answer.error == Error::None && answer.content == "{}" && answer.outputTokens == 5);
     CHECK(wire.startsWith("POST /prefix/chat/completions "));
     CHECK(body()["max_completion_tokens"] == 4096 && body()["messages"].toArray().size() == 2);
     CHECK(!body().contains("temperature") && !body().contains("options") && !body()["stream"].toBool(true));
     CHECK(!QJsonDocument(body()).toJson().contains("fixture-only"));
-    CHECK(run(chat, R"({"choices":[{"finish_reason":"length"}]})").error == Error::Truncated);
+    CHECK(run(chat, R"({"choices":[{"finish_reason":"length"}],"usage":{"prompt_tokens":7,"completion_tokens":0}})").error == Error::Truncated);
+    CHECK(usage().contains("test 2 7+ 5"));
     CHECK(run(chat, "bad").error == Error::Invalid);
+    CHECK(usage().contains("test 3 7+ 5+"));
     CHECK(run(chat, QByteArray(131073, 'x')).error == Error::TooLarge);
 
     CHECK(config.assign("llm_provider", "ollama"));
@@ -230,6 +235,7 @@ int main(int argc, char **argv) {
     models.operation = Operation::Models;
     const auto tags = QByteArray("{\"models\":[{\"name\":\"test:latest\",\"digest\":\"") + QByteArray(64, 'a') + "\"}]}";
     CHECK(run(models, tags).models == QStringList{"test:latest"});
+    CHECK(usage().contains("Model listing 1 — —"));
     CHECK(wire.startsWith("GET /prefix/api/tags "));
     Request show;
     show.operation = Operation::Show;
@@ -307,6 +313,7 @@ int main(int argc, char **argv) {
     const auto length = scores("length",.90,.75);
     const auto classification = run(system, scored(length));
     CHECK(classification.error == Error::None && classification.inputTokens == 56);
+    CHECK(usage().contains("classifier 2 56+ 0+"));
     CHECK(UnitDecision::winner(classification.unitScores) == "length");
     CHECK(wire.startsWith("POST /prefix/v1/systemone ") && body()["state"] == system.input);
     CHECK(body()["questions"].toObject() == questions && !body().contains("messages"));
@@ -348,7 +355,8 @@ int main(int argc, char **argv) {
     auto embed = chat;
     embed.role = Role::Embedding;
     embed.operation = Operation::Embed;
-    CHECK(run(embed, R"({"embeddings":[[1,0]]})").embedding.size() == 2);
+    CHECK(run(embed, R"({"embeddings":[[1,0]],"prompt_eval_count":13})").embedding.size() == 2);
+    CHECK(usage().contains("embed 1 13 ?"));
     CHECK(wire.startsWith("POST /prefix/api/embed ") && body()["keep_alive"] == "45s");
     CHECK(!body().contains("think") && !body().contains("messages") && body()["truncate"] == false);
     CHECK(run(show, R"({"thinking":{"values":[false]}})").error == Error::None);
@@ -458,6 +466,9 @@ int main(int argc, char **argv) {
     CHECK(requests == count);
     workspace.submit("/llm capabilities test");
     CHECK(requests == count + 4 && text.contains("schema = example verified") && text.contains("embeddings = verified"));
+    const auto report = workspace.llm.diagnostics("usage", {}, {}).simplified();
+    CHECK(report.contains("Total 4 ? ?") && report.contains("embed 1 ? ?"));
+    CHECK(!report.contains("fixture-only") && requests == count + 4);
     // The public batch grants neither personal-question nor model-list consent.
     auto question = chat;
     question.input = "private-question";
@@ -469,6 +480,7 @@ int main(int argc, char **argv) {
     CHECK(workspace.llm.start(question, {}, [](Response r) { CHECK(r.error == Error::Cancelled); }) == Error::None);
     workspace.llm.configure(config);
     CHECK(!workspace.llm.busy() && workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
+    CHECK(workspace.llm.diagnostics("usage", {}, {}).simplified().contains("Total 5 ? ?"));
     CHECK(!workspace.llm.authorize([&](const QString &) { workspace.llm.configure(config); return true; }));
     CHECK(engine.saveWithHistory() == original && workspace.sessions.history().lines.isEmpty() && engine.results().isEmpty());
 
@@ -799,6 +811,7 @@ int main(int argc, char **argv) {
                 solver.submit("/llm inspect on");
                 CHECK(solve({arithmetic}).error == Error::Invalid);
                 solver.discardStory();
+                solver.submit("/llm usage");
                 const auto report = inspect();
                 CHECK(report.contains("request 1") && !report.contains("request 2"));
                 CHECK(report.contains("RPN = 100 20 0 / *"));
@@ -849,10 +862,30 @@ int main(int argc, char **argv) {
                 calc.press("redo");
                 CHECK(calc.rows().last() == "115.872768_km/hr");
             } else CHECK(!calc.hasX());
+            auto sessionUsage = [&] { return solver.llm.diagnostics("usage", {}, {}).simplified(); };
+            const auto previousUsage = sessionUsage();
+            CHECK(previousUsage.contains("Total") && !previousUsage.contains(tripQuestion));
+            solver.submit("/session new usage-" + mode);
+            CHECK(sessionUsage().contains("No requests yet."));
+            solver.llm.configure(config);
+            replies = {solved};
+            CHECK(solver.solveStory("private usage question").id);
+            CHECK(sessionUsage().contains("Total 1 11 7"));
+            solver.submit("/session rename renamed-" + mode);
+            CHECK(sessionUsage().contains("Total 1 11 7"));
+            solver.submit("/session -");
+            CHECK(sessionUsage() == previousUsage);
+            solver.sessions.confirmDelete = [](const QString &) { return true; };
+            solver.submit("/session delete renamed-" + mode);
+            solver.submit("/session new renamed-" + mode);
+            CHECK(sessionUsage().contains("No requests yet."));
+            solver.submit("/session -");
+            CHECK(sessionUsage() == previousUsage);
         }
         Backend restored;
         Workspace reader(restored, config, output, output, false);
         CHECK(reader.sessions.open(mode));
+        CHECK(reader.llm.diagnostics("usage", {}, {}).contains("No requests yet."));
         if (mode == "session") {
             CHECK((reader.sessions.history().lines == QList<QByteArray>{"1 3 /","180_mi 2_hr 30_min + / 1_km/hr convert"}));
             CHECK(restored.rows().last() == "115.872768_km/hr");

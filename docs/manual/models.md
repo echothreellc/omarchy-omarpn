@@ -387,6 +387,7 @@ shell. The calculator never prints the header or server error body.
 | Command | What happens |
 | --- | --- |
 | `/llm status` | Show local settings, consent, last sent reasoning controls and available token counts. |
+| `/llm usage` | Show [current session usage](#session-usage) by model. This command makes no requests. |
 | `/llm capabilities` | Show local evidence for each configured model and role. |
 | `/llm models` | Show the provider, API endpoint and configured models above the available models. One request, no confirmation or downloads. |
 | `/llm test` | Ask the solver for a JSON answer to `2 + 2` and check it locally. |
@@ -414,6 +415,43 @@ Native Ollama accepts `llm_keep_alive`, `llm_decision_keep_alive` and
 such as `30s` or `5m`, or `0` to request unloading after use. This affects
 a shared server. OmaRPN sends no unload request on exit. These controls
 are inactive on OpenAI-compatible endpoints.
+
+## Session usage
+
+Run `/llm usage` in the CLI or TUI to see requests and reported input and
+output tokens by model name, followed by a total. No setup or inspection
+is needed. For example, a session might show
+
+```text
+LLM Usage — Current Session
+
+Model                  Requests  Input tokens  Output tokens
+Model listing                 1             —              —
+gemma4:26b-mlx                2          1480             75
+nimble:latest                 2           640              0
+nomic-embed-text:v1.5         3           812              ?
+
+Total                         8          2932            75+
+
+? unavailable   + partial count
+```
+
+A zero is a reported value. A question mark means no count was reported.
+A trailing `+` marks a subtotal from the responses that supplied counts.
+A dash means no token counts apply. The provider may bill for work missing
+from this report.
+
+Each dispatched HTTP request counts once, including failed and cancelled
+calls, diagnostics, clarifications and embedding batches for indexing.
+Model discovery has a separate row. Metadata requests count against the
+named model. Local validation failures and declined prompts add no requests.
+Calls with the same model name are combined across roles and setting changes.
+
+Counters stay in memory for this client process. Switching sessions changes
+the report. Returning to a session restores its counts, and renaming keeps
+them. A new or copied session starts empty. No counters, questions or
+responses are saved by this command. Exiting clears the counts.
+Use `/llm inspect` for details of an individual interaction.
 
 ## Inspect one request
 

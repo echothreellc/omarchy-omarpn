@@ -53,6 +53,7 @@ public:
 
     std::function<void(const QByteArray &)> onAppend;
     std::function<void(const History &)> onReset;
+    std::function<void(const QString &)> onRemoved;
     std::function<bool(const QString &name)> confirmDelete;
 
 private:

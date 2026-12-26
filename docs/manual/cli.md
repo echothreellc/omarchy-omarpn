@@ -400,6 +400,7 @@ in each process. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 
+Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question at the `?` prompt. Enter submits the whole revision.
 The first edit shows `Round 1 of 4`. Each of up to four revisions restarts

@@ -968,7 +968,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
 static QString commandLabel(const QString &command) {
     if (command == "/") return QObject::tr("Division");
     if (command == "/ask") return askHelp().note;
-    if (command == "/llm") return QObject::tr("Inspect model settings.");
+    if (command == "/llm") return QObject::tr("Inspect model settings and session usage.");
     if (command == "/config") return QObject::tr("Manage terminal preferences.");
     if (command == "/full") return QObject::tr("Show stored precision");
     if (command == "/help") return QObject::tr("Browse help");

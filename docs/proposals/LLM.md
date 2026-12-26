@@ -243,6 +243,16 @@ Use `/llm capabilities` to show the last known evidence per endpoint, model revi
 
 Keep the report local. Offer `/llm capabilities test` for consented probes using small public fixtures, with call count and potential cost shown first. Never probe on startup. Check actual response shapes and mark only the behavior observed. A successful request alone cannot prove schema enforcement or reasoning mode. Treat authentication errors and timeouts as inconclusive. Invalidate evidence on provider, URL or model revision changes. Test stale and contradictory metadata.
 
+### Session usage
+
+`/llm usage` reports request counts and provider-reported input and output
+tokens per model name and in total for the active session. Count dispatched
+calls, including embedding batches, errors, cancellations and diagnostics.
+List discovery requests separately. Distinguish missing and partial token
+counts from reported zero. Keep counters in memory across configuration
+changes and session switches. The command makes no requests, stores no
+prompt or reply text and leaves inspection state unchanged.
+
 ### Request inspection
 
 `/llm inspect on` arms the next interactive request only. Warn that the screen and terminal scrollback may expose question text. Use `/llm inspect` to view that request's sanitized prompt, retrieved reference IDs, proposed tokens, validation errors, aggregate usage, model settings and time spent loading, retrieving, generating and validating. Mark unavailable measurements unknown.

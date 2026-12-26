@@ -990,6 +990,19 @@ highlight = {highlight}
         if tui:
             term.send("\x1b")
             time.sleep(0.1)
+        term.send("/llm usa\t\r")
+        term.expect("LLM Usage")
+        term.expect("Input tokens")
+        term.expect("Output tokens")
+        term.expect("Model listing")
+        term.expect("classifier")
+        term.expect("demo")
+        term.expect("embed")
+        term.expect("Total")
+        term.expect("partial count")
+        if tui:
+            term.send("\x1b")
+            time.sleep(.1)
     expected = [("GET", "/api/tags" if native else "/v1/models", None)]
     for model in ["demo", "classifier", "embed"]:
         if native:

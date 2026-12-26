@@ -897,12 +897,12 @@ if command -v script >/dev/null; then
         XDG_STATE_HOME="$XDG_STATE_HOME/ask" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $ask == *$'\033[36m/ask\033[0m'*'Restart without --no-config to configure /ask.'* ]]
     [[ $(cat "$XDG_STATE_HOME/ask/omarpn-cli/history") == '3 4 +' ]]
-    llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
+    llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm us\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
-    [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'scrollback'*'No inspection data'*'/llm status'* ]]
-    llm=$(printf '/llm status\n/llm retr\tsta\t\n/llm retrieval test private !! <<\n/llm retrieval test\n/llm inspect on\n/llm inspect invalid\n/llm inspect off\n3 4 +\n/llm invalid\n/quit\n' |
+    [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'No requests yet.'*'scrollback'*'No inspection data'*'/llm status'* ]]
+    llm=$(printf '/llm status\n/llm usage\n/llm usage invalid\n/llm retr\tsta\t\n/llm retrieval test private !! <<\n/llm retrieval test\n/llm inspect on\n/llm inspect invalid\n/llm inspect off\n3 4 +\n/llm invalid\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/llm-history" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
-    [[ $llm == *$'\033[36m/llm\033[0m'*'llm = off'* ]]
+    [[ $llm == *$'\033[36m/llm\033[0m'*'llm = off'*'No requests yet.'*'/llm status | usage'* ]]
     [[ $(cat "$XDG_STATE_HOME/llm-history/omarpn-cli/history") == '3 4 +' ]]
     prefs=$(printf '/con\tset CiSi\t16\n/config get precision\n/config set precision 21\n/config reset\nn\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/prefs" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)

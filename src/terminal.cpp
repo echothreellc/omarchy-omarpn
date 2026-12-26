@@ -167,7 +167,9 @@ Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QText
                      bool enableStartup, bool full)
     : preferences(config), launch(config), llm(config), output(output), errors(errors),
       sessions(engine, config.defaults, config.historySize, config.session, output, errors),
-      engine(engine), enableStartup(enableStartup), full(full) {}
+      engine(engine), enableStartup(enableStartup), full(full) {
+    sessions.onRemoved = [this](const QString &name) { inactiveUsage.remove(name); };
+}
 
 Evaluation Workspace::startup(Backend &target) const {
     const auto path = configDirectory() + "/startup.rpn";
@@ -279,9 +281,9 @@ Reply Workspace::submit(QString line) {
             output << llm.retrieval(sub, query, confirmModel, waitForModel) << Qt::endl;
             return reply;
         }
-        if (!QStringList{"status", "models", "test", "capabilities", "capabilities test",
+        if (!QStringList{"status", "usage", "models", "test", "capabilities", "capabilities test",
                          "inspect", "inspect on", "inspect off"}.contains(argument))
-            return fail("/llm status | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|test TEXT");
+            return fail("/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|test TEXT");
         if (argument == "status") reply.action = Action::LlmStatus;
         output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {
@@ -289,11 +291,14 @@ Reply Workspace::submit(QString line) {
     } else if (command == "/session") {
         discardStory();
         llm.clearInspection();
+        const auto previous = sessions.name();
         const bool changed = sessions.manage(argument, [&](Backend &target) {
             reply.evaluation = startup(target);
             return reply.evaluation.ok();
         });
         if (changed) {
+            if (!llm.usage.isEmpty()) inactiveUsage.insert(previous, std::move(llm.usage));
+            llm.usage = inactiveUsage.take(sessions.name());
             reply.action = Action::Display;
             reply.evaluation.report.clear();
         }

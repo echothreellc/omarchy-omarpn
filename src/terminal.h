@@ -132,6 +132,7 @@ private:
         QString expression;
         QStringList rejected = {};
     };
+    QMap<QString, QMap<QString, Llm::Client::Usage>> inactiveUsage;
     quint64 storyId = 0;
     std::optional<Story> story;
     Backend &engine;
