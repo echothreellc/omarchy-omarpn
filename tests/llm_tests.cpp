@@ -245,7 +245,7 @@ int main(int argc, char **argv) {
     auto system = decision;
     system.operation = Operation::SystemOne;
     const auto questions = UnitDecision::questions();
-    CHECK(questions.size() == 17 && questions.contains("ambiguous") && questions.contains("no_units_used"));
+    CHECK(questions.size() == 18 && questions.contains("ambiguous") && questions.contains("no_units_used"));
     CHECK(questions["no_units_used"].toObject()["instructions"].toString().contains("3 * 8"));
     const auto plainChoice = UnitDecision::questions({"area", "no_units_used"});
     CHECK(plainChoice["units"].toObject()["instructions"].toString().contains("Choose no_units_used"));
@@ -253,6 +253,11 @@ int main(int argc, char **argv) {
     CHECK(!physicalChoice["units"].toObject()["instructions"].toString().contains("no_units_used"));
     QStringList symbols;
     for (auto it = questions.begin(); it != questions.end(); ++it) {
+        if (it.key() == "plain_arithmetic") {
+            CHECK(it.value().toObject()["type"] == "noul");
+            CHECK(it.value().toObject()["criteria"].toObject().size() == 2);
+            continue;
+        }
         CHECK(it.value().toObject().value("type") == "score");
         CHECK(it.value().toObject().value("criteria").toArray().size() == 2);
         if (!UnitDecision::isPhysical(it.key())) continue;
@@ -276,8 +281,9 @@ int main(int argc, char **argv) {
     auto scores = [&](const QString &winner, double first, double second) {
         QJsonObject answers;
         for (auto it = questions.begin(); it != questions.end(); ++it)
-            answers.insert(it.key(), QJsonObject{{"type","score"},
+            if (it.key() != "plain_arithmetic") answers.insert(it.key(), QJsonObject{{"type","score"},
                 {"score",it.key() == winner ? first : it.key() == "area" ? second : 0.01}});
+        answers.insert("plain_arithmetic", QJsonObject{{"type","noul"},{"noul",0.01}});
         return answers;
     };
     auto scored = [](QJsonObject answers) {
@@ -295,7 +301,17 @@ int main(int argc, char **argv) {
         auto malformed = length;
         malformed.insert("area", QJsonObject{{"type","score"},{"score",invalid}});
         CHECK(UnitDecision::decode(malformed).isEmpty());
+        malformed = length;
+        malformed.insert("plain_arithmetic", QJsonObject{{"type","noul"},{"noul",invalid}});
+        CHECK(UnitDecision::decode(malformed).isEmpty());
     }
+    auto arithmeticScores = length;
+    arithmeticScores.remove("plain_arithmetic");
+    CHECK(UnitDecision::decode(arithmeticScores).isEmpty());
+    arithmeticScores.insert("plain_arithmetic", QJsonObject{{"type","noul"},{"noul",.899}});
+    CHECK(UnitDecision::shortlist(UnitDecision::decode(arithmeticScores)) == QStringList{"length"});
+    arithmeticScores.insert("plain_arithmetic", QJsonObject{{"type","noul"},{"noul",.90}});
+    CHECK(UnitDecision::shortlist(UnitDecision::decode(arithmeticScores)) == QStringList{"no_units_used"});
     auto wrongKey = length;
     wrongKey.insert("untrusted", wrongKey.take("length"));
     CHECK(UnitDecision::decode(wrongKey).isEmpty());
@@ -504,6 +520,10 @@ int main(int argc, char **argv) {
             CHECK(config.assign("llm_decision_model", "nimble:latest"));
             solver.llm.configure(config);
             CHECK(!solve({scored(length),solved}).id);
+            auto division = scores("frequency",.98,.84);
+            division.insert("plain_arithmetic", QJsonObject{{"type","noul"},{"noul",.95}});
+            CHECK(solve({scored(division),R"({"rpn":"90 3 /"})"},"90 / 3").result == "30");
+            CHECK(wire.contains("No physical units used") && !wire.contains("Allowed units:"));
             CHECK(solve({scored(length),R"({"rpn":"35_in","target":"cm"})"}).result == "88.9_cm");
             CHECK(wire.contains("Problem category: length") && wire.contains("kilometer = km"));
             CHECK(wire.contains("kilometers per hour = km/hr") && wire.contains("Copy each symbol exactly"));

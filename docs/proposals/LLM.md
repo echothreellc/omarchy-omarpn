@@ -24,7 +24,7 @@ and session execution. HTTP sends question data unencrypted. Interactive `/ask` 
 
 | Role | Example | What it receives and returns |
 | --- | --- | --- |
-| Decision | `nimble:latest` | Score unit categories in one `/v1/systemone` request. Compare multiple finalists in a second request. Only the selected hint reaches the solver. |
+| Decision | `nimble:latest` | Check plain arithmetic and score unit categories in one `/v1/systemone` request. Compare multiple finalists in a second request. Only the selected hint reaches the solver. |
 | Embedding | `nomic-embed-text:v1.5` | The latest question becomes a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
 | Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
 | Calculator | OmaRPN | The restricted evaluator checks the proposed expression and units on an empty, isolated stack. Only explicit acceptance can change the session. |
@@ -33,7 +33,8 @@ and session execution. HTTP sends question data unencrypted. Interactive `/ask` 
 /ask QUESTION
       │
       ▼
-Nimble · score 17 options
+Nimble · check plain arithmetic and score 17 options
+      ├── Plain arithmetic ≥ 0.90 ──► No units used, proceed to Nomic
       ├── Multiple finalists ──► Choose among finalists
       ├── No clear category ──► Edit question and restart at Nimble
       └── Unit category or no units used
@@ -283,9 +284,11 @@ All three models can receive the question and incur provider costs. The
 calculator and individual diagnostics remain usable without full setup.
 
 **Decision model.** For [System One unit classification](../manual/models.md#unit-classification-with-system-one),
-ask 17 independent `score` questions in a single request. Use the 13 menu
+ask one `noul` question and 17 independent `score` questions in a single request. Use the 13 menu
 categories plus `currency`, `percentage_ratio`, `no_units_used` and `ambiguous`.
-Keep scores strictly above 0.75.
+If `plain_arithmetic` returns a probability of at least 0.90, select
+`no_units_used` directly. Otherwise, ignore that probability and keep
+category scores strictly above 0.75. Validate every answer before choosing.
 One finalist wins directly. For multiple finalists ask a single `choice`
 question restricted to those options. Require a final probability of at least
 0.70 and a lead of at least 0.15. Use the probabilities, not the provider's

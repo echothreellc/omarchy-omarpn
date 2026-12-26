@@ -51,10 +51,12 @@ class Provider(BaseHTTPRequestHandler):
                                                 for i, v in reversed(list(enumerate(vectors)))]}
         if self.path == "/v1/systemone" and self.server.mode == "units":
             questions = body["questions"]
-            if len(questions) == 17:
+            if len(questions) == 18:
+                assert questions["plain_arithmetic"]["type"] == "noul"
                 candidates = {"no_units_used", "time"} if body["state"] == "18 plus 27?" else {"ambiguous"}
                 replies[self.path] = {"answers": {name: dict(type="score", score=.96 if name in candidates else .1)
-                                                    for name in questions}}
+                                                    for name in questions if name != "plain_arithmetic"}}
+                replies[self.path]["answers"]["plain_arithmetic"] = dict(type="noul", noul=.55)
             else:
                 replies[self.path] = {"answers": {"units": dict(type="choice", choice="no_units_used",
                     probabilities={"no_units_used": .95, "time": .05})}}

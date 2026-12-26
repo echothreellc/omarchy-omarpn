@@ -5,6 +5,7 @@
 
 namespace Terminal::Llm::UnitDecision {
 namespace {
+const QString arithmeticKey = "plain_arithmetic";
 struct Category {
     QString description, glossary;
     QStringList inputCategories{};
@@ -57,9 +58,10 @@ const QMap<QString, Category> &categories() {
 }
 
 QStringList shortlist(const Scores &scores) {
+    if (scores.value(arithmeticKey) >= 0.90) return {"no_units_used"};
     QStringList result;
     for (auto it = scores.cbegin(); it != scores.cend(); ++it)
-        if (it.value() > 0.75) result << it.key();
+        if (it.key() != arithmeticKey && it.value() > 0.75) result << it.key();
     return result;
 }
 
@@ -82,6 +84,12 @@ QJsonObject questions(const QStringList &finalists) {
             {"instructions",instruction},
             {"criteria",options}}}};
     }
+    result.insert(arithmeticKey, QJsonObject{
+        {"type","noul"},
+        {"instructions","Is this plain numerical arithmetic without measurements, money, percentages or explicit ratios?"},
+        {"criteria",QJsonObject{
+            {"true","Bare numbers and arithmetic operators or words, including multiplication and division."},
+            {"false","Measurements, units, prices, percentages, explicit ratios or other tasks."}}}});
     for (auto it = table.cbegin(); it != table.cend(); ++it) {
         const bool ambiguous = it.key() == "ambiguous";
         QString prompt = ambiguous ? "Does a unit in the question have multiple plausible meanings?" :
@@ -121,11 +129,13 @@ Scores decode(const QJsonObject &answers, const QStringList &finalists) {
             if (probability > result.value(choice)) return {};
         return result;
     }
-    if (answers.size() != categories().size()) return {};
+    if (answers.size() != categories().size() + 1) return {};
     for (auto it = answers.begin(); it != answers.end(); ++it) {
         const auto answer = it.value().toObject();
-        const auto score = answer.value("score").toDouble(-1);
-        if (!categories().contains(it.key()) || answer.value("type") != "score" ||
+        const bool arithmetic = it.key() == arithmeticKey;
+        const QString type = arithmetic ? "noul" : "score";
+        const auto score = answer.value(type).toDouble(-1);
+        if ((!arithmetic && !categories().contains(it.key())) || answer.value("type") != type ||
             !std::isfinite(score) || score < 0 || score > 1) return {};
         result.insert(it.key(), score);
     }
@@ -136,6 +146,7 @@ QString winner(const Scores &scores) {
     double first = -1, second = -1;
     QString best;
     for (auto it = scores.cbegin(); it != scores.cend(); ++it) {
+        if (it.key() == arithmeticKey) continue;
         if (it.value() > first) {
             second = first;
             first = it.value();
