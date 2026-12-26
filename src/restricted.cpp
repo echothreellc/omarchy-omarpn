@@ -82,7 +82,7 @@ Restricted::Target::Target(Backend &backend) : backend(&backend), revision(backe
 
 Restricted::Acceptance Restricted::Target::accept(const Calculation &calculation) const {
     if (calculation.error() != Error::None || calculation.value.text.isEmpty()) return Acceptance::Invalid;
-    if (!backend || revision != backend->revision) return Acceptance::Stale;
+    if (!current()) return Acceptance::Stale;
     if (backend->editing()) return Acceptance::Editing;
     if (backend->state.stack.size() >= 100) return Acceptance::Full;
     backend->execute({}, {}, {}, 0, nullptr, nullptr, &calculation.value);

@@ -195,8 +195,11 @@ void Workspace::discardStory() {
     story.reset();
 }
 
-std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const QStringList &tokens) {
-    if (!story || id != storyId || story->session != sessions.name()) return {};
+std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const QStringList &tokens,
+                                                             StorySource source) {
+    if (!story || id != storyId || story->session != sessions.name() || !story->target.current()) return {};
+    // Only local edits can replace a proposal already shown to the user.
+    if (story->calculation.has_value() != (source == StorySource::Edit)) return {};
     story->calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, tokens);
     story->expression = story->calculation->error() == Restricted::Error::None ? tokens.join(' ') : QString();
     return story->calculation;
@@ -205,7 +208,7 @@ std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const 
 Workspace::StoryStatus Workspace::acceptStory(quint64 id) {
     if (!story || id != storyId) return StoryStatus::Stale;
     const auto reviewed = std::exchange(story, std::nullopt);
-    if (reviewed->session != sessions.name()) return StoryStatus::Stale;
+    if (reviewed->session != sessions.name() || !reviewed->target.current()) return StoryStatus::Stale;
     if (preferences.value("llm_execution") != "session") return StoryStatus::PreviewOnly;
     if (!reviewed->calculation) return StoryStatus::Invalid;
     switch (reviewed->target.accept(*reviewed->calculation)) {

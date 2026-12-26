@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1 and 2 complete.** The restricted evaluator and [terminal provider diagnostics](../manual/models.md) are available. Interactive `/ask` remains planned. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–3 complete.** The restricted evaluator and [terminal provider diagnostics](../manual/models.md) are available. Interactive `/ask` remains planned. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Both terminal clients share this behavior. The desktop, batch modes and calculator library need no model or network service.
 
@@ -153,6 +153,8 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | Context too small | Remove optional references before sending. If still too large or rejected by the server, explain how to adjust the budget. |
 | Unsupported explicit reasoning mode | Identify the role and suggest `auto`. Never silently change the setting. |
 | Cancellation or deadline | Abort pending work, discard late replies and preserve the stack and undo history. |
+
+The current diagnostic tests cover interrupted transfers, invalid responses, HTTP failures, deadlines and user cancellation. After a failure, both terminals must accept another request and ordinary calculations without restarting. The shared review API accepts one provider proposal per request. Only a local edit can replace it. A cancelled or superseded request cannot update a preview or commit a result.
 
 Apply these rules within the original deadline and consent scope. Security violations always stop the request. Mark degraded benchmark runs separately so fallback cannot masquerade as a successful test.
 
@@ -447,7 +449,7 @@ Before each release, follow the documented steps with temporary preferences in b
 
 ## Testing without installed models
 
-GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The following tests and commands are implementation requirements.
+GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The [transport tests](../../tests/llm_tests.cpp), [terminal fixtures](../../tests/llm.py) and [session checks](../../tests/terminal_tests.cpp) cover the features available through Phase 3. Extend these checks as each later feature ships.
 
 ### Required GitHub Actions checks
 
@@ -557,7 +559,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 - [x] **3A** Run isolated loopback fixtures through both clients in `bin/test` and CI. Report fixture failures with a normal nonzero exit, without aborting or generating a core dump.
 - [x] **3B** Separate model listing, public diagnostic probes and personal question consent. Verify credential clearing and notification on provider changes, destination restrictions and zero requests while disabled.
-- [ ] **3C** Simulate provider failures, oversized replies, timeouts and cancellation. Verify recovery, persistence and rejection of late replies in both `session` and `preview` modes.
+- [x] **3C** Simulate provider failures, oversized replies, timeouts and cancellation. Verify recovery, persistence and rejection of late replies in both `session` and `preview` modes.
 
 ### LLM-4 — Solver contract
 

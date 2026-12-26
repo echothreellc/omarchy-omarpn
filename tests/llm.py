@@ -1,11 +1,13 @@
 """Exercise provider diagnostics through a real terminal against loopback only."""
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import gzip
 import json
 import os
 from pathlib import Path
 import pty
 import select
+import signal
 import ssl
 import subprocess
 import sys
@@ -50,12 +52,42 @@ class Provider(BaseHTTPRequestHandler):
         if self.server.mode == "malicious":
             bad = "private-canary\x1b]52;c;example\x07\u202e"
             replies[self.path] = {"models": [{"name": bad}], "data": [{"id": bad}]}
+        mode = self.server.mode
         data = json.dumps(replies[self.path]).encode()
-        self.send_response(200)
+        status = 200
+        if mode == "auth":
+            status, data = 401, b"private-error-canary"
+        if mode == "unavailable":
+            status, data = 503, b"private-error-canary"
+        if mode == "malformed":
+            data = b'{"unfinished":'
+        if mode == "oversized":
+            data = b"x" * (128 * 1024 + 1)
+        if mode == "compressed":
+            data = gzip.compress(b"x" * (128 * 1024 + 1))
+        self.send_response(status)
+        if mode == "compressed":
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            if mode in ("timeout", "cancel", "interrupted"):
+                self.wfile.write(data[:1])
+                if mode == "interrupted":
+                    return
+                # Hold a real partial reply until the client has cancelled.
+                ready, release, finished = self.server.gate
+                ready.set()
+                release.wait(5)
+                try:
+                    self.wfile.write(data[1:])
+                finally:
+                    finished.set()
+            else:
+                self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # The client closes the socket on cancellation or size rejection.
 
 
 message = {"role": "assistant", "content": '{"answer":4}'}
@@ -88,6 +120,7 @@ def terminal(env, *args):
     with subprocess.Popen([binary, *args], stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
         try:
             term = Terminal(master)
+            term.proc = proc
             term.expect("OmaRPN" if tui else "omarpn>")
             yield term
             term.send("/quit\r")
@@ -98,6 +131,47 @@ def terminal(env, *args):
                 proc.kill()
             os.close(slave)
             os.close(master)
+
+
+def check_recovery(env, server, config, native, execution):
+    server.calls.clear()
+    config.write_text(config.read_text() + f"llm_execution = {execution}\nllm_timeout = 1\n")
+    state = config.parent / "session"
+    history = config.parent / "history"
+    with terminal(env) as term:
+        term.send("23 4 +\r")
+        term.expect("27")
+    before = state.read_bytes(), history.read_bytes()
+    cases = [("auth", "llm_api_key_env"), ("unavailable", "Provider request failed"),
+             ("interrupted", "Provider request failed"), ("malformed", "Invalid model response"),
+             ("oversized", "HTTP > 128 KiB"), ("compressed", "Invalid model response"),
+             ("timeout", "llm_timeout"), ("cancel", "Cancelled"), ("normal", "2 + 2 = 4")]
+    with terminal(env) as term:
+        for i, (mode, expected) in enumerate(cases):
+            ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
+            server.mode = mode
+            term.send("/llm test\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            if mode in ("cancel", "timeout"):
+                assert ready.wait(3)
+                if mode == "cancel":
+                    term.proc.send_signal(signal.SIGINT)
+            try:
+                assert b"private-error-canary" not in term.expect(expected)
+            finally:
+                release.set()
+            if mode in ("cancel", "timeout"):
+                assert finished.wait(2)
+            assert len(server.calls) == i + 1, (mode, server.calls)
+        assert state.read_bytes() == before[0] and history.read_bytes() == before[1]
+        term.send("5 +\r")
+        term.expect("32")
+    assert history.read_bytes().splitlines() == [b"23 4 +", b"5 +"]
+    with terminal(env) as term:
+        term.send("1 +\r")
+        term.expect("33")
+    assert len(server.calls) == len(cases)
 
 
 def check_security(env, server, config, native):
@@ -234,6 +308,7 @@ highlight = {highlight}
                                         {"role": "user", "content": "2 + 2"}]
             assert set(body) == {"model", "messages", "stream"} | (
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
+    check_recovery(env, server, config, native, "preview" if highlight == "off" else "session")
     if highlight == "off":
         check_security(env, server, config, native)
         if not native:

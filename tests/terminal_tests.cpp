@@ -300,7 +300,7 @@ int main(int argc, char **argv) try {
         CHECK(prompt.configure("unset llm_execution"));
         id = prompt.beginStory();
         prompt.reviewStory(id, {"42"});
-        prompt.reviewStory(id, {"42", "/save"});
+        prompt.reviewStory(id, {"42", "/save"}, Terminal::Workspace::StorySource::Edit);
         CHECK(prompt.acceptStory(id) == Status::Invalid);
         id = prompt.beginStory();
         prompt.reviewStory(id, {"42"});
@@ -310,7 +310,8 @@ int main(int argc, char **argv) try {
         id = prompt.beginStory();
         CHECK(!prompt.reviewStory(id - 1, {"99"}));
         prompt.reviewStory(id, {"1", "2", "/"});
-        prompt.reviewStory(id, {"1", "3", "/"});
+        prompt.reviewStory(id, {"1", "3", "/"}, Terminal::Workspace::StorySource::Edit);
+        CHECK(!prompt.reviewStory(id, {"12345"}));
         CHECK(prompt.acceptStory(id) == Status::Accepted);
         CHECK(prompt.acceptStory(id) == Status::Stale);
         CHECK(calc.undoDepth() == 1 && calc.results(true).size() == 1);
@@ -360,6 +361,51 @@ int main(int argc, char **argv) try {
         prompt.reviewStory(id, {"100"});
         CHECK(prompt.acceptStory(id) == Status::Full);
         CHECK(calc.saveWithHistory() == full && prompt.sessions.history().lines.size() == 1);
+    }
+    for (const auto &mode : {"session", "preview"}) {
+        using Status = Terminal::Workspace::StoryStatus;
+        Terminal::Config settings;
+        CHECK(settings.assign("llm_execution", mode));
+        const QString name = QString("recovery-") + mode;
+        const bool commit = settings.value("llm_execution") == "session";
+        {
+            Backend calc;
+            Terminal::Workspace prompt(calc, settings, out, out, false);
+            CHECK(prompt.sessions.open(name, [](const QString &, QString &) { return true; }));
+            CHECK(prompt.submit("8 2 /").evaluation.ok());
+            CHECK(prompt.submit("9").evaluation.ok());
+            CHECK(prompt.submit("undo").evaluation.ok() && calc.canRedo());
+            const auto saved = calc.saveWithHistory();
+            const auto history = prompt.sessions.history().lines;
+            auto id = prompt.beginStory();
+            CHECK(prompt.reviewStory(id, {"9", "0", "/"})->error() == Restricted::Error::Arithmetic);
+            prompt.discardStory();
+            CHECK(!prompt.reviewStory(id, {"99999"}));
+            CHECK(prompt.acceptStory(id) == Status::Stale);
+            CHECK(calc.saveWithHistory() == saved && prompt.sessions.history().lines == history);
+            id = prompt.beginStory();
+            CHECK(prompt.submit("redo").evaluation.ok());
+            CHECK(!prompt.reviewStory(id, {"42"}));
+            CHECK(prompt.acceptStory(id) == Status::Stale);
+            CHECK(prompt.submit("undo").evaluation.ok());
+            const auto previous = prompt.beginStory();
+            id = prompt.beginStory();
+            CHECK(!prompt.reviewStory(previous, {"111"}));
+            CHECK(prompt.reviewStory(id, {"7", "3", "-"})->fullText() == "4");
+            CHECK(!prompt.reviewStory(id, {"222"}));
+            CHECK(prompt.acceptStory(id) == (commit ? Status::Accepted : Status::PreviewOnly));
+            CHECK(prompt.acceptStory(id) == Status::Stale);
+            CHECK(prompt.sessions.persist());
+        }
+        Backend calc;
+        Terminal::Workspace reopened(calc, settings, out, out, false);
+        CHECK(reopened.sessions.open(name));
+        CHECK(calc.rows().size() == (commit ? 2 : 1) && calc.canRedo() == !commit);
+        CHECK(calc.results().size() == (commit ? 3 : 2));
+        const auto history = reopened.sessions.history().lines;
+        CHECK(history.count("7 3 -") == (commit ? 1 : 0));
+        CHECK(!history.contains("111") && !history.contains("222") && !history.contains("9 0 /"));
+        CHECK(reopened.submit("5 +").evaluation.ok() && calc.rows().last() == "9");
     }
     Terminal::Config config;
     {

@@ -51,6 +51,7 @@ enum class Acceptance { Accepted, Invalid, Stale, Editing, Full };
 class Target {
 public:
     explicit Target(Backend &backend);
+    bool current() const { return backend && revision == backend->revision; }
     Acceptance accept(const Calculation &calculation) const;
 
 private:
