@@ -90,6 +90,26 @@ if(OMARPN_BUILD_TUI)
   set_tests_properties(tui PROPERTIES TIMEOUT 60)
 endif()
 
+# Non-installed clients exercise the same terminal code with the 11G reply
+# adapter. Link the fixture solver object before the normal static archive.
+add_library(omarpn_11g OBJECT src/solver.cpp tests/llm_interpretation.cpp tests/llm_grounding.cpp)
+target_include_directories(omarpn_11g PRIVATE tests)
+target_compile_definitions(omarpn_11g PRIVATE OMARPN_11G_FIXTURE)
+target_link_libraries(omarpn_11g PRIVATE omarpn_terminal)
+foreach(frontend IN ITEMS cli tui)
+  if(TARGET omarpn-${frontend})
+    get_target_property(client_sources omarpn-${frontend} SOURCES)
+    get_target_property(client_libraries omarpn-${frontend} LINK_LIBRARIES)
+    set(fixture omarpn-11g-${frontend})
+    add_executable(${fixture} ${client_sources})
+    add_dependencies(${fixture} omarpn_llm_driver)
+    target_compile_definitions(${fixture} PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(${fixture} PRIVATE omarpn_11g ${client_libraries})
+    add_test(NAME llm-conversation-${frontend} COMMAND python3 -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm_conversation.py $<TARGET_FILE:${fixture}>)
+    set_tests_properties(llm-conversation-${frontend} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+  endif()
+endforeach()
+
 # Generate independent adapters so CLI-only installs never advertise the TUI.
 function(omarpn_completion client shell destination name)
   set(file "${CMAKE_CURRENT_BINARY_DIR}/completions/${destination}/${name}")

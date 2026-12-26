@@ -1,4 +1,8 @@
 #include "solver.h"
+#ifdef OMARPN_11G_FIXTURE
+#include "llm_conversation.h"
+#include <QScopedValueRollback>
+#endif
 #include "unitdecision.h"
 #include "terminal.h"
 #include <QCoreApplication>
@@ -107,6 +111,9 @@ QString Solution::review(const QString &answerLabel) const {
     if (outcome == Outcome::Clarification) sections << QObject::tr("Question") + ": " + text;
     if (outcome == Outcome::Unsupported) sections << QObject::tr("Unsupported") + ": " + text;
     if (outcome == Outcome::Solved && id) {
+#ifdef OMARPN_11G_FIXTURE
+        if (!text.isEmpty()) sections << text;
+#endif
         sections << "RPN: " + tokens.join(' ');
         if (!verifiedUnit.isEmpty()) {
             const auto name = UnitDecision::unitName(verifiedUnit);
@@ -195,6 +202,10 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
                generation == llm.generation;
     };
     QDeadlineTimer deadline(preferences.value("llm_timeout").toInt() * 1000);
+#ifdef OMARPN_11G_FIXTURE
+    if (!Interpretation::fixtureEndpoint(preferences)) return fail(Error::Consent);
+    QScopedValueRollback fixtureApproval(llm.approved, true);
+#endif
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     QString solverCountry, countryHint;
     if (preferences.value("llm_share_country") == "on") {
@@ -372,10 +383,20 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
         Error error;
         while (true) {
             const auto guide = omitGuide ? QString() : attempt.references.percentageGuide(category);
+#ifdef OMARPN_11G_FIXTURE
+            attempt = Interpretation::request(question, attempt.references, category, angle,
+                preferences.value("llm_retrieval_budget").toInt());
+            attempt.deadline = request.deadline;
+#else
             attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
                                    attempt.references.hints.join("") + guide;
+#endif
             error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
             if (error != Error::Budget) break;
+#ifdef OMARPN_11G_FIXTURE
+            // Fixture prompts always advertise the complete catalog.
+            if (attempt.references.ids.isEmpty()) break;
+#endif
             if (!attempt.references.ids.isEmpty()) attempt.references.dropLast();
             else if (!guide.isEmpty()) omitGuide = true;
             else if (!benchmarkFunctions && !reducedCatalog) {
@@ -408,7 +429,11 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
         for (const auto &entry : Knowledge::library())
             if (attempt.references.ids.contains(entry.id)) titles << entry.title;
         if (!titles.isEmpty()) context << QObject::tr("Related examples: %1").arg(titles.join(", "));
+#ifdef OMARPN_11G_FIXTURE
+        auto proposal = Interpretation::fixtureProposal(response.content, question, category, angle);
+#else
         auto proposal = parseProposal(response.content, physical);
+#endif
         proposal.question = question;
         if (request.deadline.hasExpired()) {
             record("timeout");
@@ -441,6 +466,12 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             proposal.correction = recap(response.join('\n'), reason + "\n\n" + QObject::tr("Edit the RPN and review the result."));
             return proposal;
         };
+#ifdef OMARPN_11G_FIXTURE
+        if (!proposal.correction.isEmpty()) {
+            record("rejected interpretation");
+            return correct(proposal.correction);
+        }
+#endif
         // A conversion target alone is not a measured input.
         if (physical) {
             const auto &tokens = proposal.tokens;

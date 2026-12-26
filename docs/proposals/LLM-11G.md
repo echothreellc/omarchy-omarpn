@@ -9,8 +9,13 @@ runs are implied. See the [experiment](LLM.md#model-driven-interpretation-experi
 The [manifest](../../tests/llm_11g_baseline.json) pins the clean checkout,
 Release driver, knowledge library, catalog, cases, local Ollama model
 digests and quality driver payloads. The local trio was selected from the
-installed inventory. It differs from the historical Gemma runs. Compare
-candidates against fresh paired A trials on the same server.
+installed inventory on the client machine. **Correction during 11G.4.**
+Those local digests identify the wrong server for live evaluation. Preserve
+them as an offline record only. The intended Ollama server runs remotely.
+Its configured roles are `gemma4:26b-mlx`, `nimble:latest` and
+`nomic-embed-text:v1.5`. Before comparing candidates, include discovery
+in the approved run budget and freeze the server's actual digests and
+settings in a separate run manifest. Rerun A on that same server.
 
 The commit pins the exact prompt sources. Use storyRequest and solveStory
 in src/solver.cpp, questions and hint in src/unitdecision.cpp, the full
@@ -198,3 +203,35 @@ third rejects a second binding to the only occurrence of 6.
   failures. The shared evaluator and frozen A remain unchanged.
 
 Run `ctest --test-dir build -R '^llm-grounding$' --output-on-failure`.
+
+## 11G.4 conversation and review
+
+Build with `bin/build` and run
+`ctest --test-dir build -R '^llm-conversation-' --output-on-failure`.
+The CLI and optionally the TUI use separate, non-installed test binaries
+compiled from the same frontend sources. The fixture solver connects the
+11G prompt, parser and validator to the shared conversation and review
+paths. These tests require sqlite-vec and report a skip when unavailable.
+
+Each test creates isolated config, cache and state directories. A scripted
+loopback provider handles classification, embedding and solving. Session
+mode runs over IPv4. Preview uses IPv6 loopback when available. No live
+model or API key is needed. The test process binds authorization to its
+exact temporary endpoint and synthetic model names for the conversation.
+Missing endpoint authorization or a configured credential stops the test
+client before dispatch.
+
+Both clients check progress for the initial question and every revision,
+the five-submission limit, rejection and local correction, quantity
+mappings, constants, unused numbers, target and expanded expression.
+Changing the RPN clears stale interpretation details. The tests verify
+live error recovery, explicit acceptance, preview isolation, saved history
+and the restored value after restart. Provider requests are checked for
+accidental inclusion of stack values or local edits.
+
+**Scope of the result.** The fixture demonstrates the proposed
+authorization behavior under a controlled configuration. Production
+clients continue to request first-use consent for HTTP loopback, including
+`localhost` (normalized to `127.0.0.1`) and `[::1]`. A non-loopback HTTP
+endpoint already reports automatic consent and a cleartext warning.
+The fixture does not change the installed clients' authorization rules.
