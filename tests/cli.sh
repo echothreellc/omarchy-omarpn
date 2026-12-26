@@ -1442,6 +1442,31 @@ EOF
     [[ $session == *'Delete session'*'Last modified'*'archive'*'Deleted session archive'* && ! -e $managed/archive ]]
     # Migrate only on a changed save. Future formats remain untouched.
     fixtures="$(dirname "${BASH_SOURCE[0]}")/fixtures"
+    # Simulate an interrupted save before rename during an upgrade.
+    (
+        export XDG_STATE_HOME="$original_state_home/recovery" XDG_CONFIG_HOME="$original_state_home/recovery"
+        profile="$XDG_STATE_HOME/omarpn-cli"
+        saved="$profile/sessions/recover"
+        mkdir -p "$saved"
+        cp "$fixtures/legacy-session.bin" "$saved/session"
+        printf '#omarpn-history 50\n9 sqrt\n' > "$saved/history"
+        printf 'precision = 6\n' > "$profile/config"
+        printf 'partial' > "$saved/.save-ABC123"
+        recover() {
+            OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --session recover --no-color' /dev/null
+        }
+        session=$(printf '/history\n/config get precision\nredo\n/quit\n' | recover)
+        [[ $session == *'9 sqrt'*'precision = 6'*'X 1  9'* ]]
+        [[ $(head -c 8 "$saved/session") == $'OMARPN\x01H' ]]
+        session=$(printf 'undo\nredo\n/quit\n' | recover)
+        [[ $session == *'X 1  42'*'X 1  9'* ]]
+        grep -Fxq '9 sqrt' "$saved/history"
+        # A truncated published record must never be silently replaced.
+        head -c 32 "$fixtures/session-v1.bin" > "$saved/session"
+        before=$(sha256sum "$saved/session" "$saved/history" "$profile/config")
+        if printf '42\n/quit\n' | recover >/dev/null; then exit 1; fi
+        [[ $(sha256sum "$saved/session" "$saved/history" "$profile/config") == "$before" ]]
+    )
     mkdir "$managed/legacy" "$managed/future"
     cp "$fixtures/legacy-session.bin" "$managed/legacy/session"
     printf '/session use legacy\n/quit\n' | run_session >/dev/null
