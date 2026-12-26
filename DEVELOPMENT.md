@@ -306,6 +306,26 @@ Try an 8-bit rotate followed by a population count in the headless frontend. The
 ./build/omarpn-cli --keys 8 base E base D '#' 8 1 enter 1 left shl right shl
 ```
 
+### Restricted calculations
+
+For proposed calculations, use [restricted.h](src/restricted.h). Capture a
+`Restricted::Target` on the backend thread **before** submitting a request.
+Evaluate the complete token list in isolation and show the preview only on
+success. Keep the original target through review. After explicit approval,
+call `accept` on the backend thread and check its return value.
+
+```cpp
+Restricted::Target target(calc);
+const auto result = Restricted::Calculation::evaluate(
+    Restricted::Profile::Story, {"180", "2", "30", "60", "/", "+", "/"});
+// result.display() and result.fullText() both return "72".
+// After review, target.accept(result) pushes the stored value once.
+```
+
+A session restore, calculator change or successful acceptance invalidates
+the target. Discard it on cancellation or request replacement. The caller
+owns request identity and consent. The evaluator has no network or session I/O.
+
 ## Packaging and releases
 
 Follow the [release checklist](docs/RELEASING.md) from preparation through post-release verification.

@@ -115,7 +115,7 @@ Physical file transfer and hardware execution remain unverified.
 
 See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-12 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
 
-- [ ] Share a restricted in-memory RPN evaluator with the proposed MCP calculation tool.
+- [x] Provide a [restricted in-memory RPN evaluator](src/restricted.h) with separate story and MCP profiles.
 - [ ] Add interactive `/ask` with isolated evaluation, editable previews and one-step acceptance.
 - [ ] Require [model-free GitHub Actions checks](docs/proposals/LLM.md#testing-without-installed-models) for both clients and security controls.
 - [ ] Ship `bin/llm-test` with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.

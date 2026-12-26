@@ -186,6 +186,73 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void restrictedAcceptance() {
+        using namespace Restricted;
+        Backend b;
+        b.configure("significant", 3);
+        b.press("rad");
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("paste", "7");
+        b.press("paste", "2");
+        b.press("-");
+        QVERIFY(b.error().isEmpty());
+        const auto before = b.save();
+        const int depth = b.undoDepth();
+        const Target request(b);
+        const auto third = Calculation::evaluate(Profile::Story, {"1", "3", "/"});
+        QCOMPARE(b.save(), before);
+        QSignalSpy changes(&b, &Backend::changed);
+        QCOMPARE(request.accept(third), Acceptance::Accepted);
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(b.undoDepth(), depth + 1);
+        QCOMPARE(b.rows().last(), "0.333");
+        QCOMPARE(b.press("copy").copyText, third.fullText());
+        QCOMPARE(b.angleUnit(), "RAD");
+        QCOMPARE(b.memory(true).first(), "1/3_m");
+        const auto after = b.save();
+        QCOMPARE(request.accept(third), Acceptance::Stale);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        QCOMPARE(request.accept(third), Acceptance::Stale);
+        b.press("redo");
+        QCOMPARE(b.save(), after);
+        b.press("lastx");
+        QCOMPARE(b.press("copy").copyText, "2");
+    }
+
+    void restrictedRejection() {
+        using namespace Restricted;
+        Backend b;
+        const auto result = Calculation::evaluate(Profile::MCP, {"42"});
+        const Target prior(b);
+        QVERIFY(b.restore(b.save()));
+        QCOMPARE(prior.accept(result), Acceptance::Stale);
+        const Target idle(b);
+        b.press("7");
+        const auto editing = b.saveWithHistory();
+        QCOMPARE(idle.accept(result), Acceptance::Stale);
+        QCOMPARE(Target(b).accept(result), Acceptance::Editing);
+        QCOMPARE(b.saveWithHistory(), editing);
+        b.press("undo");
+        const auto undone = b.saveWithHistory();
+        const Target current(b);
+        QCOMPARE(current.accept(Calculation::evaluate(Profile::Story, {"dup"})), Acceptance::Invalid);
+        QCOMPARE(b.saveWithHistory(), undone);
+        QVERIFY(b.canRedo());
+        QCOMPARE(current.accept(result), Acceptance::Accepted);
+        QVERIFY(!b.canRedo());
+
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        QCOMPARE(b.rows().size(), 100);
+        const auto full = b.saveWithHistory();
+        QCOMPARE(Target(b).accept(result), Acceptance::Full);
+        QCOMPARE(b.saveWithHistory(), full);
+        b.press("undo");
+        QCOMPARE(Target(b).accept(result), Acceptance::Accepted);
+        QCOMPARE(b.rows().size(), 100);
+    }
+
     void restrictedEvaluation() {
         using namespace Restricted;
         for (auto profile : {Profile::Story, Profile::MCP}) {

@@ -4,6 +4,7 @@
 #include "backend.h"
 #include "decimal.h"
 #include <QDeadlineTimer>
+#include <QPointer>
 
 namespace Restricted {
 enum class Profile { Story, MCP };
@@ -34,11 +35,26 @@ public:
     QString display() const { return preview; }
 
 private:
+    friend class Target;
     Calculation(Error error, Decimal::Error reason = Decimal::Error::None)
         : failure(error), reason(reason) {}
     Error failure;
     Decimal::Error reason;
     Backend::Value value;
     QString preview;
+};
+
+enum class Acceptance { Accepted, Invalid, Stale, Editing, Full };
+
+// Capture on the backend thread before submitting a request. Keep this target
+// with that request through review and accept on the same thread.
+class Target {
+public:
+    explicit Target(Backend &backend);
+    Acceptance accept(const Calculation &calculation) const;
+
+private:
+    QPointer<Backend> backend;
+    quint64 revision;
 };
 }
