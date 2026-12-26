@@ -112,7 +112,9 @@ jobs:
 
       - name: Install and smoke-test the Arch package
         run: |
-          pacman -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
+          # The minimal Arch image skips documentation. Include our manual for this install.
+          sed '/^NoExtract.*usr\/share\/doc\//a NoExtract = !usr/share/doc/omarpn/*' /etc/pacman.conf > build/install.conf
+          pacman --config build/install.conf -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
           pacman -Qk omarpn
           bsdtar -xOf build/release/*-"$PACKAGE_ARCH".pkg.tar.zst .PKGINFO | sed -n "s/^depend = //p" | xargs pacman -T
           test "$(su tester -c '/usr/bin/omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4')" = 5
