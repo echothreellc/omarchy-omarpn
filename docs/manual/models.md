@@ -70,6 +70,8 @@ and example before trying the solver separately. No diagnostic invokes the solve
 
 ### Shared index cache
 
+Both `auto` and `cpp` use built-in C++ ranking. The experimental `sqlite-vec` backend is unavailable. If selected, reset it with `/config set llm_retrieval_backend auto`.
+
 Memory is the default. Set `/config set llm_retrieval_cache sqlite` to
 reuse bundled catalog embeddings in the CLI and TUI. The file lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.

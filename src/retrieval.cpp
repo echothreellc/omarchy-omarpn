@@ -189,13 +189,15 @@ QString Client::retrieval(const QString &action, const QString &question, const 
 }
 
 QString Client::statusLocal() const {
-    return QString("llm_embedding_model = %1\nrevision = %2\ncache = %9 (%10)\nbackend = cpp (%11)\n"
+    const auto backend = settings.value("llm_retrieval_backend");
+    const auto active = backend == "sqlite-vec" ? QStringLiteral("unavailable") : QStringLiteral("cpp");
+    return QString("llm_embedding_model = %1\nrevision = %2\ncache = %9 (%10)\nbackend = %11 (%12)\n"
                    "status = %3\nentries = %4/%5\ndimensions = %6\nbytes = %7\nrebuilt = %8")
         .arg(settings.value("llm_embedding_model"), index.revision,
              !canEmbed() ? "disabled" : index.ids.isEmpty() ? "not initialized" : "ready")
         .arg(index.ids.size()).arg(Knowledge::library().size()).arg(index.dimension)
         .arg(index.values.size() * sizeof(float)).arg(index.rebuilt)
-        .arg(index.cache, settings.value("llm_retrieval_cache"), settings.value("llm_retrieval_backend")) +
+        .arg(index.cache, settings.value("llm_retrieval_cache"), active, backend) +
         "\npending = " + QString::number(Knowledge::library().size() - index.ids.size()) + "\n" + index.warning;
 }
 }

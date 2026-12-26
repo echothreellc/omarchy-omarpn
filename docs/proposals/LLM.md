@@ -229,7 +229,7 @@ Validate IDs, references, units and operation dependencies at build or test time
 
 ### Storage and search selection
 
-Storage controls where catalog vectors live. The backend controls how OmaRPN ranks them. The 9D configuration below needs no decision model. Use C++ ranking for both cache types through 9D. The extension choices in the table apply only if the [9E evaluation](#evaluate-sqlite-vec-during-r3) justifies shipping them.
+Storage controls where catalog vectors live. Both cache types use C++ ranking. [9E](#evaluate-sqlite-vec-during-r3) ruled out shipping the extension.
 
 ```text
 /config set llm_provider ollama
@@ -247,9 +247,9 @@ Storage controls where catalog vectors live. The backend controls how OmaRPN ran
 
 | Requested backend | Memory cache | SQLite cache |
 | --- | --- | --- |
-| `auto` | C++ cosine search | Prefer compatible `sqlite-vec`. Fall back to C++ and report why. |
+| `auto` | C++ cosine search | C++ cosine search over cached vectors. |
 | `cpp` | C++ cosine search | C++ cosine search over cached vectors. Never load the extension. |
-| `sqlite-vec` | Report that `llm_retrieval_cache sqlite` is required. | Require working SQLite storage and a compatible extension. |
+| `sqlite-vec` | Unavailable, stop before embedding. | Unavailable, stop before embedding. |
 
 Resolve the combination on an authorized retrieval request so users can set preferences in either order. With no embedding model, keep vector retrieval disabled regardless of these settings. Reject unknown choices and nonpositive or fractional limits. With an explicit `sqlite-vec` request, check availability before sending the question and stop on any backend error. Explain how to enable SQLite or switch to `auto`. Leave ordinary calculator use available. Database and extension paths stay application-controlled.
 
@@ -300,6 +300,8 @@ Use a versioned schema and little-endian float32 encoding. Treat the database as
 The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/omarpn/` (default `~/.cache/omarpn/`) with a private directory and owner-only files. Neither models nor the evaluator choose paths or issue SQL. Use bound parameters. Build outside write transactions, then atomically update changed rows and prune removed rows within the namespace. Keep lock waits short for concurrent terminals. On unavailable SQLite support, contention, corruption or unwritable storage, continue in memory with a warning for `auto` and `cpp`. Explicit `sqlite-vec` requests fail as described above. Keep the SQLite dependency optional and confined to terminal builds. Memory mode never accesses the file during normal operation. Explicit cleanup is the exception. Clear only the active namespace when identifiable. If the model was removed, show the affected cache scope and require confirmation before clearing all OmaRPN catalog vectors. Never delete unrelated files.
 
 ### Evaluate sqlite-vec during R3
+
+**Decision.** Keep C++ ranking and SQLite persistence. The [9E benchmark](../manual/llm-evaluation.md#phase-9-vector-backend-experiment) found slower searches and different tied results at the current catalog size. Only the separate maintainer experiment loads the extension. The following describes the original experiment and packaging alternatives.
 
 Run this R3 experiment last, in 9E. At 32 entries and 768 dimensions the raw float32 vectors occupy only 96 KiB. Require a measured benefit at realistic sizes before adding a dependency. Prior successful use in another project makes [sqlite-vec](https://alexgarcia.xyz/sqlite-vec/c.html) a candidate for SQL-based nearest-neighbor queries. Prototype a `vec0` table with cosine distance. Compare it with the memory-only scan and SQLite-backed C++ scan using identical vectors, profile filters and questions. Verify top-four agreement including ties. Measure cold startup, warm query latency, rebuild time, memory and database size at realistic and larger catalog sizes. Time embedding generation separately.
 
@@ -748,7 +750,7 @@ Follow the [retrieval checks](#diagnostics-and-implementation-milestones). Keep 
 - [x] **9B (R3) — Optional persistence.** Share validated SQLite catalog vectors between clients. Test incremental refresh, model changes, concurrent writers, interrupted rebuilds, corruption, memory fallback and cleanup after disabling embeddings.
 - [x] **9C (R4) — Semantic and hybrid matching.** Calibrate similarity and ambiguity thresholds, apply deterministic rules and evaluate ranked results without solver calls. Gradually expand toward 75–100 verified entries covering distinct mathematical structures. Avoid near-duplicates and keep evaluation questions separate.
 - [x] **9D (R4) — Solver integration and evaluation.** Migrate preferences, implement all four modes and fallback, and extend inspection. Run the approved comparison below and document the trade-offs before changing defaults.
-- [ ] **9E (R3 experiment) — Evaluate sqlite-vec.** Compare correctness, speed, resource use, packaging and fallback with C++ ranking. Record a decision on shipping the extension. SQLite persistence remains useful independently.
+- [x] **9E (R3 experiment) — Evaluate sqlite-vec.** Compare correctness, speed, resource use, packaging and fallback with C++ ranking. Record a decision on shipping the extension. SQLite persistence remains useful independently.
 
 #### Phase 9 evaluation
 

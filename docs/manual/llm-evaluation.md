@@ -321,3 +321,36 @@ loads peaked at 39 and 2 ms. Remote residency, RAM and VRAM were unknown.
 Keep retrieval off by default. Semantic had the best automated score but
 frequently selected unrelated examples and showed no net held-out gain.
 These are single-pass results with subjective reviews pending.
+
+## Phase 9 vector backend experiment
+
+Keep the built-in C++ cosine search. At 75 entries it averaged 63 µs
+and the extension averaged 481 µs. Both are small beside the 17 ms
+live query embedding. SQLite remains useful for reusing catalog vectors.
+
+On Arch with SQLite 3.54.1 and packaged sqlite-vec 0.1.9-1, build the
+separate experiment with `cmake --build build --target omarpn_vecbench`
+after configuring with SQLite. Run `(cd build && ./omarpn_vecbench)`
+only with a trusted package providing `/usr/lib/vec0.so`. It loads the
+extension on a temporary connection and immediately disables loading.
+Neither terminal client probes for it. Both link SQLite on this host.
+Shipping the extension would add AUR version and path checks or require
+maintaining a vendored copy. Neither cost is justified by these results.
+
+The synthetic catalog has one eligible profile, normalized 768-dimensional
+float32 vectors, six identical rows and 100 queries including one exact tie.
+All three paths use the same vectors. Embedding inference is excluded.
+Warm times are means. Read measures restoring the cache into memory.
+Open includes the extension and first query on a fresh connection.
+OS caches were not flushed.
+
+| Rows | Memory / restored / vec0 µs | Cache write / read ms | vec0 build / open ms | Cache / vec0 KiB | Process peak KiB | vec0 ordered top-four matches |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 75 | 63 / 58 / 481 | 7.2 / 1.4 | 12.3 / 1.8 | 356 / 3112 | 25852 | 97/100 |
+| 500 | 335 / 328 / 580 | 7.8 / 3.6 | 12.0 / 1.4 | 2292 / 3120 | 32016 | 99/100 |
+| 1000 | 690 / 687 / 898 | 9.2 / 7.3 | 35.9 / 1.4 | 4580 / 3124 | 37264 | 99/100 |
+
+Peak RSS is cumulative across all paths in one process. The restored
+C++ results matched every memory result. For the forced tie C++ chose
+IDs 0, 1, 2, 3 and vec0 returned 5, 4, 3, 2 at every size. Sorting those
+four rows in the client cannot recover the missing IDs.

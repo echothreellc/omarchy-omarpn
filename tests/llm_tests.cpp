@@ -162,6 +162,18 @@ int main(int argc, char **argv) {
     CHECK(config.assign("llm_thinking", "on") && config.assign("llm_decision_thinking", "off"));
     CHECK(config.assign("llm_decision_model", "classifier") && config.assign("llm_embedding_model", "embed"));
     client.configure(config);
+    for (auto cache : {"memory", "sqlite"}) {
+        for (auto backend : {"auto", "cpp", "sqlite-vec"}) {
+            auto options = config;
+            CHECK(options.assign("llm_retrieval_cache", cache));
+            CHECK(options.assign("llm_retrieval_backend", backend));
+            Client probe(options);
+            const bool strict = QString(backend) == "sqlite-vec";
+            CHECK(probe.retrieval("status", {}, {}, {}).contains(
+                strict ? "backend = unavailable (sqlite-vec)" : "backend = cpp"));
+            CHECK(probe.retrieval("build", {}, {}, {}).contains("sqlite-vec unavailable") == strict);
+        }
+    }
     Request models;
     models.operation = Operation::Models;
     const auto tags = QByteArray("{\"models\":[{\"name\":\"test:latest\",\"digest\":\"") + QByteArray(64, 'a') + "\"}]}";
