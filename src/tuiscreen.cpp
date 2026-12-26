@@ -314,6 +314,19 @@ void right(int row, int col, int width, const QString &value, int style = A_NORM
     put(row, col + width - used, text.substr(start), used, style);
 }
 
+void appHeader(const QString &label = {}, bool shortcut = false) {
+    put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
+    static const QString version = QStringLiteral("v" OMARPN_VERSION);
+    const auto text = printable(label);
+    int width = COLS - 10;
+    if (cells(text) + 2 + version.size() <= width) {
+        right(0, 9, width, version, A_DIM | COLOR_PAIR(3));
+        width -= version.size() + 2;
+    }
+    if (shortcut) right(0, 9, width, label, COLOR_PAIR(3));
+    else if (!text.empty()) put(0, 9, text, width, A_BOLD);
+}
+
 void inputLine(int row, const Draft &draft, const std::wstring &marker) {
     const int col = cells(marker) + 2;
     const int width = COLS - col - 1;
@@ -486,7 +499,7 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
             panel(lcd.lines, top, border);
             y = top + 7 + int(border);
         } else {
-            put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
+            appHeader();
             frame(1, 0, end - 1, COLS, QObject::tr("Prompt"));
         }
         auto text = printable(prompt);
@@ -733,8 +746,7 @@ static void menuPanel(Menu &menu, int height) {
     const bool actions = menu.page == Page::Actions;
     const bool topic = menu.page == Page::Topic;
     const auto tab = actions || topic ? QObject::tr("Keyboard shortcuts") : QObject::tr("Actions");
-    put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
-    right(0, 9, COLS - 10, "Tab  " + tab, COLOR_PAIR(3));
+    appHeader("Tab  " + tab, true);
     if (topic) {
         curs_set(0);
         report(menu.topic, menu.selected, height, menu.title());
@@ -922,8 +934,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         return finish();
     }
     const int width = COLS - 2;
-    put(0, 1, L"OmaRPN", 6, A_BOLD | COLOR_PAIR(1));
-    put(0, 9, printable(view.session), width - 8, A_BOLD);
+    appHeader(view.session);
     if (view.inspector) {
         curs_set(0);
         auto &selection = *view.inspector;

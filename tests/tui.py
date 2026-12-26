@@ -86,6 +86,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"\033[?1049h")
         startup = t.expect(b"Ctrl+D")
+        version = re.search(rb"v\d+\.\d+\.\d+", startup)
+        assert version and startup.index(b"(fresh)") < version.start() < startup.index(b"Stack")
         assert b"(fresh)" in startup and not re.search(rb"\033\[[0-9;]*3[0-7]m", startup)
         # Synchronize on a redraw after both digits. A bare 2 can also
         # match a cursor position before the second key is processed.
@@ -95,6 +97,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.resize(30, 8)
         t.expect(b"40 x 10")
         t.resize(60, 16)
+        t.expect(version.group())
         t.expect(b"Stack")
         t.expect(b"12")
         t.send(b"\x0c")
