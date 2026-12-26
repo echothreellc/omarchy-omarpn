@@ -1,4 +1,5 @@
 {
+  "Which unit for %1? (%2)": "Hvilken enhed for %1? (%2)",
   "Clear all cached catalog vectors? [y/N]": "Ryd alle cachede katalogvektorer? [y/N]",
   "Indexing batch %1 of %2. Ctrl+C or Esc cancels.": "Indekserer gruppe %1 af %2. Ctrl+C eller Esc annullerer.",
   "Accept": "Acceptér",

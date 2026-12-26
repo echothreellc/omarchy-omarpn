@@ -3,6 +3,7 @@
 #include <QTemporaryDir>
 #include <QDir>
 #include "solver.h"
+#include "measurements.h"
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -22,6 +23,21 @@ using namespace Terminal::Llm;
 // Capture real Qt requests on a private, ephemeral loopback port. No user settings.
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    const auto trip = recognize("180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?");
+    CHECK(trip.groups().join(";") == "180_mi;2_hr 30_min +" && trip.target == "km/hr");
+    CHECK(trip.inputs[0].source == "180 miles" && trip.inputs[1].offset == 13);
+    CHECK(trip.binds({"180_mi","2_hr","30_min","+","/"}));
+    CHECK(!trip.binds({"180_km","2_hr","30_min","+","/"}));
+    CHECK(!trip.binds({"180_mi","2_hr","/"}));
+    CHECK(!recognize("2 feet and 2 feet").binds({"2_ft"}));
+    CHECK(recognize("6 feet 3 inches to cm").groups().join("") == "6_ft 3_in +");
+    CHECK(recognize("32°F to Celsius").target == "degC");
+    CHECK(recognize("sin 90 degrees").binds({"90_deg","sin"}));
+    CHECK(recognize("1_gal").binds({"1_gal"}));
+    CHECK(recognize("1 gallon", {{"gal","Imperial gallons"}}).binds({"1_galUK"}));
+    CHECK(recognize("3_bogus").invalid);
+    for (const auto &word : {"degrees","gallons","pounds","tons","ounces","m duration"})
+        CHECK(!recognize(QString("3 ") + word).ambiguity.isEmpty());
     Terminal::Config settings;
     CHECK(!settings.assign("llm_retrieval_cache", "memory"));
     const auto lookup = [&](const QString &text) { return Terminal::Knowledge::select(text, settings); };

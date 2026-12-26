@@ -1,0 +1,119 @@
+#include "measurements.h"
+#include "decimal.h"
+#include <QRegularExpression>
+
+namespace Terminal::Llm {
+QStringList Measurements::groups() const {
+    QStringList result;
+    for (const auto &item : inputs) {
+        if (result.size() == item.group) result << item.token();
+        else result.last() += " " + item.token() + " +";
+    }
+    return result;
+}
+
+bool Measurements::binds(const QStringList &tokens) const {
+    QStringList pending;
+    for (const auto &input : inputs) pending << input.token();
+    for (const auto &token : tokens)
+        if (token == "convert" || (token.contains('_') && !pending.removeOne(token))) return false;
+    return pending.isEmpty() && !invalid && ambiguity.isEmpty();
+}
+
+static QString canonical(QString word) {
+    if (Decimal::unitSymbols().contains(word)) return word;
+    static const QHash<QString, QString> names{
+        {"mile","mi"},{"yard","yd"},{"foot","ft"},{"feet","ft"},{"inch","in"},{"inches","in"},
+        {"meter","m"},{"metre","m"},{"kilometer","km"},{"kilometre","km"},{"centimeter","cm"},
+        {"centimetre","cm"},{"millimeter","mm"},{"millimetre","mm"},{"hour","hr"},{"hrs","hr"},
+        {"minute","min"},{"second","s"},{"sec","s"},{"day","d"},{"week","wk"},{"liter","L"},
+        {"litre","L"},{"milliliter","mL"},{"millilitre","mL"},{"gram","g"},{"kilogram","kg"},
+        {"lbs","lb"},{"tonne","t"},{"kelvin","K"},{"celsius","degC"},{"fahrenheit","degF"},
+        {"°c","degC"},{"°f","degF"},{"°","deg"},{"radian","rad"},{"gradian","grad"},
+        {"us gallon","gal"},{"imperial gallon","galUK"},{"fluid ounce","floz"},
+        {"metric ton","t"},{"fl oz","floz"},{"kph","km/hr"}
+    };
+    word = word.simplified().toLower();
+    if (!names.contains(word) && word.endsWith('s')) word.chop(1);
+    return names.value(word);
+}
+
+Measurements recognize(const QString &text, const QHash<QString, QString> &answers) {
+    Measurements out;
+    static const QRegularExpression pattern(
+        R"((?<![\w.,])(?:([+-]?\d+(?:\.\d+)?)(_|[ \t]*)|\b(?:in|to|into|as)\s+)(square\s+|cubic\s+)?((?:US|Imperial|fluid|metric|fl)\s+[a-z]+|degrees?\s+(?:Celsius|Fahrenheit)|°[CF]?|[a-z]+(?:\^-?\d+)?)(?:(?:/|\s+per\s+)([a-z]+))?(?![a-z]))",
+        QRegularExpression::CaseInsensitiveOption);
+    const bool trig = text.contains(QRegularExpression(R"(\b(sin|cos|tan|angle))", QRegularExpression::CaseInsensitiveOption));
+    auto resolve = [&](QString word) -> QString {
+        const auto lower = word.toLower().simplified();
+        if (lower.startsWith("degree ") || lower.startsWith("degrees ")) return canonical(lower.section(' ',1));
+        QStringList choices;
+        if (lower == "gallon" || lower == "gallons" || word == "gal") choices = {"gal","galUK"};
+        if (lower == "pound" || lower == "pounds") choices = {"lb","GBP"};
+        if (lower == "ton" || lower == "tons") choices = {"t","short ton","long ton"};
+        if (lower == "ounce" || lower == "ounces" || word == "oz") choices = {"oz","floz"};
+        if (lower == "degree" || lower == "degrees" || word == "°") {
+            if (trig) return "deg";
+            choices = {"deg","degC","degF"};
+        }
+        if (word == "m" && text.contains(QRegularExpression(R"(\b(time|duration|hours?|hr|seconds?)\b)",
+                                                            QRegularExpression::CaseInsensitiveOption)))
+            choices = {"m","min"};
+        if (choices.isEmpty()) return canonical(word);
+        const auto answer = answers.value(choices.first()).simplified();
+        for (const auto &choice : choices) {
+            if (choice.compare(answer, Qt::CaseInsensitive) == 0 || canonical(answer) == choice) {
+                if (choice == "GBP") return {};
+                if (!Decimal::validUnit(choice)) out.invalid = true;
+                return choice;
+            }
+        }
+        if (out.ambiguity.isEmpty()) {
+            out.ambiguity = lower;
+            out.choices = choices;
+        }
+        return {};
+    };
+    qsizetype end = 0;
+    auto matches = pattern.globalMatch(text);
+    while (matches.hasNext()) {
+        const auto match = matches.next();
+        const auto number = match.captured(1);
+        const bool literal = match.captured(2) == "_";
+        auto word = match.captured(4);
+        if (!literal && word == "in" && !number.isEmpty() &&
+            QRegularExpression(R"(^\s*\w)").match(text.mid(match.capturedEnd())).hasMatch()) {
+            // "5 in 2 hours" uses a preposition.
+            continue;
+        }
+        QString unit = literal ? word : resolve(word);
+        if (unit.isEmpty()) {
+            if (literal || word.contains('^')) out.invalid = true;
+            continue;
+        }
+        if (!match.captured(3).isEmpty()) unit += match.captured(3).startsWith('s', Qt::CaseInsensitive) ? "^2" : "^3";
+        if (match.hasCaptured(5)) unit += "/" + (literal ? match.captured(5) : resolve(match.captured(5)));
+        if (!Decimal::validUnit(unit)) {
+            if (out.ambiguity.isEmpty()) out.invalid = true;
+            continue;
+        }
+        if (number.isEmpty()) {
+            if (!out.target.isEmpty() && out.target != unit) out.invalid = true;
+            out.target = unit;
+            continue;
+        }
+        qsizetype group = 0;
+        if (!out.inputs.isEmpty()) {
+            const auto gap = text.mid(end, match.capturedStart()-end).trimmed().toLower();
+            const auto &previous = out.inputs.last();
+            const bool mixed = (gap.isEmpty() || gap == "and") && previous.unit != unit &&
+                Decimal::quantity("convert","1",unit,"1",previous.unit).number.error == Decimal::Error::None;
+            group = previous.group + !mixed;
+        }
+        out.inputs.append({match.captured(), number, unit, match.capturedStart(), group});
+        end = match.capturedEnd();
+    }
+    if (out.inputs.size() > 16) out.invalid = true;
+    return out;
+}
+}

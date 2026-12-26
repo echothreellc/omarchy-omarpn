@@ -1,4 +1,5 @@
 #include "solver.h"
+#include "measurements.h"
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -212,6 +213,29 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             error == Error::Authentication || error == Error::Redirect || error == Error::Unsupported)
             return fail(error);
     }
+    QHash<QString,QString> answers;
+    Measurements quantities;
+    auto identify = [&]() -> Error {
+        quantities = recognize(discoveryText, answers);
+        while (!quantities.ambiguity.isEmpty()) {
+            if (exchanges.size() >= 2 || !clarifyStory) return Error::ClarificationLimit;
+            const auto prompt = QObject::tr("Which unit for %1? (%2)")
+                .arg(quantities.ambiguity, quantities.choices.join(" / "));
+            const auto remaining = request.deadline.remainingTimeNSecs();
+            if (remaining <= 0) return Error::Timeout;
+            const auto answer = clarifyStory(prompt);
+            request.deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
+            if (!current() || !answer || answer->trimmed().isEmpty()) return Error::Cancelled;
+            if (answer->toUtf8().size() > 8192) return Error::Budget;
+            answers.insert(quantities.choices.first(), *answer);
+            exchanges.append(QJsonObject{{"question", prompt}, {"answer", *answer}});
+            quantities = recognize(discoveryText, answers);
+        }
+        if (!exchanges.isEmpty())
+            request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
+                {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
+        return quantities.invalid ? Error::Invalid : Error::None;
+    };
     auto retrieve = [&]() -> Error {
         if (mode != "semantic" && mode != "hybrid") {
             references = Knowledge::select(discoveryText, preferences);
@@ -240,6 +264,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     for (int call = 1; call <= maxCalls; ++call) {
         if (!current()) return fail(Error::Cancelled);
         if (!repairing) {
+            if (auto error = identify(); error != Error::None) return fail(error);
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
             const bool compatible = angleCompatible(discoveryText, angle);
@@ -310,8 +335,6 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                 exchanges.append(QJsonObject{{"question", proposal.text}, {"answer", *answer}});
                 // Keep untrusted follow-ups in the user message. A repair hint
                 // belongs only to the one call following the arithmetic error.
-                request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
-                    {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
                 request.instructions = initial.instructions;
                 repairing = false;
                 continue;

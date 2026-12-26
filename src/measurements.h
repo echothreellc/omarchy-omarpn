@@ -1,0 +1,21 @@
+#pragma once
+#include <QStringList>
+#include <QHash>
+
+namespace Terminal::Llm {
+struct Measurement {
+    QString source, number, unit;
+    qsizetype offset, group;
+    QString token() const { return number + "_" + unit; }
+};
+
+struct Measurements {
+    QList<Measurement> inputs;
+    QString target, ambiguity;
+    QStringList choices;
+    bool invalid = false;
+    QStringList groups() const;
+    bool binds(const QStringList &tokens) const;
+};
+Measurements recognize(const QString &text, const QHash<QString, QString> &answers = {});
+}
