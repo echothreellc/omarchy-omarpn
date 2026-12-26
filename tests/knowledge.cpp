@@ -50,6 +50,24 @@ static void verify(const QJsonObject &entry, QSet<QString> &ids) {
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    QSet<QString> idsSeen, names;
+    for (const auto &op : Restricted::catalog(Restricted::Profile::Story) + Restricted::functions()) {
+        if (idsSeen.contains(op.id) || names.contains(op.token) || !line(op.description) ||
+            op.aliases.isEmpty() || op.example.last() != op.token || op.example.size() != op.operands.size() + 1)
+            qFatal("Invalid function metadata");
+        idsSeen.insert(op.id);
+        names.insert(op.token);
+        Backend engine;
+        for (int i = 0; i < op.example.size(); ++i) {
+            const auto step = engine.instruction(op.example, i);
+            engine.press(step.action, step.payload);
+            if (!engine.error().isEmpty()) qFatal("Invalid example %s", qPrintable(op.id));
+        }
+        QStringList expected{op.expected};
+        if (op.keepsY) expected.prepend(op.example.first());
+        if (engine.rows() != expected)
+            qFatal("Unexpected %s example: %s", qPrintable(op.id), qPrintable(engine.rows().join(" ")));
+    }
     QFile file(app.arguments().at(1));
     if (!file.open(QIODevice::ReadOnly)) return 1;
     const auto library = Terminal::Llm::strictObject(file.readAll());

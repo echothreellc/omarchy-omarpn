@@ -17,9 +17,18 @@ struct Operation {
     Type result;
     QStringList example;
     QString expected;
+    QString id, description;
+    QStringList aliases;
+    bool angular = false;
+    bool keepsY = false;
+    QString inputs() const {
+        return operands.isEmpty() ? QString() : operands.size() == 1 ? "x " : "y x ";
+    }
 };
 
 const QList<Operation> &catalog(Profile profile);
+// Discovery metadata alone grants no execution permissions.
+const QList<Operation> &functions();
 
 enum class Error { None, InvalidProfile, TokenLimit, InvalidToken, DepthLimit, Underflow,
                    ResultCount, Arithmetic, Magnitude, Cancelled, Timeout };

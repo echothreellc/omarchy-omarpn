@@ -2,13 +2,42 @@
 #include <algorithm>
 #include <utility>
 
+const QList<Restricted::Operation> &Restricted::functions() {
+    constexpr auto R = Type::Real;
+    // Examples use degrees. Aliases are search terms, never executable tokens.
+    static const QList<Operation> entries{
+        {"^", {R,R}, R, {"2","3","^"}, "8", "power", "y raised to x", {"power", "exponent", "compound interest", "raised to", "cubed"}},
+        {"square", {R}, R, {"3","square"}, "9", "square", "x times itself", {"sq", "squared", "square"}},
+        {"root", {R,R}, R, {"81","4","root"}, "3", "root", "xth root of y", {"nth root", "cube root", "fourth root"}},
+        {"ln", {R}, R, {"1","ln"}, "0", "natural-log", "natural logarithm of x", {"natural log", "natural logarithm", "log base e"}},
+        {"log", {R}, R, {"100","log"}, "2", "common-log", "base 10 logarithm of x", {"log10", "common log", "base 10 logarithm", "decibels"}},
+        {"logx", {R,R}, R, {"8","2","logx"}, "3", "log-base", "logarithm of y in base x", {"log base", "logarithm base", "log2"}},
+        {"exp", {R}, R, {"0","exp"}, "1", "exponential", "e raised to x", {"exponential", "continuous growth", "continuously compounded", "exponential decay"}},
+        {"ten", {R}, R, {"3","ten"}, "1000", "power-ten", "10 raised to x", {"antilog", "power of ten", "ten raised to"}},
+        {"abs", {R}, R, {"-7","abs"}, "7", "absolute", "absolute value of x", {"absolute value", "absolute difference", "magnitude"}},
+        {"neg", {R}, R, {"4","neg"}, "-4", "negative", "change sign of x", {"negate", "opposite sign", "additive inverse"}},
+        {"inv", {R}, R, {"4","inv"}, "0.25", "reciprocal", "1 divided by x", {"reciprocal", "multiplicative inverse"}},
+        {"%", {R,R}, R, {"200","15","%"}, "30", "percent", "x percent of y", {"percent", "percentage", "discount", "sales tax"}, false, true},
+        {"fact", {R}, R, {"5","fact"}, "120", "factorial", "factorial of integer x", {"factorial", "permutations", "arrangements"}},
+        {"pi", {}, R, {"pi"}, "3.141592654", "pi", "circle constant", {"π", "circle", "circumference", "radius", "diameter"}},
+        {"euler", {}, R, {"euler"}, "2.718281828", "euler", "Euler's number", {"euler's number", "natural base"}},
+        {"sin", {R}, R, {"0","sin"}, "0", "sine", "sine of x", {"sine", "opposite side"}, true},
+        {"cos", {R}, R, {"0","cos"}, "1", "cosine", "cosine of x", {"cosine", "adjacent side"}, true},
+        {"tan", {R}, R, {"0","tan"}, "0", "tangent", "tangent of x", {"tangent", "angle of elevation"}, true},
+        {"asin", {R}, R, {"0","asin"}, "0", "arcsine", "inverse sine of x", {"arcsin", "inverse sine", "arcsine"}, true},
+        {"acos", {R}, R, {"1","acos"}, "0", "arccosine", "inverse cosine of x", {"arccos", "inverse cosine", "arccosine"}, true},
+        {"atan", {R}, R, {"0","atan"}, "0", "arctangent", "inverse tangent of x", {"arctan", "inverse tangent", "arctangent"}, true}
+    };
+    return entries;
+}
+
 const QList<Restricted::Operation> &Restricted::catalog(Profile profile) {
     constexpr auto Real = Type::Real;
-    static const Operation add{"+", {Real, Real}, Real, {"7", "2", "+"}, "9"};
-    static const Operation subtract{"-", {Real, Real}, Real, {"7", "2", "-"}, "5"};
-    static const Operation multiply{"*", {Real, Real}, Real, {"7", "2", "*"}, "14"};
-    static const Operation divide{"/", {Real, Real}, Real, {"7", "2", "/"}, "3.5"};
-    static const Operation root{"sqrt", {Real}, Real, {"9", "sqrt"}, "3"};
+    static const Operation add{"+", {Real, Real}, Real, {"7", "2", "+"}, "9", "addition", "addition", {"addition"}};
+    static const Operation subtract{"-", {Real, Real}, Real, {"7", "2", "-"}, "5", "subtraction", "subtraction", {"subtraction"}};
+    static const Operation multiply{"*", {Real, Real}, Real, {"7", "2", "*"}, "14", "multiplication", "multiplication", {"multiplication"}};
+    static const Operation divide{"/", {Real, Real}, Real, {"7", "2", "/"}, "3.5", "division", "division", {"division"}};
+    static const Operation root{"sqrt", {Real}, Real, {"9", "sqrt"}, "3", "square-root", "square root", {"square root"}};
 
     // Review additions independently for each caller.
     static const QList<Operation> story{add, subtract, multiply, divide, root};
