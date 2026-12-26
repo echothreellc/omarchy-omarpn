@@ -1,0 +1,50 @@
+# Loaded by Bash programmable completion.
+_omarpn_complete() {
+    COMPREPLY=()
+    local -a fields=()
+    local i raw prefix suffix='' quote='' kind word description item path
+    local client=${COMP_WORDS[0]##*/}
+    [[ $client == omarpn-cli || $client == omarpn-tui ]] || return
+    for ((i=1; i<${#COMP_WORDS[@]}; ++i)); do
+        raw=${COMP_WORDS[i]}
+        if ((i == COMP_CWORD)); then
+            # Readline retains the text to the right of the cursor.
+            prefix=$2
+            if [[ $raw == \"* || $raw == \'* ]]; then quote=${raw:0:1}; fi
+            if [[ $raw == "$prefix"* ]]; then suffix=${raw#"$prefix"}; fi
+            case $prefix in
+                \"*|\'*) quote=${prefix:0:1}; prefix=${prefix:1}; suffix=${suffix%"$quote"} ;;
+            esac
+            [[ $quote ]] || prefix=${prefix//\\ / }
+            fields+=("$prefix" "$suffix")
+        else
+            fields+=("$raw")
+        fi
+    done
+    while IFS=$'\t' read -r kind word description; do
+        case $kind in
+            path|script-path)
+                compopt -o filenames
+                path=$prefix
+                [[ $path == '~/'* ]] && path=$HOME/${path:2}
+                for item in "$path"*; do
+                    [[ -e $item ]] || continue
+                    [[ $kind == path || -d $item || $item == *.rpn ]] || continue
+                    COMPREPLY+=("$item")
+                done
+                ;;
+            option|session|command|topic|unit)
+                word=${word%"$suffix"}
+                if [[ $quote ]]; then
+                    COMPREPLY+=("$word")
+                else
+                    printf -v item '%q' "$word"
+                    COMPREPLY+=("$item")
+                fi
+                ;;
+        esac
+    done < <(printf '%s\0' "${fields[@]}" |
+        command "$client" --complete-v1 "$((COMP_CWORD - 1))" 2>/dev/null)
+    [[ -z $suffix ]] || compopt -o nospace
+}
+complete -o nosort -F _omarpn_complete @client@

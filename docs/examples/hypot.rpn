@@ -1,0 +1,3 @@
+#!/usr/bin/env -S omarpn-cli -f
+# The two side lengths start in Y and X.
+square swap square + sqrt

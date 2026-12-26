@@ -1,0 +1,24 @@
+#compdef @client@
+
+local -a fields choices labels
+local kind word description
+local -i i
+for ((i=2; i<=$#words; ++i)); do
+    if (( i == CURRENT )); then
+        fields+=("$PREFIX" "$SUFFIX")
+    else
+        fields+=("${(Q)words[i]}")
+    fi
+done
+while IFS=$'\t' read -r kind word description; do
+    case $kind in
+        script-path) _files -g '*.rpn'; return ;;
+        path) _files; return ;;
+        option|session|command|topic|unit)
+            choices+=("$word")
+            labels+=("$word${description:+  --  $description}")
+            ;;
+    esac
+done < <(printf '%s\0' "${fields[@]}" | command @client@ --complete-v1 "$((CURRENT - 2))" 2>/dev/null)
+# The provider already matched both halves and ranked substring matches.
+(( $#choices )) && compadd -U -V omarpn -d labels -- "${choices[@]}"

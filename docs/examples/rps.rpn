@@ -1,0 +1,98 @@
+#!/usr/bin/env -S omarpn-cli --file
+# Rock Paper Scissors. Both modes share the first three moves.
+« 0 wait → code «
+    case
+        code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
+        code 72.1 == then 4 end  code 73.1 == then 5 end  code 92.1 == then 0 end
+        code 35.4 == code 35.5 == or then -1 end
+        -2
+    end
+» » 'rpKey' sto
+
+« rand * dup 1 mod - 1 + » 'rpDraw' sto
+« { "Rock" "Paper" "Scissors" "Lizard" "Spock" } swap get » 'rpName' sto
+
+# Each row lists the moves beaten by that player move.
+« → human rival «
+    case
+        human rival == then 0 end
+        { { 3 4 } { 1 5 } { 2 4 } { 2 5 } { 1 3 } } human get rival pos then 1 end
+        -1
+    end
+» » 'rpResult' sto
+
+« → winner loser «
+    winner rpName " " +
+    case
+        winner 1 == then "crushes" end
+        winner 2 == then if loser 1 == then "covers" else "disproves" end end
+        winner 3 == then if loser 2 == then "cut" else "behead" end end
+        winner 4 == then if loser 2 == then "eats" else "poisons" end end
+        if loser 1 == then "vaporizes" else "smashes" end
+    end + " " + loser rpName +
+» » 'rpRule' sto
+
+« → wins losses ties «
+    "You " wins + "  CPU " + losses + "  Tie " + ties +
+» » 'rpScore' sto
+
+« → moves « 0 0 0 0 0 "Choose a move" ""
+    → wins losses ties human rival note rule «
+        do
+            cllcd
+            wins losses ties rpScore 1 disp
+            note 2 disp
+            rule 3 disp
+            "1 Rock    2 Paper" 4 disp
+            if moves 3 == then "3 Scissors"
+            else "3 Scissors  4 Lizard" "5 Spock" 6 disp end 5 disp
+            "0 New game     Q Quit" 7 disp
+            rpKey 'human' sto
+            if human 1 ≥ human moves ≤ and then
+                moves rpDraw 'rival' sto
+                human rival rpResult → outcome «
+                    case
+                        outcome 0 == then
+                            ties 1 + 'ties' sto "Tie" 'note' sto
+                            "Both chose " human rpName + 'rule' sto
+                        end
+                        outcome 1 == then
+                            wins 1 + 'wins' sto "You win!" 'note' sto
+                            human rival rpRule 'rule' sto
+                        end
+                        losses 1 + 'losses' sto "CPU wins" 'note' sto
+                        rival human rpRule 'rule' sto
+                    end
+                »
+            else
+                if human 0 ≠ then "Use 1-" moves + 'note' sto "" 'rule' sto end
+            end
+        until human 0 == human -1 == or end
+        human
+        if human -1 == then
+            cllcd "ROCK PAPER SCISSORS" 1 disp
+            wins losses ties rpScore 3 disp
+            case
+                wins losses > then "You win the match!" end
+                wins losses < then "CPU wins the match" end
+                "Even match"
+            end 5 disp 7 freeze
+        end
+    »
+» » 'rpPlay' sto
+
+« 0 → choice «
+    do
+        cllcd "ROCK PAPER SCISSORS" 1 disp
+        "1  Classic" 3 disp
+        "2  Add Lizard & Spock" 4 disp
+        "Q  Quit" 7 disp
+        rpKey 'choice' sto
+        if choice -1 == then cllcd "Game closed" 1 disp 7 freeze end
+        if choice 1 == choice 2 == or then
+            if choice 1 == then 3 else 5 end rpPlay 'choice' sto
+        end
+    until choice -1 == end
+» » 'rps' sto
+
+rps

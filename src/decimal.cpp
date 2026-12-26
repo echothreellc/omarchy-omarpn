@@ -1,8 +1,12 @@
 #include "decimal.h"
 #include <QRegularExpression>
 #include <QMap>
+#include <algorithm>
 #include <array>
+#include <numeric>
+#include <vector>
 #include <mpfr.h>
+#include <mpc.h>
 #include <gmpxx.h>
 
 namespace {
@@ -63,23 +67,31 @@ mpq_class coefficient(QString text);
 
 // A binary approximation can land on either side of an exact decimal
 // midpoint. Only check the rational operands if the guard digit could be 5.
-mpfr_rnd_t arithmeticRounding(const QString &key, const QString &y, const QString &x, mpfr_srcptr result) {
+template<typename Exact>
+mpfr_rnd_t decimalRounding(mpfr_srcptr result, Exact exactValue) {
     char buffer[digits + 3];
     mpfr_exp_t exponent;
     mpfr_get_str(buffer, &exponent, 10, digits + 1, result, nearest);
     const char *mantissa = buffer + (buffer[0] == '-');
     if (mantissa[digits] != '5') return nearest;
 
-    mpq_class exact = coefficient(y);
-    const auto operand = coefficient(x);
-    if (key == "+") exact += operand;
-    else if (key == "-") exact -= operand;
-    else if (key == "*") exact *= operand;
-    else exact /= operand;
+    const auto exact = exactValue();
     const auto midpoint = coefficient(QString::fromLatin1(mantissa) + "e" + QString::number(exponent - digits - 1));
     const int side = cmp(abs(exact), midpoint);
     const bool odd = (mantissa[digits - 1] - '0') % 2;
     return side > 0 || (side == 0 && odd) ? MPFR_RNDA : MPFR_RNDZ;
+}
+
+mpfr_rnd_t arithmeticRounding(const QString &key, const QString &y, const QString &x, mpfr_srcptr result) {
+    return decimalRounding(result, [&] {
+        mpq_class exact = coefficient(y);
+        const auto operand = coefficient(x);
+        if (key == "+") exact += operand;
+        else if (key == "-") exact -= operand;
+        else if (key == "*") exact *= operand;
+        else exact /= operand;
+        return exact;
+    });
 }
 }
 
@@ -117,6 +129,14 @@ Decimal::Result Decimal::parse(const QString &text, int base, bool integer) {
     return Number(text).format();
 }
 
+Decimal::ComplexResult Decimal::parseComplex(const QString &text) {
+    const auto comma = text.indexOf(',');
+    if (comma < 2 || !text.startsWith('(') || !text.endsWith(')')) return {{}, {}, Error::InvalidNumber};
+    const auto r = parse(text.sliced(1, comma - 1));
+    const auto i = parse(text.sliced(comma + 1, text.size() - comma - 2));
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+}
+
 static bool isInteger(const QString &value) {
     return !value.contains('.') && !value.contains('e');
 }
@@ -135,10 +155,10 @@ QString Decimal::toWord(const QString &value, int bits) {
     return n.format().value;
 }
 
-int Decimal::wordSize(const QString &value) {
+int Decimal::roundedSize(const QString &value, int maximum) {
     Number n(value);
     mpfr_round(n.v, n.v);
-    if (mpfr_cmp_ui(n.v, 1) < 0 || mpfr_cmp_ui(n.v, 64) > 0) return 0;
+    if (mpfr_cmp_ui(n.v, 1) < 0 || mpfr_cmp_ui(n.v, maximum) > 0) return 0;
     return mpfr_get_ui(n.v, nearest);
 }
 
@@ -307,6 +327,29 @@ QString Decimal::phi() {
     return p.format().value;
 }
 
+static int quarterTurn(const Number &x, const QString &value) {
+    // Only snap exact decimal matches to a quarter turn. A tolerance
+    // would make valid tangents near the poles indistinguishable from errors.
+    if (mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
+        Number quarter, turns, candidate;
+        mpfr_const_pi(quarter.v, nearest);
+        mpfr_div_ui(quarter.v, quarter.v, 2, nearest);
+        mpfr_div(turns.v, x.v, quarter.v, nearest);
+        const long n = mpfr_get_si(turns.v, nearest);
+        // A directly rounded turn (tau) can differ from twice stored pi.
+        const auto matches = [&](const Number &unit, unsigned divisor) {
+            mpfr_mul_si(candidate.v, unit.v, n, nearest);
+            mpfr_div_ui(candidate.v, candidate.v, divisor, nearest);
+            return candidate.format().value == value;
+        };
+        if (matches(quarter, 1) || matches(Number(quarter.format().value), 1)
+            || matches(Number(Decimal::pi()), 2)) {
+            return int((n % 4 + 4) % 4);
+        }
+    }
+    return -1;
+}
+
 Decimal::Result Decimal::calculate(const QString &key, const QString &value, const QString &base, unsigned long turn) {
     Number x(value), result;
     auto r = result.v;
@@ -339,25 +382,10 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
         if (mpfr_cmp_ui(x.v, 4000) > 0) return {{}, Error::Overflow};
         mpfr_fac_ui(r, mpfr_get_ui(x.v, nearest), nearest);
     } else if (key == "sin" || key == "cos" || key == "tan") {
-        // Only snap exact decimal matches to a quarter turn. A tolerance
-        // would make valid tangents near the poles indistinguishable from errors.
-        if (!turn && mpfr_cmpabs_ui(x.v, 1000000000) < 0) {
-            Number quarter, turns, candidate;
-            mpfr_const_pi(quarter.v, nearest);
-            mpfr_div_ui(quarter.v, quarter.v, 2, nearest);
-            mpfr_div(turns.v, x.v, quarter.v, nearest);
-            const long n = mpfr_get_si(turns.v, nearest);
-            // A directly rounded turn (tau) can differ from twice stored pi.
-            const auto matches = [&](const Number &unit, unsigned divisor) {
-                mpfr_mul_si(candidate.v, unit.v, n, nearest);
-                mpfr_div_ui(candidate.v, candidate.v, divisor, nearest);
-                return candidate.format().value == value;
-            };
-            if (matches(quarter, 1) || matches(Number(quarter.format().value), 1)
-                || matches(Number(pi()), 2)) {
-                mpfr_set_si(x.v, (n % 4) * 90, nearest);
-                turn = 360;
-            }
+        const int quadrant = turn ? -1 : quarterTurn(x, value);
+        if (quadrant >= 0) {
+            mpfr_set_si(x.v, quadrant * 90, nearest);
+            turn = 360;
         }
         if (turn) {
             if (key == "sin") mpfr_sinu(r, x.v, turn, nearest);
@@ -462,6 +490,325 @@ mpq_class coefficient(QString text) {
 }
 }
 
+Decimal::Result Decimal::magnitude(const QString &real, const QString &imaginary) {
+    Number x(real), y(imaginary), radius;
+    mpfr_hypot(radius.v, x.v, y.v, nearest);
+    return radius.format();
+}
+
+Decimal::Result Decimal::argument(const QString &real, const QString &imaginary, unsigned long turn) {
+    if (real == "0" && imaginary == "0") return {{}, Error::Undefined};
+    // Stored zeros are unsigned, so atan2 selects +π on the negative real axis.
+    Number x(real), y(imaginary), angle;
+    if (turn) mpfr_atan2u(angle.v, y.v, x.v, turn, nearest);
+    else mpfr_atan2(angle.v, y.v, x.v, nearest);
+    return angle.format();
+}
+
+namespace {
+Decimal::ComplexResult complexResult(const Number &real, const Number &imaginary) {
+    const auto r = real.format(), i = imaginary.format();
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+}
+
+Decimal::ComplexResult exactComplexResult(const mpq_class &real, const mpq_class &imag) {
+    auto store = [](const mpq_class &coordinate) {
+        Number n;
+        mpfr_set_q(n.v, coordinate.get_mpq_t(), nearest);
+        return n.format(decimalRounding(n.v, [&] { return coordinate; }));
+    };
+    const auto r = store(real), i = store(imag);
+    return {r.value, i.value, r.error == Error::None ? i.error : r.error};
+}
+
+Decimal::ComplexResult integerPower(const QString &real, const QString &imaginary, const mpq_class &exponent) {
+    if (exponent == 0) return {"1", "0"};
+    if (real == "0" && imaginary == "0") {
+        if (exponent < 0) return {{}, {}, Error::DivisionByZero};
+        return {"0", "0"};
+    }
+    // The four axial unit values repeat exactly, even for 10,000-digit powers.
+    if ((real == "0" && (imaginary == "1" || imaginary == "-1")) ||
+        (imaginary == "0" && (real == "1" || real == "-1"))) {
+        const int quarter = real == "1" ? 0 : imaginary == "1" ? 1 : real == "-1" ? 2 : 3;
+        const auto index = quarter * mpz_fdiv_ui(exponent.get_num_mpz_t(), 4) % 4;
+        static const std::array<Decimal::ComplexResult, 4> cycle{{
+            {"1", "0"}, {"0", "1"}, {"-1", "0"}, {"0", "-1"}
+        }};
+        return cycle[index];
+    }
+    const mpz_class n = abs(exponent.get_num());
+    const auto bits = mpz_sizeinbase(n.get_mpz_t(), 2);
+    // Use exact products for small powers, including exact decimal midpoints.
+    // Bound the growth of rational numerators and denominators for huge inputs.
+    const auto a = coefficient(real), b = coefficient(imaginary);
+    const auto width = [](const mpq_class &q) {
+        return mpz_sizeinbase(q.get_num_mpz_t(), 2) + mpz_sizeinbase(q.get_den_mpz_t(), 2);
+    };
+    if (n * (width(a) + width(b)) <= 262144) {
+        mpq_class r = a, i = b;
+        auto multiply = [&](const mpq_class &u, const mpq_class &v) {
+            const mpq_class next = r*u - i*v;
+            i = r*v + i*u;
+            r = next;
+        };
+        for (auto bit = bits - 1; bit > 0; --bit) {
+            multiply(r, i);
+            if (mpz_tstbit(n.get_mpz_t(), bit - 1)) multiply(a, b);
+        }
+        if (exponent < 0) {
+            const mpq_class norm = r*r + i*i;
+            r /= norm;
+            i /= -norm;
+        }
+        return exactComplexResult(r, i);
+    }
+    Number x, y, r, i, temp;
+    // Each squaring can cost a bit of precision. Keep the guard bits even
+    // for large decimal exponents and never round a partial power to storage.
+    for (auto *part : {&x, &y, &r, &i, &temp}) mpfr_set_prec(part->v, 512 + bits);
+    mpfr_set_q(x.v, a.get_mpq_t(), nearest);
+    mpfr_set_q(y.v, b.get_mpq_t(), nearest);
+    if (exponent < 0) {
+        mpfr_fmma(temp.v, x.v, x.v, y.v, y.v, nearest);
+        mpfr_div(x.v, x.v, temp.v, nearest);
+        mpfr_div(y.v, y.v, temp.v, nearest);
+        mpfr_neg(y.v, y.v, nearest);
+    }
+    mpfr_set(r.v, x.v, nearest);
+    mpfr_set(i.v, y.v, nearest);
+    auto multiply = [&](const Number &a, const Number &b) {
+        mpfr_fmms(temp.v, r.v, a.v, i.v, b.v, nearest);
+        mpfr_fmma(i.v, r.v, b.v, i.v, a.v, nearest);
+        mpfr_swap(r.v, temp.v);
+    };
+    for (auto bit = bits - 1; bit > 0; --bit) {
+        multiply(r, i);
+        if (mpz_tstbit(n.get_mpz_t(), bit - 1)) multiply(x, y);
+        // The modulus is monotone in the positive partial exponent. Stop
+        // well outside the decimal range before MPFR itself can overflow.
+        const auto scale = mpfr_get_exp(mpfr_cmpabs(r.v, i.v) >= 0 ? r.v : i.v);
+        if (scale > 34000) return {{}, {}, Error::Overflow};
+        if (scale < -34000) return {{}, {}, Error::Underflow};
+    }
+    return complexResult(r, i);
+}
+
+// Form |z|² − 1 exactly near the unit circle, where even hypot(1, 1e-100)
+// rounds to one at the normal working precision.
+void logMagnitude(Number &out, const mpq_class &norm) {
+    if (norm > mpq_class(1, 2) && norm < 2) {
+        const mpq_class delta = norm - 1;
+        mpfr_set_q(out.v, delta.get_mpq_t(), nearest);
+        mpfr_log1p(out.v, out.v, nearest);
+    } else {
+        mpfr_set_q(out.v, norm.get_mpq_t(), nearest);
+        mpfr_log(out.v, out.v, nearest);
+    }
+    mpfr_div_2ui(out.v, out.v, 1, nearest);
+}
+
+Decimal::ComplexResult principalPower(const QString &real, const QString &imaginary,
+                                      mpq_class u, mpq_class v, bool root) {
+    // z root w uses the reciprocal of the degree without a stack rounding.
+    if (root) {
+        const mpq_class denominator = u*u + v*v;
+        if (denominator == 0) return {{}, {}, Error::ZeroDegree};
+        u /= denominator;
+        v /= -denominator;
+    }
+    if (v == 0 && u.get_den() == 1) return integerPower(real, imaginary, u);
+    const auto a = coefficient(real), b = coefficient(imaginary);
+    const mpq_class norm = a*a + b*b;
+    if (norm == 0) {
+        if (v != 0) return {{}, {}, Error::Undefined};
+        if (u < 0) return {{}, {}, Error::DivisionByZero};
+        return {"0", "0"};
+    }
+
+    // z^(u+iv) = exp(u log|z| − v arg z) cis(u arg z + v log|z|).
+    // Budget extra bits for angle reduction with large exponents and for
+    // tiny offsets from a branch cut or an exact multiple of a half-turn.
+    auto width = [](const mpq_class &q) {
+        return std::max(mpz_sizeinbase(q.get_num_mpz_t(), 2), mpz_sizeinbase(q.get_den_mpz_t(), 2));
+    };
+    const auto precision = 512 + width(a) + width(b) + width(u) + width(v);
+    Number x, y, logRadius, angle, pi, scale, phase, term, r, i;
+    for (auto *part : {&x, &y, &logRadius, &angle, &pi, &scale, &phase, &term, &r, &i})
+        mpfr_set_prec(part->v, precision);
+    mpfr_set_q(x.v, a.get_mpq_t(), nearest);
+    mpfr_set_q(y.v, b.get_mpq_t(), nearest);
+    logMagnitude(logRadius, norm);
+    // Measure the phase in multiples of π. atan2pi gives an exact +1 on
+    // the negative real axis, and sinpi/cospi preserve axial zeros.
+    mpfr_atan2pi(angle.v, y.v, x.v, nearest);
+    mpfr_const_pi(pi.v, nearest);
+    mpfr_mul_q(scale.v, logRadius.v, u.get_mpq_t(), nearest);
+    mpfr_mul_q(term.v, angle.v, v.get_mpq_t(), nearest);
+    mpfr_mul(term.v, term.v, pi.v, nearest);
+    mpfr_sub(scale.v, scale.v, term.v, nearest);
+    mpfr_exp(scale.v, scale.v, nearest);
+    if (mpfr_inf_p(scale.v)) return {{}, {}, Error::Overflow};
+    if (mpfr_zero_p(scale.v)) return {{}, {}, Error::Underflow};
+
+    mpfr_mul_q(phase.v, angle.v, u.get_mpq_t(), nearest);
+    mpfr_mul_q(term.v, logRadius.v, v.get_mpq_t(), nearest);
+    mpfr_div(term.v, term.v, pi.v, nearest);
+    mpfr_add(phase.v, phase.v, term.v, nearest);
+    mpfr_cospi(r.v, phase.v, nearest);
+    mpfr_sinpi(i.v, phase.v, nearest);
+    mpfr_mul(r.v, r.v, scale.v, nearest);
+    mpfr_mul(i.v, i.v, scale.v, nearest);
+    return complexResult(r, i);
+}
+
+// At a stored multiple of π/2, evaluate the nonzero coordinate directly.
+// This keeps exact zeros and poles without treating nearby decimals as poles.
+Decimal::ComplexResult quarterFunction(const QString &key, int quadrant, const Number &other) {
+    const bool hyperbolic = key.endsWith('h');
+    const bool odd = quadrant % 2;
+    Number value;
+    bool imaginary = hyperbolic;
+    if (key.startsWith("tan")) {
+        if (odd && mpfr_zero_p(other.v)) return {{}, {}, Error::Tangent};
+        if (odd) mpfr_coth(value.v, other.v, nearest);
+        else mpfr_tanh(value.v, other.v, nearest);
+        imaginary = !hyperbolic;
+    } else {
+        const bool sine = key.startsWith("sin");
+        const bool useCosh = sine == odd;
+        if (useCosh) mpfr_cosh(value.v, other.v, nearest);
+        else mpfr_sinh(value.v, other.v, nearest);
+        // sin(x+iy) = sin x cosh y + i cos x sinh y, with analogous
+        // rotations for cosine and the two hyperbolic functions.
+        imaginary = hyperbolic ? odd : !useCosh;
+        if ((quadrant >= 2) != (key == "cos" && odd)) mpfr_neg(value.v, value.v, nearest);
+    }
+    if (mpfr_inf_p(value.v)) return {{}, {}, Error::Overflow};
+    const auto part = value.format();
+    return {imaginary ? "0" : part.value, imaginary ? part.value : "0", part.error};
+}
+
+using ComplexOp = int (*)(mpc_ptr, mpc_srcptr, mpc_rnd_t);
+const QMap<QString, ComplexOp> complexTrig{
+    {"sin", mpc_sin}, {"cos", mpc_cos}, {"tan", mpc_tan},
+    {"asin", mpc_asin}, {"acos", mpc_acos}, {"atan", mpc_atan},
+    {"sinh", mpc_sinh}, {"cosh", mpc_cosh}, {"tanh", mpc_tanh},
+    {"asinh", mpc_asinh}, {"acosh", mpc_acosh}, {"atanh", mpc_atanh}
+};
+
+Decimal::ComplexResult complexTrigResult(const QString &key, ComplexOp op,
+                                         const QString &real, const QString &imaginary) {
+    Number x(real), y(imaginary), r, i;
+    if (!key.startsWith('a')) {
+        const bool hyperbolic = key.endsWith('h');
+        const int quadrant = hyperbolic ? quarterTurn(y, imaginary) : quarterTurn(x, real);
+        if (quadrant >= 0) return quarterFunction(key, quadrant, hyperbolic ? x : y);
+    }
+    if ((key == "atan" && real == "0" && mpfr_cmpabs_ui(y.v, 1) == 0) ||
+        (key == "atanh" && imaginary == "0" && mpfr_cmpabs_ui(x.v, 1) == 0))
+        return {{}, {}, Error::Undefined};
+
+    // Preserve Number's extra argument-reduction bits for large angles.
+    // Canonical decimal zero becomes +0, selecting the upper/right cut lip.
+    mpc_t input, output;
+    mpc_init3(input, mpfr_get_prec(x.v), mpfr_get_prec(y.v));
+    mpc_init2(output, mpfr_get_prec(r.v));
+    mpc_set_fr_fr(input, x.v, y.v, MPC_RNDNN);
+    op(output, input, MPC_RNDNN);
+    mpfr_set(r.v, mpc_realref(output), nearest);
+    mpfr_set(i.v, mpc_imagref(output), nearest);
+    mpc_clear(output);
+    mpc_clear(input);
+    if (mpfr_inf_p(r.v) || mpfr_inf_p(i.v)) return {{}, {}, Error::Overflow};
+    // At very large arguments MPC can round the exponentially small
+    // coordinate to zero below MPFR's own exponent range.
+    if ((key == "tan" && mpfr_zero_p(r.v)) || (key == "tanh" && mpfr_zero_p(i.v)))
+        return {{}, {}, Error::Underflow};
+    return complexResult(r, i);
+}
+
+Decimal::ComplexResult complexFunction(const QString &key, const QString &real, const QString &imaginary) {
+    Number x(real), y(imaginary), r, i, temp;
+    if (key == "sqrt") {
+        if (real == "0" && imaginary == "0") return {"0", "0"};
+        // Compute the larger component without cancellation, then use 2uv = y.
+        mpfr_hypot(temp.v, x.v, y.v, nearest);
+        mpfr_abs(r.v, x.v, nearest);
+        mpfr_add(r.v, r.v, temp.v, nearest);
+        mpfr_div_2ui(r.v, r.v, 1, nearest);
+        mpfr_sqrt(r.v, r.v, nearest);
+        mpfr_div(i.v, y.v, r.v, nearest);
+        mpfr_div_2ui(i.v, i.v, 1, nearest);
+        if (mpfr_sgn(x.v) < 0) {
+            mpfr_swap(r.v, i.v);
+            mpfr_abs(r.v, r.v, nearest);
+            mpfr_copysign(i.v, i.v, y.v, nearest);
+        }
+    } else if (key == "ln") {
+        if (real == "0" && imaginary == "0") return {{}, {}, Error::Undefined};
+        const auto a = coefficient(real), b = coefficient(imaginary);
+        logMagnitude(r, a*a + b*b);
+        mpfr_atan2(i.v, y.v, x.v, nearest);
+    } else {
+        mpfr_exp(temp.v, x.v, nearest);
+        if (mpfr_inf_p(temp.v)) return {{}, {}, Error::Overflow};
+        if (mpfr_zero_p(temp.v)) return {{}, {}, Error::Underflow};
+        mpfr_sin_cos(i.v, r.v, y.v, nearest);
+        mpfr_mul(r.v, r.v, temp.v, nearest);
+        mpfr_mul(i.v, i.v, temp.v, nearest);
+    }
+    return complexResult(r, i);
+}
+}
+
+Decimal::ComplexResult Decimal::direction(const QString &real, const QString &imaginary) {
+    if (real == "0" && imaginary == "0") return {"0", "0"};
+    // Normalize before rounding or range-checking the radius. It may exceed
+    // the stack's exponent limit even though the direction fits.
+    Number x(real), y(imaginary), radius, u, v;
+    mpfr_hypot(radius.v, x.v, y.v, nearest);
+    mpfr_div(u.v, x.v, radius.v, nearest);
+    mpfr_div(v.v, y.v, radius.v, nearest);
+    return complexResult(u, v);
+}
+
+Decimal::ComplexResult Decimal::complexArithmetic(const QString &key, const QString &yr, const QString &yi,
+                                                   const QString &xr, const QString &xi) {
+    if (key == "^" || key == "root")
+        return principalPower(yr, yi, coefficient(xr), coefficient(xi), key == "root");
+    if (key == "sqrt" || key == "ln" || key == "exp") return complexFunction(key, xr, xi);
+    if (const auto op = complexTrig.value(key)) return complexTrigResult(key, op, xr, xi);
+    // Keep decimal products and exact fractions rational through cancellation.
+    // Only the final coordinates pass through MPFR and the storage range checks.
+    const auto c = coefficient(xr), d = coefficient(xi);
+    const mpq_class a = key == "square" ? c : coefficient(yr);
+    const mpq_class b = key == "square" ? d : coefficient(yi);
+    mpq_class real, imag;
+    if (key == "+") {
+        real = a + c;
+        imag = b + d;
+    } else if (key == "-") {
+        real = a - c;
+        imag = b - d;
+    } else if (key == "*" || key == "square") {
+        real = a*c - b*d;
+        imag = a*d + b*c;
+    } else if (key == "/" || key == "inv") {
+        const mpq_class scale = std::max(abs(c), abs(d));
+        if (scale == 0) return {{}, {}, Error::DivisionByZero};
+        const mpq_class u = c / scale, v = d / scale;
+        const mpq_class denominator = c*u + d*v;
+        real = (a*u + b*v) / denominator;
+        imag = (b*u - a*v) / denominator;
+    } else if (key == "neg" || key == "conj") {
+        real = key == "neg" ? -c : c;
+        imag = -d;
+    } else return {{}, {}, Error::InvalidNumber};
+
+    return exactComplexResult(real, imag);
+}
+
 Decimal::Fraction Decimal::parseFraction(const QString &text) {
     static const QRegularExpression syntax(R"(\A([+-]?)([0-9]*)(π?)(?:/([+-]?[0-9]+))?\z)");
     const auto m = syntax.match(text);
@@ -527,6 +874,7 @@ Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &
     const auto a = coefficient(x);
     const auto b = coefficient(y);
     if ((key == "/" || key == "inv") && a == 0) return {{}, {}, Error::DivisionByZero};
+    if (key == "abs") return reduced(abs(a), xp);
     if (key == "neg") return reduced(-a, xp);
     if (key == "inv" && !xp) return reduced(1 / a, false);
     if (key == "square" && !xp) return reduced(a * a, false);
@@ -537,9 +885,850 @@ Decimal::Fraction Decimal::fractionOperation(const QString &key, const QString &
     return {};
 }
 
+namespace {
+// Round only after cancellation, even when a single product is out of range.
+Decimal::Fraction productResult(const mpq_class &value, bool exact) {
+    if (exact) return reduced(value, false);
+    Number result;
+    mpfr_set_q(result.v, value.get_mpq_t(), nearest);
+    const auto r = result.format(decimalRounding(result.v, [&] { return value; }));
+    return {r.value, {}, r.error};
+}
+}
+
+Decimal::Fraction Decimal::dotProduct(const QStringList &y, const QStringList &x) {
+    Q_ASSERT(y.size() == x.size());
+    mpq_class sum;
+    bool exact = false;
+    for (int i = 0; i < y.size(); ++i) {
+        sum += coefficient(y[i]) * coefficient(x[i]);
+        exact |= y[i].contains('/') || x[i].contains('/');
+    }
+    return productResult(sum, exact);
+}
+
+namespace {
+using Row = std::vector<mpq_class>;
+using Matrix = std::vector<Row>;
+
+mpq_class inner(const Row &a, const Row &b) {
+    return std::inner_product(a.begin(), a.end(), b.begin(), mpq_class{});
+}
+
+void addMultiple(Row &target, const Row &source, const mpq_class &scale) {
+    for (size_t i = 0; i < target.size(); ++i) target[i] += scale * source[i];
+}
+
+// Project onto the column space, then solve the independent equations
+// in the row space. This selects the minimum-norm least-squares solution
+// even when A has deficient rank. Exact projections need no rank tolerance.
+Matrix leastSquares(const Matrix &a, const Matrix &b) {
+    const auto m = a.size(), n = a.front().size(), p = b.front().size();
+    Matrix basis, equations, targets;
+    Matrix x(n, Row(p));
+    for (size_t j = 0; j < n && basis.size() < m; ++j) {
+        Row q(m);
+        for (size_t i = 0; i < m; ++i) q[i] = a[i][j];
+        for (const auto &v : basis) addMultiple(q, v, -inner(q, v) / inner(v, v));
+        if (inner(q, q) == 0) continue;
+
+        // qᵀ A x = qᵀ b. Apply each row operation to both sides.
+        Row row(n), rhs(p);
+        for (size_t i = 0; i < m; ++i) {
+            addMultiple(row, a[i], q[i]);
+            addMultiple(rhs, b[i], q[i]);
+        }
+        for (size_t i = 0; i < equations.size(); ++i) {
+            const auto &v = equations[i];
+            const mpq_class scale = -inner(row, v) / inner(v, v);
+            addMultiple(row, v, scale);
+            addMultiple(rhs, targets[i], scale);
+        }
+        const auto norm2 = inner(row, row);
+        for (size_t k = 0; k < n; ++k) addMultiple(x[k], rhs, row[k] / norm2);
+        basis.push_back(std::move(q));
+        equations.push_back(std::move(row));
+        targets.push_back(std::move(rhs));
+    }
+    return x;
+}
+
+// The GX defines COND using the induced 1-norm (maximum column sum).
+mpq_class columnNorm(const Matrix &a) {
+    Row sums(a.front().size());
+    for (const auto &row : a)
+        for (size_t j = 0; j < row.size(); ++j) sums[j] += abs(row[j]);
+    return *std::max_element(sums.begin(), sums.end());
+}
+
+// One-sided Jacobi SVD. Rotate pairs of columns until orthogonal, then
+// their lengths are the singular values. Transpose wide inputs so there
+// are at most 32 columns under the 1,024-cell limit.
+using Numbers = std::vector<Number>;
+
+Numbers singularValues(const Matrix &a, Numbers &columns, Numbers &right) {
+    const auto m = std::max(a.size(), a.front().size());
+    const auto n = std::min(a.size(), a.front().size());
+    Numbers values(n);
+    for (size_t i = 0; i < right.size(); ++i)
+        mpfr_set_ui(right[i].v, i / n == i % n, nearest);
+    for (size_t j = 0; j < n; ++j)
+        for (size_t i = 0; i < m; ++i) {
+            const auto &cell = m == a.size() ? a[i][j] : a[j][i];
+            mpfr_set_q(columns[j * m + i].v, cell.get_mpq_t(), nearest);
+        }
+
+    auto dot = [&](Number &sum, size_t p, size_t q) {
+        mpfr_set_zero(sum.v, 1);
+        for (size_t i = 0; i < m; ++i)
+            mpfr_fma(sum.v, columns[p * m + i].v, columns[q * m + i].v, sum.v, nearest);
+    };
+    // Bound cancellation by the input columns that actually participate
+    // in each rotation. An isolated tiny diagonal entry keeps its own scale.
+    Numbers norms(right.empty() ? 0 : n);
+    for (size_t j = 0; j < norms.size(); ++j) {
+        dot(norms[j], j, j);
+        mpfr_sqrt(norms[j].v, norms[j].v, nearest);
+    }
+    Number aa, bb, ab, delta, t, cosine, sine, tmp;
+    auto rotate = [&](Numbers &data, size_t rows, size_t p, size_t q) {
+        for (size_t i = 0; i < rows; ++i) {
+            auto x = data[p * rows + i].v;
+            auto y = data[q * rows + i].v;
+            mpfr_fmms(tmp.v, cosine.v, x, sine.v, y, nearest);
+            mpfr_fmma(delta.v, sine.v, x, cosine.v, y, nearest);
+            mpfr_swap(x, tmp.v);
+            mpfr_swap(y, delta.v);
+        }
+    };
+    for (int sweep = 0; sweep < 64; ++sweep) {
+        bool changed = false;
+        for (size_t p = 0; p < n; ++p) {
+            for (size_t q = p + 1; q < n; ++q) {
+                dot(ab, p, q);
+                if (mpfr_zero_p(ab.v)) continue;
+                dot(aa, p, p);
+                dot(bb, q, q);
+                // Skip pairs whose normalized inner product is below 2^-448.
+                mpfr_mul(tmp.v, aa.v, bb.v, nearest);
+                mpfr_sqrt(tmp.v, tmp.v, nearest);
+                mpfr_div_2ui(tmp.v, tmp.v, 448, nearest);
+                if (mpfr_cmpabs(ab.v, tmp.v) <= 0) continue;
+                changed = true;
+                // Use the smaller rotation, avoiding cancellation in t.
+                mpfr_sub(delta.v, bb.v, aa.v, nearest);
+                mpfr_mul_2ui(ab.v, ab.v, 1, nearest);
+                mpfr_hypot(tmp.v, delta.v, ab.v, nearest);
+                mpfr_copysign(tmp.v, tmp.v, delta.v, nearest);
+                mpfr_add(tmp.v, tmp.v, delta.v, nearest);
+                mpfr_div(t.v, ab.v, tmp.v, nearest);
+                mpfr_set_ui(tmp.v, 1, nearest);
+                mpfr_hypot(tmp.v, tmp.v, t.v, nearest);
+                mpfr_ui_div(cosine.v, 1, tmp.v, nearest);
+                mpfr_mul(sine.v, cosine.v, t.v, nearest);
+                rotate(columns, m, p, q);
+                if (!right.empty()) rotate(right, n, p, q);
+            }
+        }
+        if (!changed) break;
+    }
+    for (size_t j = 0; j < n; ++j) {
+        dot(aa, j, j);
+        mpfr_sqrt(values[j].v, aa.v, nearest);
+        if (!right.empty()) {
+            mpfr_set_zero(bb.v, 1);
+            for (size_t i = 0; i < n; ++i) {
+                mpfr_abs(tmp.v, right[j * n + i].v, nearest);
+                mpfr_fma(bb.v, tmp.v, norms[i].v, bb.v, nearest);
+            }
+            mpfr_div_2ui(bb.v, bb.v, 448, nearest);
+            if (mpfr_less_p(values[j].v, bb.v)) mpfr_set_zero(values[j].v, 1);
+        }
+    }
+    return values;
+}
+
+int numericalRank(const Matrix &a) {
+    Numbers columns(a.size() * a.front().size()), right;
+    const auto values = singularValues(a, columns, right);
+    const auto &largest = *std::max_element(values.begin(), values.end(), [](const Number &x, const Number &y) {
+        return mpfr_less_p(x.v, y.v);
+    });
+    // Default HP flag −54. Compare after scaling up to avoid rounding
+    // the decimal cutoff itself to a binary fraction.
+    // Keep a boundary tie from changing sides under uniform rescaling.
+    // This guard is far below the 64 stored decimal digits.
+    Number scale("1e14"), scaled, boundary;
+    mpfr_div_2ui(boundary.v, largest.v, 400, nearest);
+    mpfr_add(boundary.v, largest.v, boundary.v, nearest);
+    int rank = 0;
+    for (const auto &value : values) {
+        mpfr_mul(scaled.v, value.v, scale.v, nearest);
+        if (mpfr_greater_p(scaled.v, boundary.v)) ++rank;
+    }
+    return rank;
+}
+
+// RREF uses a separate scale for each column, unlike the global cutoff
+// on singular values in RANK. Retain a small column if it stands alone.
+void cleanColumns(Matrix &a) {
+    static const mpq_class scale("100000000000000");
+    for (size_t j = 0; j < a.front().size(); ++j) {
+        mpq_class largest;
+        for (const auto &row : a)
+            if (abs(row[j]) > largest) largest = abs(row[j]);
+        for (auto &row : a)
+            if (abs(row[j]) * scale <= largest) row[j] = 0;
+    }
+}
+
+void rowReduce(Matrix &a) {
+    cleanColumns(a);
+    size_t r = 0;
+    for (size_t j = 0; j < a.front().size() && r < a.size(); ++j) {
+        size_t pivot = r;
+        for (size_t i = r + 1; i < a.size(); ++i)
+            if (abs(a[i][j]) > abs(a[pivot][j])) pivot = i;
+        if (a[pivot][j] == 0) continue;
+        a[r].swap(a[pivot]);
+        const mpq_class divisor = a[r][j];
+        for (auto &cell : a[r]) cell /= divisor;
+        for (size_t i = 0; i < a.size(); ++i)
+            if (i != r && a[i][j] != 0) addMultiple(a[i], a[r], -a[i][j]);
+        ++r;
+    }
+    cleanColumns(a);
+}
+
+// Partial pivoting. Apply elimination to all right-hand sides together.
+// With no right-hand sides only the determinant is needed.
+mpq_class eliminate(Matrix &a, Matrix &b) {
+    mpq_class det = 1;
+    const auto n = a.size();
+    for (size_t j = 0; j < n; ++j) {
+        size_t pivot = j;
+        for (size_t i = j + 1; i < n; ++i)
+            if (abs(a[i][j]) > abs(a[pivot][j])) pivot = i;
+        if (a[pivot][j] == 0) return 0;
+        if (pivot != j) {
+            a[j].swap(a[pivot]);
+            b[j].swap(b[pivot]);
+            det = -det;
+        }
+        det *= a[j][j];
+        for (size_t i = j + 1; i < n; ++i) {
+            if (a[i][j] == 0) continue;
+            const mpq_class scale = -a[i][j] / a[j][j];
+            for (size_t k = j + 1; k < n; ++k) a[i][k] += scale * a[j][k];
+            addMultiple(b[i], b[j], scale);
+        }
+    }
+    if (b.front().empty()) return det;
+    for (size_t i = n; i-- > 0;) {
+        for (size_t j = i + 1; j < n; ++j) addMultiple(b[i], b[j], -a[i][j]);
+        for (auto &value : b[i]) value /= a[i][i];
+    }
+    return det;
+}
+}
+
+// The backend checks dimensions and work limits. An empty result denotes
+// a singular square solve. Round only when publishing each stack value.
+QList<Decimal::Fraction> Decimal::linearSystem(const QString &key, const QStringList &cells,
+                                              int n, const QStringList &rhs) {
+    const int m = cells.size() / n;
+    const int p = (key == "inv" || key == "cond") ? n : rhs.size() / m;
+    bool exact = false;
+    Matrix a(m, Row(n)), b(m, Row(p));
+    for (int i = 0; i < cells.size(); ++i) {
+        exact |= cells[i].contains('/');
+        a[i / n][i % n] = coefficient(cells[i]);
+    }
+    for (int i = 0; i < rhs.size(); ++i) {
+        exact |= rhs[i].contains('/');
+        b[i / p][i % p] = coefficient(rhs[i]);
+    }
+    if (key == "trace") {
+        mpq_class sum;
+        for (int i = 0; i < n; ++i) sum += a[i][i];
+        return {productResult(sum, exact)};
+    }
+    if (key == "rank") return {{QString::number(numericalRank(a)), {}}};
+    if (key == "rref") {
+        rowReduce(a);
+        b = std::move(a);
+    } else if (key == "lsq") {
+        b = leastSquares(a, b);
+    } else {
+        if (key == "inv" || key == "cond")
+            for (int i = 0; i < n; ++i) b[i][i] = 1;
+        const mpq_class norm = key == "cond" ? columnNorm(a) : 0;
+        const auto det = eliminate(a, b);
+        if (key == "det") return {productResult(det, exact)};
+        if (det == 0) return {};
+        if (key == "cond") return {productResult(norm * columnNorm(b), exact)};
+    }
+    QList<Fraction> result;
+    for (const auto &row : b)
+        for (const auto &value : row) result.append(productResult(value, exact));
+    return result;
+}
+
+namespace {
+using Factor = QList<Decimal::Fraction>;
+
+// Complete the orthonormal columns with projected coordinate axes. A
+// second pass removes cancellation error from nearly dependent projections.
+void completeBasis(Numbers &u, size_t m, size_t count) {
+    Number dot;
+    for (size_t axis = 0; axis < m && count < m; ++axis) {
+        auto col = &u[count * m];
+        for (size_t i = 0; i < m; ++i) mpfr_set_ui(col[i].v, i == axis, nearest);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (size_t j = 0; j < count; ++j) {
+                auto prev = &u[j * m];
+                mpfr_set_zero(dot.v, 1);
+                for (size_t i = 0; i < m; ++i)
+                    mpfr_fma(dot.v, prev[i].v, col[i].v, dot.v, nearest);
+                mpfr_neg(dot.v, dot.v, nearest);
+                for (size_t i = 0; i < m; ++i)
+                    mpfr_fma(col[i].v, dot.v, prev[i].v, col[i].v, nearest);
+            }
+        }
+        mpfr_set_zero(dot.v, 1);
+        for (size_t i = 0; i < m; ++i)
+            mpfr_fma(dot.v, col[i].v, col[i].v, dot.v, nearest);
+        if (mpfr_cmp_ui_2exp(dot.v, 1, -400) < 0) continue;
+        mpfr_sqrt(dot.v, dot.v, nearest);
+        for (size_t i = 0; i < m; ++i) mpfr_div(col[i].v, col[i].v, dot.v, nearest);
+        ++count;
+    }
+}
+
+QList<Factor> singularFactors(const Matrix &a, bool full) {
+    const bool wide = a.size() < a.front().size();
+    const size_t m = std::max(a.size(), a.front().size());
+    const size_t n = std::min(a.size(), a.front().size());
+    Numbers columns(m * n), right(n * n);
+    const auto values = singularValues(a, columns, right);
+    std::vector<size_t> order(n);
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) {
+        return mpfr_greater_p(values[i].v, values[j].v);
+    });
+    auto append = [](Factor &factor, const Number &x) {
+        const auto result = x.format();
+        factor.append({result.value, {}, result.error});
+    };
+    Factor left, rows, spectrum;
+    for (size_t j : order) append(spectrum, values[j]);
+    if (!full) return {spectrum};
+
+    Numbers u(m * m);
+    size_t count = 0;
+    for (size_t j : order) {
+        if (mpfr_zero_p(values[j].v)) break;
+        for (size_t i = 0; i < m; ++i)
+            mpfr_div(u[count * m + i].v, columns[j * m + i].v, values[j].v, nearest);
+        ++count;
+    }
+    completeBasis(u, m, count);
+    // The HP stack holds V transposed. For a wide input we factored Aᵀ,
+    // so swap the bases and transpose both outputs.
+    for (size_t i = 0; i < m; ++i)
+        for (size_t j = 0; j < m; ++j) append(left, u[wide ? i * m + j : j * m + i]);
+    for (size_t i = 0; i < n; ++i)
+        for (size_t j = 0; j < n; ++j) append(rows, right[wide ? order[j] * n + i : order[i] * n + j]);
+    return wide ? QList<Factor>{rows, left, spectrum} : QList<Factor>{left, rows, spectrum};
+}
+
+// Real Schur decomposition by orthogonal similarities. Use extra guard
+// digits for the shifts and for multiple roots. Set precision on the
+// operands, never on GMP's process-wide default.
+class RealSchur {
+    using F = mpf_class;
+    using Vector = std::vector<F>;
+    using Square = std::vector<Vector>;
+    const int n;
+    const F zero{0, 2048};
+    const F tolerance = F(1, 2048) >> 1664;
+    Square h, q, magnitude;
+
+    // G maps (x,y) to (r,0). Apply H <- G H Gᵀ and Q <- Q Gᵀ.
+    void rotate(int i, int j, F x, F y) {
+        if (y == 0) return;
+        const F r = sqrt(x*x + y*y);
+        const F c = x/r, s = y/r;
+        auto apply = [&](F &a, F &b) {
+            const F first = c*a + s*b;
+            b = c*b - s*a;
+            a = first;
+        };
+        for (int k = 0; k < n; ++k) apply(h[i][k], h[j][k]);
+        for (int k = 0; k < n; ++k) {
+            apply(h[k][i], h[k][j]);
+            apply(q[k][i], q[k][j]);
+        }
+    }
+
+    // Implicit Francis double shift. Only the first column of the
+    // quadratic polynomial in H is needed to introduce the bulge.
+    void sweep(int lo, int hi, int step) {
+        const F &a = h[lo][lo], &b = h[lo+1][lo];
+        F p = h[hi-1][hi-1], r = h[hi][hi];
+        F product = h[hi-1][hi]*h[hi][hi-1];
+        // Break cycles such as the cyclic permutation matrix.
+        if (step % 16 == 0) {
+            p = r + abs(h[hi][hi-1]);
+            r = p;
+            product = 0;
+        }
+        F x = (a-p)*(a-r) - product + h[lo][lo+1]*b;
+        F y = b*((a-p) + (h[lo+1][lo+1]-r));
+        F z = b*h[lo+2][lo+1];
+        for (int i = lo; i < hi; ++i) {
+            if (i > lo) {
+                x = h[i][i-1];
+                y = h[i+1][i-1];
+                if (i+2 <= hi) z = h[i+2][i-1];
+            }
+            if (i+2 <= hi) {
+                rotate(i+1, i+2, y, z);
+                if (z != 0) y = sqrt(y*y + z*z);
+            }
+            rotate(i, i+1, x, y);
+            if (i > lo) {
+                h[i+1][i-1] = 0;
+                if (i+2 <= hi) h[i+2][i-1] = 0;
+            }
+        }
+    }
+
+    // Split a real pair using its better-scaled eigenvector. A conjugate
+    // pair remains an unreduced real 2 by 2 block.
+    bool splitPair(int i, bool iterated) {
+        const int j = i+1;
+        const F d = (h[i][i]-h[j][j])/2;
+        const F &b = h[i][j], &c = h[j][i];
+        F disc = d*d + b*c;
+        const F scale = abs(b) + abs(c) + abs(d);
+        if (abs(disc) <= tolerance*d*d ||
+            (iterated && abs(disc) <= (scale*scale >> 448))) disc = 0;
+        if (disc < 0) return false;
+        F root = sqrt(disc);
+        if (d < 0) root = -root;
+        F x = d + root, y = c;
+        if (abs(b) > abs(x) && abs(b) > abs(y)) {
+            x = b;
+            y = root - d;
+        }
+        rotate(i, j, x, y);
+        h[j][i] = 0;
+        if (disc == 0) {
+            const F mean = (h[i][i]+h[j][j])/2;
+            h[i][i] = h[j][j] = mean;
+        }
+        return true;
+    }
+
+    // Bound roundoff in each entry of Qᵀ A Q by (|Q|ᵀ |A| |Q|)ᵢⱼ.
+    // This leaves an isolated small eigenvalue on its own scale.
+    void clean() {
+        Square bound(n, Vector(n, zero));
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                for (int k = 0; k < n; ++k)
+                    bound[i][j] += magnitude[i][k]*abs(q[k][j]);
+        for (int i = 0; i < n; ++i)
+            for (int j = i; j < n; ++j) {
+                F scale = zero;
+                for (int k = 0; k < n; ++k) scale += abs(q[k][i])*bound[k][j];
+                if (abs(h[i][j]) <= tolerance*scale) h[i][j] = 0;
+            }
+    }
+
+    // Solve (H - λI)x = 0 by back substitution. A conflicting row at
+    // a repeated root restarts at the earlier eigenvector (Jordan block).
+    Vector eigenvector(int k, const Vector &coupling) const {
+        Vector x(n, zero), v(n, zero);
+        x[k] = 1;
+        const F &lambda = h[k][k];
+        for (int i = k-1; i >= 0; --i) {
+            F sum = zero, scale = zero;
+            for (int j = i+1; j <= k; ++j) {
+                const F term = h[i][j]*x[j];
+                sum += term;
+                scale += coupling[j]*abs(x[j]);
+            }
+            const F gap = lambda - h[i][i];
+            if (abs(gap) > tolerance*abs(lambda)) x[i] = sum/gap;
+            else if (abs(sum) > tolerance*scale) {
+                std::fill(x.begin(), x.end(), zero);
+                x[i] = 1;
+            }
+        }
+        int pivot = 0;
+        for (int i = 0; i < n; ++i) {
+            for (int j = 0; j <= k; ++j) v[i] += q[i][j]*x[j];
+            if (abs(v[i]) > abs(v[pivot])) pivot = i;
+        }
+        const F divisor = v[pivot];
+        for (auto &value : v) value /= divisor;
+        return v;
+    }
+
+    static void append(Factor &out, const F &f) {
+        Number value;
+        mpfr_set_f(value.v, f.get_mpf_t(), nearest);
+        const auto result = value.format();
+        out.append({result.value, {}, result.error});
+    }
+
+public:
+    explicit RealSchur(const Matrix &a) : n(a.size()), h(n, Vector(n, zero)), q(h), magnitude(h) {
+        for (int i = 0; i < n; ++i) {
+            q[i][i] = 1;
+            for (int j = 0; j < n; ++j) {
+                h[i][j] = a[i][j];
+                magnitude[i][j] = abs(h[i][j]);
+            }
+        }
+        // Upper Hessenberg reduction.
+        for (int j = 0; j < n-2; ++j)
+            for (int i = n-1; i > j+1; --i) {
+                rotate(i-1, i, h[i-1][j], h[i][j]);
+                h[i][j] = 0;
+            }
+    }
+
+    QList<Factor> factors(const QString &key) {
+        const bool schur = key == "schur";
+        int hi = n-1, steps = 0, shiftedFrom = n;
+        while (hi > 0) {
+            int lo = hi;
+            while (lo > 0) {
+                const F scale = abs(h[lo][lo]) + abs(h[lo-1][lo-1]);
+                const F sub = abs(h[lo][lo-1]);
+                // Multiple roots converge slowly. Relax the split test only
+                // after 64 sweeps, still well beyond stored precision.
+                const F limit = scale >> (steps > 64 ? 480 : 1664);
+                if (sub == 0 || (steps && sub <= limit && sub*abs(h[lo-1][lo]) <= limit*scale)) {
+                    h[lo][lo-1] = 0;
+                    break;
+                }
+                --lo;
+            }
+            if (hi-lo >= 2) {
+                if (++steps > 512) return {{Decimal::Fraction{{}, {}, Error::Undefined}}};
+                shiftedFrom = lo;
+                sweep(lo, hi, steps);
+            } else {
+                if (lo != hi && !splitPair(lo, lo >= shiftedFrom) && !schur) return {};
+                hi = lo-1;
+                steps = 0;
+            }
+        }
+        clean();
+        Factor first, second;
+        if (schur) {
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < n; ++j) {
+                    append(first, q[i][j]);
+                    append(second, h[i][j]);
+                }
+            return {first, second};
+        }
+        for (int i = 0; i < n; ++i) append(second, h[i][i]);
+        if (key == "egvl") return {second};
+        // At repeated roots a single off-diagonal element may consist
+        // entirely of roundoff. Compare with the other couplings in its
+        // column before declaring the eigenvector equation inconsistent.
+        Vector coupling(n, zero);
+        for (int j = 1; j < n; ++j)
+            for (int i = 0; i < j; ++i) coupling[j] += abs(h[i][j]);
+        Square columns;
+        for (int i = 0; i < n; ++i) columns.push_back(eigenvector(i, coupling));
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j) append(first, columns[j][i]);
+        return {first, second};
+    }
+};
+
+// Pack Crout factors into A. The diagonal belongs to L, so U has unit
+// diagonal. Swap the entire row, including previously computed L entries.
+bool crout(Matrix &a, std::vector<int> &order) {
+    const auto n = a.size();
+    for (size_t k = 0; k < n; ++k) {
+        size_t pivot = k;
+        for (size_t i = k + 1; i < n; ++i)
+            if (abs(a[i][k]) > abs(a[pivot][k])) pivot = i;
+        if (a[pivot][k] == 0) {
+            // A zero residual row is representable even with a zero pivot.
+            // A nonzero row cannot be divided by zero to form unit U.
+            while (pivot < n && std::any_of(a[pivot].begin() + k, a[pivot].end(),
+                                           [](const mpq_class &x) { return x != 0; })) ++pivot;
+            if (pivot == n) return false;
+        }
+        a[k].swap(a[pivot]);
+        std::swap(order[k], order[pivot]);
+        if (a[k][k] == 0) continue;
+        for (size_t j = k + 1; j < n; ++j) a[k][j] /= a[k][k];
+        for (size_t i = k + 1; i < n; ++i)
+            for (size_t j = k + 1; j < n; ++j) a[i][j] -= a[i][k] * a[k][j];
+    }
+    return true;
+}
+
+// Store columns contiguously. Factor Aᵀ for LQ and transpose the outputs.
+// Apply the same reflectors to I to obtain the full Qᵀ, including the
+// orthogonal complement for tall or rank-deficient inputs.
+void orthogonalFactors(const Matrix &a, bool lq, std::vector<int> &order, Factor &q, Factor &r) {
+    const size_t m = lq ? a.front().size() : a.size();
+    const size_t n = order.size();
+    std::vector<Number> cols((n + m) * m), v(m), norms(n);
+    auto at = [&](size_t i, size_t j) { return cols[j * m + i].v; };
+    for (size_t j = 0; j < n + m; ++j)
+        for (size_t i = 0; i < m; ++i) {
+            if (j >= n) mpfr_set_ui(at(i, j), i == j - n, nearest);
+            else mpfr_set_q(at(i, j), (lq ? a[j][i] : a[i][j]).get_mpq_t(), nearest);
+        }
+
+    Number alpha, projection, scale, tmp;
+    for (size_t k = 0; k < std::min(m, n); ++k) {
+        size_t pivot = k;
+        for (size_t j = k; j < n; ++j) {
+            mpfr_set_zero(norms[j].v, 1);
+            for (size_t i = k; i < m; ++i)
+                mpfr_fma(norms[j].v, at(i, j), at(i, j), norms[j].v, nearest);
+            if (mpfr_greater_p(norms[j].v, norms[pivot].v)) pivot = j;
+        }
+        if (mpfr_zero_p(norms[pivot].v)) break;
+        for (size_t i = 0; i < m; ++i) mpfr_swap(at(i, k), at(i, pivot));
+        std::swap(order[k], order[pivot]);
+
+        // H = I − 2vvᵀ/(vᵀv). Choose the sign opposite the leading
+        // component so the subtraction forming v cannot cancel.
+        mpfr_sqrt(alpha.v, norms[pivot].v, nearest);
+        if (mpfr_sgn(at(k, k)) >= 0) mpfr_neg(alpha.v, alpha.v, nearest);
+        mpfr_sub(v[k].v, at(k, k), alpha.v, nearest);
+        mpfr_set(at(k, k), alpha.v, nearest);
+        for (size_t i = k + 1; i < m; ++i) {
+            mpfr_set(v[i].v, at(i, k), nearest);
+            mpfr_set_zero(at(i, k), 1);
+        }
+        mpfr_mul(scale.v, alpha.v, v[k].v, nearest);
+        mpfr_ui_div(scale.v, 1, scale.v, nearest);
+        for (size_t j = k + 1; j < n + m; ++j) {
+            mpfr_set_zero(projection.v, 1);
+            for (size_t i = k; i < m; ++i)
+                mpfr_fma(projection.v, v[i].v, at(i, j), projection.v, nearest);
+            mpfr_mul(projection.v, projection.v, scale.v, nearest);
+            for (size_t i = k; i < m; ++i) {
+                mpfr_mul(tmp.v, v[i].v, projection.v, nearest);
+                mpfr_fma(at(i, j), v[i].v, projection.v, at(i, j), nearest);
+                // Suppress cancellation noise relative to the update, never
+                // relative to an unrelated large column.
+                mpfr_div_2ui(tmp.v, tmp.v, 448, nearest);
+                if (mpfr_cmpabs(at(i, j), tmp.v) < 0) mpfr_set_zero(at(i, j), 1);
+            }
+        }
+    }
+    auto append = [&](Factor &out, size_t i, size_t j) {
+        const auto value = cols[j * m + i].format();
+        out.append({value.value, {}, value.error});
+    };
+    for (size_t i = 0; i < m; ++i)
+        for (size_t j = 0; j < m; ++j) append(q, lq ? i : j, n + (lq ? j : i));
+    for (size_t i = 0; i < (lq ? n : m); ++i)
+        for (size_t j = 0; j < (lq ? m : n); ++j) append(r, lq ? j : i, lq ? i : j);
+}
+}
+
+QList<QList<Decimal::Fraction>> Decimal::factor(const QString &key, const QStringList &cells, int n) {
+    const int m = cells.size() / n;
+    const int size = key == "qr" ? n : m;
+    std::vector<int> order(size);
+    std::iota(order.begin(), order.end(), 0);
+    Matrix a(m, Row(n));
+    bool exact = false;
+    for (int i = 0; i < cells.size(); ++i) {
+        exact |= cells[i].contains('/');
+        a[i / n][i % n] = coefficient(cells[i]);
+    }
+    if (key == "schur" || key == "egv" || key == "egvl") return RealSchur(a).factors(key);
+    if (key == "svl" || key == "svd") return singularFactors(a, key == "svd");
+    Factor first, second, permutation;
+    if (key == "lu") {
+        if (!crout(a, order)) return {};
+        for (int i = 0; i < m; ++i)
+            for (int j = 0; j < n; ++j) {
+                first.append(productResult(i >= j ? a[i][j] : 0, exact));
+                second.append(productResult(i < j ? a[i][j] : int(i == j), exact));
+            }
+    } else if (key == "qr") {
+        orthogonalFactors(a, false, order, first, second);
+    } else {
+        orthogonalFactors(a, true, order, second, first);
+    }
+    // LU and LQ permute rows (PA). QR permutes columns (AP).
+    for (int i = 0; i < size; ++i)
+        for (int j = 0; j < size; ++j) {
+            const bool one = key == "qr" ? order[j] == i : order[i] == j;
+            permutation.append(Fraction{one ? "1" : "0", {}});
+        }
+    return {first, second, permutation};
+}
+
+Decimal::Result Decimal::vectorNorm(const QStringList &values) {
+    mpq_class sum;
+    for (const auto &value : values) {
+        const auto a = coefficient(value);
+        sum += a * a;
+    }
+    // Take the root before applying the stored exponent limits.
+    Number result;
+    mpfr_set_q(result.v, sum.get_mpq_t(), nearest);
+    mpfr_sqrt(result.v, result.v, nearest);
+    return result.format();
+}
+
+Decimal::Fraction Decimal::determinant2(const QString &a, const QString &b, const QString &c, const QString &d) {
+    return productResult(coefficient(a) * coefficient(d) - coefficient(b) * coefficient(c),
+                         a.contains('/') || b.contains('/') || c.contains('/') || d.contains('/'));
+}
+
+namespace {
+// Retain the entire binary logarithm as a rational during centering and
+// prediction. The extra guard bits cover closely spaced decimal inputs.
+bool logCoordinate(mpq_class &value) {
+    if (value <= 0) return false;
+    Number number;
+    mpfr_set_prec(number.v, 1024);
+    if (value > mpq_class(1, 2) && value < 2) {
+        value -= 1;
+        mpfr_set_q(number.v, value.get_mpq_t(), nearest);
+        mpfr_log1p(number.v, number.v, nearest);
+    } else {
+        mpfr_set_q(number.v, value.get_mpq_t(), nearest);
+        mpfr_log(number.v, number.v, nearest);
+    }
+    mpfr_get_q(value.get_mpq_t(), number.v);
+    return true;
+}
+
+struct FitMoments {
+    bool logX, logY;
+    mpq_class sx, sy, xx, yy, xy;
+
+    explicit FitMoments(const QString &model)
+        : logX(model == "logfit" || model == "pwrfit"),
+          logY(model == "expfit" || model == "pwrfit") {}
+
+    // Independently rounded logs need not satisfy identities such as
+    // ln(8) = 3 ln(2) exactly. Only clear cancellation at the scale of
+    // the two operands, never small standalone values or exact linear data.
+    mpq_class difference(const mpq_class &a, const mpq_class &b) const {
+        const mpq_class delta = a - b;
+        if ((logX || logY) && (abs(delta) << 900) < abs(a)) return 0;
+        return delta;
+    }
+
+    bool calculate(const QStringList &x, const QStringList &y) {
+        Q_ASSERT(x.size() == y.size() && x.size() >= 2);
+        const long n = x.size();
+        for (int i = 0; i < n; ++i) {
+            auto a = coefficient(x[i]);
+            auto b = coefficient(y[i]);
+            if ((logX && !logCoordinate(a)) || (logY && !logCoordinate(b))) return false;
+            sx += a;
+            sy += b;
+            xx += a * a;
+            yy += b * b;
+            xy += a * b;
+        }
+        xx -= sx * sx / n;
+        yy -= sy * sy / n;
+        xy = difference(xy, sx * sy / n);
+        return true;
+    }
+
+    mpq_class squaredCorrelation() const { return xy * xy / (xx * yy); }
+};
+
+Result fitValue(const mpq_class &value, bool exponential = false) {
+    Number number;
+    mpfr_set_q(number.v, value.get_mpq_t(), nearest);
+    if (!exponential) return number.format(decimalRounding(number.v, [&] { return value; }));
+    mpfr_exp(number.v, number.v, nearest);
+    if (mpfr_inf_p(number.v)) return {{}, Error::Overflow};
+    if (mpfr_zero_p(number.v)) return {{}, Error::Underflow};
+    return number.format();
+}
+}
+
+QString Decimal::bestFit(const QStringList &x, const QStringList &y, const QStringList &models) {
+    // Rank by |r| without taking square roots. Compare at working precision
+    // so guard-bit noise from logarithms cannot break a perfect-fit tie.
+    QString best;
+    Number score, highest;
+    for (const auto &model : models) {
+        FitMoments fit(model);
+        if (!fit.calculate(x, y) || fit.xx == 0) continue;
+        if (fit.yy == 0) return "linfit";
+        const auto squared = fit.squaredCorrelation();
+        mpfr_set_q(score.v, squared.get_mpq_t(), nearest);
+        if (best.isEmpty() || mpfr_greater_p(score.v, highest.v)) {
+            best = model;
+            mpfr_set(highest.v, score.v, nearest);
+        }
+    }
+    return best;
+}
+
+QList<Decimal::Result> Decimal::pairedStatistics(const QString &key, const QStringList &x,
+                                                const QStringList &y, const QString &model,
+                                                const QString &input) {
+    FitMoments fit(model);
+    if (!fit.calculate(x, y)) return {Result{{}, Error::LogArgument}};
+    const long n = x.size();
+    if (key == "cov") return {fitValue(fit.xy / (n - 1))};
+    if (key == "corr") {
+        if (fit.xx == 0 || fit.yy == 0) return {Result{{}, Error::Undefined}};
+        Number result;
+        const auto squared = fit.squaredCorrelation();
+        mpfr_set_q(result.v, squared.get_mpq_t(), nearest);
+        mpfr_sqrt(result.v, result.v, nearest);
+        if (fit.xy < 0) mpfr_neg(result.v, result.v, nearest);
+        return {result.format()};
+    }
+    if (fit.xx == 0) return {Result{{}, Error::SingularFit}};
+    const mpq_class slope = fit.xy / fit.xx;
+    const mpq_class intercept = fit.difference(fit.sy, slope * fit.sx) / n;
+    if (key == "lr") return {fitValue(intercept, fit.logY), fitValue(slope)};
+    auto value = coefficient(input);
+    const bool forward = key == "predy";
+    if ((forward ? fit.logX : fit.logY) && !logCoordinate(value))
+        return {Result{{}, Error::LogArgument}};
+    if (forward) return {fitValue(fit.difference(intercept, -slope * value), fit.logY)};
+    if (slope == 0) return {Result{{}, Error::DivisionByZero}};
+    return {fitValue(fit.difference(value, intercept) / slope, fit.logX)};
+}
+
 // The backend checks the dataset and sample size before calling. Accumulate
 // exactly so subtracting two large, nearly equal terms cannot erase the variance.
 Decimal::Result Decimal::statistic(const QString &key, const QStringList &values) {
+    if (key == "median") {
+        std::vector<mpq_class> sorted;
+        sorted.reserve(values.size());
+        for (const auto &value : values) sorted.push_back(coefficient(value));
+        std::sort(sorted.begin(), sorted.end());
+        const auto mid = sorted.size() / 2;
+        mpq_class median = sorted[mid];
+        if (sorted.size() % 2 == 0) median = (sorted[mid - 1] + median) / 2;
+        Number number;
+        mpfr_set_q(number.v, median.get_mpq_t(), nearest);
+        return number.format(decimalRounding(number.v, [&] { return median; }));
+    }
     const bool extreme = key == "minsig" || key == "maxsig";
     const bool spread = !extreme && key != "mean" && key != "tot";
     mpq_class sum, squares, result;
@@ -795,4 +1984,134 @@ Decimal::Quantity Decimal::quantity(const QString &key, const QString &x, const 
     Number value;
     mpfr_set_q(value.v, result.get_mpq_t(), nearest);
     return {value.format(), unit};
+}
+
+// Regularized incomplete beta I_x(a,b). Keep x and 1-x separately so
+// a tiny tail survives even when its complement rounds to one.
+static void betaTail(mpfr_ptr out, mpfr_ptr x, mpfr_ptr y, int twiceA, int twiceB) {
+    using F = mpf_class;
+    F z(0, 512), a(twiceA, 512), b(twiceB, 512);
+    a /= 2;
+    b /= 2;
+    mpfr_get_f(z.get_mpf_t(), x, nearest);
+    const bool complement = z * (a + b + 2) > a + 1;
+    if (complement) {
+        std::swap(x, y);
+        std::swap(a, b);
+        mpfr_get_f(z.get_mpf_t(), x, nearest);
+    }
+
+    // DLMF 8.17.22. Track successive numerator/denominator convergents
+    // instead of dividing by potentially zero intermediate terms.
+    F p(1, 512), q(1, 512), prevP(0, 512), prevQ(1, 512);
+    const F tolerance = F(1, 512) >> 320;
+    for (long i = 1; ; ++i) {
+        const long m = i / 2;
+        F d(0, 512);
+        if (i % 2) d = -(a+m)*(a+b+m)*z / ((a+i-1)*(a+i));
+        else d = m*(b-m)*z / ((a+i-1)*(a+i));
+        prevP = p + d*prevP;
+        prevQ = q + d*prevQ;
+        p.swap(prevP);
+        q.swap(prevQ);
+        if (abs(p*prevQ - prevP*q) <= tolerance*abs(p*prevQ)) break;
+    }
+    Number alpha, beta, norm;
+    mpfr_set_f(alpha.v, a.get_mpf_t(), nearest);
+    mpfr_set_f(beta.v, b.get_mpf_t(), nearest);
+    mpfr_beta(norm.v, alpha.v, beta.v, nearest);
+    mpfr_pow(x, x, alpha.v, nearest);
+    mpfr_pow(y, y, beta.v, nearest);
+    p /= q*a;
+    mpfr_set_f(out, p.get_mpf_t(), nearest);
+    mpfr_mul(out, out, x, nearest);
+    mpfr_mul(out, out, y, nearest);
+    mpfr_div(out, out, norm.v, nearest);
+    if (complement) mpfr_ui_sub(out, 1, out, nearest);
+}
+
+// For even degrees the regularized beta is a finite binomial sum.
+// Start at k = N with z^N, then accumulate terms down to k = d/2.
+// The ratio (1-z)/z = n*x/d stays rational for stored decimal input.
+static mpq_class exactFTail(int n, int d, const QString &x) {
+    const int count = (n + d) / 2 - 1;
+    const mpq_class ratio = coefficient(x) * n / d;
+    const mpq_class z = 1 / (1 + ratio);
+    mpq_class term;
+    mpz_pow_ui(term.get_num_mpz_t(), z.get_num_mpz_t(), count);
+    mpz_pow_ui(term.get_den_mpz_t(), z.get_den_mpz_t(), count);
+    mpq_class sum = term;
+    for (int k = count; k > d / 2; --k) {
+        term *= ratio * k / (count - k + 1);
+        sum += term;
+    }
+    return sum;
+}
+
+Decimal::Result Decimal::upperTail(const QString &key, const QStringList &args) {
+    Number x(args.last()), out, a, b;
+    if (key == "utpn") {
+        Number mean(args[0]), variance(args[1]);
+        if (mpfr_sgn(variance.v) < 0) return {{}, Error::InvalidNumber};
+        if (mpfr_zero_p(variance.v)) return {mpfr_less_p(x.v, mean.v) ? "1" : "0"};
+        mpfr_sub(x.v, x.v, mean.v, nearest);
+        mpfr_mul_ui(a.v, variance.v, 2, nearest);
+        mpfr_sqrt(a.v, a.v, nearest);
+        mpfr_div(x.v, x.v, a.v, nearest);
+        mpfr_erfc(out.v, x.v, nearest);
+        mpfr_div_ui(out.v, out.v, 2, nearest);
+    } else {
+        constexpr int maxDegrees = 1000000;
+        const int n = roundedSize(args[0], maxDegrees);
+        const int d = key == "utpf" ? roundedSize(args[1], maxDegrees) : 1;
+        if (!n || !d) return {{}, Error::InvalidNumber};
+        const bool student = key == "utpt";
+        if (!student && mpfr_sgn(x.v) <= 0) return {"1"};
+        if (key == "utpc") {
+            // Markov applied to exp(X/4) bounds this tail by 2^(n/2) exp(-x/4).
+            if (mpfr_cmp_ui(x.v, 2*n + 100000) >= 0) return {{}, Error::Underflow};
+            // Q(s+1,z) = Q(s,z) + exp(-z) z^s / Gamma(s+1).
+            // Seed at s=1 or 1/2. Every added term is positive.
+            mpfr_div_ui(x.v, x.v, 2, nearest);
+            mpfr_neg(a.v, x.v, nearest);
+            mpfr_exp(a.v, a.v, nearest);
+            if (n % 2) {
+                mpfr_sqrt(b.v, x.v, nearest);
+                mpfr_erfc(out.v, b.v, nearest);
+                mpfr_mul(a.v, a.v, b.v, nearest);
+                mpfr_const_pi(b.v, nearest);
+                mpfr_sqrt(b.v, b.v, nearest);
+                mpfr_div(a.v, a.v, b.v, nearest);
+            } else {
+                mpfr_set(out.v, a.v, nearest);
+                mpfr_mul(a.v, a.v, x.v, nearest);
+            }
+            for (int k = n % 2 ? 1 : 2; k < n; k += 2) {
+                mpfr_mul_ui(a.v, a.v, 2, nearest);
+                mpfr_div_ui(a.v, a.v, k, nearest);
+                mpfr_add(out.v, out.v, a.v, nearest);
+                mpfr_mul(a.v, a.v, x.v, nearest);
+            }
+        } else {
+            // t² has the F(1,n) distribution. Reflect negative t at zero.
+            if (student) mpfr_sqr(b.v, x.v, nearest);
+            else mpfr_mul_ui(b.v, x.v, n, nearest);
+            const unsigned long denominator = student ? n : d;
+            Number sum;
+            mpfr_add_ui(sum.v, b.v, denominator, nearest);
+            mpfr_ui_div(a.v, denominator, sum.v, nearest);
+            mpfr_div(b.v, b.v, sum.v, nearest);
+            betaTail(out.v, a.v, b.v, denominator, student ? 1 : n);
+            // Bound exact work for large degrees and extreme exponents.
+            // Only a possible decimal midpoint needs the rational sum.
+            if (n % 2 == 0 && d % 2 == 0 && n + d <= 1024 && std::abs(mpfr_get_exp(x.v)) <= 256)
+                return out.format(decimalRounding(out.v, [&] { return exactFTail(n, d, args.last()); }));
+            if (student) {
+                mpfr_div_ui(out.v, out.v, 2, nearest);
+                if (mpfr_sgn(x.v) < 0) mpfr_ui_sub(out.v, 1, out.v, nearest);
+            }
+        }
+    }
+    if (mpfr_zero_p(out.v)) return {{}, Error::Underflow};
+    return out.format();
 }

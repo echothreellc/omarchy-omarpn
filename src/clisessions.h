@@ -24,22 +24,41 @@ public:
                 const QString &defaultName, QTextStream &output, QTextStream &errors);
     static bool validName(const QString &name);
     static QStringList names();
+    struct Preview {
+        QString flags, details, error;
+        QByteArray identity;
+    };
+    Preview preview(const QString &name, bool details = true) const;
     static void help(QTextStream &out);
     static QStringList completions(const QString &before, bool fresh);
 
-    bool open(const QString &name);
+    void updateDefaults(const Backend::SessionDefaults &next, const QString &name) {
+        defaults.angle = next.angle;
+        defaults.base = next.base;
+        defaults.wordSize = next.wordSize;
+        defaultName = name;
+    }
+    using Ask = std::function<bool(const QString &, QString &)>;
+    bool start(QString &name, bool &fresh, const Ask &ask);
+    bool open(const QString &name, const Ask &createPrompt = {});
+    bool busy() const { return lockBusy; }
     bool persist();
+    QString importSession(const QString &name, const QByteArray &data, const QList<QByteArray> &lines);
+    bool finish(const Ask &ask);
     void remember(const QByteArray &command);
     // True when the caller should display the newly loaded stack.
     bool manage(const QString &arguments, const Startup &startup);
     const QString &name() const { return active; }
     const History &history() const { return commands; }
-    void reloadEditor() const;
+
+    std::function<void(const QByteArray &)> onAppend;
+    std::function<void(const History &)> onReset;
+    std::function<bool(const QString &name)> confirmDelete;
 
 private:
     using Lock = std::unique_ptr<QLockFile>;
     Lock acquire(const QString &name);
-    bool load(const QString &name, Backend &candidate, History &history);
+    bool load(const QString &name, Backend &candidate, History &history, QByteArray &identity, QByteArray &bytes);
     bool create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines);
     bool change(const QString &name, bool createNew, const Startup &startup);
     void list();
@@ -54,7 +73,8 @@ private:
     QString defaultName, active;
     std::optional<QString> previous;
     Lock lock;
-    QByteArray lastState;
+    bool lockBusy = false;
+    QByteArray lastState, openedIdentity, historyBytes;
     QList<QByteArray> pending;
     QTextStream &out, &errors;
 };

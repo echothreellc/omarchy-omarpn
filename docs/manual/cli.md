@@ -1,0 +1,365 @@
+# Command-line calculator
+
+[← Desktop calculator](desktop.md) · [Manual](README.md) · [Full-screen terminal calculator →](tui.md)
+
+[Shell completion](#shell-completion) · [Editing and completion](#editing-and-completion) · [Terminal colors](#terminal-colors) · [Reports and full precision](#reports-and-full-precision) · [Registers and stack operations](#registers-and-stack-operations) · [History and autosave](#history-and-autosave) · [Batch output and exit status](#batch-output-and-exit-status) · [Multiline editing](#multiline-editing)
+
+With the combined package or a standard source install, run `omarpn-cli`
+to open the interactive calculator. Desktop and CLI sessions stay separate.
+
+<img src="../screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
+
+For a CLI-only source install, use CMake, a C++17 compiler, pkg-config,
+Qt 6 Core, libedit, GMP, GNU MPC and MPFR 4.2 or later. The CLI runs without a graphical session.
+
+```sh
+cmake -S . -B build/cli -DOMARPN_BUILD_GUI=OFF
+cmake --build build/cli
+cmake --install build/cli --prefix "$HOME/.local"
+```
+
+With `~/.local/bin` on your PATH, try these calculations.
+
+```sh
+omarpn-cli 12 3 /                  # 4
+omarpn-cli '5 fact'                   # 120
+omarpn-cli '3 square 4 square + sqrt'  # 5
+omarpn-cli '-2.5 100 *'           # -250
+printf '12 3 /\n2 +\n' | omarpn-cli  # 6
+```
+
+Use `omarpn-cli -f PATH [LITERAL ...]` to [run a script with initial stack values](scripts.md#pass-arguments-from-the-shell). The last argument becomes X.
+
+Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
+(the golden ratio) as operands. For example, `omarpn-cli 'tau 3 *'` gives
+the circumference of a circle with radius 3. In `--keys` mode, `e` still
+starts an exponent.
+
+At an empty interactive prompt in the CLI or TUI, Enter duplicates X,
+including zero. The copy retains the full value and can be undone with
+`undo`. Backspace at an empty prompt removes X immediately. With text
+in the prompt it edits the draft. In both terminal clients, holding
+Backspace to erase text stops at the empty prompt. After releasing it,
+wait 750 ms before pressing again to remove X. An empty stack stays empty. Neither
+shortcut adds a command to history.
+Whitespace-only input and blank lines in scripts and pipes are ignored.
+
+Each number pushes one operand. Use `dup` to copy the top object,
+`sq` to square x and `rand` to push a random number strictly between 0 and 1.
+`enter`, `square` and `random` are also accepted. On an empty stack `dup`
+reports a missing operand and `enter` does nothing. Random sequences use
+Qt’s random generator and do not reproduce the HP seed sequence.
+For real x, use `neg` to negate x and `sign` to get −1, 0 or 1 according to its sign.
+For example, `-7 neg` gives `7` and `-7 sign` gives `-1`. The keypad’s
+**±** key still changes the sign, including during exponent entry.
+In `--keys` mode, the legacy key ID `sign` still presses **±**.
+
+Use `fact` to calculate the factorial of the top
+value. It must be an integer from 0 through 4000.
+Quote expressions containing `*` so the shell leaves it intact. Run
+`omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
+
+## Shell completion
+
+In Bash, Zsh or Fish, type one of these lines and press Tab before
+launching the calculator. For the session example, include a space after
+`--session`. The file example assumes you are in the repository root.
+
+| Type | What to expect |
+| --- | --- |
+| `omarpn-cli --no-` | Options such as `--no-color` and `--no-config` |
+| `omarpn-tui --session ` | Saved session names shared by both clients |
+| `omarpn-cli -f docs/examples/h` | The script `hypot.rpn` |
+| `omarpn-cli 49 sqr` | `sqrt` |
+| `omarpn-cli help sq` | Matching help topics |
+| `omarpn-cli 100_k` | Units such as `100_km` and `100_kg` |
+
+Both clients suggest compatible launch options. The CLI also completes
+calculator words, register names and reports in expressions. After a
+[script path](scripts.md#pass-arguments-from-the-shell), type literals.
+Unit suffixes still complete there. A folder keeps the path open for
+the next component. Quote shell metacharacters as usual.
+
+The shell controls menus, sorting and insertion. Zsh and Fish can show
+descriptions. In Fish, move to the end of the token before completing.
+For completion inside a word in Zsh, enable `setopt COMPLETE_IN_WORD`.
+The provider ranks exact names before prefixes and substrings. Some
+shells further filter the results.
+
+Tab reads saved session names only when completing a session argument.
+It never opens a session, reads history, runs startup code or evaluates
+your input. For private names such as saved functions, launch the
+calculator and use [interactive completion](#editing-and-completion).
+
+### Enabling completion
+
+The Arch package and CMake install a completion file for each installed
+terminal client. Start a new shell after installation. For a custom
+prefix, put its `bin` directory on PATH and replace `/usr` below with
+the install prefix.
+
+- **Bash** uses `bash-completion` for automatic loading. To try the CLI
+  directly, run `source /usr/share/bash-completion/completions/omarpn-cli`.
+- **Zsh** looks for `_omarpn-cli` and `_omarpn-tui` in
+  `/usr/share/zsh/site-functions`. Include the directory in `fpath`
+  before running `autoload -Uz compinit && compinit`.
+- **Fish** loads files from `/usr/share/fish/vendor_completions.d`.
+  For a custom install, source the matching `omarpn-cli.fish` or
+  `omarpn-tui.fish` file from that prefix.
+
+If suggestions are missing, check `command -v omarpn-cli` or
+`command -v omarpn-tui`. The executable and completion files should
+come from the same build. For a source build without installation,
+use `build/` on PATH and the corresponding files under
+`build/completions/` in place of `/usr/share/`.
+
+## Slash commands
+
+In the interactive CLI and TUI, begin a submission with a slash followed
+by a command name. A bare `/` divides Y by X. You can still enter `12 3 /`,
+`1/3` and `60_m/s` as usual.
+
+| Command | Purpose |
+| --- | --- |
+| `/help`, `/help sqrt` | Browse commands or read about one operation. |
+| `/config list` | Inspect terminal preferences. Use `/config help` for changes. |
+| `/history 10` | List the last ten commands. Omit the count for all retained commands. |
+| `/results sqrt` | Search saved expressions. Omit the query to list results or use a count. |
+| `/full 2` | Inspect level 2 at stored precision. Omit the level for X. |
+| `/run ~/math/example.rpn` | Run a script in this session. Tab completes paths, including names with spaces. |
+| `/export session ~/work.omarpn` | [Export a session, object or table](terminal-transfer.md). Confirm before replacing a file. |
+| `/import session travel ~/work.omarpn` | Create a new saved session. Use `/session use travel` to open it. |
+| `/session list` | List sessions. Use `/session help` for session management. |
+| `/quit` | Exit the interactive calculator. |
+
+On a continuation line, use `/show`, `/back` or `/cancel` to manage the
+draft. Previous colon spellings and bare `help`, `history`, `results` and
+`quit` no longer invoke terminal commands. The bare names are available
+for variables and programs. Calculator operations such as `stack`, `regs`
+and `2 result` keep their RPN syntax. Shell help remains available with
+`omarpn-cli help sqrt` or `omarpn-cli --help sqrt`.
+
+## Editing and completion
+
+The CLI leaves function keys to your terminal and libedit configuration.
+Type `/help` for commands, `status` for calculator modes or `stack` to inspect
+levels. The [desktop shortcuts](desktop.md#keyboard) apply to `omarpn`.
+
+Use **↑** and **↓** to recall commands across launches. Use **←** and
+**→** to move the cursor, edit the line, then press **Enter** to run it.
+Press **Ctrl+R** and type part of a command to search backward through
+history. Press **Ctrl+R** again for an older match, **Enter** to run the
+match, or **Ctrl+G** to cancel. Search includes saved commands unless you
+started with `--fresh`.
+
+Commands and control words are lowercase and case-sensitive. The register
+commands keep their uppercase letters (`A` through `F` and `stoA` through
+`stoF`). Only exact spellings are reserved, even inside single quotes.
+For example, `pos` searches a list or string, while `POS` and `Pos` are
+distinct variable names. Conversion commands accept both ASCII and Unicode
+arrows (`->str` or `→str`, `str->` or `str→`, `->list` or `→list`, `list->` or `list→`).
+Programs also accept `<< >>` for `« »`, `->` for `→`, and `!=`, `<=`, `>=`
+for `≠`, `≤`, `≥`. All seven [games](../examples/README.md) use the Unicode spellings.
+
+Press **Tab** to complete a command, constant, saved variable name or unit.
+For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
+`60_mp` and press **Tab** to complete `60_mph`. Matching in RPN input is case-sensitive.
+If several choices share a prefix, press **Tab** again to list them.
+
+Slash command completion ignores case. Tab prefers names starting with
+what you typed, then looks for the text anywhere in a name. For paths,
+it searches the filename in the directory you entered and preserves the
+file's spelling. For `/help`, it also searches descriptions, usage and
+examples. Try typing `/help square root` and pressing **Tab**.
+
+Type `/help` to list commands or `/help root` to see operand order and an example.
+For `27 3 root → 3`, the rightmost input is x (3) and the number below it
+is y (27). Results also show the top of the stack on the right.
+Press **Tab** after `/help sqr` to complete `sqrt`. From the shell, use
+`omarpn-cli help sqrt` or `omarpn-cli --help sqrt`. Help leaves the stack
+and undo history unchanged. Type `undo` to reverse a step or `/quit` to exit.
+Ctrl+D also exits at an empty prompt. Enter `/quit` by itself. It stays
+out of command history.
+
+
+## Terminal colors
+
+Interactive output follows your terminal palette. Cyan marks the prompt,
+stack levels and labels. Bold green highlights x and red marks errors.
+As you type, the CLI highlights commands and program delimiters in cyan,
+numeric literals in green, names and quoted text in yellow, and units in
+magenta. Numeric literals include fractions, complex numbers, integer
+words, vectors and matrices. The editor checks each array as a whole.
+For example, `[[3][4]] qr` shows the matrix in green and `qr` in cyan.
+A ragged matrix like `[[1][2 3]]` stays red until the rows have equal length.
+
+Red also flags malformed numbers, unknown units and unexpected symbols.
+A name can be a new variable, so its color does not imply it exists.
+Highlighting leaves the input and history unchanged.
+
+Run `omarpn-cli --no-color` or set `NO_COLOR=1` to disable colors.
+One-shot commands, pipes, JSON, keypad mode and dumb terminals stay plain.
+
+
+## Reports and full precision
+
+To inspect the calculator, enter a command at the prompt or put it at the end
+of an expression. These commands leave stack values, registers and undo history intact.
+
+The prompt keeps arrays on one line. Run `stack` to expand them into indented grids with numbered rows and columns.
+
+<img src="../screenshots/cli-dark-stack.png" width="700" alt="Dark CLI theme with the same vector and matrix shown inline and expanded beneath Y and X in the stack report">
+
+| Command | Output |
+| --- | --- |
+| `stack` | Every occupied level, right-aligned up to 100, with `X 1` at the bottom and `Y 2` above it |
+| `regs` | All six registers, A through F |
+| `status` | Angle unit, base, word size, precision, stack depth, observation count and fit model |
+| `vars` | Named variables and their values |
+
+The interactive stack shows one line per array, using dimensions when
+the literal is too wide. X is bold green and Y is cyan when color is enabled.
+Type `stack` to inspect arrays as numbered tables. Wide tables continue
+in column groups with repeated row labels. Use
+`/full stack` for the original bracket notation with stored precision.
+Pipes, scripts and one-shot commands retain literal output.
+
+At the interactive prompt, use `/full` for a one-time view at stored precision.
+For example, after `1 3 /`, type `/full` to see all 64 significant digits.
+The next calculation uses your usual display precision.
+
+| Command | Show at stored precision |
+| --- | --- |
+| `/full` | x only |
+| `/full 2` | y, or use any occupied level number |
+| `/full stack` | Every level, regardless of `stack_depth` |
+| `/full regs` | Registers A–F |
+| `/full vars` | Named variables |
+| `/full results` | Saved calculations and their results |
+
+These commands use the same formatting as `--full`. They leave the stack,
+undo and redo, command history and saved results unchanged.
+
+
+## Registers and stack operations
+
+For example, `42 stoA` stores 42 in A and leaves it on the stack. Use `A` to
+recall it or `regs` to see `A = 42` alongside the other registers. The same
+pattern applies through `stoF` and `F`. With `--full`, all listed levels and
+registers use stored precision. With `--json`, `regs` adds a `registers` object
+to the snapshot.
+
+Use `n pick` to copy level n to the top or `n roll` to move it there.
+Both consume the depth before counting from x (level 1). For example,
+`10 20 30 3 pick` leaves `10 20 30 10` on the stack. `1 pick` duplicates x
+like `enter`, and `2 pick` copies y like `over`.
+
+Use `lastx` to push a copy of x from just before the last successful
+calculation or conversion. For example, `10 4 / lastx` leaves `2.5 4`,
+so `*` returns 10. Repeated recalls, stack operations (including `clear`),
+memory commands, mode changes and failed calculations leave LAST X intact.
+Undo and redo restore it along with the stack. Before the first calculation,
+`lastx` reports that no previous X value is available.
+
+Use `lastarg` to recall all operands of that calculation in their original
+order. For example, `10 4 / lastarg` leaves `2.5 10 4`. A following `-`
+computes 10 − 4 and leaves `2.5 6`. For a unary operation such as `sqrt`,
+`lastarg` and `lastx` both recall x. For `%`, `lastarg` recalls y and x even
+though the calculation also keeps y. Recall is one undoable step and requires
+room for every operand. Older sessions that saved only x recall just that
+value until the next calculation.
+
+
+## History and autosave
+
+The interactive CLI saves the stack, last operands, six registers, named variables, angle unit, number base,
+and word size after each change. By default it keeps the last 100 command lines, skipping
+consecutive duplicates. Type `/history` for a numbered list or `/history 10` for
+the last ten commands. Numbers keep increasing during a session. After command
+101, the list runs from 2 to 101. The history file stores only commands, so
+the next launch numbers those same entries from 1 to 100. Listing history
+leaves the stack and history unchanged.
+By default the interactive CLI saves up to 100 calculator steps across launches.
+Each change counts separately, so `10 4 /` takes three steps. After restarting,
+`undo` restores 10 and 4. You can quit, reopen and use `redo` to divide again.
+A new calculator change clears redo. Command history is separate, so even
+after `clear`, previous values may still be recovered with `undo`.
+The CLI stores its own state under `$XDG_STATE_HOME/omarpn-cli/` (default
+`~/.local/state/omarpn-cli/`), separate from the desktop calculator.
+Only one terminal can open each persistent session at a time, including the
+unnamed session. Use a different name or `--fresh` in another terminal.
+Close older CLI versions before managing their sessions, since those
+versions do not check session locks.
+
+At the interactive prompt, enter a shortcut on its own line to echo and run
+a previous command. History records the expanded command. A failed lookup
+leaves both the stack and history unchanged.
+
+| Shortcut | Command to run |
+| --- | --- |
+| `!!` | Previous command |
+| `!42` | Entry numbered 42 in `/history` |
+| `!-3` | Third most recent command |
+| `!sin` | Most recent command starting with `sin` |
+| `!?sqrt?` | Most recent command containing `sqrt` |
+
+Run `omarpn-cli --fresh` to start empty without reading or writing either file.
+One-shot calculations, pipes, `--json` and `--keys` always run in isolation.
+
+
+## Batch output and exit status
+
+Arguments and pipes print the final top value by default. A [program display](interactive.md#program-display)
+can replace it. Use `--full` for stored precision
+or `--json` for a final display snapshot. A failed operation stops batch input
+with exit status 1. In the prompt, the operands remain available for correction.
+
+**Existing scripts** should add `--keys` to keep the original keypad and JSON
+protocol. See [the command-line examples](../../DEVELOPMENT.md) for details.
+
+## Multiline editing
+
+At the interactive prompt, press **Enter** inside a program or an open
+single-quoted expression to continue at `...>`. Nested programs work with
+either `<< >>` or `« »`. Closing the outer program pushes a program object.
+To store it immediately, include its quoted name and `sto` on the closing line.
+
+```text
+omarpn> « → a b
+...>   « a sq
+...>     b sq + sqrt »
+...> » 'hypotenuse' sto
+omarpn> 3 4 hypotenuse
+X 1  5
+```
+
+In both the CLI and TUI, Enter also continues an open vector, matrix or
+list. Finish the last row and close the outer bracket to submit the whole
+array. For example, the following matrix has determinant −2.
+
+```text
+omarpn> [[1 2]
+...> [3 4]] det
+X 1  -2
+```
+
+End any calculation line with a backslash (`\`) to keep writing. For
+example, enter `3 square \` and then `4 square + sqrt` to get 5.
+
+While the continuation prompt is visible, enter a command on its own line.
+
+| Command | Effect |
+| --- | --- |
+| `/show` | Review the lines entered so far. |
+| `/back` | Remove the last line so you can replace it. Removing the first line returns to the main prompt. |
+| `/cancel` | Discard the draft without changing the stack or history. |
+
+Edit the current line as usual. Blank continuation lines are ignored.
+The CLI joins completed lines with spaces and runs the command once.
+Use **↑** to recall the whole command for editing. **Ctrl+D** on an empty
+line exits without running the draft. Script files still use one command
+line per submission.
+
+---
+
+[← Desktop calculator](desktop.md) · [Manual](README.md) · [CLI settings and sessions →](sessions.md)

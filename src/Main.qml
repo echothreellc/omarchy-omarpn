@@ -9,7 +9,9 @@ ApplicationWindow {
     readonly property int designWidth: 320
     readonly property int designHeight: 440
     readonly property int startupWidth: Math.round(designWidth * 1.3)
-    readonly property int startupHeight: Math.round(designHeight * 1.3)
+    // Reserve two extra stack rows at launch without scaling the keypad.
+    readonly property real stackRowHeight: 18.5
+    readonly property int startupHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
     width: startupWidth
     height: startupHeight
 
@@ -47,7 +49,10 @@ ApplicationWindow {
     readonly property string shift: screenData.shift
     readonly property bool baseMenu: screenData.baseMenu
     readonly property bool angleMenu: screenData.angleMenu
-    readonly property bool choosingMode: baseMenu || angleMenu
+    readonly property bool complexMenu: screenData.complexMenu
+    readonly property string complexMode: screenData.complexMode
+    readonly property bool showComplexMode: complexMode === "POLAR" || Object.keys(screenData.complexRows).length > 0
+    readonly property bool choosingMode: baseMenu || angleMenu || complexMenu
     readonly property string angleUnit: screenData.angleUnit
     readonly property bool second: screenData.second
     readonly property bool hyperbolic: screenData.hyperbolic
@@ -83,24 +88,46 @@ ApplicationWindow {
         if (key === "menu") settings.open()
     }
     Shortcut {
-        sequence: "F5"
-        enabled: !help.visible
+        sequence: "F8"
+        enabled: !settings.visible && !help.visible
         onActivated: {
             settings.page = "statistics"
             settings.open()
         }
     }
     Shortcut {
-        sequence: "F6"
-        enabled: !help.visible
+        sequence: "F5"
+        enabled: !settings.visible && !help.visible
         onActivated: {
             settings.page = "units"
             settings.open()
         }
     }
-    Shortcut { sequence: "F1"; enabled: !help.visible; onActivated: settings.visible ? settings.close() : win.run("menu") }
-    Shortcut { sequence: "?"; enabled: !settings.visible && !win.choosingMode; onActivated: help.visible ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !help.visible; onActivated: Qt.quit() }
+    Shortcut {
+        sequence: "F6"
+        enabled: !settings.visible && !help.visible
+        onActivated: {
+            settings.page = "complex"
+            settings.open()
+        }
+    }
+    Shortcut {
+        sequence: "F11"
+        enabled: !help.visible && !settings.visible
+        onActivated: inspector.inspect(1)
+    }
+    Shortcut {
+        sequence: "F7"
+        enabled: !settings.visible && !help.visible
+        onActivated: {
+            settings.page = "matrix"
+            win.run("menu")
+        }
+    }
+    Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
+    Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
+    Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
+    Shortcut { sequence: "Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
@@ -108,11 +135,11 @@ ApplicationWindow {
         "X":"swap","N":"neg","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
         "Ctrl+Delete":"clear",",":"."
     })
-    Shortcut { sequence: "B"; enabled: win.baseMenu; onActivated: win.run("bin") }
-    Shortcut { sequence: "O"; enabled: win.baseMenu; onActivated: win.run("oct") }
-    Shortcut { sequence: "D"; enabled: win.choosingMode; onActivated: win.run(win.baseMenu ? "dec" : "deg") }
-    Shortcut { sequence: "G"; enabled: win.angleMenu; onActivated: win.run("grad") }
-    Shortcut { sequence: "H"; enabled: win.baseMenu; onActivated: win.run("hex") }
+    Shortcut { sequence: "B"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("bin") }
+    Shortcut { sequence: "O"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("oct") }
+    Shortcut { sequence: "D"; enabled: !settings.visible && (win.baseMenu || win.angleMenu); onActivated: win.run(win.baseMenu ? "dec" : "deg") }
+    Shortcut { sequence: "G"; enabled: !settings.visible && win.angleMenu; onActivated: win.run("grad") }
+    Shortcut { sequence: "H"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("hex") }
     readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
                                        && !settings.visible && !help.visible
     property string shortcutKey: ""
@@ -129,7 +156,9 @@ ApplicationWindow {
             enabled: !help.visible && !settings.visible
                      && !(win.typingWord && /^[0-9A-F]$/.test(modelData))
             onActivated: {
-                const key = win.angleMenu && modelData === "R" ? "rad"
+                const key = win.complexMenu && modelData === "R" ? "A"
+                          : win.complexMenu && modelData === "P" ? "B"
+                          : win.angleMenu && modelData === "R" ? "rad"
                           : win.baseMenu && modelData === "S" ? "E"
                           : win.baseMenu && modelData === "R" ? "F"
                           : win.bindings[modelData] || modelData
@@ -178,7 +207,7 @@ ApplicationWindow {
                 readonly property color tint: modelData === "left" ? win.lavender : win.cyan
                 readonly property bool selected: arrow && win.shift === modelData
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
-                                                || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleUnit))
+                                                || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleMenu ? win.angleUnit : win.complexMode))
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
                 readonly property bool shifted: win.shift !== ""
                                                 && !!win.screenData[win.shift][modelData]
@@ -343,6 +372,7 @@ ApplicationWindow {
     component MenuKey: AbstractButton {
         id: menuKey
         property bool operation: false
+        property int labelSize: operation ? 13 : 16
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredWidth: 1
@@ -358,7 +388,7 @@ ApplicationWindow {
         contentItem: Label {
             text: menuKey.text
             color: menuKey.operation ? win.accent : win.ink
-            font.pixelSize: win.scaled(menuKey.operation ? 13 : 16)
+            font.pixelSize: win.scaled(menuKey.labelSize)
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -370,7 +400,7 @@ ApplicationWindow {
         id: modeButton
         required property bool expanded
         focusPolicy: Qt.NoFocus
-        Layout.preferredWidth: win.scaled(46)
+        Layout.preferredWidth: win.scaled(54)
         Layout.preferredHeight: win.scaled(17)
         contentItem: Label {
             text: modeButton.text + (modeButton.expanded ? " ▴" : " ▾")
@@ -408,6 +438,7 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
+            spacing: win.scaled(2)
             Item {
                 id: stackIcon
                 // Keep every bar the same number of physical pixels at fractional display scales.
@@ -454,6 +485,13 @@ ApplicationWindow {
                 expanded: win.angleMenu
                 onClicked: win.run("angles")
             }
+            ModeButton {
+                objectName: "complexIndicator"
+                visible: win.showComplexMode
+                text: win.complexMode
+                expanded: win.complexMenu
+                onClicked: win.run("coordinates")
+            }
             Label {
                 objectName: "shiftIndicator"
                 visible: win.second || win.shift !== ""
@@ -490,13 +528,10 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
-                objectName: "stackStatus"
-                Layout.minimumWidth: 0
+                text: win.screenData.editing && !stackStatus.visible ? qsTr("Entry") : ""
                 fontSizeMode: Text.HorizontalFit
-                textFormat: Text.PlainText
-                readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
-                opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : win.screenData.editing ? qsTr("Entry") : "")
+                minimumPixelSize: win.scaled(10)
+                Layout.minimumWidth: 0
             }
         }
         Rectangle {
@@ -525,6 +560,27 @@ ApplicationWindow {
                     }
                 }
             }
+            Label {
+                id: stackStatus
+                objectName: "stackStatus"
+                anchors.top: parent.top
+                anchors.topMargin: win.scaled(5)
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: stack.width
+                height: stack.rowHeight
+                visible: text.length > 0
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                color: win.ink
+                font.pixelSize: win.scaled(14)
+                minimumPixelSize: win.scaled(10)
+                fontSizeMode: Text.HorizontalFit
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
+                opacity: dragging && !swipe.ready ? 0.6 : 1
+                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
+            }
             ListView {
                 id: stack
                 readonly property int labelSize: win.scaled(12)
@@ -536,12 +592,29 @@ ApplicationWindow {
                 clip: true
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
-                readonly property int levels: Math.max(1, Math.floor(height / (18.5 * win.uiScale)))
+                readonly property real availableHeight: parent.height - 2 * win.scaled(5)
+                readonly property int capacity: Math.max(2, Math.floor(availableHeight / (win.stackRowHeight * win.uiScale)))
+                readonly property real rowHeight: availableHeight / capacity
+                readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
+                readonly property var topMatrix: win.screenData.matrixRows[win.screenData.rows.length - 1]
+                readonly property int topLines: topMatrix ? Math.min(lines, topMatrix.cells.length) : 1
+                readonly property int levels: lines - topLines + 1
+                onTopLinesChanged: Qt.callLater(alignX)
+                anchors.topMargin: win.scaled(5) + (stackStatus.visible ? rowHeight : 0)
                 model: Math.max(levels, win.screenData.rows.length)
+                // A restored model can precede the first layout. Align the
+                // bottom row after the delegates have their final heights.
+                function alignX() {
+                    forceLayout()
+                    positionViewAtBeginning()
+                }
+                onHeightChanged: Qt.callLater(alignX)
 
                 component StackText: Label {
                     Layout.fillHeight: true
                     Layout.minimumWidth: 0
+                    textFormat: Text.PlainText
+                    clip: true
                     verticalAlignment: Text.AlignVCenter
                     font.family: stack.typeface
                     font.pixelSize: win.scaled(17)
@@ -554,8 +627,13 @@ ApplicationWindow {
                     id: level
                     required property int index
                     readonly property bool entering: win.screenData.editing && index === 0
+                    TapHandler {
+                        enabled: !settings.visible && !level.entering && stackValue.rowIndex >= 0
+                        onTapped: inspector.inspect(win.screenData.depth - stackValue.rowIndex)
+                    }
                     width: stack.width
-                    height: stack.height / stack.levels
+                    readonly property int lineCount: index === 0 ? stack.topLines : 1
+                    height: stack.rowHeight * lineCount
                     radius: win.scaled(3)
                     color: index === 0 ? Qt.alpha(win.accent, 0.14)
                          : index % 2 === 0 ? Qt.alpha(win.ink, 0.055) : "transparent"
@@ -565,8 +643,12 @@ ApplicationWindow {
                         anchors.rightMargin: win.scaled(4)
                         StackText {
                             objectName: "stack-label-" + level.index
+                            Layout.alignment: Qt.AlignTop
+                            Layout.fillHeight: false
+                            Layout.preferredHeight: stack.rowHeight
                             readonly property int number: level.index + (win.screenData.editing ? 0 : 1)
                             text: level.entering ? "›" : number === 1 ? "X 1" : number === 2 ? "Y 2" : String(number)
+                            Layout.minimumWidth: win.scaled(28)
                             Layout.preferredWidth: win.scaled(28)
                             rightPadding: win.scaled(3)
                             horizontalAlignment: Text.AlignRight
@@ -585,8 +667,59 @@ ApplicationWindow {
                             horizontalAlignment: Text.AlignRight
                             font.bold: level.index === 0
                             color: level.index || win.light ? win.ink : win.accent
-                            text: (win.screenData.rows[win.screenData.rows.length-1-level.index] ?? "")
-                                  + (level.entering ? "_" : "")
+                            id: stackValue
+                            Layout.preferredWidth: 1
+                            readonly property int rowIndex: win.screenData.rows.length - 1 - level.index
+                            readonly property var variants: win.screenData.complexRows[rowIndex]
+                            readonly property var matrix: win.screenData.matrixRows[rowIndex]
+                            font.pixelSize: matrix ? win.scaled(15) : win.scaled(17)
+                            fontSizeMode: matrix ? Text.FixedSize : Text.HorizontalFit
+                            lineHeightMode: matrix ? Text.FixedHeight : Text.ProportionalHeight
+                            lineHeight: matrix ? stack.rowHeight : 1
+                            FontMetrics {
+                                id: matrixMetrics
+                                font: stackValue.font
+                            }
+                            FontMetrics {
+                                id: readable
+                                font.family: stack.typeface
+                                font.bold: stackValue.font.bold
+                                font.letterSpacing: stack.tracking
+                                font.pixelSize: win.scaled(13)
+                            }
+                            // Keep columns aligned and omit whole cells whenever
+                            // possible. Only a single oversized value needs eliding.
+                            function matrixPreview(): string {
+                                const cells = matrix.cells.slice(0, level.lineCount)
+                                const lines = cells.map((row, r) => r ? " [" : "[[")
+                                const limit = Math.max(0, width - 1)
+                                let c = 0
+                                for (; c < cells[0].length; ++c) {
+                                    const digits = Math.max(...cells.map(row => row[c].length))
+                                    const sample = lines[0] + (c ? " " : "") + "0".repeat(digits) + "]]"
+                                    if (matrixMetrics.advanceWidth(sample) > limit) break
+                                    for (let r = 0; r < lines.length; ++r)
+                                        lines[r] += (c ? " " : "") + cells[r][c].padStart(digits, " ")
+                                }
+                                return lines.map((line, r) => {
+                                    if (!c) return matrixMetrics.elidedText(line + cells[r][0] + " …", Qt.ElideRight, limit)
+                                    if (c < matrix.columns) return line + " …"
+                                    if (r + 1 === matrix.rows) return line + "]]"
+                                    return line + (r + 1 === lines.length ? "]…" : "] ")
+                                }).join("\n")
+                            }
+                            text: {
+                                if (matrix) return matrixPreview()
+                                if (!variants) {
+                                    const value = win.screenData.rows[rowIndex] ?? ""
+                                    const summary = win.screenData.arraySummaries[rowIndex]
+                                    if (summary && readable.advanceWidth(value) > width) return summary
+                                    return value + (level.entering ? "_" : "")
+                                }
+                                for (const value of variants)
+                                    if (readable.advanceWidth(value) <= width) return value
+                                return variants[variants.length - 1]
+                            }
                         }
                     }
                 }
@@ -610,46 +743,92 @@ ApplicationWindow {
         objectName: "settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
-        height: Math.min(win.scaled(page ? 490 : 420), win.height - win.scaled(16))
+        height: Math.min(win.scaled(page === "writer" ? 660 : page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
+                         win.height - win.scaled(16),
+                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.values.literal ? 156 : 110) : win.height)
         modal: true
         focus: true
         padding: win.scaled(12)
         font.pixelSize: win.scaled(14)
         property string page: ""
-        onClosed: page = ""
+        readonly property bool inspecting: page === "inspect"
+        readonly property bool editingPair: page === "pair"
+        readonly property bool editingDraft: editingPair || page === "writer"
+        readonly property bool editingStatistics: page === "writer" && writer.statistics
+        function returnToStatistics() {
+            page = "statistics"
+            statistics.forceActiveFocus()
+        }
+        Shortcut {
+            sequence: "Esc"
+            enabled: settings.visible && settings.editingStatistics
+            onActivated: settings.returnToStatistics()
+        }
+        function beginArray(mode: string, touch: bool) {
+            const kind = calculator.beginArray(mode)
+            if (!kind) return
+            writer.csv = false
+            writer.statistics = mode === "statistics"
+            writer.showKeypad = touch
+            writer.vector = kind === "vector"
+            page = "writer"
+            writer.selectCell(0, 0)
+        }
+        onClosed: {
+            editor.current.focus = false
+            statistics.regression = false
+            page = ""
+        }
         readonly property var separators: [qsTr("Automatic"), qsTr("Comma"), qsTr("Point")]
         readonly property var formats: [qsTr("Automatic"), qsTr("Fixed"), qsTr("Scientific"), qsTr("Engineering")]
         readonly property var actions: [
+            ["help", qsTr("OmaRPN introduction"), "F1"],
+            ["units", qsTr("Units"), "F5"],
+            ["complex", qsTr("Complex"), "F6"],
+            ["matrix", qsTr("Matrix"), "F7"],
+            ["statistics", qsTr("Statistics"), "F8"],
+            ["inspect", qsTr("Stack Inspector"), "F11"],
             ["group", qsTr("Group thousands")], ["separator", qsTr("Decimal separator"), separators[win.prefs.separator]],
             ["notation", qsTr("Number format"), formats[win.prefs.notation]],
             win.prefs.notation === 0
                 ? ["significant", qsTr("Significant digits"), win.prefs.significant, 1, 20]
                 : ["places", qsTr("Decimal places"), win.prefs.places, 0, 15],
-            ["statistics", qsTr("Statistics"), "F5"],
-            ["units", qsTr("Units"), "F6"],
-            ["tips", qsTr("Using the stack"), "›"], ["help", qsTr("Key reference"), "›"],
             ["about", qsTr("App information"), "›"]
         ]
+        function runAndClose(key: string) {
+            close()
+            win.run(key)
+        }
         function choose(name: string) {
+            if (name === "inspect") { inspector.inspect(1); return }
             if (name === "help") { close(); help.open(); return }
-            if (["tips","about","statistics","units"].includes(name)) { page = name; return }
+            if (["about","statistics","units","complex","matrix"].includes(name)) { page = name; return }
             win.run(name)
         }
         background: Rectangle { color: win.panel; radius: theme.radius; border.color: win.accent }
         contentItem: ColumnLayout {
+            Shortcut { sequence: "F12"; enabled: settings.visible && !settings.editingDraft; onActivated: settings.close() }
             spacing: win.scaled(3)
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
+                    text: settings.inspecting ? qsTr("Stack Inspector")
+                        : settings.page === "writer" ? (writer.statistics ? "ΣDAT" : qsTr("Matrix Writer")) + " · " + writer.dimensions
+                        : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
+                        : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
                     font.bold: true
                     Layout.fillWidth: true
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.page ? qsTr("All settings") : qsTr("Close")
-                    onClicked: settings.page ? settings.page = "" : settings.close()
+                    text: settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting ? qsTr("All settings") : qsTr("Close")
+                    objectName: "settings-back"
+                    onClicked: {
+                        if (settings.editingStatistics) settings.returnToStatistics()
+                        else if (settings.page && !settings.editingDraft && !settings.inspecting) settings.page = ""
+                        else settings.close()
+                    }
                 }
             }
             Repeater {
@@ -659,6 +838,11 @@ ApplicationWindow {
                     required property int index
                     readonly property var modelData: settings.actions[index]
                     objectName: "option-" + modelData[0]
+                    Shortcut {
+                        sequence: /^F[0-9]+$/.test(option.modelData[2]) ? option.modelData[2] : ""
+                        enabled: option.visible && settings.opened
+                        onActivated: settings.choose(option.modelData[0])
+                    }
                     readonly property bool numeric: modelData.length === 5
                     visible: !settings.page
                     Layout.fillWidth: true
@@ -779,53 +963,717 @@ ApplicationWindow {
                     }
                 }
             }
+            ColumnLayout {
+                id: inspector
+                visible: settings.inspecting
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                property var values: ({})
+                property int depth: 0
+                property string copied: ""
+                function inspect(number: int) {
+                    values = calculator.inspectLevel(number)
+                    depth = number
+                    copied = ""
+                    settings.page = "inspect"
+                    settings.open()
+                    if (values.cells) {
+                        Qt.callLater(() => arrayInspector.select(0, 0))
+                        return
+                    }
+                    const flickable = inspectionScroll.contentItem as Flickable
+                    flickable.contentY = 0
+                }
+                function copy(key: string) {
+                    calculator.copyText(key === "cell" ? arrayInspector.cell.literal : values[key])
+                    if (values.cells) arrayInspector.restoreFocus()
+                    copied = key
+                }
+                Shortcut {
+                    sequence: "Ctrl+C"
+                    enabled: settings.visible && settings.inspecting && !!inspector.values.literal
+                    onActivated: inspector.copy("literal")
+                }
+                Label {
+                    objectName: "inspectedLevel"
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: !inspector.values.literal ? qsTr("Empty stack")
+                        : qsTr("Level %1").arg(inspector.depth)
+                          + (inspector.values.cells ? " · " + (inspector.values.matrix
+                             ? qsTr("Matrix (%1)").arg(inspector.values.dimensions)
+                             : qsTr("Vector (%1)").arg(inspector.values.dimensions)) : "")
+                          + (inspector.values.real !== undefined ? " · " + win.complexMode : "")
+                    color: win.accent
+                }
+                ArrayInspector {
+                    id: arrayInspector
+                    onCellChanged: inspector.copied = ""
+                    visible: !!inspector.values.cells
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    values: inspector.values
+                    model: calculator.inspection
+                    unit: win.uiScale
+                    accent: win.accent
+                    ink: win.ink
+                    comma: win.screenData.decimalComma
+                }
+                ScrollView {
+                    id: inspectionScroll
+                    visible: !inspector.values.cells
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentWidth: availableWidth
+                    clip: true
+                    ColumnLayout {
+                        id: inspectionFields
+                        width: inspectionScroll.availableWidth - win.scaled(8)
+                        spacing: win.scaled(6)
+                        Repeater {
+                            id: fieldRows
+                            model: [
+                                ["real", qsTr("Real part"), true],
+                                ["imaginary", qsTr("Imaginary part"), true],
+                                ["magnitude", qsTr("Magnitude"), true],
+                                ["argument", qsTr("Angle") + " · " + win.angleUnit, true],
+                                ["fraction", qsTr("Fraction")],
+                                ["decimal", qsTr("Decimal value"), true],
+                                ["unit", qsTr("Unit")],
+                                ["2", "BIN"], ["8", "OCT"], ["10", "DEC"], ["16", "HEX"],
+                                ["list", qsTr("List (%1)").arg(inspector.values.count ?? 0)],
+                                ["string", qsTr("String")],
+                                ["program", qsTr("Program")],
+                                ["expression", qsTr("Expression")],
+                                ["value", qsTr("Value")]
+                            ].filter(field => inspector.values[field[0]] !== undefined)
+                            delegate: ColumnLayout {
+                                id: part
+                                required property var modelData
+                                readonly property string key: modelData[0]
+                                readonly property string value: inspector.values[key] ?? ""
+                                Layout.fillWidth: true
+                                spacing: win.scaled(1)
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Label {
+                                        text: part.modelData[1]
+                                        color: win.accent
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        fontSizeMode: Text.HorizontalFit
+                                    }
+                                    MenuKey {
+                                        objectName: "copy-" + part.key
+                                        visible: part.value.length > 0 && fieldRows.count > 1
+                                        Layout.fillWidth: false
+                                        Layout.preferredWidth: win.scaled(82)
+                                        Layout.preferredHeight: win.scaled(32)
+                                        operation: true
+                                        text: (inspector.copied === part.key ? "✓ " : "") + qsTr("Copy")
+                                        Accessible.name: qsTr("Copy") + " " + part.modelData[1]
+                                        onClicked: inspector.copy(part.key)
+                                    }
+                                }
+                                Label {
+                                    objectName: "inspect-" + part.key
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.preferredWidth: 1
+                                    font.family: stack.typeface
+                                    font.pixelSize: win.scaled(13)
+                                    wrapMode: Text.WrapAnywhere
+                                    textFormat: Text.PlainText
+                                    text: !part.value ? (inspector.values[part.key + "Error"] ?? "")
+                                          : part.modelData[2] && win.screenData.decimalComma ? part.value.replace(".", ",") : part.value
+                                }
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    visible: !!inspector.values.cells
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(38)
+                    MenuKey {
+                        objectName: "copy-cell"
+                        operation: true
+                        text: (inspector.copied === "cell" ? "✓ " : "") + qsTr("Copy cell")
+                        onClicked: inspector.copy("cell")
+                    }
+                    MenuKey {
+                        objectName: "copy-table"
+                        operation: true
+                        text: (inspector.copied === "table" ? "✓ " : "") + qsTr("Copy as table")
+                        onClicked: inspector.copy("table")
+                    }
+                }
+                MenuKey {
+                    objectName: "copy-literal"
+                    visible: !!inspector.values.literal
+                    text: (inspector.copied === "literal" ? "✓ " : "") + (inspector.values.matrix
+                        ? qsTr("Copy matrix") : inspector.values.vector ? qsTr("Copy vector") : qsTr("Copy value")) + "  (Ctrl+C)"
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(40)
+                    operation: true
+                    onClicked: inspector.copy("literal")
+                }
+            }
+            ColumnLayout {
+                id: editor
+                enabled: visible
+                visible: settings.editingPair
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: win.scaled(4)
+                property TextField current: realField
+                property string error: ""
+                function begin() {
+                    realField.clear()
+                    imaginaryField.clear()
+                    error = ""
+                    settings.page = "pair"
+                    realField.forceActiveFocus()
+                }
+                function submit() {
+                    error = calculator.enterComplex(realField.text, imaginaryField.text)
+                    if (error) return
+                    settings.close()
+                    stack.positionViewAtBeginning()
+                }
+                component PartField: TextField {
+                    required property string caption
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredHeight: win.scaled(42)
+                    placeholderText: caption
+                    placeholderTextColor: Qt.alpha(win.ink, 0.7)
+                    Accessible.name: caption
+                    selectByMouse: true
+                    onActiveFocusChanged: if (activeFocus) editor.current = this
+                    onTextChanged: editor.error = ""
+                    onAccepted: editor.submit()
+                }
+                PartField {
+                    id: realField
+                    objectName: "complexReal"
+                    caption: qsTr("Real part")
+                    KeyNavigation.tab: imaginaryField
+                }
+                PartField {
+                    id: imaginaryField
+                    objectName: "complexImaginary"
+                    caption: qsTr("Imaginary part")
+                    KeyNavigation.tab: realField
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(20)
+                    objectName: "complexError"
+                    text: editor.error
+                    color: win.accent
+                    fontSizeMode: Text.HorizontalFit
+                    horizontalAlignment: Text.AlignHCenter
+                }
+                GridLayout {
+                    columns: 4
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columnSpacing: win.scaled(4)
+                    rowSpacing: win.scaled(4)
+                    Repeater {
+                        model: ["7","8","9","⌫","4","5","6","E","1","2","3","−","0",".","+","⇥"]
+                        delegate: MenuKey {
+                            required property string modelData
+                            objectName: "pair-" + modelData
+                            text: modelData === "." ? win.label(".") : modelData
+                            focusPolicy: Qt.NoFocus
+                            onClicked: {
+                                const field = editor.current
+                                if (text === "⇥") {
+                                    (field === realField ? imaginaryField : realField).forceActiveFocus()
+                                    return
+                                }
+                                if (field.selectedText.length)
+                                    field.remove(field.selectionStart, field.selectionEnd)
+                                else if (text === "⌫" && field.cursorPosition > 0)
+                                    field.remove(field.cursorPosition - 1, field.cursorPosition)
+                                if (text !== "⌫")
+                                    field.insert(field.cursorPosition, text === "−" ? "-" : text)
+                            }
+                        }
+                    }
+                }
+                MenuKey {
+                    objectName: "complexSubmit"
+                    text: qsTr("Enter complex number")
+                    operation: true
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(40)
+                    onClicked: editor.submit()
+                }
+            }
+            ColumnLayout {
+                visible: settings.page === "complex"
+                Shortcut {
+                    sequence: "I"
+                    enabled: settings.visible && settings.page === "complex"
+                    onActivated: settings.runAndClose("imaginaryUnit")
+                }
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: win.scaled(6)
+                Shortcut {
+                    sequence: "E"
+                    enabled: settings.visible && settings.page === "complex"
+                    onActivated: editor.begin()
+                }
+                MenuKey {
+                    objectName: "complex-editor"
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(40)
+                    text: qsTr("Enter complex number") + "  (E)"
+                    labelSize: 14
+                    onClicked: editor.begin()
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columns: 3
+                    columnSpacing: win.scaled(5)
+                    rowSpacing: win.scaled(5)
+                    Repeater {
+                        model: [
+                            ["imaginaryUnit", "i", qsTr("Imaginary unit")],
+                            ["r→c", "R→C", qsTr("Combine")], ["c→r", "C→R", qsTr("Split")],
+                            ["re", "RE", qsTr("Real part")], ["im", "IM", qsTr("Imaginary part")],
+                            ["conj", "CONJ", qsTr("Conjugate")],
+                            ["abs", "ABS", qsTr("Magnitude")], ["arg", "ARG", qsTr("Angle")],
+                            ["sign", "SIGN", qsTr("Direction")]
+                        ]
+                        delegate: MenuKey {
+                            id: complexKey
+                            required property var modelData
+                            objectName: "complex-" + modelData[0]
+                            text: modelData[1] + " " + modelData[2]
+                            onClicked: settings.runAndClose(modelData[0])
+                            contentItem: ColumnLayout {
+                                spacing: 0
+                                Label {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    font.bold: true
+                                    font.pixelSize: win.scaled(17)
+                                    color: win.accent
+                                    text: complexKey.modelData[1]
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    Layout.preferredHeight: win.scaled(30)
+                                    verticalAlignment: Text.AlignVCenter
+                                    fontSizeMode: Text.Fit
+                                    font.pixelSize: win.scaled(12)
+                                    minimumPixelSize: win.scaled(9)
+                                    wrapMode: Text.WordWrap
+                                    text: complexKey.modelData[2]
+                                }
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: win.scaled(44)
+                    spacing: win.scaled(5)
+                    Repeater {
+                        model: ["rect", "polar"]
+                        delegate: MenuKey {
+                            required property string modelData
+                            objectName: "complex-" + modelData
+                            labelSize: 16
+                            operation: win.screenData.complexMode === modelData.toUpperCase()
+                            text: (operation ? "✓ " : "") + modelData.toUpperCase()
+                            onClicked: settings.runAndClose(modelData)
+                        }
+                    }
+                }
+            }
             GridLayout {
+                id: matrixMenu
+                visible: settings.page === "matrix"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                columns: 3
+                columnSpacing: win.scaled(5)
+                rowSpacing: win.scaled(5)
+                readonly property bool canEdit: {
+                    if (!visible || win.screenData.editing) return false
+                    const x = calculator.inspectLevel(1)
+                    return !!(x.matrix || x.vector)
+                }
+                Shortcut {
+                    sequence: "E"
+                    enabled: matrixMenu.visible && matrixMenu.canEdit
+                    onActivated: settings.beginArray("edit", false)
+                }
+                Shortcut {
+                    sequence: "M"
+                    enabled: matrixMenu.visible
+                    onActivated: settings.beginArray("matrix", false)
+                }
+                Shortcut {
+                    sequence: "V"
+                    enabled: matrixMenu.visible
+                    onActivated: settings.beginArray("vector", false)
+                }
+                Repeater {
+                    model: [["matrix", qsTr("New matrix"), "M"], ["vector", qsTr("New vector"), "V"],
+                            ["edit", qsTr("Edit x"), "E"]]
+                    delegate: MenuKey {
+                        id: matrixAction
+                        Layout.preferredHeight: 1.3
+                        required property var modelData
+                        objectName: "matrix-" + modelData[0]
+                        enabled: modelData[0] !== "edit" || matrixMenu.canEdit
+                        opacity: enabled ? 1 : 0.4
+                        operation: true
+                        text: modelData[1] + "\n" + modelData[2]
+                        contentItem: Label {
+                            text: matrixAction.text
+                            color: win.accent
+                            font.pixelSize: win.scaled(14)
+                            font.weight: Font.DemiBold
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.WordWrap
+                            fontSizeMode: Text.Fit
+                            minimumPixelSize: win.scaled(9)
+                        }
+                        onClicked: settings.beginArray(modelData[0], true)
+                    }
+                }
+                Repeater {
+                    model: calculator.matrixKeys
+                    delegate: MenuKey {
+                        required property string modelData
+                        objectName: "matrix-" + modelData
+                        text: modelData.toUpperCase()
+                        onClicked: {
+                            settings.close()
+                            win.run(modelData)
+                        }
+                    }
+                }
+                MenuKey {
+                    objectName: "matrix-multiline"
+                    Layout.columnSpan: 3
+                    checkable: true
+                    checked: win.prefs.multilineMatrices
+                    text: qsTr("Multiline matrices") + (checked ? "   ✓" : "   –")
+                    onClicked: win.run("multilineMatrices")
+                }
+            }
+            MatrixWriter {
+                id: writer
+                objectName: "matrixWriter"
+                visible: settings.page === "writer"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                draft: calculator.draft
+                unit: win.uiScale
+                accent: win.accent
+                ink: win.ink
+                panel: win.panel
+                comma: win.screenData.decimalComma
+                onSubmitted: {
+                    error = calculator.submitArray()
+                    if (error) return
+                    if (writer.statistics) {
+                        settings.returnToStatistics()
+                        return
+                    }
+                    settings.close()
+                    stack.positionViewAtBeginning()
+                }
+            }
+            ColumnLayout {
                 id: statistics
                 visible: settings.page === "statistics"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                columns: 2
-                columnSpacing: win.scaled(5)
-                rowSpacing: win.scaled(5)
-                Repeater {
-                    model: [
-                        ["sig+", "Σ+", qsTr("Add x")], ["sig-", "Σ−", qsTr("Return last")],
-                        ["nsig", "NΣ", qsTr("Count")], ["clsig", "CLΣ", qsTr("Clear data")],
-                        ["mean", "MEAN", qsTr("Mean")], ["tot", "TOT", qsTr("Total")],
-                        ["minsig", "MINΣ", qsTr("Minimum")], ["maxsig", "MAXΣ", qsTr("Maximum")],
-                        ["sdev", "SDEV", qsTr("Sample std. dev.")], ["psdev", "PSDEV", qsTr("Population std. dev.")],
-                        ["var", "VAR", qsTr("Sample variance")], ["pvar", "PVAR", qsTr("Population variance")]
-                    ]
-                    delegate: MenuKey {
-                        id: stat
-                        required property var modelData
-                        objectName: "stat-" + modelData[0]
-                        text: modelData[1] + " " + modelData[2]
-                        onClicked: {
-                            settings.close()
-                            win.run(modelData[0])
-                        }
-                        contentItem: ColumnLayout {
-                            spacing: 0
-                            Label {
-                                Layout.alignment: Qt.AlignHCenter
-                                font.bold: true
-                                color: win.accent
-                                text: stat.modelData[1] + (stat.modelData[0] === "nsig" ? " = " + win.screenData.observations : "")
+                spacing: win.scaled(5)
+                property bool regression: false
+                readonly property var equations: ({
+                    linfit: "y = b + mx", logfit: "y = b + m ln(x)",
+                    expfit: "y = b exp(mx)", pwrfit: "y = b xᵐ"
+                })
+                readonly property int columns: win.screenData.statColumns
+                readonly property bool editable: win.screenData.canEditStatistics
+                Shortcut {
+                    sequence: "E"
+                    enabled: statistics.visible && statistics.editable
+                    onActivated: settings.beginArray("statistics", false)
+                }
+                Shortcut { sequence: "R"; enabled: statistics.visible; onActivated: statistics.regression = true }
+                Shortcut { sequence: "D"; enabled: statistics.visible; onActivated: statistics.regression = false }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(36)
+                    Label {
+                        objectName: "stat-dimensions"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        color: win.accent
+                        font.bold: true
+                        fontSizeMode: Text.HorizontalFit
+                        text: "ΣDAT   " + win.screenData.observations + " × " + statistics.columns
+                    }
+                    MenuKey {
+                        objectName: "stat-edit"
+                        Layout.preferredWidth: 1.35
+                        operation: true
+                        enabled: statistics.editable
+                        opacity: enabled ? 1 : 0.4
+                        text: qsTr("Edit data") + "  ·  E"
+                        onClicked: settings.beginArray("statistics", true)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(35)
+                    MenuKey {
+                        objectName: "stat-data"
+                        text: qsTr("Data")
+                        operation: !statistics.regression
+                        labelSize: 14
+                        onClicked: statistics.regression = false
+                    }
+                    MenuKey {
+                        objectName: "stat-regression"
+                        text: qsTr("Regression")
+                        operation: statistics.regression
+                        labelSize: 14
+                        onClicked: statistics.regression = true
+                    }
+                }
+                GridLayout {
+                    visible: !statistics.regression
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: win.scaled(300)
+                    columns: 3
+                    columnSpacing: win.scaled(4)
+                    rowSpacing: win.scaled(4)
+                    Repeater {
+                        model: [
+                            ["sig+", "Σ+", qsTr("Add x")], ["sig-", "Σ−", qsTr("Return last")],
+                            ["nsig", "NΣ", qsTr("Count")], ["stosig", "STOΣ", qsTr("Store data")],
+                            ["rclsig", "RCLΣ", qsTr("Recall data")], ["clsig", "CLΣ", qsTr("Clear data")],
+                            ["mean", "MEAN", qsTr("Mean")], ["median", "MEDIAN", qsTr("Median")],
+                            ["tot", "TOT", qsTr("Total")], ["minsig", "MINΣ", qsTr("Minimum")],
+                            ["sdev", "SDEV", qsTr("Sample std. dev.")], ["var", "VAR", qsTr("Sample variance")],
+                            ["maxsig", "MAXΣ", qsTr("Maximum")], ["psdev", "PSDEV", qsTr("Population std. dev.")],
+                            ["pvar", "PVAR", qsTr("Population variance")]
+                        ]
+                        delegate: MenuKey {
+                            id: stat
+                            required property var modelData
+                            objectName: "stat-" + modelData[0]
+                            text: modelData[1] + " " + modelData[2]
+                            onClicked: settings.runAndClose(modelData[0])
+                            contentItem: ColumnLayout {
+                                spacing: 0
+                                Label {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    font.bold: true
+                                    color: win.accent
+                                    text: stat.modelData[1]
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: 0
+                                    verticalAlignment: Text.AlignVCenter
+                                    fontSizeMode: Text.Fit
+                                    font.pixelSize: win.scaled(12)
+                                    minimumPixelSize: win.scaled(8)
+                                    wrapMode: Text.Wrap
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 2
+                                    text: stat.modelData[2]
+                                }
                             }
-                            Label {
+                        }
+                    }
+                }
+                ColumnLayout {
+                    id: regressionPanel
+                    visible: statistics.regression
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: win.scaled(300)
+                    spacing: win.scaled(4)
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: win.scaled(56)
+                        spacing: win.scaled(8)
+                        Repeater {
+                            model: [qsTr("Independent column"), qsTr("Dependent column")]
+                            delegate: ColumnLayout {
+                                id: selector
+                                required property string modelData
+                                required property int index
+                                readonly property int value: index === 0 ? win.screenData.xColumn : win.screenData.yColumn
+                                readonly property string name: index === 0 ? "xcol" : "ycol"
                                 Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                fontSizeMode: Text.HorizontalFit
-                                font.pixelSize: win.scaled(12)
-                                text: stat.modelData[2]
+                                Layout.fillHeight: true
+                                Layout.preferredWidth: 1
+                                spacing: win.scaled(2)
+                                Label {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: (selector.index === 0 ? "X  ·  " : "Y  ·  ") + selector.modelData
+                                    fontSizeMode: Text.HorizontalFit
+                                    font.pixelSize: win.scaled(12)
+                                    minimumPixelSize: win.scaled(9)
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    spacing: 0
+                                    MenuKey {
+                                        objectName: "stat-" + selector.name + "-minus"
+                                        text: "−"
+                                        autoRepeat: true
+                                        enabled: selector.value > 1
+                                        opacity: enabled ? 1 : 0.35
+                                        onClicked: calculator.selectColumn(selector.index === 0,
+                                            Math.min(selector.value - 1, Math.max(1, statistics.columns)))
+                                    }
+                                    Label {
+                                        objectName: "stat-" + selector.name
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        horizontalAlignment: Text.AlignHCenter
+                                        fontSizeMode: Text.HorizontalFit
+                                        minimumPixelSize: win.scaled(10)
+                                        font.bold: true
+                                        color: selector.value > statistics.columns ? win.ink : win.accent
+                                        text: selector.value
+                                    }
+                                    MenuKey {
+                                        objectName: "stat-" + selector.name + "-plus"
+                                        text: "+"
+                                        autoRepeat: true
+                                        enabled: selector.value < statistics.columns
+                                        opacity: enabled ? 1 : 0.35
+                                        onClicked: calculator.selectColumn(selector.index === 0, selector.value + 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: win.scaled(33)
+                        Layout.topMargin: win.scaled(3)
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: win.screenData.error || qsTr("Fit model")
+                            font.bold: true
+                            font.pixelSize: win.scaled(13)
+                            minimumPixelSize: win.scaled(9)
+                            fontSizeMode: Text.HorizontalFit
+                            elide: Text.ElideRight
+                        }
+                        MenuKey {
+                            objectName: "stat-bestfit"
+                            Layout.fillWidth: false
+                            Layout.preferredWidth: win.scaled(88)
+                            text: "BESTFIT"
+                            labelSize: 12
+                            onClicked: win.run("bestfit")
+                        }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: win.scaled(96)
+                        columns: 2
+                        rowSpacing: win.scaled(4)
+                        columnSpacing: win.scaled(8)
+                        Repeater {
+                            model: ["linfit", "logfit", "expfit", "pwrfit"]
+                            delegate: MenuKey {
+                                id: fit
+                                required property string modelData
+                                objectName: "stat-" + modelData
+                                operation: modelData === win.screenData.fitModel
+                                text: modelData.toUpperCase()
+                                onClicked: win.run(modelData)
+                                contentItem: ColumnLayout {
+                                    spacing: 0
+                                    Label {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        color: fit.operation ? win.accent : win.ink
+                                        font.bold: true
+                                        font.pixelSize: win.scaled(13)
+                                        text: (fit.operation ? "✓ " : "") + fit.text
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        Layout.minimumHeight: 0
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        font.pixelSize: win.scaled(12)
+                                        minimumPixelSize: win.scaled(9)
+                                        fontSizeMode: Text.Fit
+                                        text: statistics.equations[fit.modelData]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.topMargin: win.scaled(3)
+                        text: qsTr("Calculate")
+                        font.bold: true
+                        font.pixelSize: win.scaled(13)
+                    }
+                    Repeater {
+                        model: [["corr", "cov", "lr"], ["predx", "predy"]]
+                        delegate: RowLayout {
+                            id: fitRow
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.preferredHeight: win.scaled(39)
+                            spacing: win.scaled(8)
+                            Repeater {
+                                model: fitRow.modelData
+                                delegate: MenuKey {
+                                    required property string modelData
+                                    objectName: "stat-" + modelData
+                                    text: modelData.toUpperCase()
+                                    labelSize: 14
+                                    onClicked: settings.runAndClose(modelData)
+                                }
                             }
                         }
                     }
                 }
             }
             ScrollView {
-                visible: settings.page === "tips" || settings.page === "about"
+                visible: settings.page === "about"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -835,12 +1683,7 @@ ApplicationWindow {
                     width: details.availableWidth
                     wrapMode: Text.Wrap
                     lineHeight: 1.25
-                    text: settings.page === "tips" ? qsTr("Swipe right on the stack to undo and left to redo.") + "\n\n"
-                        + qsTr("Press ← then A–F to store x. Tap the letter to recall it.") + "\n\n"
-                        + qsTr("Separate numbers with SPC. ENTER finishes the line or duplicates x when idle.") + "\n\n"
-                        + qsTr("Type a depth, then → and x↔y to roll that level to the top.") + "\n\n"
-                        + qsTr("Use ± after EEX for a negative exponent. LOGₓ takes y then base x.")
-                        : qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
+                    text: qsTr("OmaRPN %1").arg(Qt.application.version) + "\nEcho Three, LLC\n\n" + qsTr("A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.")
                 }
             }
         }

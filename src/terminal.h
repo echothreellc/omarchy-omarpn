@@ -1,0 +1,102 @@
+#pragma once
+
+#include "clisessions.h"
+#include "clihelp.h"
+
+namespace Terminal {
+QString configDirectory();
+struct Setting {
+    QString initial, range, option = {};
+    QStringList values() const { return range.contains('|') ? range.split('|') : QStringList{}; }
+};
+struct Config {
+    static const QMap<QString, Setting> &registry();
+    static QString path();
+    QMap<QString, QString> saved;
+    QString value(const QString &key) const;
+    bool read(QTextStream &errors);
+    bool write(const QString &key, const QString &value, QTextStream &errors);
+    void displayOptions(Backend &engine) const;
+    Backend::SessionDefaults defaults;
+    QString session;
+    QString color = "auto";
+    QString prompt;
+    bool enabled = true;
+    bool highlight = true;
+    int stackDepth = 10;
+    int precision = 10;
+    int historySize = 100;
+
+    bool assign(const QString &key, const QString &value);
+    void load(QTextStream &errors);
+    void apply(Backend &engine, QString &name, bool fresh) const;
+    bool colorsEnabled(bool noColor) const;
+};
+
+struct Evaluation {
+    QString report, token, error, path;
+    qsizetype line = 0;
+    QString completed = {};
+    bool ok() const { return error.isEmpty(); }
+};
+
+// Batch evaluation never touches interactive history or session files.
+Evaluation evaluate(Backend &engine, const QString &line, bool record = false);
+struct TestRun {
+    QString error;
+    QStringList stack, display;
+};
+TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
+                const std::function<void(Backend &)> &attach = {}, Backend::Observer observer = {});
+// Project canonical instruction ranges onto a frozen editor revision.
+struct SourceMap {
+    QList<Backend::SourceRange> ranges;
+    QMap<int, int> firstOnLine;
+    SourceMap(const QString &canonical, const QString &draft, const QList<Backend::SourceRange> &sites);
+};
+enum class Resume { Into, Over, Out, Continue, Stop };
+using Pause = std::function<Resume(const Backend &, const QList<Backend::DebugFrame> &,
+                                   const QString &error, bool caught)>;
+using Breakpoint = std::function<bool(const Backend::DebugFrame &)>;
+Backend::Observer debugger(Pause pause, Breakpoint breakpoint = {});
+Evaluation runScript(Backend &engine, const QString &path, bool record = false);
+CommandHelp paletteHelp(const Backend &engine, const QString &topic);
+CommandHelp lookupHelp(const Backend &engine, const QString &topic);
+
+enum class Action { None, Display, Results, History, Help, Quit };
+struct Reply {
+    Action action = Action::None;
+    Evaluation evaluation;
+    bool stored = false;
+    int level = 0;
+    int historyStart = 0;
+    QString topic;
+    QList<Backend::ResultRow> results;
+};
+
+enum class IdleKey { Enter, Backspace };
+
+class Workspace {
+public:
+    Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
+              bool enableStartup, bool full = false);
+    Config &preferences;
+    const Config launch;
+    QTextStream &output, &errors;
+    std::function<bool(const QString &)> confirm;
+    QString settingDetails(const QString &name, bool changesOnly = false) const;
+    bool configure(const QString &args);
+    CliSessions sessions;
+    std::function<void(const QString &)> onExpansion;
+    Evaluation startup(Backend &target) const;
+    struct EditResult { QString error; bool persisted = false; };
+    EditResult editDefinition(const QString &session, const Backend::DefinitionEdit &edit);
+    Reply idle(IdleKey key);
+    Reply submit(QString line);
+
+private:
+    Backend &engine;
+    Reply transfer(const QString &line);
+    bool enableStartup, full;
+};
+}

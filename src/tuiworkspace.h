@@ -1,0 +1,52 @@
+#pragma once
+#include "terminal.h"
+#include "terminalinput.h"
+#include "tuiscreen.h"
+
+namespace Tui {
+class Program;
+class Workspace {
+public:
+    Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config, Program &program);
+    void refresh();
+    bool paletteReady();
+    bool input(Event event, Screen &screen, QTextStream &output, QString &messages);
+    View view;
+    Draft draft;
+
+private:
+    static void toggleBreakpoint(SourceView &source, const Terminal::SourceMap &map, int line);
+    Terminal::TestRun debug(SourceView &source, Screen &screen);
+    void programActions(Event event, Screen &screen);
+    void selectProgram(const QString &name);
+    void sourceInput(Event event, Screen &screen, QTextStream &output, QString &messages);
+    void finishEdit(QTextStream &output, QString &messages);
+    void gridInput(Event event, Screen &screen, QTextStream &output, QString &messages);
+    void panelInput(Event event, Screen &screen, QTextStream &output, QString &messages);
+    QElapsedTimer browserRefresh;
+    void sessionInput(Event event, Screen &screen, QTextStream &output, QString &messages);
+    void sessionPreview(bool refresh);
+    void openPanel(const QString &name);
+    void help();
+    Binding browse(Event event, int height);
+    void search(Event event);
+    void externalEditor(Screen &screen);
+    Terminal::BackspaceGuard backspace;
+    QElapsedTimer paletteDelay;
+    void updatePalette(bool immediate);
+    void complete();
+    void acceptCompletion();
+    size_t prefixStart = 0, prefixEnd = 0;
+    void recall(int step);
+    QString submission();
+    void present(const Terminal::Reply &reply, QTextStream &output);
+
+    Program &program;
+    Backend &engine;
+    Terminal::Workspace &commands;
+    bool full, fresh;
+    const Terminal::Config &config;
+    int historyIndex = -1;
+    Draft saved;
+};
+}

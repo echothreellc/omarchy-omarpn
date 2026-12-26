@@ -2,19 +2,66 @@
 
 ## Building and testing
 
-The build requires CMake, a C++17 compiler, make, pkg-config, libedit, GMP, MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
+The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw (Arch package `ncurses`), GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Install on Omarchy](README.md#install-on-omarchy).
 
 | Command | Purpose |
 | --- | --- |
-| `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
-| `bin/test` | Rebuild and run the Qt tests offscreen |
+| `bin/build` | Build `build/omarpn`, `build/omarpn-cli` and `build/omarpn-tui` |
+| `bin/test` | Rebuild and run the terminal, CLI, TUI, headless and offscreen Qt tests |
 | `bin/numeric-test` | Compare 10,000 calculations against independent references |
-| `bin/coverage` | Check line coverage with GCC and gcov |
+| `bin/coverage` | Check line coverage and report branch coverage with GCC and gcov |
+| `bin/sanitize` | Run the same suites under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
-CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. See `build/coverage/coverage.txt` for the full report. The Hyprland event tests need permission to bind temporary Unix sockets.
+CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, and `src/keypad.cpp`. The CLI minimums are 95% for `cli.cpp`, `terminal.cpp` and `hp48.cpp` and 90% for `clieditor.cpp`, `terminalinput.cpp` and `clisessions.cpp`. Inspect `build/coverage/coverage.txt` for per-file line and branch results and the adjacent `*.cpp.gcov` files for individual branches. Branch counts include compiler-generated paths and can vary across toolchains, so CI reports them without a threshold.
+
+The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and HP 48 transfer cases. They run as part of `bin/test`. The Hyprland event tests need permission to bind temporary Unix sockets.
+
+`bin/sanitize` builds separately under `build/sanitize/` and accepts CTest arguments such as `-R cli`. CI runs this extra pass on x86_64. Leak detection is enabled by default. Run `bin/sanitize --repeat until-fail:2` to check each suite twice. CTest selects the compose input method for the offscreen Qt tests so desktop input plugins do not affect the results. The installed application keeps the desktop’s input method.
 
 See the [roadmap](ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
+
+## Contributing terminal changes
+
+Start with the [CLI](docs/manual/cli.md) and [TUI](docs/manual/tui.md)
+manuals. Reproduce the behavior with `--fresh --no-config` in each client.
+For changes involving persistence, set both `XDG_CONFIG_HOME` and
+`XDG_STATE_HOME` to fresh absolute directories under `build/`. The clients
+share interactive settings, startup scripts, history and session locks.
+
+| Change | Where to test |
+| --- | --- |
+| Commands, reports, session transitions and rollback | [Shared terminal tests](tests/terminal_tests.cpp) |
+| CLI editing, raw history, pipes, JSON and script arguments | [CLI tests](tests/cli.sh) |
+| Palette delay, keys, paste, clipboard, resize and terminal restoration | [TUI tests](tests/tui.py) |
+| Shell completion protocol and real Bash, Zsh and Fish interactions | [Protocol](tests/completion.py) and [shell](tests/shell_completion.py) tests |
+
+Test a new slash command in both clients. Check partial input, help,
+highlighting and completion, including names containing spaces. Keep
+bare `/` available for division. Check cancellations and failures against
+the original draft, stack and undo history. For save changes, load a
+fixture from [tests/fixtures](tests/fixtures), reopen it after a change
+and check that interrupted writes and unsupported records preserve data.
+
+Run `bin/test` first. These additional checks use a private tmux server
+and temporary terminal profiles. Run the timing scripts on a quiet machine
+and compare the same build type, architecture and terminal dimensions.
+
+```sh
+(
+  cd build || exit 1
+  python3 ../tests/tmux_smoke.py ./omarpn-tui
+  python3 ../tests/terminal_timing.py ./omarpn-cli ./omarpn-tui
+  python3 ../tests/completion_timing.py ./omarpn-cli ./omarpn-tui
+)
+```
+
+The terminal timings report the first sample and median of ten further
+runs. They cover a full 100-level stack, F11 on a 32 × 32 matrix,
+10,000 history entries and immediate Tab completion. The separate shell
+measurements include process startup and compare zero and 500 sessions.
+The timings have no speed threshold. Follow the [release checks](docs/RELEASING.md)
+for live emulators, SSH and native packages.
 
 ## Numerical differential testing
 
@@ -36,15 +83,31 @@ bin/numeric-test --seed 4829107 --case 15186
 Every run starts with fixed boundary checks. Subsequent cases cycle through
 arithmetic, extreme exponents, cancellation, chained operations, exact
 fractions, statistics, roots, powers, logs, exponentials, trigonometry,
-hyperbolic functions, factorials and domain errors. Each case gets its own
+hyperbolic functions, factorials, domain errors, rectangular complex arithmetic,
+magnitudes, principal angles, complex directions, square roots, integer
+powers, exponentials, logarithms, complex powers, general roots and all 12
+complex trigonometric and hyperbolic functions. Inverse cases include both
+sides of each branch cut.
+Each case gets its own
 random generator derived from the seed and one-based case number. The
 driver starts a clean calculator for each expression.
 
 The reference uses Python decimals, exact fractions and integers, and the
 pure-Python backend of mpmath. It uses 250 decimal digits for inexact work
 and rounds intermediate stack results to 64 digits with ties to even.
+Complex integer powers use repeated decimal multiplication at 3,000 digits
+to preserve halfway cases independently of the engine.
 It checks exact fraction labels and expected error messages separately.
 Any discrepancy fails the run, including a single last-place difference.
+For UTPF with even degrees, a terminating binomial sum can verify a
+decimal midpoint exactly. For example, case 92078 with seed 4829107
+uses `34 42 7 utpf`. Sum the binomial probabilities for 21 through 37
+successes in 37 trials with success probability 3/20. The exact tail
+ends in 3125, and ties-to-even retains 312. The calculator checks possible
+midpoints this way when the degrees sum to at most 1,024 and the
+absolute binary exponent of the input is at most 256. Larger cases
+keep the high-precision beta evaluation to bound rational arithmetic.
+
 The runner recalculates mismatches at 500 digits to detect an unstable
 reference. A timeout or premature driver exit also fails the run.
 
@@ -59,7 +122,7 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 The [design proposals](docs/proposals/README.md) cover [local MCP access](docs/proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](docs/proposals/CROSS_PLATFORM.md).
 
-The desktop app and the command-line calculator share `omarpn_core`. It uses Qt 6 Core and MPFR. Qt Quick, the system clipboard, Omarchy settings, and window management stay in the desktop client.
+All three calculators share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick and window management stay in the desktop client. The TUI uses ncursesw and optionally calls `wl-copy` for local Wayland copies. The desktop and TUI use the same Omarchy language catalogs.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 
@@ -71,6 +134,46 @@ ctest --test-dir build/headless --output-on-failure
 ```
 
 This computes (3 + 4)². The JSON output includes `"rows":["49"]`. With `--keys` alone, the client reads one key per line from standard input and emits a JSON snapshot after each key. The process keeps the same stack until it exits. For example, `printf 'paste 1.25\nenter\n+\n' | ./build/headless/omarpn-cli` finishes with 2.5.
+
+On a fresh configure, `OMARPN_BUILD_TUI` defaults to the value of
+`OMARPN_BUILD_GUI`. Set both explicitly when reusing a build directory.
+Use `-DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON` for both terminal clients
+or `-DOMARPN_BUILD_TUI=OFF` to skip ncurses discovery. The TUI test uses
+Python 3.11 or later, `script` from util-linux and a pseudo-terminal. Run `bin/test -R '^tui$'` or
+`python3 tests/tui.py /usr/bin/omarpn-tui` to check an installed binary.
+
+The [TUI event loop](src/tui.cpp) submits commands through
+[the workspace](src/tuiworkspace.cpp). Keep ncurses drawing, terminal
+modes and key decoding in [tuiscreen.cpp](src/tuiscreen.cpp). Route
+program pauses through [tuiprogram.cpp](src/tuiprogram.cpp) and keep
+help, actions and footer bindings together in [tuimenu.cpp](src/tuimenu.cpp).
+The TUI and desktop load the same [catalogs](src/catalogs.qrc).
+
+[tuieditor.cpp](src/tuieditor.cpp) keeps draft text, character offsets,
+selection and edit history independent of the calculator. The layout
+maps character positions to terminal cells. [tuiexternal.cpp](src/tuiexternal.cpp)
+handles the private editor file. The terminal tests use isolated editor
+scripts and check file permissions, failure recovery and import without
+submission.
+
+For a terminal frontend, link `omarpn_terminal`. This internal library depends
+on `omarpn_core` and works without a terminal editor or display server.
+
+- [terminal.h](src/terminal.h) exposes configuration, help, evaluation and
+  `Terminal::Workspace`. Open the session before running startup. Attach
+  interactive program callbacks after startup. Submit each completed command
+  once and render the returned action and diagnostics. Read the backend
+  directly for redraws. Session messages go to caller-supplied text streams.
+- [terminalinput.h](src/terminalinput.h) provides completion, continuation
+  detection, semantic highlighting and program key codes. Convert QString
+  offsets to display columns in the frontend.
+  Use `completeInteractive()` only for local terminal editors. It may read
+  directory entries for `/run`, `/import` and `/export`, and saved session names
+  for `/session` and `/config set default_session`. Ordinary `complete()` and highlighting do
+  not enumerate paths.
+- [terminal_tests.cpp](tests/terminal_tests.cpp) exercises the library directly
+  and compares a saved CLI session when `script` is installed. Run it with
+  `bin/test -R '^terminal$'`.
 
 For a C++ client, link `omarpn_core` and include [backend.h](src/backend.h). Create one `Backend` per independent calculator.
 
@@ -146,6 +249,33 @@ function. Use `press("call", "cube")` to invoke it or paste a quoted
 expression and send `press("eval")`. Use `Backend::tokenize()` for CLI lines
 so quoted expressions containing spaces remain one operand.
 
+For interactive programs, register a `setProgramPrompt` callback. It receives
+a prompt, an editable string pointer (null for `msgbox`) and
+`Backend::InputOptions`. The engine resolves [input options](docs/manual/interactive.md#interactive-programs)
+before calling the frontend. The cursor is a zero-based Unicode character
+offset, with −1 for end of line. Return false to cancel. When syntax
+verification fails, the engine calls again with `retry` set and the previous
+reply ready for editing. Keep responses out of command history.
+
+### HP 48 transfer checks
+
+[The translator](src/hp48.cpp) targets the ASCII transfer format in
+[The HP 48 Handbook, pp. 46–47](https://literature.hpcalc.org/community/hp48-handbook-ed1.pdf#page=46).
+Add a round trip in `tests/cli.sh` for each new spelling. Check the encoded
+bytes independently, since two matching translation errors can cancel out.
+
+For a ROM check, use an isolated HP 48GX with
+[revision R](https://www.hpcalc.org/details/4368). Export a game, decode
+its T(3) escapes to HP character bytes, and load the body without the
+header as a string. Run `OBJ→` followed by `EVAL`. This exercises the
+calculator's parser and runtime separately from the transfer link.
+
+The initial x48ng checks used **11** in Fleet Command, **1** then **Enter**
+in Blackjack, **11** in Tic-tac-toe, **1234** in Signal Lock and **0** in
+Echo Hunt and Lunar Descent. For Rock Paper Scissors, use **11** for
+Classic and **25** for Spock in the five-move game. Check the next display
+after input. Use a clean directory for each game to isolate its helpers.
+
 ### Programmer and stack keys
 
 Send the physical key ID after `left` or `right`. The table lists the resolved actions in [keypad.cpp](src/keypad.cpp). For example, **#B** is `right` followed by `shl`.
@@ -167,7 +297,7 @@ Send the physical key ID after `left` or `right`. The table lists the resolved a
 
 Refresh `disabled` after each shift. During BIN word entry, for example, pressing `left` enables keys 7–9 for OVER, DROP and %. When BASE is open, A–F select `bin`, `oct`, `dec`, `hex`, `stws`, and `rcws` in that order.
 
-AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitwise logic if any operand is a word. Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. For `+`, `-`, `*` and `/`, a word operand triggers `r2b` conversion of its real counterpart. Two real operands keep full precision in every base. See [Programmer keys](README.md#programmer-keys) for details.
+AND, OR, XOR, NOT, NAND and NOR use Boolean logic for ordinary operands and bitwise logic if any operand is a word. Bitwise operations use the selected word size in every base. For shifts, rotations, and bit addressing, Y holds the word and X holds the count or zero-based position. For `+`, `-`, `*` and `/`, a word operand triggers `r2b` conversion of its real counterpart. Two real operands keep full precision in every base. See [Programmer keys](docs/manual/bases.md#programmer-keys) for details.
 
 Try an 8-bit rotate followed by a population count in the headless frontend. The first command returns `#3h` in HEX and the second returns `#2h`.
 
@@ -180,8 +310,11 @@ Try an 8-bit rotate followed by a population count in the headless frontend. The
 
 Follow the [release checklist](docs/RELEASING.md) from preparation through post-release verification.
 
-The standard install and the `omarpn` Arch package include both executables.
-Keep libedit in the package runtime dependencies. The
+The standard install and the `omarpn` Arch package include all three executables.
+The Arch package installs the [manual](docs/manual/README.md) under
+`/usr/share/doc/omarpn/docs/manual/`. Verify the packaged examples with
+`omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4` (expected 5).
+Keep libedit and ncurses in the package runtime dependencies. The
 [headless build](#building-another-frontend) installs only `omarpn-cli`.
 
 Before tagging each release, update the [roadmap](ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
@@ -198,8 +331,43 @@ bin/package v0.7.0
 
 **Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.7.0 from the current commit, run `git tag v0.7.0` followed by `git push origin v0.7.0`.
 
-GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks both executables. It runs a CLI calculation without a display and launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
+GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks all three executables. It runs a CLI calculation and the TUI pseudo-terminal tests without a display, then launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
 Keep GitHub release immutability enabled. Before tagging, update the README package links, filenames, verification command and `SHA256SUMS` link together. The workflow publishes the hashes in the release notes and checksum file.
 
 After publication, verify both packages with `gh release verify-asset` and compare them with the CI artifacts. Test that a missing or mismatched checksum prevents installation. Never replace a published package or reuse a tag.
+
+## Persistence formats
+
+The desktop profile stores a binary session under the QSettings key
+`session`. The CLI and TUI share a binary file named `session` per workspace.
+All three use Backend serialization with big-endian QDataStream (Qt 6.0).
+The stream version fixes Qt's encoding independently of our schema.
+
+Legacy state records start with a double-list count or RPN1–RPN7, RPNA
+or RPNC. Optional RPNE, RPND and RPNB prefixes carry fit model, columns
+and polar mode. RPN8 wraps state and undo/redo records. RPN9 adds results.
+The frozen `tests/fixtures/legacy-session.bin` comes from 08b5f92 using
+paste 6, paste 7, multiply, record result, paste 9, undo. Keep fixtures
+independent of the current writer. Earlier formats also have inline
+fixtures in the Qt session compatibility tests.
+
+Version the binary schema and desktop preferences independently from app
+releases. Read older records into memory and migrate on the next changed
+save. Reject unsupported versions or invalid data before replacing live
+state or writing to disk. Keep command history as raw lines and leave
+text configuration, RPN programs and temporary locks outside this format.
+
+Binary format 1 starts with ASCII `OMARPN`, one unsigned version byte
+(1), and one ASCII kind byte (`S` for standalone state, `H` for a session
+with history). The payload uses the legacy record layout above. Its nested
+states share the outer version. The final 32 bytes are the raw SHA-256
+digest of all preceding bytes. Verify before decoding and still validate
+every field. This detects accidental damage and provides no authentication.
+
+Desktop preferences use the QSettings key `preferencesVersion` (1).
+An absent key identifies legacy settings. Only those profiles interpret
+`swap=true` as a comma separator when `separator` is absent. A changed
+save writes the explicit separator and drops the obsolete key. An unknown
+version opens a temporary window without saving. The binary session has
+its own integrity check even when embedded in the desktop profile.

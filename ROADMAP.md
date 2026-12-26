@@ -5,59 +5,53 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 Draw on HP 48G series conventions for command names, operand order and stack behavior where applicable.
 
-## Next up
-
-Complete [Phase 6](#user-defined-programs-and-functions) so desktop users can browse, edit and run programs and functions.
-
 ## Calculator features
 
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
 
-## Complex numbers
-
-Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
-
-- [ ] Add rectangular complex values, arithmetic, storage and recall.
-- [ ] Add magnitude, argument, complex `sign` and polar display.
-- [ ] Extend roots, powers and scientific functions to complex inputs.
-- [ ] Add desktop entry, inspection and a Complex menu.
-
 ## Vectors and matrices
 
-Follow the [seven-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
+Follow the [eight-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
 and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
 
-- [ ] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
-- [ ] Add vector arithmetic, magnitude, dot and cross products.
-- [ ] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
-- [ ] Support row, column and submatrix operations.
-- [ ] Add determinants, inverses and linear system solvers.
-- [ ] Build a desktop Matrix Writer shared with Statistics.
-- [ ] Add advanced linear algebra, decompositions and eigenvalue operations.
+### Phase 8. Complex vectors and matrices
+
+- [ ] [8A. Entry, storage and display](docs/proposals/VECTORS_AND_MATRICES.md#8a-entry-storage-and-display)
+- [ ] [8B. Complex vector arithmetic](docs/proposals/VECTORS_AND_MATRICES.md#8b-complex-vector-arithmetic)
+- [ ] [8C. Complex matrix arithmetic and transpose](docs/proposals/VECTORS_AND_MATRICES.md#8c-complex-matrix-arithmetic-and-transpose)
+- [ ] [8D. Determinants, inverses and linear systems](docs/proposals/VECTORS_AND_MATRICES.md#8d-determinants-inverses-and-linear-systems)
+- [ ] [8E. Complex decompositions and eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#8e-complex-decompositions-and-eigenpairs)
+- [ ] [8F. Matrix Writer and compatibility audit](docs/proposals/VECTORS_AND_MATRICES.md#8f-matrix-writer-and-compatibility-audit)
 
 ## Statistics
 
 Follow the [advanced statistics proposal](docs/proposals/ADVANCED_STATISTICS.md).
-Start multivariable statistics once array storage and row and column access are ready.
+Array storage and row and column access are ready for multivariable statistics.
 
-- [ ] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables. Compute statistics by column.
-- [ ] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
-- [ ] Add `median` as an extension. Cover odd and even sample sizes.
-- [ ] Add column selection, correlation and covariance.
-- [ ] Add linear regression and prediction.
-- [ ] Add nonlinear fitting and model selection.
-- [ ] Expand F5 Statistics with a dataset editor and analysis controls.
-- [ ] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
+[Proposed statistics follow-ups](docs/proposals/ADVANCED_STATISTICS.md#proposed-follow-ups)
+are on hold. Phase 11 is the recommended starting point when work resumes.
 
-## Terminal experience
+- [ ] Phase 8. Add hypothesis tests and p-values.
+- [ ] Phase 9. Add inverse distributions and confidence intervals.
+- [ ] Phase 10. Add multiple regression.
+- [ ] Phase 11. Plot observations and fitted regression curves.
+- [ ] Phase 12. Add desktop controls for probability distributions and inference.
 
-- [ ] Add an [Omarchy-style full-screen terminal calculator](docs/proposals/TUI.md) as `omarpn-tui`. Share the calculator engine and terminal command handling with `omarpn-cli`.
-- [ ] **Multiline arrays.** Extend the interactive editor to recognize open brackets when array entry is available.
-- [ ] **Import and export.** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
-- [ ] **Program debugging.** Step through a program, inspect the stack and trace execution.
-- [ ] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
-- [ ] **Shell completion.** Complete `omarpn-cli` invocations in Bash, Zsh and Fish.
+## Graphics
+
+The [graphical display proposal](docs/proposals/GRAPHICS.md) shares one
+plotting view across statistics, algebra and probability. Graphics phase 3
+delivers statistics phase 11. The [terminal plotting plan](docs/proposals/GRAPHICS.md#terminal-plotting)
+covers a CLI text report, tabular export and an interactive TUI view.
+
+- [ ] Phase 1. Add Stack, Graphics and Split display modes.
+- [ ] Phase 2. Add axes, scaling, navigation and tracing.
+- [ ] Phase 3. Plot observations and fitted regression curves.
+- [ ] Phase 4. Plot algebraic expressions and stored functions.
+- [ ] Phase 5. Draw probability densities and shade tail areas.
+- [ ] Phase 6. Compare functions and find intersections, roots and extrema.
+- [ ] Phase 7. Add parametric and polar plots.
 
 ## Desktop experience
 
@@ -78,9 +72,38 @@ those definitions to the desktop interface.
 
 ### User RPL compatibility
 
-All nine planned compatibility items are implemented. Control words are
-lowercase and case-sensitive. Nested calls share execution limits, and an
-unhandled error rolls back the entire invocation.
+OmaRPN supports lowercase, case-sensitive commands, automatic evaluation
+of stored names, quoted assignment, local bindings and nested program
+objects. Nested calls share execution limits. An unhandled error rolls
+back the invocation.
+
+The CLI [imports and exports a subset of HP 48 User RPL](docs/manual/transfer.md#hp-48-user-rpl-files).
+All seven [games](docs/examples/README.md) passed a first-turn check on an
+[emulated HP 48GX revision R](DEVELOPMENT.md#hp-48-transfer-checks).
+Physical file transfer and hardware execution remain unverified.
+
+## Optional story problem assistant
+
+See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-12 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
+
+- [ ] Share a restricted in-memory RPN evaluator with the proposed MCP calculation tool.
+- [ ] Add interactive `/ask` with isolated evaluation, editable previews and one-step acceptance.
+- [ ] Require [model-free GitHub Actions checks](docs/proposals/LLM.md#testing-without-installed-models) for both clients and security controls.
+- [ ] Ship `bin/llm-test` with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.
+- [ ] Publish and verify the [shared user manual chapter](docs/proposals/LLM.md#user-manual-and-terminal-parity) in both the CLI and TUI with each milestone. Include setup, worked examples, privacy, optional retrieval and troubleshooting.
+- [ ] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
+
+Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnostics-and-implementation-milestones) before adding decision-model hints.
+
+- [ ] R1. Bundle verified mathematical references and examples with stable IDs and keyword search.
+- [ ] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
+- [ ] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
+  - [ ] [Evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
+- [ ] R4. Integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
+- [ ] Add [independent reasoning controls](docs/proposals/LLM.md#reasoning-controls-and-status) for solver and decision models in both terminal clients. Show requested and effective modes.
+- [ ] Run the [reasoning and retrieval experiment](docs/proposals/LLM.md#reasoning-and-retrieval-experiment) with `bin/llm-test --compare-thinking` and validate hardware-specific configuration recommendations on held-out problems.
+- [ ] Add [`bin/llm-test --optimize`](docs/proposals/LLM.md#automated-configuration-search) with balanced, accuracy, speed and low-memory profiles. Validate recommendations against the current settings on held-out cases and explain measured trade-offs.
+- [ ] Evaluate decision-model hints for topic and unit identification independently and alongside retrieval.
 
 ## Optional MCP server
 
@@ -104,6 +127,130 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 
 ## Completed
 
+### [v0.8.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.8.0)
+
+- [x] Launch `omarpn-tui` for a full-screen calculator with a multiline editor, searchable help, command palette, program editor and debugger.
+- [x] Inspect stack values at full precision with F11. Browse vectors and matrices by row and column in all three calculators.
+- [x] Calculate with complex numbers in rectangular or polar form, work with real vectors and matrices, solve linear systems and compute matrix decompositions.
+- [x] Edit multivariable datasets, compare regression models and calculate upper-tail probabilities for four distributions.
+- [x] Share named sessions, history and preferences between the CLI and TUI. Transfer sessions and objects, import and export CSV or TSV tables and confirm file replacements.
+- [x] Pass arguments to RPN scripts and complete shell commands in Bash, Zsh and Fish.
+- [x] Write interactive programs with strings, lists, input and display commands. Try seven example games and exchange a subset of User RPL with the HP 48.
+- [x] Use lowercase calculator commands when upgrading. Commands are case-sensitive. Use `/help`, `/history`, `/results` and `/quit` at interactive prompts. A bare `/` still divides Y by X.
+- [x] At an empty terminal prompt, Enter duplicates X and Backspace drops X. Holding Backspace to erase text stops when the draft is empty.
+
+#### Desktop stack inspection
+
+- [x] Inspect any occupied desktop stack level by tapping it, or press F11 for x.
+
+#### Complex numbers
+
+Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
+
+- [x] Add rectangular complex values, arithmetic, storage and recall.
+- [x] Add magnitude, argument, complex `sign` and polar display.
+- [x] Add principal complex square roots, integer powers, `exp` and `ln`.
+- [x] Extend complex powers and roots to general exponents and degrees.
+- [x] Add complex trigonometric and hyperbolic functions and their inverses.
+- [x] Add the desktop Complex menu (F6), including the imaginary unit and display selector.
+- [x] Fit complex stack rows to the window and show a conditional RECT/POLAR selector.
+- [x] Enter real and imaginary parts in a two-field desktop editor.
+- [x] Inspect and copy full-precision complex values on the desktop.
+
+#### Real vectors and matrices
+
+- [x] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
+- [x] Add vector arithmetic, magnitude, dot and cross products.
+- [x] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
+- [x] Support row, column and submatrix operations.
+- [x] Add determinants, trace, inverses, square solves and minimum-norm least squares.
+- [x] Build a reusable desktop Matrix Writer for vectors and matrices.
+- [x] [7A. Rank, conditioning and row reduction](docs/proposals/VECTORS_AND_MATRICES.md#7a-rank-conditioning-and-row-reduction) — `RANK`, `COND`, `RREF`.
+- [x] [7B. LU, LQ and QR decompositions](docs/proposals/VECTORS_AND_MATRICES.md#7b-lu-lq-and-qr-decompositions) — `LU`, `LQ`, `QR`.
+- [x] [7C. Singular values and SVD](docs/proposals/VECTORS_AND_MATRICES.md#7c-singular-values-and-svd) — `SVL`, `SVD`.
+- [x] [7D. Schur decomposition and real eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#7d-schur-decomposition-and-real-eigenpairs) — `SCHUR`, `EGV`, `EGVL`.
+
+#### Multivariable statistics
+
+- [x] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables, including `stosig` replacement.
+- [x] Compute statistics by column.
+- [x] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
+- [x] Add `median` as an extension. Cover odd and even sample sizes.
+- [x] Add column selection, correlation and covariance.
+- [x] Add linear regression and prediction.
+- [x] Add nonlinear fitting and model selection.
+- [x] Expand F8 Statistics with a dataset editor and analysis controls.
+- [x] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
+
+#### Terminal experience
+
+- [x] **TUI phase 1.** Add [`omarpn-tui`](docs/proposals/TUI.md) with shared CLI sessions, a responsive stack, interactive programs, searchable help and an action menu.
+- [x] **TUI phase 2.** [Command editor](docs/proposals/TUI.md#phase-2-milestones)
+  - [x] 2A. Draft editing, selection and independent undo/redo
+  - [x] 2B. Multiline editing, wrapping and bracketed paste
+  - [x] 2C. Semantic syntax highlighting
+  - [x] 2D. Contextual Tab completion
+  - [x] 2E. Reverse history search
+  - [x] 2F. External editor and end-to-end verification
+- [x] **TUI phase 3.** [Stack and precision](docs/proposals/TUI.md#phase-3-milestones)
+  - [x] 3A. F11 stack browser
+  - [x] 3B. Precision inspector
+  - [x] 3C. Indexed stack operations
+  - [x] 3D. Full-value clipboard and fallback
+  - [x] 3E. Highlight-to-copy and native selection
+  - [x] 3F. [Structured array inspection](docs/proposals/TUI.md#phase-3f-structured-array-inspection) (3F.1–3F.6)
+- [x] **TUI phase 4.** [Calculator panels](docs/proposals/TUI.md#phase-4-milestones)
+  - [x] 4A. Selection, isolated previews and confirmation
+  - [x] 4B. Base and word size
+  - [x] 4C. Angle and complex modes
+  - [x] 4D. Memory registers and variables
+  - [x] 4E. Unit search and conversion
+  - [x] 4F. Statistics, fits and distributions
+  - [x] 4G. Display preferences and startup defaults
+  - [x] 4H. Integration tests and documentation
+- [x] **TUI phase 5.** [Shared configuration, history, results and sessions](docs/proposals/TUI.md#phase-5-milestones)
+  - [x] 5A. [Settings registry and safe persistence](docs/proposals/TERMINAL_PREFERENCES.md)
+  - [x] 5B. CLI and TUI `/config` commands
+  - [x] 5C. Completion, highlighting and contextual help
+  - [x] 5D. F12 persistent preferences
+  - [x] 5E. Command history browser
+  - [x] 5F. Results browser
+  - [x] 5G. Session browser, path validation and safe previews
+  - [x] 5H. Session management, Set as default and missing-session recovery
+  - [x] 5I. [Session safety and recovery tests](docs/proposals/TERMINAL_PREFERENCES.md#session-failure-tests), integration and documentation
+- [x] **TUI phase 6.** [Program browser and editor](docs/proposals/TUI.md#phase-6-milestones)
+  - [x] 6A. Searchable program and function browser
+  - [x] 6B. Source viewer and Run saved
+  - [x] 6C. Multiline editor, indentation and delimiter matching
+  - [x] 6D. Atomic definition management and undo
+  - [x] 6E. Validation and source diagnostics
+  - [x] 6F. Run copy and test stack
+  - [x] 6G. Recovery, integration and documentation
+- [x] **Multiline arrays.** Continue open vectors and matrices in both interactive editors.
+- [x] **[Import and export](docs/manual/terminal-transfer.md).** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
+- [x] **TUI phase 7.** [Program debugging](docs/proposals/TUI.md#phase-7-milestones)
+  - [x] 7A. Observe RPN and algebraic execution on a copy
+  - [x] 7B. Step into, over and out of calls, continue and stop
+  - [x] 7C. Highlight instructions and toggle line breakpoints
+  - [x] 7D. Inspect frames, locals, test stack and LCD
+  - [x] 7E. Verify error recovery and session isolation and document controls
+- [x] **TUI phase 8.** [Matrix Writer and dataset grid](docs/proposals/TUI.md#phase-8-milestones)
+  - [x] 8A. Editable grid and shared inspector viewport
+  - [x] 8B. F7 Matrix Writer and operation previews
+  - [x] 8C. Row and column changes and resizing
+  - [x] 8D. Atomic CSV and TSV paste
+  - [x] 8E. F8 statistical dataset editing
+  - [x] 8F. Integration, recovery, shortcuts and documentation
+- [x] **TUI phase 9.** [Polish and release readiness](docs/proposals/TUI.md#phase-9-milestones)
+  - [x] 9A. Contextual shortcut hints and consistent selection markers
+  - [x] 9B. Reverse navigation and list shortcuts
+  - [x] 9C. Compact terminals and monochrome readability
+  - [x] 9D. Desktop and terminal command parity
+  - [x] 9E. Localized shortcuts and full-screen terminal manual
+  - [x] 9F. Redraw performance, numerical regressions and package checks
+- [x] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
+- [x] **[Shell completion](docs/proposals/SHELL_COMPLETION.md#milestones-and-acceptance).** Complete CLI and TUI invocations in Bash, Zsh and Fish.
+
 ### [v0.7.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.7.0)
 
 - [x] Bundle the desktop calculator and `omarpn-cli` in one Arch package for x86_64 and aarch64. A CLI-only source build remains available.
@@ -121,15 +268,15 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 
 - Calculate factorials with `fact` and use the named constants `pi`, `tau`, `euler` and `phi`. Keep `e` for exponent entry and `!` for history expansion.
 - Copy a stack level with `pick` or move it to the top with `roll`.
-- Store values in registers A–F and [named variables](README.md#named-variables). Support `sto`, `rcl`, `purg` and `vars` in the CLI.
+- Store values in registers A–F and [named variables](docs/manual/objects.md#named-variables). Support `sto`, `rcl`, `purg` and `vars` in the CLI.
 - Recall the previous x value with `lastx` or all operands in their original order with `lastarg`.
-- Support [exact rational arithmetic and fraction display](README.md#fractions) in the GUI and CLI, including `toq`, `toqpi` and `eval`.
-- Add [unit conversions](README.md#units) and dimensional arithmetic in the GUI and CLI.
-- Support [angular units](README.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
+- Support [exact rational arithmetic and fraction display](docs/manual/numbers.md#fractions) in the GUI and CLI, including `toq`, `toqpi` and `eval`.
+- Add [unit conversions](docs/manual/numbers.md#units) and dimensional arithmetic in the GUI and CLI.
+- Support [angular units](docs/manual/numbers.md#angles), DEG, RAD and GRAD modes, arcminutes, arcseconds and explicit angle inputs to `sin`, `cos` and `tan`.
 - Move negation to `neg` and implement real `sign`.
-- Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](README.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
+- Add a persistent single-variable dataset and 12 commands in the [CLI and GUI](docs/manual/statistics.md#statistics). Support data entry, removal, clearing, count, mean, total, extremes, and sample and population measures of spread.
 - Bundle `omarpn-cli` with the desktop app in both native Arch packages and retain the CLI-only source install.
-- Provide [human-readable output](README.md#command-line-calculator) with optional `--json` and `--full` output.
+- Provide [human-readable output](docs/manual/cli.md#command-line-calculator) with optional `--json` and `--full` output.
 - Label X and Y and right-align stack level numbers to the maximum stack depth.
 - Support line editing, arrow-key recall and **Ctrl+R** reverse history search.
 - Persist a bounded command history. Number entries in Bash style, continuing past the limit and restarting from 1 on the next launch.
@@ -139,27 +286,27 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - Use terminal colors and respect `NO_COLOR`, `--no-color` and dumb terminals.
 - Highlight numbers, commands, names, units and syntax errors while typing. Allow `highlight = off` independently of output colors.
 - Provide context-sensitive `help` with command examples and saved definitions.
-- Inspect stored precision once with `:full` for stack levels, registers, variables or results.
-- [Edit multiline commands](README.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
-- [Customize the prompt](README.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
+- Inspect stored precision once with `/full` for stack levels, registers, variables or results.
+- [Edit multiline commands](docs/manual/cli.md#multiline-editing) with automatic continuation for programs and quoted expressions, draft review, correction and cancellation.
+- [Customize the prompt](docs/manual/sessions.md#configurable-prompt) with the session name, angle mode, base, stack depth and word size.
 - Save the interactive CLI stack, memory, statistics and modes after changes. Keep desktop and CLI state separate.
 - Preserve undo and redo history across interactive CLI restarts.
-- Search [calculation results](README.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
-- Start or resume [named sessions](README.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
-- [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `:session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
-- Execute [script files](README.md#script-files) with `--file` or `-f` and report the failing line.
-- Run a script in an [existing session](README.md#run-a-script-at-the-calculator-prompt) with `:run` and restore the previous state on failure.
-- Load [startup configuration](README.md#startup-configuration) for display, session defaults and history limits.
-- Run an optional [startup script](README.md#automatic-startup-script) after restoring the interactive session.
+- Search [calculation results](docs/manual/sessions.md#calculation-results) with `results` and recall a stored value at full precision with `N result`.
+- Start or resume [named sessions](docs/manual/sessions.md#named-sessions) with `--session`, list them with `--list-sessions` (including the unnamed session, default marker and optional `--json`) and use `--fresh` for a temporary session.
+- [Manage sessions at the prompt](docs/proposals/SESSION_MANAGEMENT.md) with `/session`. Inspect, create, switch, copy, rename and delete sessions with locking, confirmation, help and Tab completion.
+- Execute [script files](docs/manual/scripts.md#script-files) with `--file` or `-f` and report the failing line.
+- Run a script in an [existing session](docs/manual/scripts.md#run-a-script-at-the-calculator-prompt) with `/run` and restore the previous state on failure.
+- Load [startup configuration](docs/manual/sessions.md#startup-configuration) for display, session defaults and history limits.
+- Run an optional [startup script](docs/manual/sessions.md#automatic-startup-script) after restoring the interactive session.
 - Preserve desktop undo and redo history across restarts, including whole-number swipe boundaries.
-- **1. [Named RPN programs](README.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
+- **1. [Named RPN programs](docs/manual/programs.md#named-rpn-programs).** Store a sequence with `<< 3 ^ >> 'cube' sto` and run it by name. For example, `3 cube 4 square +` should return 43.
   - Store programs alongside named variables. Use `rcl` to retrieve a definition, `purg` to delete it and `vars` to list it. Protect built-in commands, constants and registers from name conflicts.
   - Persist definitions per session. Support CLI Tab completion, `help cube`, script files and `startup.rpn`.
   - Allow programs to call other programs. Bound recursion, preserve stored precision and operand types, and make each invocation one undoable step. Restore the entire calculator state on failure.
-- **2. [Local variables and parameters](README.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
-- **3. [Conditionals](README.md#conditionals).** Support `if … then … else … end` with an optional `else` branch.
-- **4. [Loops](README.md#loops).** Add `for … next` and `while … repeat … end` with safeguards against runaway execution.
-- **5. [Algebraic functions](README.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
+- **2. [Local variables and parameters](docs/manual/programs.md#local-variables-and-parameters).** Bind stack operands to local names with `->`. For example, `<< -> a b << a square b square + sqrt >> >> 'hypot' sto` should let `3 4 hypot` return 5.
+- **3. [Conditionals](docs/manual/programs.md#conditionals).** Support `if … then … else … end` with an optional `else` branch.
+- **4. [Loops](docs/manual/programs.md#loops).** Add `for … next` and `while … repeat … end` with safeguards against runaway execution.
+- **5. [Algebraic functions](docs/manual/programs.md#algebraic-functions).** Support equation-based definitions such as `'cube(x)=x^3' define` and evaluate algebraic expressions with `eval`.
 - **Program execution.** Let `eval` execute a program on the stack. After defining `cube`, `3 cube rcl eval` should return 27. Preserve fraction-to-decimal conversion.
 - **Native syntax.** Accept `« … »` and `→` alongside `<< … >>` and `->` for programs and local bindings.
 - **`for … step`.** Take a custom increment from the stack and support descending loops.
@@ -169,7 +316,7 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - **`iferr … then … else … end`.** Handle errors within a program, with an optional success branch.
 - **`case … end`.** Run the first matching branch and support a default action when no test succeeds.
 - **`same`.** Compare object types and contents for identity. Keep `==` for value equality.
-- [Save desktop calculator state incrementally](README.md#desktop-autosave) so it can be recovered after a crash.
+- [Save desktop calculator state incrementally](docs/manual/desktop.md#desktop-autosave) so it can be recovered after a crash.
 - [Compare randomized calculations](docs/proposals/NUMERICAL_TESTING.md) with an independent high-precision implementation. Record the seed and inputs so failures can be reproduced.
 
 </details>
@@ -190,7 +337,7 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [x] Move the optional [bar widget](https://github.com/echothreellc/omarchy-omarpn-plugin) and its tests to a separate repository.
 - [x] Add BIN to the BASE menu and dim digits 2–9 during binary entry.
 - [x] Add STWS and RCWS for 1–64-bit unsigned words. BIN, OCT, and HEX default to 64 bits and use integer division. Save the word size with the session.
-- [x] Add a dedicated BASE key and a [programmer row](README.md#programmer-keys) for logic, shifts, rotations, masks, bit operations, and population count.
+- [x] Add a dedicated BASE key and a [programmer row](docs/manual/bases.md#programmer-keys) for logic, shifts, rotations, masks, bit operations, and population count.
 - [x] Move OVER, DROP, and % to left-shift 7, 8, and 9. Remove the quick actions from Settings and keep undo and redo available through gestures and shortcuts.
 
 ### [v0.4.1](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.4.1)

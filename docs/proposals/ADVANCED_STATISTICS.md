@@ -1,7 +1,7 @@
 # Advanced statistics
 
-**Design proposal · Multivariable features are not implemented.**
-OmaRPN already supports [12 single-variable commands](../../README.md#statistics).
+**Phases 1–7 are implemented, including upper-tail probabilities.**
+OmaRPN supports [matrix datasets, column-wise statistics, correlation, covariance and curve fitting](../manual/statistics.md#statistics).
 This proposal extends that dataset using the shared
 [vector and matrix design](VECTORS_AND_MATRICES.md). See the
 [statistics roadmap](../../ROADMAP.md#statistics).
@@ -148,46 +148,78 @@ data and selected columns after edits.
 | `pwrfit` | PWRFIT | Power |
 | `bestfit` | BESTFIT | Select a model |
 
-Use the [48 Handbook statistics command index](https://literature.hpcalc.org/books/hp48-handbook-ed1.pdf#page=146)
-as a starting point. For each model, define its transforms,
-coefficient representation, domain checks, effect on CORR and COV, prediction
-rules and BESTFIT ranking and tie behavior. Never discard invalid rows
-silently. Test the selection on exact synthetic data and on data with noise.
+The [fitting reference](../manual/statistics.md#nonlinear-fitting-and-model-selection)
+documents the equations, domains, coefficients, predictions and tie order.
+See the HP 48G Advanced User’s Reference, pages 3-37 and 3-177.
+`bestfit` compares absolute correlations using all rows and keeps the
+chosen model until the next selection.
 
 ### 6. Desktop statistics interface
 
-Extend the existing F5 Statistics menu with the shared Matrix Writer.
-Show observation count and column count. Let users edit a draft, select
-independent and dependent columns, choose a fit and run calculations.
-Keep the current shortcuts for adding and removing observations.
+[F8 Statistics](../manual/statistics.md#statistics) shows the dataset dimensions
+and opens on Data. Edit data uses the shared Matrix Writer, including
+spreadsheet copy and paste in TSV and CSV. Applying a draft is one undo
+step. Cancelling leaves the original data and settings intact.
 
-```text
-Statistics                  ΣDAT   5 × 2
-Independent column                   1
-Dependent column                     2
-Model                           Linear
-
-Edit data     Mean     SDEV     CORR
-COV           LR       PREDX    PREDY
-```
-
-Commit a complete edit as one undo step. Cancel leaves the dataset and
-selected columns untouched. Use the shared CSV/TSV handling for spreadsheet
-data. Consider histograms and scatter plots with a fitted curve if they fit
-the compact window.
+Regression provides column selectors, model selection, correlation,
+covariance, regression coefficients and prediction. Histograms and scatter
+plots remain possible follow-ups for a dedicated plot view.
 
 ### 7. Distributions and inference
 
-Start with UTPN, UTPT, UTPC and
-UTPF for normal, Student’s t, chi-square and F upper tails. Verify degrees
-of freedom, parameter order and which tail is returned. In particular,
+The shared engine and CLI implement UTPN, UTPT, UTPC and UTPF
+(HP 48G Advanced User’s Reference 3-363–366). The
 [normal upper-tail command](https://www.hp.com/ctg/Manual/c00442262.pdf#page=147)
-takes mean, **variance** and threshold in that order.
+takes mean, **variance** and threshold. See the
+[examples and parameter limits](../manual/statistics.md#upper-tail-probabilities).
 
-Treat confidence intervals, hypothesis tests and multiple regression as
-follow-up candidates.
-Specify assumptions, one- and two-sided alternatives and reported outputs.
-Multiple regression can reuse the matrix least-squares implementation.
+## Proposed follow-ups
+
+Phases 1–7 are complete. Further work is on hold. Start with phase 11
+when work resumes so users can inspect the model chosen by BESTFIT.
+Plotting can use the existing regression engine independently of phases 8–10.
+
+### 8. Hypothesis testing and p-values
+
+Start with a one-sample t test on independent observations from a normal
+population with unknown variance. Require at least two observations and
+positive sample variance. Report t, n − 1 degrees of freedom and p.
+For greater, less and two-sided alternatives use the upper tail at t,
+the upper tail at −t and twice the upper tail at |t| respectively.
+
+### 9. Inverse distributions and confidence intervals
+
+Add inverse upper tails for normal, Student’s t, chi-square and F distributions.
+Check each quantile against its forward probability, including small tails.
+Use Student’s t quantiles for mean confidence intervals under the assumptions
+of phase 8. For confidence 1 − α, use α/2 in each tail for two endpoints
+or α for a single lower or upper bound. Report the estimate and requested
+bounds. Require 0 < α < 1.
+
+### 10. Multiple regression
+
+Reuse the existing `lsq` solver for multiple regression.
+Require a full-rank design with an explicit intercept convention.
+Report coefficients in input order, residual sum of squares and residual
+degrees of freedom. Coefficient tests additionally require independent
+normal errors with common variance and positive residual degrees of freedom.
+
+### 11. Scatter plots and fitted regression curves
+
+Implement this phase through phase 3 of the [graphical display project](GRAPHICS.md#delivery-phases).
+Plot the selected X and Y columns of ΣDAT on their original scales.
+Overlay the active model and identify it by name and equation so users
+can compare BESTFIT with a manual selection. Keep the observations visible
+if a fit fails and explain why the curve is unavailable. Give the plot its
+own view and return to Regression with the column and model choices intact.
+
+### 12. Desktop controls for distributions and inference
+
+Expose the four upper-tail commands in F8 Statistics. Label variance and
+the two F degrees of freedom explicitly. Add quantiles, tests and intervals
+as the shared engine gains support. Show the chosen alternative or confidence
+level alongside the result and support keyboard and touch at the minimum
+window size.
 
 ## Dependencies and acceptance
 
@@ -197,7 +229,7 @@ decompositions. The desktop editor depends on the Matrix Writer. The
 [shared interchange plan](VECTORS_AND_MATRICES.md#shared-presentation-and-interchange)
 covers multiline entry, CSV/TSV, JSON and full-precision inspection once.
 
-Keep calculations in the shared engine at [OmaRPN precision](../../README.md#precision).
+Keep calculations in the shared engine at [OmaRPN precision](../manual/numbers.md#precision).
 Use exact rational accumulation where feasible, stable centered sums and
 high-precision evaluation of roots and transforms. Test components before
 display rounding against independent reference values. Exercise scalar

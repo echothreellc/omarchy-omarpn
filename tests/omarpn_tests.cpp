@@ -1,4 +1,5 @@
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -13,6 +14,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -52,8 +54,9 @@ QQuickItem *item(QQuickItem *from, const QString &name) {
 // A hyprctl that answers with response.json beside it and counts its calls.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
-    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
-                       + "/response.json'\n");
+    // The test may replace the response as soon as it sees the call.
+    write(command, "#!/bin/bash\ncat '" + directory.toUtf8() + "/response.json'\necho >> '"
+                       + directory.toUtf8() + "/calls'\n");
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
@@ -170,6 +173,11 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
 
 } // namespace
 
+// Exercise the underlying decoder independently of the outer integrity check.
+static QByteArray legacyPayload(const QByteArray &record) {
+    return record.sliced(8, record.size() - 8 - 32);
+}
+
 class OmaRPNTests : public QObject {
     Q_OBJECT
 
@@ -183,7 +191,7 @@ private slots:
         QVERIFY(write(command, "#!/bin/sh\necho \"$@\" >> \"$0.calls\"\n"));
         QVERIFY(QFile::setPermissions(command, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
         QQuickWindow window;
-        window.resize(416, 572);
+        window.resize(416, 620);
         floatOnFirstFrame(&window, command);
         const QString log = command + ".calls";
         QVERIFY(!QFile::exists(log));
@@ -195,7 +203,7 @@ private slots:
         QCOMPARE(batch.count("window = \"pid:" + QByteArray::number(QCoreApplication::applicationPid()) + "\""), 3);
         QVERIFY(batch.startsWith("--batch dispatch hl.dsp.window.float"));
         QVERIFY(batch.contains("action = \"on\""));
-        QVERIFY(batch.contains("resize") && batch.contains("x = 416, y = 572, relative = false"));
+        QVERIFY(batch.contains("resize") && batch.contains("x = 416, y = 620, relative = false"));
         QVERIFY(batch.contains("window.center"));
         window.resize(350, 600);
         window.update();
@@ -594,6 +602,503 @@ private slots:
         check("nsig", "2");
     }
 
+    // HP 48G User's Guide G-36 (RCLΣ), G-46 (STOΣ), H-39 (Σ+, Σ−).
+    void statisticsMatrix() {
+        Backend b;
+        auto fails = [&](QString key) {
+            const auto saved = b.saveWithHistory();
+            b.press(key);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), saved);
+        };
+        fails("rclsig");
+        b.press("paste", "[1/3 7]");
+        fails("stosig");
+        b.press("sig+");
+        b.press("paste", "[[2 8][3 9]]");
+        b.press("sig+");
+        QCOMPARE(b.display()["observations"].toInt(), 3);
+        b.press("mean");
+        QCOMPARE(b.error(), QString());
+        b.press("drop");
+        b.press("paste", "5");
+        fails("sig+");
+        b.press("drop");
+        b.press("sig-");
+        QCOMPARE(b.press("copy").copyText, "[3 9]");
+        Backend copy;
+        QVERIFY(copy.restore(b.saveWithHistory()));
+        copy.press("undo");
+        copy.press("rclsig");
+        QCOMPARE(copy.press("copy").copyText, "[[1/3 7][2 8][3 9]]");
+        b.press("sig-");
+        b.press("sig-");
+        QCOMPARE(b.press("copy").copyText, "[1/3 7]");
+        b.press("paste", "[[4/2][3]]");
+        b.press("stosig");
+        QVERIFY(copy.restore(b.save()));
+        copy.press("rclsig");
+        QCOMPARE(copy.press("copy").copyText, "[[2/1][3]]");
+        b.press("paste", "π/2");
+        b.press("sig+");
+        b.press("rclsig");
+        QVERIFY(copy.restore(b.save()));
+        b.press("clear");
+        b.press("paste", "32");
+        b.press("idn");
+        b.press("stosig");
+        b.press("paste", "32");
+        b.press("idn");
+        fails("sig+");
+
+        // Older scalar sessions could exceed the array literal limit.
+        QByteArray legacy;
+        QDataStream out(&legacy, QIODevice::WriteOnly);
+        out.setVersion(QDataStream::Qt_6_0);
+        out << quint32(0x52504e36) << quint32(0) << QString() << quint32(6);
+        for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+        out << true << quint8(64) << quint8(10) << quint32(0) << quint32(1025);
+        for (int i = 0; i < 1025; ++i) out << QString("7") << quint8(1);
+        QVERIFY(b.restore(legacy));
+        fails("rclsig");
+        b.press("sig-");
+        b.press("rclsig");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.display()["observations"].toInt(), 1024);
+    }
+
+    // HP 48G User's Guide H-13, MEAN and MINΣ return one result in
+    // column order. MEDIAN is an OmaRPN extension with the same shape.
+    void columnStatistics() {
+        Backend b;
+        auto check = [&](QString op, QString expected) {
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+            QCOMPARE(b.save(), before);
+        };
+        auto fails = [&](QString op, QString error) {
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("median", "No observations");
+        b.press("paste", "[[5 90][1 65][4 85][3 75][2 70]]");
+        b.press("stosig");
+        check("mean", "[3 77]");
+        check("tot", "[15 385]");
+        check("minsig", "[1 65]");
+        check("maxsig", "[5 90]");
+        check("var", "[2.5 107.5]");
+        check("pvar", "[2 86]");
+        check("median", "[3 75]");
+        b.press("paste", "[[4 10][2 18][6 14]]");
+        b.press("stosig");
+        check("sdev", "[2 4]");
+        check("median", "[4 14]");
+        b.press("paste", "[[1/3 9 -1][2/3 3 -1]]");
+        b.press("stosig");
+        check("median", "[0.5 6 -1]");
+        check("psdev", "[0.1666666666666666666666666666666666666666666666666666666666666667 3 0]");
+        b.press("sig-");
+        fails("var", "Need at least two observations");
+        fails("sdev", "Need at least two observations");
+        check("psdev", "[0 0 0]");
+        b.press("paste", "[[1 1e10000][2 -1e10000]]");
+        b.press("stosig");
+        fails("pvar", "Numeric overflow");
+        check("median", "[1.5 0]");
+        b.press("paste", "[[10000000000000000000003][10000000000000000000000]]");
+        b.press("stosig");
+        check("median", "10000000000000000000001.5");
+    }
+
+    // HP 48G User's Guide H-4. HP 48GX ROM R retains ΣPAR across
+    // CLΣ and STOΣ, rounds indices and checks width at calculation time.
+    void pairedStatistics() {
+        Backend b;
+        auto push = [&](QString literal) {
+            b.press("paste", literal);
+            QCOMPARE(b.error(), QString());
+        };
+        auto load = [&](QString matrix) {
+            push(matrix);
+            b.press("stosig");
+            QCOMPARE(b.error(), QString());
+        };
+        auto check = [&](QString op, QString expected) {
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+            QCOMPARE(b.save(), before);
+        };
+        auto fails = [&](QString op, QString error) {
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("corr", "No observations");
+        fails("xcol", "Need X value");
+        fails("colsig", "Need X and Y values");
+        load("[[1 65][2 70][3 75][4 85][5 90]]");
+        check("cov", "16.25");
+        // 65 / sqrt(10 * 430), evaluated at 150 decimal digits.
+        check("corr", "0.9912407071619303311682956973170700135238437460289449652122207136");
+        load("[[1 2]]");
+        fails("cov", "Need at least two observations");
+        fails("corr", "Need at least two observations");
+        load("[[1 2][1 3]]");
+        check("cov", "0");
+        // OmaRPN treats a constant column as undefined, even for a perfect tie.
+        fails("corr", "Undefined result");
+        load("[[1 2][2 2]]");
+        fails("corr", "Undefined result");
+        load("[[1 1][2 0][3 1]]");
+        check("corr", "0");
+        load("[[1/3 3][2/3 0]]");
+        check("cov", "-0.5");
+        check("corr", "-1");
+        load("[[0 0][1e10000 1e10000]]");
+        fails("cov", "Numeric overflow");
+        check("corr", "1");
+        load("[[100000000000000000000001 9][100000000000000000000002 5]]");
+        check("cov", "-2");
+        check("corr", "-1");
+        for (auto invalid : {"0", "-1", "1025", "#2d", "1_m", "[1]"}) {
+            push(invalid);
+            fails("xcol", "Invalid array index");
+            b.press("drop");
+        }
+        push("2");
+        push("0");
+        fails("colsig", "Invalid array index");
+        b.press("clear");
+        b.press("clsig");
+        push("2.5");
+        push("1");
+        b.press("colsig");
+        QVERIFY(b.rows().isEmpty());
+        const auto selected = b.save();
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList({"2.5", "1"}));
+        b.press("redo");
+        QCOMPARE(b.save(), selected);
+        load("[[1 2][2 4]]");
+        fails("cov", "Invalid array index");
+        b.press("clsig");
+        load("[[1 10 6][2 12 3][3 14 0]]");
+        check("cov", "-3");
+        check("mean", "[2 12 3]");
+        check("corr", "-1");
+        const auto saved = b.saveWithHistory();
+        push("2");
+        b.press("xcol");
+        check("cov", "2");
+        push("2");
+        b.press("ycol");
+        check("cov", "4");
+        QVERIFY(b.restore(saved));
+        check("cov", "-3");
+        auto corrupt = legacyPayload(selected);
+        corrupt[5] = 0;
+        QVERIFY(!b.restore(corrupt));
+        check("cov", "-3");
+        push("2");
+        b.press("ycol");
+        check("cov", "-6");
+    }
+
+    // HP 48G User's Guide H-12 (LR) and H-18 (PREDX, PREDY).
+    // OmaRPN refits on every prediction instead of reading cached coefficients.
+    void linearRegression() {
+        Backend b;
+        auto push = [&](QString literal) {
+            b.press("paste", literal);
+            QCOMPARE(b.error(), QString());
+        };
+        auto load = [&](QString matrix) {
+            b.press("clear");
+            push(matrix);
+            b.press("stosig");
+            QCOMPARE(b.error(), QString());
+        };
+        auto check = [&](QString op, QString expected) {
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("drop");
+        };
+        auto fails = [&](QString op, QString error) {
+            const auto saved = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), saved);
+        };
+        b.press("linfit");
+        QCOMPARE(b.error(), QString());
+        fails("lr", "No observations");
+        fails("predx", "Need X value");
+        load("[[1 2]]");
+        fails("lr", "Need at least two observations");
+        load("[[1 65][2 70][3 75][4 85][5 90]]");
+        const auto data = b.save();
+        b.press("lr");
+        QCOMPARE(b.rows(), QStringList({"57.5", "6.5"}));
+        b.press("undo");
+        QCOMPARE(b.save(), data);
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList({"57.5", "6.5"}));
+        push("6");
+        check("predy", "96.5");
+        push("77");
+        check("predx", "3");
+        check("lastx", "77");
+        push("[2]");
+        fails("predy", "Invalid number");
+        load("[[1 2][1 3]]");
+        fails("lr", "Singular fit");
+        push("3");
+        fails("predy", "Singular fit");
+        fails("predx", "Singular fit");
+        load("[[1 7][2 7]]");
+        b.press("lr");
+        QCOMPARE(b.rows(), QStringList({"7", "0"}));
+        push("1/3");
+        check("predy", "7");
+        check("lastx", "1/3");
+        push("7");
+        fails("predx", "Division by zero");
+        check("lastx", "1/3");
+        load("[[0 0 5][3 1 2]]");
+        push("3");
+        check("predy", "1");
+        push("3");
+        b.press("ycol");
+        push("3");
+        check("predy", "2");
+        push("[6 2 5]");
+        b.press("sig+");
+        push("20");
+        check("predy", "4");
+        b.press("sig-");
+        b.press("drop");
+        push("4");
+        check("predx", "1");
+        push("2");
+        b.press("ycol");
+        // A rounded slope or intercept would erase this small difference.
+        load("[[10000000000000000000000000000000000000001 0][10000000000000000000000000000000000000004 1]]");
+        push("10000000000000000000000000000000000000002");
+        check("predy", "0." + QString(64, '3'));
+        load("[[0 0][1e-10000 1e10000]]");
+        fails("lr", "Numeric overflow");
+        push("1e-10000");
+        check("predy", "1e10000");
+        load("[[0 1][1 3]]");
+        push("4");
+        for (int i = 1; i < 99; ++i) b.press("enter");
+        fails("lr", "Stack full");
+        b.press("enter");
+        check("predy", "9");
+        b.press("drop");
+        b.press("lr");
+        QCOMPARE(b.rows().size(), 100);
+        QCOMPARE(b.rows().last(), "2");
+    }
+
+    // HP 48G Advanced User's Reference 3-363–366, UTPC/UTPF/UTPN/UTPT.
+    // Reference values from mpmath at 90 digits. The degree cap is local.
+    void upperTails() {
+        Backend b;
+        auto load = [&](QString args) {
+            b.press("clear");
+            for (const auto &arg : args.split(' ', Qt::SkipEmptyParts)) {
+                b.press("paste", arg);
+                QCOMPARE(b.error(), QString());
+            }
+        };
+        auto check = [&](QString args, QString key, QString expected) {
+            load(args);
+            b.press(key);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows().size(), 1);
+            QCOMPARE(b.press("copy").copyText, expected);
+        };
+        check("2 4 4", "utpn", "0.1586552539314570514147674543679620775220870332733956090126055498");
+        check("0 1 30", "utpn", "4.906713927148187059533809256580190471996984941392510590063234114e-198");
+        check("3 0 3", "utpn", "0");
+        check("3 0 2", "utpn", "1");
+        check("3 1", "utpc", "0.8012519569012008024251952946070454647015180080216612690003212681");
+        check("3.5 2", "utpc", "0.7357588823428846431910475403229217348916222620635356690156736034");
+        check("5 -2", "utpt", "0.9490302605850708218773194470788562846893009594171219453750412672");
+        check("0.5 1", "utpt", "0.25");
+        check("1 1e100", "utpt", "3.183098861837906715377675267450287240689192914809128974953346881e-101");
+        check("5 7 2", "utpf", "0.1956732448668233133427062669719144985173050626578630676372731406");
+        // Exact binomial sums with z = d/(d+n*x), evaluated using Python Fraction.
+        // Both are exact midpoints at digit 65. Seed 4829107, case 92078 rounds down.
+        check("34 42 7", "utpf", "5.459045283136773021892838831640717523645434994250535964965820312e-9");
+        check("8 40 3", "utpf", "0.009863482569841297969970555364893627370292961131781339645385742188");
+        check("2 4.4 2", "utpf", "0.25");
+        check("2 4 -1", "utpf", "1");
+        check("1000000 0", "utpc", "1");
+        auto fails = [&](QString args, QString key, QString message) {
+            load(args);
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), message);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("2 4", "utpn", "Not enough arguments");
+        fails("1 [1]", "utpt", "Invalid number");
+        fails("1 -1 0", "utpn", "Invalid number");
+        fails("0.49 1", "utpc", "Invalid number");
+        fails("1 0 1", "utpf", "Invalid number");
+        fails("1000001 1", "utpt", "Invalid number");
+        fails("1 1e100", "utpc", "Numeric underflow");
+        fails("0 1 1e100", "utpn", "Numeric underflow");
+        check("2 4 1/2", "utpf", "0.64");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        restored.press("lastx");
+        QCOMPARE(restored.press("copy").copyText, "1/2");
+        b.press("undo");
+        QCOMPARE(b.press("copy").copyText, "1/2");
+        b.press("redo");
+        QCOMPARE(b.press("copy").copyText, "0.64");
+    }
+
+    // HP 48G Advanced User's Reference 3-37 (BESTFIT), 3-177 (LR).
+    // GX ROM R confirms transformed CORR/COV, original-scale b, selection
+    // by |r| on decreasing data and linear precedence for a two-row tie.
+    void nonlinearRegression() {
+        Backend b;
+        auto run = [&](QString key, QString payload = {}) {
+            b.press(key, payload);
+            QCOMPARE(b.error(), QString());
+        };
+        auto load = [&](QString data) {
+            run("clear");
+            run("paste", data);
+            run("stosig");
+        };
+        auto check = [&](QString key, QString expected) {
+            run(key);
+            QCOMPARE(b.press("copy").copyText, expected);
+            run("drop");
+        };
+        auto fails = [&](QString op, QString message) {
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), message);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        auto best = [&](QString data, QString model) {
+            load(data);
+            run("bestfit");
+            QCOMPARE(b.display()["fitModel"].toString(), model);
+            QVERIFY(b.rows().isEmpty());
+        };
+        fails("bestfit", "No observations");
+        load("[[1 2]]");
+        fails("bestfit", "Need at least two observations");
+        run("pwrfit");
+        load("[[1 2][1 3]]");
+        fails("bestfit", "Singular fit");
+        best("[[1 3][2 12][3 27]]", "pwrfit");
+        check("lr", "2");
+        QCOMPARE(b.press("copy").copyText, "3");
+        run("paste", "4");
+        check("predy", "48");
+        run("paste", "48");
+        check("predx", "4");
+        run("paste", "0");
+        fails("predx", "Log requires a positive value");
+        fails("predy", "Log requires a positive value");
+        best("[[1 2][2 5][4 8][8 11]]", "logfit");
+        run("paste", "8");
+        check("predy", "11");
+        run("paste", "-1");
+        check("predx", "0.5");
+        load("[[1 0][2 1][4 2][8 3]]");
+        run("lr");
+        QCOMPARE(b.rows().first(), "0");
+        run("paste", "0.5");
+        check("predy", "-1");
+        load("[[1 1e-500][2 2e-500]]");
+        run("paste", "1");
+        check("predy", "1e-500");
+        best("[[0 3][1 6][2 12]]", "expfit");
+        check("corr", "1");
+        check("cov", "0.6931471805599453094172321214581765680755001343602552541206800095");
+        run("lr");
+        QCOMPARE(b.rows().first(), "3");
+        run("paste", "-1");
+        check("predy", "1.5");
+        run("paste", "3");
+        check("predx", "0");
+        run("paste", "1e12");
+        fails("predy", "Numeric overflow");
+        run("paste", "-1e12");
+        fails("predy", "Numeric underflow");
+        best("[[1 4][2 2][3 1]]", "expfit");
+        check("corr", "-1");
+        run("paste", "8");
+        check("predx", "0");
+        load("[[1 3][2 0][3 12]]");
+        for (const auto op : {"lr", "corr", "cov"}) fails(op, "Log requires a positive value");
+        check("mean", "[2 5]");
+        run("logfit");
+        load("[[-1 3][2 4][3 5]]");
+        fails("lr", "Log requires a positive value");
+        best("[[-1 -4][0 -2][1 -1]]", "linfit");
+        best("[[1 2][2 5][4 8][8 11.1]]", "logfit");
+        best("[[0 3][1 6][2 12][3 24.2]]", "expfit");
+        best("[[1 3][2 12][3 27][4 48.2]]", "pwrfit");
+        best("[[1 5][2 7][3 9.1][4 11]]", "linfit");
+        run("pwrfit");
+        best("[[1 1][2 2]]", "linfit");
+        best("[[1 3][2 6][3 9]]", "linfit");
+        best("[[1 7][2 7][3 7]]", "linfit");
+        run("paste", "5");
+        check("predy", "7");
+    }
+
+    void fitModelSession() {
+        Backend b;
+        const auto legacy = b.save();
+        b.press("paste", "[[1 2 3][2 4 12][3 6 27]]");
+        b.press("stosig");
+        b.press("paste", "3");
+        b.press("ycol");
+        b.press("bestfit");
+        QCOMPARE(b.display()["fitModel"].toString(), "pwrfit");
+        const auto saved = b.save();
+        b.press("linfit");
+        b.press("undo");
+        QCOMPARE(b.save(), saved);
+        Backend copy;
+        QVERIFY(copy.restore(b.saveWithHistory()));
+        copy.press("redo");
+        QCOMPARE(copy.display()["fitModel"].toString(), "linfit");
+        copy.press("undo");
+        copy.press("paste", "4");
+        copy.press("predy");
+        QCOMPARE(copy.rows().last(), "48");
+        copy.press("clsig");
+        QCOMPARE(copy.display()["fitModel"].toString(), "pwrfit");
+        auto corrupt = legacyPayload(saved);
+        corrupt[9] = 'z';
+        QVERIFY(!copy.restore(corrupt));
+        QVERIFY(copy.restore(legacy));
+        QCOMPARE(copy.display()["fitModel"].toString(), "linfit");
+    }
+
     void statisticsErrors() {
         Backend b;
         auto fails = [&](QString command, QString message) {
@@ -738,6 +1243,1899 @@ private slots:
         b.press("paste", "1e-300");
         b.press("toqpi");
         QCOMPARE(b.error(), QString("Numeric underflow"));
+    }
+
+    // HP 48G User's Guide 12-13–14, MTH CMPL. ASCII arrows are OmaRPN aliases.
+    // HP 48G User's Guide 14-2. Exact rational cells are an OmaRPN extension.
+    void realArrays() {
+        Backend b;
+        b.configure("significant", 2);
+        const QString literal = "[[1.234567890123456789 1/3][-2 0.004]]";
+        b.press("paste", "[ [1.234567890123456789 2/6] [-2 4E-3] ]");
+        QCOMPARE(b.rows(), QStringList{"[[1.2 1/3][-2 0.004]]"});
+        QCOMPARE(b.press("copy").copyText, literal);
+        QCOMPARE(b.inspectLevel(1)["dimensions"].toString(), "2 × 2");
+        const auto inspection = b.inspectLevel(1);
+        QCOMPARE(inspection["rows"].toInt(), 2);
+        QCOMPARE(inspection["columns"].toInt(), 2);
+        const auto cells = inspection["cells"].toList();
+        QCOMPARE(cells.size(), 4);
+        QCOMPARE(cells[0].toMap()["display"].toString(), "1.2");
+        QCOMPARE(cells[0].toMap()["literal"].toString(), "1.234567890123456789");
+        QCOMPARE(cells[1].toMap()["fraction"].toString(), "1/3");
+        QVERIFY(cells[1].toMap()["decimal"].toString().startsWith("0.333333333333333333"));
+        QCOMPARE(cells[2].toMap()["coordinate"].toString(), "[2,1]");
+        QCOMPARE(cells[2].toMap()["literal"].toString(), "-2");
+        b.recordResult("matrix");
+        b.press("stoA");
+        b.press("sto", "data");
+        b.press("A");
+        b.press("rcl", "data");
+        b.press("same");
+        QCOMPARE(b.rows(), QStringList{"1"});
+        b.press("lastarg");
+        QCOMPARE(b.rows(true), QStringList({"1", literal, literal}));
+        b.press("undo");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(restored.results(true).first().value, literal);
+        restored.press("redo");
+        QCOMPARE(restored.rows(true), QStringList({"1", literal, literal}));
+        restored.press("clear");
+        restored.press("lastx");
+        QCOMPARE(restored.press("copy").copyText, literal);
+        for (auto other : {"[[1 2]]", "[[1][2]]", "{ 1 2 }"}) {
+            b.press("paste", "[1 2]");
+            b.press("paste", other);
+            b.press("same");
+            QCOMPARE(b.rows().last(), "0");
+        }
+        b.press("paste", "{ [1 2] [[1][2]] }");
+        Backend copy;
+        QVERIFY(copy.restore(b.save()));
+        QCOMPARE(copy.rows(true), b.rows(true));
+        QCOMPARE(copy.inspectLevel(1)["literal"].toString(), "{ [1 2] [[1][2]] }");
+    }
+
+    void exactArrayCells() {
+        Backend b;
+        b.press("paste", "[6/3]");
+        QCOMPARE(b.press("copy").copyText, "[2/1]");
+        Backend copy;
+        QVERIFY(copy.restore(b.save()));
+        copy.press("paste", b.press("copy").copyText);
+        copy.press("same");
+        QCOMPARE(copy.rows(), QStringList{"1"});
+    }
+
+    // HP 48G User's Guide 13-4–5. Cartesian vectors only, CROSS limited to 3D.
+    void vectorCalculations() {
+        Backend b;
+        b.configure("significant", 2);
+        auto check = [&](QString y, QString x, QString op, QString expected) {
+            b.press("clear");
+            if (!y.isEmpty()) b.press("paste", y);
+            b.press("paste", x);
+            QCOMPARE(b.error(), QString());
+            const auto args = b.rows(true);
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), QStringList{expected});
+            QCOMPARE(b.press("copy").copyText, expected);
+            b.press("undo");
+            QCOMPARE(b.rows(true), args);
+            b.press("redo");
+            b.press("lastx");
+            QCOMPARE(b.rows(true).last(), args.last());
+            b.press("drop");
+            b.press("lastarg");
+            QCOMPARE(b.rows(true), QStringList{expected} + args);
+        };
+        check("[1 2 3]", "[4 5 6]", "+", "[5 7 9]");
+        check("[4 2 -3]", "[1 5 6]", "-", "[3 -3 -9]");
+        check("", "[1 -2 0]", "neg", "[-1 2 0]");
+        check("[1 2 3]", "2", "*", "[2 4 6]");
+        check("2", "[1 2 3]", "*", "[2 4 6]");
+        check("[2 4 6]", "2", "/", "[1 2 3]");
+        check("[1/3 -1/2]", "3", "*", "[1/1 -3/2]");
+        check("[1 2]", "1/3", "/", "[3/1 6/1]");
+        check("[1/3 1/7]", "[1/6 1/7]", "-", "[1/6 0/1]");
+        check("", "[3 4]", "abs", "5");
+        check("", "[0 0 0]", "abs", "0");
+        check("", "[3/5 4/5]", "abs", "1");
+        // Python Decimal.sqrt at 64 digits, with squares outside the storage range.
+        const QString root = "1.414213562373095048801688724209698078569671875376948073176679738";
+        check("", "[1e10000 1e10000]", "abs", root + "e10000");
+        check("", "[1e-10000 1e-10000]", "abs", root + "e-10000");
+        check("[1 2 3]", "[4 5 6]", "dot", "32");
+        check("[1/3 1/2]", "[1 1]", "dot", "5/6");
+        // Midpoints at the 65th significant digit round toward the even neighbor.
+        check("[1 5e-64]", "[1 1]", "dot", "1");
+        check("[1 15e-64]", "[1 1]", "dot", "1." + QString(62, '0') + "2");
+        check("[1e10000 1 -1e10000]", "[1e10000 2 1e10000]", "dot", "2");
+        check("[1 2 3]", "[4 5 6]", "cross", "[-3 6 -3]");
+        check("[4 5 6]", "[1 2 3]", "cross", "[3 -6 3]");
+        check("[1/3 0 0]", "[0 1 0]", "cross", "[0 0/1 1/3]");
+        check("[1e10000 1e10000 0]", "[1e10000 1e10000 0]", "cross", "[0 0 0]");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+    }
+
+    void vectorRecovery() {
+        Backend b;
+        auto fail = [&](QString y, QString x, QString op, QString error) {
+            b.press("clear");
+            if (!y.isEmpty()) b.press("paste", y);
+            b.press("paste", x);
+            QCOMPARE(b.error(), QString());
+            b.press("enter");
+            b.press("undo");
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+            b.press("redo");
+            QCOMPARE(b.rows(true).last(), x);
+        };
+        fail("", "[1]", "dot", "Need Y value");
+        fail("[1]", "[1 2]", "+", "Vector lengths must match");
+        fail("[1 2]", "[1]", "dot", "Vector lengths must match");
+        fail("[1 2]", "[2 3]", "cross", "CROSS requires two 3D vectors");
+        fail("[1 2]", "[3 4]", "*", "Invalid number");
+        fail("[1 2]", "[[1 2]]", "dot", "Invalid number");
+        fail("1", "2", "cross", "Invalid number");
+        fail("2", "[1 2]", "/", "Invalid number");
+        fail("[1]", "3_m", "*", "Invalid number");
+        fail("[1]", "(1,2)", "*", "Invalid number");
+        fail("[1]", "0", "/", "Division by zero");
+        fail("[1 9e10000]", "2", "*", "Numeric overflow");
+        fail("[1e-10000]", "[0.01]", "dot", "Numeric underflow");
+        fail("", "[9e10000 9e10000]", "abs", "Numeric overflow");
+        b.press("clear");
+        b.press("paste", "[" + QString("1 ").repeated(1024) + "]");
+        b.press("paste", "<< 1 10 start neg next >>");
+        const auto before = b.saveWithHistory();
+        b.press("eval");
+        QCOMPARE(b.error(), "Program limit exceeded");
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    // HP 48G User's Guide 14-2–3, 14-10–11. Multiplication computes y times x.
+    void matrixOperations() {
+        auto check = [](QString y, QString x, QString op, QString expected) {
+            Backend b;
+            b.configure("significant", 2);
+            if (!y.isEmpty()) b.press("paste", y);
+            b.press("paste", x);
+            QCOMPARE(b.error(), QString());
+            const auto args = b.rows(true);
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), QStringList{expected});
+            QCOMPARE(b.press("copy").copyText, expected);
+            Backend copy;
+            QVERIFY(copy.restore(b.saveWithHistory()));
+            copy.press("undo");
+            QCOMPARE(copy.save(), before);
+            copy.press("redo");
+            copy.press("lastx");
+            QCOMPARE(copy.rows(true).last(), args.last());
+            copy.press("drop");
+            copy.press("lastarg");
+            QCOMPARE(copy.rows(true), QStringList{expected} + args);
+        };
+        // HP 48G User's Guide 14-9 and 14-20. The 48GX ROM (x48ng)
+        // discards equality at the default flag −54 cutoff in both commands.
+        check("", "[[1 2 3][2 4 6]]", "rank", "1");
+        check("", "[[1 2][2 4][0 1]]", "rank", "2");
+        check("", "[[0 0][0 0]]", "rank", "0");
+        check("", "[[1 0][0 1e-14]]", "rank", "1");
+        check("", "[[1 0][0 1.01e-14]]", "rank", "2");
+        check("", "[[1e-9985 0][0 1e-9999]]", "rank", "1");
+        check("", "[[1e9999 0][0 1e9985]]", "rank", "1");
+        check("", "[[1 1][1 1.00000000000001]]", "rank", "1");
+        check("", "[[1 1][1 1.0000000000001]]", "rank", "2");
+        check("", "[[1 2][3 4]]", "cond", "21");
+        // 9 × 49 in the column norm. The row norm would give 11 × 47.
+        check("", "[[1 2 3][0 1 4][5 6 0]]", "cond", "441");
+        check("", "[[1/2 0][0 1/3]]", "cond", "3/2");
+        check("", "[[1e-9999 0][0 2e-9999]]", "cond", "2");
+        check("", "[[1 0][0 1e-15]]", "cond", "1000000000000000");
+        check("", "[[1 0][0 1e-15]]", "rref", "[[1 0][0 1]]");
+        check("", "[[0 1 2][1 0 3]]", "rref", "[[1 0 3][0 1 2]]");
+        check("", "[[0 2 4][0 1 2][0 0 0]]", "rref", "[[0 1 2][0 0 0][0 0 0]]");
+        check("", "[[1 2][2 4][0 1]]", "rref", "[[1 0][0 1][0 0]]");
+        check("", "[[1 0 1][0 1 1e-14]]", "rref", "[[1 0 1][0 1 0]]");
+        check("", "[[1 1 0][0 1e-15 1]]", "rref", "[[1 1 0][0 0 1]]");
+        check("", "[[3 1/2]]", "rref", "[[1/1 1/6]]");
+        // HP 48G User's Guide 14-10–12 and 14-15 (LSQ).
+        // GX ROM on x48ng confirms b A / and b A LSQ, including wide A.
+        check("", "[[1 2][3 4]]", "det", "-2");
+        check("", "[[0 1][2 0]]", "det", "-2");
+        check("", "[[1 2][2 4]]", "det", "0");
+        check("", "[[1/3 0][0 2]]", "det", "2/3");
+        check("", "[[1e10000 0][0 1e-10000]]", "det", "1");
+        check("", "[[1 2][3 4]]", "trace", "5");
+        check("", "[[1e10000 0 0][0 1 0][0 0 -1e10000]]", "trace", "1");
+        check("", "[[1 2][3 4]]", "inv", "[[-2 1][1.5 -0.5]]");
+        check("", "[[1/3 0][0 2]]", "inv", "[[3/1 0/1][0/1 1/2]]");
+        check("[5 11]", "[[1 2][3 4]]", "/", "[1 2]");
+        check("[[5 8][11 18]]", "[[1 2][3 4]]", "/", "[[1 2][2 3]]");
+        check("[[4][3]]", "[[0 2][1 0]]", "/", "[[3][2]]");
+        // The second pivot is 10^-50 even at two display digits.
+        const QString tiny = "." + QString(49, '0') + "1";
+        for (auto op : {"/", "lsq"})
+            check("[2 2" + tiny + "]", "[[1 1][1 1" + tiny + "]]", op, "[1 1]");
+        check("[1 2 3]", "[[1 0][1 1][1 2]]", "lsq", "[1 1]");
+        check("[1 1 4]", "[[1 0][1 1][1 2]]", "lsq", "[0.5 1.5]");
+        check("[3 3]", "[[1 0 1][0 1 1]]", "lsq", "[1 1 2]");
+        check("[2 4]", "[[1 1][2 2]]", "lsq", "[1 1]");
+        check("[1 3]", "[[0 1][0 1]]", "lsq", "[0 2]");
+        check("[1]", "[[0 0]]", "lsq", "[0 0]");
+        check("[[1 2]]", "[[1 1]]", "lsq", "[[0.5 1][0.5 1]]");
+        check("[1/3]", "[[1 1]]", "lsq", "[1/6 1/6]");
+        check("[[1 2][3 4]]", "[[5 6][7 8]]", "*", "[[19 22][43 50]]");
+        check("[[1 2 3][4 5 6]]", "[[1 2][3 4][5 6]]", "*", "[[22 28][49 64]]");
+        check("[[1 2 3][4 5 6]]", "[1 0 -1]", "*", "[-2 -2]");
+        check("[[1 2]]", "[[3][4]]", "*", "[[11]]");
+        check("[[1 2]]", "[3 4]", "*", "[11]");
+        check("[[1/3 1/2]]", "[[1][1]]", "*", "[[5/6]]");
+        check("[[1e10000 1 -1e10000]]", "[1e10000 2 1e10000]", "*", "[2]");
+        check("[[1 2]]", "[[4 1]]", "-", "[[-3 1]]");
+        check("[[1][2]]", "[[4][1]]", "+", "[[5][3]]");
+        check("", "[[1 -2]]", "neg", "[[-1 2]]");
+        check("2", "[[1 2]]", "*", "[[2 4]]");
+        check("[[1 2]]", "2", "/", "[[0.5 1]]");
+        check("", "[[1 2 3][4 5 6]]", "trn", "[[1 4][2 5][3 6]]");
+        check("", "[[1/3 1.234567890123456789]]", "trn", "[[1/3][1.234567890123456789]]");
+        check("", "2.5", "idn", "[[1 0 0][0 1 0][0 0 1]]");
+        check("", "[[9]]", "idn", "[[1]]");
+        check("{2 3}", "7", "con", "[[7 7 7][7 7 7]]");
+        check("{2}", "1/3", "con", "[1/3 1/3]");
+        check("[[1][2]]", "3", "con", "[[3][3]]");
+        check("[1 2 3]", "{2 2}", "rdm", "[[1 2][3 0]]");
+        check("[[1 2][3 4]]", "{3}", "rdm", "[1 2 3]");
+        check("", "[[1 2 3][4 5 6]]", "size", "{ 2 3 }");
+        check("", "[1]", "size", "{ 1 }");
+    }
+
+    // HP 48G Advanced User's Reference 3-128, 3-245 and 3-310.
+    void matrixAccess() {
+        Backend b;
+        const QString original = "[[1 2 3][4 5 6]]";
+        b.press("paste", "9");
+        b.press("sqrt");
+        b.press("drop");
+        b.press("paste", original);
+        b.press("stoA");
+        b.press("sto", "data");
+        b.press("paste", "'data'");
+        b.press("paste", "{2 1}");
+        b.press("paste", "1/3");
+        const auto before = b.save();
+        b.press("put");
+        QVERIFY(b.rows().isEmpty());
+        QCOMPARE(b.memory(true).first(), original);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("paste", "'data'");
+        b.press("paste", "4");
+        b.press("get");
+        b.press("lastx");
+        QCOMPARE(b.rows(true), QStringList({"1/3", "9"}));
+        b.press("A");
+        b.press("paste", "6");
+        b.press("paste", "4/2");
+        b.press("put");
+        QCOMPARE(b.rows(true).last(), "[[1 2 3][4 5 2/1]]");
+        b.press("paste", "{2 3}");
+        b.press("get");
+        QCOMPARE(b.rows(true).last(), "2");
+        Backend copy;
+        QVERIFY(copy.restore(b.saveWithHistory()));
+        QCOMPARE(copy.saveWithHistory(), b.saveWithHistory());
+    }
+
+    void inspectionPreservesArraysAndHistory() {
+        Backend b;
+        b.configure("significant", 3);
+        b.press("paste", "4");
+        b.press("sq");
+        b.press("paste", "[1/3 2.34567890123456789 -2]");
+        b.press("paste", "[[1 2 3][4/5 6 7]]");
+        b.press("drop");
+        b.press("undo");
+        QVERIFY(b.canRedo());
+        const auto before = b.saveWithHistory();
+        const auto matrix = b.inspectLevel(1);
+        QCOMPARE(matrix["table"].toString(), "1\t2\t3\n4/5\t6\t7");
+        QCOMPARE(matrix["cells"].toList().at(3).toMap()["coordinate"].toString(), "[2,1]");
+        const auto vector = b.inspectLevel(2);
+        QCOMPARE(vector["rows"].toInt(), 1);
+        QCOMPARE(vector["columns"].toInt(), 3);
+        QCOMPARE(vector["table"].toString(), "1/3\t2.34567890123456789\t-2");
+        const auto cell = vector["cells"].toList().at(1).toMap();
+        QCOMPARE(cell["coordinate"].toString(), "[2]");
+        QCOMPARE(cell["display"].toString(), "2.35");
+        QCOMPARE(cell["literal"].toString(), "2.34567890123456789");
+        Backend copy;
+        copy.configure("significant", 3);
+        for (const auto &array : {vector, matrix}) {
+            copy.press("paste", array["literal"].toString());
+            QCOMPARE(copy.inspectLevel(1), array);
+        }
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("redo");
+        QCOMPARE(b.rows(true).last(), vector["literal"].toString());
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), "4");
+    }
+
+    // HP 48G User's Guide 14-3. Check range and replay without relying on a seed.
+    void randomArrays() {
+        Backend b;
+        b.press("paste", "{32 32}");
+        b.press("ranm");
+        const auto array = b.inspectLevel(1);
+        QCOMPARE(array["dimensions"].toString(), "32 × 32");
+        const auto inspected = array["cells"].toList();
+        QCOMPARE(inspected.size(), Backend::arrayLimit);
+        QCOMPARE(inspected.last().toMap()["coordinate"].toString(), "[32,32]");
+        const auto literal = b.press("copy").copyText;
+        const auto cells = QString(literal).remove('[').replace(']', ' ').split(' ', Qt::SkipEmptyParts);
+        QCOMPARE(cells.size(), 1024);
+        for (const auto &cell : cells) {
+            bool ok;
+            const int n = cell.toInt(&ok);
+            QVERIFY(ok && n >= -9 && n <= 9);
+        }
+        b.press("undo");
+        b.press("redo");
+        QCOMPARE(b.press("copy").copyText, literal);
+        b.press("paste", "[1 2 3]");
+        b.press("ranm");
+        b.press("size");
+        QCOMPARE(b.rows(true).last(), "{ 3 }");
+    }
+
+    // HP 48G User's Guide 14-21. GX ROM on x48ng confirms Crout
+    // normalization, pivoting, reflector signs and P in level 1.
+    void matrixFactors() {
+        auto check = [](QString input, QString op, QStringList factors) {
+            Backend b;
+            b.press("paste", input);
+            QCOMPARE(b.error(), QString());
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), factors);
+            Backend restored;
+            QVERIFY(restored.restore(b.saveWithHistory()));
+            restored.press("undo");
+            QCOMPARE(restored.save(), before);
+            restored.press("redo");
+            QCOMPARE(restored.rows(true), factors);
+            restored.press("lastx");
+            restored.press("lastarg");
+            QCOMPARE(restored.rows(true), factors + QStringList({input, input}));
+        };
+        const QString swap = "[[0 1][1 0]]", identity = "[[1 0][0 1]]";
+        check("[[1 2][2 2]]", "lu", {"[[2 0][1 1]]", "[[1 1][0 1]]", swap});
+        check("[[1 2][2 4]]", "lu", {"[[2 0][1 0]]", "[[1 2][0 1]]", swap});
+        check("[[0 1][0 0]]", "lu", {"[[0 0][0 1]]", identity, swap});
+        check("[[1/2 1][1 3]]", "lu", {"[[1/1 0/1][1/2 -1/2]]", "[[1/1 3/1][0/1 1/1]]", swap});
+        const QString reflection = "[[-0.6 -0.8][-0.8 0.6]]";
+        check("[[3][4]]", "qr", {reflection, "[[-5][0]]", "[[1]]"});
+        check("[[3 4]]", "lq", {"[[-5 0]]", reflection, "[[1]]"});
+        check("[[1 0][0 2]]", "qr", {"[[0 1][-1 0]]", "[[-2 0][0 1]]", swap});
+        check("[[1 2][3 4]]", "lq", {"[[-5 0][-2.2 -0.4]]", "[[-0.6 -0.8][0.8 -0.6]]", swap});
+        check("[[0 0][0 0]]", "qr", {identity, "[[0 0][0 0]]", identity});
+        check("[[3 6][4 8]]", "qr", {reflection, "[[-10 -5][0 0]]", swap});
+        check("[[0 2 0][0 0 1][3 0 0]]", "lu",
+              {"[[3 0 0][0 2 0][0 0 1]]", "[[1 0 0][0 1 0][0 0 1]]", "[[0 0 1][1 0 0][0 1 0]]"});
+        // HP 48G User’s Guide 14-22, GX revision R. The right vectors
+        // are rows. A three-cycle distinguishes V from its transpose.
+        check("[[0 4 0][0 0 3]]", "svd", {identity, "[[0 1 0][0 0 1][1 0 0]]", "[4 3]"});
+        check("[[1 0][0 2]]", "svd", {swap, swap, "[2 1]"});
+        check("[[1 0][0 1e-200]]", "svl", {"[1 1e-200]"});
+        check("[[3/5 4/5]]", "svl", {"[1]"});
+        check("[[1 2][2 4]]", "svl", {"[5 0]"});
+        check("[[1 2][3 4]]", "svl",
+              {"[5.464985704219042650451188493284182533042584640492784181017488775 "
+               "0.3659661906262578204229643842614005434788136943931877734325179702]"});
+        // HP 48G User’s Guide 14-21–22, GX revision R. Right eigenvectors
+        // are columns, scaled so a largest component equals one.
+        check("[[2 3][0 6]]", "egv", {"[[1 0.75][0 1]]", "[2 6]"});
+        check("[[1 1][0 1]]", "egv", {"[[1 1][0 0]]", "[1 1]"});
+        check("[[0 1][-1 2]]", "egv", {"[[1 1][1 1]]", "[1 1]"});
+        check("[[1 0][0 1e-600]]", "egvl", {"[1 1e-600]"});
+        check("[[1/2]]", "egvl", {"[0.5]"});
+        check("[[0 -1][1 0]]", "schur", {identity, "[[0 -1][1 0]]"});
+        check("[[0 1 0][0 0 1][6 -11 6]]", "egvl", {"[1 2 3]"});
+        check("[[0 1 0][0 0 1][1 -3 3]]", "egvl", {"[1 1 1]"});
+        // The largest square array exercises the full basis and both workspaces.
+        const QString zeros = QStringList(32, "0").join(' ');
+        const QString zeroMatrix = "[[" + QStringList(32, zeros).join("][") + "]]";
+        QStringList units;
+        for (int i = 0; i < 32; ++i) {
+            QStringList row(32, "0");
+            row[i] = "1";
+            units.append(row.join(' '));
+        }
+        const QString unitMatrix = "[[" + units.join("][") + "]]";
+        check(zeroMatrix, "svd", {unitMatrix, unitMatrix, "[" + zeros + "]"});
+        check(zeroMatrix, "qr", {unitMatrix, zeroMatrix, unitMatrix});
+        check(zeroMatrix, "lq", {zeroMatrix, unitMatrix, unitMatrix});
+        // One input becomes three outputs. A failure preserves all 99 levels.
+        Backend full;
+        for (int i = 0; i < 99; ++i) full.press("paste", "[[1]]");
+        const auto before = full.saveWithHistory();
+        full.press("svd");
+        QCOMPARE(full.error(), "Stack full");
+        QCOMPARE(full.saveWithHistory(), before);
+        full.press("qr");
+        QCOMPARE(full.error(), "Stack full");
+        QCOMPARE(full.saveWithHistory(), before);
+        full.press("drop");
+        full.press("qr");
+        QCOMPARE(full.rows().size(), 100);
+        const auto hundred = full.saveWithHistory();
+        for (auto op : {"egv", "schur"}) {
+            full.press(op);
+            QCOMPARE(full.error(), "Stack full");
+            QCOMPARE(full.saveWithHistory(), hundred);
+        }
+        full.press("egvl");
+        QCOMPARE(full.rows().last(), "[1]");
+        full.press("undo");
+        full.press("svl");
+        QCOMPARE(full.rows().last(), "[1]");
+    }
+
+    void matrixRecovery() {
+        auto fail = [](QStringList args, QString op, QString error) {
+            Backend b;
+            for (const auto &value : args) {
+                b.press("paste", value);
+                QCOMPARE(b.error(), QString());
+            }
+            b.press("paste", "8");
+            b.press("undo");
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+            b.press("redo");
+            QCOMPARE(b.rows().last(), "8");
+        };
+        fail({"[[1 2]]"}, "lu", "Invalid array dimensions");
+        fail({"[[0 1][0 2]]"}, "lu", "Singular matrix");
+        fail({"[[9e10000][9e10000]]"}, "qr", "Numeric overflow");
+        fail({"<< {1 33} 1 con qr >>"}, "eval", "Invalid array dimensions");
+        fail({"<< {33 1} 1 con lq >>"}, "eval", "Invalid array dimensions");
+        fail({"<< {1 33} 1 con svd >>"}, "eval", "Invalid array dimensions");
+        fail({"[[9e10000 9e10000]]"}, "svd", "Numeric overflow");
+        for (auto op : {"egv", "egvl"}) {
+            fail({"[[0 -1][1 0]]"}, op, "Complex eigenvalues");
+            fail({"[[1 1e-600][-1e-600 1]]"}, op, "Complex eigenvalues");
+            fail({"[[9e10000 9e10000][9e10000 9e10000]]"}, op, "Numeric overflow");
+        }
+        for (auto op : {"schur", "egv", "egvl"})
+            fail({"[[1 2]]"}, op, "Invalid array dimensions");
+        for (auto op : {"rank", "cond", "rref", "lu", "lq", "qr", "svl", "svd", "schur", "egv", "egvl"}) {
+            fail({"[1 2]"}, op, "Invalid array");
+            fail({"3"}, op, "Invalid array");
+            fail({QString("<< 32 idn %1 >>").arg(op)}, "eval", "Program limit exceeded");
+        }
+        fail({"[[1 2]]"}, "cond", "Invalid array dimensions");
+        fail({"[[1 2][2 4]]"}, "cond", "Infinite result");
+        fail({"[[1e10000 0][0 1e-9999]]"}, "cond", "Numeric overflow");
+        fail({"[[1e-9999 1e10000]]"}, "rref", "Numeric overflow");
+        fail({"[1]"}, "det", "Invalid array");
+        fail({"[[1 2]]"}, "trace", "Invalid array dimensions");
+        fail({"[[1 2]]"}, "inv", "Invalid array dimensions");
+        fail({"[[1 2][2 4]]"}, "inv", "Singular matrix");
+        fail({"[1 2]", "[[1 2][2 4]]"}, "/", "Singular matrix");
+        fail({"[1]", "[[1 2]]"}, "/", "Invalid array dimensions");
+        fail({"[[1 2]]", "[1]"}, "lsq", "Invalid array");
+        fail({"[1]", "[[1][2]]"}, "lsq", "Invalid array dimensions");
+        fail({"1", "[[1]]"}, "lsq", "Invalid array");
+        fail({"[[1e10000 0][0 1e10000]]"}, "det", "Numeric overflow");
+        fail({"<< {1 33} 1 con dup lsq >>"}, "eval", "Invalid array dimensions");
+        fail({"<< 32 idn inv >>"}, "eval", "Program limit exceeded");
+        fail({}, "idn", "Need X value");
+        fail({"[1]"}, "rdm", "Need Y value");
+        fail({"'missing'"}, "trn", "Unknown variable");
+        fail({"[1]"}, "trn", "Invalid array");
+        fail({"1", "{1}"}, "rdm", "Invalid array");
+        fail({"[[1 2]]"}, "idn", "Invalid array dimensions");
+        fail({"33"}, "idn", "Invalid array dimensions");
+        for (auto shape : {"{}", "{1 2 3}", "{0}", "{1.5 2}", "{1_m}", "{2147483647 2}"})
+            fail({shape, "1"}, "con", "Invalid array dimensions");
+        fail({"{1}", "(1,2)"}, "con", "Invalid number");
+        fail({"[[1 2]]", "[[1][2]]"}, "+", "Invalid array dimensions");
+        fail({"[[1 2]]", "[1]"}, "*", "Invalid array dimensions");
+        fail({"[[1 2]]", "[1 2]"}, "+", "Invalid number");
+        fail({"[[1 2]]", "0"}, "/", "Division by zero");
+        fail({"[[9e10000]]", "[2]"}, "*", "Numeric overflow");
+        fail({"[[1]]", "1", "3_m"}, "put", "Invalid number");
+        for (auto index : {"0", "3", "{1}", "{0 1}", "{1 3}", "{1 1.5}", "{1 #1d}"})
+            fail({"[[1 2]]", index}, "get", "Invalid array index");
+        fail({"<< 32 idn dup * >>"}, "eval", "Program limit exceeded");
+        fail({"<< 1 10 start 32 idn drop next >>"}, "eval", "Program limit exceeded");
+    }
+
+    // HP 48G Advanced User's Reference 3-54–56, 3-70, 3-260–261,
+    // 3-270–271, 3-282–284, 3-292 and 3-336. Checked on x48ng (GX).
+    void matrixLines() {
+        auto check = [](QStringList inputs, QString op, QStringList expected) {
+            Backend b;
+            b.configure("significant", 2);
+            for (const auto &value : inputs) {
+                b.press("paste", value);
+                QCOMPARE(b.error(), QString());
+            }
+            const auto args = b.rows(true);
+            const auto before = b.save();
+            b.press(op);
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(b.rows(true), expected);
+            Backend restored;
+            QVERIFY(restored.restore(b.saveWithHistory()));
+            QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+            restored.press("undo");
+            QCOMPARE(restored.save(), before);
+            restored.press("redo");
+            restored.press("lastx");
+            QCOMPARE(restored.rows(true).last(), args.last());
+            restored.press("drop");
+            restored.press("lastarg");
+            QCOMPARE(restored.rows(true), expected + args);
+        };
+        const QString a = "[[1 2 3][4 5 6]]";
+        check({a}, "→row", {"[1 2 3]", "[4 5 6]", "2"});
+        check({a}, "->col", {"[1 4]", "[2 5]", "[3 6]", "3"});
+        check({"[1 2 3]", "[4 5 6]", "2"}, "row->", {a});
+        check({"[1 4]", "[2 5]", "[3 6]", "3"}, "col→", {a});
+        check({"1", "1/3", "2"}, "row→", {"[1 1/3]"});
+        check({"[2/1 1/3 1.234567890123456789]"}, "→col", {"2", "1/3", "1.234567890123456789", "3"});
+        check({a, "1.5"}, "row-", {"[[1 2 3]]", "[4 5 6]"});
+        check({a, "2"}, "col-", {"[[1 3][4 6]]", "[2 5]"});
+        check({a, "[7 8 9]", "3"}, "row+", {"[[1 2 3][4 5 6][7 8 9]]"});
+        check({a, "[[7 8][9 0]]", "2"}, "col+", {"[[1 7 8 2 3][4 9 0 5 6]]"});
+        check({"[1 2]", "1/2", "2"}, "row+", {"[1 1/2 2]"});
+        check({"[1 2]", "1"}, "col-", {"[2]", "1"});
+        check({a, "1", "2"}, "rswp", {"[[4 5 6][1 2 3]]"});
+        check({a, "1", "3"}, "cswp", {"[[3 2 1][6 5 4]]"});
+        check({a, "-2", "2"}, "rci", {"[[1 2 3][-8 -10 -12]]"});
+        check({a, "-4", "1", "2"}, "rcij", {"[[1 2 3][0 -3 -6]]"});
+        check({"[1/3 1/2]", "2", "1", "2"}, "rcij", {"[1/3 7/6]"});
+        check({"[1e10000 -1e10000]", "1", "1", "2"}, "rcij", {"[1e10000 0]"});
+        check({a, "{1 2}", "6"}, "sub", {"[[2 3][5 6]]"});
+        check({a, "4", "2"}, "sub", {"[[1 2][4 5]]"});
+        check({"[1 2 3]", "3", "2"}, "sub", {"[2 3]"});
+        check({a, "2", "[[8 9][6 7]]"}, "repl", {"[[1 8 9][4 6 7]]"});
+        check({"[1 2 3]", "2", "[1/3 4]"}, "repl", {"[1 1/3 4]"});
+    }
+
+    // HP 48G Advanced User's Reference 3-129 and 3-246. Position wraps
+    // in row order, retaining scalar or list syntax and the original name.
+    void arrayIncrement() {
+        Backend b;
+        const QString a = "[[1 2 3][4 5 6]]";
+        b.press("paste", "9");
+        b.press("sqrt");
+        b.press("drop");
+        b.press("paste", a);
+        b.press("paste", "{1 3}");
+        b.press("geti");
+        QCOMPARE(b.rows(true), QStringList({a, "{ 2 1 }", "3"}));
+        b.press("puti");
+        QCOMPARE(b.rows(true), QStringList({"[[1 2 3][3 5 6]]", "{ 2 2 }"}));
+        b.press("clear");
+        b.press("paste", a);
+        b.press("sto", "data");
+        b.press("paste", "'data'");
+        b.press("paste", "6");
+        b.press("paste", "1/3");
+        const auto before = b.save();
+        b.press("puti");
+        QCOMPARE(b.rows(true), QStringList({"'data'", "1"}));
+        QCOMPARE(b.variables(true)["data"].toString(), "[[1 2 3][4 5 1/3]]");
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("geti");
+        b.press("lastx");
+        QCOMPARE(b.rows(true), QStringList({"'data'", "2", "1", "9"}));
+        b.press("clear");
+        b.press("paste", "{ 1 2 }");
+        b.press("paste", "{2}");
+        b.press("geti");
+        QCOMPARE(b.rows(true), QStringList({"{ 1 2 }", "{ 1 }", "2"}));
+    }
+
+    void matrixLineErrors() {
+        auto fail = [](QStringList args, QString op, QString expected) {
+            Backend b;
+            for (const auto &value : args) {
+                b.press("paste", value);
+                QCOMPARE(b.error(), QString());
+            }
+            const auto before = b.saveWithHistory();
+            b.press(op);
+            QCOMPARE(b.error(), expected);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail({}, "→row", "Need X value");
+        fail({"1"}, "row+", "Not enough arguments");
+        fail({"0"}, "col→", "Invalid count");
+        fail({"2"}, "row→", "Not enough arguments");
+        fail({"[1]", "[2 3]", "2"}, "row→", "Invalid array dimensions");
+        fail({"1", "3_m", "2"}, "col→", "Invalid array dimensions");
+        fail({"1"}, "→row", "Invalid array");
+        fail({"[[1]]", "1"}, "row-", "Invalid array dimensions");
+        fail({"[[1 2]]", "0"}, "col-", "Invalid array index");
+        fail({"[1 2]", "[3 4]", "1"}, "row+", "Invalid array");
+        fail({"[[1 2]]", "[3]", "1"}, "row+", "Invalid array dimensions");
+        fail({"[1 2]", "3", "1"}, "rswp", "Invalid array index");
+        fail({"[1 2]", "3", "0", "2"}, "rcij", "Invalid array index");
+        fail({"[1 2]", "3_m", "1"}, "rci", "Invalid number");
+        fail({"[9e10000]", "2", "1"}, "rci", "Numeric overflow");
+        fail({"1"}, "sub", "Not enough arguments");
+        fail({"1", "1", "1"}, "sub", "Invalid array");
+        fail({"[[1]]", "0", "1"}, "sub", "Invalid array index");
+        fail({"[[1]]", "1", "2"}, "sub", "Invalid array index");
+        fail({"[[1]]", "1", "[1]"}, "repl", "Invalid array");
+        fail({"[[1]]", "1", "[[1 2]]"}, "repl", "Invalid array dimensions");
+        const QString large = "[" + QString("1 ").repeated(1024) + "]";
+        fail({large}, "→col", "Stack full");
+        fail({large, "1", "1"}, "row+", "Invalid array dimensions");
+        fail({large, large, "2"}, "row→", "Invalid array dimensions");
+        fail({"[" + large + "]", large, "2"}, "row+", "Invalid array dimensions");
+        Backend full;
+        for (int i = 0; i < 98; ++i) full.press("paste", "1");
+        full.press("paste", "[1 2]");
+        full.press("paste", "1");
+        const auto before = full.saveWithHistory();
+        full.press("geti");
+        QCOMPARE(full.error(), "Stack full");
+        QCOMPARE(full.saveWithHistory(), before);
+    }
+
+    void matrixArgumentHistory() {
+        Backend b;
+        for (auto value : {"[[1][2]]", "-2", "1", "2"}) b.press("paste", value);
+        b.press("rcij");
+        const auto valid = b.save();
+        // RPNC ends with the argument count followed by the original operands.
+        const auto marker = QByteArray::fromHex("0000000400000002005b0f");
+        const auto offset = legacyPayload(valid).lastIndexOf(marker);
+        QVERIFY(offset > 0);
+        auto corrupt = legacyPayload(valid);
+        corrupt.replace(offset, 4, QByteArray::fromHex("00000065"));
+        QVERIFY(!b.restore(corrupt));
+        QVERIFY(!b.restore(legacyPayload(valid).chopped(1)));
+        QCOMPARE(b.save(), valid);
+        b.press("paste", "3");
+        b.press("square");
+        b.press("lastarg");
+        QCOMPARE(b.rows(), QStringList({"[[1][0]]", "9", "3"}));
+        b.press("clear");
+        for (int i = 0; i < 99; ++i) b.press("paste", "1");
+        b.press("paste", "99");
+        b.press("col→");
+        const auto full = b.saveWithHistory();
+        b.press("lastarg");
+        QCOMPARE(b.error(), "Stack full");
+        QCOMPARE(b.saveWithHistory(), full);
+        b.press("drop");
+        b.press("lastarg");
+        QCOMPARE(b.rows().size(), 100);
+    }
+
+    void arrayFailures() {
+        Backend b;
+        b.press("paste", "[1 2]");
+        b.press("enter");
+        b.press("*");
+        QCOMPARE(b.error(), "Invalid number");
+        b.press("undo");
+        b.press("7");
+        const auto before = b.saveWithHistory();
+        for (auto bad : {"[", "[]", "[[]]", "[[1 2]", "[[1] 2]", "[1 [2]]", "[[1][2 3]]",
+                         "[[[1]]]", "[clear]", "[#Fh]", "[1_m]", "[(1,2)]", "[1/0]", "[π/2]"}) {
+            b.press("paste", bad);
+            QCOMPARE(b.error(), "Invalid array");
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        b.press("paste", "<< [1 clear] >>");
+        QCOMPARE(b.error(), "Invalid program");
+        QCOMPARE(b.saveWithHistory(), before);
+        const QString cells = QString("1 ").repeated(1024);
+        b.press("paste", "[" + cells + "2]");
+        QCOMPARE(b.error(), "Invalid array");
+        b.press("paste", "[" + cells + "]");
+        QCOMPARE(b.rows().last(), "[1024 …]");
+        QCOMPARE(b.press("copy").copyText, "[" + cells.trimmed() + "]");
+        b.press("paste", "{ " + QString("[" + cells + "] ").repeated(10) + "}");
+        QCOMPARE(b.error(), "Invalid list");
+        Backend restored;
+        QVERIFY(restored.restore(b.save()));
+        QCOMPARE(restored.save(), b.save());
+        const auto vector = "[" + cells + "]";
+        b.press("paste", "<< 1 10 start " + vector + " drop next >>");
+        const auto program = b.saveWithHistory();
+        b.press("eval");
+        QCOMPARE(b.error(), "Program limit exceeded");
+        QCOMPARE(b.saveWithHistory(), program);
+        b.press("drop");
+        b.press("sto", "large");
+        for (int i = 0; i < 8; ++i) b.press("rcl", "large");
+        QCOMPARE(b.error(), QString());
+        const auto nearLimit = b.saveWithHistory();
+        b.press("enter");
+        QCOMPARE(b.error(), "Array storage limit exceeded");
+        QCOMPARE(b.saveWithHistory(), nearLimit);
+        Backend reopened;
+        QVERIFY(reopened.restore(nearLimit));
+        QCOMPARE(reopened.saveWithHistory(), nearLimit);
+    }
+
+    void corruptArraySessions() {
+        Backend small, restored;
+        restored.press("paste", "[[3][4]]");
+        const auto before = restored.saveWithHistory();
+        small.press("paste", "[1 2]");
+        const auto valid = legacyPayload(small.save());
+        for (const auto &bad : {QByteArray::fromHex("00000000"), QByteArray::fromHex("00000001"),
+                               QByteArray::fromHex("ffffffff")}) {
+            auto bytes = valid;
+            bytes.replace(15, 4, bad); // Vector column count after header, stack count, marker and tag.
+            QVERIFY(!restored.restore(bytes));
+        }
+        auto invalid = valid;
+        invalid.replace(27, 2, QByteArray::fromHex("0078")); // First cell contains x.
+        QVERIFY(!restored.restore(invalid));
+        QCOMPARE(restored.saveWithHistory(), before);
+    }
+
+    void rectangularComplex() {
+        Backend b;
+        b.configure("significant", 2);
+        b.press("paste", "(1.23456,1e-80)");
+        QCOMPARE(b.rows().last(), QString("(1.2,1e-80)"));
+        QCOMPARE(b.press("copy").copyText, QString("(1.23456,1e-80)"));
+        b.press("stoA");
+        b.recordResult("pair");
+        b.press("sto", "pair");
+        b.press("A");
+        b.press("paste", "(1,0)");
+        b.press("*");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(true).last(), QString("(1,0)"));
+        restored.press("drop");
+        restored.press("im");
+        QCOMPARE(restored.rows(true).last(), QString("1e-80"));
+        restored.press("lastx");
+        restored.press("c->r");
+        QCOMPARE(restored.rows(true).mid(2), QStringList({"1.23456", "1e-80"}));
+        restored.press("undo");
+        QCOMPARE(restored.rows(true).last(), QString("(1.23456,1e-80)"));
+        restored.press("redo");
+        restored.press("r→c");
+        restored.press("result", "1");
+        restored.press("same");
+        QCOMPARE(restored.rows().last(), QString("1"));
+        restored.press("call", "pair");
+        restored.press("A");
+        restored.press("same");
+        QCOMPARE(restored.rows().last(), QString("1"));
+    }
+
+    // HP 48G User's Guide 12-11–14. OmaRPN's polar selects the view directly.
+    void polarDisplay() {
+        Backend b;
+        b.press("paste", "(1,1)");
+        b.press("stoA");
+        b.recordResult("pair");
+        const auto rectangular = b.save();
+        b.press("polar");
+        QCOMPARE(b.rows().last(), QString("1.414213562 ∠ 45°"));
+        QCOMPARE(b.memory().first(), b.rows().last());
+        QCOMPARE(b.results().first().value, b.rows().last());
+        QCOMPARE(b.results(true).first().value, QString("(1,1)"));
+        const auto history = b.saveWithHistory();
+        Backend restored;
+        QVERIFY(restored.restore(history));
+        QCOMPARE(restored.saveWithHistory(), history);
+        restored.press("undo");
+        QCOMPARE(restored.save(), rectangular);
+        restored.press("redo");
+        restored.press("grad");
+        QCOMPARE(restored.rows().last(), QString("1.414213562 ∠ 50 grad"));
+        restored.press("rad");
+        restored.configure("significant", 3);
+        QCOMPARE(restored.rows().last(), QString("1.41 ∠ 0.785 rad"));
+        QCOMPARE(restored.press("copy").copyText, QString("(1,1)"));
+        restored.press("rect");
+        QCOMPARE(restored.rows().last(), QString("(1,1)"));
+        restored.press("undo");
+        QCOMPARE(restored.display()["complexMode"].toString(), QString("POLAR"));
+        QVERIFY(restored.restore(rectangular));
+        QCOMPARE(restored.display()["complexMode"].toString(), QString("RECT"));
+        QVERIFY(!restored.restore(b.save().left(4)));
+        QCOMPARE(restored.save(), rectangular);
+        b.press("abs");
+        b.press("rect");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("(1,1)"));
+        b.press("sign");
+        QCOMPARE(b.rows(true).last(), QString("(0.707106781186547524400844362104849039284835937688474036588339869,"
+                                               "0.707106781186547524400844362104849039284835937688474036588339869)"));
+    }
+
+    void polarErrors() {
+        Backend b;
+        b.press("polar");
+        b.press("paste", "(0,0)");
+        QCOMPARE(b.rows().last(), QString("0 ∠ —"));
+        auto fails = [&](QString key, QString error) {
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("arg", "Undefined result");
+        b.press("sign");
+        QCOMPARE(b.rows(true).last(), QString("(0,0)"));
+        b.press("paste", "(9e10000,9e10000)");
+        QCOMPARE(b.rows().last(), QString("(9e10000,9e10000)"));
+        fails("abs", "Numeric overflow");
+        b.press("sign");
+        QCOMPARE(b.rows().last(), QString("1 ∠ 45°"));
+        b.press("paste", "(1e10000,1e-10000)");
+        fails("sign", "Numeric underflow");
+        fails("arg", "Numeric underflow");
+        b.press("paste", "2_m");
+        fails("abs", "Invalid number");
+        b.press("program", "bad << rect (0,0) arg >>");
+        const auto before = b.saveWithHistory();
+        b.press("call", "bad");
+        QCOMPARE(b.error(), QString("Undefined result"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    // HP 48G User's Guide 12-13. OmaRPN requires explicit complex inputs.
+    // Full-precision references computed independently with mpmath at 200 digits.
+    void complexScientific() {
+        Backend b;
+        b.configure("significant", 2);
+        b.press("paste", "(-2,-3)");
+        b.press("sqrt");
+        QCOMPARE(b.press("copy").copyText,
+                 QString("(0.895977476129838124715733755290043441043324199554931493244900699,"
+                         "-1.674149228035540040448039300849051821674708677883920366727287836)"));
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), QString("(-2,-3)"));
+        b.press("paste", "3");
+        b.press("^");
+        QCOMPARE(b.rows(true).last(), QString("(46,-9)"));
+        const auto after = b.save();
+        b.press("undo");
+        QCOMPARE(b.rows(true).last(), QString("3"));
+        b.press("redo");
+        QCOMPARE(b.save(), after);
+        b.press("lastarg");
+        QCOMPARE(b.rows(true).mid(2), QStringList({"(-2,-3)", "3"}));
+        b.press("paste", "(1,1e-100)");
+        b.press("paste", "1e100");
+        b.press("^");
+        QCOMPARE(b.rows(true).last(),
+                 QString("(0.5403023058681397174009366074429766037323104206179222276700972554,"
+                         "0.84147098480789650665250232163029899962256306079837106567275171)"));
+        // Exact imaginary part ends in ...0625, halfway at digit 64.
+        b.press("paste", "(10.6718401623375108,-0.0000386175960848890175)");
+        b.press("paste", "3");
+        b.press("^");
+        b.press("im");
+        QCOMPARE(b.rows(true).last(), QString("-0.01319426232755886342834845596020455431356157797465735615572589062"));
+        for (auto mode : {"deg", "grad", "rad"}) {
+            b.press(mode);
+            b.press("paste", "(1,2)");
+            b.press("exp");
+            QCOMPARE(b.rows(true).last(),
+                     QString("(-1.13120438375681363843125525551079471062886799582652575021772191,"
+                             "2.471726672004818927616930893551664532736190369241008184200758835)"));
+            b.press("paste", "(-1,0)");
+            b.press("ln");
+            QCOMPARE(b.rows(true).last(),
+                     QString("(0,3.141592653589793238462643383279502884197169399375105820974944592)"));
+        }
+    }
+
+    // Principal values from mpmath at 250 decimal digits. Complex inputs
+    // select this branch explicitly (HP 48G User's Guide 12-11–13).
+    void principalPowersAndRoots() {
+        for (auto mode : {"deg", "grad", "rad"}) {
+            Backend b;
+            b.configure("significant", 2);
+            b.press(mode);
+            b.press("paste", "(2,3)");
+            b.press("paste", "(4,-5)");
+            const auto before = b.save();
+            b.press("^");
+            QCOMPARE(b.press("copy").copyText,
+                     QString("(-18175.48769862527722289931000055104951828911753517812611338714564,"
+                             "-14117.56783925067617359574670843852204469512821533203632850484501)"));
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("root");
+            const auto after = b.save();
+            QCOMPARE(b.press("copy").copyText,
+                     QString("(0.9734587361983800034520621927682253301912265982675801083628561155,"
+                             "0.2509321295576377153463003109641356251818692192779764751947803754)"));
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("redo");
+            QCOMPARE(b.save(), after);
+            b.press("lastarg");
+            QCOMPARE(b.rows(true).mid(1), QStringList({"(2,3)", "(4,-5)"}));
+            b.press("lastx");
+            QCOMPARE(b.rows(true).last(), QString("(4,-5)"));
+        }
+    }
+
+    void complexScientificErrors() {
+        Backend b;
+        b.press("paste", "(3,4)");
+        b.press("stoA");
+        auto fails = [&](QString key, QString expected) {
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), expected);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        b.press("paste", "(0,0)");
+        fails("root", "Root degree cannot be zero");
+        b.press("paste", "(0,1)");
+        fails("^", "Undefined result");
+        fails("root", "Undefined result");
+        b.press("drop");
+        b.press("paste", "-0.5");
+        fails("^", "Division by zero");
+        b.press("drop");
+        b.press("paste", "(-1,0)");
+        b.press("paste", "(0,1e100)");
+        fails("^", "Numeric underflow");
+        b.press("neg");
+        fails("^", "Numeric overflow");
+        b.press("drop");
+        b.press("drop");
+        fails("ln", "Undefined result");
+        b.press("paste", "-1");
+        fails("^", "Division by zero");
+        b.press("paste", "(1e9000,0)");
+        fails("exp", "Numeric overflow");
+        b.press("9");
+        fails("^", "Numeric overflow");
+        b.press("drop");
+        b.press("neg");
+        fails("exp", "Numeric underflow");
+        b.press("paste", "-9");
+        fails("^", "Numeric underflow");
+        b.press("program", "bad << (1,2) exp stoA (0,0) ln >>");
+        const auto before = b.saveWithHistory();
+        b.press("call", "bad");
+        QCOMPARE(b.error(), QString("Undefined result"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    // HP 48G Advanced User's Reference 3-21–23, 3-26–27. Complex
+    // trigonometry uses radians, including in degree and grad sessions.
+    void complexTrigonometry() {
+        Backend b;
+        b.configure("significant", 3);
+        for (auto mode : {"deg", "grad", "rad"}) {
+            b.press(mode);
+            b.press("paste", "(1,2)");
+            const auto before = b.save();
+            b.press("sin");
+            QCOMPARE(b.press("copy").copyText,
+                     QString("(3.165778513216168146740734617191905538379110767891468932289327464,"
+                             "1.959601041421605897070352049989358278436320160184559658801901499)"));
+            const auto after = b.save();
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("redo");
+            QCOMPARE(b.save(), after);
+            b.press("lastx");
+            QCOMPARE(b.rows(true).last(), QString("(1,2)"));
+            b.press("asin");
+            QCOMPARE(b.rows().last(), QString("(0.427,1.53)"));
+        }
+    }
+
+    void complexTrigRecovery() {
+        Backend b;
+        b.press("paste", "(3,4)");
+        b.press("stoA");
+        auto fails = [&](QString key, QString expected) {
+            const auto before = b.saveWithHistory();
+            b.press(key);
+            QCOMPARE(b.error(), expected);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        for (auto pair : {"(0,1)", "(0,-1)"}) {
+            b.press("paste", pair);
+            fails("atan", "Undefined result");
+        }
+        for (auto pair : {"(1,0)", "(-1,0)"}) {
+            b.press("paste", pair);
+            fails("atanh", "Undefined result");
+        }
+        b.press("pi");
+        b.press("paste", "2");
+        b.press("/");
+        b.press("paste", "0");
+        b.press("r->c");
+        fails("tan", "Tangent undefined at this angle");
+        b.press("c->r");
+        b.press("swap");
+        b.press("r->c");
+        fails("tanh", "Tangent undefined at this angle");
+        b.press("paste", "(0,1e9000)");
+        fails("sin", "Numeric overflow");
+        b.press("paste", "(1,1e9000)");
+        fails("cos", "Numeric overflow");
+        fails("tan", "Numeric underflow");
+        b.press("paste", "(1e9000,1)");
+        fails("tanh", "Numeric underflow");
+        b.press("program", "bad << (1,2) cos stoA (0,1) atan >>");
+        const auto before = b.saveWithHistory();
+        b.press("call", "bad");
+        QCOMPARE(b.error(), QString("Undefined result"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    void complexRecovery() {
+        Backend b;
+        auto fails = [&](QString key, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(key, payload);
+            QVERIFY2(!b.error().isEmpty(), qPrintable(key + payload));
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        for (auto literal : {"(,1)", "(1,)", "(1,2,3)", "((1,2),3)", "(1,2_m)", "(#1,2)", "(1,2", "(1e99999,0)"})
+            fails("paste", literal);
+        b.press("paste", "2");
+        fails("re");
+        b.press("paste", "(7,9)");
+        auto corrupt = legacyPayload(b.save());
+        const int pos = corrupt.indexOf(QByteArray::fromHex("00370d000000020039"));
+        QVERIFY(pos > 0);
+        corrupt[pos + 8] = 'x';
+        const auto saved = b.save();
+        QVERIFY(!b.restore(corrupt));
+        QCOMPARE(b.save(), saved);
+        for (auto op : {"<", "sig+", "r->c", "fact", "r2b"}) fails(op);
+        b.press("program", "bad << stoA (0,0) / >>");
+        fails("call", "bad");
+        b.press("0");
+        fails("/");
+        b.press("enter");
+        fails("/");
+        b.press("drop");
+        b.press("paste", "(0,0)");
+        fails("/");
+        fails("inv");
+        b.press("drop");
+        b.press("paste", "#1d");
+        fails("+");
+        b.press("drop");
+        b.press("paste", "(1e9000,1e9000)");
+        fails("square");
+        b.press("paste", "(1e-9000,0)");
+        fails("square");
+        for (int i = b.rows().size(); i < 100; ++i) b.press("enter");
+        fails("c→r");
+        b.press("drop");
+        b.press("c→r");
+        QCOMPARE(b.rows().size(), 100);
+    }
+
+    // HP 48G User's Guide 29-2 and Advanced User's Reference 3-333–334, 3-395.
+    void stringObjects() {
+        Backend b;
+        b.press("paste", "\"left  \"");
+        b.press("stoA");
+        b.press("paste", "\"right\"");
+        b.press("+");
+        QCOMPARE(b.rows(), QStringList{"\"left  right\""});
+        QCOMPARE(b.press("copy").copyText, QString("\"left  right\""));
+        b.press("lastarg");
+        QCOMPARE(b.rows(), QStringList({"\"left  right\"", "\"left  \"", "\"right\""}));
+        b.press("sto", "label");
+        b.recordResult("label");
+        Backend restored;
+        restored.restore(b.saveWithHistory());
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        restored.press("rcl", "label");
+        restored.press("same");
+        QCOMPARE(restored.rows().last(), QString("0"));
+        b.press("clear");
+        b.configure("significant", 3);
+        b.press("paste", "1.23456");
+        b.press("→str");
+        QCOMPARE(b.rows().last(), QString("\"1.23\""));
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), QString("1.23456"));
+        b.press("clear");
+        b.press("paste", "\"9 4 - 2\"");
+        const auto before = b.save();
+        b.press("str→");
+        QCOMPARE(b.rows(), QStringList({"5", "2"}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("\"9 4 - 2\""));
+    }
+
+    void stringErrors() {
+        Backend b;
+        b.press("paste", "8");
+        auto fails = [&](QString key, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(key, payload);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fails("str->");
+        fails("paste", "\"unfinished");
+        fails("program", "bad << \"unfinished >>");
+        b.press("paste", "\"3 temp sto rad 0 /\"");
+        fails("str→");
+        fails("square");
+        b.press("paste", "\"undo\"");
+        fails("str->");
+        b.press("program", "recursive << \"recursive\" str-> >>");
+        fails("call", "recursive");
+        QCOMPARE(b.error(), QString("Program limit exceeded"));
+        b.press("paste", "\"" + QString(33000, 'x') + "\"");
+        QVERIFY(b.error().isEmpty());
+        b.press("enter");
+        fails("+");
+        b.press("undo");
+        b.press("drop");
+        QCOMPARE(b.rows().last(), QString("\"undo\""));
+    }
+
+    // HP 48G Advanced User's Reference 3-51, 3-88, 3-123 and 1-75–76.
+    void programDisplay() {
+        Backend b;
+        b.press("paste", "8");
+        b.press("square");
+        const auto original = b.saveWithHistory();
+        b.press("cllcd");
+        QCOMPARE(b.saveWithHistory(), original);
+        QCOMPARE(b.programDisplay().visibleLines(), QStringList(7));
+        b.press("program", R"(board << cllcd "Top" -1 disp 1/3 2 disp 2_m 3 disp "End" 8 disp 7 freeze >>)");
+        b.press("call", "board");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.rows(), QStringList{"64"});
+        const QStringList lines{"Top", "1/3", "2_m", "", "", "", "End"};
+        QCOMPARE(b.programDisplay().visibleLines(), lines);
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("8"));
+        for (int n : {0, 1, 2, 3, 4, 5, 6, 7, -1, 8}) {
+            b.press("paste", QString::number(n));
+            b.press("freeze");
+            const auto mask = n < 0 || n > 7 ? 7 : n;
+            const auto visible = b.programDisplay().visibleLines();
+            QCOMPARE(b.programDisplay().mask, mask);
+            QCOMPARE(visible.size(), (mask & 3) ? 7 : 0);
+            QCOMPARE(visible.value(1), (mask & 1) ? QString("1/3") : QString());
+            QCOMPARE(visible.value(6), (mask & 2) ? QString("End") : QString());
+        }
+        b.press("paste", "\"12345678901234567890😀XY\"");
+        b.press("paste", "4");
+        b.press("disp");
+        QCOMPARE(b.programDisplay().lines[3], QString("12345678901234567890😀…"));
+        QVERIFY(b.restore(b.saveWithHistory()));
+        QVERIFY(!b.programDisplay().active);
+        b.press("program", R"(brief << "gone" 1 disp >>)");
+        b.press("call", "brief");
+        QVERIFY(b.programDisplay().visibleLines().isEmpty());
+    }
+
+    void programDisplayErrors() {
+        Backend b;
+        auto fail = [&](QString command, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            const auto visible = b.programDisplay().visibleLines();
+            b.press(command, payload);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+            QCOMPARE(b.programDisplay().visibleLines(), visible);
+        };
+        fail("disp");
+        fail("freeze");
+        b.press("paste", "\"kept\"");
+        fail("disp");
+        fail("freeze");
+        for (QString invalid : {"1.5", "#1d", "2_m", "\"3\""}) {
+            b.press("paste", invalid);
+            fail("disp");
+            fail("freeze");
+            b.press("drop");
+        }
+        b.press("paste", "1");
+        b.press("disp");
+        b.press("program", R"(badDraw << cllcd "bad" 1 disp 0 freeze 0 inv >>)");
+        fail("call", "badDraw");
+        b.press("program", "recoverDraw << iferr badDraw then 7 freeze end >>");
+        b.press("call", "recoverDraw");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(b.programDisplay().visibleLines().first(), QString("kept"));
+    }
+
+    // HP 48G Advanced User's Reference 3-154–156 (two-string input), 3-196 (msgbox).
+    void interactivePrograms() {
+        Backend b;
+        QStringList prompts, defaults;
+        b.setProgramPrompt([&](const QString &message, QString *answer, const Backend::InputOptions &) {
+            prompts << message;
+            if (answer) {
+                defaults << *answer;
+                *answer = "  2 \"hi\" \\ λ  ";
+            }
+            return true;
+        });
+        b.press("paste", "5");
+        b.press("square");
+        b.press("program", R"(ask << "Name?" "Guest" input "Thanks" msgbox >>)");
+        const auto before = b.save();
+        b.press("call", "ask");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(prompts, QStringList({"Name?", "Thanks"}));
+        QCOMPARE(defaults, QStringList{"Guest"});
+        QCOMPARE(b.rows(), QStringList({"25", "\"  2 \\\"hi\\\" \\\\ λ  \""}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        QCOMPARE(prompts.size(), 2);
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("5"));
+        const auto prefix = QString(74, 'a') + "😀";
+        b.press("paste", '"' + prefix + "extra\"");
+        b.press("msgbox");
+        QCOMPARE(prompts.last(), prefix);
+        QCOMPARE(b.rows().last(), QString("5"));
+    }
+
+    // HP 48G Advanced User's Reference 3-154–156. OmaRPN uses a
+    // single-line editor and projects row coordinates onto 22 columns.
+    void inputLists() {
+        Backend b;
+        QList<Backend::InputOptions> seen;
+        QStringList initial, replies;
+        b.setProgramPrompt([&](const QString &, QString *answer, const Backend::InputOptions &options) {
+            seen.append(options);
+            initial.append(*answer);
+            if (replies.isEmpty()) return false;
+            *answer = replies.takeFirst();
+            return true;
+        });
+        b.press("paste", "\"Edit\"");
+        b.press("paste", "{ v { -1 2 } α \"😀bc\" alg }");
+        const auto before = b.saveWithHistory();
+        Backend copy;
+        QVERIFY(copy.restore(before));
+        QCOMPARE(copy.rows(), b.rows());
+        replies = {"1)", "if 1", "1 0 / 4 'temp' sto"};
+        b.press("input");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(initial, QStringList({"😀bc", "1)", "if 1"}));
+        QCOMPARE(seen.first().cursor, 1);
+        QVERIFY(seen.first().overwrite && seen.first().algebraic && seen.first().alpha);
+        QVERIFY(seen.first().verify && !seen.first().retry);
+        QVERIFY(seen.last().retry);
+        QCOMPARE(seen.last().cursor, -1);
+        QCOMPARE(b.rows(), QStringList{"\"1 0 / 4 'temp' sto\""});
+        QVERIFY(b.variables().isEmpty());
+        b.press("undo");
+        QCOMPARE(b.rows(), copy.rows());
+        b.press("redo");
+        QCOMPARE(seen.size(), 3);
+        auto run = [&](QString list, int cursor, bool overwrite) {
+            b.press("clear");
+            b.press("paste", "\"Edit\"");
+            b.press("paste", list);
+            replies = {"« 2 sq »"};
+            b.press("input");
+            QCOMPARE(b.error(), QString());
+            QCOMPARE(seen.last().cursor, cursor);
+            QCOMPARE(seen.last().overwrite, overwrite);
+        };
+        run("{ -2 \"abcd\" }", 1, true);
+        run("{ 0 }", -1, false);
+        run("{ alpha 7 \"a😀\" }", 2, false);
+        run("{ { 2 2 } \"abcdefghijklmnopqrstuvwx\" }", 23, false);
+        run("{ { 1 0 } \"abc\" }", 3, false);
+        run("{ v }", -1, false);
+        b.press("clear");
+        b.press("paste", "\"Question\"");
+        for (const auto &list : {"{ }", "{ 2 3 }", "{ \"a\" \"b\" }", "{ { 0 1 } }",
+                                 "{ { 2 } }", "{ { 1 -2 } }", "{ 1.25 }", "{ 1_m }"}) {
+            b.press("paste", list);
+            const auto saved = b.saveWithHistory();
+            b.press("input");
+            QCOMPARE(b.error(), "Invalid list");
+            QCOMPARE(b.saveWithHistory(), saved);
+            b.press("drop");
+        }
+        b.press("paste", "{ v }");
+        const auto saved = b.saveWithHistory();
+        replies = {"("};
+        b.press("input");
+        QCOMPARE(b.error(), "Program cancelled");
+        QCOMPARE(b.saveWithHistory(), saved);
+        replies = {"\n"};
+        b.press("input");
+        QCOMPARE(b.error(), "Invalid string");
+        QCOMPARE(b.saveWithHistory(), saved);
+    }
+
+    void promptErrors() {
+        Backend b;
+        auto fail = [&](QString key, QString error, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(key, payload);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail("input", "Need X and Y values");
+        fail("msgbox", "Need X value");
+        b.press("paste", "5");
+        fail("input", "Need Y value");
+        fail("msgbox", "Invalid string");
+        b.press("paste", "\"text\"");
+        fail("input", "Invalid string");
+        fail("msgbox", "Program prompts require an interactive terminal");
+        b.press("swap");
+        fail("input", "Invalid string");
+        b.press("drop");
+        b.press("paste", "\"\"");
+        fail("input", "Program prompts require an interactive terminal");
+        b.setProgramPrompt([](const QString &, QString *reply, const Backend::InputOptions &) {
+            *reply = "\n";
+            return true;
+        });
+        fail("input", "Invalid string");
+        b.setProgramPrompt([](const QString &, QString *, const Backend::InputOptions &) { return false; });
+        b.press("program", "ask << rad 3 temp sto iferr input then 2 end >>");
+        fail("call", "Program cancelled", "ask");
+        b.setProgramPrompt([](const QString &, QString *, const Backend::InputOptions &) { return true; });
+        b.press("input");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(b.rows(), QStringList{"\"\""});
+    }
+
+    // HP 48G Advanced User's Reference 3-159–160, 3-373–374 and ASN 3-24.
+    void keyAndWait() {
+        Backend b;
+        int timeout = 0;
+        int reply = 821;
+        b.setProgramWait([&](int ms) { timeout = ms; return reply; });
+        b.press("key");
+        QCOMPARE(timeout, 0);
+        QCOMPARE(b.rows(), QStringList({"82", "1"}));
+        b.press("clear");
+        for (QString argument : {"0", "-1"}) {
+            b.press("paste", argument);
+            const auto before = b.save();
+            b.press("wait");
+            QCOMPARE(timeout, -1);
+            QCOMPARE(b.rows(), QStringList{"82.1"});
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            reply = 225;
+            b.press("redo");
+            QCOMPARE(b.rows(), QStringList{"82.1"});
+            b.press("clear");
+            reply = 821;
+        }
+        reply = 0;
+        b.press("key");
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("paste", "1/8");
+        b.press("wait");
+        QCOMPARE(timeout, 125);
+        QCOMPARE(b.rows(), QStringList{"0"});
+        b.press("paste", "0.0001");
+        b.press("wait");
+        QCOMPARE(timeout, 1);
+    }
+
+    void interactiveTurnBudget() {
+        Backend b;
+        int turns = 0;
+        b.setProgramWait([&](int timeout) {
+            if (timeout >= 0) return 0;
+            ++turns;
+            return 821;
+        });
+        b.press("program", "game << 1 4 start 1 1000 start 1 drop next 0 wait drop next >>");
+        b.press("call", "game");
+        QVERIFY(b.error().isEmpty());
+        QCOMPARE(turns, 4);
+        for (QString step : {"key drop", "0.01 wait"}) {
+            b.press("program", "idle << 1 5000 start " + step + " next >>");
+            const auto before = b.saveWithHistory();
+            b.press("call", "idle");
+            QCOMPARE(b.error(), QString("Program limit exceeded"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+    }
+
+    void keyAndWaitErrors() {
+        Backend b;
+        auto fail = [&](QString op, QString error, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(op, payload);
+            QCOMPARE(b.error(), error);
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail("wait", "Need X value");
+        for (QString bad : {"-2", "-0.5", "#1d", "1_m", "\"x\""}) {
+            b.press("paste", bad);
+            fail("wait", "Invalid number");
+            b.press("drop");
+        }
+        b.press("paste", "1e99");
+        fail("wait", "Numeric overflow");
+        b.press("clear");
+        b.press("paste", "0");
+        fail("wait", "Program prompts require an interactive terminal");
+        b.setProgramWait([](int) { return 0; });
+        fail("wait", "Program prompts require an interactive terminal");
+        b.setProgramWait([](int) { return -1; });
+        b.press("program", "reading << rad iferr 0 wait then 3 end >>");
+        fail("call", "Program cancelled", "reading");
+        b.setProgramWait([](int) { return 821; });
+        for (int i = 1; i < 99; ++i) b.press("enter");
+        fail("key", "Stack full");
+        b.press("enter");
+        fail("key", "Stack full");
+        b.press("drop");
+        b.press("drop");
+        b.press("key");
+        QCOMPARE(b.rows().size(), 100);
+    }
+
+    void commandCase() {
+        const auto commands = Backend::operations + Backend::statisticsKeys + Backend::controlWords
+                            + Backend::variableActions + Backend::reports;
+        for (const auto &command : commands) {
+            if (command.size() == 1 && QString("ABCDEF").contains(command)) continue;
+            if (command.size() == 4 && command.startsWith("sto") && QString("ABCDEF").contains(command.back())) continue;
+            QCOMPARE(command, command.toLower());
+        }
+    }
+
+    // HP 48G Advanced User's Reference 3-128, 3-169, 3-234, 3-245,
+    // 3-310 and 3-395. ASCII arrows and Unicode strings are OmaRPN extensions.
+    void valueKindCompatibility() {
+        Backend b;
+        for (const QString other : {"1/1", "#1d"}) {
+            b.press("paste", "1");
+            b.press("paste", other);
+            b.press("same");
+            QCOMPARE(b.rows(), QStringList{"0"});
+            b.press("clear");
+        }
+        b.press("paste", "42");
+        b.press("paste", "#1d");
+        b.press("pick");
+        QCOMPARE(b.rows(), QStringList({"42", "42"}));
+        b.press("clear");
+        b.press("paste", "1_m");
+        b.press("enter");
+        b.press("==");
+        QCOMPARE(b.rows(), QStringList{"1"});
+        b.press("clear");
+        for (const QString literal : {"\"\"", "{ }", "0"}) {
+            b.press("paste", literal);
+            b.press("sto", "obj");
+            b.press("call", "obj");
+            QCOMPARE(b.press("copy").copyText, literal);
+        }
+        QCOMPARE(b.rows(), QStringList({"\"\"", "{ }", "0"}));
+        const auto before = b.saveWithHistory();
+        b.press("call", "absent");
+        QCOMPARE(b.error(), QString("Unknown variable"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    void listsAsPreviousOperands() {
+        Backend b;
+        b.press("paste", "{ }");
+        b.press("paste", "{ 1/3 }");
+        b.press("+");
+        Backend restored;
+        QVERIFY(restored.restore(b.save()));
+        restored.press("lastarg");
+        QCOMPARE(restored.rows(true), QStringList({"{ 1/3 }", "{ }", "{ 1/3 }"}));
+        restored.press("size");
+        QVERIFY(b.restore(restored.save()));
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), QString("{ 1/3 }"));
+    }
+
+    void portableNamedValue() {
+        Backend source, target;
+        source.press("paste", "1/3_m");
+        source.press("sto", "third");
+        const auto data = source.saveObject("third");
+        QVERIFY(!data.isEmpty());
+        source.press("paste", "99");
+        QCOMPARE(source.saveObject("third"), data);
+        target.press("paste", "7");
+        QVERIFY(target.importObject(data).isEmpty());
+        QCOMPARE(target.rows(), QStringList{"7"});
+        const auto before = target.saveWithHistory();
+        QVERIFY(!target.importObject(data).isEmpty());
+        QVERIFY(!target.importObject(data.chopped(1)).isEmpty());
+        QCOMPARE(target.saveWithHistory(), before);
+        target.press("undo");
+        QVERIFY(target.saveObject("third").isEmpty());
+        target.press("redo");
+        target.press("rcl", "third");
+        QCOMPARE(target.rows(true).last(), QString("1/3_m"));
+    }
+
+    void valueSessionCompatibility() {
+        // Compressed saveWithHistory() from afb417e. Record the mixed list,
+        // calculate 7 2 -, square the result and undo the square.
+        const auto fixture = qUncompress(QByteArray::fromBase64(
+            "AAAHhHic5ZTBCoJAEIb/0S3Kbj2BSCAklFoigUm+gIjPUIcO3oOuvXfNbEtegw067CzDuLPu7u+34/ZdewCo"
+            "6bu2AeBpvy84TNkVMhQc8UCKDXb/bUqryrDljsgctMIIUTCqFgsQI0fCb8Vz7i5RcQs5FWLNXqOe6QkFPdnM"
+            "p3pI6YtApwCjecjfAyUpMjkdj8xzLw82O8hh0MqsRI6cjA0wXzglBphTpVxalbKoodxw893iZv5iG3wTwVcx"
+            "vtKtslOc+MUdWnyuTtJ7D7jihgvOjqB8AQfyoeM="));
+        Backend b;
+        QVERIFY(b.restore(fixture));
+        QCOMPARE(legacyPayload(b.saveWithHistory()), fixture);
+        const QString list = "{ #15d 1/3_m \"\" { } '2+3' << 2 * >> }";
+        QCOMPARE(b.rows(true), QStringList({list, "5"}));
+        b.press("redo");
+        QCOMPARE(b.rows(true).last(), QString("25"));
+        b.press("undo");
+        b.press("lastarg");
+        QCOMPARE(b.rows(true), QStringList({list, "5", "7", "2"}));
+        b.press("clear");
+        b.press("result", "1");
+        QCOMPARE(b.press("copy").copyText, list);
+        b.press("enter");
+        b.press("same");
+        QCOMPARE(b.rows(), QStringList{"1"});
+    }
+
+    void generatedProgramRoundTrips() {
+        QRandomGenerator random(4829107);
+        for (int trial = 0; trial < 96; ++trial) {
+            int value = random.bounded(100);
+            QString expression = QString::number(value), program = expression;
+            const int steps = random.bounded(2, 8);
+            for (int step = 0; step < steps; ++step) {
+                const int operand = random.bounded(10);
+                const auto op = QString("+-*").at(random.bounded(3));
+                if (op == '+') value += operand;
+                else if (op == '-') value -= operand;
+                else value *= operand;
+                expression = QString("(%1%2%3)").arg(expression).arg(op).arg(operand);
+                program = QString("<< %1 >> eval %2 %3").arg(program).arg(operand).arg(op);
+            }
+            expression = "'" + expression + "'";
+            program = "<< " + program + " >>";
+            const auto expected = QString::number(value);
+            const int depth = 1 + trial % 16;
+            const auto list = QString("{ ").repeated(depth) + "1/3 2_m \"two  words\" " + expression
+                + " " + program + QString(" }").repeated(depth);
+            Backend engine;
+            engine.press("paste", list);
+            QVERIFY2(engine.error().isEmpty(), qPrintable(list));
+            const auto original = engine.save();
+            engine.press("size");
+            QCOMPARE(engine.rows(), QStringList{depth == 1 ? "5" : "1"});
+            const auto sized = engine.save();
+            engine.press("undo");
+            QCOMPARE(engine.save(), original);
+            const auto history = engine.saveWithHistory();
+            Backend restored;
+            QVERIFY(restored.restore(history));
+            QCOMPARE(restored.saveWithHistory(), history);
+            for (const auto &invalid : {list.chopped(1), program.chopped(1), expression.chopped(2) + "*'"}) {
+                restored.press("paste", invalid);
+                QVERIFY2(!restored.error().isEmpty(), qPrintable(invalid));
+                QCOMPARE(restored.saveWithHistory(), history);
+            }
+            restored.press("redo");
+            QCOMPARE(restored.save(), sized);
+            for (int index : {4, 5}) {
+                Backend copy;
+                QVERIFY(copy.restore(original));
+                for (int level = 1; level <= depth; ++level) {
+                    copy.press("paste", QString::number(level == depth ? index : 1));
+                    copy.press("get");
+                }
+                copy.press("eval");
+                QCOMPARE(copy.error(), QString());
+                QCOMPARE(copy.rows(), QStringList{expected});
+            }
+        }
+    }
+
+    void nestedFailurePreservesRedo() {
+        Backend b;
+        b.press("program", "outer << rad 42 marker sto << 1 0 / >> eval >>");
+        b.press("program", "again << 42 marker sto again >>");
+        b.press("paste", "{ 1/3 2_m }");
+        b.press("size");
+        const auto after = b.save();
+        b.press("undo");
+        const auto before = b.saveWithHistory();
+        for (const QString name : {"outer", "again"}) {
+            b.press("call", name);
+            QCOMPARE(b.error(), QString(name == "outer" ? "Division by zero" : "Program limit exceeded"));
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        QVERIFY(!b.restore(legacyPayload(before).chopped(1)));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("redo");
+        QCOMPARE(b.save(), after);
+    }
+
+    void listObjects() {
+        Backend b;
+        b.configure("significant", 3);
+        const QString literal = "{ 1.23456789 { 1/3 #15d 2_m } \"a  b\" '2+3' << 2 * >> }";
+        b.press("paste", literal);
+        QCOMPARE(b.error(), QString());
+        QVERIFY(b.rows().last().startsWith("{ 1.23 "));
+        QCOMPARE(b.press("copy").copyText, literal);
+        b.press("stoA");
+        b.recordResult("list");
+        b.press("sto", "board");
+        b.press("rcl", "board");
+        b.press("size");
+        QCOMPARE(b.rows(), QStringList{"5"});
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.saveWithHistory(), b.saveWithHistory());
+        QCOMPARE(restored.results(true).first().value, literal);
+        QCOMPARE(restored.memory(true).first(), literal);
+        restored.press("lastx");
+        restored.press("paste", "{2}");
+        restored.press("get");
+        restored.press("list→");
+        QCOMPARE(restored.rows(true), QStringList({"5", "1/3", "#15d", "2_m", "3"}));
+        restored.press("->list");
+        QCOMPARE(restored.rows(true), QStringList({"5", "{ 1/3 #15d 2_m }"}));
+        restored.press("paste", "1");
+        restored.press("get");
+        restored.press("paste", "3");
+        restored.press("*");
+        QCOMPARE(restored.rows().last(), QString("1"));
+        b.press("clear");
+        b.press("paste", "'board'");
+        b.press("paste", "1");
+        b.press("paste", "\"X\"");
+        const auto before = b.save();
+        b.press("put");
+        QVERIFY(b.rows().isEmpty());
+        QVERIFY(b.variables().value("board").toString().startsWith("{ \"X\" "));
+        QCOMPARE(b.memory(true).first(), literal);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("paste", "'board'");
+        b.press("paste", "1");
+        b.press("get");
+        QCOMPARE(b.rows(), QStringList{"\"X\""});
+    }
+
+    void listFailures() {
+        Backend b;
+        auto fail = [&](QString op, QString payload = {}) {
+            const auto before = b.saveWithHistory();
+            b.press(op, payload);
+            QVERIFY(!b.error().isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        };
+        fail("get");
+        for (QString literal : {"{", "}", "{{1}", "{ << 1 }", "{ 1 + }", "{ 1 0/0 }"})
+            fail("paste", literal);
+        fail("program", "bad << } >>");
+        b.press("paste", "{1 2}");
+        fail("put");
+        b.press("paste", "3");
+        fail("get");
+        fail("→list");
+        b.press("paste", "9");
+        fail("put");
+        b.press("drop");
+        b.press("drop");
+        for (QString index : {"0", "-1", "1.5", "1_m", "#1d", "{}", "{1 2}"}) {
+            b.press("paste", index);
+            fail("get");
+            b.press("drop");
+        }
+        b.press("paste", "-1");
+        fail("->list");
+        fail("list->");
+        b.press("drop");
+        const auto deep = QString(16, '{') + "1" + QString(16, '}');
+        b.press("paste", deep);
+        QVERIFY(b.error().isEmpty());
+        fail("paste", "{" + deep + "}");
+        b.press("paste", "1");
+        fail("->list");
+        b.press("drop");
+        b.press("clear");
+        b.press("paste", "{1}");
+        for (int i = 0; i < 13; ++i) {
+            b.press("enter");
+            b.press("+");
+        }
+        QVERIFY(b.error().isEmpty());
+        fail("list→");
+        b.press("enter");
+        fail("+");
+        b.press("drop");
+        b.press("paste", "1");
+        b.press("paste", deep);
+        fail("put");
+        b.press("clear");
+        b.press("paste", "{7 9}");
+        b.press("paste", "1");
+        b.press("get");
+        QCOMPARE(b.rows(), QStringList{"7"});
+    }
+
+    void listSessions() {
+        auto session = [](QString text, quint8 tag) {
+            QByteArray bytes;
+            QDataStream out(&bytes, QIODevice::WriteOnly);
+            out.setVersion(QDataStream::Qt_6_0);
+            out << quint32(0x52504e34) << quint32(1);
+            if (tag == 11) out << QString("{") << tag << quint32(1);
+            out << text << quint8(tag == 11 ? 1 : tag) << QString() << quint32(6);
+            for (int i = 0; i < 6; ++i) out << QString("0") << quint8(1);
+            out << true << quint8(64) << quint8(10);
+            return bytes;
+        };
+        Backend b;
+        QVERIFY(b.restore(session("<< 0 1 3 for pos pos + next >>", 8)));
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"6"});
+        const auto before = b.saveWithHistory();
+        QVERIFY(!b.restore(session("nan", 11)));
+        QVERIFY(!b.restore(session("<<  2 >>", 8)));
+        QVERIFY(!b.restore(session("{", 1)));
+        QVERIFY(!b.restore(session("", 1)));
+        QVERIFY(!b.restore(session("1", 8)));
+        QVERIFY(!b.restore(session("\"1\"", 9)));
+        QVERIFY(!b.restore(session("'1'", 10)));
+        QVERIFY(!b.restore(session("1", 255)));
+        QByteArray bad;
+        QDataStream out(&bad, QIODevice::WriteOnly);
+        out << quint32(0x52504e34) << quint32(1) << QString("{") << quint8(11) << quint32(10001);
+        QVERIFY(!b.restore(bad));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    // HP 48G Advanced User's Reference 3-97 DUP, 3-256 RAND, 3-261 RCL,
+    // 3-316 SQ. The PRNG is native to OmaRPN, independent of the HP seed.
+    void userRplObjects() {
+        Backend b;
+        auto run = [&](const QString &source) {
+            const auto words = Backend::tokenize(source);
+            for (int i = 0; i < words.size(); ++i) {
+                const auto step = b.instruction(words, i);
+                b.press(step.action, step.payload);
+                if (!b.error().isEmpty()) break;
+            }
+        };
+        run("dup");
+        QCOMPARE(b.error(), "Need X value");
+        run("rand");
+        const auto x = b.rows().last().toDouble();
+        QVERIFY(x > 0 && x < 1);
+        run("clear 1/3 dup sq");
+        QCOMPARE(b.rows(), QStringList({"1/3", "1/9"}));
+        run("clear 10 'score' sto score 1 + 'score' sto 'score' eval");
+        QCOMPARE(b.rows(), QStringList{"11"});
+        run("clear 'score' 'alias' sto alias 'alias' rcl");
+        QCOMPARE(b.rows(), QStringList({"11", "'score'"}));
+        run("clear 5 « → score « 6 'score' sto 'score' eval » » eval score");
+        QCOMPARE(b.rows(), QStringList({"6", "11"}));
+        run("clear « « → x « x sq » » 'power' sto 5 power » eval");
+        QCOMPARE(b.rows(), QStringList{"25"});
+        run("clear « if 0 then « if 1 then 3 end » else 7 end » eval");
+        QCOMPARE(b.rows(), QStringList{"7"});
+        run("clear « 2 » 'number' sto 'number' eval");
+        QCOMPARE(b.rows(), QStringList{"2"});
+        run("clear 'cycle' 'cycle' sto");
+        auto before = b.saveWithHistory();
+        run("cycle");
+        QCOMPARE(b.error(), "Program limit exceeded");
+        QCOMPARE(b.saveWithHistory(), before);
+        run("« if »");
+        QCOMPARE(b.error(), "Invalid program");
+        QCOMPARE(b.saveWithHistory(), before);
+        run("« 1 >> >>");
+        QVERIFY(!b.error().isEmpty());
+        run("clear 42 « 1 100 start score next »");
+        before = b.saveWithHistory();
+        run("eval");
+        QCOMPARE(b.error(), "Stack full");
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    void definitionEdits() {
+        using D = Backend::DefinitionEdit;
+        Backend b;
+        for (int i = 0; i < 100; ++i) b.press("paste", QString::number(i));
+        const auto stack = b.rows(true);
+        QCOMPARE(stack.size(), 100);
+        const QString cube = "<< 3 ^ >>", fn = "'diff(a,b)=a-b'";
+        QVERIFY(b.editDefinition({D::Create, {}, {}, "cube", "« 3 ^ »"}).isEmpty());
+        QCOMPARE(b.program("cube"), cube);
+        const auto before = b.saveWithHistory();
+        for (const auto &op : QList<D>{
+                 {D::Replace,"cube","stale","cube",cube}, {D::Create,{},{}, "sin",cube},
+                 {D::Create,{},{},"cube",cube}, {D::Replace,"cube",cube,"cube","<< if >>"},
+                 {D::Create,{},{},"diff","'diff(x)=' "}, {D::Create,{},{},"wrong",fn}}) {
+            QVERIFY(!b.editDefinition(op).isEmpty());
+            QCOMPARE(b.saveWithHistory(), before);
+        }
+        QVERIFY(b.editDefinition({D::Create,{},{},"diff",fn}).isEmpty());
+        QVERIFY(b.editDefinition({D::Duplicate,"diff",fn,"other",{}}).isEmpty());
+        QCOMPARE(b.program("other"), "'other(a,b)=a-b'");
+        const auto original = b.save();
+        QVERIFY(b.editDefinition({D::Rename,"cube",cube,"moved",{}}).isEmpty());
+        QVERIFY(b.program("cube").isEmpty());
+        b.press("undo");
+        QCOMPARE(b.save(), original);
+        b.press("redo");
+        QVERIFY(b.editDefinition({D::Remove,"moved",cube,{},{}}).isEmpty());
+        QVERIFY(b.program("moved").isEmpty());
+        QCOMPARE(b.rows(true), stack);
+    }
+
+    void definitionCatalog() {
+        Backend b;
+        b.press("program", "cube << 3 ^ >>");
+        b.press("paste", "'diff(a,b)=a-b'");
+        b.press("sto", "alias");
+        b.press("paste", "'1+2'");
+        b.press("sto", "expr");
+        const auto before = b.saveWithHistory();
+        const auto defs = b.definitions();
+        QCOMPARE(defs.size(), 2);
+        QCOMPARE(defs.first().name, "alias");
+        QCOMPARE(defs.first().declared, "diff");
+        QCOMPARE(defs.first().parameters, QStringList({"a", "b"}));
+        QCOMPARE(defs.last().source, "<< 3 ^ >>");
+        QCOMPARE(b.saveWithHistory(), before);
     }
 
     void namedPrograms() {
@@ -1376,7 +3774,7 @@ private slots:
             QVERIFY(!b.error().isEmpty());
             QCOMPARE(b.saveWithHistory(), before);
         }
-        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << :run >>", "a << << 3 >> >>"}) {
+        for (const auto &definition : {"pi << 2 >>", "a << >>", "a << undo >>", "a << /run >>", "a << << >> >>"}) {
             b.press("program", definition);
             QVERIFY(!b.error().isEmpty());
             QCOMPARE(b.saveWithHistory(), before);
@@ -1713,7 +4111,7 @@ private slots:
         QCOMPARE(restored.rows().last(), QString("#FFh"));
         QCOMPARE(restored.results().size(), 3);
         const auto before = restored.saveWithHistory();
-        restored.restore(saved.chopped(1));
+        restored.restore(legacyPayload(saved).chopped(1));
         QCOMPARE(restored.saveWithHistory(), before);
         restored.restore(b.save());
         QVERIFY(restored.results().isEmpty());
@@ -1962,6 +4360,46 @@ private slots:
         b.press("drop");
         b.press("lastx");
         QCOMPARE(b.press("copy").copyText, pi);
+    }
+
+    void indexedStackTransactions() {
+        using Action = Backend::StackAction;
+        Backend b;
+        b.press("paste", "7");
+        b.press("square");
+        b.press("paste", "1/3_m");
+        b.press("paste", "#FFh");
+        const auto before = b.save();
+        const auto count = b.undoDepth();
+        QVERIFY(!b.changeLevel(Action::Delete, 0));
+        QVERIFY(!b.changeLevel(Action::Roll, 4));
+        QCOMPARE(b.save(), before);
+        QCOMPARE(b.undoDepth(), count);
+        QVERIFY(b.changeLevel(Action::Pick, 2));
+        QCOMPARE(b.rows(true).last(), QString("1/3_m"));
+        QCOMPARE(b.undoDepth(), count + 1);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        QVERIFY(b.changeLevel(Action::Delete, 2));
+        QCOMPARE(b.rows(true), QStringList({"49", "#255d"}));
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("redo");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), QString("7"));
+        for (int i = b.rows().size(); i < 100; ++i) b.press("paste", "9");
+        const auto full = b.saveWithHistory();
+        QVERIFY(!b.changeLevel(Action::Pick, 100));
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+        QVERIFY(b.changeLevel(Action::Roll, 99));
+        QCOMPARE(b.rows(true).last(), QString("#255d"));
+        b.press("undo");
+        QCOMPARE(b.rows().first(), QString("49"));
+        QCOMPARE(b.rows().at(1), QString("#255d"));
+        QVERIFY(b.changeLevel(Action::Delete, 100));
+        QCOMPARE(b.rows().size(), 99);
+        QCOMPARE(b.rows().first(), QString("#255d"));
     }
 
     void pickCopiesStoredValue() {
@@ -2624,7 +5062,7 @@ private slots:
         QCOMPARE(restored.rows().last(), "#E #D");
         restored.press("-");
         QCOMPARE(restored.rows().last(), "#1h");
-        auto damaged = b.save();
+        auto damaged = legacyPayload(b.save());
         for (char base : {8, 12}) {
             damaged.back() = base;
             restored.restore(damaged);
@@ -2703,6 +5141,7 @@ private slots:
             DesktopSession session(b, settings);
             QVERIFY(!session.temporary());
             b.configure("significant", 1);
+            b.press("multilineMatrices");
             for (auto key : {"1", "enter", "3", "/", "stoA"}) b.press(key);
             b.press("paste", nearOne);
             b.press("drop");
@@ -2714,6 +5153,7 @@ private slots:
         Backend b;
         DesktopSession session(b, settings);
         QVERIFY(!session.temporary());
+        QVERIFY(!b.options()["multilineMatrices"].toBool());
         QCOMPARE(b.rows().last(), "1");
         QCOMPARE(b.rows(true), QStringList({third, nearOne}));
         QCOMPARE(b.memory(true).first(), third);
@@ -2857,6 +5297,99 @@ private slots:
         QVERIFY(!current.contains("unrelated"));
         legacy.sync();
         QCOMPARE(legacy.value("session").toByteArray(), original.save());
+    }
+
+    void versionedSessionIntegrity() {
+        QFile file(QFINDTESTDATA("fixtures/session-v1.bin"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto session = file.readAll();
+        Backend source;
+        QVERIFY(source.restore(session));
+        QCOMPARE(source.saveWithHistory(), session);
+        const auto state = source.save();
+        QCOMPARE(state.first(8), QByteArray("OMARPN\x01S"));
+        Backend target;
+        QVERIFY(target.restore(state));
+        QCOMPARE(target.save(), state);
+        QVERIFY(!target.canUndo());
+        QVERIFY(target.results().isEmpty());
+        target.press("paste", "17");
+        const auto before = target.saveWithHistory();
+        for (const auto &record : {state, session}) {
+            // Damage every byte in turn, including history, results and digest.
+            for (qsizetype i = 0; i < record.size(); ++i) {
+                auto bad = record;
+                bad[i] ^= 1;
+                QVERIFY(!target.restore(bad));
+            }
+            // Valid hashes must not bypass version, kind or payload validation.
+            for (int index : {6, 7, 8}) {
+                auto body = record.chopped(32);
+                body[index] = index == 6 ? 2 : index == 7 ? (body[7] == 'S' ? 'H' : 'S') : 'X';
+                QVERIFY(!target.restore(body + QCryptographicHash::hash(body, QCryptographicHash::Sha256)));
+            }
+            QCOMPARE(target.saveWithHistory(), before);
+        }
+    }
+
+    void desktopProfileVersions() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings settings(home.filePath("session.conf"), QSettings::IniFormat);
+        QFile legacy(QFINDTESTDATA("fixtures/legacy-session.bin"));
+        QVERIFY(legacy.open(QIODevice::ReadOnly));
+        const auto original = legacy.readAll();
+        settings.setValue("session", original);
+        settings.setValue("swap", true);
+        {
+            Backend b;
+            DesktopSession profile(b, settings);
+            QVERIFY(!profile.temporary());
+            QCOMPARE(b.options()["separator"].toInt(), 1);
+            QCOMPARE(settings.value("session").toByteArray(), original);
+            b.configure("group", true);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("preferencesVersion").toInt(), 1, 5000);
+            QVERIFY(!settings.contains("swap"));
+            QCOMPARE(settings.value("session").toByteArray(), b.saveWithHistory());
+        }
+        {
+            Backend b;
+            DesktopSession profile(b, settings);
+            QVERIFY(!profile.temporary());
+            QCOMPARE(b.options()["separator"].toInt(), 1);
+            QVERIFY(b.options()["group"].toBool());
+            QVERIFY(b.canRedo());
+        }
+        const auto saved = settings.value("session").toByteArray();
+        for (const auto &version : {"2", "bad", "1"}) {
+            const auto bytes = QString(version) == "1" ? saved.chopped(1) : saved;
+            settings.setValue("preferencesVersion", version);
+            settings.setValue("session", bytes);
+            Backend b;
+            DesktopSession profile(b, settings);
+            QVERIFY(profile.temporary());
+            QVERIFY(b.rows().isEmpty());
+            b.press("paste", "99");
+            settings.sync();
+            QCOMPARE(settings.value("session").toByteArray(), bytes);
+            QCOMPARE(settings.value("preferencesVersion").toString(), QString(version));
+        }
+    }
+
+    void legacySessionFixture() {
+        QFile file(QFINDTESTDATA("fixtures/legacy-session.bin"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        Backend b;
+        QVERIFY(b.restore(file.readAll()));
+        QCOMPARE(b.rows(), QStringList{"42"});
+        QCOMPARE(b.results().size(), 1);
+        QCOMPARE(b.results().first().expression, "6 7 *");
+        QFile migrated(QFINDTESTDATA("fixtures/session-v1.bin"));
+        QVERIFY(migrated.open(QIODevice::ReadOnly));
+        QCOMPARE(b.saveWithHistory(), migrated.readAll());
+        QVERIFY(b.canUndo());
+        b.press("redo");
+        QCOMPARE(b.rows(), QStringList({"42", "9"}));
     }
 
     void sessionCompatibility() {
@@ -3230,6 +5763,102 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
+    void inspectStoredLevels() {
+        Backend b;
+        auto push = [&](QString literal) {
+            b.press("paste", literal);
+            QCOMPARE(b.error(), QString());
+        };
+        push("1/4_m");
+        const auto quantity = b.inspectLevel(1);
+        QCOMPARE(quantity["fraction"].toString(), QString("1/4"));
+        QCOMPARE(quantity["decimal"].toString(), QString("0.25"));
+        QCOMPARE(quantity["unit"].toString(), QString("m"));
+        QCOMPARE(quantity["literal"].toString(), QString("1/4_m"));
+        push(R"("a.b")");
+        QCOMPARE(b.inspectLevel(1)["string"].toString(), QString(R"("a.b")"));
+        push("'2+3'");
+        QCOMPARE(b.inspectLevel(1)["expression"].toString(), QString("'2+3'"));
+        push("« 2 sq »");
+        QCOMPARE(b.inspectLevel(1)["program"].toString(), b.rows(true).last());
+        push("{ }");
+        QCOMPARE(b.inspectLevel(1)["list"].toString(), QString("{ }"));
+        push("{ 1/2 { #FFh (3,4) } }");
+        push("#FFh");
+        push("4");
+        b.press("stws");
+        const auto before = b.saveWithHistory();
+        const auto word = b.inspectLevel(1);
+        QCOMPARE(word["2"].toString(), QString("#11111111b"));
+        QCOMPARE(word["8"].toString(), QString("#377o"));
+        QCOMPARE(word["10"].toString(), QString("#255d"));
+        QCOMPARE(word["16"].toString(), QString("#FFh"));
+        QCOMPARE(word["literal"].toString(), QString("#255d"));
+        const auto list = b.inspectLevel(2);
+        QCOMPARE(list["count"].toInt(), 2);
+        QCOMPARE(list["list"].toString(), QString("1/2\n{ #255d (3,4) }"));
+        QCOMPARE(list["literal"].toString(), QString("{ 1/2 { #255d (3,4) } }"));
+        QCOMPARE(b.saveWithHistory(), before);
+    }
+
+    void inspectComplexLevels() {
+        Backend b;
+        QVERIFY(b.inspectLevel(1).isEmpty());
+        b.press("paste", "(-1,0)");
+        QVERIFY(b.inspectLevel(0).isEmpty());
+        QCOMPARE(b.inspectLevel(1)["argument"].toString(), QString("180"));
+        b.press("rad");
+        QCOMPARE(b.inspectLevel(1)["argument"].toString(),
+                 QString("3.141592653589793238462643383279502884197169399375105820974944592"));
+        b.press("grad");
+        b.press("paste", "(0,-2)");
+        b.press("paste", "7");
+        b.press("polar");
+        b.press("3");
+        const auto before = b.saveWithHistory();
+        QCOMPARE(b.inspectLevel(1)["decimal"].toString(), QString("7"));
+        QCOMPARE(b.inspectLevel(2)["argument"].toString(), QString("-100"));
+        QCOMPARE(b.inspectLevel(2)["magnitude"].toString(), QString("2"));
+        QCOMPARE(b.inspectLevel(3)["literal"].toString(), QString("(-1,0)"));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("clear");
+        b.press("paste", "(0,0)");
+        QCOMPARE(b.inspectLevel(1)["magnitude"].toString(), QString("0"));
+        QCOMPARE(b.inspectLevel(1)["argumentError"].toString(), QString("Undefined result"));
+        b.press("paste", "(9e10000,9e10000)");
+        const auto large = b.inspectLevel(1);
+        QCOMPARE(large["magnitudeError"].toString(), QString("Numeric overflow"));
+        QCOMPARE(large["argument"].toString(), QString("50"));
+        QCOMPARE(large["literal"].toString(), QString("(9e10000,9e10000)"));
+        QVERIFY(b.error().isEmpty());
+    }
+
+    void desktopComplexRows() {
+        Backend b;
+        CalculatorView view(b);
+        b.configure("separator", 1);
+        b.press("paste", "(1.25,-2.75)");
+        const auto before = b.saveWithHistory();
+        QCOMPARE(view.display()["rows"].toStringList(), QStringList{"(1,25;-2,75)"});
+        QCOMPARE(b.rows(), QStringList{"(1.25,-2.75)"});
+        QVERIFY(!b.display().contains("complexRows"));
+        QCOMPARE(b.press("copy").copyText, QString("(1.25,-2.75)"));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("polar");
+        QVERIFY(view.display()["rows"].toStringList().last().contains(" ∠ -65,"));
+        b.press("paste", "(0,0)");
+        QCOMPARE(view.display()["rows"].toStringList().last(), QString("0 ∠ —"));
+        b.press("paste", "(9e10000,9e10000)");
+        QCOMPARE(view.display()["rows"].toStringList().last(), QString("(9e10000;9e10000)"));
+        b.press("rect");
+        b.press("paste", "(12345678901234567,-98765432101234567)");
+        b.configure("notation", 1);
+        const auto variants = view.display()["complexRows"].toMap()["3"].toStringList();
+        QCOMPARE(variants.first(), QString("(12345678901234567,00;-98765432101234567,00)"));
+        QVERIFY(variants.last().size() < 20);
+        QCOMPARE(b.press("copy").copyText, QString("(12345678901234567,-98765432101234567)"));
+    }
+
     void frontendContract() {
         Backend a, b;
         const auto initial = a.display();
@@ -3276,6 +5905,435 @@ private slots:
         a.press("second");
         a.press("second");
         QVERIFY(!a.display()["second"].toBool());
+    }
+
+    void matrixDraft() {
+        Backend b;
+        CalculatorView view(b);
+        auto &grid = *view.draft();
+        QVERIFY(view.beginArray("edit").isEmpty());
+        b.press("paste", "9");
+        b.press("square");
+        const auto before = b.saveWithHistory();
+        QCOMPARE(view.beginArray("matrix"), "matrix");
+        auto paste = [&](QString text) {
+            QGuiApplication::clipboard()->setText(text);
+            return grid.paste(0, 0, false);
+        };
+        QCOMPARE(paste("1/3\t−2,5\r\n3\t4\r\n"), QString());
+        const auto literal = grid.literal(false);
+        QCOMPARE(literal, "[[1/3 -2.5][3 4]]");
+        QCOMPARE(paste("1\t2\n3"), "Invalid array dimensions");
+        QCOMPARE(paste("1\t2\n3\t"), "Invalid cell (2, 2)");
+        QCOMPARE(paste("1\t2\n3\t4_m"), "Invalid cell (2, 2)");
+        QCOMPARE(paste(QString("1\n").repeated(1025)), "Invalid array dimensions");
+        QCOMPARE(grid.literal(false), literal);
+        QCOMPARE(b.saveWithHistory(), before);
+        QVERIFY(!grid.store(0, 0, "1/0"));
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.rows(true).last(), literal);
+        QCOMPARE(view.beginArray("edit"), "matrix");
+        QVERIFY(grid.change(0, 0, true, true));
+        QVERIFY(grid.change(0, 0, false, false));
+        QVERIFY(!grid.change(0, 0, false, false));
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.rows(true), QStringList({"81", "[[-2.5][0][4]]"}));
+        b.press("undo");
+        QCOMPARE(b.rows(true).last(), literal);
+        b.press("redo");
+        b.press("lastx");
+        QCOMPARE(b.rows(true).last(), "9");
+        b.press("replaceArray", "[0]");
+        QCOMPARE(b.error(), "Invalid array");
+        b.press("clear");
+        b.press("paste", "[1 2]");
+        QCOMPARE(view.beginArray("edit"), "vector");
+        QGuiApplication::clipboard()->setText("1\n2");
+        QCOMPARE(grid.paste(0, 0, true), "Invalid array dimensions");
+        QVERIFY(grid.store(0, 1, "1/7"));
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.rows(true).last(), "[1 1/7]");
+        b.press("3");
+        QVERIFY(view.beginArray("edit").isEmpty());
+        QCOMPARE(view.beginArray("vector"), "vector");
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.rows(true), QStringList({"[1 1/7]", "3", "[0]"}));
+        b.press("undo");
+        QVERIFY(b.editing());
+    }
+
+    void statisticsDraft() {
+        Backend b;
+        CalculatorView view(b);
+        auto &draft = *view.draft();
+        b.press("paste", "π/2");
+        b.press("sig+");
+        b.press("paste", "1/3");
+        b.press("sig+");
+        b.press("7");
+        const auto before = b.save();
+        QCOMPARE(view.beginArray("statistics"), "matrix");
+        QCOMPARE(draft.cell(1, 0), "1/3");
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.save(), before);
+        QVERIFY(draft.store(1, 0, "4/2"));
+        const auto depth = b.undoDepth();
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.undoDepth(), depth + 1);
+        QVERIFY(b.editing());
+        Backend restored;
+        QVERIFY(restored.restore(b.save()));
+        restored.press("clear");
+        restored.press("sig-");
+        QCOMPARE(restored.press("copy").copyText, "2");
+        restored.press("sig-");
+        QCOMPARE(restored.press("copy").copyText, "π/2");
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        b.press("replaceStatistics", "[1 2]");
+        QCOMPARE(b.error(), "Invalid array");
+        QCOMPARE(b.save(), before);
+        view.selectColumn(true, 0);
+        QCOMPARE(b.error(), "Invalid array index");
+        QCOMPARE(b.save(), before);
+        QGuiApplication::clipboard()->setText("1,2\n3,");
+        QCOMPARE(draft.paste(0, 0, false, true), "Invalid cell (2, 2)");
+        QCOMPARE(draft.columnCount(), 1);
+        QGuiApplication::clipboard()->setText("\"1/3\",2\r\n4,5\r\n");
+        QCOMPARE(draft.paste(0, 0, false, true), QString());
+        draft.copyGrid(false);
+        QCOMPARE(QGuiApplication::clipboard()->text(), "1/3\t2\n4\t5");
+        QCOMPARE(view.submitArray(), QString());
+        view.selectColumn(false, 1);
+        view.selectColumn(true, 2);
+        view.press("pwrfit");
+        view.press("bestfit");
+        QVERIFY(b.editing());
+        QCOMPARE(view.display()["xColumn"].toInt(), 2);
+        QCOMPARE(view.display()["yColumn"].toInt(), 1);
+        b.press("clear");
+        b.press("paste", "5");
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        QCOMPARE(view.beginArray("statistics"), "matrix");
+        QVERIFY(draft.store(1, 0, "7/9"));
+        QCOMPARE(view.submitArray(), QString());
+        QCOMPARE(b.rows().size(), 100);
+        b.press("clear");
+        b.press("rclsig");
+        QCOMPARE(b.press("copy").copyText, "[[1/3 2][7/9 5]]");
+    }
+
+    void matrixWindow_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<bool>("light");
+        QTest::newRow("default") << QSize(416, 620) << false;
+        QTest::newRow("minimum") << QSize(292, 440) << true;
+        QTest::newRow("tall") << QSize(416, 900) << false;
+    }
+
+    void matrixWindow() {
+        QFETCH(QSize, size);
+        QFETCH(bool, light);
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkdir("theme"));
+        if (light) {
+            QVERIFY(write(dir.filePath("theme/colors.toml"), "mode = \"light\"\nbackground = \"#ffffff\"\nforeground = \"#111111\"\n"));
+            QVERIFY(write(dir.filePath("language"), "de-DE\n"));
+        }
+        Translator translator(dir.filePath("language"));
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        QCOMPARE(theme.light(), light);
+        // DesktopSession restores before QML measures the bottom-up list.
+        Backend previous;
+        for (int i = 0; i < 30; ++i) previous.press("paste", QString::number(i));
+        const QString wide = "[[1234567890 1234567890 1234567890][1234567890 1234567890 1234567890]]";
+        previous.press("paste", wide);
+        Backend b;
+        QVERIFY(b.restore(previous.saveWithHistory()));
+        CalculatorView calculator(b);
+        QQmlApplicationEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &calculator);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        window->resize(size);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *stack = item(window->contentItem(), "stack");
+        QVERIFY(stack);
+        QTRY_VERIFY(item(stack, "stack-value-0"));
+        auto *x = item(stack, "stack-value-0");
+        auto *label = item(stack, "stack-label-0");
+        QVERIFY(label);
+        // HP 48G User's Guide flag −52 (PDF p. 471). The GX ROM
+        // previews up to four lines at level 1 and one elsewhere.
+        QTRY_COMPARE(x->property("text").toString().count('\n'), 1);
+        QVERIFY(x->property("text").toString().contains("1234567890"));
+        QVERIFY(x->property("text").toString().contains("…"));
+        QCOMPARE(label->property("text").toString(), "X 1");
+        QTRY_VERIFY(x->property("contentWidth").toReal() <= x->width() + 1);
+        QVERIFY(label->x() + label->width() < x->x());
+        QTRY_VERIFY(qAbs(x->mapToItem(stack, QPointF(0, x->height())).y() - stack->height()) < 1);
+        QVERIFY(qAbs(x->height() - 2 * stack->property("rowHeight").toReal()) < 1);
+        QCOMPARE(b.press("copy").copyText, wide);
+        const auto history = b.saveWithHistory();
+        auto *menu = window->findChild<QObject *>("settings");
+        QVERIFY(menu);
+        auto *content = menu->property("contentItem").value<QQuickItem *>();
+        auto *field = item(content, "matrixInput");
+        auto *table = item(content, "matrixTable");
+        QVERIFY(field && table);
+        auto click = [&](const QString &name) {
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(frame.wait());
+            auto *button = item(content, name);
+            QVERIFY2(button && button->isVisible(), qPrintable(name));
+            const auto point = button->mapToScene(button->boundingRect().center()).toPoint();
+            QVERIFY(QRect(QPoint(), size).contains(point));
+            QTest::mouseClick(window, Qt::LeftButton, {}, point);
+        };
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(menu->property("page").toString(), "matrix");
+        click("matrix-multiline");
+        QTRY_COMPARE(stack->property("topLines").toInt(), 1);
+        QVERIFY(!x->property("text").toString().contains('\n'));
+        click("matrix-multiline");
+        QTRY_COMPARE(stack->property("topLines").toInt(), 2);
+        QCOMPARE(b.saveWithHistory(), history);
+        b.press("clear");
+        click("matrix-matrix");
+        QTRY_VERIFY(field->hasActiveFocus());
+        QVERIFY(table->height() > 45);
+        QTest::keyClick(window, Qt::Key_1);
+        click("matrix-addCol");
+        click("matrix-key-2");
+        const auto compactHeight = table->height();
+        click("matrix-keypad");
+        QTRY_VERIFY(table->height() > compactHeight + 80);
+        click("matrix-addRow");
+        QTest::keyClick(window, Qt::Key_Left);
+        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTest::keyClick(window, Qt::Key_4);
+        click("matrix-ok");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
+        QTRY_COMPARE(item(stack, "stack-value-0")->property("text").toString(), "[[1 2] \n [3 4]]");
+        const auto before = b.saveWithHistory();
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_E);
+        QTRY_VERIFY(field->hasActiveFocus());
+        QCOMPARE(field->property("text").toString(), "1");
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(field->property("text").toString(), "2");
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(field->property("text").toString(), "4");
+        QTest::keyClick(window, Qt::Key_Minus);
+        click("matrix-ok");
+        QTRY_VERIFY(item(content, "matrixError")->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.saveWithHistory(), before);
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        click("option-matrix");
+        click("matrix-edit");
+        QGuiApplication::clipboard()->setText(QString("1/3\t2\t3\t4\t5\n").repeated(24));
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QTRY_COMPARE(table->property("rows").toInt(), 24);
+        for (int i = 0; i < 23; ++i) QTest::keyClick(window, Qt::Key_Down);
+        for (int i = 0; i < 4; ++i) QTest::keyClick(window, Qt::Key_Right);
+        QTRY_VERIFY(table->property("contentY").toReal() > 0);
+        QTRY_VERIFY(table->property("contentX").toReal() > 0);
+        QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.inspectLevel(1)["dimensions"].toString(), "24 × 5");
+        QTRY_COMPARE(stack->property("topLines").toInt(), 4);
+        auto *expanded = item(stack, "stack-value-0");
+        QVERIFY(expanded);
+        QTRY_COMPARE(expanded->property("text").toString().count('\n'), 3);
+        QVERIFY(expanded->property("text").toString().endsWith("…"));
+        QTRY_VERIFY(qAbs(expanded->mapToItem(stack, QPointF(0, expanded->height())).y() - stack->height()) < 1);
+        QTest::keyClick(window, Qt::Key_7);
+        QTRY_COMPARE(stack->property("topLines").toInt(), 1);
+        auto *previousLevel = item(stack, "stack-value-1");
+        QVERIFY(previousLevel);
+        QTRY_VERIFY(!previousLevel->property("text").toString().contains('\n'));
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QTRY_COMPARE(stack->property("topLines").toInt(), 4);
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        for (auto op : {"rank", "cond", "rref"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            const QString expected = QString(op) == "rank" ? "2" : QString(op) == "cond" ? "21" : "[[1 0][0 1]]";
+            QCOMPARE(b.rows(true), QStringList{expected});
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F7);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
+        for (auto op : {"schur", "egv", "egvl"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.rows().size(), QString(op) == "egvl" ? 1 : 2);
+            QCOMPARE(b.rows(true).last().startsWith("[["), QString(op) == "schur");
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F7);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
+        for (auto op : {"svl", "svd"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.rows().size(), QString(op) == "svd" ? 3 : 1);
+            QCOMPARE(b.rows().last(), light ? "[5,464985704 0,3659661906]" : "[5.464985704 0.3659661906]");
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F7);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
+        for (auto op : {"lu", "lq", "qr"}) {
+            click(QString("matrix-") + op);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.rows().size(), 3);
+            QCOMPARE(b.rows().last(), "[[0 1][1 0]]");
+            QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_F7);
+            QTRY_VERIFY(menu->property("opened").toBool());
+        }
+        click("matrix-det");
+        QTRY_COMPARE(b.rows(true), QStringList{"-2"});
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_V);
+        QTRY_VERIFY(field->hasActiveFocus());
+        QGuiApplication::clipboard()->setText("1/2\t2\t3");
+        click("matrix-paste");
+        QTRY_VERIFY(item(content, "matrix-cell-0-1"));
+        click("matrix-cell-0-1");
+        QTRY_COMPARE(field->property("text").toString(), "2");
+        click("matrix-dropCol");
+        click("matrix-ok");
+        QTRY_COMPARE(b.rows(true).last(), "[1/2 3]");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        b.press("paste", "[3 4]");
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto *lsq = item(content, "matrix-lsq");
+        auto *svl = item(content, "matrix-svl");
+        auto *svd = item(content, "matrix-svd");
+        QVERIFY(lsq && svl && svd);
+        QCOMPARE(lsq->y(), svl->y());
+        QCOMPARE(svl->y(), svd->y());
+        QVERIFY(lsq->x() < svl->x() && svl->x() < svd->x());
+        QVERIFY(qAbs(svd->width() - svl->width()) <= 1);
+        click("matrix-abs");
+        QTRY_COMPARE(b.rows(true).last(), "5");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        // F8 uses the same detached writer. A cancelled edit never touches
+        // the stack, observations, selected columns, model or undo timeline.
+        const auto original = b.saveWithHistory();
+        const auto originalStack = b.rows(true);
+        QTest::keyClick(window, Qt::Key_F8);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        click("stat-edit");
+        QTRY_VERIFY(field->hasActiveFocus());
+        click("matrix-key-8");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        QCOMPARE(b.saveWithHistory(), original);
+        QTest::keyClick(window, Qt::Key_E);
+        QTRY_VERIFY(field->hasActiveFocus());
+        click("matrix-format");
+        QGuiApplication::clipboard()->setText("1,9,3\n2,8,12\n3,7,27");
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QTRY_COMPARE(calculator.draft()->rowCount(), 3);
+        click("matrix-copy");
+        QCOMPARE(QGuiApplication::clipboard()->text(), "1,9,3\n2,8,12\n3,7,27");
+        click("matrix-format");
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(QGuiApplication::clipboard()->text(), "1\t9\t3\n2\t8\t12\n3\t7\t27");
+        QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        QCOMPARE(b.rows(true), originalStack);
+        QCOMPARE(calculator.display()["statColumns"].toInt(), 3);
+        click("stat-mean");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "[2 8 14]");
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(calculator.display()["observations"].toInt(), 0);
+        b.press("redo");
+        QTest::keyClick(window, Qt::Key_F8);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(item(content, "stat-dimensions")->property("text").toString(), "ΣDAT   3 × 3");
+        click("stat-regression");
+        click("stat-edit");
+        click("settings-back");
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        click("stat-edit");
+        click("matrix-ok");
+        QTRY_COMPARE(menu->property("page").toString(), "statistics");
+        // The column controls, model grid and prediction keys share two columns.
+        auto *leftModel = item(content, "stat-linfit");
+        auto *rightModel = item(content, "stat-logfit");
+        QVERIFY(leftModel && rightModel);
+        QTRY_VERIFY(leftModel->isVisible() && leftModel->width() > 0);
+        // Wait for the reopened popup to finish positioning and laying out its grid.
+        QSignalSpy regressionFrame(window, &QQuickWindow::frameSwapped);
+        window->update();
+        QVERIFY(regressionFrame.wait());
+        const auto modelRect = leftModel->mapRectToScene(leftModel->boundingRect());
+        const auto secondRect = rightModel->mapRectToScene(rightModel->boundingRect());
+        QVERIFY(modelRect.right() < secondRect.left());
+        QVERIFY(qAbs(modelRect.width() - secondRect.width()) <= 1);
+        for (const auto &name : {"stat-expfit", "stat-predx", "stat-pwrfit", "stat-predy"}) {
+            auto *button = item(content, name);
+            QVERIFY(button && button->isVisible());
+            const auto rect = button->mapRectToScene(button->boundingRect());
+            const auto target = rect.center().x() < size.width() / 2 ? modelRect : secondRect;
+            QVERIFY(qAbs(rect.left() - target.left()) <= 1);
+            QVERIFY(qAbs(rect.right() - target.right()) <= 1);
+            QVERIFY(rect.top() > modelRect.bottom() && rect.bottom() < size.height());
+        }
+        click("stat-xcol-plus");
+        click("stat-xcol-minus");
+        click("stat-ycol-plus");
+        click("stat-logfit");
+        QCOMPARE(calculator.display()["fitModel"].toString(), "logfit");
+        click("stat-bestfit");
+        QCOMPARE(calculator.display()["fitModel"].toString(), "pwrfit");
+        click("stat-lr");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true), originalStack + QStringList({"3", "2"}));
+        QTest::keyClick(window, Qt::Key_4);
+        QTest::keyClick(window, Qt::Key_F8);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_R);
+        click("stat-predy");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "48");
+        QTest::keyClick(window, Qt::Key_F8);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_R);
+        QTest::keyClick(window, Qt::Key_D);
+        click("stat-median");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "[2 8 12]");
+        QCOMPARE(warnings.size(), 0);
     }
 
     void windowLoadsAndAnswersTheKeyboard() {
@@ -3717,7 +6775,7 @@ private slots:
         option("unit-ft");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.rows(), QStringList{"2_ft"});
-        QTest::keyClick(window, Qt::Key_F6);
+        QTest::keyClick(window, Qt::Key_F5);
         QTRY_VERIFY(menu->property("opened").toBool());
         option("unit-in");
         QTRY_VERIFY(!menu->property("visible").toBool());
@@ -3731,12 +6789,222 @@ private slots:
         option("stat-sig+");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.display()["observations"].toInt(), 1);
-        QTest::keyClick(window, Qt::Key_F5);
+        QTest::keyClick(window, Qt::Key_F8);
         QTRY_VERIFY(menu->property("opened").toBool());
         option("stat-mean");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.rows(), QStringList{"8"});
         backend.press("clsig");
+        auto complexOption = [&](const QString &command) {
+            QTest::keyClick(window, Qt::Key_F6);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QCOMPARE(menu->property("page").toString(), QString("complex"));
+            option("complex-" + command);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        };
+        const QString exact = "1.23456789012345678901234567890123456789";
+        const QString literal = "(" + exact + ",-2.75)";
+        backend.press("clear");
+        backend.configure("separator", 1);
+        backend.press("paste", literal);
+        backend.press("paste", "9");
+        backend.press("6");
+        const auto beforeInspect = backend.saveWithHistory();
+        auto *stack = item(window->contentItem(), "stack");
+        QVERIFY(stack);
+        auto inspected = [&](const QString &key) {
+            auto *label = item(content, "inspect-" + key);
+            return label ? label->property("text").toString() : QString();
+        };
+        auto closeInspector = [&] {
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+        };
+        QTest::keyClick(window, Qt::Key_F9);
+        QVERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(menu->property("page").toString(), QString("inspect"));
+        QTRY_COMPARE(inspected("decimal"), QString("9"));
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("9"));
+        closeInspector();
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        qreal previousY = -1;
+        for (const auto *name : {"help", "units", "complex", "matrix", "statistics", "inspect",
+                                 "group", "separator", "notation", "significant", "about"}) {
+            auto *row = item(content, QString("option-") + name);
+            QVERIFY(row && row->isVisible());
+            QVERIFY(row->y() > previousY);
+            previousY = row->y();
+        }
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_COMPARE(menu->property("page").toString(), QString("inspect"));
+        closeInspector();
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("inspect");
+        QTRY_COMPARE(menu->property("page").toString(), QString("inspect"));
+        QTRY_COMPARE(inspected("decimal"), QString("9"));
+        closeInspector();
+        auto *complexRow = item(stack, "stack-value-2");
+        QVERIFY(complexRow);
+        QTest::mouseClick(window, Qt::LeftButton, {}, complexRow->mapToScene(complexRow->boundingRect().center()).toPoint());
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_COMPARE(inspected("real"), QString(exact).replace('.', ','));
+        QCOMPARE(inspected("imaginary"), QString("-2,75"));
+        option("copy-real");
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact);
+        option("copy-imaginary");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("-2.75"));
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), literal);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.saveWithHistory(), beforeInspect);
+        backend.press("clear");
+        const QString matrix = "[[" + exact + " 1/3][2 3]]";
+        QGuiApplication::clipboard()->setText(matrix);
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(backend.rows(true), QStringList{matrix});
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_COMPARE(inspected("coordinate"), "Cell [1,1]");
+        QCOMPARE(inspected("stored"), QString(exact).replace('.', ','));
+        const auto originalSize = window->size();
+        const auto matrixHistory = backend.saveWithHistory();
+        auto *screen = QTest::createTouchDevice();
+        screen->setParent(window);
+        for (auto size : {QSize(416, 620), QSize(292, 440), QSize(416, 800)}) {
+            window->resize(size);
+            option("inspect-cell-1-0");
+            QTRY_COMPARE(inspected("coordinate"), "Cell [2,1]");
+            auto *first = item(content, "inspect-cell-0-0");
+            QVERIFY(first);
+            const auto point = first->mapToScene(first->boundingRect().center()).toPoint();
+            QTest::touchEvent(window, screen).press(0, point, window);
+            QTest::touchEvent(window, screen).release(0, point, window);
+            QTRY_COMPARE(inspected("coordinate"), "Cell [1,1]");
+            QTest::keyClick(window, Qt::Key_Down);
+            QTest::keyClick(window, Qt::Key_Right);
+            QTRY_COMPARE(inspected("stored"), "3");
+            QTest::keyClick(window, Qt::Key_Up);
+            QTRY_VERIFY(inspected("stored").startsWith("1/3\n0,333333333333"));
+        }
+        window->resize(292, 440);
+        option("copy-cell");
+        QCOMPARE(QGuiApplication::clipboard()->text(), "1/3");
+        option("copy-table");
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact + "\t1/3\n2\t3");
+        window->resize(originalSize);
+        QGuiApplication::clipboard()->clear();
+        option("copy-literal");
+        QCOMPARE(QGuiApplication::clipboard()->text(), matrix);
+        closeInspector();
+        QCOMPARE(backend.saveWithHistory(), matrixHistory);
+        backend.press("paste", "[1/3 2 3 4 5]");
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        for (int i = 0; i < 5; ++i) QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE(inspected("coordinate"), "Cell [5]");
+        QTRY_VERIFY(item(content, "inspect-cell-0-4"));
+        option("copy-literal");
+        QCOMPARE(QGuiApplication::clipboard()->text(), "[1/3 2 3 4 5]");
+        closeInspector();
+        backend.press("clear");
+        backend.press("paste", "1/4_m");
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(inspected("decimal"), QString("0,25"));
+        QCOMPARE(inspected("fraction"), QString("1/4"));
+        QCOMPARE(inspected("unit"), QString("m"));
+        option("copy-literal");
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("1/4_m"));
+        closeInspector();
+        backend.configure("separator", 0);
+        backend.press("clear");
+        backend.press("7");
+        const auto pending = backend.saveWithHistory();
+        auto openEditor = [&] {
+            QTest::keyClick(window, Qt::Key_F6);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QTest::keyClick(window, Qt::Key_E);
+            QTRY_COMPARE(menu->property("page").toString(), QString("pair"));
+            QTRY_VERIFY(item(content, "complexReal")->hasActiveFocus());
+        };
+        openEditor();
+        QTest::keyClick(window, Qt::Key_8);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.saveWithHistory(), pending);
+        openEditor();
+        QTest::keyClick(window, Qt::Key_Minus);
+        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_Comma);
+        QTest::keyClick(window, Qt::Key_5);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(item(content, "complexImaginary")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_4);
+        QTest::keyClick(window, Qt::Key_E);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(item(content, "complexError")->property("text").toString(), QString("Invalid number"));
+        QCOMPARE(backend.saveWithHistory(), pending);
+        QTest::keyClick(window, Qt::Key_Minus);
+        QTest::keyClick(window, Qt::Key_2);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(true), QStringList({"7", "(-3.5,0.04)"}));
+        QVERIFY(item(window->contentItem(), "complexIndicator")->isVisible());
+        backend.press("undo");
+        QVERIFY(backend.editing());
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        backend.press("redo");
+        QCOMPARE(backend.rows(true), QStringList({"7", "(-3.5,0.04)"}));
+        backend.press("clear");
+        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTest::keyClick(window, Qt::Key_4);
+        clickKey("menu");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        option("complex");
+        QTRY_COMPARE(menu->property("page").toString(), QString("complex"));
+        option("complex-r→c");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"(3,4)"});
+        complexOption("conj");
+        QCOMPARE(backend.rows(), QStringList{"(3,-4)"});
+        complexOption("c→r");
+        QCOMPARE(backend.rows(), QStringList({"3", "-4"}));
+        complexOption("r→c");
+        for (const auto &command : {"re", "im", "abs", "sign"}) {
+            complexOption(command);
+            const QMap<QString, QString> results{{"re", "3"}, {"im", "-4"}, {"abs", "5"}, {"sign", "(0.6,-0.8)"}};
+            QCOMPARE(backend.rows(true).last(), results.value(command));
+            backend.press("undo");
+        }
+        complexOption("polar");
+        QCOMPARE(backend.display()["complexMode"].toString(), QString("POLAR"));
+        complexOption("rect");
+        QCOMPARE(backend.rows(), QStringList{"(3,-4)"});
+        backend.press("clear");
+        QTest::keyClick(window, Qt::Key_I);
+        QVERIFY(backend.rows().isEmpty());
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_I);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(), QStringList{"(0,1)"});
+        complexOption("arg");
+        QCOMPARE(backend.rows(), QStringList{"90"});
+        backend.press("clear");
+        QTest::keyClick(window, Qt::Key_4);
+        complexOption("imaginaryUnit");
+        QCOMPARE(backend.rows(), QStringList({"4", "(0,1)"}));
+        backend.press("undo");
+        QVERIFY(backend.editing());
+        QCOMPARE(backend.rows(), QStringList{"4"});
+        backend.press("clear");
         clickKey("menu");
         QTRY_VERIFY(menu->property("opened").toBool());
         option("group");
@@ -3779,13 +7047,10 @@ private slots:
         QVERIFY(about.contains("OmaRPN"));
         QVERIFY(about.contains("Echo Three, LLC"));
         menu->setProperty("page", "");
-        option("tips");
-        QCOMPARE(menu->property("page").toString(), QString("tips"));
+        QVERIFY(!item(content, "option-tips"));
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         backend.configure("notation", 0);
-        auto *stack = item(window->contentItem(), "stack");
-        QVERIFY(stack);
         auto swipe = [&](int dx, int steps = 5) {
             const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
             QTest::mousePress(window, Qt::LeftButton, {}, origin);
@@ -3798,9 +7063,51 @@ private slots:
             return label ? label->property("text").toString() : QString();
         };
         backend.press("clear");
-        auto *xValue = item(stack, "stack-value-0");
-        QVERIFY(xValue);
-        auto displayedX = [&] { return xValue->property("text").toString(); };
+        auto displayedX = [&] {
+            auto *value = item(stack, "stack-value-0");
+            return value ? value->property("text").toString() : QString();
+        };
+        auto *coordinates = item(window->contentItem(), "complexIndicator");
+        QVERIFY(coordinates && !coordinates->isVisible());
+        QTRY_COMPARE(indicator->width(), qRound(54 * window->property("uiScale").toReal()));
+        QCOMPARE(unit->width(), indicator->width());
+        const auto rectBaseX = indicator->x(), rectAngleX = unit->x();
+        backend.press("paste", "(3,4)");
+        backend.press("paste", "7");
+        QTRY_VERIFY(coordinates->isVisible() && coordinates->width() > 0);
+        QCOMPARE(coordinates->property("text").toString(), QString("RECT"));
+        QCOMPARE(coordinates->width(), indicator->width());
+        QCOMPARE(unit->width(), indicator->width());
+        QCOMPARE(indicator->x(), rectBaseX);
+        QCOMPARE(unit->x(), rectAngleX);
+        const auto beforeCoordinates = backend.saveWithHistory();
+        clickKey("complexIndicator");
+        QTRY_VERIFY(item(window->contentItem(), "rect"));
+        QVERIFY(item(window->contentItem(), "rect")->property("primary").toBool());
+        QVERIFY(!item(window->contentItem(), "C")->isEnabled());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(backend.saveWithHistory(), beforeCoordinates);
+        clickKey("complexIndicator");
+        QTest::keyClick(window, Qt::Key_P);
+        QCOMPARE(coordinates->property("text").toString(), QString("POLAR"));
+        QCOMPARE(backend.rows().last(), QString("7"));
+        backend.press("clear");
+        QVERIFY(coordinates->isVisible());
+        clickKey("complexIndicator");
+        QTest::keyClick(window, Qt::Key_R);
+        QTRY_VERIFY(!coordinates->isVisible());
+        backend.press("paste", "(0,1)");
+        backend.press("abs");
+        QVERIFY(!coordinates->isVisible());
+        backend.press("undo");
+        QTRY_VERIFY(coordinates->isVisible());
+        clickKey("complexIndicator");
+        clickKey("polar");
+        QCOMPARE(displayedX(), QString("1 ∠ 90°"));
+        clickKey("complexIndicator");
+        clickKey("rect");
+        QCOMPARE(displayedX(), QString("(0,1)"));
+        backend.press("clear");
         QCOMPARE(displayedX(), QString(""));
         QTest::keyClick(window, Qt::Key_Return);
         clickKey("enter");
@@ -3837,7 +7144,6 @@ private slots:
         swipe(15);
         QCOMPARE(backend.rows().last(), QString("56"));
 
-        auto *screen = QTest::createTouchDevice();
         auto touchSwipe = [&](QPoint delta) {
             const QPoint origin = stack->mapToScene(stack->boundingRect().center()).toPoint();
             auto gesture = QTest::touchEvent(window, screen, false);
@@ -3874,22 +7180,28 @@ private slots:
                 QCOMPARE(b.height(), right->height());
             }
         };
-        QCOMPARE(window->size(), QSize(416, 572));
+        QCOMPARE(window->size(), QSize(416, 620));
         checkLegends();
         const int levels = stack->property("levels").toInt();
-        QCOMPARE(levels, 5);
+        QCOMPARE(levels, 7);
         const QSizeF keySize = button->size();
+        window->resize(416, 572);
+        QTRY_COMPARE(stack->property("levels").toInt(), 5);
+        QCOMPARE(button->size(), keySize);
         window->resize(320, 440);
         QTRY_COMPARE(button->height(), 33.0);
         QCOMPARE(keySize.height(), 43.0);
         window->resize(416, 900);
-        QTRY_VERIFY(stack->property("levels").toInt() >= levels + 12);
+        QTRY_VERIFY(stack->property("levels").toInt() >= levels + 11);
         QCOMPARE(button->height(), keySize.height());
         checkLegends();
+        complexOption("imaginaryUnit");
+        QCOMPARE(backend.rows().last(), QString("(0,1)"));
+        backend.press("clear");
         window->resize(1920, 1080);
         QTRY_VERIFY(button->height() >= 1.8 * keySize.height());
         QTRY_VERIFY(button->width() >= 2 * keySize.width());
-        QTRY_VERIFY(stack->property("levels").toInt() >= levels - 1);
+        QTRY_VERIFY(stack->property("levels").toInt() >= 5);
         clickKey("3");
         clickKey("left");
         clickKey("sqrt");
@@ -3897,7 +7209,39 @@ private slots:
         window->resize(292, 440);
         QTRY_VERIFY(button->width() < keySize.width());
         QTRY_COMPARE(stack->property("levels").toInt(), 5);
-        QTest::keyClick(window, Qt::Key_F6);
+        const QString pair = "(-1.234567890123456789,-9.876543210987654321)";
+        backend.press("paste", pair);
+        const auto originalPair = backend.saveWithHistory();
+        QTRY_VERIFY(displayedX().startsWith("(-1.") && displayedX().contains(",-9.") && displayedX().endsWith(')'));
+        QVERIFY(displayedX().size() < pair.size());
+        auto *xValue = item(stack, "stack-value-0");
+        QVERIFY(xValue);
+        QTRY_VERIFY(xValue->property("contentWidth").toReal() <= xValue->width() + 1);
+        const auto narrow = displayedX();
+        window->resize(640, 440);
+        QTRY_COMPARE(displayedX(), pair);
+        window->resize(292, 440);
+        QTRY_COMPARE(displayedX(), narrow);
+        QCOMPARE(backend.saveWithHistory(), originalPair);
+        QCOMPARE(backend.press("copy").copyText, pair);
+        backend.press("0");
+        backend.press("/");
+        QCOMPARE(status->property("text").toString(), QString("Division by zero"));
+        QTRY_COMPARE(stack->property("levels").toInt(), 4);
+        QTRY_VERIFY(status->property("contentWidth").toReal() <= status->width() + 1);
+        backend.press("clear");
+        backend.press("paste", "(0,1)");
+        backend.press("atan");
+        QCOMPARE(backend.error(), QString("Undefined result"));
+        backend.press("clear");
+        backend.press("paste", "(1e-9000,-1e9000)");
+        backend.press("polar");
+        QTRY_VERIFY(displayedX().contains(" ∠ ") && displayedX().endsWith("°"));
+        backend.press("rect");
+        backend.press("clear");
+        QTRY_COMPARE(stack->property("levels").toInt(), 5);
+        backend.press("paste", "9");
+        QTest::keyClick(window, Qt::Key_F5);
         QTRY_VERIFY(menu->property("opened").toBool());
         auto *category = item(content, "unitCategory");
         QVERIFY(category);
@@ -3925,13 +7269,84 @@ private slots:
             QVERIFY(write(dir.filePath("theme/colors.toml"), ("background = " + background + "\n").toUtf8()));
             QTRY_COMPARE(theme.background(), QColor(background));
             QVERIFY(exponent->isVisible() && undoLegend->isVisible());
+            QTest::keyClick(window, Qt::Key_F6);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            auto *unit = item(content, "complex-imaginaryUnit");
+            auto *rect = item(content, "complex-rect");
+            auto *polar = item(content, "complex-polar");
+            QVERIFY(unit && rect && polar);
+            QTRY_VERIFY(unit->height() >= 32 && polar->height() >= 32);
+            QVERIFY(rect->property("operation").toBool());
+            QVERIFY(!polar->property("operation").toBool());
+            QVERIFY(polar->mapToScene({polar->width(), polar->height()}).y() <= window->height());
+            auto point = unit->mapToScene(unit->boundingRect().center()).toPoint();
+            QTest::touchEvent(window, screen).press(0, point, window);
+            QTest::touchEvent(window, screen).release(0, point, window);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(backend.rows().last(), QString("(0,1)"));
+            QTRY_VERIFY(coordinates->isVisible() && coordinates->width() > 0);
+            coordinates->parentItem()->ensurePolished();
+            QCOMPARE(coordinates->width(), indicator->width());
+            QCOMPARE(coordinates->width(), item(window->contentItem(), "angleIndicator")->width());
+            point = coordinates->mapToScene(coordinates->boundingRect().center()).toPoint();
+            QTest::touchEvent(window, screen).press(0, point, window);
+            QTest::touchEvent(window, screen).release(0, point, window);
+            QTRY_VERIFY(item(window->contentItem(), "polar"));
+            clickKey("polar");
+            QCOMPARE(coordinates->property("text").toString(), QString("POLAR"));
+            QTest::keyClick(window, Qt::Key_F6);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            option("complex-editor");
+            QSignalSpy editorFrame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(editorFrame.wait());
+            QTRY_VERIFY(item(content, "complexReal")->hasActiveFocus());
+            auto tapEditor = [&](QString name) {
+                auto *key = item(content, name);
+                QVERIFY(key && key->isVisible());
+                QTRY_VERIFY(key->height() >= 32);
+                auto center = key->mapToScene(key->boundingRect().center()).toPoint();
+                QVERIFY(window->contentItem()->boundingRect().contains(center));
+                QTest::touchEvent(window, screen).press(0, center, window);
+                QTest::touchEvent(window, screen).release(0, center, window);
+            };
+            tapEditor("pair-3");
+            tapEditor("pair-⇥");
+            tapEditor("pair-−");
+            tapEditor("pair-2");
+            tapEditor("pair-⌫");
+            tapEditor("pair-4");
+            tapEditor("complexSubmit");
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(backend.rows(true).last(), QString("(3,-4)"));
+            QVERIFY(displayedX().startsWith("5 ∠ "));
+            QCOMPARE(coordinates->property("text").toString(), QString("POLAR"));
+            const auto polarState = backend.saveWithHistory();
+            auto *secondLevel = item(stack, "stack-value-1");
+            QVERIFY(secondLevel);
+            point = secondLevel->mapToScene(secondLevel->boundingRect().center()).toPoint();
+            QTest::touchEvent(window, screen).press(0, point, window);
+            QTest::touchEvent(window, screen).release(0, point, window);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QCOMPARE(menu->property("page").toString(), QString("inspect"));
+            QCOMPARE(inspected("real"), QString("0"));
+            QCOMPARE(inspected("imaginary"), QString("1"));
+            QCOMPARE(inspected("argument"), QString("90"));
+            option("copy-literal");
+            QCOMPARE(QGuiApplication::clipboard()->text(), QString("(0,1)"));
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(backend.saveWithHistory(), polarState);
+            backend.press("undo"); // Editor submission
+            backend.press("undo"); // POLAR
+            backend.press("undo"); // Imaginary unit
             for (auto mode : {"left", "right", "cancel"}) {
                 backend.press(mode);
                 QCoreApplication::processEvents();
                 checkLegends();
             }
         }
-        window->resize(416, 572);
+        window->resize(416, 620);
         QTRY_COMPARE(button->size(), keySize);
 
         auto *angle = item(window->contentItem(), "angleIndicator");
@@ -3955,6 +7370,11 @@ private slots:
         QVERIFY(help);
         backend.press("4");
         const auto beforeHelp = backend.save();
+        QTest::keyClick(window, Qt::Key_F1);
+        QTRY_VERIFY(help->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_F1);
+        QTRY_VERIFY(!help->property("visible").toBool());
+        QCOMPARE(backend.save(), beforeHelp);
         QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());
         auto *guide = help->property("contentItem").value<QQuickItem *>();
@@ -3968,9 +7388,14 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, {},
                               target->mapToScene(target->boundingRect().center()).toPoint());
         };
-        QTRY_COMPARE(list->property("count").toInt(), 6);
-        clickGuide("referenceRow-3");
-        QTRY_COMPARE(help->property("section").toInt(), 3);
+        QTRY_COMPARE(list->property("count").toInt(), 7);
+        clickGuide("referenceRow-0");
+        QTRY_COMPARE(help->property("section").toInt(), 0);
+        QTRY_COMPARE(list->property("count").toInt(), 5);
+        clickGuide("referenceBack");
+        QTRY_COMPARE(list->property("count").toInt(), 7);
+        clickGuide("referenceRow-4");
+        QTRY_COMPARE(help->property("section").toInt(), 4);
         QTRY_VERIFY(list->property("count").toInt() > 6);
         clickGuide("referenceBack");
         QTRY_VERIFY(search->isVisible());
@@ -3995,10 +7420,10 @@ private slots:
         option("help");
         QTRY_VERIFY(!menu->property("visible").toBool());
         QTRY_VERIFY(help->property("opened").toBool());
-        QTRY_COMPARE(list->property("count").toInt(), 6);
+        QTRY_COMPARE(list->property("count").toInt(), 7);
         QCOMPARE(search->property("text").toString(), QString());
-        clickGuide("referenceRow-5");
-        QTRY_COMPARE(help->property("section").toInt(), 5);
+        clickGuide("referenceRow-6");
+        QTRY_COMPARE(help->property("section").toInt(), 6);
         QVERIFY(list->property("count").toInt() >= 18);
         QCOMPARE(backend.save(), beforeHelp);
         // A Material popup animates out: `opened` drops at once, `visible` after.

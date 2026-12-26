@@ -21,6 +21,19 @@ cd "$work"
 export PKGDEST="$work" SRCDEST="$work" BUILDDIR="$work" PKGEXT=.pkg.tar.zst
 makepkg --clean --noconfirm
 package=$(makepkg --packagelist)
+# Reject packages built with an accidentally disabled frontend.
+bsdtar -tf "$package" > package-files
+for file in usr/bin/{omarpn,omarpn-cli,omarpn-tui} usr/share/doc/omarpn/{README.md,docs/manual/{README,cli,tui}.md,docs/examples/hypot.rpn}; do
+    if ! grep -Fxq "$file" package-files; then
+        echo "Missing $file in $package" >&2
+        exit 1
+    fi
+done
+for client in omarpn-cli omarpn-tui; do
+    for file in "bash-completion/completions/$client" "zsh/site-functions/_$client" "fish/vendor_completions.d/$client.fish"; do
+        grep -Fxq "usr/share/$file" package-files || { echo "Missing $file in $package" >&2; exit 1; }
+    done
+done
 cp "$archive" "$package" "$out/"
 cd "$out"
 sha256sum "$archive" "${package##*/}" > SHA256SUMS

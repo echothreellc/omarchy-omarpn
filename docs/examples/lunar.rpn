@@ -1,0 +1,73 @@
+#!/usr/bin/env -S omarpn-cli --file
+# Lunar Descent. Positive velocity points down. Thrust is a simplified
+# constant acceleration per setting, independent of remaining fuel.
+« 0 wait → code «
+    case
+        code 92.1 == then 0 end
+        code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
+        code 72.1 == then 4 end  code 73.1 == then 5 end  code 74.1 == then 6 end
+        code 62.1 == then 7 end  code 63.1 == then 8 end  code 64.1 == then 9 end
+        code 35.4 == code 35.5 == or then -1 end
+        -2
+    end
+» » 'ldKey' sto
+
+# Return altitude, velocity, fuel and elapsed seconds. Solve the first
+# surface crossing even if the craft would rise again before the tick ends.
+« → height speed fuel setting «
+    if setting fuel > then fuel 'setting' sto end
+    1.62 setting 0.6 * - → accel «
+        speed sq 2 accel * height * + → impactSq «
+            # Impact time is 2h / (v + impact speed). A negative
+            # discriminant means we turn around above the surface.
+            if impactSq 0 ≥ then impactSq sqrt else -1 end
+            → impact «
+                if impact 0 ≥ speed impact + height ≥ and fuel 0 == or then
+                    2 height * speed impact + / → elapsed «
+                        0 impact fuel setting elapsed * 2 / - elapsed
+                    »
+                else
+                    height speed accel + 2 * - speed 2 accel * + fuel setting - 2
+                end
+            »
+        »
+    »
+» » 'ldStep' sto
+
+# Round telemetry only, keeping the trajectory at calculator precision.
+« 100 * 0.5 + dup 1 mod - 100 / » 'ldRead' sto
+« → height speed fuel seconds message «
+    cllcd
+    "    LUNAR DESCENT" 1 disp
+    "Height  " height ldRead + " m" + 2 disp
+    if speed 0 < then "Up      " speed neg else "Down    " speed end
+    ldRead + " m/s" + 3 disp
+    "Fuel    " fuel ldRead + 4 disp
+    "Time    " seconds ldRead + " s" + 5 disp
+    "Target: 3 m/s or less" 6 disp
+    message 7 disp
+» » 'ldPanel' sto
+
+« 300 18 68 0 0 "Burn 0-9   Q quit"
+→ height speed fuel seconds setting message «
+    while height 0 > setting -1 ≠ and repeat
+        if fuel then
+            height speed fuel seconds message ldPanel
+            ldKey 'setting' sto
+        else 0 'setting' sto end
+        if setting 0 ≥ then
+            height speed fuel setting ldStep
+            seconds + 'seconds' sto 'fuel' sto 'speed' sto 'height' sto
+            "Burn 0-9   Q quit" 'message' sto
+        else "Use 0-9 or Q" 'message' sto end
+    end
+    height speed fuel seconds
+    case
+        setting -1 == then "Mission aborted" end
+        speed 3 ≤ then "Soft landing!" end
+        "Crash landing"
+    end
+    ldPanel 7 freeze
+» » 'lunar' sto
+
+lunar

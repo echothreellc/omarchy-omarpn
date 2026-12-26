@@ -6,22 +6,31 @@ These documents describe proposed changes and the decisions behind implemented f
 | --- | --- |
 | [Cross-platform support](CROSS_PLATFORM.md) | Share the calculator engine and interface across Omarchy, macOS, Windows, and iOS. |
 | [Local MCP server](MCP.md) | Let an assistant use the running calculator in a shared or isolated session. |
+| [Story problems in the CLI and TUI](LLM.md) | Use a local or hosted model to propose a calculation for isolated evaluation and review. |
 | [CLI session management](SESSION_MANAGEMENT.md) | Switch, inspect, copy, rename and delete sessions from the prompt. |
 | [Full-screen terminal calculator](TUI.md) | Omarchy terminal layouts, keyboard navigation, stack inspection, program editing and shared CLI sessions. |
+| [Shell completion](SHELL_COMPLETION.md) | Complete CLI and TUI invocations in Bash, Zsh and Fish. |
+| [Value type review](VALUE_TYPES.md) | Shared value kinds, session compatibility and future numeric types. |
 | [Complex numbers](COMPLEX_NUMBERS.md) | Rectangular arithmetic, polar display, scientific functions and desktop entry. |
-| [Vectors and matrices](VECTORS_AND_MATRICES.md) | Array objects, linear algebra and the shared Matrix Writer. |
+| [Game ideas](GAMES.md) | RPN game ideas, including vector and matrix puzzles, simulations, shared controls and HP 48 checks. |
+| [Vectors and matrices](VECTORS_AND_MATRICES.md) | Real and complex arrays, linear algebra and the shared Matrix Writer. |
 | [Advanced statistics](ADVANCED_STATISTICS.md) | Multivariable ΣDAT, regression, curve fitting, distributions and inference. |
+| [Graphical display](GRAPHICS.md) | Shared plotting modes, navigation, regression, functions and probability distributions. |
 | [Numerical differential testing](NUMERICAL_TESTING.md) | Independent high-precision checks, seeded replay and decimal midpoint rounding. |
 
 ## Suggested delivery order for arrays and statistics
 
 1. Build shared array objects, storage and display.
 2. Add vector and matrix operations, indexing and row and column access.
-3. Reuse those objects for ΣDAT and descriptive statistics.
-4. Add correlation, covariance, regression, prediction and model selection.
-5. Implement linear systems and factorization as needed.
-6. Build the Matrix Writer and connect it to the desktop calculator.
-7. Extend the desktop statistics interface and add advanced analysis.
+3. Implement square solves and minimum-norm least squares.
+4. Build the desktop Matrix Writer.
+5. Follow [stages 7A–7D](VECTORS_AND_MATRICES.md#7-advanced-linear-algebra) for advanced linear algebra.
+6. Extend arrays and the Matrix Writer to complex values in Phase 8. Keep ΣDAT real.
+
+Statistics can proceed independently after step 2. Start with ΣDAT and
+descriptive statistics, then add correlation, covariance, regression,
+prediction and model selection. Reuse the Matrix Writer from step 4 for
+the desktop statistics interface.
 
 The phase numbers in each proposal track its own work. Multiline array input and
 CSV/TSV support are shared [terminal proposals](../../ROADMAP.md#terminal-experience).

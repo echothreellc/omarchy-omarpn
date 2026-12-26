@@ -57,7 +57,7 @@ jobs:
           bin/package "$GITHUB_REF_NAME" --check-tag
 
       - name: Install the package's dependencies
-        run: pacman -S --noconfirm --needed base-devel cmake libedit gmp mpfr python-mpmath dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
+        run: pacman -S --noconfirm --needed base-devel bash-completion zsh fish cmake libedit ncurses gmp mpfr libmpc python-mpmath dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
 
       - name: Lint QML and validate launcher
         run: |
@@ -94,6 +94,17 @@ jobs:
       - name: Check calculator coverage
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/coverage'
 
+      - name: Save line and branch coverage
+        if: always() && hashFiles('build/coverage/coverage.txt') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.arch }}
+          path: build/coverage/coverage.txt
+
+      - name: Check for memory leaks, address errors and undefined behavior
+        if: matrix.arch == 'x86_64'
+        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/sanitize'
+
       - name: Package and test the archived sources
         run: |
           pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
@@ -101,9 +112,19 @@ jobs:
 
       - name: Install and smoke-test the Arch package
         run: |
-          pacman -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
+          # The minimal Arch image skips documentation. Include our manual for this install.
+          sed '/^NoExtract.*usr\/share\/doc\//a NoExtract = !usr/share/doc/omarpn/*' /etc/pacman.conf > build/install.conf
+          pacman --config build/install.conf -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
           pacman -Qk omarpn
-          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli
+          bsdtar -xOf build/release/*-"$PACKAGE_ARCH".pkg.tar.zst .PKGINFO | sed -n "s/^depend = //p" | xargs pacman -T
+          test "$(su tester -c '/usr/bin/omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4')" = 5
+          for shell in bash zsh fish; do
+            su tester -c "cd build && LANG=en_US.UTF-8 python3 ../tests/shell_completion.py $shell /usr/share /usr/bin/omarpn-cli /usr/bin/omarpn-tui"
+          done
+          su tester -c 'cd build && python3 ../tests/completion_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
+          su tester -c 'cd build && python3 ../tests/terminal_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
+          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli /usr/bin/omarpn-tui
+          su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY python3 tests/tui.py /usr/bin/omarpn-tui'
           result=$(su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY /usr/bin/omarpn-cli 3 4 +')
           test "$result" = 7
           desktop-file-validate /usr/share/applications/omarpn.desktop

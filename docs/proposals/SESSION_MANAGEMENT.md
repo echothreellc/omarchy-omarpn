@@ -2,7 +2,13 @@
 
 **Design proposal · Implemented in the development branch.** See the
 [roadmap](../../ROADMAP.md#v070) and
-[CLI reference](../../README.md#managing-sessions-at-the-prompt).
+[CLI reference](../manual/sessions.md#managing-sessions-at-the-prompt).
+
+The
+[Phase 5 validation and recovery rules](TERMINAL_PREFERENCES.md#session-validation-and-recovery)
+require an explicit
+decision before recreating a missing default or initializing an incomplete
+workspace. Rename and delete still leave the configuration unchanged.
 
 A session is an independent calculator workspace. A user can keep a work
 calculation open, try an alternative in a copy, and go back to the original
@@ -17,36 +23,36 @@ session with no startup script.
 ```text
 omarpn[mortgage]> 250000
 X 1  250000
-omarpn[mortgage]> :session copy alternative
+omarpn[mortgage]> /session copy alternative
 Created session alternative
-omarpn[mortgage]> :session use alternative
+omarpn[mortgage]> /session use alternative
 Switched to session alternative
 X 1  250000
 omarpn[alternative]> 20000 -
 X 1  230000
-omarpn[alternative]> :session -
+omarpn[alternative]> /session -
 Switched to session mortgage
 X 1  250000
 ```
 
-A second `:session -` returns to the alternative with 230000 on the stack.
+A second `/session -` returns to the alternative with 230000 on the stack.
 Copying alone leaves the source active.
 
 ## Phase 1 — Inspection, creation, switching and locking
 
 | Command | Behavior |
 | --- | --- |
-| `:session` | Show details of the active calculator. |
-| `:session list` | List the unnamed session and all named sessions. Mark the active row with `*`. |
-| `:session new NAME` | Create an independent calculator with configured defaults, run initialization and switch to it. |
-| `:session use NAME` | Resume an existing session. A misspelling cannot create a new one. |
-| `:session use` | Return to the original unnamed session even if a default name is configured. |
-| `:session -` | Exchange the current and previous sessions. The previous name lasts for this CLI process. |
+| `/session` | Show details of the active calculator. |
+| `/session list` | List the unnamed session and all named sessions. Mark the active row with `*`. |
+| `/session new NAME` | Create an independent calculator with configured defaults, run initialization and switch to it. |
+| `/session use NAME` | Resume an existing session. A misspelling cannot create a new one. |
+| `/session use` | Return to the original unnamed session even if a default name is configured. |
+| `/session -` | Exchange the current and previous sessions. The previous name lasts for this CLI process. |
 
 Session names are case-sensitive. Use 1–64 ASCII letters, digits, underscores
 or hyphens, starting with a letter or digit. The unnamed session has no name
-and uses the prompt `omarpn>`. Opening `--session NAME` from the shell still
-creates a missing name.
+and uses the prompt `omarpn>`. Opening `--session NAME` from the shell
+asks before creating a missing name.
 
 ### What travels with a session
 
@@ -139,10 +145,10 @@ calculator programs, scripts, piped calculations or JSON requests.
 
 | Command | Behavior |
 | --- | --- |
-| `:session copy NAME` | Snapshot the current calculator state with empty histories. |
-| `:session copy NAME --full` | Also include the current command history, saved results, undo and redo. |
-| `:session rename NAME` | Move the active named session and update its prompt. Preserve history and all state. |
-| `:session delete NAME` | Ask for confirmation before deleting an inactive named session. |
+| `/session copy NAME` | Snapshot the current calculator state with empty histories. |
+| `/session copy NAME --full` | Also include the current command history, saved results, undo and redo. |
+| `/session rename NAME` | Move the active named session and update its prompt. Preserve history and all state. |
+| `/session delete NAME` | Ask for confirmation before deleting an inactive named session. |
 
 Creation, copying and renaming reject existing destinations. Write a copy
 in a temporary directory and publish it by renaming the directory when all
@@ -151,7 +157,7 @@ both name locks during the move. The unnamed calculator can be copied but
 cannot be renamed or deleted.
 
 ```text
-omarpn[mortgage]> :session delete alternative
+omarpn[mortgage]> /session delete alternative
 Delete session 'alternative' and all its history? [y/N] y
 Deleted session alternative
 ```
@@ -161,17 +167,17 @@ deletion of the current session, locked sessions, symbolic links and
 directories with unexpected files. Delete only the calculator and history
 files and the empty directory. A deleted previous session clears the shortcut.
 When renaming or deleting the configured default, warn that the old name
-will be recreated on a later launch unless the user updates `default_session`.
+will trigger a recovery prompt on a later launch unless the user updates `default_session`.
 Leave the configuration file unchanged.
 
 ## Phase 3 — Completion, help and presentation
 
-- Complete `:ses` to `:session`, then offer subcommands. For example,
-  `:session re` completes to `:session rename`.
+- Complete `/ses` to `/session`, then offer subcommands. For example,
+  `/session re` completes to `/session rename`.
 - Complete existing names after `use` and `delete`. Offer `--full` after a
   copy destination. Refresh candidates from disk for each completion.
-- Show the same command reference with `:session help`, `help :session`
-  and `omarpn-cli help :session`.
+- Show the same command reference with `/session help`, `/help /session`
+  and `omarpn-cli help /session`.
 - Align list columns, highlight the current session with a plain asterisk
   and preserve the existing prompt color and accessibility settings.
 

@@ -1,0 +1,91 @@
+#!/usr/bin/env -S omarpn-cli --file
+# Echo Hunt. Track a glasswing through two rings of six chambers.
+# Exit 1 goes back around the ring, 2 forward, 3 across to the other ring.
+« → room «
+    room 1 - 6 mod 1 + → slot «
+        room slot - → base «
+            slot 4 + 6 mod 1 + base +
+            slot 6 mod 1 + base +
+            room 5 + 12 mod 1 +
+        »
+    »
+» » 'ehExits' sto
+
+« 0 wait → code «
+    case
+        code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
+        code 72.1 == then 4 end  code 73.1 == then 5 end  code 74.1 == then 6 end
+        code 92.1 == then 0 end
+        code 35.4 == code 35.5 == or then -1 end
+        -2
+    end
+» » 'ehKey' sto
+
+« → room beast pit lamp bolts note «
+    room ehExits → a b c «
+        cllcd
+        "ECHO HUNT    Room " room + 1 disp
+        "Light " lamp + "   Bolts " + bolts + 2 disp
+        "Go  1:" a + "  2:" + b + "  3:" + c + 3 disp
+        "Aim 4:" a + "  5:" + b + "  6:" + c + 4 disp
+        if a beast == b beast == or c beast == or then "Growl! " else "Quiet  " end
+        if a pit == b pit == or c pit == or then "Pit in " pit + + end
+        5 disp
+        note 6 disp
+        "0 Scan      Q Quit" 7 disp
+    »
+» » 'ehPanel' sto
+
+# Each step or missed shot uses one light. A scan costs two.
+« 1 14 3 0 0 "" "Find the glasswing"
+→ beast pit room lamp bolts action target outcome note «
+    do
+        room beast pit lamp bolts note ehPanel
+        ehKey 'action' sto
+        case
+            action -1 == then "Hunt abandoned" 'outcome' sto end
+            action -2 == then "Choose 0-6 or Q" 'note' sto end
+            action 0 == then
+                if beast 6 ≤ then "Signal: rooms 1-6" else "Signal: rooms 7-12" end 'note' sto
+                lamp 2 - 'lamp' sto
+            end
+            room ehExits → a b c «
+                case
+                    action 3 mod 1 == then a end
+                    action 3 mod 2 == then b end
+                    c
+                end 'target' sto
+            »
+            lamp 1 - 'lamp' sto
+            if action 3 ≤ then
+                target 'room' sto
+                "Footsteps fade..." 'note' sto
+                if room pit == then "Lost in the chasm" 'outcome' sto end
+                if room beast == then "Glasswing got you!" 'outcome' sto end
+            else
+                bolts 1 - 'bolts' sto
+                if target beast == then "Glasswing caught!" 'outcome' sto
+                else "Missed room " target + 'note' sto end
+            end
+        end
+        if outcome "" same then
+            if bolts 0 == then "Out of bolts" 'outcome' sto end
+            if lamp 0 ≤ then "Light extinguished" 'outcome' sto end
+        end
+    until outcome "" same not end
+    cllcd
+    "     ECHO HUNT" 1 disp
+    outcome 3 disp
+    "Glasswing: room " beast + 5 disp
+    "Chasm: room " pit + 6 disp
+    7 freeze
+» » 'ehPlay' sto
+
+# Random, distinct hazards. Room 1 is always safe.
+« rand * dup 1 mod - 2 + » 'ehRoom' sto
+« 11 ehRoom 10 ehRoom → beast pit «
+    if pit beast ≥ then pit 1 + 'pit' sto end
+    beast pit ehPlay
+» » 'echohunt' sto
+
+echohunt

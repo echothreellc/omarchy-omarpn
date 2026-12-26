@@ -47,7 +47,7 @@ The permanent `decimalMidpointsRoundToEven` regression in the
 positive and negative ties, all four operations and values on either side
 of a midpoint. Replaying the 79 failures reproduced every discrepancy on
 the original build and matched every reference on the corrected build.
-The correction preserves the existing [storage precision](../../README.md#precision)
+The correction preserves the existing [storage precision](../manual/numbers.md#precision)
 and session format.
 
 ## Design and independence
@@ -141,7 +141,7 @@ seeds locally to explore other inputs.
 2. Save the report and revision before rerunning the same seed. A single
    `--case` replay writes a separate report. Keep the original expression
    because changes to the generator can change case numbering.
-3. Inspect each intermediate result with `:full`. Check operand order,
+3. Inspect each intermediate result with `/full`. Check operand order,
    angle mode, storage rounding and the reference formula. A disagreement
    can originate in the calculator, the reference or the test driver.
 4. Reduce confirmed defects to permanent regression tests. Recheck the

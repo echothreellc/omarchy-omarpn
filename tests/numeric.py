@@ -8,6 +8,7 @@ import operator
 from pathlib import Path
 import random
 import secrets
+import statistics
 import subprocess
 import sys
 import time
@@ -24,7 +25,8 @@ STORAGE = Context(prec=64, rounding=ROUND_HALF_EVEN)
 BINARY = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 GROUPS = ("arithmetic", "extreme", "cancel", "chain", "fraction", "statistics",
           "root", "power", "log", "exp", "trig", "pole", "inverse", "hyperbolic",
-          "factorial", "domain")
+          "factorial", "domain", "complex", "polar", "complex_scientific", "complex_power",
+          "complex_trig", "complex_cuts", "curve_fit", "upper_tail")
 BOUNDARIES = {
     "0 inv": "Division by zero",
     "1 0 /": "Division by zero",
@@ -44,6 +46,8 @@ BOUNDARIES = {
 
 
 def stored(value):
+    if isinstance(value, tuple):
+        return tuple(stored(part) for part in value)
     if isinstance(value, str):
         return "!" + value
     if isinstance(value, Fraction):
@@ -69,6 +73,74 @@ def calculate(group, rng):
     def decimal(scale=20):
         return D(sign() * integer(1, 10**18 - 1)).scaleb(integer(-scale, scale) - 17)
 
+    if group in ("complex_trig", "complex_cuts"):
+        if group == "complex_cuts":
+            op = pick(("asin", "acos", "atan", "asinh", "acosh", "atanh"))
+            a = D(sign() * integer(2, 100))
+            b = D(sign()).scaleb(-integer(1, 80))
+            if op in ("atan", "asinh"):
+                a, b = b, a
+        else:
+            op = pick(("sin", "cos", "tan", "sinh", "cosh", "tanh",
+                       "asin", "acos", "atan", "asinh", "acosh", "atanh"))
+            a, b = decimal(2), decimal(2)
+        mode = pick(("deg", "rad", "grad"))
+        result = getattr(mp, op)(mp.mpc(str(a), str(b)))
+        return f"{mode} ({a},{b}) {op}", (result.real, result.imag)
+    if group == "complex_power":
+        op = pick(("^", "root"))
+        a, b = decimal(15), decimal(15)
+        c, d = D(integer(1, 999) * sign()) / 100, D(integer(-999, 999)) / 100
+        z, w = mp.mpc(str(a), str(b)), mp.mpc(str(c), str(d))
+        result = mp.power(z, w if op == "^" else 1 / w)
+        return f"({a},{b}) ({c},{d}) {op}", (result.real, result.imag)
+    if group == "complex_scientific":
+        op = pick(("sqrt", "ln", "exp", "^"))
+        a, b = decimal(2 if op == "exp" else 15), decimal(15)
+        z = mp.mpc(str(a), str(b))
+        if op == "^":
+            n = integer(-35, 35)
+            # Binary approximations can put an exact decimal tie on the
+            # wrong side. Compute the small integer powers independently.
+            with localcontext() as ctx:
+                ctx.prec = 3000
+                u, v = D(1), D(0)
+                for _ in range(abs(n)):
+                    u, v = u*a - v*b, u*b + v*a
+                if n < 0:
+                    norm = u*u + v*v
+                    u, v = u/norm, -v/norm
+                return f"({a},{b}) {n} ^", (u, v)
+        result = {"sqrt": mp.sqrt, "ln": mp.log, "exp": mp.exp}[op](z)
+        return f"({a},{b}) {op}", (result.real, result.imag)
+    if group == "polar":
+        a, b = decimal(60), decimal(60)
+        z = mp.mpc(str(a), str(b))
+        literal = f"({a},{b})"
+        op = pick(("abs", "arg", "sign"))
+        if op == "abs":
+            return f"{literal} abs", abs(z)
+        if op == "sign":
+            unit = z / abs(z)
+            return f"{literal} sign", (unit.real, unit.imag)
+        mode = pick(("deg", "grad", "rad"))
+        angle = mp.arg(z)
+        if mode != "rad":
+            angle *= (180 if mode == "deg" else 200) / mp.pi
+        return f"{mode} {literal} arg", angle
+    if group == "complex":
+        a, b, c, d = (decimal() for _ in range(4))
+        op = pick(tuple(BINARY))
+        if op == "+":
+            pair = a + c, b + d
+        elif op == "-":
+            pair = a - c, b - d
+        elif op == "*":
+            pair = a*c - b*d, a*d + b*c
+        else:
+            norm = c*c + d*d
+            pair = (a*c + b*d) / norm, (b*c - a*d) / norm
+        return f"({a},{b}) ({c},{d}) {op}", pair
     if group in ("arithmetic", "extreme"):
         scale = 9970 if group == "extreme" else 20
         y, x = decimal(scale), decimal(scale)
@@ -88,15 +160,87 @@ def calculate(group, rng):
         c, d = sign() * integer(1, 99999), integer(2, 99999)
         op = pick(tuple(BINARY))
         return f"{a}/{b} {c}/{d} {op}", BINARY[op](Fraction(a, b), Fraction(c, d))
+    if group == "upper_tail":
+        op = pick(("utpn", "utpc", "utpt", "utpf"))
+        n, d = integer(1, 100), integer(1, 100)
+        x = sign() * integer(1, 60)
+        if op == "utpn":
+            return f"{n} {d} {x} utpn", mp.erfc((x - n) / mp.sqrt(2*d)) / 2
+        if op == "utpc":
+            return f"{n} {abs(x)} utpc", mp.gammainc(n/2, abs(x)/2, mp.inf, regularized=True)
+        if op == "utpt":
+            half = mp.betainc(n/2, 0.5, 0, mp.mpf(n)/(n+x*x), regularized=True) / 2
+            return f"{n} {x} utpt", half if x > 0 else 1 - half
+        z = mp.mpf(d)/(d + n*abs(x))
+        return f"{n} {d} {abs(x)} utpf", mp.betainc(d/2, n/2, 0, z, regularized=True)
+    if group == "curve_fit":
+        # Noisy positive pairs with both increasing and decreasing trends.
+        rows = [(i, 10*i + integer(1, 9)) for i in range(1, integer(5, 11))]
+        if sign() < 0:
+            rows = [(i, rows[-i][1]) for i, _ in rows]
+        model = pick(("expfit", "logfit", "pwrfit"))
+        op = pick(("lr", "lr drop", "corr", "cov", "predx", "predy"))
+        log_x, log_y = model != "expfit", model != "logfit"
+        x = [mp.log(i) if log_x else mp.mpf(i) for i, _ in rows]
+        y = [mp.log(j) if log_y else mp.mpf(j) for _, j in rows]
+        mx, my = mp.fsum(x) / len(x), mp.fsum(y) / len(y)
+        xx = mp.fsum((a - mx)**2 for a in x)
+        yy = mp.fsum((b - my)**2 for b in y)
+        xy = mp.fsum((a - mx)*(b - my) for a, b in zip(x, y))
+        slope = xy / xx
+        intercept = my - slope * mx
+        values = {"lr": slope, "lr drop": mp.exp(intercept) if log_y else intercept,
+                  "corr": xy / mp.sqrt(xx*yy), "cov": xy / (len(x) - 1)}
+        matrix = "".join(f"[{i} {j}]" for i, j in rows)
+        line = f"[{matrix}] stosig {model}"
+        if op in values:
+            return f"{line} {op}", values[op]
+        if op == "predy":
+            fitted = intercept + slope * (mp.log(3) if log_x else 3)
+            return f"{line} 3 predy", mp.exp(fitted) if log_y else fitted
+        inverse = ((mp.log(35) if log_y else 35) - intercept) / slope
+        return f"{line} 35 predx", mp.exp(inverse) if log_x else inverse
     if group == "statistics":
         offset = pick((0, 10**integer(20, 60)))
         data = [offset + integer(-999, 999) for _ in range(integer(2, 12))]
         n = len(data)
         mean = D(sum(data)) / n
-        op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev"))
+        op = pick(("mean", "tot", "var", "pvar", "sdev", "psdev", "median", "minsig", "maxsig",
+                   "corr", "cov", "lr", "lr drop", "predx", "predy"))
+        if op in ("corr", "cov", "lr", "lr drop", "predx", "predy"):
+            other = [integer(-999, 999) - offset for _ in data]
+            rows = "".join(f"[{a} 0 {b}]" for a, b in zip(data, other))
+            line = f"[{rows}] stosig 3 1 colsig {op}"
+            # Pairwise differences avoid subtracting raw moments or rounding means.
+            pairs = [(a - data[j], b - other[j]) for i, (a, b) in enumerate(zip(data, other))
+                     for j in range(i)]
+            xy = D(sum(a*b for a, b in pairs))
+            if op == "cov":
+                return line, xy / (n * (n - 1))
+            xx = sum(b*b for a, b in pairs)  # Independent column 3.
+            if op == "corr":
+                scale = D(sum(a*a for a, b in pairs) * xx)
+                return line, xy / scale.sqrt() if scale else "Undefined result"
+            query = integer(-999, 999)
+            if op in ("predx", "predy"):
+                line = f"[{rows}] stosig 3 1 colsig {query} {op}"
+            if not xx:
+                return line, "Singular fit"
+            slope = Fraction(int(xy), xx)
+            intercept = (sum(data) - slope * sum(other)) / n
+            if op == "predx":
+                if not slope:
+                    return line, "Division by zero"
+                result = (query - intercept) / slope
+            elif op == "predy":
+                result = intercept + slope * query
+            else:
+                result = slope if op == "lr" else intercept
+            return line, D(result.numerator) / result.denominator
         # Two-pass centered variance, independent of the engine's raw moments.
         variance = sum((D(x) - mean)**2 for x in data) / (n - int(op in ("var", "sdev")))
-        result = {"mean": mean, "tot": D(sum(data))}.get(op, variance)
+        result = {"mean": mean, "tot": D(sum(data)), "median": statistics.median(map(D, data)),
+                  "minsig": D(min(data)), "maxsig": D(max(data))}.get(op, variance)
         if op.endswith("sdev"):
             result = result.sqrt()
         return " ".join(f"{x} sig+" for x in data) + " " + op, result
@@ -162,6 +306,11 @@ def reference(seed, index, digits=250):
 
 
 def compare(expected, actual):
+    if isinstance(expected, tuple):
+        parts = actual[1:-1].split(",")
+        if not actual.startswith("(") or not actual.endswith(")") or len(parts) != 2:
+            return "missing complex pair"
+        return compare(expected[0], parts[0]) or compare(expected[1], parts[1])
     if isinstance(expected, str):
         return None if expected == actual else "error or fraction mismatch"
     try:

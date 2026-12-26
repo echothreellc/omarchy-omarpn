@@ -1,6 +1,6 @@
 # Complex numbers
 
-**Design proposal · Phase 1 complete. Complex values are planned.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
+**Design proposal · Phases 1–5D complete.** Track progress in the [roadmap](../../ROADMAP.md#complex-numbers).
 
 A complex number occupies one stack level. Enter it as a pair of real
 coordinates, calculate with it like any other number and inspect its
@@ -66,7 +66,7 @@ before running them again.
 Phase 3 extends `sign` to return z / |z| for nonzero complex inputs.
 Define `(0,0) sign` as `(0,0)` without dividing by zero.
 
-### 2. Rectangular values and arithmetic
+### 2. Rectangular values and arithmetic (complete)
 
 Store a tagged pair of real decimals. Keep the tag when the imaginary part
 is zero. This lets the caller explicitly choose the complex domain.
@@ -82,7 +82,8 @@ quantities and nested pairs as components.
   negation, `+`, `-`, `*`, `/`, `square` and `inv`. Check stack capacity
   before splitting a value. Preserve both operands on division by zero.
 - Keep calculations in the math engine. Use MPFR at 512 bits or higher
-  for each component. Round each final component once to 64 significant
+  for each component. Keep rational intermediates exact with GMP through
+  cancellation. Round each final component once to 64 significant
   digits. Apply the existing exponent bounds to each stored result.
   Use scaled division and magnitude calculations to avoid range errors
   from intermediate squares.
@@ -90,7 +91,7 @@ quantities and nested pairs as components.
   `lastarg`, undo, redo, result recall and named sessions. Extend the
   existing serializer with a tagged value containing two decimal strings.
   Reject missing or invalid components before replacing live state.
-- Use the canonical pair for copy, scripts, `:full` and `--full`. Preserve
+- Use the canonical pair for copy, scripts, `/full` and `--full`. Preserve
   existing JSON display fields. Expose typed values with full-precision
   string components wherever structured values are returned.
 
@@ -98,20 +99,22 @@ Numeric equality compares both coordinates after promotion. `same` retains
 type distinctions, so `(2,0) 2 same` returns 0. Reject ordered comparisons,
 real-only tests and statistical observations with complex inputs.
 
-### 3. Magnitude, direction and polar display
+### 3. Magnitude, direction and polar display (complete)
 
 Implement `abs`, `arg` and complex `sign`. Use a two-argument arctangent
 with the imaginary component first. Return the principal angle in
 (−π, π] converted to the active angle unit. Choose +π on the negative
 real axis. Treat `arg` at the origin as a domain error.
 
-Offer a polar view of the same stored value. In DEG, `(1,1)` displays
+Use `polar` and `rect` to change the view of the same stored value. In DEG, `(1,1)` displays
 approximately `1.414213562 ∠ 45°`. Changing angle mode or display precision
 only redraws the value. Copy always preserves the rectangular coordinates.
 Defer polar input syntax until it can share coordinate conventions with
 [vectors](VECTORS_AND_MATRICES.md).
 
 ### 4. Roots, powers and scientific functions
+
+#### 4A. Principal square roots, integer powers, exp and ln (complete)
 
 Keep real calculations in the real domain by default. `-1 sqrt` retains
 its current domain error. `(-1,0) sqrt` returns `(0,1)`. This makes the
@@ -123,23 +126,56 @@ part when the real part is zero. The imaginary part of `ln` uses the
 principal angle in radians regardless of display mode. Reject `ln` at zero.
 Use integer exponentiation directly so `(0,1) 4 ^` gives `(1,0)`.
 
-Evaluate GNU MPC for the remaining powers, roots, trigonometric and
-hyperbolic functions and their inverses. Before adding a dependency,
-compare branch behavior, precision and packaging on both Arch targets.
-Document angle handling and branch cuts for each family as it ships.
+#### 4B. General powers and roots (complete)
+
+Both commands use the [principal logarithm](../manual/complex.md#complex-roots-powers-and-logarithms)
+when either operand is complex. The engine forms the reciprocal of a root
+degree exactly with GMP. MPFR evaluates the phase in multiples of π to keep
+axis-aligned results exact. Integer exponents retain the Phase 4A path.
+
+In a local x86_64 comparison, GNU MPC 1.4.1 selected the expected side of
+the negative real axis for a positive imaginary zero. At 512 and 1,024 bits,
+converting the decimal pair (0.6,0.8) to binary before raising it to i left
+a small nonzero imaginary part. The decimal pair lies exactly on the unit
+circle. Computing its squared magnitude as a rational before taking the
+logarithm preserves that property. Powers and roots continue to use GMP and MPFR.
+
+#### 4C. Trigonometric and hyperbolic functions (complete)
+
+GNU MPC evaluates [complex trigonometric and hyperbolic functions](../manual/complex.md#complex-trigonometry-and-hyperbolic-functions)
+and their principal inverses. Complex angles use radians in all modes.
+The engine supplies positive zeros on the cuts and recognizes stored
+quarter turns before calling MPC to preserve exact zeros and poles.
+Both Arch builds require `libmpc`.
 
 ### 5. Desktop entry and discovery
 
-Start with two real stack levels and R→C. Provide a Complex menu with the
-commands above and a rectangular/polar display selector. Keep ±, shifted
-legends and existing shortcuts intact. A two-field editor can accept local
-decimal separators without ambiguity. Commit the pair in one undo step.
-Cancel restores unfinished entry.
+#### 5A. Complex menu (complete)
 
-Keep both components visible where possible. In narrow windows provide
-a full-value view with separately labeled real and imaginary components.
-Test light and dark themes, keyboard and touch, and all supported window
-sizes. Add translated labels and examples to CLI help and the README.
+Open **☰ → Complex** or press **F6**. Combine two real levels with R→C
+or press **I** in the menu to push the imaginary unit. The menu includes
+component access, conjugation, magnitude, angle, direction and the
+rectangular/polar selector. The keypad and shifted legends stay in place.
+
+#### 5B. Stack display (complete)
+
+Show RECT when the stack contains complex numbers and POLAR whenever
+selected. Tap the indicator to switch formats. Fit both components to
+the row width without changing stored values or clipboard precision.
+
+#### 5C. Complex entry (complete)
+
+**F6 → E** opens a rectangular editor with real and imaginary fields.
+Both accept decimal points or commas and scientific notation. Use Tab
+or the touch keypad to move between fields. Enter pushes the pair in
+one undo step. Cancel preserves unfinished entry and the display mode.
+
+#### 5D. Full-precision inspector (complete)
+
+Tap any complex stack row or use **F11** to inspect x.
+The inspector shows the stored coordinates, magnitude, and argument in
+the current angle unit. Copy a single value or the rectangular pair
+without modifying entry, stack, or history.
 
 ## Acceptance checks
 
@@ -161,6 +197,6 @@ a full stack during C→R and an invalid operation inside a program. Check
 that errors preserve the stack, unfinished input, memory and undo history.
 Run the engine suite and coverage checks for each implementation phase.
 
-Complex vectors and matrices are a follow-up once both scalar and array
-storage are stable. Specify conjugate transpose and inner-product behavior
+See [Phase 8 of the array proposal](VECTORS_AND_MATRICES.md#8-complex-vectors-and-matrices)
+for complex vectors and matrices. Specify conjugate transpose and inner-product behavior
 before extending array commands. Keep the initial statistics dataset real.

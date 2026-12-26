@@ -1,0 +1,241 @@
+#include "terminal.h"
+#include "terminalfiles.h"
+#include <QDir>
+#include <QFileInfo>
+#include <QSaveFile>
+
+namespace Terminal {
+const QMap<QString, Setting> &Config::registry() {
+    static const QMap<QString, Setting> keys{
+        {"angle", {"deg", "deg|rad|grad"}}, {"base", {"dec", "bin|oct|dec|hex"}},
+        {"word_size", {"64", "1–64"}}, {"default_session", {{}, "NAME"}},
+        {"precision", {"10", "1–20", "significant"}},
+        {"notation", {"auto", "auto|fixed|scientific|engineering", "notation"}},
+        {"places", {"2", "0–15", "places"}}, {"separator", {"auto", "auto|comma|point", "separator"}},
+        {"group", {"off", "off|on", "group"}},
+        {"history_size", {"100", "1–10000"}}, {"undo_size", {"100", "1–255"}},
+        {"results_size", {"100", "1–255"}}, {"stack_depth", {"10", "1–100"}},
+        {"prompt", {{}, "{session} {angle} {base} {depth} {word_size}"}},
+        {"color", {"auto", "auto|never|always"}}, {"highlight", {"on", "on|off"}}
+    };
+    return keys;
+}
+
+QString Config::path() { return configDirectory() + "/config"; }
+
+QString Config::value(const QString &key) const {
+    return saved.value(key, registry().value(key).initial);
+}
+
+bool Config::assign(const QString &key, const QString &text) {
+    if (!registry().contains(key) || text.isEmpty() || text != text.trimmed() || text.contains('#')) return false;
+    const auto spec = registry().value(key);
+    const int n = text.toInt();
+    if (key == "default_session") {
+        if (!CliSessions::validName(text)) return false;
+        session = text;
+    } else if (key == "prompt") {
+        static const QRegularExpression format(
+            R"(\A(?:[^{}\p{Cc}\p{Zl}\p{Zp}]|\{(?:session|angle|base|depth|word_size)\})+\z)");
+        if (!format.match(text).hasMatch()) return false;
+        prompt = text;
+    } else if (!spec.values().isEmpty()) {
+        if (!spec.values().contains(text)) return false;
+        if (key == "angle") defaults.angle = text == "deg" ? Backend::Angle::Degrees :
+            text == "rad" ? Backend::Angle::Radians : Backend::Angle::Grads;
+        if (key == "base") defaults.base = Backend::commandBase(text);
+        if (key == "color") color = text;
+        if (key == "highlight") highlight = text == "on";
+    } else {
+        bool ok;
+        text.toInt(&ok);
+        if (!ok || n < spec.range.section(QChar(0x2013), 0, 0).toInt() || n > spec.range.section(QChar(0x2013), 1).toInt()) return false;
+        if (key == "stack_depth") stackDepth = n;
+        if (key == "precision") precision = n;
+        if (key == "history_size") historySize = n;
+        if (key == "undo_size") defaults.undoLimit = n;
+        if (key == "results_size") defaults.resultLimit = n;
+        if (key == "word_size") defaults.wordSize = n;
+    }
+    saved.insert(key, text);
+    return true;
+}
+
+void Config::displayOptions(Backend &engine) const {
+    for (auto it = registry().cbegin(); it != registry().cend(); ++it) {
+        if (it->option.isEmpty()) continue;
+        const auto choices = it->values();
+        const auto text = value(it.key());
+        engine.configure(it->option, choices.isEmpty() ? text.toInt() : int(choices.indexOf(text)));
+    }
+}
+
+static bool contents(QByteArray &data, bool &exists) {
+    const QFileInfo info(Config::path());
+    exists = info.exists();
+    if (info.isSymLink() || QFileInfo(configDirectory()).isSymLink()) return false;
+    if (!exists) return true;
+    return readRegular(AT_FDCWD, QFile::encodeName(info.filePath()), data);
+}
+
+static Config parse(const QByteArray &bytes, QTextStream &errors) {
+    Config result;
+    int number = 0;
+    for (const auto &raw : bytes.split('\n')) {
+        ++number;
+        auto line = QString::fromUtf8(raw).section('#', 0, 0).trimmed();
+        if (line.isEmpty()) continue;
+        const auto split = line.indexOf('=');
+        if (split <= 0 || !result.assign(line.left(split).trimmed(), line.mid(split + 1).trimmed()))
+            errors << Config::path() << ':' << number << ": " << QObject::tr("Invalid setting")
+                   << ": " << line.remove(QRegularExpression(R"(\p{Cc})")) << Qt::endl;
+    }
+    return result;
+}
+
+bool Config::read(QTextStream &errors) {
+    QByteArray data;
+    bool exists;
+    if (!contents(data, exists)) {
+        errors << path() << ": " << QObject::tr("Cannot read configuration") << Qt::endl;
+        return false;
+    }
+    *this = parse(data, errors);
+    return true;
+}
+
+void Config::load(QTextStream &errors) { read(errors); }
+
+// An empty key resets recognized assignments. A null value unsets one key.
+bool Config::write(const QString &key, const QString &text, QTextStream &errors) {
+    if ((!key.isEmpty() && !registry().contains(key)) || (!text.isNull() && !Config().assign(key, text))) {
+        errors << QObject::tr("Invalid setting") << ": " << key << Qt::endl;
+        return false;
+    }
+    auto fail = [&] {
+        errors << path() << ": " << QObject::tr("Cannot save configuration") << Qt::endl;
+        return false;
+    };
+    if (QFileInfo(configDirectory()).isSymLink() || !QDir().mkpath(configDirectory())) return fail();
+    QLockFile lock(path() + ".lock");
+    QByteArray old;
+    bool exists;
+    if (!lock.tryLock(500) || !contents(old, exists)) return fail();
+    auto lines = old.split('\n');
+    bool replaced = false;
+    for (int i = lines.size() - 1; i >= 0; --i) {
+        auto &line = lines[i];
+        const auto body = line.split('#').first();
+        const auto equal = body.indexOf('=');
+        if (equal < 1) continue;
+        const auto name = QString::fromUtf8(body.left(equal).trimmed());
+        if (key.isEmpty() ? !registry().contains(name) : key != name) continue;
+        if (text.isNull()) {
+            if (line.contains('#')) line = line.mid(body.size());
+            else lines.removeAt(i);
+        } else if (!replaced) {
+            auto start = equal + 1;
+            while (start < body.size() && (body[start] == ' ' || body[start] == '\t')) ++start;
+            line.replace(start, body.mid(start).trimmed().size(), text.toUtf8());
+            replaced = true;
+        }
+    }
+    auto data = lines.join('\n');
+    if (!text.isNull() && !replaced) {
+        const QByteArray newline = old.contains("\r\n") ? "\r\n" : "\n";
+        if (!data.isEmpty() && !data.endsWith('\n')) data += newline;
+        data += key.toUtf8() + " = " + text.toUtf8() + newline;
+    }
+    auto next = parse(data, errors);
+    if (!text.isNull() && next.saved.value(key) != text) return fail();
+    if (data != old) {
+        QSaveFile file(path());
+        QByteArray check;
+        bool stillExists;
+        if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner) ||
+            file.write(data) != data.size() || !contents(check, stillExists) ||
+            exists != stillExists || check != old || !file.commit()) return fail();
+    }
+    *this = next;
+    return true;
+}
+}
+
+namespace Terminal {
+QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
+    const auto spec = Config::registry().value(name);
+    QString live = launch.value(name);
+    QString scope = QObject::tr("Next launch");
+    if (!spec.option.isEmpty()) {
+        scope = QObject::tr("This launch");
+        const auto option = engine.options().value(spec.option);
+        live = spec.values().isEmpty() ? option.toString() : spec.values().value(option.toInt());
+    } else if (name == "angle" || name == "base" || name == "word_size") {
+        scope = QObject::tr("New sessions");
+        live = name == "angle" ? engine.angleUnit().toLower() :
+           engine.display().value(name == "base" ? "base" : "wordSize").toString().toLower();
+    } else if (name == "default_session") live = sessions.name();
+    if (live != preferences.value(name)) {
+        if (!spec.option.isEmpty()) scope.clear();
+        else scope += " ≠ ";
+        scope += QObject::tr("This launch") + " " + (live.isEmpty() ? "—" : live);
+    } else if (changesOnly && !preferences.saved.contains(name)) return {};
+    return scope;
+}
+
+bool Workspace::configure(const QString &args) {
+    static const QRegularExpression syntax(R"(^(\w+)(?:\s+(\w+)(?:\s+(.+))?)?$)");
+    const auto match = syntax.match(args);
+    const auto op = match.captured(1), key = match.captured(2), value = match.captured(3);
+    auto invalid = [&] {
+        errors << QObject::tr("Invalid setting") << "  /config help" << Qt::endl;
+        return false;
+    };
+    if (!args.isEmpty() && !match.hasMatch()) return invalid();
+    if (args == "path") {
+        output << Config::path() << Qt::endl;
+        return true;
+    }
+    if (args == "help") {
+        output << "/config [list|get NAME|set NAME VALUE|unset NAME|reset|reload|path|help]\n";
+        for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
+            output << it.key() << "  " << it->range << "  ·  " << settingDetails(it.key()) << '\n';
+        return true;
+    }
+    if (!preferences.enabled) {
+        errors << "/config  --no-config" << Qt::endl;
+        return false;
+    }
+    const bool single = Config::registry().contains(key);
+    if ((op == "set" && single && !value.isEmpty()) || (op == "unset" && single && value.isEmpty()) ||
+        args == "reset" || args == "reload") {
+        if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences? [y/N]")))) return false;
+        const auto previous = preferences;
+        if (op == "reload" ? !preferences.read(errors) : !preferences.write(key, value, errors)) return false;
+        sessions.updateDefaults(preferences.defaults, preferences.session);
+        if (preferences.historySize < previous.historySize ||
+            preferences.defaults.resultLimit < previous.defaults.resultLimit ||
+            preferences.defaults.undoLimit < previous.defaults.undoLimit)
+            output << QObject::tr("Lower limits can discard older entries on save.") << '\n';
+        for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it) {
+            if (it->option.isEmpty() || (!key.isEmpty() && key != it.key() &&
+                previous.value(it.key()) == preferences.value(it.key()))) continue;
+            const auto text = preferences.value(it.key());
+            engine.configure(it->option, it->values().isEmpty() ? text.toInt() : int(it->values().indexOf(text)));
+        }
+    } else if (!args.isEmpty() && args != "list" && !(op == "get" && single && value.isEmpty())) return invalid();
+
+    for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it) {
+        const auto name = it.key();
+        if (!key.isEmpty() && name != key) continue;
+        const auto details = settingDetails(name, args.isEmpty());
+        if (details.isEmpty()) continue;
+        const auto shown = [](const QString &v) { return v.isEmpty() ? QString("—") : v; };
+        output << name << " = " << shown(preferences.value(name)) << "  ·  " << details;
+        if (op == "get") output << "  ·  " << QObject::tr("Built-in") << " " << shown(it->initial) << "  " << it->range;
+        output << '\n';
+    }
+    if (args.isEmpty()) output << Config::path() << '\n';
+    return true;
+}
+}

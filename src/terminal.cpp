@@ -1,0 +1,290 @@
+#include "terminal.h"
+#include <algorithm>
+#include <QDir>
+#include <QFile>
+#include <QRegularExpression>
+
+namespace Terminal {
+QString configDirectory() {
+    QString root = qEnvironmentVariable("XDG_CONFIG_HOME");
+    if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.config";
+    return root + "/omarpn-cli";
+}
+
+void Config::apply(Backend &engine, QString &name, bool fresh) const {
+    if (!fresh && name.isEmpty()) name = session;
+    engine.startSession(defaults);
+    displayOptions(engine);
+}
+
+bool Config::colorsEnabled(bool noColor) const {
+    const auto term = qgetenv("TERM");
+    return !noColor && qgetenv("NO_COLOR").isEmpty() && color != "never" && term != "dumb"
+        && (!term.isEmpty() || color == "always");
+}
+
+CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
+    const auto source = engine.program(topic);
+    if (!source.isEmpty()) return {topic + " = " + source, {}};
+    return commandHelp(topic);
+}
+
+Evaluation evaluate(Backend &target, const QString &line, bool record) {
+    Evaluation result;
+    const auto tokens = Backend::tokenize(line);
+    for (int i = 0; i < tokens.size(); ++i) {
+        const auto &token = tokens[i];
+        if (i == tokens.size() - 1 && Backend::reports.contains(token)) {
+            result.report = token;
+            break;
+        }
+        const int start = i;
+        const auto step = target.instruction(tokens, i);
+        target.press(step.action, step.payload);
+        if (!target.error().isEmpty()) {
+            result.completed = tokens.mid(0, start).join(' ');
+            result.token = token;
+            result.error = target.error();
+            return result;
+        }
+    }
+    if (record) {
+        // Reports may follow a calculation. Only record the expression itself.
+        const auto expression = tokens.mid(0, tokens.size() - !result.report.isEmpty());
+        static const QStringList controls = QString(
+            "msgbox disp cllcd freeze undo redo clear drop dup enter swap over pick roll result lastx lastarg sto purg define "
+            "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig stosig colsig xcol ycol bestfit"
+        ).split(' ');
+        if (!expression.isEmpty() && !controls.contains(expression.last()) && !Backend::fitModels.contains(expression.last()))
+            target.recordResult(expression.join(' '));
+    }
+    return result;
+}
+
+TestRun runCopy(const Backend &live, const Backend::DefinitionEdit &edit,
+                const std::function<void(Backend &)> &attach, Backend::Observer observer) {
+    Backend copy;
+    if (!copy.restore(live.save())) return {QObject::tr("Cannot read session"), {}, {}};
+    const auto options = live.options();
+    for (auto it = options.cbegin(); it != options.cend(); ++it) copy.configure(it.key(), it.value());
+    const auto error = copy.editDefinition(edit);
+    if (!error.isEmpty()) return {error, {}, {}};
+    if (attach) attach(copy);
+    if (observer) copy.debugCall(edit.target, std::move(observer));
+    else copy.press("call", edit.target);
+    return {copy.error(), copy.rows(true), copy.programDisplay().visibleLines()};
+}
+
+SourceMap::SourceMap(const QString &canonical, const QString &draft, const QList<Backend::SourceRange> &sites) {
+    QMap<qsizetype, qsizetype> offsets;
+    const bool equation = canonical.startsWith('\'');
+    const auto leading = draft.indexOf('\'');
+    if (!equation) {
+        QList<Backend::SourceRange> from, to;
+        Backend::tokenize(canonical, true, &from);
+        Backend::tokenize(draft, true, &to);
+        if (from.size() != to.size()) return;
+        for (int i = 0; i < from.size(); ++i) {
+            offsets.insert(from[i].start, to[i].start);
+            offsets.insert(from[i].end, to[i].end);
+        }
+    }
+    QList<qsizetype> lines{0};
+    for (qsizetype i = 0; i < draft.size(); ++i)
+        if (draft[i] == '\n') lines.append(i + 1);
+    for (const auto &site : sites) {
+        const auto begin = equation ? leading + site.start : offsets.value(site.start, -1);
+        const auto end = equation ? leading + site.end : offsets.value(site.end, -1);
+        if (begin >= 0 && end > begin) {
+            const int line = std::upper_bound(lines.cbegin(), lines.cend(), begin) - lines.cbegin();
+            if (!firstOnLine.contains(line)) firstOnLine.insert(line, ranges.size());
+        }
+        ranges.append({begin, end});
+    }
+}
+
+Backend::Observer debugger(Pause pause, Breakpoint breakpoint) {
+    // Every Before event represents a new visit, even on a loop back edge.
+    return [pause = std::move(pause), breakpoint = std::move(breakpoint),
+            mode = Resume::Into, depth = qsizetype(0)](const Backend &engine, Backend::DebugEvent event,
+                const QList<Backend::DebugFrame> &frames, const QString &error, bool caught) mutable {
+        if (event == Backend::DebugEvent::Before) {
+            const bool step = mode == Resume::Into ||
+                (mode == Resume::Over && frames.size() <= depth) ||
+                (mode == Resume::Out && frames.size() < depth);
+            if (!step && !(breakpoint && breakpoint(frames.last()))) return true;
+        } else if (event != Backend::DebugEvent::Error) return true;
+        depth = frames.size();
+        mode = pause(engine, frames, error, caught);
+        return mode != Resume::Stop;
+    };
+}
+
+Evaluation runScript(Backend &target, const QString &path, bool record) {
+    Evaluation result;
+    QFile script(path);
+    if (!script.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {{}, {}, script.errorString(), path};
+    QTextStream lines(&script);
+    qsizetype lineNumber = 0, firstLine = 0;
+    QStringList pending;
+    int depth = 0;
+    QString line;
+    auto flush = [&] {
+        result = evaluate(target, pending.join(' '), record);
+        if (!result.ok()) {
+            result.path = path;
+            result.line = firstLine;
+        }
+        pending.clear();
+        depth = 0;
+    };
+    while (lines.readLineInto(&line)) {
+        ++lineNumber;
+        if (lineNumber == 1 && line.startsWith("#!")) continue;
+        // A bare # starts a comment. #FFh and other word literals are operands.
+        for (const auto &word : Backend::tokenize(line, false)) {
+            if (word == "#") break;
+            if (pending.isEmpty()) firstLine = lineNumber;
+            pending.append(word);
+            if (word == "<<" || word == "«" || word == "{") ++depth;
+            if (word == ">>" || word == "»" || word == "}") --depth;
+        }
+        if (depth > 0 || pending.isEmpty()) continue;
+        flush();
+        if (!result.ok()) return result;
+    }
+    if (script.error() != QFileDevice::NoError)
+        return {{}, {}, script.errorString(), path};
+    if (!pending.isEmpty()) flush();
+    return result;
+}
+
+Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
+                     bool enableStartup, bool full)
+    : preferences(config), launch(config), output(output), errors(errors),
+      sessions(engine, config.defaults, config.historySize, config.session, output, errors),
+      engine(engine), enableStartup(enableStartup), full(full) {}
+
+Evaluation Workspace::startup(Backend &target) const {
+    const auto path = configDirectory() + "/startup.rpn";
+    if (!enableStartup || !QFileInfo::exists(path)) return {};
+    const auto before = target.save();
+    const auto checkpoint = target.saveWithHistory();
+    auto result = runScript(target, path);
+    // Reapplying identical definitions must not displace undo or erase redo.
+    if (!result.ok() || target.save() == before) target.restore(checkpoint);
+    return result;
+}
+
+Workspace::EditResult Workspace::editDefinition(const QString &session, const Backend::DefinitionEdit &edit) {
+    if (session != sessions.name()) return {QObject::tr("Definition changed")};
+    const auto error = engine.editDefinition(edit);
+    return {error, error.isEmpty() && sessions.persist()};
+}
+
+Reply Workspace::idle(IdleKey key) {
+    Reply reply;
+    if (!engine.hasX()) return reply;
+    engine.resetProgramDisplay();
+    const QString action = key == IdleKey::Enter ? "enter" : "back";
+    engine.press(action);
+    if (!engine.error().isEmpty()) {
+        reply.evaluation.token = action;
+        reply.evaluation.error = engine.error();
+    }
+    reply.action = Action::Display;
+    reply.stored = full;
+    sessions.persist();
+    return reply;
+}
+
+Reply Workspace::submit(QString line) {
+    Reply reply;
+    line = line.trimmed();
+    if (line.isEmpty()) return reply;
+    engine.resetProgramDisplay();
+    reply.stored = full;
+    const auto &commands = sessions.history();
+    auto fail = [&](const QString &error) {
+        reply.evaluation.error = error;
+        return reply;
+    };
+    if (line.startsWith('!') && line.size() > 1 && !line[1].isSpace()) {
+        const auto match = commands.lookup(line.mid(1).toUtf8());
+        if (match.isEmpty()) return fail(line + ": " + QObject::tr("History entry not found"));
+        line = QString::fromUtf8(match);
+        if (onExpansion) onExpansion(line);
+    }
+    const auto command = line.simplified().section(' ', 0, 0);
+    const auto argument = line.simplified().section(' ', 1);
+    if (line == "/quit") {
+        reply.action = Action::Quit;
+    } else if (command == "/import" || command == "/export") {
+        return transfer(line);
+    } else if (command == "/config") {
+        configure(line.mid(7).trimmed());
+    } else if (command == "/session") {
+        const bool changed = sessions.manage(argument, [&](Backend &target) {
+            reply.evaluation = startup(target);
+            return reply.evaluation.ok();
+        });
+        if (changed) {
+            reply.action = Action::Display;
+            reply.evaluation.report.clear();
+        }
+    } else if (command == "/full" && argument != "results") {
+        reply.stored = true;
+        if (argument == "stack" || argument == "regs" || argument == "vars") {
+            reply.evaluation.report = argument;
+        } else {
+            reply.level = argument.isEmpty() ? 1 : argument.toInt();
+            const auto depth = engine.display().value("depth").toInt();
+            if (reply.level < 1 || (depth && reply.level > depth)) return fail(QObject::tr("Invalid stack level"));
+            reply.evaluation.report = "stack";
+        }
+        reply.action = Action::Display;
+    } else if (command == "/results" || command == "/full") {
+        const auto query = command == "/full" ? QString() : argument;
+        bool numeric;
+        const int count = query.toInt(&numeric);
+        if (numeric && count < 0) return fail("/results [N | text]");
+        if (numeric && !count) return reply;
+        reply.stored = full || command == "/full";
+        const auto rows = engine.results(reply.stored);
+        for (int i = numeric ? qMax(0, int(rows.size()) - count) : 0; i < rows.size(); ++i) {
+            const auto &row = rows[i];
+            if (numeric || row.expression.contains(query, Qt::CaseInsensitive)) reply.results.append(row);
+        }
+        reply.action = Action::Results;
+    } else if (command == "/history") {
+        bool ok = true;
+        const int count = line == "/history" ? commands.limit : argument.toInt(&ok);
+        if (!ok || count < 0) return fail("/history [N]");
+        reply.historyStart = qMax(0, int(commands.lines.size()) - count);
+        reply.action = Action::History;
+    } else {
+        sessions.remember(line.toUtf8());
+        if (command == "/help") {
+            reply.action = Action::Help;
+            reply.topic = argument;
+        } else if (command == "/run") {
+            auto path = line.mid(4).trimmed();
+            if (path.isEmpty()) {
+                reply.evaluation.error = "/run PATH";
+            } else {
+                if (path.startsWith("~/")) path.replace(0, 1, QDir::homePath());
+                const auto before = engine.saveWithHistory();
+                reply.evaluation = runScript(engine, path, true);
+                if (!reply.evaluation.ok()) engine.restore(before);
+                else reply.action = Action::Display;
+            }
+        } else {
+            reply.evaluation = evaluate(engine, line, true);
+            reply.action = Action::Display;
+        }
+        sessions.persist();
+    }
+    return reply;
+}
+}

@@ -1,8 +1,9 @@
 # OmaRPN contributor guide
 
-OmaRPN is a scientific RPN calculator for Omarchy. The desktop app (`omarpn`)
-and terminal client (`omarpn-cli`) share `omarpn_core`. Read
-[README.md](README.md) for CLI syntax, keypad mappings and precision limits. See
+OmaRPN is a scientific RPN calculator for Omarchy. The desktop app (`omarpn`),
+CLI (`omarpn-cli`) and TUI (`omarpn-tui`) share `omarpn_core`. Both terminal
+clients use `omarpn_terminal`. Start with the [README](README.md) and the
+[CLI](docs/manual/cli.md) and [TUI](docs/manual/tui.md) manuals. See
 [DEVELOPMENT.md](DEVELOPMENT.md) for build dependencies, testing, and releases.
 
 Omarchy is the primary platform. When a portability change conflicts with the
@@ -19,7 +20,15 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 - `src/program.cpp` tokenizes RPN input and executes programs. `src/algebra.cpp`
   parses quoted expressions and function definitions. Both use the shared
   backend for arithmetic, rollback, and execution limits.
-- `src/cli.cpp` owns shell commands, reports, completion candidates and terminal output.
+- `src/terminal.cpp` and `src/terminalinput.cpp` share interactive commands,
+  evaluation, completion and highlighting. Keep filesystem access in the
+  frontend libraries. Use `src/transfer.cpp` for terminal imports and exports.
+- `src/cli.cpp` owns CLI option handling and output. `src/shellcompletion.cpp`
+  serves the shell completion protocol for both terminal clients.
+- `src/tui.cpp` runs the event loop. Route actions through `src/tuiworkspace.cpp`,
+  edit drafts in `src/tuieditor.cpp` and keep ncurses input, drawing and
+  terminal restoration in `src/tuiscreen.cpp`. Keep shortcuts, available actions
+  and footer hints aligned in `src/tuimenu.cpp`.
 - `src/clieditor.cpp` owns libedit integration and live syntax highlighting. Keep
   ANSI sequences out of input buffers, history and the shared engine.
 - `src/desktopsession.cpp` owns desktop profile locking, autosave and restore.
@@ -35,7 +44,8 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   Scope floating requests to this process at startup. Respect later manual tiling.
   Avoid changing the user's Hyprland configuration.
 - Add translatable UI text with `qsTr()` or `tr()` and update every catalog in
-  `src/i18n/`. Register new bundled files in `src/resources.qrc`.
+  `src/i18n/`. The TUI and desktop share `src/catalogs.qrc`. Register new
+  desktop assets in `src/resources.qrc`.
 
 ## Adding commands
 
@@ -52,7 +62,8 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 - Register commands in the appropriate list in `src/program.cpp` or in
   `Backend::statisticsKeys`. Check parsing, Tab completion and reserved variable
   names together. Optional quotes around a name must never bypass keyword checks.
-- Add `help <command>` in `src/clihelp.h` and document the command in the README.
+- Add interactive `/help <command>` in `src/clihelp.h` and update the manual
+  and README.
   Show operand order and verify examples against the executable. In inline stack
   examples, x is on the right. The `stack` report labels x as level 1.
 
@@ -77,6 +88,24 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 
 ## Terminal behavior
 
+- Preserve bare `/` for division and the TUI palette's 500 ms pause. Tab opens
+  completion immediately. Check the CLI and TUI for matching suggestions and
+  preserve case when inserting names. Keep `/quit` and Ctrl+D at an empty prompt.
+- At an idle prompt Enter duplicates X and Backspace drops X. Repeated Backspace
+  while erasing a draft must stop before touching the stack. Keep the shared
+  guard and test both clients.
+- Check F11 inspection, cell widths, resize recovery below 40 × 10 and terminal
+  restoration after cancellation. Isolate the clipboard in tests. SSH uses a
+  selectable fallback. Use the login session for live checks. Avoid starting
+  a second Hyprland portal under a test compositor.
+
+- For every new command, literal type, or syntax change, audit live CLI highlighting,
+  Tab completion, command help, README examples, and raw history preservation.
+  Reuse the shared tokenizer, literal parser, and command registries where possible.
+  Add interactive `script` regressions in `tests/cli.sh` for valid and malformed
+  input, completion where applicable, and history free of ANSI escape sequences.
+  Verify that disabling highlighting leaves input and execution unchanged.
+
 - Keep interactive state separate from the desktop session. Use `--fresh` for
   manual experiments or a temporary absolute `XDG_STATE_HOME` to test persistence.
   One-shot arguments, pipes, `--json` and `--keys` must stay isolated.
@@ -98,16 +127,18 @@ Run commands from the repository root. Keep generated files under `build/`.
 
 | Command | Purpose |
 | --- | --- |
-| `bin/build` | Build `build/omarpn` and `build/omarpn-cli` |
-| `bin/test` | Rebuild and run CLI, headless and offscreen Qt tests |
+| `bin/build` | Build desktop, CLI and TUI executables |
+| `bin/test` | Rebuild and run shared terminal, CLI, TUI, completion, headless and offscreen Qt tests |
+| `bin/sanitize` | Run the suites with address, leak and undefined behavior checks |
 | `bin/numeric-test` | [Compare mathematical results](DEVELOPMENT.md#numerical-differential-testing) against independent references |
 | `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |
 
-Add engine and GUI regressions in `tests/omarpn_tests.cpp` and CLI regressions in
-`tests/cli.sh`. Use the existing `script` pseudo-terminal tests for interactive
-behavior. For a CLI-only build, follow the
+Add engine and GUI regressions in `tests/omarpn_tests.cpp`, shared terminal
+checks in `tests/terminal_tests.cpp`, CLI cases in `tests/cli.sh` and TUI
+pseudo-terminal cases in `tests/tui.py`. Check shell integrations with
+`tests/completion.py` and `tests/shell_completion.py`. For a CLI-only build, follow the
 [headless build instructions](DEVELOPMENT.md#building-another-frontend).
 Run `bin/test` after code changes
 and `bin/coverage` when changing math or backend behavior. Inspect
@@ -115,7 +146,7 @@ and `bin/coverage` when changing math or backend behavior. Inspect
 establish numerical correctness.
 
 For UI changes, exercise the real window with QtTest keys and clicks. Check the
-416 × 572 default, the 292 × 440 minimum, and a taller window. Extra height should
+416 × 620 default, the 292 × 440 minimum, and a taller window. Extra height should
 reveal more stack levels. Check shifted legends in both light and dark themes.
 
 The Hyprland event tests bind temporary Unix sockets. If the environment blocks

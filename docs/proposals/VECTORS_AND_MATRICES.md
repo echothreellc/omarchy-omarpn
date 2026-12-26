@@ -1,6 +1,10 @@
 # Vectors and matrices
 
-**Design proposal · Not implemented.** Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
+**Phases 1–7 implemented.** See [array entry and storage](../manual/matrices.md#real-vectors-and-matrices),
+[vector calculations](../manual/matrices.md#vector-calculations),
+[matrix calculations](../manual/matrices.md#matrix-calculations-and-indexing),
+[row and column operations](../manual/matrices.md#rows-columns-and-submatrices) and
+[linear systems](../manual/matrices.md#determinants-inverses-and-linear-systems). Track progress in the [roadmap](../../ROADMAP.md#vectors-and-matrices).
 The [advanced statistics proposal](ADVANCED_STATISTICS.md) uses the same array
 objects, editor and file formats.
 
@@ -43,39 +47,38 @@ Three distinctions matter from the outset.
   one-column matrix. Preserve those distinctions through `same`, storage,
   copy and recall.
 - Array positions are one-based. Use a **list** such as `{2 1}` for a
-  matrix coordinate. A bracketed vector is a different object. See the
+  matrix coordinate. A single integer counts across rows starting at 1.
+  For a matrix with three columns, position 4 and `{2 1}` select the same cell. See the
   [guide to extracting and replacing elements](https://www.hp.com/ctg/Manual/c00442262.pdf#page=171).
 - Use `egv` for EGV and `egvl` for EGVL. Do not introduce `eig` as a
   second spelling. Preserve `fact` for factorial when presenting the FACTR menu.
 
-## Seven implementation phases
+## Eight implementation phases
 
 ### 1. Array objects, entry and storage
 
-Start with real, rectangular arrays. Use a distinct vector or matrix tag,
-dimensions and a row-major sequence of numeric elements. Share immutable
-data between snapshots and detach before editing. Keep shape information
-even when a dimension equals one.
+Vectors and rectangular matrices occupy one level each. Their row-major
+storage is shared across copies and undo snapshots. Session tags 14 and 15
+preserve the distinction between a vector and a one-row matrix. Restore
+checks the element count and column count before reading cells, then
+reparses each cell to validate its stored decimal and exact fraction.
 
-Parse balanced brackets as one operand in the shared tokenizer, including
-inside RPN programs. Accept adjacent rows and spaces between rows. Reject
-ragged rows, mixed scalar and row syntax, unexpected nesting and unfinished
-literals as a single error. Never evaluate arbitrary commands inside an array.
-Start with decimal and scientific notation. Preserve exact rational elements
-when supported, and reject unsupported element types explicitly. Defer
-complex and unit-bearing arrays until their arithmetic is specified.
+The shared tokenizer groups bracketed literals in CLI input, RPN programs
+and lists. Cells accept decimal and scientific notation and exact rational
+numbers. Malformed literals fail as one operand. Commands inside brackets
+never execute. Unit-bearing arrays remain outside this proposal.
 
-Support `enter`, `pick`, `roll`, `swap`, A–F, named variables, `same`,
-RPN parameters, results, LAST X, LASTARG, undo/redo and both session copy
-modes. New serialized tags must preserve existing sessions. Validate shape,
-element count and element types before allocating or restoring. Define
-tested size and work limits for arrays, history and expensive operations
-before release. Check dimension products for overflow.
+Each array holds 1–1,024 cells. Each snapshot allows 10,000 cells across the
+stack, registers, variables and previous arguments, including copies and
+arrays inside lists. Each cell parsed during program execution costs one
+additional instruction. Matrix products and solves also charge for work
+based on the input and output dimensions.
 
 ### 2. Vector calculations
 
-Implement the real Cartesian subset of VECTR first. These examples are
-acceptance cases, with each line starting from an empty stack.
+OmaRPN supports the real Cartesian subset of VECTR from the
+[HP 48G User’s Guide, pp. 13-4–5](https://www.hp.com/ctg/Manual/c00442262.pdf#page=160).
+Each example starts with an empty stack.
 
 | CLI input | Expected x |
 | --- | --- |
@@ -87,19 +90,23 @@ acceptance cases, with each line starting from an empty stack.
 | `[1 2 3] [4 5 6] dot` | `32` |
 | `[1 0 0] [0 1 0] cross` | `[0 0 1]` |
 
-Leave two-dimensional CROSS, coordinate modes and the conversions
-→V2, →V3 and V→ for a later phase. Use DOT explicitly in
-examples. Expose validated pure functions to the algebraic parser with their
-proper arities. For example, `'magnitude(v)=sqrt(dot(v,v))' define` followed by
-`[3 4] magnitude` should return 5.
+The HP 48G pads 2D inputs to CROSS with a zero third component. OmaRPN
+currently requires three components. Coordinate modes and the conversions
+→V2, →V3 and V→ remain future work.
+
+The algebraic parser accepts `abs(x)`, `dot(y,x)` and `cross(y,x)`. For
+example, `'magnitude(v)=sqrt(dot(v,v))' define` followed by `[3 4] magnitude`
+returns 5. For extreme values prefer `abs`, which takes the square root
+before checking the stored exponent range.
 
 ### 3. Basic matrix operations and access
 
-Follow [matrix arithmetic](https://www.hp.com/ctg/Manual/c00442262.pdf#page=175)
+The implementation follows [matrix arithmetic](https://www.hp.com/ctg/Manual/c00442262.pdf#page=175)
 and [special matrix construction](https://www.hp.com/ctg/Manual/c00442262.pdf#page=166).
-Support equal-shape addition and subtraction, negation with `neg`, scalar
-multiplication and division, matrix multiplication and matrix-vector products.
-For multiplication, check inner dimensions before consuming either operand.
+Matrices support equal-shape addition and subtraction, negation with `neg`,
+scalar multiplication and division, matrix multiplication and matrix-vector
+products. Multiplication checks inner dimensions and the 1,024-cell output
+limit before computing each entry with the vector dot product.
 
 | CLI input | Expected x |
 | --- | --- |
@@ -109,73 +116,201 @@ For multiplication, check inner dimensions before consuming either operand.
 | `[[10 20][30 40]] {2 1} get` | `30` |
 | `[[10 20][30 40]] {2 1} 99 put` | `[[10 20][99 40]]` |
 
-Implement integer lists for dimensions and positions, including
-storage, recall and inspection. Keep their type distinct from vectors.
-Cover SIZE, GET, PUT, IDN, CON, RDM and RANM. Specify dimension forms,
-resize order, padding and random-element range before enabling each command.
-General heterogeneous lists are a separate feature.
+`size` returns `{n}` for vectors and `{rows columns}` for matrices.
+`get` and `put` accept one-based positions or coordinate lists. Quoted
+names address stored arrays directly. Named `put`, `con`, `rdm`, `idn` and
+`trn` update the variable without pushing a result.
+
+`idn` accepts a rounded size or a square matrix. `con` and `ranm` accept
+dimensions or a template array. [Random elements](https://www.hp.com/ctg/Manual/c00442262.pdf#page=167)
+range from −9 to 9 with twice the probability for zero.
+[Reshaping](https://www.hp.com/ctg/Manual/c00442262.pdf#page=174) with
+`rdm` preserves row order, truncates excess cells and pads with zeros.
 
 ### 4. Rows, columns and submatrices
 
-Group operations under ROW, COL and MAKE. Cover extraction, insertion, deletion,
-swaps, row scaling and addition, conversion between rows or columns and
-matrices, and submatrix extraction and replacement. Start with the internal
-row and column access needed by statistics. Check GETI, PUTI, SUB, REPL,
-→ROW, ROW→, →COL and COL→ individually for stack order and index updates.
-Keep conversion commands distinct from row and column insertion. Test
-rectangular arrays and insufficient stack space for multiple outputs.
+The shared engine and CLI support ROW+, ROW−, COL+, COL−, RSWP, CSWP,
+RCI and RCIJ. →ROW and →COL split arrays and return a count. ROW→ and
+COL→ consume the count and assemble arrays. SUB and REPL operate on arrays.
+GETI and PUTI advance in row-major order with wraparound. HP flag −64
+is outside this phase. ROW and COL remain available as variable names.
+
+The shared row and column access is ready for real ΣDAT. Tests cover
+rectangular arrays, stack limits and recall of all operands after restore.
 
 ### 5. Determinants, inverses and systems
 
-Add DET, TRACE, INV and linear solves. For `[[1 2][3 4]]`, expect a
-determinant of −2, trace of 5 and inverse `[[-2 1][1.5 -0.5]]`.
-Use a pivoted solve for a system and check its residual. For the
-[LSQ command](https://www.hp.com/ctg/Manual/c00442262.pdf#page=505),
-the coefficient matrix is y and the right-hand vector is x.
-`[[1 0][1 1][1 2]] [1 2 3] lsq` should return `[1 1]`.
-For underdetermined systems, LSQ must return a minimum-norm solution.
-Matrix division remains open, including operand order and support for
-rectangular matrices. Keep it distinct from elementwise division.
+DET, TRACE and INV accept square matrices. Square division uses partial
+pivoting to solve directly. INV solves against the identity. Singular
+inputs return zero for DET and an error for INV or division.
+
+Both [square division](https://www.hp.com/ctg/Manual/c00442262.pdf#page=176)
+and [least squares](https://www.hp.com/ctg/Manual/c00442262.pdf#page=179)
+use `b A` for Ax = b. The HP 48GX ROM agrees with the instructions on
+page 14-15. The [command index](https://www.hp.com/ctg/Manual/c00442262.pdf#page=505)
+reverses the operands. Rectangular systems require LSQ. A matrix right-hand
+side supplies one system per column.
+
+LSQ projects onto the column space and solves in the row space to select
+the minimum-norm solution. Rank decisions use exact stored values.
+For example, `[1 2 3] [[1 0][1 1][1 2]] lsq` returns `[1 1]`.
+Tests check the residual for a nonsymmetric square system and its
+orthogonality to the columns of A for an inconsistent system.
+
+In programs, TRACE charges one instruction per cell. For an m × n matrix
+and p right-hand sides, the other operations charge
+`min(m,n) × (mn + (m+n)p)` instructions. DET uses p = 0 and INV uses p = n.
 
 ### 6. Desktop Matrix Writer
 
-Keep the main keypad compact. Offer a Matrix menu and a dedicated editor
-accessible by keyboard and touch. F7 and F8 are candidates pending a
-shortcut and keypad legend review. Keep F5 Statistics and F6 Units intact.
+The [Matrix Writer](../manual/matrices.md#matrix-writer) opens from the desktop
+Matrix menu (F7). Start a matrix
+with M, a vector with V or edit x with E. Keyboard and touch input share
+a scrollable table and a full-precision field. The writer accepts
+rectangular spreadsheet paste and supports row and column changes.
 
-```text
-Matrix Writer                              2 × 3
-            1          2          3
-    1       1          2          3
-    2       4         [5]         6
-
-Selected cell (2, 2)                       5
-+ Row    − Row    + Col    − Col    OK    Cancel
-```
-
-Use arrows for navigation, Enter to confirm and advance, Tab to move across
-columns and Escape to cancel. Display the full stored value when editing.
-Support row and column changes and rectangular spreadsheet paste. Work on a
-draft. OK commits one undoable edit and Cancel leaves state untouched.
-Reuse the editor for ΣDAT. Test minimum, default and tall windows, both
-theme variants, scrolling and translated labels.
+The table model owns a draft. OK pushes or replaces an array in one
+undoable step. Cancel discards the draft. The writer and table model can
+be reused for ΣDAT when the [statistics interface](ADVANCED_STATISTICS.md#6-desktop-statistics-interface)
+supports multivariable data.
 
 ### 7. Advanced linear algebra
 
-Review RANK, COND, RREF, LU, LQ, QR, SCHUR, SVD, SVL, EGV and EGVL. For each decomposition specify output order,
-permutations, normalization and singular cases. Test reconstruction and
-residuals. Equivalent signs or eigenvector scales can describe the same
-answer. Defer operations requiring complex output until complex values exist.
+All four stages operate on real inputs and return real results. The
+[command verification guide](../../DEVELOPMENT.md#command-verification)
+covers HP 48GX command names, operand order, result levels and error
+recovery. See the README for normalization, singular cases and limits.
+
+Engine and CLI regressions check stored precision, reconstruction and
+error recovery, including stack capacity for multiple outputs. Numerical
+comparisons allow equivalent signs and bases for repeated values.
+
+#### 7A. Rank, conditioning and row reduction
+
+[RANK, COND and RREF](../manual/matrices.md#rank-conditioning-and-row-reduction)
+are implemented for real matrices. See the HP 48G User’s Guide on
+[norms and rank](https://www.hp.com/ctg/Manual/c00442262.pdf#page=173)
+and [row reduction](https://www.hp.com/ctg/Manual/c00442262.pdf#page=184).
+The GX ROM drops values equal to the default flag −54 cutoff in both
+RANK and RREF. The flag is fixed at its default.
+
+RANK uses one-sided Jacobi rotations at 512-bit precision to find singular
+values. SVL and SVD share this calculation. RREF uses exact rational elimination
+with partial pivoting and column-relative cleanup. COND uses the induced
+1-norm and the Phase 5 inverse solve. The Phase 5 solvers retain their
+exact rank decisions. Program work charges are the same as DET for RANK
+and RREF, generalized to rectangular matrices, and INV for COND.
+
+#### 7B. LU, LQ and QR decompositions
+
+Implemented [LU, LQ and QR](../manual/matrices.md#lu-lq-and-qr-decompositions)
+with the stack order and permutations in the
+[HP 48G User’s Guide, 14-21](https://www.hp.com/ctg/Manual/c00442262.pdf#page=185).
+Crout elimination uses partial row pivoting and a unit diagonal in U.
+OmaRPN rejects a zero pivot that would require division by zero.
+Householder QR chooses the remaining column with the largest trailing
+norm. LQ applies the same operation to the transpose. Both return full
+orthogonal factors. The 1,024-cell limit applies to each result.
+
+#### 7C. Singular values and SVD
+
+Implemented [SVL and SVD](../manual/matrices.md#singular-values-and-svd) using
+the one-sided Jacobi rotations shared with RANK. Following the
+[HP 48G User’s Guide, 14-22](https://www.hp.com/ctg/Manual/c00442262.pdf#page=186),
+SVD returns full U (m × m), Vᵀ (n × n) and a descending vector of
+min(m, n) singular values. SVL returns just the vector. Both retain small
+singular values below the RANK cutoff. The calculation treats cancellation
+residuals below 2⁻⁴⁴⁸ of the weighted input column norms as zero.
+Tests compare reconstruction, orthogonality and repeated-value subspaces.
+
+#### 7D. Schur decomposition and real eigenpairs
+
+Implemented [SCHUR, EGV and EGVL](../manual/matrices.md#schur-decomposition-and-real-eigenpairs)
+for square real matrices. See the HP 48G User’s Guide on
+[eigenvectors](https://www.hp.com/ctg/Manual/c00442262.pdf#page=185) and
+[Schur form](https://www.hp.com/ctg/Manual/c00442262.pdf#page=186).
+SCHUR returns Q then T with A = Q T Qᵀ. Hessenberg reduction and implicit
+double shifts preserve real 2 × 2 blocks for complex conjugate pairs.
+The Schur iteration uses 2,048-bit GMP floats. If a block fails to split
+within 512 sweeps the command reports `Undefined result` and rolls back.
+EGV returns right eigenvectors in columns then the EGVL vector. A largest
+component is scaled to +1. Defective matrices may repeat columns.
+Both eigenvalue commands reject complex pairs until Phase 8.
+
+### 8. Complex vectors and matrices
+
+Phase 8 is a separate extension to the completed seven-phase plan.
+All six stages are open. Before assigning semantics to DOT or TRN,
+verify both on the HP 48GX and record the results using the
+[command verification guide](../../DEVELOPMENT.md#command-verification).
+
+Prefer existing keys and shortcuts throughout Phase 8. Keep the balanced
+three-column F7 layout and adapt Matrix Writer for complex cell entry.
+After verifying HP 48GX behavior, check whether TRN and CONJ together
+cover both transpose operations before considering a dedicated command.
+
+#### 8A. Entry, storage and display
+
+Reuse the [scalar complex syntax](../manual/complex.md#complex-numbers) in vectors
+such as `[1 (3,4)]` and matrices such as `[[(0,1) 2][3 (4,-1)]]`.
+Promote real entries to complex values with zero imaginary part when any
+entry is complex. Preserve complex type through element access, storage,
+undo and session restore. Keep ΣDAT real.
+
+Honor RECT/POLAR for display. Preserve full rectangular pairs for copy,
+serialization and typed JSON. Test CLI highlighting, malformed cells,
+raw history and compatibility with existing real arrays and sessions.
+
+#### 8B. Complex vector arithmetic
+
+Extend vector arithmetic, ABS, DOT and CROSS to mixed real and complex
+operands. Use the Euclidean norm, so `[3 (0,4)] abs` returns the real value 5.
+For `[(0,1)]` paired with itself, a bilinear product gives −1 and a Hermitian
+product gives 1. Use distinct operands to check which argument is conjugated.
+Preserve complex type when a complex arithmetic result has zero imaginary part.
+
+#### 8C. Complex matrix arithmetic and transpose
+
+Extend elementwise arithmetic, scalar operations and matrix products to
+mixed operands. Test plain and conjugate transpose separately with a
+nonsymmetric rectangular matrix. Document the verified TRN convention
+and identify any OmaRPN extensions.
+
+#### 8D. Determinants, inverses and linear systems
+
+Extend determinants, inverses, square solves and least squares to complex
+operands. Check inverse products, solution residuals and minimum-norm
+solutions against independent references. Include singular, rank-deficient
+and nearly dependent inputs.
+
+#### 8E. Complex decompositions and eigenpairs
+
+Extend the Phase 7 decompositions to complex matrices. Verify factor order,
+reconstruction and unitarity where applicable. Support complex eigenpairs
+of real matrices while preserving real Schur blocks for real input.
+Check `[[0 -1][1 0]]` against eigenvalues ±i and verify each residual A v − λ v.
+
+#### 8F. Matrix Writer and compatibility audit
+
+Extend Matrix Writer and Stack Inspector to show both components. Edit
+full-precision rectangular pairs even in POLAR mode. Test editing, paste,
+copy and session restore across desktop and CLI. Audit HP 48GX behavior,
+program interchange, CLI highlighting, completion, help and examples.
+Document intentional differences and run the numerical and release checks.
 
 ## Shared presentation and interchange
 
+See [Phase 3F of the TUI proposal](TUI.md#phase-3f-structured-array-inspection) for the planned read-only grid, interactive CLI tables and clipboard formats.
+
 - Align small arrays by column. Show a shape summary for large objects and
-  expand with `:full` or the desktop inspector. Copy full-precision bracket
+  expand with `/full` or the desktop inspector. Copy full-precision bracket
   syntax so pasted values round-trip.
 - Preserve existing formatted JSON fields. Add typed array data with shape
   and decimal strings, for example
   `{"type":"matrix","shape":[2,2],"values":[["1","2"],["3","4"]]}`.
-  Specify an exact fraction representation before enabling rational arrays.
+  Use the existing `typed` maps and zero-based stack row keys. Reuse scalar
+  complex records for complex entries. Exact rational cells use reduced
+  fraction strings such as `"1/3"`.
 - Coordinate multiline bracket input with the [terminal editing work](../../ROADMAP.md#terminal-experience).
   Continuation prompts should recognize incomplete input and allow cancellation.
   Single-line arrays must already work in scripts and at the prompt.
@@ -186,9 +321,9 @@ answer. Defer operations requiring complex output until complex values exist.
 
 ## Numerical and release checks
 
-Follow the existing [precision contract](../../README.md#precision). Use at
+Follow the existing [precision contract](../manual/numbers.md#precision). Use at
 least 512-bit MPFR working precision and retain 64 significant decimal digits
-for stored real results. Accumulate dot products before rounding. Use GMP
+for stored real results and each complex component. Accumulate dot products before rounding. Use GMP
 rationals for supported exact operations. Keep math out of QML.
 
 Test cancellation, nearly dependent rows, singular matrices, invalid

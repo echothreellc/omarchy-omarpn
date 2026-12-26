@@ -1,0 +1,178 @@
+#!/usr/bin/env -S omarpn-cli --file
+# Play a friend or the computer. X starts. Empty squares show their keys.
+# Each square holds 1 for X, -1 for O or 0 when empty.
+
+« if 1 == then "X" else "O" end » 'ttMark' sto
+« → squareNo mark «
+    if mark then mark ttMark else squareNo →str end
+» » 'ttCell' sto
+
+« → first a b c line «
+    "  " first a ttCell + " | " + first 1 + b ttCell +
+    " | " + first 2 + c ttCell + line disp
+» » 'ttRow' sto
+
+« → p1 p2 p3 p4 p5 p6 p7 p8 p9 message «
+    cllcd
+    "   TIC TAC TOE" 1 disp
+    1 p1 p2 p3 2 ttRow
+    " ---+---+---" 3 disp
+    4 p4 p5 p6 4 ttRow
+    " ---+---+---" 5 disp
+    7 p7 p8 p9 6 ttRow
+    message 7 disp
+» » 'ttBoard' sto
+
+# wait returns the keyboard position and plane, not the digit.
+« 0 wait → code «
+    case
+        code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
+        code 72.1 == then 4 end  code 73.1 == then 5 end  code 74.1 == then 6 end
+        code 62.1 == then 7 end  code 63.1 == then 8 end  code 64.1 == then 9 end
+        code 92.1 == then 0 end
+        -1
+    end
+» » 'ttMove' sto
+
+# Only three matching marks can sum to +3 or -3.
+« + + sq 9 == » 'ttLine' sto
+« → a b c d mid f g h i «
+    a b c ttLine  d mid f ttLine or  g h i ttLine or
+    a d g ttLine or  b mid h ttLine or  c f i ttLine or
+    a mid i ttLine or  c mid g ttLine or
+» » 'ttWon' sto
+
+# Select the highest positive rating. Ties go to the first square.
+# Input ratings are stacked in reverse order, square 1 on top.
+« 0 0 0 → best chosen forks «
+    1 9 for cellNo
+        → rating «
+            if rating 5 == then forks 1 + 'forks' sto end
+            if rating best > then rating 'best' sto cellNo 'chosen' sto end
+        »
+    next
+    chosen best forks
+» » 'ttBest' sto
+
+# Easy gives each empty square an independent random priority.
+« if then 0 else rand 1 + end » 'ttRandom' sto
+« → a b c d mid f g h i «
+    i ttRandom h ttRandom g ttRandom f ttRandom mid ttRandom
+    d ttRandom c ttRandom b ttRandom a ttRandom ttBest drop drop
+» » 'ttEasy' sto
+
+# Expert scores each empty square by the lines through it. Unused
+# lines count as zero. Two lines with one matching mark create a fork.
+« → mark base u v w z «
+    case
+        mark then 0 end
+        u -2 == v -2 == or w -2 == or z -2 == or then 8 end
+        u 2 == v 2 == or w 2 == or z 2 == or then 7 end
+        u -1 == v -1 == + w -1 == + z -1 == + 2 ≥ then 6 end
+        u 1 == v 1 == + w 1 == + z 1 == + 2 ≥ then 5 end
+        base
+    end
+» » 'ttRate' sto
+
+# With several possible X forks, threaten a win. Force X to answer
+# on a non-fork square. Rating 0 means occupied and 5 means an X fork.
+« → total a b c first second third «
+    case
+        total -1 ≠ then 0 end
+        a a 5 ≠ and then if b then second else third end end
+        b b 5 ≠ and then if a then first else third end end
+        c c 5 ≠ and then if a then first else second end end
+        0
+    end
+» » 'ttForce' sto
+
+« → a b c d mid f g h i «
+    a b + c +   d mid + f +   g h + i +
+    a d + g +   b mid + h +   c f + i +   a mid + i +   c mid + g +
+    → top middle bottom leftCol centerCol rightCol diag backDiag «
+        # Base priorities: center 4, opposite corner 3, corner 2, edge 1.
+        a 2 i 1 == + top leftCol diag 0 ttRate
+        b 1 top centerCol 0 0 ttRate
+        c 2 g 1 == + top rightCol backDiag 0 ttRate
+        d 1 middle leftCol 0 0 ttRate
+        mid 4 middle centerCol diag backDiag ttRate
+        f 1 middle rightCol 0 0 ttRate
+        g 2 c 1 == + bottom leftCol backDiag 0 ttRate
+        h 1 bottom centerCol 0 0 ttRate
+        i 2 a 1 == + bottom rightCol diag 0 ttRate
+        → r1 r2 r3 r4 r5 r6 r7 r8 r9 «
+            r9 r8 r7 r6 r5 r4 r3 r2 r1 ttBest
+            → chosen highest forks «
+                if highest 5 == forks 1 > and then
+                    case
+                        top r1 r2 r3 1 2 3 ttForce dup then end
+                        drop middle r4 r5 r6 4 5 6 ttForce dup then end
+                        drop bottom r7 r8 r9 7 8 9 ttForce dup then end
+                        drop leftCol r1 r4 r7 1 4 7 ttForce dup then end
+                        drop centerCol r2 r5 r8 2 5 8 ttForce dup then end
+                        drop rightCol r3 r6 r9 3 6 9 ttForce dup then end
+                        drop diag r1 r5 r9 1 5 9 ttForce dup then end
+                        drop backDiag r3 r5 r7 3 5 7 ttForce dup then end
+                        drop chosen
+                    end
+                else chosen end
+            »
+        »
+    »
+» » 'ttExpert' sto
+
+« cllcd
+    "   TIC TAC TOE" 1 disp
+    "1  Two players" 3 disp
+    "2  Computer: Easy" 4 disp
+    "3  Computer: Expert" 5 disp
+    "   You: X   CPU: O" 6 disp
+    "Choose 1-3    0 quit" 7 disp
+    -1 → mode «
+        do ttMove 'mode' sto until mode 0 ≥ mode 3 ≤ and end
+        mode
+    »
+» 'ttMenu' sto
+
+« 0 0 0 0 0 0 0 0 0 1 0 0 "" 0
+→ mode p1 p2 p3 p4 p5 p6 p7 p8 p9 turn moves choice message done «
+    do
+        p1 p2 p3 p4 p5 p6 p7 p8 p9
+        if mode 1 > turn -1 == and then
+            if mode 2 == then ttEasy else ttExpert end
+        else
+            turn ttMark "  " + message + "1-9   0 quit" + ttBoard
+            ttMove
+        end
+        'choice' sto
+        "" 'message' sto
+        case
+            choice 0 == then "Game ended" 'message' sto 1 'done' sto end
+            choice 1 == p1 0 == and then turn 'p1' sto end
+            choice 2 == p2 0 == and then turn 'p2' sto end
+            choice 3 == p3 0 == and then turn 'p3' sto end
+            choice 4 == p4 0 == and then turn 'p4' sto end
+            choice 5 == p5 0 == and then turn 'p5' sto end
+            choice 6 == p6 0 == and then turn 'p6' sto end
+            choice 7 == p7 0 == and then turn 'p7' sto end
+            choice 8 == p8 0 == and then turn 'p8' sto end
+            choice 9 == p9 0 == and then turn 'p9' sto end
+            "Retry " 'message' sto
+        end
+        if message "" same then
+            moves 1 + 'moves' sto
+            case
+                p1 p2 p3 p4 p5 p6 p7 p8 p9 ttWon then
+                    turn ttMark " wins!" + 'message' sto 1 'done' sto
+                end
+                moves 9 == then "Draw!" 'message' sto 1 'done' sto end
+                turn neg 'turn' sto
+            end
+        end
+    until done end
+    p1 p2 p3 p4 p5 p6 p7 p8 p9 message ttBoard 7 freeze
+» » 'ttPlay' sto
+
+« ttMenu if dup then ttPlay else drop cllcd end » 'tictactoe' sto
+
+tictactoe

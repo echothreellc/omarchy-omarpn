@@ -50,18 +50,43 @@ awk -v tag="$tag" '
 
 ## 2. Run local checks
 
+- [ ] For the first release shipping the story problem assistant and any release
+  affecting its behavior, complete the [required live evaluation](proposals/LLM.md#required-live-release-evaluation)
+  on the candidate commit. Run `bin/llm-test --all` with the reference models.
+  Establish the first baseline or add `--compare PATH` for the previous report.
+  Record the sanitized results and regression review in the release pull request.
+  Stop if required runs are missing, safety checks fail or regressions remain unresolved.
+
 - [ ] Run as an ordinary user. Review coverage and any numerical discrepancies.
-  Both executables ship in one package per architecture.
+  The desktop, CLI and TUI ship in one package per architecture.
+  Verify that native CI runs the installed TUI tests on x86-64 and ARM64.
+  Check that Bash, Zsh and Fish complete both installed clients on both architectures.
+  Check F1, F7, F8, F11, terminal resizing and shell restoration
+  against the [TUI verification guide](proposals/TUI.md#verification).
+  With tmux installed, run `(cd build && python3 ../tests/tmux_smoke.py ./omarpn-tui)`.
+  This uses a private server and checks the TUI exit status.
+  In Ghostty, Kitty, Alacritty and an SSH terminal with a UTF-8 locale,
+  launch `omarpn-tui --fresh --no-config`. Paste `« 6 7 * » eval`, press
+  Enter and verify X is 42. Open F11, shrink below 40 × 10 and enlarge
+  again. Check that the inspector still shows 42. In a disposable
+  Wayland session with wl-copy, verify Y copies 42. Over SSH, check the
+  selectable fallback. Exit and confirm normal shell input.
+  Keep automated compositor tests isolated from the login clipboard and
+  desktop portal. Avoid launching Hyprland portal services under a different
+  compositor through a private session bus.
+  Use the existing login session for local checks. The offscreen tests
+  select Qt’s generic platform theme so they do not start another
+  desktop portal. CI uses a private bus in its container.
 
 ```bash
 git diff --check
 /usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
 desktop-file-validate share/omarpn.desktop
 bin/build
-LANG=en_US.UTF-8 dbus-run-session -- bin/test
+LANG=en_US.UTF-8 bin/test
 bin/numeric-test --extended --seed 4829107
-LANG=en_US.UTF-8 dbus-run-session -- bin/coverage
-LANG=en_US.UTF-8 dbus-run-session -- bin/package "$tag"
+LANG=en_US.UTF-8 bin/coverage
+LANG=en_US.UTF-8 bin/package "$tag"
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 
