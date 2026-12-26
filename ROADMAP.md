@@ -109,8 +109,8 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Desktop experience
 
-- [ ] Let users tap a stack level to duplicate its value and long-press to copy, move or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
-- [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
+- [x] Let users tap a stack level to duplicate its value and long-press to copy, move or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
+- [x] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
 - [ ] Add searchable calculation history and full-precision result recall to the desktop app.
 - [ ] Remember the previous window size.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.

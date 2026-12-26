@@ -92,6 +92,13 @@ or duplicates the top value, including zero. With an empty stack and no entry,
 **Enter** does nothing. For subtraction and division, order matters.
 `12 Enter 4 /` computes **y ÷ x**, giving **3**.
 
+Tap or click a stored value to duplicate it at **X** with full precision.
+Hold the row to open the [Stack Inspector](#stack-inspector). **Copy value**
+copies the stored literal to the clipboard. **Move to X** brings the selected
+value to the top without duplicating it. **Delete** removes just that level.
+You can undo a duplicate, move or deletion. Drag vertically to scroll through
+older values or horizontally to [undo or redo](#undo-and-redo).
+
 Stack values slide briefly as levels shift. The X row brightens after arithmetic.
 To disable these effects, launch with `OMARPN_NO_ANIMATIONS=1 omarpn`.
 On Qt 6.12 and later, OmaRPN also honors the system reduced-motion preference.
@@ -112,10 +119,11 @@ Swipes still follow number boundaries after reopening.
 
 ## Stack Inspector
 
-Press **F11** or choose **☰ → Stack Inspector** to inspect **x**. Tap any
-occupied stack row to inspect that level. The entry line stays separate. If you're typing a new number, F11
-shows the stored value beneath it. **Esc** or **Close** returns to the
-calculator without changing entry, stack, or undo history.
+Press **F11** or choose **☰ → Stack Inspector** to inspect **x**.
+Press and hold any stored row to inspect that level. While typing a number,
+a short tap also opens the inspector, and only inspection and copying are
+available. **F11** shows the stored value beneath the entry. **Esc** or
+**Close** returns to the calculator without changing the stack or entry.
 
 | Value | Inspector contents |
 |---|---|

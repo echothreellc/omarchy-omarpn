@@ -561,7 +561,7 @@ ApplicationWindow {
                         ? (available ? qsTr("Undo →") : qsTr("Nothing to undo"))
                         : (available ? qsTr("← Redo") : qsTr("Nothing to redo"))
                     onGrabChanged: (transition, eventPoint) => {
-                        if (transition === PointerDevice.GrabTransition.UngrabPassive && ready && available)
+                        if (transition === PointerDevice.GrabTransition.UngrabPassive && ready && available && !settings.visible)
                             win.run(undoing ? "undoEntry" : "redoEntry")
                     }
                 }
@@ -679,7 +679,22 @@ ApplicationWindow {
                     readonly property bool entering: win.screenData.editing && index === 0
                     TapHandler {
                         enabled: !settings.visible && !level.entering && stackValue.rowIndex >= 0
-                        onTapped: inspector.inspect(win.screenData.depth - stackValue.rowIndex)
+                        // DragThreshold keeps vertical flicks and horizontal swipes passive.
+                        gesturePolicy: TapHandler.DragThreshold
+                        readonly property int depth: win.screenData.depth - stackValue.rowIndex
+                        onLongPressed: inspector.openLevel(depth)
+                        onTapped: {
+                            if (win.screenData.editing) {
+                                inspector.inspect(depth)
+                                return
+                            }
+                            const previous = win.screenData.rows.length
+                            const singleLine = stack.topLines === 1
+                            if (calculator.duplicateLevel(depth)) {
+                                stack.positionViewAtBeginning()
+                                stack.feedback("pick", previous, singleLine)
+                            }
+                        }
                     }
                     width: stack.width
                     readonly property int lineCount: index === 0 ? stack.topLines : 1
@@ -798,7 +813,7 @@ ApplicationWindow {
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
         height: Math.min(win.scaled(page === "writer" ? 660 : page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
                          win.height - win.scaled(16),
-                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.values.literal ? 156 : 110) : win.height)
+                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.levelActions ? 202 : inspector.values.literal ? 156 : 110) : win.height)
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -1024,7 +1039,13 @@ ApplicationWindow {
                 property var values: ({})
                 property int depth: 0
                 property string copied: ""
+                property bool levelActions: false
+                function openLevel(number: int) {
+                    inspect(number)
+                    levelActions = !win.screenData.editing
+                }
                 function inspect(number: int) {
+                    levelActions = false
                     values = calculator.inspectLevel(number)
                     depth = number
                     copied = ""
@@ -1171,6 +1192,29 @@ ApplicationWindow {
                     Layout.preferredHeight: win.scaled(40)
                     operation: true
                     onClicked: inspector.copy("literal")
+                }
+                RowLayout {
+                    visible: inspector.levelActions
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(40)
+                    MenuKey {
+                        objectName: "level-move"
+                        text: qsTr("Move to X")
+                        enabled: inspector.depth > 1
+                        opacity: enabled ? 1 : 0.4
+                        onClicked: {
+                            if (calculator.moveLevel(inspector.depth)) stack.positionViewAtBeginning()
+                            settings.close()
+                        }
+                    }
+                    MenuKey {
+                        objectName: "level-delete"
+                        text: qsTr("Delete")
+                        onClicked: {
+                            calculator.deleteLevel(inspector.depth)
+                            settings.close()
+                        }
+                    }
                 }
             }
             ColumnLayout {

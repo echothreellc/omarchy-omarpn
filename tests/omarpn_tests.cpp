@@ -7030,6 +7030,32 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.saveWithHistory(), beforeInspect);
+        backend.press("back"); // Finish editing before manipulating stored levels.
+        auto rowPoint = [&](int index) {
+            auto *row = item(stack, QString("stack-label-%1").arg(index));
+            return row->mapToScene(row->boundingRect().center()).toPoint();
+        };
+        QTest::mouseClick(window, Qt::LeftButton, {}, rowPoint(1));
+        QCOMPARE(backend.rows(true), QStringList({literal, "9", literal}));
+        QVERIFY(!menu->property("visible").toBool());
+        backend.press("undo");
+        auto holdLevel = [&](int index) {
+            const auto point = rowPoint(index);
+            QTest::mousePress(window, Qt::LeftButton, {}, point);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QTest::mouseRelease(window, Qt::LeftButton, {}, point);
+            QTRY_VERIFY(item(content, "level-delete")->isVisible());
+        };
+        holdLevel(1);
+        option("level-move");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(true), QStringList({"9", literal}));
+        holdLevel(1);
+        option("level-delete");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(true), QStringList{literal});
+        backend.press("undo");
+        QCOMPARE(backend.rows(true), QStringList({"9", literal}));
         backend.press("clear");
         const QString matrix = "[[" + exact + " 1/3][2 3]]";
         QGuiApplication::clipboard()->setText(matrix);
@@ -7341,8 +7367,13 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("56"));
         touchSwipe({-55, -7});
         QCOMPARE(backend.rows().last(), QString("7"));
+        backend.press("enter");
+        const auto beforeScroll = backend.saveWithHistory();
+        const auto scrollStart = stack->property("contentY").toReal();
         touchSwipe({40, 75});
-        QCOMPARE(backend.rows().last(), QString("7"));
+        QTRY_VERIFY(stack->property("contentY").toReal() < scrollStart);
+        QCOMPARE(backend.saveWithHistory(), beforeScroll);
+        QVERIFY(!menu->property("visible").toBool());
         backend.press("clear");
         auto checkLegends = [&] {
             for (const QString name : {"swap", "#", "base", "0", "7", "8", "9", "sqrt", "neg"}) {
@@ -7507,8 +7538,8 @@ private slots:
             QVERIFY(secondLevel);
             point = secondLevel->mapToScene(secondLevel->boundingRect().center()).toPoint();
             QTest::touchEvent(window, screen).press(0, point, window);
-            QTest::touchEvent(window, screen).release(0, point, window);
             QTRY_VERIFY(menu->property("opened").toBool());
+            QTest::touchEvent(window, screen).release(0, point, window);
             QCOMPARE(menu->property("page").toString(), QString("inspect"));
             QCOMPARE(inspected("real"), QString("0"));
             QCOMPARE(inspected("imaginary"), QString("1"));
