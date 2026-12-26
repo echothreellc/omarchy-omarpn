@@ -261,6 +261,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         request.instructions = initial.instructions;
     }
     const bool physical = UnitDecision::isPhysical(category);
+    const QString physicalCategory = physical ? category : QString();
     auto retrieve = [&]() -> Error {
         if (mode != "semantic" && mode != "hybrid") {
             references = Knowledge::select(discoveryText, preferences);
@@ -270,7 +271,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         const auto timeout = request.deadline.remainingTime();
         const bool functions = policy == Knowledge::FunctionMode::Dynamic;
         const auto error = llm.search(discoveryText, false, confirmModel, waitForModel, references,
-                                      QDeadlineTimer(timeout / 2), !benchmarkSkipExamples, functions);
+                                      QDeadlineTimer(timeout / 2), !benchmarkSkipExamples, functions, physicalCategory);
         if (!current()) return Error::Cancelled;
         if (error != Error::None) {
             const auto fallback = preferences.value("llm_retrieval_fallback");
@@ -292,7 +293,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
             references.functions = Knowledge::discover(discoveryText, references.functionScores, policy, angle);
-            references.adaptExamples(physical ? category : QString(), preferences.value("llm_retrieval_budget").toInt());
+            references.adaptExamples(physicalCategory, preferences.value("llm_retrieval_budget").toInt());
         }
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;

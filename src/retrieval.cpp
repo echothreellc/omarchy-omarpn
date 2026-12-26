@@ -21,7 +21,8 @@ QByteArray Client::cacheKey(bool functions) const {
 }
 
 Error Client::search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
-                     Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples, bool functions) {
+                     Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples, bool functions,
+                     const QString &physicalCategory) {
     if (!canEmbed()) return Error::Disabled;
     if (!Cache::vectorAvailable()) return Error::BackendUnavailable;
     if (busy() || !wait) return Error::Busy;
@@ -99,7 +100,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
             auto error = embed(inputs, response, true);
             if (error != Error::None) return error;
             if (next.dimension && response.dimension != next.dimension) {
-                if (!rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline, examples, functions);
+                if (!rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline, examples, functions, physicalCategory);
                 return Error::Invalid;
             }
             next.dimension = response.dimension;
@@ -137,7 +138,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     const int budget = settings.value("llm_retrieval_budget").toInt();
     const bool hybrid = selection.mode == "hybrid";
     const bool diagnostic = selection.mode.isEmpty();
-    if (examples) selection = choose(candidates, question, hybrid, budget, model);
+    if (examples) selection = choose(candidates, question, hybrid, budget, model, nullptr, physicalCategory);
     for (const auto &item : ranked) selection.functionScores.insert(item.id, item.score);
     if (diagnostic) {
         for (const auto &item : ranked.mid(0, 6))
@@ -191,13 +192,18 @@ QString Client::statusLocal() const {
 
 namespace Terminal::Llm {
 Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &question, bool hybrid,
-                            int budget, const QString &model, QList<Candidate> *ordered) {
+                            int budget, const QString &model, QList<Candidate> *ordered,
+                            const QString &physicalCategory) {
     Knowledge::Selection result;
     result.mode = hybrid ? "hybrid" : "semantic";
     const auto text = Knowledge::normalize(question);
     const auto matches = [&](const QString &phrase) { return text.contains(" " + phrase + " "); };
     QMap<QString, const Knowledge::Entry *> entries;
-    for (const auto &e : Knowledge::library()) if (e.supported) entries.insert(e.id, &e);
+    // SQLite-vec returns every score. Only compatible examples compete for
+    // first and second place, before hybrid bonuses and the ambiguity check.
+    for (const auto &e : Knowledge::library())
+        if (e.supported && (physicalCategory.isEmpty() || e.category == physicalCategory))
+            entries.insert(e.id, &e);
     QList<Candidate> candidates;
     QStringList excluded;
     for (auto item : ranked) {
@@ -222,10 +228,13 @@ Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &quest
     const double minimum = nomic && hybrid ? .55 : .65;
     const double margin = nomic ? (hybrid ? .04 : .025) : .03;
     result.details = QString("%1  minimum = %2  margin = %3").arg(result.mode).arg(minimum).arg(margin);
+    if (!physicalCategory.isEmpty())
+        result.details += QString("  category = %1  eligible = %2").arg(physicalCategory).arg(candidates.size());
     for (const auto &c : candidates.mid(0, 4))
         result.details += QString("\n%1  %2  keyword +%3").arg(c.id).arg(c.score, 0, 'f', 5).arg(c.bonus);
     if (!excluded.isEmpty()) result.details += "\nexcluded = " + excluded.join(", ");
-    if (candidates.isEmpty() || candidates.first().score < minimum) result.reason = "low similarity";
+    if (!physicalCategory.isEmpty() && entries.isEmpty()) result.reason = "no category examples";
+    else if (candidates.isEmpty() || candidates.first().score < minimum) result.reason = "low similarity";
     else if (candidates.size() > 1 && total(candidates[0]) - total(candidates[1]) < margin)
         result.reason = "ambiguous";
     else {

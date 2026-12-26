@@ -160,7 +160,13 @@ Keyword, semantic and hybrid searches use the same worked examples. For a
 physical classification, OmaRPN sends a matching example with native units
 and a separate target when available. For example, an average speed question
 could receive `{"rpn":"165_km 2_hr 30_min + /","target":"km/hr"}`.
-OmaRPN skips matches without an example for that physical category.
+For semantic and hybrid retrieval, only examples in the selected physical
+category compete for the best match. A weak match, close tie or missing
+category leaves the solver with the unit glossary and syntax rules alone.
+There are no fixed conversion examples. With retrieval off the solver still
+gets the glossary when a physical category wins. Use `/llm inspect` to see
+the category and eligible count for a vector search during `/ask`.
+The separate `/llm retrieval test` command searches without classification.
 
 When `%` is available, the solver gets a short guide for currency and
 percentage/ratio classifications, even when no example matches. A retrieved

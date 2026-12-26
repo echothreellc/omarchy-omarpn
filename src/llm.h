@@ -74,7 +74,8 @@ struct Candidate {
 };
 
 Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &question, bool hybrid,
-                            int budget, const QString &model, QList<Candidate> *ordered = nullptr);
+                            int budget, const QString &model, QList<Candidate> *ordered = nullptr,
+                            const QString &physicalCategory = {});
 
 class Client : public QObject {
 public:
@@ -112,7 +113,8 @@ private:
     QByteArray cacheKey(bool functions = false) const;
     bool canEmbed() const { return base.isValid() && !settings.value("llm_embedding_model").isEmpty(); }
     Error search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
-                 Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples = true, bool functions = true);
+                 Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples = true, bool functions = true,
+                 const QString &physicalCategory = {});
     bool armed = false;
     void beginInspection();
     QString inspect(const QString &action);

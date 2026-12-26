@@ -173,16 +173,6 @@ QString hint(const QString &category) {
         "Leave unitless numbers bare. Never supply conversion factors or offsets. "
         "Put the requested output symbol in target. Omit target if no output unit is requested. "
         "Never put convert in rpn. Omit the unit field. OmaRPN handles conversions.\n";
-    if (category == "length" || category == "speed")
-        instructions += "Correct: 50_km/hr. Incorrect: 50 km/hr.\n";
-    if (category == "mass")
-        instructions += "Correct: 3_kg 200_g +. Incorrect: 3 kg 200 g +.\n";
-    if (category == "speed")
-        instructions += "Add the parts of a duration before dividing distance by total time.\n"
-            "Example: Average speed for 120 miles in 1 hour and 30 minutes.\n"
-            R"({"rpn":"120_mi 1_hr 30_min + /","target":"mph"})" "\n";
-    if (category == "time")
-        instructions += R"(Example: {"rpn":"3_hr 15_min +","target":"s","interpretation":"Add 3 hours and 15 minutes in seconds."})" "\n";
     return instructions;
 }
 }

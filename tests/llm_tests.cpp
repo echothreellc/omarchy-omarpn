@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=12 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=13 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -254,18 +254,7 @@ int main(int argc, char **argv) {
         CHECK(hint.contains("Problem category: " + it.key()));
         CHECK(hint.contains("every given number") && hint.contains("interpretation field"));
         CHECK(hint.contains("single token: number_symbol") && hint.contains("underscore, never a space"));
-        CHECK(hint.contains("3_kg 200_g +") == (it.key() == "mass"));
-        CHECK(hint.contains("50_km/hr") == (it.key() == "speed" || it.key() == "length"));
-        if (it.key() == "speed") {
-            const auto sample = parseProposal(hint.trimmed().section('\n',-1), true);
-            const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story,
-                sample.tokens, {}, QDeadlineTimer::Forever, {}, 360, true);
-            CHECK(checked.display() == "80_mph" && checked.unit() == "mph");
-            // Conversion through intermediate units can round the last stored digits.
-            const auto delta = Decimal::calculate("-", "80", checked.fullText(), 0);
-            CHECK(delta.error == Decimal::Error::None);
-            CHECK(Decimal::compare("<", Decimal::magnitude(delta.value, "0").value, "1e-60"));
-        }
+        CHECK(!hint.contains("Example:") && !hint.contains("Correct:") && !hint.contains("\"rpn\""));
         CHECK(hint.contains("Copy each symbol exactly") && hint.contains("ask for clarification"));
         const auto list = hint.section("Allowed units:\n",1).section("\n\n",0,0);
         for (const auto &pair : list.split('\n')) {
@@ -348,6 +337,20 @@ int main(int argc, char **argv) {
     CHECK(choose(close, "20% of", true, 512, "nomic-embed-text").ids == QStringList{"percent.of"});
     CHECK(choose(close, "20% off", true, 1, "nomic-embed-text").ids.isEmpty());
     CHECK(choose({{"percent.of", .1}}, "20% of", true, 512, "nomic-embed-text").ids.isEmpty());
+    const QList<Candidate> mass{{"rate.density", .67650}, {"convert.mass", .67629}};
+    CHECK(choose(mass, {}, false, 512, "nomic-embed-text").reason == "ambiguous");
+    for (bool hybrid : {false, true}) {
+        QList<Candidate> eligible;
+        auto selected = choose(mass, {}, hybrid, 512, "nomic-embed-text", &eligible, "mass");
+        CHECK(eligible.size() == 1 && selected.ids == QStringList{"convert.mass"});
+        CHECK(selected.details.contains("category = mass  eligible = 1"));
+        selected.adaptExamples("mass", 512);
+        CHECK(selected.hints.first().contains("4_kg 125_g +"));
+        CHECK(choose(mass, {}, hybrid, 512, "nomic-embed-text", nullptr, "electrical").reason == "no category examples");
+        CHECK(choose({{"convert.mass", .5}}, {}, hybrid, 512, "nomic-embed-text", nullptr, "mass").reason == "low similarity");
+        CHECK(choose({{"rate.speed", .8},{"multi.roundtrip", .79}}, {}, hybrid, 512,
+                     "nomic-embed-text", nullptr, "speed").reason == "ambiguous");
+    }
     auto sale = choose({{"multi.sale", .9}}, "discount then tax", false, 512, "nomic-embed-text");
     CHECK(sale.percentageGuide("currency").isEmpty());
     sale.adaptExamples({}, 512);

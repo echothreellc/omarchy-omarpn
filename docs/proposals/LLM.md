@@ -304,11 +304,9 @@ short glossary of unit names and symbols, including common input categories.
 Prompt revision 11 lists one name and symbol per line. It instructs the
 solver to copy only listed symbols into RPN and the target, preserving
 capitalization and punctuation. Ask for clarification when the required
-unit is missing. Prompt revision 12 requires each measurement to be a single
-`number_symbol` token and contrasts spaces with underscores for length,
-speed and mass. The speed example combines hours and minutes before division
-with `120_mi 1_hr 30_min + /` and target `mph`. The calculator's unit registry
-remains unchanged.
+unit is missing. Prompt revision 13 keeps the single-token `number_symbol`
+rule from revision 12 and removes the fixed physical examples. Retrieval
+supplies worked unit problems. The calculator's unit registry remains unchanged.
 The solver must identify each given number's unit or unitless role in the
 interpretation and explain how it uses that value. Ask for clarification
 when a necessary unit is unclear. For a physical winner require at least one
@@ -352,6 +350,15 @@ physical variant and eight have a percentage variant. Index the question,
 title and search phrases once per entry. Changing only the proposed RPN
 does not require embedding the same text again. New or changed search
 documents are indexed on demand.
+
+When System One chooses a physical category, semantic and hybrid searches
+compare only entries with a native example for that category. SQLite-vec
+still computes the complete score list against the shared index. Filter it
+before hybrid bonuses, selection and the runner-up margin check. For example,
+a density reference cannot block a mass conversion. Keep the minimum score
+even for a single candidate. If there are no matching entries, send the unit
+glossary without a worked example. Retain the full candidate set for scalar
+requests and unclassified retrieval diagnostics.
 
 After retrieval and function selection, render the example for the current
 solver instructions. For physical questions, require a matching category
