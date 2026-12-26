@@ -3,6 +3,13 @@
 
 namespace Terminal::Llm::Cache {
 inline constexpr int schemaVersion = 1;
+// Preserve the original namespace spellings for version 1.
+struct Formats {
+    int examples = 1, functions = 1;
+    QString tag(bool functionCatalog) const {
+        return functionCatalog ? QString("functions%1").arg(functions) : QString("format%1").arg(examples);
+    }
+};
 bool vectorAvailable();
 QList<Candidate> rank(const Index &index, const QList<float> &query);
 struct Snapshot {

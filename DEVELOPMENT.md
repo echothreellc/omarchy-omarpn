@@ -400,3 +400,12 @@ An absent key identifies legacy settings. Only those profiles interpret
 save writes the explicit separator and drops the obsolete key. An unknown
 version opens a temporary window without saving. The binary session has
 its own integrity check even when embedded in the desktop profile.
+
+### Embedding cache compatibility
+
+Use SQLite `user_version` for storage migrations. Keep document formats
+independent in `Cache::Formats` (`src/vectorcache.h`). Bump the affected
+catalog when changing document construction, preprocessing, embedding
+prefixes or vector normalization. Bump both for a shared change. Editing
+one entry needs no bump. The hash of the exact text sent to the provider
+invalidates that entry alone. A solver prompt edit does not change vectors.

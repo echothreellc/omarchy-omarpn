@@ -15,7 +15,7 @@ static QString prefixFor(const QString &model, bool query) {
 
 QByteArray Client::cacheKey(bool functions) const {
     if (!canEmbed()) return {};
-    return Cache::digest(QStringList{functions ? "functions1" : "format1", "en", settings.value("llm_provider"),
+    return Cache::digest(QStringList{Cache::Formats{}.tag(functions), "en", settings.value("llm_provider"),
         base.toString(QUrl::FullyEncoded), settings.value("llm_embedding_model"),
         evidence.value(Role::Embedding).revision}.join(QChar(0)));
 }

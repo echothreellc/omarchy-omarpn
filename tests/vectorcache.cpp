@@ -13,6 +13,12 @@ int main(int argc, char **argv) {
     CHECK(root.isValid());
     qputenv("XDG_CACHE_HOME", root.path().toUtf8());
     const auto path = root.filePath("omarpn/catalog.sqlite").toUtf8();
+    Cache::Formats formats;
+    CHECK(formats.tag(false) == "format1" && formats.tag(true) == "functions1");
+    ++formats.examples;
+    CHECK(formats.tag(false) == "format2" && formats.tag(true) == "functions1");
+    ++formats.functions;
+    CHECK(formats.tag(false) == "format2" && formats.tag(true) == "functions2");
     Index index;
     index.ids = {"example.one", "example.two"};
     index.values = {1, 0, 0, 1};
