@@ -115,6 +115,9 @@ After these commands, type a space and pause for 500 ms or press Tab.
 
 | Command | Suggestions |
 | --- | --- |
+| `/config` | Actions, preference keys and available values. |
+| `/import`, `/export` | Transfer types and paths. Session imports need a new session name before the path and are unavailable with `--fresh`. |
+| `/export object` | Stored names, then a destination path. |
 | `/session` | Session commands. Only `help` is available with `--fresh`. |
 | `/session use`, `/session delete` | Existing session names, except with `--fresh`. Deletion still requires confirmation. |
 | `/full` | `regs`, `results`, `stack` and `vars`. Type a level number to inspect it directly. |
@@ -141,9 +144,8 @@ objects and numeric tables. Pause after the command and a space to pick
 the type, then complete the filename. Press Enter at a replacement prompt
 to keep the existing file.
 
-Both terminal clients accept `/config`, `/help`, `/history`, `/results`, `/full`, `/run`,
-`/session` and `/quit`. See [slash commands](cli.md#slash-commands)
-for examples.
+See [slash commands](cli.md#slash-commands) for the full list shared by
+the CLI and TUI, with examples.
 
 ## Calculator panels
 

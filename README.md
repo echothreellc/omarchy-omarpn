@@ -25,6 +25,8 @@ Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/
 ## Command-line calculator
 
 Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
+In either terminal client, type `/help square root` and press Tab to find
+commands by description. A bare `/` followed by Enter divides Y by X.
 
 Bash, Zsh and Fish support [shell completion](docs/manual/cli.md#shell-completion) for both terminal clients.
 

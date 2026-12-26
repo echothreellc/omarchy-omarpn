@@ -21,8 +21,10 @@ The parent directory must exist. Copy the resulting file to another
 machine yourself if needed. These commands work on local files.
 
 **Replacing a file requires confirmation.** Answer `y` or `yes` and press
-Enter to approve. Enter alone declines. If the target changes during the
-prompt, check the file and repeat the export. Exports use a private
+Enter to approve. Enter alone declines. If the file changes or its directory
+is replaced during confirmation, the export stops. Check the destination
+before retrying. If a file changes during import, wait for the writer to
+finish and retry. Exports use a private
 temporary file in the same directory. Both commands reject directories,
 special files and symbolic links at the final path. The file limit is
 64 MiB. Transfers stay out of command history.

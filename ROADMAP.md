@@ -8,7 +8,8 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 ## Next up
 
 Prepare the [first TUI release](docs/proposals/TUI.md#verification) with keyboard and resize checks on both architectures.
-Use the [shared function keys](docs/proposals/TUI.md#function-keys) as each view becomes available.
+Verify the [shared function keys](docs/proposals/TUI.md#function-keys) in a live terminal
+and check Bash, Zsh and Fish completion from the installed packages.
 
 ## Calculator features
 

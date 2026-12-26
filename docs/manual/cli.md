@@ -122,6 +122,7 @@ by a command name. A bare `/` divides Y by X. You can still enter `12 3 /`,
 | Command | Purpose |
 | --- | --- |
 | `/help`, `/help sqrt` | Browse commands or read about one operation. |
+| `/config list` | Inspect terminal preferences. Use `/config help` for changes. |
 | `/history 10` | List the last ten commands. Omit the count for all retained commands. |
 | `/results sqrt` | Search saved expressions. Omit the query to list results or use a count. |
 | `/full 2` | Inspect level 2 at stored precision. Omit the level for X. |
@@ -162,8 +163,15 @@ for `≠`, `≤`, `≥`. All seven [games](../examples/README.md) use the Unicod
 
 Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
-`60_mp` and press **Tab** to complete `60_mph`. Matching is case-sensitive.
+`60_mp` and press **Tab** to complete `60_mph`. Matching in RPN input is case-sensitive.
 If several choices share a prefix, press **Tab** again to list them.
+
+Slash command completion ignores case. Tab prefers names starting with
+what you typed, then looks for the text anywhere in a name. For paths,
+it searches the filename in the directory you entered and preserves the
+file's spelling. For `/help`, it also searches descriptions, usage and
+examples. Try typing `/help square root` and pressing **Tab**.
+
 Type `/help` to list commands or `/help root` to see operand order and an example.
 For `27 3 root → 3`, the rightmost input is x (3) and the number below it
 is y (27). Results also show the top of the stack on the right.
