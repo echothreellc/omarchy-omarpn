@@ -958,3 +958,30 @@ Run ID `20261226T213919.183016Z` used the following SHA-256 digests.
 | Driver | `0b661403e9ca9785dbb97ff835848d75436f8bbd790b83b5fdf17f0193cd077b` |
 | Runner | `5deb5446d6756decd8a3fc579289c1fb888afce5b71e16de8e9204f2387ff4a8` |
 | Private journal | `3e439c3adaea35ca08c3faa8f3e59c0f4b19b99bc1bc5f8f3fa43ce813686ea4` |
+
+### Percentage failure analysis
+
+In both passes of the combined English stage, all four failed percentage
+questions in A had the intended example in the top two. Each top score
+cleared 0.65, but the lead fell below the 0.025 required by semantic
+retrieval. No worked example reached the solver for these questions.
+
+| Question | First match | Second match | Lead | Intended match |
+|---|---|---|---:|---|
+| Percentage increase | percent.more | percent.increase | 0.00657 | Second |
+| Savings alone | percent.savings | percent.discount | 0.01812 | First |
+| Original price | percent.original | percent.discount | 0.01761 | First |
+| Unknown base | percent.of | percent.base | 0.01651 | Second |
+
+Always taking the top match would select the wrong operation for
+increase and unknown base. The shared percentage guide covers savings
+alone, tax or tip totals and discounted prices. It lacks examples for
+the three formulas that produced incorrect answers. Savings produced
+invalid RPN, so its failure may have a different cause.
+
+A follow-up experiment could keep the ranking thresholds and models
+fixed and add three worked examples to the guide in the paired harness.
+Compare all percentage cases, including previously successful questions,
+and check currency questions for regressions. Use different numbers
+from the evaluation questions. These rankings alone cannot establish
+whether the expanded guide will help.
