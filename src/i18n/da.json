@@ -18,6 +18,7 @@
   "Read keypad actions": "Læs tastetryk",
   "Import HP 48 source": "Importér HP 48-kildekode",
   "Export HP 48 source": "Eksportér HP 48-kildekode",
+  "Show version": "Vis version",
   "Show help": "Vis hjælp",
   "A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.": "En videnskabelig RPN-lommeregner til Omarchy. Bygget med Qt og MPFR. MIT-licens.",
   "ACOSH requires x ≥ 1": "ACOSH kræver x ≥ 1",

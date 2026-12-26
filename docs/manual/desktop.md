@@ -4,6 +4,9 @@
 
 [Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
 
+To check the desktop version from a shell, run `omarpn --version` or
+`omarpn -v`. This works without a graphical display.
+
 ## Keypad
 
 Press **F1** or **?** to open **OmaRPN introduction**, the first item in Settings. Choose **RPN introduction** for five worked calculations. Try `3 Enter 4 + 2 Enter 1 + *` to calculate **(3 + 4) × (2 + 1)**. The stack keeps 7 while you make 3, then multiplication gives **21**.

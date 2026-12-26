@@ -6,6 +6,9 @@ Run `omarpn-tui` in a terminal at least 40 columns wide and 10 rows high.
 For a trial with an empty stack, no saved settings and no startup script, run
 `omarpn-tui --fresh --no-config`. For batch input, use [omarpn-cli](cli.md).
 
+The upper-right corner shows the version when space permits. Run
+`omarpn-tui --version` or `omarpn-tui -v` to check it without starting the TUI.
+
 For Unicode input over SSH, run `locale charmap` on the remote host and
 check that it reports UTF-8. If the host provides `C.UTF-8`, try
 `LC_ALL=C.UTF-8 omarpn-tui --fresh --no-config`. Check `infocmp "$TERM"`

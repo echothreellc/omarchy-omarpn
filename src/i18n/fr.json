@@ -18,6 +18,7 @@
   "Read keypad actions": "Lire les actions du clavier",
   "Import HP 48 source": "Importer du code HP 48",
   "Export HP 48 source": "Exporter du code HP 48",
+  "Show version": "Afficher la version",
   "Show help": "Afficher l’aide",
   "A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.": "Calculatrice scientifique en notation polonaise inverse pour Omarchy. Développée avec Qt et MPFR. Licence MIT.",
   "ACOSH requires x ≥ 1": "ACOSH exige x ≥ 1",

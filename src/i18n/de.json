@@ -18,6 +18,7 @@
   "Read keypad actions": "Tastatureingaben lesen",
   "Import HP 48 source": "HP-48-Quelltext importieren",
   "Export HP 48 source": "HP-48-Quelltext exportieren",
+  "Show version": "Version anzeigen",
   "Show help": "Hilfe anzeigen",
   "A scientific RPN calculator for Omarchy. Built with Qt and MPFR. MIT license.": "Wissenschaftlicher UPN-Taschenrechner für Omarchy. Entwickelt mit Qt und MPFR. MIT-Lizenz.",
   "ACOSH requires x ≥ 1": "ACOSH erfordert x ≥ 1",

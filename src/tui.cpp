@@ -1,4 +1,5 @@
 #include "shellcompletion.h"
+#include "version.h"
 #include "terminal.h"
 #include "translator.h"
 #include "tuiworkspace.h"
@@ -8,7 +9,8 @@
 #include <unistd.h>
 
 namespace {
-const char usage[] = "omarpn-tui [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]";
+const char usage[] = "omarpn-tui [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
+                     "omarpn-tui (--version | -v)";
 
 struct Options {
     bool fresh = false, noConfig = false, noStartup = false, noColor = false, full = false;
@@ -118,6 +120,7 @@ int run(Options options, Translator &translator, QString &failure) {
 }
 
 int main(int argc, char **argv) {
+    if (printVersionIfRequested(argc, argv, "omarpn-tui")) return 0;
     if (argc > 1 && QByteArrayView(argv[1]).startsWith("--complete-v"))
         return Terminal::shellCompletion(Terminal::ShellClient::Tui, argc, argv);
     QCoreApplication app(argc, argv);

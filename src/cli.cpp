@@ -1,4 +1,5 @@
 #include "shellcompletion.h"
+#include "version.h"
 #include "backend.h"
 #include "terminal.h"
 #include "terminalinput.h"
@@ -243,6 +244,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         return true;
     }
     out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
+           "omarpn-cli (--version | -v)\n"
            "omarpn-cli [--full | --json] (--file | -f) PATH [LITERAL ...]\n"
            "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
@@ -265,6 +267,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
 }
 
 int main(int argc, char **argv) {
+    if (printVersionIfRequested(argc, argv, "omarpn-cli")) return 0;
     if (argc > 1 && QByteArrayView(argv[1]).startsWith("--complete-v"))
         return Terminal::shellCompletion(Terminal::ShellClient::Cli, argc, argv);
     QCoreApplication app(argc, argv);

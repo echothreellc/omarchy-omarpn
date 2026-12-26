@@ -108,6 +108,8 @@ QList<Candidate> candidates(const Request &r) {
         {"--keys", Exclusive, QObject::tr("Read keypad actions")},
         {"--import-hp48", Exclusive, QObject::tr("Import HP 48 source")},
         {"--export-hp48", Exclusive, QObject::tr("Export HP 48 source")},
+        {"--version", Exclusive | Interactive, QObject::tr("Show version")},
+        {"-v", Exclusive | Interactive, QObject::tr("Show version")},
         {"--help", Exclusive | Interactive, QObject::tr("Show help")},
         {"-h", Exclusive | Interactive, QObject::tr("Show help")}
     };
@@ -117,7 +119,7 @@ QList<Candidate> candidates(const Request &r) {
     bool expression = false, script = false;
     for (qsizetype i = 0; i < words.size(); ++i) {
         const auto &word = words[i];
-        if (word == "--help" || word == "-h" || word == "--keys" ||
+        if (word == "--version" || word == "-v" || word == "--help" || word == "-h" || word == "--keys" ||
             word == "--import-hp48" || word == "--export-hp48") return {};
         if (word == "-f" || word == "--file" || word == "--session") {
             // The active operand is absent from words. Keep the following flag.

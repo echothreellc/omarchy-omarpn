@@ -7,6 +7,9 @@
 With the combined package or a standard source install, run `omarpn-cli`
 to open the interactive calculator. Desktop and CLI sessions stay separate.
 
+Run `omarpn-cli --version` or `omarpn-cli -v` to print the executable name
+and version on one line and exit without reading input or opening a session.
+
 <img src="../screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
 
 For a CLI-only source install, use CMake, a C++17 compiler, pkg-config,

@@ -27,11 +27,18 @@ target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
 add_library(omarpn_terminal STATIC src/transfer.cpp src/shellcompletion.cpp src/arraygrid.cpp src/terminal.cpp src/terminalconfig.cpp src/terminalinput.cpp src/clisessions.cpp)
 target_link_libraries(omarpn_terminal PUBLIC omarpn_core)
 
+function(omarpn_version target)
+  target_compile_definitions(${target} PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
+  add_test(NAME version-${target} COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/version.py
+           $<TARGET_FILE:${target}> ${PROJECT_VERSION})
+endfunction()
+
 add_executable(omarpn-cli src/cli.cpp src/hp48.cpp src/clieditor.cpp)
 target_link_libraries(omarpn-cli PRIVATE omarpn_terminal PkgConfig::LIBEDIT)
 add_executable(omarpn_numeric EXCLUDE_FROM_ALL tests/numeric_driver.cpp)
 target_link_libraries(omarpn_numeric PRIVATE omarpn_core)
 enable_testing()
+omarpn_version(omarpn-cli)
 add_executable(omarpn_terminal_tests tests/terminal_tests.cpp)
 target_link_libraries(omarpn_terminal_tests PRIVATE omarpn_terminal)
 add_test(NAME terminal COMMAND omarpn_terminal_tests $<TARGET_FILE:omarpn-cli>)
@@ -46,7 +53,7 @@ if(OMARPN_BUILD_TUI)
   pkg_check_modules(NCURSESW REQUIRED IMPORTED_TARGET ncursesw)
   add_executable(omarpn-tui src/tui.cpp src/tuieditor.cpp src/tuiworkspace.cpp src/tuimenu.cpp src/tuipanel.cpp src/tuisource.cpp src/tuidebug.cpp
     src/tuiexternal.cpp src/tuiprogram.cpp src/tuimouse.cpp src/tuiscreen.cpp src/translator.cpp src/catalogs.qrc)
-  target_compile_definitions(omarpn-tui PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
+  omarpn_version(omarpn-tui)
   target_link_libraries(omarpn-tui PRIVATE omarpn_terminal PkgConfig::NCURSESW)
   install(TARGETS omarpn-tui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   add_test(NAME tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)
@@ -89,7 +96,7 @@ target_link_libraries(omarpn_desktop PUBLIC omarpn_core
 
 add_executable(omarpn src/main.cpp src/resources.qrc src/catalogs.qrc)
 target_link_libraries(omarpn PRIVATE omarpn_desktop)
-target_compile_definitions(omarpn PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
+omarpn_version(omarpn)
 
 # The tests load the real Main.qml, so they carry the resources too.
 add_executable(omarpn_tests tests/omarpn_tests.cpp src/resources.qrc src/catalogs.qrc)

@@ -92,6 +92,7 @@ try:
         until(b"READY> ")
     for binary in clients:
         client = Path(binary).name
+        check(client + " --ver\t", "{--version}")
         check(client + " --no-col\t", "{--no-color}")
         check(client + " --session eng\t", "{--session}{engineering}")
     check("omarpn-cli 49 sqr\t", "{49}{sqrt}")

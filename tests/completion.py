@@ -38,6 +38,11 @@ complete("")
 complete("é", suffix="Ω", after=[""])
 assert not state.exists()
 
+assert complete("--ver") == ["--version"]
+assert "-v" in complete("-")
+for flag in ("--version", "-v"):
+    assert not complete(flag, "")
+    assert flag not in complete("--fresh", "-")
 assert complete("--s", suffix="ion") == ["--session"]
 assert "--session" not in complete("--fresh", "--")
 assert "--fresh" not in complete("--", after=["--session", "work"])
