@@ -1,6 +1,5 @@
 {
   "Clear all cached catalog vectors? [y/N]": "Alle zwischengespeicherten Katalogvektoren löschen? [y/N]",
-  "Clear catalog vectors on disk too? [y/N]": "Katalogvektoren auch auf dem Datenträger löschen? [y/N]",
   "Index %1 references at %2?": "%1 Referenzen auf %2 indizieren?",
   "Accept": "Annehmen",
   "Edit RPN": "RPN bearbeiten",

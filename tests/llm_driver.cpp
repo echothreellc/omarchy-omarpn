@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QThread>
+#include <QTemporaryDir>
 #include <iostream>
 
 using namespace Terminal;
@@ -47,14 +48,13 @@ static QString errorName(Error error) {
     }
 }
 
-static QJsonObject evaluateCase(Config &config, const QJsonObject &job, Client &retrieval) {
+static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     Backend engine;
     const auto before = engine.saveWithHistory();
     QString sink;
     QTextStream output(&sink);
     Workspace workspace(engine, config, output, output, false);
     workspace.reserveStoryCall = reserve;
-    workspace.llm.reuseIndex(retrieval);
     workspace.llm.reserveEmbedding = reserve;
     QJsonArray embeddings;
     workspace.llm.embeddingAttempt = [&](bool build, qint64 ms, const Response &response) {
@@ -86,7 +86,6 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job, Client &
     timer.start();
     const auto result = workspace.solveStory(job.value("question").toString());
     const auto elapsed = timer.elapsed();
-    retrieval.reuseIndex(workspace.llm);
     const auto kind = result.outcome == Outcome::Solved ? "solved" :
         result.outcome == Outcome::Unsupported ? "unsupported" :
         result.outcome == Outcome::Clarification ? "clarification" : "failed";
@@ -117,6 +116,8 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job, Client &
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     if (app.arguments().contains("--check-vec")) return Terminal::Llm::Cache::vectorAvailable() ? 0 : 77;
+    QTemporaryDir cache;
+    if (!cache.isValid() || !qputenv("XDG_CACHE_HOME", cache.path().toUtf8())) return 2;
     Config config;
     QString sink;
     QTextStream errors(&sink);
@@ -189,8 +190,7 @@ int main(int argc, char **argv) {
         }
         if (!config.assign("llm_model", job.value("model").toString())) return 2;
         if (!config.assign("llm_retrieval_mode", job.value("mode").toString()) ||
-            !config.assign("llm_retrieval_fallback", "error") ||
-            !config.assign("llm_retrieval_cache", "memory")) return 2;
-        emitObject(evaluateCase(config, job, retrieval));
+            !config.assign("llm_retrieval_fallback", "error")) return 2;
+        emitObject(evaluateCase(config, job));
     }
 }

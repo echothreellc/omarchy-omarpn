@@ -77,14 +77,21 @@ and example before trying the solver separately. No diagnostic invokes the solve
 
 ### Shared index cache
 
-Memory is the default. The first semantic or hybrid request builds the index after confirmation and reuses it until exit or invalidation. Set `/config set llm_retrieval_cache sqlite` to
-reuse bundled catalog embeddings in the CLI and TUI. The file lives under
+The CLI and TUI automatically share a disk cache. The first semantic or
+hybrid request asks before embedding missing catalog entries.
+The disk cache lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.
 Queries, matches, credentials and calculator state stay out of this file.
 Changed documents are embedded again. Use `/llm retrieval rebuild` when a
 server changes a model behind the same tag without reporting a revision.
 
-A busy, corrupt or unavailable database falls back to memory. Use
+OmaRPN replaces invalid vectors and resets a corrupt database on the next
+use. Rebuilding still asks before making embedding requests. SQLite waits
+briefly for locks. If the file remains busy or inaccessible, check permissions
+and free space, then retry. Diagnostics report the error and `/ask` follows
+`llm_retrieval_fallback`.
+
+Use
 `/llm retrieval clear` for the configured namespace. With the embedding
 model unset, confirm to clear all catalog vectors. Status reports the last
 active snapshot without opening the database.

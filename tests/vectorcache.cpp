@@ -31,13 +31,19 @@ int main(int argc, char **argv) {
     sqlite3 *db = nullptr;
     CHECK(sqlite3_open(path, &db) == SQLITE_OK);
     auto execute = [&](const char *sql) { CHECK(sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK); };
+    execute("BEGIN EXCLUSIVE");
+    CHECK(!Cache::read(key, hashes, snapshot));
+    execute("ROLLBACK");
+    CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.size() == 1);
     execute("BEGIN IMMEDIATE");
     CHECK(!Cache::save(key, hashes, index));
     execute("ROLLBACK");
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.size() == 1);
     CHECK(Cache::save(key, hashes, index));
-    execute("UPDATE vectors_v1 SET data=zeroblob(8)");
-    CHECK(!Cache::read(key, hashes, snapshot));
+    execute("UPDATE vectors_v1 SET data=zeroblob(8) WHERE id='example.one'");
+    CHECK(Cache::read(key, hashes, snapshot) && snapshot.dirty && snapshot.rows.size() == 1);
+    CHECK(snapshot.rows.contains("example.two"));
+    CHECK(Cache::save(key, hashes, index));
     sqlite3_close(db);
     CHECK(Cache::clear(key));
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.isEmpty());
@@ -48,5 +54,22 @@ int main(int argc, char **argv) {
     CHECK(file.open(QIODevice::WriteOnly));
     file.write("broken");
     file.close();
+    CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.isEmpty());
+    CHECK(Cache::save(key, hashes, index));
+    CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.size() == 2);
+    // The schema is readable, but the catalog root page has an invalid type.
+    CHECK(file.open(QIODevice::ReadWrite));
+    CHECK(file.seek(16));
+    const auto size = file.read(2);
+    CHECK(size.size() == 2);
+    const int pageSize = 256 * static_cast<unsigned char>(size[0]) + static_cast<unsigned char>(size[1]);
+    CHECK(file.seek(pageSize == 1 ? 65536 : pageSize));
+    CHECK(file.putChar('X'));
+    file.close();
+    CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.isEmpty());
+    CHECK(Cache::save(key, hashes, index));
+    CHECK(file.rename(path + ".original"));
+    CHECK(file.link(path));
     CHECK(!Cache::read(key, hashes, snapshot));
+    CHECK(QFile::symLinkTarget(path) == file.fileName());
 }

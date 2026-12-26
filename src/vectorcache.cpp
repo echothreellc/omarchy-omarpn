@@ -44,6 +44,18 @@ struct Database {
         sqlite3_db_config(db, SQLITE_DBCONFIG_DEFENSIVE, 1, nullptr);
         sqlite3_db_config(db, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, nullptr);
         sqlite3_limit(db, SQLITE_LIMIT_LENGTH, 65536);
+        return initialize() || recover(sqlite3_errcode(db));
+    }
+    bool recover(int error) {
+        // SQLite coordinates the reset with other connections. Never unlink a
+        // busy database or interpret permissions and I/O failures as corruption.
+        if (error != SQLITE_CORRUPT && error != SQLITE_NOTADB) return false;
+        if (sqlite3_db_config(db, SQLITE_DBCONFIG_RESET_DATABASE, 1, nullptr) != SQLITE_OK) return false;
+        const bool reset = exec("VACUUM");
+        return sqlite3_db_config(db, SQLITE_DBCONFIG_RESET_DATABASE, 0, nullptr) == SQLITE_OK &&
+               reset && initialize();
+    }
+    bool initialize() {
         return exec("PRAGMA max_page_count=16384; PRAGMA temp_store=MEMORY;"
                     "CREATE TABLE IF NOT EXISTS vectors_v1("
                     "ns BLOB, id TEXT, hash BLOB, dim INTEGER CHECK(dim BETWEEN 1 AND 8192), "
@@ -123,16 +135,19 @@ QList<Candidate> rank(const Index &index, const QList<float> &query) {
     return result;
 }
 
-bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out) {
-    Database db;
+static bool loadRows(Database &db, const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out) {
     Statement q;
-    if (!db.open() || !q.prepare(db, "SELECT id,hash,dim,data,built FROM vectors_v1 WHERE ns=? LIMIT 1025")
+    if (!q.prepare(db, "SELECT id,hash,dim,data,built FROM vectors_v1 WHERE ns=? LIMIT 1025")
         || !q.blob(1, key)) return false;
     Snapshot snapshot;
     int dimension = 0;
     int rc, rows = 0;
     while ((rc = sqlite3_step(q.s)) == SQLITE_ROW) {
-        if (++rows > 1024) return false;
+        if (++rows > 1024) {
+            out = {};
+            out.dirty = true;
+            return true;
+        }
         const auto id = QString::fromUtf8(q.bytes(0));
         if (!hashes.contains(id) || hashes.value(id) != q.bytes(1)) {
             snapshot.dirty = true;
@@ -140,8 +155,10 @@ bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapsh
         }
         const int n = sqlite3_column_int(q.s, 2);
         const auto bytes = q.bytes(3);
-        if (n < 1 || n > 8192 || bytes.size() != n * 4 || (dimension && n != dimension)) return false;
-        dimension = n;
+        if (n < 1 || n > 8192 || bytes.size() != n * 4) {
+            snapshot.dirty = true;
+            continue;
+        }
         QList<float> row(n);
         double norm = 0;
         for (int i = 0; i < n; ++i) {
@@ -149,12 +166,30 @@ bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapsh
             memcpy(&row[i], &bits, 4);
             norm += double(row[i]) * row[i];
         }
-        if (!std::isfinite(norm) || std::abs(norm - 1.) > .0001 || snapshot.rows.contains(id)) return false;
+        if (!std::isfinite(norm) || std::abs(norm - 1.) > .0001) {
+            snapshot.dirty = true;
+            continue;
+        }
+        if ((dimension && n != dimension) || snapshot.rows.contains(id)) {
+            out = {};
+            out.dirty = true;
+            return true;
+        }
+        dimension = n;
         snapshot.rows.insert(id, row);
         snapshot.rebuilt = QDateTime::fromSecsSinceEpoch(sqlite3_column_int64(q.s, 4)).toUTC().toString(Qt::ISODate);
     }
     if (rc != SQLITE_DONE) return false;
     out = std::move(snapshot);
+    return true;
+}
+
+bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapshot &out) {
+    Database db;
+    if (!db.open()) return false;
+    if (loadRows(db, key, hashes, out)) return true;
+    if (!db.recover(sqlite3_errcode(db.db))) return false;
+    out = {};
     return true;
 }
 

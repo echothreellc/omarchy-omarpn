@@ -21,7 +21,6 @@ const QMap<QString, Setting> &Config::registry() {
         {"llm_retrieval_fallback", {"off", "off|keywords|error"}},
         {"llm_retrieval_count", {"2", "1–10000"}},
         {"llm_retrieval_budget", {"512", "1–1000000"}},
-        {"llm_retrieval_cache", {"memory", "memory|sqlite"}},
         {"angle", {"deg", "deg|rad|grad"}}, {"base", {"dec", "bin|oct|dec|hex"}},
         {"word_size", {"64", "1–64"}}, {"default_session", {{}, "NAME"}},
         {"precision", {"10", "1–20", "significant"}},

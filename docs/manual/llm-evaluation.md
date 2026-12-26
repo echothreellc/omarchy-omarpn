@@ -61,7 +61,8 @@ Reports retain flags and bundled reference IDs without the model's tokens.
 Use `--with-retrieval` or `--all` with a configured embedding model or
 an explicit `--embedding-model`. Both run solver-only, keywords, semantic
 and hybrid on identical cases, rotating the starting mode. The driver
-shares an in-memory catalog across fresh calculators. It disables fallback
+shares a temporary disk cache across fresh calculators, isolated from the
+interactive cache. It disables fallback
 for the experiment. A missing embedding model or failed search stops the
 run. Keep the model revisions and configuration list identical for release
 comparisons. Earlier two-mode reports remain separate.

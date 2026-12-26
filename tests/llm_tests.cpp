@@ -23,6 +23,7 @@ using namespace Terminal::Llm;
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     Terminal::Config settings;
+    CHECK(!settings.assign("llm_retrieval_cache", "memory"));
     const auto lookup = [&](const QString &text) { return Terminal::Knowledge::select(text, settings); };
     CHECK(settings.value("llm_retrieval_count") == "2" && settings.value("llm_retrieval_budget") == "512");
     CHECK(lookup("20% of 450").mode == "off");
@@ -283,6 +284,7 @@ int main(int argc, char **argv) {
     CHECK(root.isValid());
     qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
     qputenv("XDG_STATE_HOME", root.path().toUtf8());
+    qputenv("XDG_CACHE_HOME", root.path().toUtf8());
     using Terminal::Workspace;
     using Status = Workspace::StoryStatus;
     CHECK(config.assign("llm_retrieval_mode", "keywords"));

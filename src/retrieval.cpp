@@ -52,8 +52,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         if (embeddingAttempt) embeddingAttempt(building, timer.elapsed(), response);
         return requested == generation ? response.error : Error::Cancelled;
     };
-    const bool persistent = settings.value("llm_retrieval_cache") == "sqlite";
-    if (persistent || rebuild || index.ids.isEmpty() || index.revision != revision) {
+    {
         Index next;
         next.revision = revision;
         QStringList documents;
@@ -68,11 +67,11 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         QMap<QString, QByteArray> hashes;
         for (int i = 0; i < documents.size(); ++i) hashes.insert(next.ids.at(i), Cache::digest(documents.at(i)));
         Cache::Snapshot snapshot;
-        bool store = persistent && Cache::read(key, hashes, snapshot);
+        if (!Cache::read(key, hashes, snapshot)) {
+            index = {};
+            return Error::CacheUnavailable;
+        }
         if (rebuild) snapshot = {};
-        if (persistent && !store && !rebuild && index.revision == revision && index.ids == next.ids)
-            for (int i = 0; i < index.ids.size(); ++i)
-                snapshot.rows[index.ids.at(i)] = index.values.mid(i * index.dimension, index.dimension);
         QStringList missing, ids;
         for (int i = 0; i < documents.size(); ++i) {
             const auto &id = next.ids.at(i);
@@ -97,7 +96,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
             auto error = embed(inputs, response, true);
             if (error != Error::None) return error;
             if (next.dimension && response.dimension != next.dimension) {
-                if (store && !rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline);
+                if (!rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline);
                 return Error::Invalid;
             }
             next.dimension = response.dimension;
@@ -106,10 +105,10 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         }
         for (const auto &id : std::as_const(next.ids)) next.values.append(snapshot.rows.value(id));
         next.rebuilt = calls ? QDateTime::currentDateTimeUtc().toString(Qt::ISODate) : snapshot.rebuilt;
-        if (store && (calls || snapshot.dirty)) store = Cache::save(key, hashes, next);
-        if (store) next.cache = "sqlite";
-        else if (persistent) next.warning = "sqlite unavailable";
-        if (!next.warning.isEmpty() && progress) progress(next.warning);
+        if ((calls || snapshot.dirty) && !Cache::save(key, hashes, next)) {
+            index = {};
+            return Error::CacheUnavailable;
+        }
         index = std::move(next);
     }
     if (question.isEmpty()) return Error::None;
@@ -121,7 +120,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     if (error != Error::None) return error;
     if (response.dimension != index.dimension) {
         index = {};
-        if (persistent) Cache::clear(cacheKey());
+        if (!Cache::clear(cacheKey())) return Error::CacheUnavailable;
         return Error::Invalid;
     }
     const auto elapsed = timer.restart();
@@ -139,25 +138,18 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
             alternate.ids.join(", ") + " " + alternate.reason + "\n" + alternate.hints.join("");
     }
     selection.searchUs = micros;
-    selection.details.prepend(QString("embedding_model = %1  cache = %2  embedding_ms = %3  search_us = %4  candidates = %5\n")
-        .arg(model, index.cache).arg(elapsed).arg(micros).arg(candidates.size()));
+    selection.details.prepend(QString("embedding_model = %1  cache = disk  embedding_ms = %2  search_us = %3  candidates = %4\n")
+        .arg(model).arg(elapsed).arg(micros).arg(candidates.size()));
     return Error::None;
 }
 
 QString Client::retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait) {
     if (action == "clear") {
         const auto key = cacheKey();
-        const bool persistent = settings.value("llm_retrieval_cache") == "sqlite";
-        if (key.isEmpty() || !persistent) {
-            const auto prompt = key.isEmpty() ? QObject::tr("Clear all cached catalog vectors? [y/N]")
-                                              : QObject::tr("Clear catalog vectors on disk too? [y/N]");
-            if (!confirm || !confirm(prompt)) {
-                index = {};
-                return statusLocal();
-            }
-        }
+        if (key.isEmpty() && (!confirm || !confirm(QObject::tr("Clear all cached catalog vectors? [y/N]"))))
+            return statusLocal();
         index = {};
-        if (!Cache::clear(key)) return "sqlite unavailable";
+        if (!Cache::clear(key)) return failure(Error::CacheUnavailable);
     } else if (action != "status") {
         if (action == "test" && question.trimmed().isEmpty()) return "/llm retrieval test TEXT";
         Knowledge::Selection selection;
@@ -174,14 +166,14 @@ QString Client::retrieval(const QString &action, const QString &question, const 
 }
 
 QString Client::statusLocal() const {
-    return QString("llm_embedding_model = %1\nrevision = %2\ncache = %9 (%10)\nbackend = %11\n"
+    return QString("llm_embedding_model = %1\nrevision = %2\ncache = disk\nbackend = %9\n"
                    "status = %3\nentries = %4/%5\ndimensions = %6\nbytes = %7\nrebuilt = %8")
         .arg(settings.value("llm_embedding_model"), index.revision,
              !canEmbed() ? "disabled" : index.ids.isEmpty() ? "not initialized" : "ready")
         .arg(index.ids.size()).arg(Knowledge::library().size()).arg(index.dimension)
         .arg(index.values.size() * sizeof(float)).arg(index.rebuilt)
-        .arg(index.cache, settings.value("llm_retrieval_cache"), Cache::vectorAvailable() ? "sqlite-vec" : "sqlite-vec unavailable") +
-        "\npending = " + QString::number(Knowledge::library().size() - index.ids.size()) + "\n" + index.warning;
+        .arg(Cache::vectorAvailable() ? "sqlite-vec" : "sqlite-vec unavailable") +
+        "\npending = " + QString::number(Knowledge::library().size() - index.ids.size());
 }
 }
 

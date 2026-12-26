@@ -794,7 +794,6 @@ highlight = {highlight}
         settings = retrieval / "omarpn-cli/config"
         settings.parent.mkdir(parents=True)
         settings.write_text(config.read_text().replace("llm_model = demo\n", ""))
-        settings.write_text(settings.read_text() + "llm_retrieval_cache = sqlite\n")
         private_env = dict(env, XDG_CONFIG_HOME=str(retrieval), XDG_STATE_HOME=str(retrieval),
                            XDG_CACHE_HOME=str(retrieval / "cache"))
         with terminal(private_env) as term:
@@ -821,6 +820,7 @@ highlight = {highlight}
                     term.send("\x1b")
                     time.sleep(.1)
         cache = retrieval / "cache/omarpn/catalog.sqlite"
+        assert cache.exists() == vectors
         if cache.exists():
             assert b"private discount" not in cache.read_bytes() and b"fixture-only" not in cache.read_bytes()
             count = len(server.calls)
@@ -828,6 +828,17 @@ highlight = {highlight}
                 term.send("/llm retrieval build\r")
                 term.expect("ready")
                 assert len(server.calls) == count
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
+            cache.write_bytes(b"broken database")
+            with terminal(private_env) as term:
+                term.send("/llm retrieval build\r")
+                term.expect("[y/N]")
+                assert len(server.calls) == count
+                term.send("y\r")
+                term.expect("ready")
+                assert len(server.calls) > count and cache.read_bytes().startswith(b"SQLite format 3")
                 if tui:
                     term.send("\x1b")
                     time.sleep(.1)
