@@ -172,6 +172,9 @@ void Client::record(const Request &request, const Response &response, const QStr
                  "  context = " + settings.value("llm_context_size") +
                  "  max_tokens = " + settings.value("llm_max_tokens");
         const auto &refs = request.references;
+        lines << QString("functions = [%1]  function_tokens_estimate = %2")
+            .arg(refs.functions.tokens.join(", ")).arg(refs.functions.estimate);
+        if (!refs.functions.scores.isEmpty()) lines << "function_scores = " + refs.functions.scores.join(", ");
         if (!refs.mode.isEmpty()) {
             lines << "retrieval_requested = " + settings.value("llm_retrieval_mode");
             if (!refs.details.isEmpty()) lines << refs.details;

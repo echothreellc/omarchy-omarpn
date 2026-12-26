@@ -46,6 +46,23 @@ int main(int argc, char **argv) {
     CHECK(settings.assign("llm_retrieval_mode", "off"));
     CHECK(lookup("20% off").mode == "off" && lookup("20% off").ids.isEmpty());
     CHECK(Terminal::Knowledge::help("sale price").usage.startsWith("percent.discount"));
+    {
+        using namespace Terminal::Knowledge;
+        const auto found = discover("sine and cosine of 30 plus log10", {}, FunctionMode::Lexical, "RAD");
+        CHECK(found.tokens.contains("sin") && found.tokens.contains("cos") && found.tokens.contains("log"));
+        CHECK(found.lines.join("").contains("RAD") && found.estimate <= 512);
+        CHECK(discover("square root", {}, FunctionMode::Lexical, "DEG").tokens.isEmpty());
+        CHECK(discover("log10", {}, FunctionMode::Lexical, "DEG", 1).tokens.isEmpty());
+        CHECK(discover("log10", {}, FunctionMode::Base, "DEG").tokens.isEmpty());
+        CHECK(discover("sin", {}, FunctionMode::Lexical, {}).tokens.isEmpty());
+        CHECK(discover("anything", {}, FunctionMode::Full, "DEG").tokens.size() == 21);
+        QMap<QString,double> scores{{"natural-log", .8}, {"absolute", .8}, {"power", .2}};
+        auto vector = discover("growth", scores, FunctionMode::Dynamic, "DEG");
+        CHECK(vector.tokens == QStringList({"abs", "ln"}));
+        vector.dropLast();
+        CHECK(vector.tokens == QStringList{"abs"} && vector.lines.first().toUtf8().size() == vector.estimate);
+        CHECK(discover("unrelated", {{"absolute",.1}}, FunctionMode::Dynamic, "DEG").tokens.isEmpty());
+    }
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);

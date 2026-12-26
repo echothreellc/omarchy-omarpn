@@ -61,6 +61,56 @@ CommandHelp help(const QString &topic) {
     return {};
 }
 
+// Only trusted catalog text enters the system instructions. The question is
+// used locally for ranking and never interpolated into the definitions.
+FunctionSet discover(QString question, const QMap<QString, double> &scores, FunctionMode mode,
+                     const QString &angle, int budget) {
+    FunctionSet result;
+    if (mode == FunctionMode::Base) return result;
+    struct Match { const Restricted::Operation *op; int priority; double similarity; };
+    QList<Match> matches;
+    const auto text = normalize(question.replace("π", " pi ").replace("^", " power "));
+    const auto contains = [&](const QString &phrase) {
+        return text.contains(normalize(phrase));
+    };
+    const bool flat = !scores.isEmpty() && std::all_of(scores.begin(), scores.end(),
+        [&](double score) { return score == scores.first(); });
+    for (const auto &op : Restricted::functions()) {
+        int priority = 0;
+        const auto score = scores.value(op.id, 0);
+        if (mode == FunctionMode::Full) priority = 1;
+        else {
+            if (mode == FunctionMode::Dynamic && !flat && score >= .65) priority = 1;
+            if (std::any_of(op.aliases.begin(), op.aliases.end(), contains)) priority = 2;
+            if (op.token != "ten" && contains(op.token)) priority = 3;
+            if (op.token == "fact" && question.contains(QRegularExpression(R"(\d!)"))) priority = 3;
+            if (op.token == "square" && contains("square root") && !contains("squared")) priority = 0;
+            if (op.token == "root" && contains("square root") && !contains("cube root")) priority = 0;
+        }
+        if (priority && (!op.angular || !angle.isEmpty())) matches.append({&op, priority, score});
+    }
+    std::sort(matches.begin(), matches.end(), [](const auto &a, const auto &b) {
+        if (a.priority != b.priority) return a.priority > b.priority;
+        if (a.similarity != b.similarity) return a.similarity > b.similarity;
+        return a.op->id < b.op->id;
+    });
+    for (const auto &match : matches) {
+        const auto &op = *match.op;
+        const auto unit = op.angular ? " (" + angle + ")" : QString();
+        const auto example = op.keepsY ? QString("200 15 % - = 170") :
+            op.example.join(' ') + (op.operands.isEmpty() ? " ~ " : " = ") + op.expected;
+        const auto line = op.inputs() + op.token + "  " + op.description + unit +
+            (op.keepsY ? ", keeps y" : "") + ". " + example + "\n";
+        if (mode != FunctionMode::Full &&
+            (result.tokens.size() >= 6 || result.estimate + line.toUtf8().size() > budget)) continue;
+        result.tokens << op.token;
+        result.lines << line;
+        result.scores << op.token + "=" + QString::number(match.similarity, 'f', 3);
+        result.estimate += line.toUtf8().size();
+    }
+    return result;
+}
+
 void Selection::dropLast() {
     estimate -= hints.takeLast().toUtf8().size();
     ids.removeLast();

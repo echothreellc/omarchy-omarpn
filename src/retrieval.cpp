@@ -142,6 +142,8 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     if (diagnostic) {
         for (const auto &item : ranked.mid(0, 6))
             selection.details += QString("\nfunction %1 %2").arg(item.id).arg(item.score, 0, 'f', 4);
+        const auto suggested = Knowledge::discover(question, selection.functionScores, Knowledge::FunctionMode::Dynamic, "DEG");
+        selection.details += "\nfunction_candidates = " + suggested.tokens.join(", ");
         const auto alternate = choose(candidates, question, true, budget, model);
         selection.details += "\n" + alternate.details + "\nhybrid_selected = " +
             alternate.ids.join(", ") + " " + alternate.reason + "\n" + alternate.hints.join("");

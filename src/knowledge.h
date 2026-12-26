@@ -18,7 +18,21 @@ struct Entry {
 
 const QList<Entry> &library();
 QString normalize(QString text);
+enum class FunctionMode { Base, Lexical, Dynamic, Full };
+struct FunctionSet {
+    QStringList tokens, lines, scores;
+    int estimate = 0;
+    void dropLast() {
+        estimate -= lines.takeLast().toUtf8().size();
+        tokens.removeLast();
+        scores.removeLast();
+    }
+};
+FunctionSet discover(QString question, const QMap<QString, double> &scores,
+                     FunctionMode mode, const QString &angle, int budget = 512);
+
 struct Selection {
+    FunctionSet functions;
     QString mode, reason, details;
     QStringList ids, hints;
     QMap<QString, double> functionScores;

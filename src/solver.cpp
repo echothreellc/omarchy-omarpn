@@ -32,8 +32,7 @@ Request storyRequest(const QString &question) {
         "x is the top, y the next real. Only these operations are allowed:\n")
         .arg(promptRevision).arg(schemaRevision).arg(catalogRevision);
     for (const auto &op : Restricted::catalog(Restricted::Profile::Story)) {
-        const QString order = op.operands.size() == 2 ? "y x " : "x ";
-        request.instructions += order + op.token + " example " +
+        request.instructions += op.inputs() + op.token + " example " +
             compact(QJsonArray::fromStringList(op.example)) + " = " + op.expected + '\n';
     }
     return request;
@@ -178,10 +177,13 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         attempt.references = references;
         Error error;
         while (true) {
-            attempt.instructions = request.instructions + attempt.references.hints.join("");
+            attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
+                                   attempt.references.hints.join("");
             error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
-            if (error != Error::Budget || attempt.references.ids.isEmpty()) break;
-            attempt.references.dropLast();
+            if (error != Error::Budget) break;
+            if (!attempt.references.ids.isEmpty()) attempt.references.dropLast();
+            else if (!attempt.references.functions.tokens.isEmpty()) attempt.references.functions.dropLast();
+            else break;
         }
         if (error != Error::None) return fail(error);
         QElapsedTimer timer;

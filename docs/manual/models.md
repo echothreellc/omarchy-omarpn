@@ -83,7 +83,10 @@ and example before trying the solver separately. No diagnostic invokes the solve
 ### Shared index cache
 
 The CLI and TUI share a disk cache with separate entries for functions and worked examples.
-Both searches reuse one query embedding. The first semantic or
+Both searches reuse one query embedding. `/llm retrieval test TEXT` lists
+candidate functions separately from example IDs. The solver prompt reserves
+space for up to six additional definitions. Whole examples are dropped first
+if context is tight. Use `/llm inspect` to check the final selection. The first semantic or
 hybrid request embeds any missing catalog entries without a separate prompt.
 The disk cache lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.
