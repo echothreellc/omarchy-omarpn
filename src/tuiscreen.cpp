@@ -327,7 +327,7 @@ void appHeader(const QString &label = {}, bool shortcut = false) {
     else if (!text.empty()) put(0, 9, text, width, A_BOLD);
 }
 
-void inputLine(int row, const Draft &draft, const std::wstring &marker, const std::vector<int> &styles = {}) {
+void inputLine(int row, const Draft &draft, const std::wstring &marker) {
     const int col = cells(marker) + 2;
     const int width = COLS - col - 1;
     put(row, 1, marker, col - 2, A_BOLD | COLOR_PAIR(3));
@@ -339,8 +339,7 @@ void inputLine(int row, const Draft &draft, const std::wstring &marker, const st
     for (size_t i = start; i < draft.text.size(); ++i) {
         const int n = wcwidth(draft.text[i]);
         if (x + n > COLS - 1) break;
-        int style = styles.empty() ? A_NORMAL : styles[i];
-        if (i >= draft.first() && i < draft.last()) style |= A_REVERSE;
+        const int style = i >= draft.first() && i < draft.last() ? A_REVERSE : A_NORMAL;
         put(row, x, draft.text.substr(i, 1), n, style);
         x += n;
     }
@@ -428,13 +427,37 @@ void workspace(const View &view, int last) {
     }
 }
 
-void report(const QStringList &lines, int &scroll, int height, const QString &title, bool preview = false, int left = 0) {
+void report(const QStringList &lines, int &scroll, int height, const QString &title, bool preview = false, int left = 0,
+            const QString &scheme = {}) {
     // Wrap the original strings afresh on resize. Never feed display text back to the engine.
     const int top = LINES - 3 - height;
     const int margin = title.isEmpty() ? 0 : 2;
     if (margin) frame(top, left, LINES - 2, COLS - left, title);
     const int width = COLS - left - 2 * margin;
     std::vector<std::wstring> rows;
+    const int noticeStyle = A_BOLD | COLOR_PAIR(scheme == "https" ? 2 : 4);
+    int noticeRows = 0;
+    if (scheme == "http" || scheme == "https") {
+        const auto message = scheme == "https" ? QObject::tr("Using encrypted communications to API")
+                                               : QObject::tr("Using unencrypted communications to API");
+        const auto notice = printable(message);
+        const int column = 5 + cells(printable(title));
+        if (column + cells(notice) + 3 <= COLS) {
+            put(top, column, L" " + notice + L" ", COLS - column - 1, noticeStyle);
+        } else {
+            // Keep the entire notice readable on narrow terminals.
+            std::wstring row;
+            for (const auto &word : message.split(' ')) {
+                const auto next = row.empty() ? printable(word) : row + L" " + printable(word);
+                if (cells(next) > width && !row.empty()) {
+                    rows.push_back(row);
+                    row = printable(word);
+                } else row = next;
+            }
+            rows.push_back(row);
+            noticeRows = int(rows.size());
+        }
+    }
     for (const auto &line : lines) {
         const auto text = printable(line);
         size_t start = 0;
@@ -453,7 +476,8 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
     }
     scroll = qBound(0, scroll, qMax(0, int(rows.size()) - height));
     for (int row = 0; row < height && row + scroll < int(rows.size()); ++row) {
-        put(top + 1 + row, left + margin, rows[row + scroll], width);
+        put(top + 1 + row, left + margin, rows[row + scroll], width,
+            row + scroll < noticeRows ? noticeStyle : A_NORMAL);
     }
 }
 }
@@ -828,6 +852,29 @@ static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
     return styles;
 }
 
+static int draftHeight(const Layout &layout) {
+    return qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
+}
+
+static void drawDraft(const Draft &draft, const Layout &layout, int top, int height,
+                      const std::vector<int> &styles, bool question = false) {
+    const auto marker = question ? L"?" : wcwidth(L'›') == 1 ? L"›" : L">";
+    const int first = qMax(0, layout.current - height + 1);
+    for (int i = 0; i < height; ++i) {
+        const auto &row = layout.rows[first + i];
+        if (i + first == 0) put(top + i, 1, marker, 1, A_BOLD | COLOR_PAIR(3));
+        int x = 3;
+        for (size_t j = row.begin; j < row.end; ++j) {
+            const int n = wcwidth(draft.text[j]);
+            int style = styles.empty() ? A_NORMAL : styles[j];
+            if (j >= draft.first() && j < draft.last()) style |= A_REVERSE;
+            put(top + i, x, draft.text.substr(j, 1), n, style);
+            x += n;
+        }
+    }
+    move(top + layout.current - first, 3 + layout.column);
+}
+
 bool Screen::freshInput() {
     return !pasting && flushinp() != ERR;
 }
@@ -847,7 +894,9 @@ Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll
         if (small()) resizeNotice();
         else {
             const int width = COLS - 4;
-            const int height = LINES - 5 - int(input != nullptr);
+            const auto layout = input ? input->layout(draftWidth()) : Layout{};
+            const int lines = input ? draftHeight(layout) : 0;
+            const int height = LINES - 5 - (input ? lines + 2 : 0);
             std::vector<std::wstring> rows;
             for (const auto &line : body.split('\n')) {
                 const auto text = printable(line);
@@ -874,12 +923,18 @@ Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll
             put(LINES - 1, 1, printable(footer), COLS - 2, A_BOLD);
             if (input) {
                 const bool color = mode == StoryMode::Edit && engine && highlightInput;
-                inputLine(LINES - 2, *input, L">", color ? draftStyles(*input, *engine) : std::vector<int>{});
+                const int top = LINES - lines - 2;
+                frame(top - 1, 0, top + lines, COLS);
+                drawDraft(*input, layout, top, lines, color ? draftStyles(*input, *engine) : std::vector<int>{},
+                          mode == StoryMode::Normal);
             }
         }
         if (refresh() == ERR) return {Key::Error};
     }
     auto event = next(mode == StoryMode::Waiting ? 25 : 75);
+    // Wrapped private drafts use arrows for cursor movement and page keys for the panel.
+    if (input && mode == StoryMode::Normal && (event.key == Key::Up || event.key == Key::Down))
+        return small() ? Event{Key::Idle} : event;
     switch (event.key) {
     case Key::Error: case Key::Close: stopping = 1; return {Key::Cancel};
     case Key::Interrupt: case Key::Quit: case Key::Escape: case Key::External: return {Key::Cancel};
@@ -1067,15 +1122,14 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     }
     if (!view.report.isEmpty()) {
         curs_set(0);
-        report(view.report, view.scroll, pageSize(Page::None), view.reportTitle);
+        report(view.report, view.scroll, pageSize(Page::None), view.reportTitle, false, 0, view.reportScheme);
         if (reportHints.isEmpty()) reportHints = hints(false, true);
         drawHints(reportHints);
         return finish();
     }
     const bool boxed = view.frozen.isEmpty() || LINES >= 14;
     const auto layout = draft.layout(draftWidth());
-    const int height = view.search || !view.frozen.isEmpty() ? 1 :
-        qMin(int(layout.rows.size()), qBound(1, LINES - 8, 5));
+    const int height = view.search || !view.frozen.isEmpty() ? 1 : draftHeight(layout);
     const int top = LINES - height - 1 - int(boxed);
     const int choices = qMin(int(view.candidates.size()), qBound(1, top - 8, view.palette == View::Commands ? 13 : view.palette ? 9 : 5));
     const int extra = view.search ? qMin(3, LINES - 10) : 0;
@@ -1161,20 +1215,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     if (!choices && layout.rows.back().line > 1 && view.message.isEmpty())
         right(top - 1, 2, width - 2, " " + QObject::tr("Line %1").arg(layout.rows[layout.current].line) + " ");
     const auto styles = highlightInput ? draftStyles(draft, engine) : std::vector<int>{};
-    const int first = qMax(0, layout.current - height + 1);
-    for (int i = 0; i < height; ++i) {
-        const auto &row = layout.rows[first + i];
-        if (i + first == 0) put(top + i, 1, wcwidth(L'›') == 1 ? L"›" : L">", 1, A_BOLD | COLOR_PAIR(3));
-        int x = 3;
-        for (size_t j = row.begin; j < row.end; ++j) {
-            const int n = wcwidth(draft.text[j]);
-            int style = styles.empty() ? A_NORMAL : styles[j];
-            if (j >= draft.first() && j < draft.last()) style |= A_REVERSE;
-            put(top + i, x, draft.text.substr(j, 1), n, style);
-            x += n;
-        }
-    }
-    move(top + layout.current - first, 3 + layout.column);
+    drawDraft(draft, layout, top, height, styles);
     return finish();
 }
 }

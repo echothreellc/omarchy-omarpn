@@ -380,8 +380,9 @@ line per submission.
 
 Configure a [solver](models.md), then type `/ask What is half of 42?` at
 an idle interactive prompt. Space after `/ask` opens a private input line.
-Check the destination before granting consent. Approval lasts until settings
-change or the process exits. Provider logs and terminal scrollback can
+Check the destination with `/llm status`. Network HTTP sends questions
+immediately. HTTPS and loopback ask for confirmation once per configuration
+in each process. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 

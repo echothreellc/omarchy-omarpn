@@ -223,16 +223,42 @@ def check_inspection_lifetime(env, server):
 def check_security(env, server, config, native):
     server.calls.clear()
     original = config.read_text()
-    # No request leaves the process. Both clients must show the warning
-    # and ask before sending even a public test to a network HTTP URL.
-    config.write_text("llm_url = http://192.0.2.1:11434\nllm_model = demo\n")
+    # HTTP status is local. Diagnostics retain their separate approval.
+    config.write_text("llm_url = http://192.0.2.1:11434\nllm_model = demo\n"
+                      "llm_api_key_env = MISSING_FIXTURE_KEY\n")
     with terminal(env, "--fresh") as term:
+        term.send("/llm status\r")
+        if tui:
+            term.expect("LLM Status")
+            assert b"\x1b[31m" in term.expect("Using unencrypted communications to API")
+        term.expect("llm_consent = auto")
+        if not tui:
+            term.expect("Unencrypted HTTP")
+        if tui:
+            term.send("\x1b")
+            time.sleep(.1)
         term.send("/llm test\r")
-        term.expect("Unencrypted HTTP")
+        term.expect("Test a public example")
         term.expect("192.0.2.1")
         term.expect("[y/N]")
         term.send("n\r")
         term.expect("Cancelled")
+        # The missing key stops the request before any socket opens.
+        term.send("/ask fixture question\r")
+        assert b"[y/N]" not in term.expect("llm_api_key_env")
+    if tui:
+        config.write_text("llm_url = https://example.org/v1\nllm_model = demo\n")
+        with terminal(env, "--fresh") as term:
+            term.send("/llm status\r")
+            term.expect("LLM Status")
+            assert b"\x1b[32m" in term.expect("Using encrypted communications to API")
+            termios.tcsetwinsize(term.fd, (10, 40))
+            term.proc.send_signal(signal.SIGWINCH)
+            term.expect("LLM Status")
+            term.expect("Using encrypted communications to")
+            term.expect("API")
+            term.send("\x1b")
+            time.sleep(.1)
     config.write_text(original)
     with terminal(env, "--fresh") as term:
         term.send("/llm models\ry\r")
@@ -373,7 +399,15 @@ def check_tui_recovery(env, server, config):
         term.expect("Stack [1]")
         term.send("65432\x0f/ask\r")
         term.expect("Submit")
-        term.send("private action\r")
+        term.send("private action " + "x" * 90 + "\x0c")
+        term.expect("/ask")
+        term.expect("Question")
+        term.expect("╭")
+        term.expect("?")
+        term.expect("private action")
+        term.expect("╰")
+        term.expect("Submit")
+        term.send("\r")
         term.expect("[Esc] Discard")
         term.send("\x1b")
         term.expect("65432")

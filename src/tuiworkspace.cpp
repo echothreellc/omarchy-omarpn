@@ -47,6 +47,7 @@ QString Workspace::submission() {
     if (lines.size() > 1 && (last == "/show" || last == "/back" || last == "/cancel")) {
         lines.removeLast();
         if (last == "/show") {
+            view.reportScheme.clear();
             view.reportTitle = QObject::tr("Prompt");
             view.report = lines;
         }
@@ -644,12 +645,18 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         if (reply.action == Terminal::Action::Quit) return false;
         refresh();
         if (!reply.evaluation.ok()) view.frozen.clear();
+        view.reportScheme.clear();
         view.reportTitle = QObject::tr("Report");
         present(reply, output);
         output.flush();
         view.message = messages.simplified();
         if (messages.trimmed().contains('\n')) {
             view.report = messages.trimmed().split('\n');
+            if (reply.action == Terminal::Action::LlmStatus) {
+                view.reportTitle = QObject::tr("LLM Status");
+                view.reportScheme = Terminal::Llm::endpoint(config.value("llm_url")).scheme();
+                view.report.removeAll(QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text."));
+            }
             view.message.clear();
         }
     } else {

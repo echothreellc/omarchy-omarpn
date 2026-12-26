@@ -66,7 +66,7 @@ Evaluation runScript(Backend &engine, const QString &path, bool record = false);
 CommandHelp paletteHelp(const Backend &engine, const QString &topic);
 CommandHelp lookupHelp(const Backend &engine, const QString &topic);
 
-enum class Action { None, Display, Results, History, Help, Quit };
+enum class Action { None, Display, Results, History, Help, LlmStatus, Quit };
 struct Reply {
     Action action = Action::None;
     Evaluation evaluation;

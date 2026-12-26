@@ -1,4 +1,7 @@
 {
+  "LLM Status": "LLM-Status",
+  "Using unencrypted communications to API": "Unverschlüsselte Verbindung zur API",
+  "Using encrypted communications to API": "Verschlüsselte Verbindung zur API",
   "Unencrypted HTTP. Questions and any API key travel in clear text.": "Unverschlüsseltes HTTP. Fragen und ein eventuell verwendeter API-Schlüssel werden im Klartext übertragen.",
   "Calculation unavailable": "Berechnung nicht verfügbar",
   "Result added to the stack, but the session could not be saved.": "Ergebnis auf dem Stapel, aber die Sitzung konnte nicht gespeichert werden.",

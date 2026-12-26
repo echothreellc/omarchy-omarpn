@@ -71,7 +71,7 @@ struct View {
     int candidate = 0;
     QString session, angle, base, wordSize, message;
     QStringList stack, memory, results;
-    QString reportTitle;
+    QString reportTitle, reportScheme;
     QStringList report, frozen;
     int mask = 0;
     int scroll = 0;

@@ -1,4 +1,7 @@
 {
+  "LLM Status": "LLM Status",
+  "Using unencrypted communications to API": "Using unencrypted communications to API",
+  "Using encrypted communications to API": "Using encrypted communications to API",
   "Unencrypted HTTP. Questions and any API key travel in clear text.": "Unencrypted HTTP. Questions and any API key travel in clear text.",
   "Calculation unavailable": "Calculation unavailable",
   "Result added to the stack, but the session could not be saved.": "Result added to the stack, but the session could not be saved.",

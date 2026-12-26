@@ -230,10 +230,15 @@ int main(int argc, char **argv) try {
             CHECK(prefs.assign("llm_url", url));
             CHECK(prefs.assign("llm_model", "fixture"));
             Terminal::Llm::Client remote(prefs);
-            CHECK(!remote.authorize([](const QString &prompt) {
-                CHECK(prompt.contains("Unencrypted HTTP") && prompt.contains("API key"));
-                return false;
-            }));
+            CHECK(remote.authorize([](const QString &) { return false; }));
+            CHECK(remote.status().contains("llm_consent = auto"));
+            CHECK(remote.status().contains("Unencrypted HTTP"));
+            for (const auto &destination : {"https://example.org", "http://localhost:11434"}) {
+                CHECK(prefs.assign("llm_url", destination));
+                remote.configure(prefs);
+                CHECK(!remote.authorize([](const QString &) { return false; }));
+                CHECK(remote.status().contains("llm_consent = no"));
+            }
         }
         for (const auto &url : {"http://127.1", "http://key@host", "http://host?key=x",
                                 "http://localhost:0", "https://user:pass@host", "https://host?a",

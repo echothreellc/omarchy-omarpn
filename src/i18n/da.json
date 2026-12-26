@@ -1,4 +1,7 @@
 {
+  "LLM Status": "LLM-status",
+  "Using unencrypted communications to API": "Ukrypteret kommunikation med API’et",
+  "Using encrypted communications to API": "Krypteret kommunikation med API’et",
   "Unencrypted HTTP. Questions and any API key travel in clear text.": "Ukrypteret HTTP. Spørgsmål og en eventuel API-nøgle sendes i klartekst.",
   "Calculation unavailable": "Beregning utilgængelig",
   "Result added to the stack, but the session could not be saved.": "Resultatet blev lagt på stakken, men sessionen kunne ikke gemmes.",

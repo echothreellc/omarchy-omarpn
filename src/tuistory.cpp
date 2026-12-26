@@ -33,6 +33,10 @@ static std::optional<QString> readAnswer(Screen &screen, const QString &prompt, 
         auto event = screen.storyEvent(prompt, footer, scroll, &input);
         if (event.key == Key::Cancel) return {};
         if (event.key == Key::Enter) return QString::fromStdWString(input.text).trimmed();
+        if (event.key == Key::Up || event.key == Key::Down) {
+            input.vertical(screen.draftWidth(), event.key == Key::Up ? -1 : 1);
+            continue;
+        }
         if (event.key == Key::Newline) continue;
         for (auto &c : event.paste) if (c == L'\n') c = L' ';
         input.edit(event);

@@ -1,4 +1,7 @@
 {
+  "LLM Status": "État du LLM",
+  "Using unencrypted communications to API": "Communication non chiffrée avec l’API",
+  "Using encrypted communications to API": "Communication chiffrée avec l’API",
   "Unencrypted HTTP. Questions and any API key travel in clear text.": "HTTP non chiffré. Les questions et toute clé API sont transmises en clair.",
   "Calculation unavailable": "Calcul indisponible",
   "Result added to the stack, but the session could not be saved.": "Résultat ajouté à la pile, mais la session n’a pas pu être enregistrée.",

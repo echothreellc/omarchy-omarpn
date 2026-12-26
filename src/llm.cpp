@@ -63,7 +63,9 @@ void Client::configure(const Config &config) {
 
 QString Client::status() const {
     QStringList lines{"llm = " + QString(enabled() ? "on" : "off"),
-                      "llm_consent = " + QString(approved ? "yes" : "no")};
+                      "llm_consent = " + QString(enabled() && networkHttp(base) ? "auto" : approved ? "yes" : "no")};
+    if (networkHttp(base))
+        lines << QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text.");
     for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
         const auto value = it.key() == "llm_url" ? base.toString(QUrl::FullyEncoded) : it.value();
         lines << it.key() + " = " + (value.isEmpty() ? "—" : value);
@@ -86,14 +88,12 @@ QString Client::binding() const {
     QStringList binding{base.toString(QUrl::FullyEncoded)};
     for (const auto &key : {"llm_provider", "llm_model", "llm_decision_model", "llm_embedding_model", "llm_api_key_env"})
         if (!settings.value(key).isEmpty()) binding << key + QString("=") + settings.value(key);
-    if (networkHttp(base))
-        binding.prepend(QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text."));
     return binding.join("  ");
 }
 
 bool Client::authorize(const Confirm &confirm) {
     if (!enabled()) return false;
-    if (approved) return true;
+    if (networkHttp(base) || approved) return true;
     const auto requested = generation;
     approved = confirm && confirm(QObject::tr("Allow sending your questions to %1? [y/N]").arg(binding())) &&
                requested == generation;

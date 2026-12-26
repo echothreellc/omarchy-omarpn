@@ -4,6 +4,10 @@ The assistant is optional and disabled by default. Both terminal clients
 share the same settings. Use `/llm status` to inspect them locally. Startup,
 Tab completion, help and settings changes never contact a provider.
 Try the solver in the [interactive CLI](cli.md#ask-a-question) or [TUI](tui.md#ask-a-question).
+The TUI’s **LLM Status** header shows the configured connection in red for
+HTTP and green for HTTPS. The label describes the URL without testing the
+connection. On narrow screens it appears below the title.
+
 See [live evaluation](llm-evaluation.md) to benchmark models on curated questions.
 
 For a local Ollama server using its OpenAI-compatible interface, enter
@@ -17,8 +21,9 @@ For a local Ollama server using its OpenAI-compatible interface, enter
 For native Ollama, set `llm_provider` to `ollama` and use
 `http://localhost:11434` without `/v1`. For hosted services use HTTPS.
 For a server on your network, set `llm_url` to its full address, for
-example `http://192.168.1.20:11434`. HTTP outside loopback triggers an
-unencrypted connection warning during consent. Anyone on the network
+example `http://192.168.1.20:11434`. For HTTP outside loopback, submitting
+`/ask` sends the question immediately. `/llm status` shows
+`llm_consent = auto` and a cleartext warning. Anyone on the network
 path could read or alter the exchange, including any configured API key.
 Use HTTPS for sensitive questions or credentials. The client pins HTTP
 `localhost` to `127.0.0.1` and never follows redirects. Never include a
