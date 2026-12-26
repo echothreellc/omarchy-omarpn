@@ -378,7 +378,7 @@ Share a small in-memory evaluator with the [MCP calculate tool](MCP.md#shared-tr
 1. Define a reviewed catalog with canonical token, operand and result types, stack effect, examples and allowed profiles. Derive the model reference and MCP calculation descriptions from it. New engine commands remain unavailable until explicitly reviewed.
 2. Start the story profile with an empty backend, decimal input and real literals, `+`, `-`, `*`, `/` and `sqrt`. Accept only complete signed decimal strings with an optional fractional part. Limit literals to 64 digits. Use engine precision throughout. Add powers, trigonometry with explicit angle units, fractions, units and statistics after separate domain and cost tests.
 3. Validate the complete array first. Require one token per string, at most 128 tokens, stack depth at most 32, no underflow and exactly one final scalar. Check operand order with subtraction and division. Dispatch directly to reviewed engine operations. Reject aliases, names, quotes, programs, loops, shifts, registers, mode changes and terminal commands.
-4. Evaluate on private state with bounded intermediate magnitudes and a proposed 250 ms calculation deadline. Check cancellation between operations and bound individual operation costs before dispatch. A deadline alone cannot interrupt a running arithmetic call. Reject errors and nonfinite results. Return a typed `Backend::Value` and display information.
+4. Evaluate on private state with a 250 ms calculation deadline. Require each nonzero intermediate and final magnitude to be at least 10⁻²⁵⁶ and less than 10²⁵⁷. Check cancellation between operations and bound individual operation costs before dispatch. A deadline alone cannot interrupt a running arithmetic call. Reject errors and nonfinite results. Return a typed `Backend::Value` and display information.
 5. On explicit acceptance push the complete value once through a shared backend operation. Preserve prior stack values, modes, registers and LAST X. Record one undo step. Never parse the rounded preview. Discard stale results if the session, entry or revision changed.
 
 MCP may separately permit shared stack reads, keypresses and transactions. The story profile never inherits those permissions. Never pass generated text to `Terminal::Workspace::submit()`, script loading, external editors, filename completion, the shell or an MCP client. A proposal such as `["42","2","*","/save","/tmp/example"]` fails before the first operation.
@@ -543,7 +543,7 @@ Each phase groups related milestones in development order. Add regression tests,
 ### LLM-1 — Restricted calculation API
 
 - [x] **1A** Define the shared operation registry and separate story and MCP profiles.
-- [ ] **1B** Validate complete token arrays and evaluate them on private state within resource limits.
+- [x] **1B** Validate complete token arrays and evaluate them on private state within resource limits.
 - [ ] **1C** Accept a full-precision value once. Verify undo, redo, LAST X, full-stack rejection and stale-session protection.
 
 ### LLM-2 — Configuration and providers

@@ -7,6 +7,8 @@
 #include <QStringList>
 #include <QVariantMap>
 
+namespace Restricted { class Calculation; }
+
 class Backend : public QObject {
     Q_OBJECT
 public:
@@ -142,6 +144,7 @@ public:
 signals:
     void changed();
 private:
+    friend class Restricted::Calculation;
     QVariantMap preferences{{"multilineMatrices", true}, {"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     static constexpr int listDepth = 16;
     static constexpr int snapshotCellLimit = 10000;

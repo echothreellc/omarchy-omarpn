@@ -186,6 +186,69 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void restrictedEvaluation() {
+        using namespace Restricted;
+        for (auto profile : {Profile::Story, Profile::MCP}) {
+            for (const auto &op : catalog(profile)) {
+                const auto result = Calculation::evaluate(profile, op.example);
+                QCOMPARE(result.error(), Error::None);
+                QCOMPARE(result.fullText(), op.expected);
+                QCOMPARE(result.display(), op.expected);
+            }
+        }
+        const auto story = Profile::Story;
+        QCOMPARE(Calculation::evaluate(story, {"180", "2", "30", "60", "/", "+", "/"}).fullText(), "72");
+        QCOMPARE(Calculation::evaluate(story, {"-1.25", "+2", "*"}).fullText(), "-2.5");
+        const auto third = Calculation::evaluate(story, {"1", "3", "/"});
+        QCOMPARE(third.fullText(), "0." + QString(64, '3'));
+        QCOMPARE(third.display(), "0.3333333333");
+        QCOMPARE(Calculation::evaluate(story, {"1", "0", "/"}).arithmeticError(), Decimal::Error::DivisionByZero);
+        QCOMPARE(Calculation::evaluate(story, {"-1", "sqrt"}).arithmeticError(), Decimal::Error::NegativeSquareRoot);
+        QCOMPARE(Calculation::evaluate(static_cast<Profile>(99), {"1"}).error(), Error::InvalidProfile);
+
+        for (const auto &bad : QStringList{"", "1 2", " 2", "2\n", "1e3", "1.", ".1", "1,2", "１", "1_m",
+                                           "1/2", "NaN", "Inf", "√", "SQRT", "'x'", "sto", "dup", "if",
+                                           "<< 1 >>", "/save", "hex", QString(65, '1'), QString(67, '2')}) {
+            for (int i = 0; i < 3; ++i) {
+                QStringList tokens{"1", "2", "+"};
+                tokens[i] = bad;
+                QCOMPARE(Calculation::evaluate(story, tokens).error(), Error::InvalidToken);
+            }
+        }
+        // A trailing forbidden command wins over the earlier arithmetic error.
+        QCOMPARE(Calculation::evaluate(story, {"1", "0", "/", "/save"}).error(), Error::InvalidToken);
+        QCOMPARE(Calculation::evaluate(story, {"1", "-"}).error(), Error::Underflow);
+        QCOMPARE(Calculation::evaluate(story, {}).error(), Error::ResultCount);
+        QCOMPARE(Calculation::evaluate(story, {"1", "2"}).error(), Error::ResultCount);
+    }
+
+    void restrictedLimits() {
+        using namespace Restricted;
+        const auto story = Profile::Story;
+        QStringList tokens(32, "1");
+        tokens += QStringList(31, "*");
+        tokens += QStringList(65, "sqrt");
+        QCOMPARE(Calculation::evaluate(story, tokens).fullText(), "1");
+        tokens.append("sqrt");
+        QCOMPARE(Calculation::evaluate(story, tokens).error(), Error::TokenLimit);
+        QCOMPARE(Calculation::evaluate(story, QStringList(33, "1")).error(), Error::DepthLimit);
+
+        const QString large = "1" + QString(63, '0');
+        const QString tiny = "+0." + QString(62, '0') + "1";
+        for (const auto &factor : {large, tiny}) {
+            QStringList product{factor};
+            for (int i = 0; i < 3; ++i) product << factor << "*";
+            QCOMPARE(Calculation::evaluate(story, product).error(), Error::None);
+            product << factor << "*" << "0" << "*";
+            QCOMPARE(Calculation::evaluate(story, product).error(), Error::Magnitude);
+        }
+        int checks = 0;
+        const auto stopped = Calculation::evaluate(story, {"1", "0", "/"}, [&] { return ++checks == 3; });
+        QCOMPARE(stopped.error(), Error::Cancelled);
+        QVERIFY(stopped.fullText().isEmpty());
+        QCOMPARE(Calculation::evaluate(story, {"1"}, {}, QDeadlineTimer(0)).error(), Error::Timeout);
+    }
+
     void restrictedCatalog() {
         using namespace Restricted;
         for (auto profile : {Profile::Story, Profile::MCP}) {
