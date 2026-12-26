@@ -24,7 +24,10 @@ int main(int argc, char **argv) {
     Terminal::Config settings;
     const auto lookup = [&](const QString &text) { return Terminal::Knowledge::select(text, settings); };
     CHECK(settings.value("llm_retrieval_count") == "2" && settings.value("llm_retrieval_budget") == "512");
+    CHECK(lookup("20% of 450").mode == "off");
+    CHECK(settings.assign("llm_retrieval_keywords", "on"));
     CHECK(lookup("20% of 450").ids == QStringList{"percent.of"});
+
     const auto discount = lookup("20% OFF 450");
     CHECK(discount.ids == QStringList{"percent.discount"} && discount.estimate <= 512);
     CHECK(discount.hints.first().contains("120 1 25 100 / - *") && !discount.hints.first().contains("{"));
@@ -251,6 +254,7 @@ int main(int argc, char **argv) {
     qputenv("XDG_STATE_HOME", root.path().toUtf8());
     using Terminal::Workspace;
     using Status = Workspace::StoryStatus;
+    CHECK(config.assign("llm_retrieval_keywords", "on"));
     for (const QString mode : {"preview", "session"}) {
         CHECK(config.assign("llm_execution", mode));
         CHECK(config.assign("llm_timeout", "1"));

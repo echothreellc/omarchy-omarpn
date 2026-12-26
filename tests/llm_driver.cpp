@@ -68,10 +68,11 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         };
     }
     QJsonArray calls;
-    workspace.storyAttempt = [&](const QString &status, const Response &r, bool repair) {
+    workspace.storyAttempt = [&](const QString &status, const Response &r, bool repair, const Knowledge::Selection &refs) {
         calls.append(QJsonObject{{"status", status}, {"repair", repair}, {"input", r.inputTokens},
             {"output", r.outputTokens}, {"total", r.totalTokens}, {"load_ms", r.loadMs},
-            {"generation_ms", r.generationMs}});
+            {"generation_ms", r.generationMs}, {"references", QJsonArray::fromStringList(refs.ids)},
+            {"reference_estimate", refs.estimate}, {"skip", refs.reason}});
     };
     QElapsedTimer timer;
     timer.start();
@@ -90,6 +91,11 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     if (result.id) {
         // Never score rounded display text or accept a result into a session.
         const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens);
+        // Only validated numeric tokens can be compared with example literals.
+        QJsonArray numbers;
+        for (const auto &token : result.tokens)
+            if (token.size() && token.back().isDigit()) numbers.append(token);
+        row.insert("numbers", numbers);
         row.insert("value", checked.fullText());
         row.insert("unit", result.unit);
     }
@@ -105,7 +111,6 @@ int main(int argc, char **argv) {
     QString sink;
     QTextStream errors(&sink);
     if (!config.read(errors) || !sink.isEmpty()) return 2;
-    config.assign("llm_retrieval_keywords", "off"); // Solver-only baseline, independent of interactive defaults.
     const auto options = receive();
     if (options.isEmpty()) return 2;
     const auto originalProvider = config.value("llm_provider");
@@ -118,9 +123,9 @@ int main(int argc, char **argv) {
     if (originalProvider != config.value("llm_provider") || originalUrl != endpoint(config.value("llm_url")))
         config.saved.remove("llm_api_key_env");
     QJsonObject settings{{"prompt_revision",promptRevision}, {"schema_revision",schemaRevision},
-                         {"catalog_revision",catalogRevision}};
+                         {"catalog_revision",catalogRevision}, {"library_revision",Knowledge::revision}};
     for (const auto &key : {"provider","model","context_size","temperature","max_tokens","thinking",
-                            "timeout","retries","keep_alive"})
+                            "timeout","retries","keep_alive","retrieval_count","retrieval_budget"})
         settings.insert(key, config.value(QString("llm_") + key));
     settings.insert("url", endpoint(config.value("llm_url")).toString());
     settings.insert("network_http", networkHttp(endpoint(config.value("llm_url"))));
@@ -151,6 +156,7 @@ int main(int argc, char **argv) {
             continue;
         }
         if (!config.assign("llm_model", job.value("model").toString())) return 2;
+        if (!config.assign("llm_retrieval_keywords", job.value("keywords").toBool() ? "on" : "off")) return 2;
         emitObject(evaluateCase(config, job));
     }
 }

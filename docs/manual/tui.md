@@ -162,7 +162,7 @@ the CLI and TUI, with examples.
 ## Ask a question
 
 Try `/help percent.discount` for an offline example. See
-[keyword examples](models.md#keyword-examples) to adjust or disable solver hints.
+[keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
 
 After [configuring a solver](models.md), type `/ask What is half of 42?`
 and press Enter. The question stays in the calculator input box.

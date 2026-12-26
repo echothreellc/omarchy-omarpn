@@ -58,7 +58,7 @@ def run(*args, answer="y", interrupt=False):
             patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value=answer), \
             redirect_stdout(StringIO()), bench.driver() as send:
         def request(job, reserve=None):
-            if interrupt and "question" in job:
+            if interrupt and "question" in job and (interrupt is True or job["keywords"]):
                 reserve()
                 raise KeyboardInterrupt
             return send(job, reserve)
@@ -96,7 +96,7 @@ def main():
         def snapshot():
             return {f.name: f.read_bytes() for f in state.iterdir()}
         def latest():
-            return max(bench.OUTPUT.glob("*.json"))
+            return max(bench.OUTPUT.glob("[0-9]*.json"))
         before = snapshot()
         assert run("--dry-run") and not run(answer="n")
         assert run("--dry-run", "--case-ids", "basic07", "rates02")
@@ -167,6 +167,36 @@ def main():
             assert len(list((bench.OUTPUT / "baselines").glob("*.json"))) == 2
             assert bench.load_report(bench.OUTPUT / "baseline.json") == candidate
         assert server.calls == 10
+        assert run("--all", "--case-ids", "held01", "held09")
+        paired = json.loads(latest().read_text())
+        assert paired["requests"] == 5 and paired["manifest"]["limit"] == 13
+        rows = paired["rows"]
+        assert [r["configuration"] for r in rows] == ["solver-only", "keywords", "keywords", "solver-only"]
+        assert not rows[0]["attempts"][0]["references"]
+        assert rows[1]["attempts"][0]["references"] == ["percent.discount"]
+        assert rows[1]["relevant"] and not rows[2]["irrelevant"]
+        assert not any("numbers" in row for row in rows)
+        assert paired["summary"]["one + keywords"]["retrieval"]["relevant"] == 1
+        # A different example value is flagged and then discarded, even
+        # when the response was numerically valid RPN.
+        dataset, _ = bench.dataset_for(bench.PAIRED)
+        case = next(c for c in dataset["cases"] if c["id"] == "held01")
+        copy = dict(rows[1], numbers=["120", "375", "100"])
+        bench.retrieval_score(case, copy)
+        assert copy["possible_copy"] and "numbers" not in copy
+        wrong = dict(rows[1], attempts=[{"references": ["rate.time"]}])
+        bench.retrieval_score(case, wrong)
+        assert wrong["missed"] and wrong["irrelevant"] and not wrong["relevant"]
+        rows[0]["correct"], rows[1]["correct"] = True, False
+        rows[2]["correct"], rows[3]["correct"] = True, False
+        assert bench.paired_changes(paired)["one"] == {"regressions": ["held01#1"], "gains": ["held09#1"]}
+        assert not run("--compare-keywords", "--max-requests", "2")
+        assert json.loads(latest().read_text())["requests"] == 2
+        assert not run("--compare-keywords", "--case-ids", "held01", "held09", interrupt="keywords")
+        partial = latest()
+        assert run("--compare-keywords", "--case-ids", "held01", "held09", "--resume", str(partial))
+        assert json.loads(latest().read_text())["requests"] == 7
+        assert snapshot() == before
 
 
 if __name__ == "__main__":

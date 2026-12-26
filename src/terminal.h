@@ -104,7 +104,7 @@ public:
     // Benchmarks reserve a call before dispatch and observe only validated
     // status and usage. Interactive clients leave these hooks empty.
     std::function<bool()> reserveStoryCall;
-    std::function<void(const QString &, const Llm::Response &, bool)> storyAttempt;
+    std::function<void(const QString &, const Llm::Response &, bool, const Knowledge::Selection &)> storyAttempt;
     Llm::Solution solveStory(const QString &question);
     quint64 beginStory();
     enum class StorySource { Provider, Edit };

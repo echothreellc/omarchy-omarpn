@@ -17,7 +17,7 @@ const QMap<QString, Setting> &Config::registry() {
         {"llm_decision_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
         {"llm_embedding_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
         {"llm_retries", {"0", "0|1"}}, {"llm_decision_model", {{}, "MODEL"}},
-        {"llm_embedding_model", {{}, "MODEL"}}, {"llm_retrieval_keywords", {"on", "on|off"}},
+        {"llm_embedding_model", {{}, "MODEL"}}, {"llm_retrieval_keywords", {"off", "on|off"}},
         {"llm_retrieval_count", {"2", "1–10000"}},
         {"llm_retrieval_budget", {"512", "1–1000000"}},
         {"llm_retrieval_cache", {"memory", "memory|sqlite"}},

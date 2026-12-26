@@ -53,7 +53,9 @@ Both clients search 32 bundled English examples locally. Try `/help percent.disc
 or `/help sale price` offline. Tab completes reference IDs. Help queries
 follow normal command history rules. Keep private questions in `/ask`.
 
-For `/ask What is 20% off $450?`, the solver can see an example using
+Solver hints are [opt-in after the paired evaluation](llm-evaluation.md#phase-8-keyword-results).
+To try them, enter `/config set llm_retrieval_keywords on`. Then ask
+`/ask What is 20% off $450?`. The solver can see an example using
 different values. Check that the proposed RPN uses your numbers. You should
 get 360. Lookup requires no extra provider calls. Only whole examples that
 fit the budget and use supported operations are eligible. Weak matches
@@ -61,7 +63,7 @@ and tied best matches are skipped.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `llm_retrieval_keywords` | `on` | Set to `off` to omit retrieved examples. Help still works. |
+| `llm_retrieval_keywords` | `off` | Set to `on` for matching examples. Help works in either mode. |
 | `llm_retrieval_count` | `2` | Maximum references per request. Most matches use one. |
 | `llm_retrieval_budget` | `512` | Total estimated tokens for examples, conservatively counted as UTF-8 bytes. |
 

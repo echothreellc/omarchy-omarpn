@@ -742,6 +742,7 @@ llm_model = demo
 llm_api_key_env = FIXTURE_KEY
 llm_decision_model = classifier
 llm_embedding_model = embed
+llm_retrieval_keywords = on
 highlight = {highlight}
 """)
     server.calls.clear()

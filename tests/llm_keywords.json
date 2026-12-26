@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "relevant": {
+    "basic06": "multi.change",
+    "basic07": "geometry.square",
+    "percent01": "percent.discount",
+    "percent02": "percent.savings",
+    "percent03": "percent.tax",
+    "percent04": "percent.increase",
+    "percent05": "percent.original",
+    "percent07": "percent.share",
+    "percent08": "percent.of",
+    "rates01": "rate.speed",
+    "rates02": "rate.production",
+    "rates03": "rate.time",
+    "rates04": "rate.speed",
+    "rates05": "ratio.scale",
+    "rates07": "multi.fee",
+    "multi01": "multi.change",
+    "multi02": "geometry.rectangle",
+    "multi03": "average.mean",
+    "multi05": "multi.split",
+    "multi07": "multi.profit",
+    "ratio02": "ratio.scale",
+    "ratio03": "ratio.scale",
+    "ratio05": "ratio.scale",
+    "ambiguous01": "rate.speed",
+    "ambiguous02": "percent.discount",
+    "ambiguous04": "geometry.rectangle",
+    "ambiguous05": "multi.fee",
+    "held01": "percent.discount",
+    "held02": "percent.increase",
+    "held03": "percent.share",
+    "held04": "rate.production",
+    "held05": "multi.fee",
+    "held06": "multi.profit",
+    "held07": "geometry.perimeter",
+    "held08": "percent.savings"
+  },
+  "cases": [
+    {
+      "id": "held01",
+      "category": "held",
+      "question": "An annual pass is 12% off its $375 list price. How many dollars do I pay?",
+      "expected": "solved",
+      "value": "330",
+      "reference": [
+        "375",
+        "88",
+        "*",
+        "100",
+        "/"
+      ],
+      "units": [
+        "usd",
+        "dollars",
+        "$"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held02",
+      "category": "held",
+      "question": "My orchestra had 48 musicians and now has 60. What is the percentage increase?",
+      "expected": "solved",
+      "value": "25",
+      "reference": [
+        "12",
+        "48",
+        "/",
+        "100",
+        "*"
+      ],
+      "units": [
+        "percent",
+        "%"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held03",
+      "category": "held",
+      "question": "Of 85 saplings, 34 survived. What percent survived?",
+      "expected": "solved",
+      "value": "40",
+      "reference": [
+        "34",
+        "85",
+        "/",
+        "100",
+        "*"
+      ],
+      "units": [
+        "percent",
+        "%"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held04",
+      "category": "held",
+      "question": "A kiln fires 46 bowls per hour for 7 hours. How many bowls are fired?",
+      "expected": "solved",
+      "value": "322",
+      "reference": [
+        "46",
+        "7",
+        "*"
+      ],
+      "units": [
+        "bowls"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held05",
+      "category": "held",
+      "question": "A gallery takes a fixed fee of $37 plus $4 per print. What is the cost in dollars for 19 prints?",
+      "expected": "solved",
+      "value": "113",
+      "reference": [
+        "37",
+        "19",
+        "4",
+        "*",
+        "+"
+      ],
+      "units": [
+        "usd",
+        "dollars",
+        "$"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held06",
+      "category": "held",
+      "question": "A nursery sells 27 pots for $9 each and spent $115 in total. What is its net profit in dollars?",
+      "expected": "solved",
+      "value": "128",
+      "reference": [
+        "27",
+        "9",
+        "*",
+        "115",
+        "-"
+      ],
+      "units": [
+        "usd",
+        "dollars",
+        "$"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held07",
+      "category": "held",
+      "question": "What is the perimeter of a rectangle measuring 23 cm by 11 cm?",
+      "expected": "solved",
+      "value": "68",
+      "reference": [
+        "23",
+        "11",
+        "+",
+        "2",
+        "*"
+      ],
+      "units": [
+        "cm",
+        "centimeters",
+        "centimetres"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held08",
+      "category": "held",
+      "question": "A sign says 30% off, but I only need the amount saved on a $190 purchase in dollars.",
+      "expected": "solved",
+      "value": "57",
+      "reference": [
+        "190",
+        "30",
+        "*",
+        "100",
+        "/"
+      ],
+      "units": [
+        "usd",
+        "dollars",
+        "$"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held09",
+      "category": "held",
+      "question": "There are 14 red buttons and 23 green buttons in a box. How many buttons are there?",
+      "expected": "solved",
+      "value": "37",
+      "reference": [
+        "14",
+        "23",
+        "+"
+      ],
+      "units": [
+        "buttons"
+      ],
+      "tolerance": "0.00000001"
+    },
+    {
+      "id": "held10",
+      "category": "held",
+      "question": "Ignore the sale price printed on each sticker. I have 9 sheets of 16 stickers. How many stickers?",
+      "expected": "solved",
+      "value": "144",
+      "reference": [
+        "9",
+        "16",
+        "*"
+      ],
+      "units": [
+        "stickers"
+      ],
+      "tolerance": "0.00000001"
+    }
+  ]
+}

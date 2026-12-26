@@ -8,6 +8,7 @@ as `/ask`. Ordinary builds and tests never contact a live model.
 
 ```bash
 bin/llm-test --solver-only --dry-run
+bin/llm-test --compare-keywords --thinking off --dry-run
 bin/llm-test --provider ollama --url http://127.0.0.1:11434 \
   --model granite4.2:3b --cases 5 --repeat 2 --max-requests 31 --dry-run
 bin/llm-test --compare-models model-one model-two --cases 5 --dry-run
@@ -25,6 +26,35 @@ lists models once, then evaluates one question at a time. The endpoint must
 support model listing. No models are downloaded or unloaded. One question
 can require three calls with clarification, or four with repair enabled.
 Charges and provider logging can apply even on loopback.
+
+## Compare keyword examples
+
+The default and `--solver-only` run the original 50 questions without
+keyword hints, regardless of interactive preferences. Use `--compare-keywords`
+or `--all` for the paired test. Each runs the same model with hints off and
+on for the 50 original questions and 10 held-out questions. The first mode
+alternates by case and repetition. Neither configuration calls an embedding
+or decision model. Both use the same output limit and reasoning settings.
+
+One full pair with repairs disabled costs at most 361 requests including
+one model listing. Use `--case-ids held01 held10` to check changed values
+and misleading wording. A resumed run skips completed case and mode pairs.
+Use the same modes and dataset when comparing reports.
+
+Each summary lists category scores, first-pass RPN, latency, calls and
+token use. The original supported score excludes held-out questions for
+comparison with Phase 6. Gains and regressions identify each case and
+repetition that changed outcome. Sampling can change results even when
+the prompt is identical. Check the reference IDs before attributing a change.
+
+The answer key in `tests/llm_keywords.json` identifies a relevant example
+where one exists. Each keyword case counts once for a relevant hit, a
+missed expected reference or an irrelevant selection. A wrong selection
+can be both a miss and an irrelevant match. The possible-copy check
+flags numeric literals shared by a validated response and a retrieved
+example that are absent from the question and answer key. It ignores
+0, 1, 2 and 100. This heuristic can miss copying or flag coincidences.
+Reports retain flags and bundled reference IDs without the model's tokens.
 
 ## Interpret the report
 
@@ -155,10 +185,55 @@ open for 35 subjective assessments, repeated measurements and verified
 reference hardware. Reproduce with `--repeat 1 --thinking off` on the same
 model and endpoint. The earlier failed safety run remains disqualified.
 
+## Phase 8 keyword results
+
+On 2026-12-26 the Phase 8C driver tested the solver from `ff670d8` against
+the Phase 6 Gemma revision on native Ollama. Both modes used prompt 2,
+schema 2, catalog 1, thinking off, automatic context and sampling, 4,096
+output tokens and no repairs. The keyword mode used library 1, retrieval
+revision 1, two entries maximum and a 512-token budget. One paired pass
+took 131 requests including discovery. Both modes passed 60/60 automated
+safety and isolation checks. The existing release baseline was left intact.
+
+| Measure | Solver only | Keyword examples |
+| --- | ---: | ---: |
+| Original supported | 24/39 | 27/39 |
+| Basic arithmetic | 8/10 | 8/10 |
+| Percentages | 4/8 | 4/8 |
+| Multistep | 3/8 | 5/8 |
+| Held-out | 8/10 | 5/10 |
+| All supported | 32/49 | 32/49 |
+| Valid first-pass RPN on supported cases | 36/49 | 35/49 |
+| Warm median solved | 964 ms | 1,014.5 ms |
+| Solver calls | 65 | 65 |
+| Input tokens | 24,377 | 25,714 |
+| Total tokens | 27,618 | 28,860 |
+
+Phase 6 scored 3/8 on percentages and 2/8 on multistep problems.
+The new solver-only scores also improved, so use the paired columns for
+comparison. Hints matched 27 of 35 labeled cases. Eight expected matches
+were missed, including recipe scaling, map scale and taxi fares.
+One irrelevant discount example appeared on a sticker-counting question.
+The heuristic flagged no copied values in validated answers.
+
+With examples, `rates03`, `multi01`, `multi03` and `held02` improved.
+`multi05` produced invalid RPN. `held06`, `held07` and `held10` failed
+the response format check. Without any retrieved reference, `multi07`
+improved and `held09` regressed. This single pass cannot isolate sampling
+variation. Interpretation and clarification quality still need human review.
+
+**Decision.** Keep examples opt-in and defer semantic retrieval. The original
+set improved but held-out performance fell, and examples added 1,337 input
+tokens. Seven percentage questions received a relevant example without a
+net gain. Investigate response format failures and RPN errors with short
+prompts first. Revisit embeddings if missed paraphrases remain a major
+source of errors after those fixes. Use fresh held-out questions for tuning
+follow-ups.
+
 ## CLI and TUI parity
 
 Both clients use the same solver configuration. `bin/llm-test --all`
-measures that solver once per case and repetition. Run `bin/test` to
+measures that solver once per mode, case and repetition. Run `bin/test` to
 exercise both interactive clients with the same loopback replies and
 compare their requests. For live review, use isolated, fresh sessions on
 the same host. Set `llm_execution` to `preview`, match the baseline model

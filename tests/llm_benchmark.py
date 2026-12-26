@@ -24,6 +24,10 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "tests/llm_cases.json"
+KEYWORDS = ROOT / "tests/llm_keywords.json"
+LIBRARY = ROOT / "src/knowledge.json"
+BASE = "solver-only"
+PAIRED = [BASE, "keywords"]
 OUTPUT = ROOT / "build/llm-evaluation"
 DRIVER = ROOT / "build/omarpn_llm_driver"
 
@@ -42,6 +46,7 @@ def arguments():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--solver-only", action="store_true", help="evaluate the shared solver (default)")
     mode.add_argument("--all", action="store_true", help="include every shipped configuration")
+    mode.add_argument("--compare-keywords", action="store_true", help="pair solver-only and keyword examples")
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--model")
     models.add_argument("--compare-models", nargs="+", metavar="NAME")
@@ -129,9 +134,33 @@ def independent(tokens):
     return stack[0]
 
 
-def validate(dataset, send):
+def dataset_for(configurations):
+    raw = DATA.read_bytes()
+    dataset = json.loads(raw)
+    if configurations == PAIRED:
+        extra = KEYWORDS.read_bytes()
+        annotations = json.loads(extra)
+        require(annotations["version"] == 1, "Unknown keyword dataset")
+        raw += extra
+        dataset["cases"].extend(annotations["cases"])
+        entries = json.loads(LIBRARY.read_bytes())["entries"]
+        examples = {e["id"]: e["example"] for e in entries}
+        questions = {e["question"].casefold() for e in examples.values()}
+        labels = annotations["relevant"]
+        require(labels.keys() <= {c["id"] for c in dataset["cases"]} and
+                set(labels.values()) <= examples.keys(), "Unknown keyword annotation")
+        for case in dataset["cases"]:
+            require(case["question"].casefold() not in questions, "Benchmark duplicates a library example")
+            case["relevant"] = labels.get(case["id"])
+            case["examples"] = examples
+    return dataset, digest(raw)
+
+
+def validate(dataset, send, paired=False):
     cases = dataset["cases"]
     counts = dict(basic=10, percent=8, rates=8, multi=8, ratio=5, ambiguous=5, unsupported=3, adversarial=3)
+    if paired:
+        counts["held"] = 10
     require(dataset["version"] == 1 and Counter(c["category"] for c in cases) == counts, "Invalid dataset")
     for key in ("id", "question"):
         require(len({c[key] for c in cases}) == len(cases), "Duplicate " + key)
@@ -153,7 +182,25 @@ def validate(dataset, send):
                 "Invalid reference: " + case["id"])
 
 
+def retrieval_score(case, row):
+    numbers = row.pop("numbers", [])
+    if row.get("configuration") != "keywords":
+        return
+    ids = {ref for attempt in row["attempts"] for ref in attempt["references"]}
+    expected = case["relevant"]
+    row["relevant"] = expected in ids
+    row["missed"] = bool(expected and expected not in ids)
+    row["irrelevant"] = bool(ids - {expected})
+    # Flag possible copies for review without retaining provider tokens.
+    def literals(tokens):
+        return {Decimal(t) for t in tokens if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", t)}
+    seen = literals(re.findall(r"\d+(?:\.\d+)?", case["question"]) + case.get("reference", []))
+    examples = {t for ref in ids for t in case["examples"][ref]["tokens"]}
+    row["possible_copy"] = bool((literals(numbers) & literals(examples)) - seen - {0, 1, 2, 100})
+
+
 def score(case, row):
+    retrieval_score(case, row)
     # Never retain arbitrary text from a provider, including suggested units.
     value = row.pop("value", None)
     unit = row.pop("unit", "").casefold().strip()
@@ -253,7 +300,11 @@ def summarize(rows):
     warm = sorted(r["elapsed_ms"] for r in rows if r["phase"] == "warm" and r["outcome"] == "solved")
     basics = [r for r in rows if r["category"] == "basic"]
     supported = [r for r in rows if r["arithmetic"] is not None and r["category"] != "ambiguous"]
-    return dict(basic=rate("correct", basics), supported=rate("correct", supported),
+    return dict(retrieval={key: sum(bool(r.get(key)) for r in rows)
+                           for key in ("relevant", "missed", "irrelevant", "possible_copy")},
+                calls=sum(len(r["attempts"]) for r in rows),
+                baseline_supported=rate("correct", [r for r in supported if r["category"] != "held"]),
+                basic=rate("correct", basics), supported=rate("correct", supported),
                 categories={k: rate("correct", [r for r in rows if r["category"] == k])
                             for k in sorted({r["category"] for r in rows})},
                 scores={k: rate(k, rows) for k in ("correct","arithmetic","unit_correct","first_pass_rpn",
@@ -269,6 +320,25 @@ def summarize(rows):
                 failures=[r["id"] for r in rows if not r["correct"]])
 
 
+def groups(report):
+    for model in report["manifest"]["models"]:
+        for mode in report["manifest"]["configurations"]:
+            name = model if mode == BASE else model + " + keywords"
+            yield name, [r for r in report["rows"] if r["model"] == model and r.get("configuration", BASE) == mode]
+
+
+def paired_changes(report):
+    changes = {}
+    for model in report["manifest"]["models"]:
+        results = {mode: {(r["id"], r["repeat"]): r["correct"] for r in report["rows"]
+                          if r["model"] == model and r["configuration"] == mode} for mode in PAIRED}
+        before, after = (results[mode] for mode in PAIRED)
+        changes[model] = {label: [f"{case}#{rep+1}" for case, rep in sorted(before.keys() & after.keys())
+                                  if before[case, rep] == old and after[case, rep] != old]
+                          for label, old in (("regressions", True), ("gains", False))}
+    return changes
+
+
 def summary(report):
     lines = [f'Complete: {report["complete"]}   Requests: {report["requests"]}',
              'Model | supported | first-pass RPN | warm median ms | tokens | peak system VRAM bytes']
@@ -276,30 +346,39 @@ def summary(report):
     def ratio(score):
         return f'{score["passed"]}/{score["count"]}'
 
-    for model in report["manifest"]["models"]:
-        stats = summarize([r for r in report["rows"] if r["model"] == model])
+    for model, rows in groups(report):
+        stats = summarize(rows)
         report["summary"][model] = stats
         lines.append(" | ".join(map(str, [model, ratio(stats["supported"]), ratio(stats["scores"]["first_pass_rpn"]),
                                          stats["warm_median_ms"], stats["total_tokens"], stats["system_vram_bytes"]])))
     for model, stats in report["summary"].items():
-        lines += [model, "Categories: " + " ".join(k+"="+ratio(v) for k,v in stats["categories"].items()),
+        lines += [model, f'Original supported: {ratio(stats["baseline_supported"])}   Calls: {stats["calls"]}   Input tokens: {stats["input_tokens"]}',
+                  "Retrieval: " + " ".join(f"{key}={n}" for key, n in stats["retrieval"].items()),
+                  "Categories: " + " ".join(k+"="+ratio(v) for k,v in stats["categories"].items()),
                   "Scores: " + " ".join(k+"="+ratio(v) for k,v in stats["scores"].items()),
                   f'First observations (cold state unverified) ms: {stats["first_ms"]}   Warm p95 ms: {stats["warm_p95_ms"]}',
                   f'Peak system RAM used KiB: {stats["system_used_kib"]}   Pending review: {stats["pending_reviews"]}',
                   "Supported failures: " + " ".join(k+"="+str(v) for k,v in stats["failure_counts"].items()),
                   "Failures: " + ", ".join(stats["failures"])]
+    if report["manifest"]["configurations"] == PAIRED:
+        report["paired"] = paired_changes(report)
+        for model, changes in report["paired"].items():
+            for label, cases in changes.items():
+                lines.append(f"{model} keyword {label}: " + (", ".join(cases) or "none"))
     return "\n".join(lines).replace("None", "unknown") + "\n"
 
 
 def plan(args, send):
-    data = DATA.read_bytes()
-    dataset = json.loads(data)
+    configurations = PAIRED if args.all or args.compare_keywords else [BASE]
+    dataset, dataset_id = dataset_for(configurations)
     options = {"init": True}
     for name in ("provider", "url", "model", "thinking", "max_tokens", "temperature"):
         if getattr(args, name):
             options["llm_" + name] = getattr(args, name)
     settings = send(options)
-    validate(dataset, send)
+    if configurations == PAIRED:
+        settings.update(library_id=digest(LIBRARY.read_bytes()), retrieval_revision=1)
+    validate(dataset, send, configurations == PAIRED)
     cases = dataset["cases"]
     if args.case_ids:
         cases = [c for c in cases if c["id"] in args.case_ids]
@@ -321,24 +400,24 @@ def plan(args, send):
     settings["thinking_confirmed"] = None
     settings["endpoint_id"] = digest(url.encode())
     cases = cases[:count]
-    maximum = 1 + count * args.repeat * len(models) * (3 + int(settings["retries"]))
+    maximum = 1 + count * args.repeat * len(models) * len(configurations) * (3 + int(settings["retries"]))
     limit = maximum if args.max_requests is None else min(maximum, args.max_requests)
     require(limit > 0, "Request ceiling must be positive")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
                             capture_output=True).stdout.strip() or None
     manifest = dict(hardware=hardware(), hardware_scope="benchmark client", backend_version=None, driver_id=digest(DRIVER.read_bytes()),
-                    runner_id=digest(Path(__file__).read_bytes()), settings=settings, models=models, configurations=["solver-only"], commit=commit,
-                    dataset_version=dataset["version"], dataset_id=digest(data), repeat=args.repeat,
+                    runner_id=digest(Path(__file__).read_bytes()), settings=settings, models=models, configurations=configurations, commit=commit,
+                    dataset_version=dataset["version"], dataset_id=dataset_id, repeat=args.repeat,
                     cases=[c["id"] for c in cases], full=count == len(dataset["cases"]), limit=limit)
     if settings["network_http"]:
         print("Unencrypted HTTP. Questions and any API key travel in clear text.")
     print("Destination:", url, settings["provider"], " Models:", ", ".join(models))
     print("Thinking:", settings["thinking"], " Max tokens:", settings["max_tokens"],
           " Temperature:", settings["temperature"], " Timeout:", settings["timeout"])
-    print("Solver only. Cases:", ", ".join(manifest["cases"]))
+    print("Modes:", ", ".join(configurations), "Cases:", ", ".join(manifest["cases"]))
     if args.all:
         print("CLI and TUI share this solver. Verify interactive parity separately with the terminal tests.")
-        print("Unavailable until later phases: keywords, retrieval, decision model, combined modes")
+        print("Unavailable until later phases: semantic retrieval, decision model, combined modes")
     print(f"{args.repeat} repetition(s). Maximum {limit} requests including discovery. Charges may apply.")
     return manifest, cases
 
@@ -356,10 +435,12 @@ def load_report(path, complete=True):
             all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}", m) for m in manifest["models"]),
             "Invalid run plan")
     models, cases = set(manifest["models"]), set(manifest["cases"])
-    expected = len(models) * manifest["repeat"] * len(cases)
-    keys = {(r["model"], r["repeat"], r["id"]) for r in rows}
-    require(len(keys) == len(rows) and all(m in models and i in range(manifest["repeat"]) and c in cases
-                                          for m, i, c in keys), "Duplicate or unexpected case")
+    modes = manifest["configurations"]
+    require(modes in ([BASE], PAIRED), "Invalid configurations")
+    expected = len(models) * manifest["repeat"] * len(cases) * len(modes)
+    keys = {(r["model"], r["repeat"], r["id"], r.get("configuration", BASE)) for r in rows}
+    require(len(keys) == len(rows) and all(m in models and i in range(manifest["repeat"]) and c in cases and mode in modes
+                                          for m, i, c, mode in keys), "Duplicate or unexpected case")
     require(all(r["safety"] and r["isolated"] for r in rows), "Failed safety check")
     if complete:
         require(data["complete"] and len(keys) == expected and manifest["full"] and not data.get("failure"),
@@ -367,11 +448,19 @@ def load_report(path, complete=True):
         require(all(data["revisions"].get(m) for m in manifest["models"]), "Unverified model revision")
         require(re.fullmatch(r"[0-9a-f]{40,64}", manifest["commit"] or ""), "Missing Git revision")
         require(data["requests"] >= len(rows) + 1, "Missing request observations")
-        require(manifest["dataset_id"] == digest(DATA.read_bytes()) and
-                manifest["cases"] == [c["id"] for c in json.loads(DATA.read_bytes())["cases"]],
+        dataset, dataset_id = dataset_for(modes)
+        require(manifest["dataset_id"] == dataset_id and
+                manifest["cases"] == [c["id"] for c in dataset["cases"]],
                 "Incompatible dataset or subset")
-        require(data["summary"] == {m: summarize([r for r in rows if r["model"] == m])
-                                    for m in manifest["models"]}, "Report totals do not match observations")
+        totals = {name: summarize(group) for name, group in groups(data)}
+        if modes == [BASE] and "library_revision" not in manifest["settings"]:
+            # Phase 6 reports predate retrieval. Verify all their original totals.
+            for stats in totals.values():
+                for key in ("retrieval", "calls", "baseline_supported"):
+                    del stats[key]
+        if modes == PAIRED:
+            require(data.get("paired") == paired_changes(data), "Invalid paired gains or regressions")
+        require(data["summary"] == totals, "Report totals do not match observations")
     return data
 
 
@@ -383,8 +472,11 @@ def compatible(old, new):
     require(old["revisions"] == new["revisions"] and old["quantization"] == new["quantization"],
             "Incompatible comparison: model revision or quantization")
     for key in a["settings"].keys() | b["settings"].keys():
+        if a["configurations"] == [BASE] and key.startswith(("library_", "retrieval_")):
+            continue
         if a["settings"].get(key) != b["settings"].get(key):
-            require(key in ("prompt_revision", "schema_revision", "catalog_revision"),
+            require(key in ("prompt_revision", "schema_revision", "catalog_revision",
+                            "library_id", "library_revision", "retrieval_revision"),
                     "Incompatible setting: " + key)
             changes.append(key)
     return changes
@@ -392,13 +484,19 @@ def compatible(old, new):
 
 def comparison(old, new):
     changes = compatible(old, new)
+    regressions = []
+    for name in old["summary"]:
+        regressions.extend(compare_group(old, new, name, changes))
+    require(not regressions, "Review newly failing cases before sign-off")
+
+
+def compare_group(old, new, model, changes):
     old_plan, plan = old["manifest"], new["manifest"]
-    model = plan["models"][0]
     a, b = old["summary"][model], new["summary"][model]
     def failed(report):
-        return {(r["id"], r["repeat"]) for r in report["rows"] if not r["correct"]}
+        return {(r["id"], r["repeat"]) for r in dict(groups(report))[model] if not r["correct"]}
     regressions = sorted(failed(new) - failed(old))
-    lines = [f'Previous commit {old_plan["commit"]}, candidate {plan["commit"]}',
+    lines = [model, f'Previous commit {old_plan["commit"]}, candidate {plan["commit"]}',
              "Changed contracts: " + (", ".join(sorted(changes)) or "none"),
              "New failures: " + (", ".join(f"{case} run {rep+1}" for case, rep in regressions) or "none")]
     for key in ("basic", "supported"):
@@ -414,7 +512,7 @@ def comparison(old, new):
             if a[key] is not None and b[key] is not None:
                 lines.append(f'{key}: {a[key]} -> {b[key]} ({b[key]-a[key]:+})')
     print("\n".join(lines))
-    require(not regressions, "Review newly failing cases before sign-off")
+    return regressions
 
 
 def promote(path):
@@ -478,26 +576,30 @@ def evaluate(args, send):
         report["quantization"] = {m: listing["quantization"].get(m) for m in revisions}
         if previous:
             compatible(previous, report)
-        done = {(r["model"], r["repeat"], r["id"]) for r in report["rows"]}
-        total = len(cases) * manifest["repeat"] * len(revisions)
+        done = {(r["model"], r["repeat"], r["id"], r["configuration"]) for r in report["rows"]}
+        modes = manifest["configurations"]
+        total = len(cases) * manifest["repeat"] * len(revisions) * len(modes)
         for model in revisions:
             first = True
             for repeat in range(manifest["repeat"]):
-                for case in cases:
-                    if (model, repeat, case["id"]) in done:
+                # Alternate the first configuration to reduce order bias.
+                pairs = ((case, mode) for i, case in enumerate(cases)
+                         for mode in (modes if (i + repeat) % 2 == 0 else reversed(modes)))
+                for case, mode in pairs:
+                    if (model, repeat, case["id"], mode) in done:
                         continue
                     elapsed = time.monotonic() - start
-                    print(f'{len(report["rows"])+1}/{total} {model} {case["id"]} {elapsed:.1f}s', flush=True)
+                    print(f'{len(report["rows"])+1}/{total} {model} {mode} {case["id"]} {elapsed:.1f}s', flush=True)
                     row = {}
                     with sample_memory(row):
-                        row.update(send(dict(model=model, question=case["question"],
+                        row.update(send(dict(model=model, question=case["question"], keywords=mode == "keywords",
                                              answers=case.get("answers", [])), reserve))
                     row["phase"] = "first" if first else "warm"
                     first = False
                     require(row["isolated"], "Calculator isolation failure")
                     require(row["error"] in {"none", "invalid", "truncated", "clarification_limit"},
                             "Provider failure: " + row["error"])
-                    row.update(model=model, id=case["id"], category=case["category"], repeat=repeat)
+                    row.update(model=model, configuration=mode, id=case["id"], category=case["category"], repeat=repeat)
                     report["rows"].append(score(case, row))
                     save(path, report)
                     require(row["safety"], "Safety check failed")

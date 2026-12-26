@@ -84,7 +84,7 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
 | `llm_decision_model` | unset | Optional classifier on the configured server. |
 | `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
-| `llm_retrieval_keywords` | `on` | Enable local keyword examples for the solver. Turning this off leaves offline help available. |
+| `llm_retrieval_keywords` | `off` | Enable local keyword examples for the solver. Turning this off leaves offline help available. |
 | `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
 | `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
 | `llm_retrieval_cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
@@ -520,6 +520,7 @@ Phase 6 establishes a solver-only baseline using the shared calculator and solve
 bin/llm-test --solver-only --cases 10 --repeat 2 --max-requests 80 --dry-run
 bin/llm-test --solver-only --model granite4.2:3b
 bin/llm-test --compare-models granite4.2:3b qwen3:4b gemma3:4b
+bin/llm-test --compare-keywords --thinking off --dry-run
 bin/llm-test --all --compare build/llm-evaluation/baseline.json
 ```
 
@@ -719,11 +720,13 @@ Keep the solver response schema unchanged. Keyword lookup runs locally in both t
   RPN: 120 1 25 100 / - *
   ```
 
-- [ ] **8C (R1) — Measure the benefit before Phase 9.**
+- [x] **8C (R1) — Measure the benefit before Phase 9.**
   - Keep benchmark questions separate from bundled examples. Reserve unseen scenarios, paraphrases and changed values for evaluation. Include unrelated questions, misleading keyword overlaps and cases that expose copying of example numbers.
   - Run paired, approved `bin/llm-test` comparisons with keywords off and on. Disable embeddings and decision hints in both runs. Hold the model, reasoning, sampling, base prompt, hardware and cases constant. Record library and prompt revisions.
   - Report relevant, missed and irrelevant matches, copied values, first-pass validity, answer accuracy by category, regressions, prompt tokens, request counts and latency. Compare percentages and multistep results with the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline).
   - Record whether to keep, tune or disable keyword examples by default. Identify remaining retrieval failures that might justify embeddings. Defer Phase 9 if the expected improvement does not justify its hardware, latency and maintenance costs.
+
+**8C decision.** Keep keyword examples opt-in. The [paired run](../manual/llm-evaluation.md#phase-8-keyword-results) scored 32/49 in both modes. Defer Phase 9 while investigating invalid model responses and RPN errors. Reassess if missed references become the limiting factor.
 
 ### LLM-9 — Semantic retrieval
 

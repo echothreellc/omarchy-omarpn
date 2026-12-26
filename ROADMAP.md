@@ -125,7 +125,7 @@ See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy
 
 Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnostics-and-implementation-milestones) before adding decision-model hints.
 
-- [ ] R1. Bundle verified mathematical references and examples with stable IDs and keyword search.
+- [x] R1. Bundle verified mathematical references and examples with stable IDs and keyword search. [Phase 8C results](docs/manual/llm-evaluation.md#phase-8-keyword-results) support keeping examples opt-in and deferring R2–R4.
 - [ ] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
 - [ ] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
   - [ ] [Evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.

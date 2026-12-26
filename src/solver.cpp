@@ -175,7 +175,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         auto record = [&](const QString &status, const QStringList &tokens = {}) {
             response.validationMs = timer.elapsed();
             llm.record(attempt, response, status, elapsed, tokens, repairing);
-            if (storyAttempt) storyAttempt(status, response, repairing);
+            if (storyAttempt) storyAttempt(status, response, repairing, attempt.references);
         };
         if (response.error != Error::None) {
             record("transport error");
