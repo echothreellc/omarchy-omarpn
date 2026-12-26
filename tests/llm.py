@@ -397,8 +397,7 @@ def check_tui_recovery(env, server, config):
             try:
                 assert ready.wait(3)
                 waiting = term.expect("Solver request")
-                if b"Evaluating: private slow" not in waiting:
-                    term.expect("Evaluating: private slow")
+                assert b"Evaluating: private slow" in waiting
                 if mode == "cancel":
                     resize(30, 8)
                     term.expect("40 x 10")

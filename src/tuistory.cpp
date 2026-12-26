@@ -135,7 +135,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
             const auto elapsed = QString("%1  %2 s").arg(QString("|/-\\")[(ms / 125) % 4])
                 .arg(ms / 1000., 0, 'f', 1);
             const QStringList footer{elapsed, "Esc  " + QObject::tr("Cancel")};
-            const auto body = status.isEmpty() ? label : status + "\n\n" + label;
+            const auto body = status.isEmpty() ? label : label + "\n\n" + status;
             if (screen.storyEvent(body, footer, scroll, nullptr, Mode::Waiting).key == Key::Cancel)
                 break;
         }
