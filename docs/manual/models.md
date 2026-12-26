@@ -60,8 +60,12 @@ and solving, with the original question as the input.
    If several qualify, send one `choice` question with just those options.
    The final probability must be at least 0.70 and lead the runner-up by at least 0.15.
 3. **No units used** is a successful classification in either round. The solver
-   receives a scalar hint. A physical category adds only that category's symbols
-   to the hint. RPN stays scalar and suggested unit labels remain unverified.
+   receives a scalar hint. For a physical category, the solver gets unit names
+   paired with exact symbols for that category and common inputs. For example,
+   speed includes distance and time. The prompt asks it to identify the unit
+   or unitless role of each number, explain how it uses each value and apply
+   any conversions in scalar RPN. Check the interpretation and result label
+   during review. OmaRPN cannot verify those choices.
 4. No qualifying option, an ambiguous winner or an unclear final choice stops
    the question. Restate it with more detail. A failed or malformed System One
    response also stops the request before retrieval or solving.

@@ -6,25 +6,47 @@
 namespace Terminal::Llm::UnitDecision {
 namespace {
 struct Category {
-    QString description, symbols;
+    QString description, glossary;
+    QStringList inputCategories{};
 };
 
 // The menu's thirteen categories. Only locally defined strings reach the solver.
 const QMap<QString, Category> &categories() {
     static const QMap<QString, Category> table{
-        {"length", {"length or distance", "nm um mm cm m km in ft yd mi nmi"}},
-        {"area", {"area", "mm^2 cm^2 m^2 km^2 in^2 ft^2 yd^2 mi^2 ha acre"}},
-        {"volume", {"volume or liquid capacity", "cm^3 m^3 in^3 ft^3 mL L tsp tbsp floz cup pt qt gal galUK"}},
-        {"mass", {"mass or weight", "ug mg g kg t oz lb st"}},
-        {"time", {"time or duration", "ns us ms s min hr d wk"}},
-        {"speed", {"speed or distance per time", "m/s km/hr ft/s mph knot"}},
-        {"temperature", {"temperature", "degC degF K degR"}},
-        {"angle", {"plane angle", "deg rad grad arcmin arcsec"}},
-        {"force_pressure", {"force or pressure", "N kN lbf Pa kPa MPa bar atm psi torr"}},
-        {"energy_power", {"energy or power", "J kJ cal kcal Wh kWh W kW MW hp"}},
-        {"frequency", {"frequency", "Hz kHz MHz GHz"}},
-        {"electrical", {"electrical quantities", "A mA V mV kV ohm kohm F uF C H"}},
-        {"other_si", {"amount of substance (moles) or luminous intensity (candela)", "mol cd"}},
+        {"length", {"length or distance",
+            "nanometer=nm, micrometer=um, millimeter=mm, centimeter=cm, meter=m, kilometer=km, "
+            "inch=in, foot=ft, yard=yd, mile=mi, nautical mile=nmi"}},
+        {"area", {"area",
+            "square millimeter=mm^2, square centimeter=cm^2, square meter=m^2, square kilometer=km^2, "
+            "square inch=in^2, square foot=ft^2, square yard=yd^2, square mile=mi^2, hectare=ha, acre=acre",
+            {"length"}}},
+        {"volume", {"volume or liquid capacity",
+            "cubic centimeter=cm^3, cubic meter=m^3, cubic inch=in^3, cubic foot=ft^3, "
+            "milliliter=mL, liter=L, US teaspoon=tsp, US tablespoon=tbsp, US fluid ounce=floz, "
+            "US cup=cup, US pint=pt, US quart=qt, US gallon=gal, imperial gallon=galUK", {"length"}}},
+        {"mass", {"mass or weight",
+            "microgram=ug, milligram=mg, gram=g, kilogram=kg, metric ton=t, ounce=oz, pound=lb, stone=st"}},
+        {"time", {"time or duration",
+            "nanosecond=ns, microsecond=us, millisecond=ms, second=s, minute=min, hour=hr, day=d, week=wk"}},
+        {"speed", {"speed or distance per time",
+            "meters per second=m/s, kilometers per hour=km/hr, feet per second=ft/s, miles per hour=mph, knot=knot",
+            {"length","time"}}},
+        {"temperature", {"temperature",
+            "degree Celsius=degC, degree Fahrenheit=degF, kelvin=K, degree Rankine=degR"}},
+        {"angle", {"plane angle",
+            "degree=deg, radian=rad, gradian=grad, arcminute=arcmin, arcsecond=arcsec"}},
+        {"force_pressure", {"force or pressure",
+            "newton=N, kilonewton=kN, pound-force=lbf, pascal=Pa, kilopascal=kPa, megapascal=MPa, "
+            "bar=bar, standard atmosphere=atm, pounds per square inch=psi, torr=torr", {"mass","area"}}},
+        {"energy_power", {"energy or power",
+            "joule=J, kilojoule=kJ, calorie=cal, kilocalorie=kcal, watt-hour=Wh, kilowatt-hour=kWh, "
+            "watt=W, kilowatt=kW, megawatt=MW, mechanical horsepower=hp", {"time"}}},
+        {"frequency", {"frequency",
+            "hertz=Hz, kilohertz=kHz, megahertz=MHz, gigahertz=GHz", {"time"}}},
+        {"electrical", {"electrical quantities",
+            "ampere=A, milliampere=mA, volt=V, millivolt=mV, kilovolt=kV, ohm=ohm, kilohm=kohm, "
+            "farad=F, microfarad=uF, coulomb=C, henry=H"}},
+        {"other_si", {"amount of substance (moles) or luminous intensity (candela)", "mole=mol, candela=cd"}},
         {"no_units_used", {"no physical units used, e.g. pure arithmetic or counting", {}}},
         {"ambiguous", {"ambiguous units that need clarification", {}}}
     };
@@ -119,8 +141,16 @@ QString winner(const Scores &scores) {
 QString hint(const QString &category) {
     if (category == "no_units_used") return "No physical units used. Use scalar RPN.\n";
     const auto entry = categories().value(category);
-    if (entry.symbols.isEmpty()) return {};
-    return "Unit hint: " + entry.description + ". Relevant units: " + entry.symbols +
-        ". Keep RPN numbers scalar. Put any result unit in the optional unit field.\n";
+    if (entry.glossary.isEmpty()) return {};
+    QString instructions = "Problem category: " + category + " (" + entry.description + ").\n"
+        "Relevant units: " + entry.glossary + "\n";
+    for (const auto &related : entry.inputCategories)
+        instructions += "Possible " + related + " inputs: " + categories().value(related).glossary + "\n";
+    return instructions +
+        "For every given number you must identify its unit (or unitless) and explain its use in "
+        "the JSON interpretation field. Use the abbreviations above when applicable. "
+        "Ask for clarification if a necessary unit is unclear. "
+        "Apply conversions in scalar rpn, without unit suffixes. Give the requested result unit "
+        "abbreviation in the unit field.\n";
 }
 }

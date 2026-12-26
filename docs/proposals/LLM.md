@@ -71,13 +71,24 @@ as `36_km/hr 1_m/s convert` at the calculator prompt.
 /ask A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?
 ```
 
-If speed wins, the solver hint lists `m/s km/hr ft/s mph knot`. Nomic embeds the question for example
-retrieval. OmaRPN sends the original question to Gemma with the reviewed
-function catalog and any hints. Gemma must supply the entire calculation,
-including any numeric factors. For example, it might return
-`{"rpn":"180 2 30 60 / + / 1.609344 *","unit":"km/hr"}`.
+If speed wins, Gemma receives the speed category and a glossary of speed,
+distance and time units. Entries include `mile=mi`, `hour=hr`, `minute=min` and
+`kilometers per hour=km/hr`. Nomic embeds the question for example retrieval.
+OmaRPN sends the original question with the reviewed function catalog and
+any hints. The prompt requires the solver to describe each input and apply
+the conversions in scalar RPN. For example, it might return
+
+```json
+{
+  "interpretation": "Divide 180 mi by 2 hr plus 30 min converted to hours. Convert mph to km/hr.",
+  "rpn": "180 2 30 60 / + / 1.609344 *",
+  "unit": "km/hr"
+}
+```
 
 ```text
+Interpretation: Divide 180 mi by 2 hr plus 30 min converted to hours. Convert mph to km/hr.
+
 RPN: 180 2 30 60 / + / 1.609344 *
 OmaRPN: 115.872768
 
@@ -280,7 +291,11 @@ question restricted to those options. Require a final probability of at least
 confidence field.
 
 A winning `no_units_used` continues normally. A physical category supplies a
-short list of relevant unit symbols. The hint cannot authorize typed tokens
+short glossary of unit names and symbols, including common input categories.
+The solver must identify each given number's unit or unitless role in the
+interpretation and explain how it uses that value. Ask for clarification
+when a necessary unit is unclear. This is a prompt instruction. The reply
+schema still accepts scalar RPN alone. The hint cannot authorize typed tokens
 or execute a conversion. Stop before retrieval for an ambiguous winner, no
 finalists, an unclear choice or a failed System One call. The optional chat
 classifier for other models retains its advisory action and topic labels.

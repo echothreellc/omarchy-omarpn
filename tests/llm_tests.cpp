@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=5 schema=3 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=6 schema=3 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -250,8 +250,14 @@ int main(int argc, char **argv) {
         CHECK(it.value().toObject().value("type") == "score");
         CHECK(it.value().toObject().value("criteria").toArray().size() == 2);
         if (it.key() == "ambiguous" || it.key() == "no_units_used") continue;
-        const auto list = UnitDecision::hint(it.key()).section("Relevant units: ",1).section('.',0,0);
-        symbols << list.split(' ');
+        const auto hint = UnitDecision::hint(it.key());
+        CHECK(hint.contains("Problem category: " + it.key()));
+        CHECK(hint.contains("every given number") && hint.contains("interpretation field"));
+        const auto list = hint.section("Relevant units: ",1).section('\n',0,0);
+        for (const auto &pair : list.split(", ")) {
+            CHECK(pair.count('=') == 1 && !pair.startsWith('='));
+            symbols << pair.section('=',1);
+        }
     }
     auto registry = Decimal::unitSymbols();
     registry.sort();
@@ -428,11 +434,11 @@ int main(int argc, char **argv) {
                 if (delay) QThread::msleep(delay);
                 if (stale) solver.discardStory();
             };
-            auto solve = [&](QStringList fixtures) {
+            auto solve = [&](QStringList fixtures, const QString &question = "price after discount?\u001b\u202e") {
                 const int before = requests;
                 const int expected = fixtures.first() == "cancel" ? 0 : fixtures.size();
                 replies = fixtures;
-                auto answer = solver.solveStory("price after discount?\u001b\u202e");
+                auto answer = solver.solveStory(question);
                 CHECK(replies.isEmpty() && requests == before + expected);
                 CHECK(calc.saveWithHistory() == empty && solver.sessions.history().lines.isEmpty());
                 CHECK(calc.results(true).isEmpty());
@@ -447,7 +453,7 @@ int main(int argc, char **argv) {
             CHECK(config.assign("llm_decision_model", "nimble:latest"));
             solver.llm.configure(config);
             CHECK(solve({scored(length),solved}).id);
-            CHECK(wire.contains("Unit hint: length or distance") && wire.contains("nm um mm cm m km"));
+            CHECK(wire.contains("Problem category: length") && wire.contains("kilometer=km"));
             CHECK(!wire.contains("degC") && !wire.contains("Possible topic:"));
             CHECK(solve({scored(scores("no_units_used",.95,.2)),solved}).id);
             CHECK(wire.contains("No physical units used") && !wire.contains("Relevant units:"));
@@ -455,10 +461,18 @@ int main(int argc, char **argv) {
                 CHECK(solve({scored(bad)}).error == Error::AmbiguousUnits);
             const auto multiple = scored(scores("length",.95,.81));
             CHECK(solve({multiple,choiceReply("area",.30,.70),solved}).id);
-            CHECK(wire.contains("Unit hint: area") && wire.contains("km^2") && !wire.contains("nm um mm"));
+            CHECK(wire.contains("Problem category: area") && wire.contains("square kilometer=km^2") && !wire.contains("hertz=Hz"));
             CHECK(solve({multiple,choiceReply("length",.69,.31)}).error == Error::AmbiguousUnits);
             CHECK(solve({multiple,choiceReply("length",.5,.5)}).error == Error::AmbiguousUnits);
             CHECK(solve({multiple,choiceReply("speed",.95,.05)}).error == Error::Invalid);
+            const QString journey = "180 miles in 2 hours and 30 minutes. Speed in mph?";
+            const auto speed = solve({scored(scores("speed",.98,.1)),
+                R"({"rpn":"180 2 30 60 / + /","interpretation":"Divide 180 mi by 2 hr plus 30 min converted to hours.","unit":"mph"})"}, journey);
+            CHECK(wire.contains(journey.toUtf8()));
+            CHECK(speed.id && speed.result == "72" && speed.review().contains("180 mi"));
+            CHECK(wire.contains("miles per hour=mph") && wire.contains("mile=mi") &&
+                  wire.contains("hour=hr") && wire.contains("minute=min") && !wire.contains("gallon=gal"));
+            CHECK(wire.contains("every given number") && wire.contains("without unit suffixes"));
             const auto ambiguous = scored(scores("ambiguous",.99,.95));
             CHECK(solve({ambiguous,R"({"answers":{"units":{"type":"choice","choice":"ambiguous","probabilities":{"ambiguous":0.9,"area":0.1}}}})"}).error == Error::AmbiguousUnits);
             CHECK(solve({ambiguous,R"({"answers":{"units":{"type":"choice","choice":"area","probabilities":{"ambiguous":0.1,"area":0.9}}}})",solved}).id);
