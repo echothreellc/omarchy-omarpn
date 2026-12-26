@@ -930,10 +930,32 @@ below are approximate and may differ across school systems.
 |---|---|---|
 | 3–4 | Whole-number arithmetic, purchases, change and elapsed time | Successful examples in the existing suite |
 | 5 | Fractions, decimals and measurement conversions | More evidence for decimals and conversions than for fractions |
-| 6 | Ratios, rates, percentages and mixed measurements | Successful rate and measurement cases, inconsistent percentages |
-| 7 | Multistep discounts, tax and proportional reasoning | Solved combined discount and tax problems, with limited coverage of new wording |
+| 6 | Ratios, rates, percentages and mixed measurements | Successful rate and measurement cases. Finding an unknown base remains difficult |
+| 7 | Multistep discounts, tax and proportional reasoning | Stronger results for tax and discount rates than for recovering the original price |
 | 8–9 | Geometry, compound units, formula selection and introductory algebra | Selected area, speed and energy problems solved. Algebra remains largely untested |
 | 10–12 | Multistep algebra, trigonometry, logarithms and physics applications | Insufficient evidence for a grade estimate |
+
+**Evidence from the December 2026 [percentage comparison](../development/llm-evaluation.md#multilingual-percentage-validation)**
+
+The expanded guide improved correct answers from **14/36 to 24/36**
+and reduced incorrect proposals reaching review from 13 to 2. Ten trials
+remained unsolved. Each row represents one story translated into English,
+German and French and run twice per language. These six stories give
+limited evidence about how well the solver generalizes to new wording.
+
+| Skill | Earlier guide | Expanded guide |
+|---|---:|---:|
+| Percentage increase | 5/6 | 6/6 |
+| Discount rate | 2/6 | 6/6 |
+| Original price | 0/6 | 1/6 |
+| Unknown base | 0/6 | 1/6 |
+| Amount saved | 1/6 | 4/6 |
+| Total with tax | 6/6 | 6/6 |
+
+For example, taking 25% off an $80 jacket gives a sale price of $60
+by multiplying by 0.75. Given the $60 sale price and the same discount,
+the solver must recognize that $60 represents 75% of the original price
+and divide by 0.75 to recover $80.
 
 The challenge is deciding which quantities matter, how they relate and in
 what order to apply operations. The calculator can execute a valid program
@@ -942,6 +964,14 @@ one proposal produced $7.605 for an 18% tip on $65 instead of $11.70.
 Conversely, the solver selected the correct speed formula but sometimes
 returned an invalid target symbol. A grade score should distinguish these
 failures so we know whether to improve interpretation or RPN generation.
+
+**Proposed next target — Grade 8 proficiency**
+
+Start with reverse percentages and missing quantities. Then test whether
+the solver can select and rearrange formulas across multiple steps,
+ignore irrelevant details and ask for clarification when essential
+information is missing or ambiguous. Phase 13 improved cache reliability.
+The grade estimate remains based on the solver trials above.
 
 **Proposed method**
 
