@@ -8,6 +8,10 @@
 #include <utility>
 
 namespace Terminal::Llm {
+bool networkHttp(const QUrl &url) {
+    return url.scheme() == "http" && !QHostAddress(url.host()).isLoopback();
+}
+
 QUrl endpoint(const QString &text) {
     static const QRegularExpression safe(R"(\Ahttps?://[a-zA-Z0-9.\[\]:_-]+(?:/[a-zA-Z0-9._~/-]*)?\z)");
     if (text.size() > 512 || !safe.match(text).hasMatch()) return {};
@@ -20,7 +24,9 @@ QUrl endpoint(const QString &text) {
             const auto authority = text.section('/', 2, 2);
             const auto literal = authority.startsWith('[') ? authority.section(']', 0, 0).mid(1)
                                                           : authority.section(':', 0, 0);
-            if (literal != url.host() || !QHostAddress(literal).isLoopback()) return {};
+            // Reject ambiguous IPv4 abbreviations such as 127.1. A host
+            // name is remote even if its DNS result happens to be local.
+            if (!QHostAddress(url.host()).isNull() && literal != url.host()) return {};
         }
     }
     url.setPort(url.port(url.scheme() == "https" ? 443 : 80));
@@ -80,6 +86,8 @@ QString Client::binding() const {
     QStringList binding{base.toString(QUrl::FullyEncoded)};
     for (const auto &key : {"llm_provider", "llm_model", "llm_decision_model", "llm_embedding_model", "llm_api_key_env"})
         if (!settings.value(key).isEmpty()) binding << key + QString("=") + settings.value(key);
+    if (networkHttp(base))
+        binding.prepend(QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text."));
     return binding.join("  ");
 }
 

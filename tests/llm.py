@@ -223,6 +223,17 @@ def check_inspection_lifetime(env, server):
 def check_security(env, server, config, native):
     server.calls.clear()
     original = config.read_text()
+    # No request leaves the process. Both clients must show the warning
+    # and ask before sending even a public test to a network HTTP URL.
+    config.write_text("llm_url = http://192.0.2.1:11434\nllm_model = demo\n")
+    with terminal(env, "--fresh") as term:
+        term.send("/llm test\r")
+        term.expect("Unencrypted HTTP")
+        term.expect("192.0.2.1")
+        term.expect("[y/N]")
+        term.send("n\r")
+        term.expect("Cancelled")
+    config.write_text(original)
     with terminal(env, "--fresh") as term:
         term.send("/llm models\ry\r")
         term.expect("List models at")

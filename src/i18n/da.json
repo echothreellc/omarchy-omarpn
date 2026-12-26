@@ -1,4 +1,5 @@
 {
+  "Unencrypted HTTP. Questions and any API key travel in clear text.": "Ukrypteret HTTP. Spørgsmål og en eventuel API-nøgle sendes i klartekst.",
   "Calculation unavailable": "Beregning utilgængelig",
   "Result added to the stack, but the session could not be saved.": "Resultatet blev lagt på stakken, men sessionen kunne ikke gemmes.",
   "[e] Edit RPN  [Esc] Discard": "[e] Rediger RPN  [Esc] Forkast",

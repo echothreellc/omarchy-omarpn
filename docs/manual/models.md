@@ -15,8 +15,13 @@ For a local Ollama server using its OpenAI-compatible interface, enter
 
 For native Ollama, set `llm_provider` to `ollama` and use
 `http://localhost:11434` without `/v1`. For hosted services use HTTPS.
-Plain HTTP requires a literal loopback address or `localhost`, pinned to
-`127.0.0.1`. Never include a key, query or fragment in the URL.
+For a server on your network, set `llm_url` to its full address, for
+example `http://192.168.1.20:11434`. HTTP outside loopback triggers an
+unencrypted connection warning during consent. Anyone on the network
+path could read or alter the exchange, including any configured API key.
+Use HTTPS for sensitive questions or credentials. The client pins HTTP
+`localhost` to `127.0.0.1` and never follows redirects. Never include a
+key, query or fragment in the URL.
 
 Set `llm_api_key_env` to the **name** of a dedicated environment variable,
 such as `OPENAI_API_KEY`. Never paste a secret into the calculator. Check

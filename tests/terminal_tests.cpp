@@ -225,7 +225,17 @@ int main(int argc, char **argv) try {
     }
     {
         Terminal::Config prefs;
-        for (const auto &url : {"http://localhost.evil", "http://example.org", "http://127.1",
+        for (const auto &url : {"http://localhost.evil", "http://example.org", "http://192.168.1.4:11434",
+                                "http://[fd00::7]:11434", "http://model-server:8080/v1"}) {
+            CHECK(prefs.assign("llm_url", url));
+            CHECK(prefs.assign("llm_model", "fixture"));
+            Terminal::Llm::Client remote(prefs);
+            CHECK(!remote.authorize([](const QString &prompt) {
+                CHECK(prompt.contains("Unencrypted HTTP") && prompt.contains("API key"));
+                return false;
+            }));
+        }
+        for (const auto &url : {"http://127.1", "http://key@host", "http://host?key=x",
                                 "http://localhost:0", "https://user:pass@host", "https://host?a",
                                 "https://host#x", "https://host/../api", "file:///tmp/test"})
             CHECK(!prefs.assign("llm_url", url));

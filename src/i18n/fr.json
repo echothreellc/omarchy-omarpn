@@ -1,4 +1,5 @@
 {
+  "Unencrypted HTTP. Questions and any API key travel in clear text.": "HTTP non chiffré. Les questions et toute clé API sont transmises en clair.",
   "Calculation unavailable": "Calcul indisponible",
   "Result added to the stack, but the session could not be saved.": "Résultat ajouté à la pile, mais la session n’a pas pu être enregistrée.",
   "[e] Edit RPN  [Esc] Discard": "[e] Modifier RPN  [Échap] Abandonner",

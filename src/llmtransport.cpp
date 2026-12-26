@@ -67,6 +67,9 @@ Response decode(const QByteArray &bytes, Operation op, bool native) {
             const auto name = entry.toObject().value(native ? "name" : "id").toString();
             if (!validSetting("llm_model", name)) return response;
             response.models << name;
+            const auto quant = entry.toObject().value("details").toObject().value("quantization_level").toString();
+            if (native && QRegularExpression(R"(\A[A-Z0-9_]{1,24}\z)").match(quant).hasMatch())
+                response.quantization.insert(name, quant);
             const auto digest = entry.toObject().value("digest").toString();
             if (QRegularExpression(R"(\A(?:sha256:)?[0-9a-f]{64}\z)").match(digest).hasMatch())
                 response.revisions.insert(name, digest);
@@ -248,7 +251,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     // One manager per transaction prevents authentication, proxy or cookie
     // state from following a configuration change.
     auto *network = new QNetworkAccessManager(this);
-    if (QHostAddress(url.host()).isLoopback() || url.host() == "localhost")
+    if (url.scheme() == "http" || QHostAddress(url.host()).isLoopback() || url.host() == "localhost")
         network->setProxy(QNetworkProxy::NoProxy);
     if (op == Operation::Models) active = network->get(http);
     else {

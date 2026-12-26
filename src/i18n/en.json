@@ -1,4 +1,5 @@
 {
+  "Unencrypted HTTP. Questions and any API key travel in clear text.": "Unencrypted HTTP. Questions and any API key travel in clear text.",
   "Calculation unavailable": "Calculation unavailable",
   "Result added to the stack, but the session could not be saved.": "Result added to the stack, but the session could not be saved.",
   "[e] Edit RPN  [Esc] Discard": "[e] Edit RPN  [Esc] Discard",

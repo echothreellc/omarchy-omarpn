@@ -13,6 +13,7 @@ namespace Terminal {
 struct Config;
 class Workspace;
 namespace Llm {
+bool networkHttp(const QUrl &url);
 QUrl endpoint(const QString &text);
 bool validSetting(const QString &key, const QString &text);
 
@@ -45,7 +46,7 @@ struct Response {
     Error error = Error::None;
     QString content;
     QStringList models;
-    QMap<QString, QString> revisions;
+    QMap<QString, QString> revisions, quantization;
     Evidence metadata;
     QJsonArray embedding;
     qint64 totalTokens = -1, loadMs = -1, generationMs = -1, validationMs = -1;
