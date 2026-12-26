@@ -113,7 +113,7 @@ Physical file transfer and hardware execution remain unverified.
 
 ## Optional story problem assistant
 
-See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-13 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
+See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-14 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
 
 - [x] Provide a [restricted in-memory RPN evaluator](src/restricted.h) with separate story and MCP profiles.
 - [x] Add [interactive CLI `/ask`](docs/manual/cli.md#ask-a-question) with isolated evaluation, editable previews and one-step acceptance.
@@ -136,7 +136,8 @@ Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnosti
 - [ ] [LLM-11G — Model-driven interpretation](docs/proposals/LLM.md#11g--model-driven-interpretation). Compare a single solver reply with 11F across languages while preserving local mathematical validation and explicit acceptance.
 - [ ] [LLM-12 — Reasoning and configuration optimization](docs/proposals/LLM.md#llm-12--reasoning-and-configuration-optimization). Run the [reasoning and retrieval experiment](docs/proposals/LLM.md#reasoning-and-retrieval-experiment) with `bin/llm-test --compare-thinking` and validate hardware-specific configuration recommendations on held-out problems.
   - [ ] Add [`bin/llm-test --optimize`](docs/proposals/LLM.md#automated-configuration-search) with balanced, accuracy, speed and low-memory profiles. Validate recommendations against the current settings on held-out cases and explain measured trade-offs.
-- [ ] [LLM-13 — Release qualification](docs/proposals/LLM.md#llm-13--release-qualification). Verify both clients and run the live release evaluation.
+- [ ] [LLM-13 — Embedding cache maintenance](docs/proposals/LLM.md#llm-13--embedding-cache-maintenance). Version the schema and embedding formats, detect model changes, coordinate rebuilds, verify and repair indexes, bound storage, report cache health and test upgrade recovery.
+- [ ] [LLM-14 — Release qualification](docs/proposals/LLM.md#llm-14--release-qualification). Verify both clients and run the live release evaluation.
 
 ## Optional MCP server
 

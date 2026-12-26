@@ -431,11 +431,14 @@ Expose the same commands, help and completion in the CLI and TUI. None invokes t
 
 | Command | Behavior |
 | --- | --- |
-| `/llm retrieval status` | Report local state without contacting a provider, opening a cache, building an index. |
+| `/llm retrieval status` | Report local state without contacting a provider, opening the cache or building an index. |
 | `/llm retrieval build` | Prepare the index, reusing valid entries and embedding missing or changed documents. |
 | `/llm retrieval test TEXT` | Show ranked IDs, scores, keyword evidence, exclusions, budget decisions and the selected example exactly as it would appear in the prompt. |
 | `/llm retrieval rebuild` | Regenerate the active index and replace it only after validation. |
 | `/llm retrieval clear` | Clear owned index data locally. Allow cleanup after the embedding model has been disabled. |
+| `/llm retrieval verify` (planned, 13F) | Inspect SQLite integrity and active catalog entries locally without writing, recovering the database or contacting a provider. |
+| `/llm retrieval repair` (planned, 13F) | Reuse valid vectors and request replacements only for missing, stale or invalid entries under the usual embedding consent and cancellation rules. |
+| `/llm retrieval prune` (planned, 13D and 13H) | Apply retention and size limits locally and report namespaces removed and bytes reclaimed. |
 
 Keep test text inline and private using the same editing, consent, cancellation and history protections as `/ask`. Before 9D, test semantic ranking independently of the solver mode. In 9C show how hybrid rules change the ranking. Report embedding failures directly so a fallback cannot mask a failed diagnostic.
 
@@ -1229,11 +1232,25 @@ improvement.
 - [ ] **12B** Implement bounded `--optimize` searches for balanced, accuracy, speed and low-memory profiles.
 - [ ] **12C** Validate recommendations against the baseline on untouched cases and report measured trade-offs without changing preferences.
 
-### LLM-13 — Release qualification
+### LLM-13 — Embedding cache maintenance
 
-- [ ] **13A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
-- [ ] **13B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
-- [ ] **13C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
+Keep the CLI and TUI on one shared cache. Preserve incremental updates by hashing the exact text sent for each document.
+
+- [ ] **13A** Track the SQLite schema with `PRAGMA user_version`. Adopt compatible unversioned `vectors_v1` caches without re-embedding. Recreate incompatible older cache tables transactionally. Test rollback and leave newer, unknown schemas untouched.
+- [ ] **13B** Centralize the embedding format versions for functions and worked examples. Cover changes to preprocessing, document construction, embedding prefixes and normalization. Document when to bump each version and verify that a bump invalidates only the affected catalog.
+- [ ] **13C** Prefer an immutable model digest when the provider reports one. Fall back to the reported revision and configured model identity. Test a changed digest under the same tag and document when a silent replacement requires `/llm retrieval rebuild`. When neither digest nor revision is available, offer an opt-in comparison against a stored embedding of fixed public text during explicit maintenance. Disclose the extra provider request, test tolerance for numerical variation and report suspected changes without automatically discarding vectors.
+- [ ] **13D** Track last use separately from build time and periodically prune inactive namespaces after a configurable retention period. Test reuse, expiry and concurrent CLI and TUI access with a controlled clock.
+- [ ] **13E** Show schema version, cached and stale document counts, model fingerprint, database size and last rebuild time in both clients. Include cache hits and misses, invalidation reasons, rebuild duration and an estimate of provider requests for a full rebuild based on catalog and batch sizes. Keep ordinary status read-only and based on the last snapshot. Label unavailable data and verify diagnostics trigger no embedding requests or credential disclosure.
+- [ ] **13F** Implement `verify` and selective `repair`. Check SQLite integrity, document IDs and hashes, vector dimensions, finite values and normalization. Distinguish structural corruption from individual bad rows. Test that verification leaves even a damaged file untouched and that repair of a healthy cache sends zero requests.
+- [ ] **13G** Coordinate rebuilds across clients per namespace. Reuse another client's completed work, reject stale writes after a rebuild or clear and recover when the building client exits. Test overlapping CLI and TUI requests with a delayed mock provider. Verify one embedding pass and no SQLite write transaction during network calls.
+- [ ] **13H** Enforce a configurable cache size budget alongside 13D retention. Evict least recently used inactive namespaces first and reclaim unused SQLite pages when safe. Test active namespace protection, busy readers and budgets smaller than the active index. Run automatic maintenance during cache use without a background service.
+- [ ] **13I** Maintain synthetic SQLite fixtures for unversioned and previously supported schemas. Exercise upgrades, downgrade attempts, interrupted migrations, disk exhaustion and recovery in isolated directories without installed models. Verify rollback, preservation of newer schemas and successful retry from both clients.
+
+### LLM-14 — Release qualification
+
+- [ ] **14A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
+- [ ] **14B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
+- [ ] **14C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
 
 ### Initial targets and reproducibility
 
