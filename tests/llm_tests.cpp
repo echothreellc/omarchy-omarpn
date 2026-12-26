@@ -44,7 +44,8 @@ int main(int argc, char **argv) {
     CHECK(lookup("Fixed fee plus price per item").ids.size() == 1);
     CHECK(settings.assign("llm_retrieval_budget", "8"));
     CHECK(lookup("20% off").reason == "reference budget");
-    CHECK(settings.assign("llm_retrieval_mode", "off"));
+    CHECK(!settings.assign("llm_retrieval_mode", "off"));
+    settings.saved.remove("llm_retrieval_mode");
     CHECK(lookup("20% off").mode == "off" && lookup("20% off").ids.isEmpty());
     CHECK(Terminal::Knowledge::help("sale price").usage.startsWith("percent.discount"));
     {
@@ -553,7 +554,7 @@ int main(int argc, char **argv) {
             CHECK(solve({scored(scores("speed",.98,.1)),R"({"rpn":"60_mi 2_hr /","target":"mph"})"},
                         "Average speed in mph over 60 miles in 2 hours?").result == "30_mph");
             CHECK(wire.contains("165_km 2_hr 30_min + /") && !wire.contains("165 2 30 60 / + /"));
-            CHECK(config.assign("llm_retrieval_mode", "off"));
+            config.saved.insert("llm_retrieval_mode", "off");
             solver.llm.configure(config);
             const auto timeScore = scored(scores("time",.99,.1));
             CHECK(solve({timeScore,R"({"rpn":"1_hr 45_min +","target":"s"})"}).result == "6300_s");
@@ -587,7 +588,7 @@ int main(int argc, char **argv) {
             CHECK(solve({ambiguous,R"({"answers":{"units":{"type":"choice","choice":"area","probabilities":{"ambiguous":0.1,"area":0.9}}}})",R"({"rpn":"4_m^2"})"}).id);
             CHECK(solve({scored(wrongKey)}).error == Error::Invalid);
             config.saved.remove("llm_decision_model");
-            config.saved.remove("llm_retrieval_mode");
+            config.saved.insert("llm_retrieval_mode", "off");
             config.saved.remove("llm_embedding_model");
             solver.llm.configure(config);
             const auto factorial = QString(solved).replace(R"("100","20","100","/","*")", R"("5","fact")");

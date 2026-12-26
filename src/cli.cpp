@@ -646,6 +646,20 @@ int main(int argc, char **argv) {
                     workspace.submit(line);
                     continue;
                 }
+                if (!workspace.askReady()) {
+                    if (!workspace.preferences.enabled) {
+                        errors << workspace.askSetup() << Qt::endl;
+                        continue;
+                    }
+                    while (!workspace.askReady()) {
+                        output << workspace.askSetup() << "\nEsc " << QObject::tr("Cancel") << Qt::endl;
+                        QString command;
+                        if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Rpn)) break;
+                        output << workspace.configureAsk(command) << Qt::endl;
+                    }
+                    if (workspace.askReady()) output << QObject::tr("Setup complete. Run /ask again.") << Qt::endl;
+                    continue;
+                }
                 const auto question = line.trimmed().mid(4).trimmed();
                 if (question.isEmpty() || engine.editing()) {
                     errors << "/ask QUESTION" << Qt::endl;

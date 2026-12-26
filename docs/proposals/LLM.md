@@ -20,8 +20,7 @@ Before adding instructions, fields or examples, compare accuracy, refusals and l
 
 Both clients share the same pipeline. This example uses one native Ollama endpoint
 (`http://OLLAMA_HOST:11434`), semantic retrieval, solver thinking off, repairs
-off and session execution. HTTP sends question data unencrypted. The decision
-and embedding models are optional. By default classification and retrieval are off.
+off and session execution. HTTP sends question data unencrypted. Interactive `/ask` requires all three model roles and semantic or hybrid retrieval. Individual diagnostics and benchmark configurations remain independent.
 
 | Role | Example | What it receives and returns |
 | --- | --- | --- |
@@ -34,7 +33,7 @@ and embedding models are optional. By default classification and retrieval are o
 /ask QUESTION
       │
       ▼
-Nimble · score 17 options (optional)
+Nimble · score 17 options
       ├── No finalists ──► Stop
       ├── Multiple ──► Choose among finalists
       │                └── Unclear choice ──► Stop
@@ -42,7 +41,7 @@ Nimble · score 17 options (optional)
       └── Unit category or no units used
       │
       ▼
-Nomic · embed query (optional) ◄── Follow-up answer
+Nomic · embed query ◄── Follow-up answer
       │                                  ▲
       ▼                                  │
 OmaRPN · build prompt with examples      │
@@ -144,12 +143,23 @@ before drawing conclusions about their combined benefit.
 
 ## Setup
 
-Use the [shared terminal preferences](../manual/sessions.md#configuration-commands). Only the base URL and installed model name are required for a local OpenAI-compatible server. For example, with Ollama serving that model locally:
+Both clients use the [shared terminal preferences](../manual/sessions.md#configuration-commands).
+Before sending anything, interactive `/ask` checks the URL, three model names
+and vector retrieval mode. Incomplete settings open an editable setup view
+with this local Ollama example.
 
 ```text
-/config set llm_url http://localhost:11434/v1
+/config set llm_provider ollama
+/config set llm_url http://localhost:11434
 /config set llm_model gemma4:26b-mlx
+/config set llm_decision_model nimble:latest
+/config set llm_embedding_model nomic-embed-text:v1.5
 ```
+
+Accept one LLM setting command at a time using the normal configuration
+validation and persistence rules. Keep instructions visible while editing.
+Esc or successful completion returns to the calculator. Leave the interrupted
+question unsent and keep setup input out of command history.
 
 For direct OpenAI access, supply an available Chat Completions model and set the secret in the environment before launching the terminal client. Replace the placeholder below.
 
@@ -157,19 +167,14 @@ For direct OpenAI access, supply an available Chat Completions model and set the
 /config set llm_provider openai
 /config set llm_url https://api.openai.com/v1
 /config set llm_model MODEL_NAME
+/config set llm_decision_model CLASSIFIER
+/config set llm_embedding_model EMBEDDING_MODEL
 /config set llm_api_key_env OPENAI_API_KEY
 ```
 
 The key is optional for unauthenticated servers and required for OpenAI. Read the named variable at request time and use [Bearer authentication](https://platform.openai.com/docs/api-reference/authentication). Never accept a literal key in a command. Reject invalid variable names, missing or empty configured secrets and header control characters before connecting. Show only the variable name and whether it is set. Never log headers, credentials, raw error bodies or request text.
 
-For direct control over Ollama's context allocation, use the native adapter:
-
-```text
-/config set llm_provider ollama
-/config set llm_url http://localhost:11434
-/config set llm_model gemma4:26b-mlx
-/config set llm_context_size 16384
-```
+To request a specific context size from native Ollama, add `/config set llm_context_size 16384`.
 
 ### Proposed preferences
 
@@ -190,9 +195,9 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
 | `llm_decision_thinking` | `auto` | Current default. Phase 11 proposes `off` for classification where supported. Honor explicit choices and preserve `auto` elsewhere. |
 | `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
-| `llm_decision_model` | unset | Optional classifier on the configured server. |
-| `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
-| `llm_retrieval_mode` | `off` | Choose `off`, `keywords`, `semantic` or `hybrid` for `/ask`. |
+| `llm_decision_model` | unset | Required /ask classifier on the configured server. |
+| `llm_embedding_model` | unset | Required /ask retrieval model on the configured server. |
+| `llm_retrieval_mode` | `semantic` | Choose `semantic` or `hybrid` for `/ask`. |
 | `llm_retrieval_fallback` | `off` | On embedding failure, continue without examples (`off`), use local `keywords` or stop with an `error`. |
 | `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
 | `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
@@ -266,7 +271,7 @@ For native [chat](https://docs.ollama.com/api/chat) and [embedding](https://docs
 | Solver unavailable or authentication rejected | Stop and identify the affected role without revealing credentials. Never retry rejected credentials. |
 | Decision service unavailable | Stop if System One cannot establish a unit category. An unavailable advisory chat classifier may fall back to the original question. Never bypass cancellation, authentication or security failures. |
 | Embedding service unavailable | Apply `llm_retrieval_fallback` and report what happened. Never switch providers or models. |
-| SQLite or sqlite-vec unavailable | Stop vector retrieval before contacting the provider. Offer keywords or solver-only mode. |
+| SQLite or sqlite-vec unavailable | Stop vector retrieval before contacting the provider. Explain how to install sqlite-vec. |
 | Invalid expression | Reject it. Allow one configured repair only for eligible arithmetic errors in model proposals. |
 | Context too small | Remove optional references before sending. If still too large or rejected by the server, explain how to adjust the budget. |
 | Unsupported explicit reasoning mode | Identify the role and suggest `auto`. Never silently change the setting. |
@@ -276,17 +281,12 @@ The current diagnostic tests cover interrupted transfers, invalid responses, HTT
 
 Apply these rules within the original deadline and consent scope. Security violations always stop the request. Mark degraded benchmark runs separately so fallback cannot masquerade as a successful test.
 
-## Optional small models
+## Decision and embedding models
 
-For the native Ollama setup above, the following model names illustrate the optional roles. Verify the classifier interface before enabling it. Start with a single solver and a short curated reference. Compare each addition against that baseline. Each enabled model can see the question and may incur cost or displace another model from GPU memory.
+All three models can receive the question and incur provider costs. The
+calculator and individual diagnostics remain usable without full setup.
 
-```text
-/config set llm_decision_model tev1:0.8b
-/config set llm_embedding_model nomic-embed-text:latest
-```
-
-**Decision model.** Leave `llm_decision_model` unset to skip classification.
-For [System One unit classification](../manual/models.md#unit-classification-with-system-one),
+**Decision model.** For [System One unit classification](../manual/models.md#unit-classification-with-system-one),
 ask 17 independent `score` questions in a single request. Use the 13 menu
 categories plus `currency`, `percentage_ratio`, `no_units_used` and `ambiguous`.
 Keep scores strictly above 0.75.
@@ -320,7 +320,7 @@ Stop before retrieval for an ambiguous winner, no
 finalists, an unclear choice or a failed System One call. The optional chat
 classifier for other models retains its advisory action and topic labels.
 
-**Embedding model.** Use semantic search to select reviewed references for the solver. Each auxiliary model is optional. Unless the user explicitly requires an unavailable backend, report any fallback and continue with the compact reference if time remains.
+**Embedding model.** Use semantic search to select reviewed references for the solver. Unless the user explicitly requires an unavailable backend, report any fallback and continue with the compact reference if time remains.
 
 ## Mathematical knowledge library and retrieval
 
@@ -401,7 +401,8 @@ Both terminals automatically share a disk cache and use `sqlite-vec` for cosine 
 /config set llm_url http://localhost:11434
 /config set llm_model gemma4:26b-mlx
 /config set llm_context_size 16384
-/config set llm_embedding_model nomic-embed-text:latest
+/config set llm_decision_model nimble:latest
+/config set llm_embedding_model nomic-embed-text:v1.5
 /config set llm_retrieval_mode hybrid
 /config set llm_retrieval_fallback keywords
 /config set llm_retrieval_count 2
@@ -766,7 +767,7 @@ Add a shared story problems chapter under `docs/manual/`. Link it from the [manu
 
 - Start with a local solver using only URL and model. Walk through one problem from each client, including consent, clarification, inspecting assumptions and units, editing RPN, accepting, undoing, discarding and cancelling.
 - Show native Ollama and hosted OpenAI setup, environment-based credentials, context and response budgets, diagnostics and how to disable the assistant. Explain which settings persist across clients.
-- Demonstrate the optional decision and embedding models independently. Explain retrieval limits, SQLite caching, extension availability, extension installation and verification, fallback, status, testing, rebuilding and clearing the cache.
+- Demonstrate how to test the decision and embedding models independently. Explain retrieval limits, SQLite caching, extension availability, extension installation and verification, fallback, status, testing, rebuilding and clearing the cache.
 - Describe what leaves the machine, what persists locally, provider logging, retry costs and the limits of mathematical validation. Include recovery steps for unavailable models, failed authentication, timeouts, context overflow, invalid calculations and missing extensions.
 
 Before each release, follow the documented steps with temporary preferences in both clients. Verify the commands, controls, results and recovery paths against the shipped build. Label illustrative model replies and keep unimplemented options in this proposal.
@@ -1073,7 +1074,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 
 ### LLM-11 — Decision model and units
 
-- [x] **11A — Optional decision model.** Support [System One unit classification and advisory chat hints](#optional-small-models), bounded replies and inspection. Verify that an unset model makes no calls.
+- [x] **11A — Optional decision model.** Support [System One unit classification and advisory chat hints](#decision-and-embedding-models), bounded replies and inspection. Verify that an unset model makes no calls.
 - [x] **11B — Quantity recognition.** [Recognize and group quantities locally](#from-words-to-quantities), verify model hints against source text, identify targets and clarify material ambiguities.
 - [x] **11C — Typed execution.** [Validate units and dimensions](#engine-verification) in the restricted evaluator, handle angles and temperatures and append confirmed conversions independently.
 - [x] **11D — Review and session integration.** Implement [unit-aware review](#unit-aware-review-and-acceptance) in both clients. Test edits, preview isolation, history, acceptance, undo, redo and session restoration.

@@ -10,16 +10,32 @@ connection. On narrow screens it appears below the title.
 
 See [live evaluation](llm-evaluation.md) to benchmark models on curated questions.
 
-For a local Ollama server using its OpenAI-compatible interface, enter
+## Configure /ask
+
+Interactive `/ask` requires a server URL, solver, decision model, embedding
+model and either `semantic` (the default) or `hybrid` retrieval. Install
+[sqlite-vec](#retrieval-diagnostics) for vector search. For a local Ollama
+server with these three models installed, enter one command per line.
 
 ```text
-/config set llm_url http://localhost:11434/v1
+/config set llm_provider ollama
+/config set llm_url http://localhost:11434
 /config set llm_model gemma4:26b-mlx
-/llm status
+/config set llm_decision_model nimble:latest
+/config set llm_embedding_model nomic-embed-text:v1.5
 ```
 
-For native Ollama, set `llm_provider` to `ollama` and use
-`http://localhost:11434` without `/v1`. For hosted services use HTTPS.
+If settings are missing, `/ask` shows these examples and accepts
+`/config set llm_…` commands or `/config reload`. Enter only the settings
+you need. Set the provider and URL first because changing either clears
+the auxiliary models and credential binding. Each successful command is
+saved immediately. Esc returns to the calculator with those settings intact.
+Completing setup also returns to the calculator. Run `/ask` again to submit
+your question. Setup makes no requests and saves no question or command history.
+
+For an OpenAI-compatible endpoint, use `llm_provider openai`, its base URL
+including any `/v1` prefix, and models supported by that endpoint.
+For hosted services use HTTPS.
 For a server on your network, set `llm_url` to its full address, for
 example `http://192.168.1.20:11434`. For HTTP outside loopback, submitting
 `/ask` sends the question immediately. `/llm status` shows
@@ -86,7 +102,7 @@ any final probabilities and the solver prompt. Both classification calls share
 one deadline. Classification adds one or two requests and the provider can bill
 for each question in the batch. Clarification and repair reuse the selected hint.
 
-Unset `llm_decision_model` to skip classification. Other model names retain
+Unsetting `llm_decision_model` disables `/ask`. Other model names retain
 the advisory JSON chat classifier with a 64-token output limit.
 
 ## Retrieval diagnostics
@@ -94,8 +110,7 @@ the advisory JSON chat classifier with a 64-token output limit.
 Semantic and hybrid retrieval require SQLite and the Arch
 [`sqlite-vec` package](https://aur.archlinux.org/packages/sqlite-vec)
 providing `/usr/lib/vec0.so`. Check availability with `/llm retrieval status`.
-If unavailable, vector requests stop locally. Choose
-`/config set llm_retrieval_mode keywords` or use `off` for solver-only operation.
+If unavailable, vector search cannot run. Offline help remains available.
 The retired `llm_retrieval_backend` setting is ignored. Existing caches still work.
 
 Set `llm_url`, `llm_provider` and `llm_embedding_model` in either terminal.
@@ -124,9 +139,8 @@ and example before trying the solver separately. No diagnostic invokes the solve
 
 ### RPN function discovery
 
-By default, `/ask` sends all 26 reviewed operations to the solver, even
-with `llm_retrieval_mode off`. Retrieval controls optional worked examples.
-You can use the full catalog without an embedding model or `sqlite-vec`.
+By default, `/ask` sends all 26 reviewed operations to the solver.
+Retrieval selects worked examples separately and can skip a weak match.
 
 The five basic operations are `+`, `-`, `*`, `/` and `sqrt`. The other 21 are `^`, `square`, `root`, `ln`, `log`, `logx`, `exp`,
 `ten`, `abs`, `neg`, `inv`, `%`, `fact`, `pi`, `euler`, `sin`, `cos`, `tan`,
@@ -163,8 +177,7 @@ could receive `{"rpn":"165_km 2_hr 30_min + /","target":"km/hr"}`.
 For semantic and hybrid retrieval, only examples in the selected physical
 category compete for the best match. A weak match, close tie or missing
 category leaves the solver with the unit glossary and syntax rules alone.
-There are no fixed conversion examples. With retrieval off the solver still
-gets the glossary when a physical category wins. Use `/llm inspect` to see
+There are no fixed conversion examples. Use `/llm inspect` to see
 the category and eligible count for a vector search during `/ask`.
 The separate `/llm retrieval test` command searches without classification.
 
@@ -225,17 +238,17 @@ Both clients search 79 bundled English examples locally. Try `/help percent.disc
 or `/help sale price` offline. Tab completes reference IDs. Help queries
 follow normal command history rules. Keep private questions in `/ask`.
 
-Solver hints are [opt-in after the paired evaluation](llm-evaluation.md#phase-8-keyword-results).
-To try them, enter `/config set llm_retrieval_mode keywords`. Then ask
+To try keyword evidence alongside semantic search, set
+`/config set llm_retrieval_mode hybrid`. Then ask
 `/ask What is 20% off $450?`. The solver can see an example using
 different values. Check that the proposed RPN uses your numbers. You should
-get 360. Lookup requires no extra provider calls. Only whole examples that
+get 360. Only whole examples that
 fit the budget and use supported operations are eligible. Weak matches
 and tied best matches are skipped.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `llm_retrieval_mode` | `off` | Choose `off`, `keywords`, `semantic` or `hybrid`. Offline help works in all modes. |
+| `llm_retrieval_mode` | `semantic` | Use `semantic` or `hybrid` for /ask. Use `keywords` only for diagnostics. It leaves /ask inactive. Offline help works in all modes. |
 | `llm_retrieval_fallback` | `off` | If embedding fails, continue without hints (`off`), try `keywords`, or stop (`error`). |
 | `llm_retrieval_count` | `2` | Maximum references per request. Most matches use one. |
 | `llm_retrieval_budget` | `512` | Total estimated tokens for examples, conservatively counted as UTF-8 bytes. |
@@ -257,9 +270,11 @@ index missing documents automatically. HTTP sends text unencrypted. Semantic sea
 similarity alone. Hybrid adds phrase evidence and excludes conflicting
 matches. Both can skip a weak or ambiguous result. A declined request,
 cancellation, credential failure or explicit backend error stops the operation.
-Use `/config set llm_retrieval_mode off` to return to solver-only operation.
+Use `/config unset llm_retrieval_mode` to restore the semantic default.
+Setup shows this command if you previously selected `keywords`.
+An old `llm_retrieval_mode = off` entry is reported as invalid and ignored.
 
-Old `llm_retrieval_keywords` values migrate to `keywords` or `off` at
+Old `llm_retrieval_keywords` values migrate to `keywords` or `semantic` at
 the next save. An explicit mode takes priority. The solver drops examples first when
 the configured context is tight. The approval and validation rules are unchanged.
 

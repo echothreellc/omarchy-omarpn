@@ -166,7 +166,10 @@ Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-di
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
 
-After [configuring a solver](models.md), type `/ask What is half of 42?`
+Enter `/ask` to [configure the three models and vector retrieval](models.md#configure-ask)
+if setup is incomplete. Enter each command while the instructions are visible.
+Esc returns to the calculator and keeps settings already saved. When setup
+is complete, type `/ask What is half of 42?`
 and press Enter. The question stays in the calculator input box.
 Tab completes the command. After the space, ↑ and ↓ move through wrapped
 question text without recalling history. Follow-up questions use a `?` prompt.

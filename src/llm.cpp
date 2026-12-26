@@ -135,7 +135,7 @@ QString failure(Error error) {
     case Error::AmbiguousUnits: return QObject::tr("Unit classification is unclear. Please specify the units and try again.");
     case Error::ClarificationLimit: return QObject::tr("Two clarifications used. Please restate the problem.");
     case Error::CacheUnavailable: return "Catalog cache unavailable. Check disk space and permissions or retry when unlocked.";
-    case Error::BackendUnavailable: return "sqlite-vec unavailable: install sqlite-vec or /config set llm_retrieval_mode keywords";
+    case Error::BackendUnavailable: return "sqlite-vec unavailable: install sqlite-vec";
     case Error::Unsupported: return QObject::tr("Unsupported reasoning mode. Try auto.");
     case Error::Redirect: return "HTTP 3xx";
     case Error::TooLarge: return "HTTP > 128 KiB";

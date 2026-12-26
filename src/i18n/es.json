@@ -1,4 +1,8 @@
 {
+  "Complete the following configuration to use /ask.": "Complete la siguiente configuración para usar /ask.",
+  "Use your own server and models. Enter one command at a time.": "Use su servidor y sus modelos. Introduzca un comando a la vez.",
+  "Setup complete. Run /ask again.": "Configuración completa. Vuelva a ejecutar /ask.",
+  "Restart without --no-config to configure /ask.": "Reinicie sin --no-config para configurar /ask.",
   "Unit classification is unclear. Please specify the units and try again.": "Las unidades no están claras. Especifique las unidades e inténtelo de nuevo.",
   "Dimensionless": "Adimensional",
   "Units verified": "Unidades verificadas",
@@ -16,7 +20,7 @@
   "Suggested unit (unverified)": "Unidad sugerida (sin verificar)",
   "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Solicitud %1 de un máximo de %2. Ctrl+C o Esc para cancelar.",
   "Two clarifications used. Please restate the problem.": "Se usaron dos aclaraciones. Reformule el problema.",
-  "Ask the configured solver. Questions stay out of history.": "Pregunte al modelo configurado. Las preguntas no se guardan en el historial.",
+  "Set up all three models and semantic or hybrid retrieval. Questions stay out of history.": "Configure los tres modelos y la búsqueda semántica o híbrida. Las preguntas no se guardan en el historial.",
   "No inspection data": "Sin datos de inspección",
   "Next request only. Questions may appear on screen and in scrollback.": "Solo la próxima solicitud. Las preguntas pueden aparecer en pantalla y en el historial del terminal.",
   "Check whether the calculation answers your question.": "Compruebe si el cálculo responde a su pregunta.",

@@ -43,7 +43,9 @@ class Provider(BaseHTTPRequestHandler):
             "/api/chat": {"done": True, "done_reason": "stop", "message": message},
         }
         if body and isinstance(body.get("input"), list):
-            vectors = [[1, 0] if "discount" in text else [0, 1] for text in body["input"]]
+            vectors = [[1, 0] if ("Price after discount" in text or "private price" in text
+                                   or "private discount" in text or "RPN y x %" in text)
+                       else [0, 1] for text in body["input"]]
             replies["/api/embed"] = {"embeddings": vectors}
             replies["/v1/embeddings"] = {"data": [{"embedding": v, "index": i}
                                                 for i, v in reversed(list(enumerate(vectors)))]}
@@ -68,7 +70,16 @@ class Provider(BaseHTTPRequestHandler):
             bad = "private-canary\x1b]52;c;example\x07\u202e"
             replies[self.path] = {"models": [{"name": bad}], "data": [{"id": bad}]}
         mode = self.server.mode
-        if mode == "story" or (mode == "units" and self.path == "/api/chat"):
+        if body and body.get("model") == "classifier" and mode != "normal" and self.path.endswith(("chat","completions")):
+            mode = "normal"
+            msg = dict(message, content='{"action":"calculate"}')
+            if "choices" in replies[self.path]:
+                replies[self.path]["choices"][0]["message"] = msg
+            else:
+                replies[self.path]["message"] = msg
+        if body and isinstance(body.get("input"), list):
+            mode = "normal"
+        if mode in ("story", "units") and body.get("model") == "demo":
             assert self.server.answers
             reply = replies[self.path]
             msg = dict(message, content=json.dumps(self.server.answers.pop(0)))
@@ -240,6 +251,7 @@ def check_security(env, server, config, native):
     original = config.read_text()
     # HTTP status is local. Diagnostics retain their separate approval.
     config.write_text("llm_url = http://192.0.2.1:11434\nllm_model = demo\n"
+                      "llm_decision_model = classifier\nllm_embedding_model = embed\n"
                       "llm_api_key_env = MISSING_FIXTURE_KEY\n")
     with terminal(env, "--fresh") as term:
         term.send("/llm status\r")
@@ -352,6 +364,10 @@ def check_tls(root, env, config):
             thread.join()
 
 
+def solver_calls(server):
+    return [c for c in server.calls if c[3] and c[3].get("model") == "demo"]
+
+
 def check_tui_recovery(env, server, config):
     server.calls.clear()
     config.write_text(config.read_text() + "llm_timeout = 1\n")
@@ -435,7 +451,7 @@ def check_tui_recovery(env, server, config):
         term.send("\x01\x0b12 34 +\r\x0c")
         term.expect("Stack [2]")
         term.expect("46")
-    assert len(server.calls) == 5
+    assert len(solver_calls(server)) == 5
     assert all(b"private" not in p.read_bytes() for p in files)
     server.mode = "normal"
 
@@ -454,8 +470,10 @@ def check_unit_decision(env, server):
         time.sleep(.12)
         term.send("/ask Which gallon?\r")
         term.expect("Unit classification is unclear")
-    assert [call[1] for call in server.calls] == ["/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone"]
-    first, second, solver, _ = [call[3] for call in server.calls]
+    assert any(call[1] == "/api/embed" for call in server.calls)
+    calls = [call for call in server.calls if call[1] != "/api/embed"]
+    assert [call[1] for call in calls] == ["/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone"]
+    first, second, solver, _ = [call[3] for call in calls]
     assert first["state"] == second["state"] == "18 plus 27?"
     assert set(second["questions"]["units"]["criteria"]) == {"time", "no_units_used"}
     assert "No physical units used" in solver["messages"][0]["content"]
@@ -481,9 +499,9 @@ def check_parity(env, server):
             term.expect("Discard")
             term.send("\x1b")
             time.sleep(.12)
-    assert len(server.calls) == 4 and server.calls[:2] == server.calls[2:]
-    assert server.calls[0][3]["messages"][1]["content"] == "Convert 5 feet 8 inches to centimeters."
-    instructions = server.calls[1][3]["messages"][0]["content"]
+    assert len(solver_calls(server)) == 4 and solver_calls(server)[:2] == solver_calls(server)[2:]
+    assert solver_calls(server)[0][3]["messages"][1]["content"] == "Convert 5 feet 8 inches to centimeters."
+    instructions = solver_calls(server)[1][3]["messages"][0]["content"]
     assert "x sin " in instructions and "x cos " in instructions and "x fact " in instructions
     server.mode = "normal"
 
@@ -516,7 +534,7 @@ def check_tui_ask(env, server):
         time.sleep(.12)
         term.send("45678 1 +\r")
         term.expect("45679")
-    assert len(server.calls) == 2
+    assert len(solver_calls(server)) == 2
     final = json.loads(server.calls[-1][3]["messages"][1]["content"])
     assert final == {"task": "private trip", "clarifications": [
         {"question": "How many hours?", "answer": "!! /quit"}]}
@@ -563,7 +581,7 @@ def check_ask(env, server, config):
             term.expect("\n? ")
             term.send(answer + "\r")
         term.expect("end of exchange")
-        assert len(server.calls) == 4
+        assert len(solver_calls(server)) == 4
         final = json.loads(server.calls[-1][3]["messages"][1]["content"])
         assert final == {"task": "private trip", "clarifications": [
             {"question": "How many hours?", "answer": "!! /quit"},
@@ -593,8 +611,8 @@ def check_ask(env, server, config):
         term.expect("27")
         term.send("\x1b[A\r")
         assert b"private-denied" not in term.expect("27")
-    assert len(server.calls) == 10
-    assert server.calls[0][3]["messages"][1] == {"role": "user", "content": question}
+    assert len(solver_calls(server)) == 10
+    assert solver_calls(server)[0][3]["messages"][1] == {"role": "user", "content": question}
     assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
     assert b"private-denied" not in (config.parent / "session").read_bytes()
     assert b"fixture unsupported" not in (config.parent / "session").read_bytes()
@@ -653,7 +671,7 @@ def check_tui_review(env, server, config, execution):
             term.expect("Stack [1]")
         else:
             assert (history.read_bytes(), state.read_bytes()) == before
-    assert len(server.calls) == 1
+    assert len(solver_calls(server)) == 1
     assert b"private" not in history.read_bytes() + state.read_bytes()
     server.mode = "normal"
 
@@ -706,7 +724,7 @@ def check_review(env, server, config, execution):
         term.send("\x01\x0b1 3 /\r")
         term.expect("OmaRPN: 0.3333333333")
         term.expect("Esc Discard")
-        assert len(server.calls) == 2 and (history.read_bytes(), state.read_bytes()) == before
+        assert len(solver_calls(server)) == 2 and (history.read_bytes(), state.read_bytes()) == before
         term.send("\r" if session else "\x1b")
         term.expect("omarpn>")
         if session:
@@ -718,9 +736,9 @@ def check_review(env, server, config, execution):
         else:
             assert (history.read_bytes(), state.read_bytes()) == before
         term.send("/llm inspect\r")
-        report = term.expect("calls = 2")
-        assert b"retrieval = keywords  count = 1  references = [percent.discount]" in report
-        assert b"repair 2" in report and b"1 3 /" not in report and b"private-trace" not in report
+        report = term.expect("calls = 3")
+        assert b"retrieval = semantic  count = 1  references = [percent.discount]" in report
+        assert b"repair 3" in report and b"1 3 /" not in report and b"private-trace" not in report
         term.expect("omarpn>")
         for key in ("\x1b", "\x04", "\x03"):
             for editing in (False, True):
@@ -732,7 +750,7 @@ def check_review(env, server, config, execution):
                     term.expect("100 20 100 / *")
                 term.send(key)
                 term.expect("omarpn>")
-        assert len(server.calls) == 8
+        assert len(solver_calls(server)) == 8
         # The search query is visible, but no question should be recalled.
         # On a failed search Ctrl+G first clears the query, then exits.
         term.send("\x12private\x07\x07\x01\x0b/history\r")
@@ -767,6 +785,52 @@ def check_review(env, server, config, execution):
             result = term.expect("omarpn>")
             assert b"87" in result and b"20" not in result
     server.mode = "normal"
+
+
+def check_setup(root, env, server):
+    home = root / "setup"
+    settings = home / "omarpn-cli/config"
+    server.calls.clear()
+    with terminal(dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))) as term:
+        term.send("/ask\r")
+        term.expect("Complete the following configuration")
+        term.expect("llm_provider ollama")
+        term.expect("llm_url http://localhost:11434")
+        term.expect("llm_model gemma4:26b-mlx")
+        term.expect("llm_decision_model nimble:latest")
+        term.expect("llm_embedding_model nomic-embed-text:v1.5")
+        term.send("clear\r")
+        term.expect("Invalid setting")
+        term.send("/config set llm_provider ollama\r")
+        term.expect("llm_provider = ollama")
+        term.send("\x1b")
+        time.sleep(.15)
+        term.send("/ask /config set llm_model private-question\r")
+        term.expect("Complete the following configuration")
+        assert "private-question" not in settings.read_text()
+        for key, value in [("llm_url", f"http://127.0.0.1:{server.server_port}"),
+                           ("llm_model", "demo"), ("llm_decision_model", "classifier"),
+                           ("llm_retrieval_mode", "keywords"), ("llm_embedding_model", "embed")]:
+            term.send(f"/config set {key} {value}\r")
+            term.expect(" = " + value)
+            assert f"{key} = {value}" in settings.read_text()
+        term.send("/config set llm_retrieval_mode off\r")
+        term.expect("Invalid setting")
+        assert "llm_retrieval_mode = keywords" in settings.read_text()
+        term.send("/config unset llm_retrieval_mode\r" if tui else "/config set llm_retrieval_mode hybrid\r")
+        term.expect("Setup complete")
+        assert not server.calls
+        term.send("/ask fresh question\r")
+        term.expect("[y/N]")
+        term.send("n\r")
+        term.expect("Cancelled")
+    assert not server.calls
+    if tui:
+        assert "llm_retrieval_mode" not in settings.read_text()
+    else:
+        assert "llm_retrieval_mode = hybrid" in settings.read_text()
+    history = settings.parent / "history"
+    assert not history.exists() or not history.read_bytes()
 
 
 def check_provider(root, server, native, highlight):
@@ -827,10 +891,10 @@ highlight = {highlight}
                                         {"role": "user", "content": "2 + 2"}]
             assert set(body) == {"model", "messages", "stream"} | (
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
-    config.write_text(config.read_text().replace("llm_decision_model = classifier\n", ""))
-    if native and highlight == "on":
+    config.write_text(config.read_text().replace("llm_retrieval_keywords = on", "llm_retrieval_mode = semantic"))
+    if native and highlight == "on" and vectors:
         original = config.read_text()
-        config.write_text(original + "llm_decision_model = nimble:latest\n")
+        config.write_text(original.replace("classifier", "nimble:latest"))
         check_unit_decision(env, server)
         config.write_text(original)
     if highlight == "on":
@@ -888,7 +952,15 @@ highlight = {highlight}
                     term.send("\x1b")
                     time.sleep(.1)
         assert all(b"private discount" not in f.read_bytes() for f in settings.parent.iterdir() if f.is_file())
-    if tui:
+    if native and highlight == "on":
+        check_setup(root, env, server)
+    if not vectors:
+        with terminal(env, "--fresh") as term:
+            term.send("/ask test\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            term.expect("sqlite-vec unavailable")
+    elif tui:
         check_tui_ask(env, server)
     else:
         private = config.parent.parent / "ask"
@@ -896,21 +968,22 @@ highlight = {highlight}
         ask_config.parent.mkdir(parents=True)
         ask_config.write_text(config.read_text())
         check_ask(dict(env, XDG_CONFIG_HOME=str(private), XDG_STATE_HOME=str(private)), server, ask_config)
-    review = root / "review"
-    review_config = review / "omarpn-cli/config"
-    review_config.parent.mkdir(parents=True)
-    review_config.write_text(config.read_text())
-    review_check = check_tui_review if tui else check_review
-    review_check(dict(env, XDG_CONFIG_HOME=str(review), XDG_STATE_HOME=str(review)),
-                 server, review_config, "preview" if native == (highlight == "off") else "session")
-    if tui and highlight == "on":
-        check_parity(env, server)
-        recovery = root / "recovery"
-        test_config = recovery / "omarpn-cli/config"
-        test_config.parent.mkdir(parents=True)
-        test_config.write_text(config.read_text())
-        check_tui_recovery(dict(env, XDG_CONFIG_HOME=str(recovery), XDG_STATE_HOME=str(recovery)),
-                           server, test_config)
+    if vectors:
+        review = root / "review"
+        review_config = review / "omarpn-cli/config"
+        review_config.parent.mkdir(parents=True)
+        review_config.write_text(config.read_text())
+        review_check = check_tui_review if tui else check_review
+        review_check(dict(env, XDG_CONFIG_HOME=str(review), XDG_STATE_HOME=str(review)),
+                     server, review_config, "preview" if native == (highlight == "off") else "session")
+        if tui and highlight == "on":
+            check_parity(env, server)
+            recovery = root / "recovery"
+            test_config = recovery / "omarpn-cli/config"
+            test_config.parent.mkdir(parents=True)
+            test_config.write_text(config.read_text())
+            check_tui_recovery(dict(env, XDG_CONFIG_HOME=str(recovery), XDG_STATE_HOME=str(recovery)),
+                               server, test_config)
     check_recovery(env, server, config, native, "preview" if highlight == "off" else "session")
     if highlight == "off":
         check_inspection_lifetime(env, server)

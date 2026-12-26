@@ -304,7 +304,7 @@ int main(int argc, char **argv) try {
         external.write("llm_retrieval_mode = hybrid\nllm_retrieval_keywords = off\n");
         external.close();
         CHECK(prefs.read(out) && prefs.value("llm_retrieval_mode") == "hybrid");
-        CHECK(prefs.write("llm_retrieval_mode", {}, out) && prefs.value("llm_retrieval_mode") == "off");
+        CHECK(prefs.write("llm_retrieval_mode", {}, out) && prefs.value("llm_retrieval_mode") == "semantic");
         CHECK(!prefs.assign("llm_retrieval_fallback", "hybrid"));
         CHECK(prefs.write({}, {}, out));
         CHECK(QFile::remove(prefs.path()));

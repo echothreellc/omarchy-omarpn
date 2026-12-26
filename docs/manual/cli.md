@@ -383,7 +383,10 @@ Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-di
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
 
-Configure a [solver](models.md), then type `/ask What is half of 42?` at
+Enter `/ask` to [configure the three models and vector retrieval](models.md#configure-ask)
+if setup is incomplete. Enter each command while the instructions are visible.
+Esc returns to the calculator and keeps settings already saved. When setup
+is complete, type `/ask What is half of 42?` at
 an idle interactive prompt. Keep typing on the same line after `/ask `.
 Press Enter to submit or Esc to cancel. Only follow-up questions use `?`. The RPN editor uses `>`.
 Every `/ask` question, including conversion requests, uses the configured
@@ -397,8 +400,8 @@ Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 The CLI shows progress and accepts up to two clarification answers. Each
 answer resends the question and earlier exchanges to the same solver. The
 whole conversation shares one timeout and one optional repair. Time spent
-answering prompts is excluded. With the default settings there are at most
-three provider calls, or four with repair enabled. Each call may incur a
+answering prompts is excluded. Classification uses one or two requests. Each question and follow-up can
+add an embedding request and a solver request. Indexing can add more calls. Each call may incur a
 charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
 `/llm inspect on` before asking to inspect all calls together.
 

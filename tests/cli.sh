@@ -895,7 +895,7 @@ if command -v script >/dev/null; then
     [[ $(head -1 "$XDG_STATE_HOME/reference/omarpn-cli/history") == '/help percent.discount' ]]
     ask=$(printf '3 4 +\n/ask\n/as\tprivate !! <<\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/ask" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
-    [[ $ask == *$'\033[36m/ask\033[0m'*'/ask QUESTION'*'llm = off'* ]]
+    [[ $ask == *$'\033[36m/ask\033[0m'*'Restart without --no-config to configure /ask.'* ]]
     [[ $(cat "$XDG_STATE_HOME/ask/omarpn-cli/history") == '3 4 +' ]]
     llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)

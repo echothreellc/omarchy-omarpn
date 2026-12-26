@@ -1,4 +1,8 @@
 {
+  "Complete the following configuration to use /ask.": "Complete the following configuration to use /ask.",
+  "Use your own server and models. Enter one command at a time.": "Use your own server and models. Enter one command at a time.",
+  "Setup complete. Run /ask again.": "Setup complete. Run /ask again.",
+  "Restart without --no-config to configure /ask.": "Restart without --no-config to configure /ask.",
   "Unit classification is unclear. Please specify the units and try again.": "Unit classification is unclear. Please specify the units and try again.",
   "Dimensionless": "Dimensionless",
   "Units verified": "Units verified",
@@ -16,7 +20,7 @@
   "Suggested unit (unverified)": "Suggested unit (unverified)",
   "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Solver request %1 of up to %2. Ctrl+C or Esc cancels.",
   "Two clarifications used. Please restate the problem.": "Two clarifications used. Please restate the problem.",
-  "Ask the configured solver. Questions stay out of history.": "Ask the configured solver. Questions stay out of history.",
+  "Set up all three models and semantic or hybrid retrieval. Questions stay out of history.": "Set up all three models and semantic or hybrid retrieval. Questions stay out of history.",
   "No inspection data": "No inspection data",
   "Next request only. Questions may appear on screen and in scrollback.": "Next request only. Questions may appear on screen and in scrollback.",
   "Check whether the calculation answers your question.": "Check whether the calculation answers your question.",

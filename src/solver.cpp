@@ -279,7 +279,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                 error == Error::Credential || error == Error::Authentication || error == Error::Redirect ||
                 error == Error::Unsupported || error == Error::Budget) return error;
             auto config = preferences;
-            config.assign("llm_retrieval_mode", fallback);
+            if (fallback == "keywords") config.assign("llm_retrieval_mode", fallback);
             references = Knowledge::select(discoveryText, config);
             references.details = "retrieval_fallback = " + failure(error);
             if (llm.progress) llm.progress(references.details + " / " + references.mode);

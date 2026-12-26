@@ -216,8 +216,11 @@ int main(int argc, char **argv) {
         if (job.contains("decision") && (!config.assign("llm_decision_model", job.value("decision").toString()) ||
             !config.assign("llm_decision_thinking","off"))) return 2;
         if (!config.assign("llm_model", job.value("model").toString())) return 2;
-        if (!config.assign("llm_retrieval_mode", job.value("mode").toString()) ||
-            !config.assign("llm_retrieval_fallback", "error")) return 2;
+        // Solver-only baselines bypass the interactive mode registry.
+        const auto mode = job.value("mode").toString();
+        if (mode == "off") config.saved.insert("llm_retrieval_mode", mode);
+        else if (!config.assign("llm_retrieval_mode", mode)) return 2;
+        if (!config.assign("llm_retrieval_fallback", "error")) return 2;
         emitObject(evaluateCase(config, job));
     }
 }

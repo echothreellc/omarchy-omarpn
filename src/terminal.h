@@ -92,6 +92,9 @@ public:
     std::function<bool(const QString &)> confirm;
     QString settingDetails(const QString &name, bool changesOnly = false) const;
     bool configure(const QString &args);
+    bool askReady() const;
+    QString askSetup() const;
+    QString configureAsk(const QString &command);
     CliSessions sessions;
     std::function<void(const QString &)> onExpansion;
     Evaluation startup(Backend &target) const;
@@ -121,6 +124,7 @@ public:
     Reply submit(QString line);
 
 private:
+    bool configure(const QString &args, QTextStream &output, QTextStream &errors);
     struct Story {
         Restricted::Target target;
         QString session;

@@ -13,7 +13,7 @@ struct CommandHelp {
 
 inline CommandHelp askHelp() {
     return {"/ask QUESTION", "/ask What is half of 42?",
-            QObject::tr("Ask the configured solver. Questions stay out of history.")};
+            QObject::tr("Set up all three models and semantic or hybrid retrieval. Questions stay out of history.")};
 }
 
 inline CommandHelp commandHelp(const QString &topic) {

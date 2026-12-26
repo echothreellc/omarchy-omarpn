@@ -1,4 +1,8 @@
 {
+  "Complete the following configuration to use /ask.": "Fuldfør følgende opsætning for at bruge /ask.",
+  "Use your own server and models. Enter one command at a time.": "Brug din egen server og dine egne modeller. Indtast én kommando ad gangen.",
+  "Setup complete. Run /ask again.": "Opsætning fuldført. Kør /ask igen.",
+  "Restart without --no-config to configure /ask.": "Genstart uden --no-config for at konfigurere /ask.",
   "Unit classification is unclear. Please specify the units and try again.": "Enhederne er uklare. Angiv enhederne, og prøv igen.",
   "Dimensionless": "Dimensionsløs",
   "Units verified": "Enheder bekræftet",
@@ -16,7 +20,7 @@
   "Suggested unit (unverified)": "Foreslået enhed (ikke bekræftet)",
   "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Forespørgsel %1 af højst %2. Ctrl+C eller Esc annullerer.",
   "Two clarifications used. Please restate the problem.": "To afklaringer brugt. Omformuler problemet.",
-  "Ask the configured solver. Questions stay out of history.": "Spørg den valgte model. Spørgsmål gemmes ikke i historikken.",
+  "Set up all three models and semantic or hybrid retrieval. Questions stay out of history.": "Konfigurer alle tre modeller og semantisk eller hybrid søgning. Spørgsmål gemmes ikke i historikken.",
   "No inspection data": "Ingen inspektionsdata",
   "Next request only. Questions may appear on screen and in scrollback.": "Kun næste forespørgsel. Spørgsmål kan vises på skærmen og i terminalens historik.",
   "Check whether the calculation answers your question.": "Kontrollér, om beregningen besvarer dit spørgsmål.",

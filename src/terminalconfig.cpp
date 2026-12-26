@@ -17,7 +17,7 @@ const QMap<QString, Setting> &Config::registry() {
         {"llm_decision_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
         {"llm_embedding_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
         {"llm_retries", {"0", "0|1"}}, {"llm_decision_model", {{}, "MODEL"}},
-        {"llm_embedding_model", {{}, "MODEL"}}, {"llm_retrieval_mode", {"off", "off|keywords|semantic|hybrid"}},
+        {"llm_embedding_model", {{}, "MODEL"}}, {"llm_retrieval_mode", {"semantic", "keywords|semantic|hybrid"}},
         {"llm_retrieval_fallback", {"off", "off|keywords|error"}},
         {"llm_retrieval_count", {"2", "1–10000"}},
         {"llm_retrieval_budget", {"512", "1–1000000"}},
@@ -108,7 +108,7 @@ static Config parse(const QByteArray &bytes, QTextStream &errors) {
         if (split > 0 && line.left(split).trimmed() == "llm_retrieval_keywords") {
             const auto value = line.mid(split + 1).trimmed();
             if (value == "on" || value == "off") {
-                legacy = value == "on" ? "keywords" : "off";
+                legacy = value == "on" ? "keywords" : "semantic";
                 continue;
             }
         }
@@ -256,7 +256,42 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
     return scope;
 }
 
+// Interactive /ask requires all three roles. Diagnostics and benchmark arms
+// can still exercise individual models without a complete configuration.
+bool Workspace::askReady() const {
+    const auto mode = preferences.value("llm_retrieval_mode");
+    return llm.enabled() && llm.canEmbed() && !preferences.value("llm_decision_model").isEmpty() &&
+           (mode == "semantic" || mode == "hybrid");
+}
+
+QString Workspace::askSetup() const {
+    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
+    return QObject::tr("Complete the following configuration to use /ask.") + "\n\n"
+        "/config set llm_provider ollama\n"
+        "/config set llm_url http://localhost:11434\n"
+        "/config set llm_model gemma4:26b-mlx\n"
+        "/config set llm_decision_model nimble:latest\n"
+        "/config set llm_embedding_model nomic-embed-text:v1.5\n\n" +
+        QObject::tr("Use your own server and models. Enter one command at a time.") +
+        (preferences.value("llm_retrieval_mode") == "keywords" ? "\n/config unset llm_retrieval_mode" : "");
+}
+
+QString Workspace::configureAsk(const QString &command) {
+    static const QRegularExpression syntax(R"(\A/config\s+(set\s+llm_\w+\s+\S+|unset\s+llm_retrieval_mode|reload)\z)");
+    const auto match = syntax.match(command.trimmed());
+    if (!match.hasMatch()) return QObject::tr("Invalid setting") + "  /config set llm_model MODEL";
+    QString message;
+    QTextStream stream(&message);
+    configure(match.captured(1), stream, stream);
+    stream.flush();
+    return message.trimmed();
+}
+
 bool Workspace::configure(const QString &args) {
+    return configure(args, output, errors);
+}
+
+bool Workspace::configure(const QString &args, QTextStream &output, QTextStream &errors) {
     static const QRegularExpression syntax(R"(^(\w+)(?:\s+(\w+)(?:\s+(.+))?)?$)");
     const auto match = syntax.match(args);
     const auto op = match.captured(1), key = match.captured(2), value = match.captured(3);

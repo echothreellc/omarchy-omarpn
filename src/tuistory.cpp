@@ -29,7 +29,7 @@ void Workspace::privateInput(Screen &screen) {
             view.report = commands.llm.retrieval("test", *question, commands.confirmModel,
                                                  commands.waitForModel).trimmed().split('\n');
         }
-    } else askStory(screen, line.mid(end));
+    } else askStory(screen, line.mid(end), true);
 }
 
 std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prompt, const QString &initial, bool retrieval) {
@@ -52,10 +52,43 @@ std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prom
     }
 }
 
-void Workspace::askStory(Screen &screen, const QString &initial) {
+void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQuestion) {
     using namespace Terminal::Llm;
     using Mode = Screen::StoryMode;
     view.message.clear();
+    // Inline input is a private question, never a setup command. Consume it
+    // before opening the config editor, including when entered by paste.
+    if (!commands.askReady()) {
+        if (inlineQuestion && !readAnswer(screen, {}, initial)) return;
+        if (!config.enabled) {
+            view.message = commands.askSetup();
+            return;
+        }
+        Draft input;
+        int scroll = 0;
+        QString feedback;
+        const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
+                                 "↑↓  " + QObject::tr("Scroll")};
+        while (!commands.askReady()) {
+            const auto event = screen.storyEvent(commands.askSetup() + feedback, footer, scroll,
+                                                  &input, Mode::Edit, &engine);
+            if (event.key == Key::Cancel) return;
+            if (event.key == Key::Enter) {
+                const auto result = commands.configureAsk(QString::fromStdWString(input.text));
+                feedback = "\n\n" + result;
+                input = {};
+                scroll = 0;
+                if (commands.askReady()) {
+                    view.message = result.simplified() + "  " + QObject::tr("Setup complete. Run /ask again.");
+                    return;
+                }
+            } else if (event.key != Key::Newline && event.key != Key::Up && event.key != Key::Down &&
+                       event.key != Key::PageUp && event.key != Key::PageDown) {
+                input.edit(event);
+            }
+        }
+        return;
+    }
     const auto question = readAnswer(screen, {}, initial);
     if (!question || question->isEmpty()) return;
 
