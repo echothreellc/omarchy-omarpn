@@ -104,12 +104,12 @@ private:
         QStringList attempts;
         qint64 input = 0, output = 0, total = 0;
     } inspection;
-    Index index;
+    Index index, functionIndex;
     QString statusLocal() const;
-    QByteArray cacheKey() const;
+    QByteArray cacheKey(bool functions = false) const;
     bool canEmbed() const { return base.isValid() && !settings.value("llm_embedding_model").isEmpty(); }
     Error search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
-                 Knowledge::Selection &selection, QDeadlineTimer deadline);
+                 Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples = true, bool functions = true);
     bool armed = false;
     void beginInspection();
     QString inspect(const QString &action);

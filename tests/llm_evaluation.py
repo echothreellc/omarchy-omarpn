@@ -204,8 +204,8 @@ def main():
         if subprocess.run([bench.DRIVER, "--check-vec"]).returncode == 0:
             assert run("--all", "--embedding-model", "two")
             full = json.loads(latest().read_text())
-            assert full["requests"] == 17 and full["manifest"]["limit"] == 25
-            assert full["summary"]["one + semantic"]["embedding_calls"] == 11
+            assert full["requests"] == 20 and full["manifest"]["limit"] == 28
+            assert full["summary"]["one + semantic"]["embedding_calls"] == 14
             assert full["summary"]["one + hybrid"]["embedding_calls"] == 1
         assert snapshot() == before
 

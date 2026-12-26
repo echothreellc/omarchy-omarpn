@@ -13,15 +13,15 @@ static QString prefixFor(const QString &model, bool query) {
     return {};
 }
 
-QByteArray Client::cacheKey() const {
+QByteArray Client::cacheKey(bool functions) const {
     if (!canEmbed()) return {};
-    return Cache::digest(QStringList{"format1", "en", settings.value("llm_provider"),
+    return Cache::digest(QStringList{functions ? "functions1" : "format1", "en", settings.value("llm_provider"),
         base.toString(QUrl::FullyEncoded), settings.value("llm_embedding_model"),
         evidence.value(Role::Embedding).revision}.join(QChar(0)));
 }
 
 Error Client::search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
-                     Knowledge::Selection &selection, QDeadlineTimer deadline) {
+                     Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples, bool functions) {
     if (!canEmbed()) return Error::Disabled;
     if (!Cache::vectorAvailable()) return Error::BackendUnavailable;
     if (busy() || !wait) return Error::Busy;
@@ -52,23 +52,31 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         if (embeddingAttempt) embeddingAttempt(building, timer.elapsed(), response);
         return requested == generation ? response.error : Error::Cancelled;
     };
-    {
+    for (bool catalog : {false, true}) {
+        if (catalog ? !functions : !examples) continue;
+        auto &active = catalog ? functionIndex : index;
         Index next;
         next.revision = revision;
         QStringList documents;
-        for (const auto &e : Knowledge::library()) {
+        if (catalog) {
+            for (const auto &op : Restricted::functions()) {
+                next.ids << op.id;
+                documents << prefixFor(model, false) + op.id + ". " + op.description + ". " +
+                    op.aliases.join(", ") + ". RPN " + op.inputs() + op.token;
+            }
+        } else for (const auto &e : Knowledge::library()) {
             if (!e.supported) continue;
             next.ids << e.id;
             documents << prefixFor(model, false) + e.id.section('.', 0, 0) + ". " +
                 e.title + ". " + e.phrases.join(", ") + ". " + e.question;
         }
         if (documents.isEmpty() || documents.size() > 1024) return Error::Invalid;
-        const auto key = cacheKey();
+        const auto key = cacheKey(catalog);
         QMap<QString, QByteArray> hashes;
         for (int i = 0; i < documents.size(); ++i) hashes.insert(next.ids.at(i), Cache::digest(documents.at(i)));
         Cache::Snapshot snapshot;
         if (!Cache::read(key, hashes, snapshot)) {
-            index = {};
+            active = {};
             return Error::CacheUnavailable;
         }
         if (rebuild) snapshot = {};
@@ -84,13 +92,14 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         next.dimension = snapshot.rows.isEmpty() ? 0 : snapshot.rows.first().size();
         for (int i = 0; i < missing.size(); i += batch) {
             if (progress)
-                progress(QObject::tr("Indexing batch %1 of %2. Ctrl+C or Esc cancels.").arg(i / batch + 1).arg(calls));
+                progress(QObject::tr("Indexing batch %1 of %2. Ctrl+C or Esc cancels.").arg(i / batch + 1).arg(calls) +
+                         (catalog ? " [functions]" : " [examples]"));
             Response response;
             const auto inputs = missing.mid(i, batch);
             auto error = embed(inputs, response, true);
             if (error != Error::None) return error;
             if (next.dimension && response.dimension != next.dimension) {
-                if (!rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline);
+                if (!rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline, examples, functions);
                 return Error::Invalid;
             }
             next.dimension = response.dimension;
@@ -100,10 +109,10 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         for (const auto &id : std::as_const(next.ids)) next.values.append(snapshot.rows.value(id));
         next.rebuilt = calls ? QDateTime::currentDateTimeUtc().toString(Qt::ISODate) : snapshot.rebuilt;
         if ((calls || snapshot.dirty) && !Cache::save(key, hashes, next)) {
-            index = {};
+            active = {};
             return Error::CacheUnavailable;
         }
-        index = std::move(next);
+        active = std::move(next);
     }
     if (question.isEmpty()) return Error::None;
     QElapsedTimer timer;
@@ -112,21 +121,27 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     if (progress) progress("Embedding");
     auto error = embed({prefixFor(model, true) + question}, response, false);
     if (error != Error::None) return error;
-    if (response.dimension != index.dimension) {
-        index = {};
-        if (!Cache::clear(cacheKey())) return Error::CacheUnavailable;
+    if ((examples && response.dimension != index.dimension) ||
+        (functions && response.dimension != functionIndex.dimension)) {
+        index = functionIndex = {};
+        if (!Cache::clear(cacheKey()) || !Cache::clear(cacheKey(true))) return Error::CacheUnavailable;
         return Error::Invalid;
     }
     const auto elapsed = timer.restart();
-    const auto candidates = Cache::rank(index, response.vectors);
-    if (candidates.isEmpty()) return Error::BackendUnavailable;
+    // Both catalogs use the same query vector. Never persist it.
+    const auto candidates = examples ? Cache::rank(index, response.vectors) : QList<Candidate>{};
+    const auto ranked = functions ? Cache::rank(functionIndex, response.vectors) : QList<Candidate>{};
+    if ((examples && candidates.isEmpty()) || (functions && ranked.isEmpty())) return Error::BackendUnavailable;
     const auto micros = timer.nsecsElapsed() / 1000;
     if (observeRanking) observeRanking(candidates);
     const int budget = settings.value("llm_retrieval_budget").toInt();
     const bool hybrid = selection.mode == "hybrid";
     const bool diagnostic = selection.mode.isEmpty();
-    selection = choose(candidates, question, hybrid, budget, model);
+    if (examples) selection = choose(candidates, question, hybrid, budget, model);
+    for (const auto &item : ranked) selection.functionScores.insert(item.id, item.score);
     if (diagnostic) {
+        for (const auto &item : ranked.mid(0, 6))
+            selection.details += QString("\nfunction %1 %2").arg(item.id).arg(item.score, 0, 'f', 4);
         const auto alternate = choose(candidates, question, true, budget, model);
         selection.details += "\n" + alternate.details + "\nhybrid_selected = " +
             alternate.ids.join(", ") + " " + alternate.reason + "\n" + alternate.hints.join("");
@@ -142,8 +157,8 @@ QString Client::retrieval(const QString &action, const QString &question, const 
         const auto key = cacheKey();
         if (key.isEmpty() && (!confirm || !confirm(QObject::tr("Clear all cached catalog vectors? [y/N]"))))
             return statusLocal();
-        index = {};
-        if (!Cache::clear(key)) return failure(Error::CacheUnavailable);
+        index = functionIndex = {};
+        if (!Cache::clear(key) || (!key.isEmpty() && !Cache::clear(cacheKey(true)))) return failure(Error::CacheUnavailable);
     } else if (action != "status") {
         if (action == "test" && question.trimmed().isEmpty()) return "/llm retrieval test TEXT";
         Knowledge::Selection selection;
@@ -165,8 +180,9 @@ QString Client::statusLocal() const {
         .arg(settings.value("llm_embedding_model"), index.revision,
              !canEmbed() ? "disabled" : index.ids.isEmpty() ? "not initialized" : "ready")
         .arg(index.ids.size()).arg(Knowledge::library().size()).arg(index.dimension)
-        .arg(index.values.size() * sizeof(float)).arg(index.rebuilt)
+        .arg((index.values.size() + functionIndex.values.size()) * sizeof(float)).arg(index.rebuilt)
         .arg(Cache::vectorAvailable() ? "sqlite-vec" : "sqlite-vec unavailable") +
+        QString("\nfunctions = %1/%2").arg(functionIndex.ids.size()).arg(Restricted::functions().size()) +
         "\npending = " + QString::number(Knowledge::library().size() - index.ids.size());
 }
 }

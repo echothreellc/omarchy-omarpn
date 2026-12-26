@@ -82,7 +82,8 @@ and example before trying the solver separately. No diagnostic invokes the solve
 
 ### Shared index cache
 
-The CLI and TUI automatically share a disk cache. The first semantic or
+The CLI and TUI share a disk cache with separate entries for functions and worked examples.
+Both searches reuse one query embedding. The first semantic or
 hybrid request embeds any missing catalog entries without a separate prompt.
 The disk cache lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.

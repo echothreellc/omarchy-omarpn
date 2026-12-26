@@ -46,6 +46,7 @@ def main():
     with driver() as send:
         settings = send(dict(init=True, llm_url=args.url, llm_provider=args.provider,
                              llm_embedding_model=args.embedding_model))
+        limit += (settings["function_count"] + 7) // 8
         print(settings["url"], args.embedding_model, len(ids), "documents,", len(questions),
               "curated queries. Max requests:", limit, "Charges may apply.")
         if settings["network_http"]:

@@ -1,5 +1,6 @@
 #pragma once
 #include "clihelp.h"
+#include <QMap>
 
 namespace Terminal {
 struct Config;
@@ -20,6 +21,7 @@ QString normalize(QString text);
 struct Selection {
     QString mode, reason, details;
     QStringList ids, hints;
+    QMap<QString, double> functionScores;
     int estimate = 0;
     qint64 searchUs = 0;
     void dropLast();

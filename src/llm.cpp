@@ -52,7 +52,7 @@ bool validSetting(const QString &key, const QString &text) {
 void Client::configure(const Config &config) {
     clearInspection();
     ++generation;
-    index = {};
+    index = functionIndex = {};
     approved = false;
     evidence.clear();
     settings.clear();

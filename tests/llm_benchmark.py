@@ -398,6 +398,7 @@ def plan(args, send):
     if len(configurations) > 1:
         settings.update(library_id=digest(LIBRARY.read_bytes()), retrieval_revision=2)
     validate(dataset, send, len(configurations) > 1)
+    functions = settings.pop("function_count")
     cases = dataset["cases"]
     if args.case_ids:
         cases = [c for c in cases if c["id"] in args.case_ids]
@@ -422,9 +423,10 @@ def plan(args, send):
     maximum = 1 + count * args.repeat * len(models) * len(configurations) * (3 + int(settings["retries"]))
     if configurations == ALL_MODES:
         documents = len(json.loads(LIBRARY.read_bytes())["entries"])
-        maximum += (documents + 7) // 8 + count * args.repeat * len(models) * 2
+        batches = (documents + 7) // 8 + (functions + 7) // 8
+        maximum += batches + count * args.repeat * len(models) * 2
         print("Embedding model:", settings["embedding_model"], "Documents:", documents,
-              "Index batches:", (documents + 7) // 8, "Query embeddings:", count * args.repeat * len(models) * 2)
+              "Function documents:", functions, "Index batches:", batches, "Query embeddings:", count * args.repeat * len(models) * 2)
     limit = maximum if args.max_requests is None else min(maximum, args.max_requests)
     require(limit > 0, "Request ceiling must be positive")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,

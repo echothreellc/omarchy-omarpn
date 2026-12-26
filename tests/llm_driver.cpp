@@ -141,6 +141,7 @@ int main(int argc, char **argv) {
     settings.insert("url", endpoint(config.value("llm_url")).toString());
     settings.insert("network_http", networkHttp(endpoint(config.value("llm_url"))));
     settings.insert("embedding_model", config.value("llm_embedding_model"));
+    settings.insert("function_count", int(Restricted::functions().size()));
     emitObject(settings);
     Client retrieval(config);
     retrieval.reserveEmbedding = reserve;
