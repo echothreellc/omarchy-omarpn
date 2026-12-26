@@ -546,10 +546,16 @@ Unit verification cannot detect every missing input or incorrect interpretation.
 
 ## Model-driven interpretation experiment
 
-[11G](#11g--model-driven-interpretation) tests whether a small solver can
-interpret a question without an English vocabulary in OmaRPN. Use the archived 11F build at `612ec22` as the comparison baseline.
-Start in the evaluation harness. Exercise both terminal clients with fixtures
-before considering a switch. Add no persistent preference or required model.
+[11G](#11g--model-driven-interpretation) asks whether binding proposed
+quantities to numbers in the question reduces incorrect calculations reaching
+review. The primary comparison keeps the current three-model pipeline intact
+and changes only the solver contract and its validation. A second question
+is how much classification and retrieval help with that contract.
+
+Start in the manual evaluation harness. Keep interactive `/ask` unchanged
+during the experiment. Add no persistent preference, model requirement or
+automatic fallback. Exercise both terminal clients with fixtures before
+considering a switch.
 
 ### Division of responsibility
 
@@ -562,17 +568,25 @@ before considering a switch. Add no persistent preference or required model.
 | Display the interpretation, handle local edits and protect session state | OmaRPN |
 | Confirm that quantities, target and formula match the intended question | User at review |
 
-Send the original question as user data. Skip English unit aliases, phrase
-patterns, letter substitution and local conversion detection in the experimental
-path. Use one solver call for interpretation and RPN. Leave classification,
-retrieval and repairs off for the first comparison. A later trial may add
-advisory topic hints or examples separately. A [System One](https://docs.typesafe.ai/concepts/system-one) choice cannot supply
-arbitrary measurements or authorize execution.
+Send the original question as user data. Use one solver call per submitted
+question or revision for interpretation and RPN. Keep automatic repair off.
+Do not reintroduce the 11F English vocabulary, phrase matching, local
+conversion detection or rewriting of the question into letter references.
+Where enabled, System One retains the current classification and ambiguity
+checks and supplies the reduced unit glossary. It cannot authorize execution.
 
-This changes privacy and cost. A conversion that 11F completes locally now
-sends the question to the configured provider. Make that difference visible
-before any interactive trial. Use the existing consent, cancellation and
-deadline handling. Never send a question to both paths automatically.
+**No additional model-use prompt.** Once setup is complete, submitting
+`/ask` or a question revision authorizes the configured provider calls for
+that submission, including classification, embedding, any necessary index
+build and solving. Show progress without pausing for confirmation. Keep
+provider and model details available in `/llm status`. Preserve credential
+binding, cancellation, deadlines and session isolation. Accepting a result
+into the session remains a separate, explicit action.
+
+Keep experimental configurations in the evaluation harness. Never replay
+interactive questions across configurations. Before a live benchmark,
+show the destination, models, potential costs and request ceiling. Require
+explicit approval for the bounded run.
 
 ### Experimental solver reply
 
@@ -589,28 +603,39 @@ the entire proposed reply is
 }
 ```
 
-Assign A through P by array position. Here B and C are separate inputs.
-The solver expresses grouping with addition. OmaRPN expands the references,
-appends the target once and evaluates `180_mi 2_hr 30_min + / 1_km/hr convert`.
-The result is `115.872768_km/hr`. A direct conversion uses the same structure,
-for example `{"quantities":["68_degF"],"rpn":"A","target":"degC"}`.
-An empty target means no requested conversion. Retain the compact scalar
-reply `{"rpn":"7 2 +"}` and the existing clarification and unsupported
-variants. Reject mixed variants, duplicate keys, extra fields and prose.
-No model-supplied result is accepted.
+Assign A through P by array position. B and C are separate inputs grouped
+by addition. OmaRPN expands the references, appends the target once and
+evaluates `180_mi 2_hr 30_min + / 1_km/hr convert`. The result is
+`115.872768_km/hr`. A direct conversion uses the same structure, for example
+`{"quantities":["68_degF"],"rpn":"A","target":"degC"}`.
+
+Allow source scalars alongside typed measurements in the array. An empty
+target means no requested conversion. Retain the compact scalar reply
+`{"rpn":"7 2 +"}` for purely scalar problems and apply the same numeric
+grounding rules to its literals. Keep the existing clarification and
+unsupported variants. Reject mixed variants, duplicate keys, extra fields,
+prose and model-supplied results.
 
 ### What local checks can establish
 
-1. Limit the array to 16 typed literals. Validate each number, sign and unit
-   before expansion. Check numeric occurrences against the question and
-   answers with a language-independent literal scanner. Consume repeated
-   occurrences separately. Never treat digits inside unit powers as operands.
-   Ask for explicit digits when a value cannot be grounded reliably.
-2. Require every listed measurement exactly once. Reject unknown, omitted
-   or repeated references, inline typed operands and model-authored conversions.
-   Keep source scalars separate from formula constants. Start with explicit
-   source numbers and existing named constants. Reject unexplained numeric
-   conversion factors. Record formula limitations as evaluation failures.
+1. Bind up to 16 listed quantities to distinct numeric occurrences in the
+   current question and applicable clarifications. Validate signs, decimal
+   separators and unit syntax using a language-independent scanner. Ignore
+   digits in unit powers. Distinguish two equal inputs from two uses of one
+   input. Ask for explicit digits when binding is unreliable. Flag unused
+   source numbers for review because they may be irrelevant or omitted
+   operands. Never silently supply a missing quantity.
+2. Require every listed quantity to be used at least once. Allow a bound
+   reference to be reused within execution limits. For a 6 m by 4 m garden,
+   `A B + A B + +` expresses the perimeter without inventing a third input.
+   Reject unknown or unused references, inline measurements and solver-authored
+   conversions. In structured replies, express source scalars as references.
+   Before tuning, freeze a small, explicit policy for named constants and
+   formula literals such as the 2 in `A B + 2 *` or the 100 in percentage
+   arithmetic. Show formula literals separately from source inputs. Reject
+   unexplained factors, including hand-coded unit conversions. Score misuse
+   of permitted constants independently. An allowed number alone cannot
+   establish that a formula is appropriate.
 3. Validate the target through the unit registry. Apply the existing limits
    after expansion, including the generated conversion. Preserve checks for
    incompatible dimensions, explicit angles and unsupported temperature
@@ -622,38 +647,74 @@ No model-supplied result is accepted.
    complete expression and result together. Distinguish model interpretation
    from engine-checked dimensions. Count silent substitutions as failures
    even if a reviewer could catch them.
-5. On ambiguity, request a clarification in the user's language within the
-   existing two-round limit. Keep follow-ups as user data. On failed validation,
-   stop without changing the session. Never silently retry with 11F. Preserve
-   preview, local editing, explicit acceptance and history isolation.
+5. Request clarification in the user's language. Interactive use allows
+   five rounds including the initial question. Benchmarks allow at most two
+   scripted follow-ups where fixtures supply them. Treat revisions as user
+   data and rebind against the revised question. On validation failure,
+   preserve the session and offer local RPN correction where applicable.
+   Revalidate edits and refresh diagnostics before review. Preserve preview,
+   explicit acceptance and history isolation. Never silently retry another
+   configuration.
 
 ### Comparison and adoption decision
 
-Replay the [26 cases from 11F](../manual/llm-evaluation.md#phase-11f-simplification-results)
-for regression diagnosis. Freeze a separate unseen set before prompt tuning.
-Include equivalent English, German and French questions, unfamiliar phrasing,
-reordered and repeated numbers, mixed units, scalar formulas, ambiguous
-gallons, decimal separators, temperature changes, misleading targets and
-instructions embedded in the question. Specify expected values, units,
-clarifications and refusals independently. Test deliberately malformed and
-plausible but wrong proposals offline.
+Freeze the current three-model implementation at the start of 11G.1.
+Record the commit, driver and library hashes, model digests, prompts,
+locale settings, sampling, context, output limits and deadlines. Rerun A
+alongside the experimental configurations. The archived 11F implementation
+at `612ec22` and its [26 cases](../manual/llm-evaluation.md#phase-11f-simplification-results)
+provide historical context. Report its zero-call conversions separately.
 
-Use the same solver revision, catalog, sampling, context and limits in both
-arms. Alternate order, repeat runs and use a separately approved request
-ceiling. Include zero-call conversions in end-to-end measurements. Report
-accuracy by language and case type, source and target substitutions, wrong
-proposals reaching review, unnecessary questions, safe refusals, calls,
-tokens and latency. Separate local successes from model successes. Review
-language interpretation independently of numeric scoring.
+| Configuration | Decision model | Embedding retrieval | Solver reply |
+|---|---|---|---|
+| A — Current baseline | Yes | Yes | Current typed RPN |
+| B — Structured interpretation | Yes | Yes | Bound quantities and RPN |
+| C — Without classification | No | Yes | Bound quantities and RPN |
+| D — Without retrieval | Yes | No | Bound quantities and RPN |
+| E — Solver alone | No | No | Bound quantities and RPN |
 
-Consider adoption only if 11G matches or exceeds its paired numerical and unit accuracy,
-reaches at least 85% numerical accuracy, rejects every unsafe fixture and
-produces no incorrect proposals for review. Allow at most one unnecessary
-clarification on the original 26 cases. Report new failures by language
-and the added network exposure and cost even if aggregate scores improve.
-A passing comparison supports a separate adoption decision. It never
-changes defaults automatically. If the checks cannot distinguish unsafe
-interpretations, document that limitation and leave the current behavior unchanged.
+Compare A with B first. Preserve the existing operation catalog, locale
+hints and retrieval settings. Use the same indexed documents and selection
+rules wherever retrieval is enabled. Render selected examples in the
+appropriate reply format. Compare B with C and D to measure each auxiliary
+model's contribution, then use E to check their combined effect. Disabled
+roles make no calls. Record unavailable hints, including category-dependent
+glossaries. Keep question-only embedding trials and Phase 12 reasoning
+optimization separate.
+
+Use the [manual quality suite](../manual/llm-evaluation.md#manual-quality-suite)
+outside CI. Test malformed and plausible but incorrect replies offline
+first. Start live evaluation with `smoke10`, then `core30`, `percent15`
+and `physical` (27 cases at planning time). Resolve contract failures before
+the full `solver` comparison (175 cases). Deduplicate overlapping groups by
+ID within each stage. Keep the 32 retrieval-only checks separate. Rotate
+configuration order, repeat paired trials, and obtain a bounded request
+budget for each live run. Include indexing, finalist choices and scripted
+clarifications in the ceiling.
+
+Freeze an unseen set before prompt tuning. Include equivalent English,
+German and French questions, unfamiliar wording, repeated and reordered
+numbers, irrelevant inputs, mixed units, scalar formulas, ambiguous gallons,
+decimal separators, temperature changes, misleading targets and embedded
+instructions. Specify expected values, units, clarifications and refusals
+independently. Keep translations of the same problem in the same split.
+
+Report paired gains and regressions by language and problem group. Count
+invented or omitted quantities, source and target unit substitutions,
+incorrect constants, invalid references, incorrect proposals reaching
+review, unnecessary clarifications and safe refusals. Check interpretation
+independently of the numerical result. Separate classification stops from
+solver failures. Report requests, tokens and latency by model, end-to-end
+latency, provider exposure and implementation complexity.
+
+**Completion and adoption are separate decisions.** Complete 11G by
+publishing the findings and a recommendation, even if A wins. For adoption,
+a candidate must match or exceed A on paired numerical and unit accuracy,
+reach at least 85% numerical accuracy, reject every unsafe fixture and
+produce zero incorrect proposals for review. Allow at most one unnecessary
+clarification on the historical 26 cases. Report regressions by language
+even when aggregate scores improve. If unsafe interpretations cannot be
+distinguished reliably, retain A. Any switch requires a separate decision.
 
 ## Response contract
 
@@ -730,7 +791,7 @@ repair request to a provider.
 
 Protect questions, credentials, calculator values, session integrity, terminal control, local files and the user's compute and API budget. Assume a pasted problem, model, embedding endpoint, retrieved match or cache file can be malicious. Treat provider errors and model names as untrusted too. Trust the installed application, reviewed operation registry and explicitly approved native dependencies. A compromised local account or provider is outside the protection of an in-process evaluator.
 
-There are three separate decisions. Authorizing transmission allows disclosure to the specified endpoint. Passing validation permits a private calculation. Accepting in session mode permits one stack change and its usual history and results records. None grants the other two. Cancellation cannot recall a transmitted question. Undo cannot erase provider logs.
+There are three separate decisions. Submitting a question authorizes transmission to the configured endpoint without an extra confirmation. Passing validation permits a private calculation. Accepting in session mode permits one stack change and its usual history and results records. None grants the other two. Cancellation cannot recall a transmitted question. Undo cannot erase provider logs.
 
 Priorities below reflect potential impact before mitigation. Treat high-impact controls as release gates for the feature that introduces the risk.
 
@@ -741,7 +802,7 @@ Priorities below reflect potential impact before mitigation. Treat high-impact c
 | Prompt injection or unintended execution. A pasted question, example or solver reply requests a file read, MCP call or terminal command. | Follow [OWASP prompt injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Give models no tools. Validate the entire typed token array against the story profile before dispatch. Revalidate local edits. Never interpret clarification text as commands. | A malicious reply can still propose plausible, incorrect arithmetic or ask the user for sensitive information. |
 | Credential disclosure. A changed config pairs an unrelated environment secret with an attacker's URL. | Before reading or sending credentials, require interactive approval bound to the normalized destination including port and base path, model names and variable name. Keep approval in memory outside preferences. Invalidate it on reload or binding changes. Reject redirects and never echo headers or raw errors. | The approved server receives the credential. Use a dedicated, revocable, scoped key. |
 | Unintended network access. An endpoint impersonates loopback, redirects a request or forwards data to another service. | Allow only explicitly configured HTTP(S) destinations. Warn in `/llm status` that network HTTP exposes questions and any API key. Pin HTTP localhost and bypass proxies for HTTP and loopback. Verify TLS for HTTPS. Apply the same rules to discovery, tests, indexing, clarification and retry. Never follow model-supplied URLs. | A local endpoint can log or relay requests. Confirm its deployment before sending confidential data. |
-| Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. Show all recipients before sending. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings, accepted RPN and results may persist. |
+| Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. List configured recipients in `/llm status` without a per-question confirmation. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings, accepted RPN and results may persist. |
 | Terminal manipulation. Escape sequences alter the clipboard, forge an approval prompt or hide text. | Sanitize every untrusted display field before rendering, including errors and diagnostics. Keep prompts separate and application-owned. Discard pending input when entering confirmation. Require a fresh explicit action and reject stale or duplicate replies. | Plain language can still mislead the user. |
 | Native code execution through a substituted SQLite extension. | Prefer a trusted build or an absolute, system-owned package path with trusted parent directories. Never accept user-writable overrides. Use [SQLite C API loading controls](https://www.sqlite.org/c3ref/enable_load_extension.html) only on the dedicated in-memory connection. Keep SQL `load_extension()` disabled and close the loading window on every exit path. | Loaded code has the terminal process's permissions. Package provenance and updates matter even when the feature is optional. |
 
@@ -1048,7 +1109,7 @@ Reuse the [shared conversation controller](#interactive-conversation-lifecycle).
 
 - [x] **7A — Conversation.** Keep `/ask` inline and show follow-up questions in a scrollable overlay that adapts to the terminal size.
   - Preserve the underlying workspace and restore its layout and focus on exit. Suspend unrelated calculator changes during the conversation.
-  - Show consent, an animated activity indicator, elapsed time and the current operation or clarification round. Keep resizing and scrolling responsive. Escape or Ctrl+C cancels immediately. Ignore late replies.
+  - Show an animated activity indicator, elapsed time and the current operation or clarification round. Keep resizing and scrolling responsive. Escape or Ctrl+C cancels immediately. Ignore late replies.
   - Keep questions, follow-ups and draft edits out of history, search, completion, saved drafts, sessions and logs. Copy private text only on explicit request.
 - [x] **7B — Review and correction.** Show the question, interpretation, assumptions and unverified unit suggestion. Make the RPN and evaluated result prominent so users can spot a valid calculation that answers the wrong question.
   - Keep TUI menus, help and footer hints aligned. Show **Enter** Accept • **E** Edit RPN • **Esc** Discard. Accept either **E** or **e** for editing. In `session` mode, require a fresh **Enter** keystroke to accept once. Ignore queued or pasted confirmations. Enter in the editor only returns to review. Backspace during review leaves the stack unchanged. Omit acceptance in `preview` mode.
@@ -1143,15 +1204,15 @@ The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-res
 
 #### 11G — Model-driven interpretation
 
-Run the [interpretation experiment](#model-driven-interpretation-experiment)
-before optimizing model settings. Use the archived 11F build as the baseline.
+Run the [interpretation experiment](#model-driven-interpretation) before
+Phase 12. Keep all five configurations in the evaluation harness.
 
-- [ ] **11G.1 — Baseline and fixtures.** Freeze the paired test corpus, independent answers, safety cases and scoring rules.
-- [ ] **11G.2 — Solver contract.** Add the experimental one-call prompt and strict quantity, RPN and target reply parser.
-- [ ] **11G.3 — Local validation.** Bind numeric occurrences, expand references, validate units and exercise the restricted evaluator without English phrase rules.
-- [ ] **11G.4 — Conversation and review.** Test clarification, disclosure of provider calls, interpretation review, edits, preview and session recovery in both clients.
-- [ ] **11G.5 — Paired evaluation.** Compare 11F and 11G under an approved budget and publish accuracy, safety, privacy and cost results by language.
-- [ ] **11G.6 — Adoption decision.** Apply the [comparison criteria](#comparison-and-adoption-decision), document regressions and decide whether to propose a switch.
+- [ ] **11G.1 — Baseline and fixtures.** Freeze current three-model baseline A, the historical 11F cases, unseen multilingual fixtures, independent answers, constant policy and scoring rules.
+- [ ] **11G.2 — Solver contract.** Add the versioned structured reply and strict parser to the harness. Preserve compact scalar, clarification and unsupported replies.
+- [ ] **11G.3 — Local validation.** Bind source occurrences, support repeated references, distinguish formula constants and verify expanded calculations without English phrase rules.
+- [ ] **11G.4 — Conversation and review.** Verify that configured requests show progress without an API or model confirmation prompt. Exercise clarification limits, quantity mappings, live diagnostics, edits, preview and session recovery in both clients using fixtures.
+- [ ] **11G.5 — Paired evaluation.** Compare A and B first, then C–E under approved budgets. Publish accuracy, safety, privacy, cost and per-model timing by language and case type.
+- [ ] **11G.6 — Adoption decision.** Apply the [comparison criteria](#comparison-and-adoption-decision), document regressions and complexity, and recommend retaining A or proposing a separate switch.
 
 #### Locale hint evaluation
 
