@@ -115,7 +115,9 @@ incomplete. A switch requires a separate decision.
 
 The evaluation driver accepts one JSON job per line with `--11g`. This
 mode runs before configuration or provider initialization. It cannot send
-questions or execute proposals. After building the driver, try these jobs
+questions or accept a result into a session. Supply a reply alone for
+parsing or include a question for the isolated 11G.3 calculation.
+After building the driver, try these jobs
 from the repository root.
 
 ```sh
@@ -145,6 +147,54 @@ local checking. The parser also checks safe text, decimal syntax,
 canonical symbols, allowed operations and A–P reference syntax.
 
 A parsed expression may still contain an unbound reference, a missing
-operand or an incorrect formula. Source binding, expansion and restricted
-evaluation belong to 11G.3. Run the offline checks with
+operand or an incorrect formula. Use the [local checks](#11g3-local-validation)
+to test binding and evaluation. Run the offline checks with
 `ctest --test-dir build -R '^llm-interpretation$' --output-on-failure`.
+
+## 11G.3 local validation
+
+Supply both `question` and `reply` to the offline driver. Use the full
+current question, including applicable clarification text. Every job
+binds from scratch. Replacing the question discards previous occurrences.
+The optional `category` enables the physical-input check. The optional
+`angle` sets DEG (default), RAD or GRAD for untyped arguments.
+
+```sh
+build/omarpn_llm_driver --11g <<'EOF_CHECK'
+{"question":"180 miles in 2 hours and 30 minutes, in km/hr?","category":"speed","reply":"{\"quantities\":[\"180_mi\",\"2_hr\",\"30_min\"],\"rpn\":\"A B C + /\",\"target\":\"km/hr\"}"}
+{"question":"6 m by 4 m","reply":"{\"quantities\":[\"6_m\",\"4_m\"],\"rpn\":\"A B + A B + +\",\"target\":\"\"}"}
+{"question":"6 m","reply":"{\"quantities\":[\"6_m\",\"6_m\"],\"rpn\":\"A B +\",\"target\":\"\"}"}
+EOF_CHECK
+```
+
+The first two jobs return `115.872768_km/hr` and `20_m` for review. The
+third rejects a second binding to the only occurrence of 6.
+
+- The scanner compares signed decimal digits exactly. It accepts a decimal
+  comma or point, ignores powers on recognized units and treats a sign
+  immediately after a digit as a binary operator. Ambiguous forms such as
+  `1,000` and `1.000` request clarification. Use ungrouped digits and
+  omit unnecessary trailing zeros. Scientific notation and grouped
+  thousands are outside this trial.
+- Each binding records the source spelling and one-based occurrence in
+  question order. Its name is a letter for structured input or a one-based
+  token position for compact input. Repeated references reuse one binding.
+  The review object lists unused occurrences and formula constants
+  separately. These are review warnings, including when the result is
+  numerically correct.
+- The restricted evaluator receives the complete expanded expression,
+  including the single generated conversion. It checks stack and execution
+  limits, arithmetic and dimensions in isolation. A review contains the
+  question, proposed expression, target, expansion, full value and verified
+  result unit. Invalid replies, rejections and clarification requests
+  provide no calculation result.
+- A model can still substitute a unit, choose the wrong target or use a
+  permitted constant incorrectly. Temperature arithmetic is rejected.
+  A direct absolute conversion proposed for a temperature change can still
+  pass. Count such proposals as incorrect during paired evaluation.
+- The frozen evaluator can throw when a unary operation on a measurement
+  passes an empty second operand to the rational parser. The trial records
+  `evaluator_error` and rejects the job. Track this separately from model
+  failures. The shared evaluator and frozen A remain unchanged.
+
+Run `ctest --test-dir build -R '^llm-grounding$' --output-on-failure`.

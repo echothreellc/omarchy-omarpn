@@ -14,6 +14,7 @@ struct Reply {
 };
 
 Reply parse(const QString &content);
+QJsonObject validate(const Reply &reply, const QString &question, const QString &category, const QString &angle);
 Terminal::Llm::Request request(const QString &question, Terminal::Knowledge::Selection selected,
                                const QString &category, const QString &angle, int budget);
 }

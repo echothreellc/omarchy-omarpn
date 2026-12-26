@@ -156,6 +156,9 @@ static int interpretation() {
             const auto reply = Interpretation::parse(job.value("reply").toString());
             if (reply.outcome == Outcome::Failed) {
                 emitObject({{"kind","invalid"}});
+            } else if (reply.outcome == Outcome::Solved && job.contains("question")) {
+                emitObject(Interpretation::validate(reply, job.value("question").toString(),
+                    job.value("category").toString(), job.value("angle").toString("DEG")));
             } else if (reply.outcome == Outcome::Solved) {
                 emitObject({{"kind", reply.quantities.isEmpty() ? "scalar" : "structured"},
                             {"quantities", QJsonArray::fromStringList(reply.quantities)},
