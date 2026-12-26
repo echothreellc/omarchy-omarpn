@@ -179,7 +179,7 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
         if (response.error != Error::None) return prefix(request.role) + "model: " + failure(response.error);
         if (action == "models") return "models = " + QString::number(response.models.size()) + "\n" + response.models.join('\n');
         if (request.operation == Operation::Chat) {
-            const auto actual = QJsonDocument::fromJson(response.content.toUtf8()).object();
+            const auto actual = strictObject(response.content.toUtf8());
             if (actual.size() != 1 || actual.value("answer") != 4) return failure(Error::Invalid);
             evidence[request.role].schemaExample = !request.schema.isEmpty();
         }

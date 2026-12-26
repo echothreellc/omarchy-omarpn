@@ -1,3 +1,5 @@
+#include <QTemporaryDir>
+#include <QDir>
 #include "solver.h"
 #include "terminal.h"
 #include <QCoreApplication>
@@ -213,6 +215,97 @@ int main(int argc, char **argv) {
     CHECK(engine.saveWithHistory() == original && workspace.sessions.history().lines.isEmpty() && engine.results().isEmpty());
 
     auto slow = chat;
+    CHECK(strictObject(R"({"a":[{"x":1},{"x":2}]})").size() == 1);
+    CHECK(strictObject(R"({"a":[{"x":1,"\u0078":2}]})").isEmpty());
+    CHECK(strictObject(QByteArray(17, '[') + QByteArray(17, ']')).isEmpty());
+    const QString solved = R"({"status":"solved","interpretation":"discount","assumptions":["before tax"],"unit":"USD","tokens":["100","20","100","/","*"]})";
+    const auto arithmetic = QString(solved).replace(R"("20","100")", R"("20","0")");
+    QTemporaryDir root(QDir::currentPath() + "/solver-XXXXXX");
+    CHECK(root.isValid());
+    qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
+    qputenv("XDG_STATE_HOME", root.path().toUtf8());
+    using Terminal::Workspace;
+    using Status = Workspace::StoryStatus;
+    for (const QString mode : {"preview", "session"}) {
+        CHECK(config.assign("llm_execution", mode));
+        CHECK(config.assign("llm_retries", "0"));
+        {
+            Backend calc;
+            Workspace solver(calc, config, output, output, false);
+            CHECK(solver.sessions.open(mode, [](const QString &, QString &) { return true; }));
+            const auto empty = calc.saveWithHistory();
+            solver.confirmModel = yes;
+            QStringList replies;
+            bool stale = false;
+            solver.waitForModel = [&](Client &pending) {
+                CHECK(!replies.isEmpty());
+                wire.clear();
+                const auto content = replies.takeFirst();
+                if (content == "cancel") return;
+                QJsonObject message{{"role","assistant"},{"content",content},{"reasoning","private-trace"}};
+                QJsonObject choice{{"finish_reason","stop"},{"message",message}};
+                response = QJsonDocument(QJsonObject{{"choices",QJsonArray{choice}}}).toJson();
+                QDeadlineTimer limit(2000);
+                while (pending.busy() && !limit.hasExpired()) QCoreApplication::processEvents();
+                CHECK(!pending.busy());
+                if (stale) solver.discardStory();
+            };
+            auto solve = [&](QStringList fixtures) {
+                const int before = requests;
+                const int expected = fixtures.first() == "cancel" ? 0 : fixtures.size();
+                replies = fixtures;
+                auto answer = solver.solveStory("price after discount?");
+                CHECK(replies.isEmpty() && requests == before + expected);
+                CHECK(calc.saveWithHistory() == empty && solver.sessions.history().lines.isEmpty());
+                CHECK(calc.results(true).isEmpty());
+                return answer;
+            };
+            CHECK(solve({arithmetic}).error == Error::Invalid);
+            CHECK(config.assign("llm_retries", "1"));
+            solver.llm.configure(config);
+            CHECK(solve({R"({"status":"clarification","question":"Which price?"})"}).outcome == Outcome::Clarification);
+            CHECK(solve({R"({"status":"unsupported","reason":"symbolic"})"}).outcome == Outcome::Unsupported);
+            const QStringList malformed{
+                "{}", solved + "more", QString(solved).replace("\"tokens\":", R"("tokens":[],"\u0074okens":)"),
+                QString(solved).replace("\"unit\":", R"("unit":"a","unit":)"),
+                QString(solved).replace("\"unit\":", R"("answer":20,"unit":)"),
+                QString(solved).replace("\"unit\":", R"("question":"x","unit":)"),
+                QString(solved).replace("\"100\"", "100"), QString(solved).replace("20", "/run"),
+                QString(solved).replace("discount", R"(\u001b[2J)"), QString(solved).replace("USD", R"(\u202e)"),
+                QString(solved).replace("USD", QString(513, 'a')), QString(solved).replace("USD", "<script>"),
+                QString(solved).replace("\"before tax\"", QString("\"a\",").repeated(8) + "\"b\"")};
+            for (const auto &bad : malformed) CHECK(solve({bad}).error == Error::Invalid);
+            CHECK(solve({arithmetic, arithmetic}).error == Error::Invalid);
+            CHECK(solve({arithmetic, "{}"}).error == Error::Invalid);
+            stale = true;
+            CHECK(solve({solved}).error == Error::Cancelled);
+            stale = false;
+            CHECK(solve({"cancel"}).error == Error::Cancelled);
+            const auto discount = solve({solved});
+            CHECK(discount.review().contains("OmaRPN: 20") && discount.review().contains("discount"));
+            CHECK(discount.review().contains("Check whether") && !discount.repaired);
+            solver.discardStory();
+            CHECK(solver.acceptStory(discount.id) == Status::Stale);
+            const auto fixed = solve({arithmetic, solved});
+            CHECK(fixed.repaired && fixed.review().contains("Repaired proposal"));
+            CHECK(wire.contains("division by zero") && wire.contains("price after discount?"));
+            CHECK(!wire.contains("before tax") && !wire.contains("private-trace"));
+            const auto sent = requests;
+            CHECK(solver.reviewStory(fixed.id, {"1","0","/"}, Workspace::StorySource::Edit)->error() == Restricted::Error::Arithmetic);
+            CHECK(solver.reviewStory(fixed.id, {"1","3","/"}, Workspace::StorySource::Edit)->error() == Restricted::Error::None);
+            CHECK(requests == sent);
+            CHECK(solver.acceptStory(fixed.id) == (mode == "session" ? Status::Accepted : Status::PreviewOnly));
+            CHECK(solver.acceptStory(fixed.id) == Status::Stale);
+            CHECK(calc.undoDepth() == (mode == "session" ? 1 : 0));
+        }
+        Backend restored;
+        Workspace reader(restored, config, output, output, false);
+        CHECK(reader.sessions.open(mode));
+        if (mode == "session") {
+            CHECK(reader.sessions.history().lines == QList<QByteArray>{"1 3 /"});
+            CHECK(restored.results(true).size() == 1 && restored.results(true).first().value == "0." + QString(64, '3'));
+        } else CHECK(restored.results(true).isEmpty() && !restored.hasX() && reader.sessions.history().lines.isEmpty());
+    }
     slow.deadline = QDeadlineTimer(500);
     CHECK(run(slow, {}).error == Error::Timeout);
     int callbacks = 0;

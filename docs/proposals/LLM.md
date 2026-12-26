@@ -584,7 +584,7 @@ Each phase groups related milestones in development order. Add regression tests,
 ### LLM-4 — Solver contract
 
 - [x] **4A** Version the prompt, schema and operation catalog independently. Test deterministic [prompt generation](#response-contract) and verify every embedded example.
-- [ ] **4B** Validate all three reply types and reject duplicate keys before object parsing. Separate arithmetic checks from interpretation review, label the single optional repair and [test both execution modes](#solver-contract-regression-tests).
+- [x] **4B** Validate all three reply types and reject duplicate keys before object parsing. Separate arithmetic checks from interpretation review, label the single optional repair and [test both execution modes](#solver-contract-regression-tests).
 - [ ] **4C** Add [one-request inspection](#request-inspection) with separate original and repair details, usage and timing. Verify redaction, terminal sanitization and automatic cleanup in both clients.
 
 ### LLM-5 — Interactive CLI

@@ -1,4 +1,11 @@
 {
+  "Check whether the calculation answers your question.": "Prüfen Sie, ob die Rechnung Ihre Frage beantwortet.",
+  "Proposed unit": "Vorgeschlagene Einheit",
+  "Assumption": "Annahme",
+  "Interpretation": "Interpretation",
+  "Unsupported": "Nicht unterstützt",
+  "Question": "Frage",
+  "Repaired proposal": "Korrigierter Vorschlag",
   "Test a public example at %1? [y/N]": "Öffentliches Beispiel auf %1 testen? [y/N]",
   "List models and test public examples at %1? [y/N]": "Modelle auflisten und öffentliche Beispiele auf %1 testen? [y/N]",
   "List models at %1? [y/N]": "Modelle auf %1 auflisten? [y/N]",

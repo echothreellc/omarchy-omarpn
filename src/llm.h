@@ -15,6 +15,7 @@ namespace Llm {
 QUrl endpoint(const QString &text);
 bool validSetting(const QString &key, const QString &text);
 
+QJsonObject strictObject(const QByteArray &bytes);
 enum class Role { Solver, Decision, Embedding };
 enum class Operation { Chat, Models, Embed, Show };
 enum class Error { None, Disabled, Busy, Consent, Credential, Budget, Timeout, Cancelled,

@@ -1,3 +1,4 @@
+#include <QSet>
 #include "llm.h"
 #include <algorithm>
 #include <utility>
@@ -9,6 +10,42 @@
 #include <QTimer>
 
 namespace Terminal::Llm {
+// Qt overwrites duplicate members. Scan strings and scopes first, letting Qt
+// decode individual names and then validate the full JSON grammar.
+QJsonObject strictObject(const QByteArray &bytes) {
+    if (bytes.size() > 128 * 1024 || !bytes.isValidUtf8()) return {};
+    QList<QSet<QString>> scopes;
+    for (qsizetype i = 0; i < bytes.size(); ++i) {
+        const auto c = bytes[i];
+        if (c == '[' || c == '{') {
+            if (scopes.size() >= 16) return {};
+            scopes.append(QSet<QString>{});
+        } else if (c == ']' || c == '}') {
+            if (scopes.isEmpty()) return {};
+            scopes.removeLast();
+        } else if (c == '"') {
+            const auto start = i;
+            while (++i < bytes.size() && bytes[i] != '"') {
+                if (static_cast<unsigned char>(bytes[i]) < 32) return {};
+                if (bytes[i] == '\\') {
+                    if (++i >= bytes.size() || !QByteArrayLiteral("\"\\/bfnrtu").contains(bytes[i])) return {};
+                }
+            }
+            if (i == bytes.size()) return {};
+            auto next = i + 1;
+            while (next < bytes.size() && QByteArrayLiteral(" \r\n\t").contains(bytes[next])) ++next;
+            if (next == bytes.size() || bytes[next] != ':') continue;
+            const auto name = QJsonDocument::fromJson("[" + bytes.mid(start, i - start + 1) + "]").array();
+            if (scopes.isEmpty() || name.size() != 1) return {};
+            auto &keys = scopes.last();
+            const auto key = name.first().toString();
+            if (keys.contains(key)) return {};
+            keys.insert(key);
+        }
+    }
+    return QJsonDocument::fromJson(bytes).object();
+}
+
 QString Client::prefix(Role role) {
     if (role == Role::Decision) return "llm_decision_";
     if (role == Role::Embedding) return "llm_embedding_";
@@ -21,7 +58,7 @@ constexpr int maxBytes = 128 * 1024;
 Response decode(const QByteArray &bytes, Operation op, bool native) {
     Response response;
     response.error = Error::Invalid;
-    const auto object = QJsonDocument::fromJson(bytes).object();
+    const auto object = strictObject(bytes);
     if (object.isEmpty() || object.contains("error")) return response;
     if (op == Operation::Models) {
         const auto array = object.value(native ? "models" : "data");
@@ -252,7 +289,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
                     item.inputTokens = result.inputTokens;
                     item.outputTokens = result.outputTokens;
                     if (op == Operation::Chat)
-                        item.json = QJsonDocument::fromJson(result.content.toUtf8()).isObject();
+                        item.json = !strictObject(result.content.toUtf8()).isEmpty();
                     else item.embedding = true;
                 }
             }

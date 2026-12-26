@@ -6,5 +6,16 @@ inline constexpr int promptRevision = 1;
 inline constexpr int schemaRevision = 1;
 inline constexpr int catalogRevision = 1;
 
+enum class Outcome { Failed, Solved, Clarification, Unsupported };
+struct Solution {
+    Outcome outcome = Outcome::Failed;
+    Error error = Error::Invalid;
+    quint64 id = 0;
+    bool repaired = false;
+    QString text, unit, result;
+    QStringList assumptions, tokens;
+    QString review() const;
+};
+Solution parseProposal(const QString &content);
 Request storyRequest(const QString &question);
 }

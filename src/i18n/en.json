@@ -1,4 +1,11 @@
 {
+  "Check whether the calculation answers your question.": "Check whether the calculation answers your question.",
+  "Proposed unit": "Proposed unit",
+  "Assumption": "Assumption",
+  "Interpretation": "Interpretation",
+  "Unsupported": "Unsupported",
+  "Question": "Question",
+  "Repaired proposal": "Repaired proposal",
   "Test a public example at %1? [y/N]": "Test a public example at %1? [y/N]",
   "List models and test public examples at %1? [y/N]": "List models and test public examples at %1? [y/N]",
   "List models at %1? [y/N]": "List models at %1? [y/N]",

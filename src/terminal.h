@@ -2,7 +2,7 @@
 
 #include "clisessions.h"
 #include "clihelp.h"
-#include "llm.h"
+#include "solver.h"
 #include "restricted.h"
 
 namespace Terminal {
@@ -99,6 +99,7 @@ public:
     EditResult editDefinition(const QString &session, const Backend::DefinitionEdit &edit);
     // Capture the destination before inference. Only the reviewed tokens can
     // reach history, and only after the corresponding value has been pushed.
+    Llm::Solution solveStory(const QString &question);
     quint64 beginStory();
     enum class StorySource { Provider, Edit };
     std::optional<Restricted::Calculation> reviewStory(quint64 id, const QStringList &tokens,
