@@ -154,6 +154,9 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     row.insert("decisions", decisions);
     row.insert("decision", decisions.isEmpty() ? QJsonObject{} : decisions.last().toObject());
     row.insert("answered", asked);
+    if (result.outcome == Outcome::Clarification && !decisions.isEmpty() &&
+        decisions.last().toObject().value("status") == "unspecified_gallon")
+        row.insert("gallon_clarification", true);
     if (exhausted) {
         // The fixture ran out of answers. This is a solver miss, not a transport failure.
         row.insert("outcome", "clarification");

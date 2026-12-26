@@ -348,6 +348,20 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             if (question.toUtf8().size() > 8192) return Error::Budget;
             return Error::None;
         };
+        if (category == "unspecified_gallon") {
+            const auto ask = QObject::tr("Do you mean US gallons or imperial gallons?");
+            if (clarifyStory) {
+                if (auto error = refine(ask); error != Error::None) return fail(error);
+                continue;
+            }
+            Solution result;
+            result.question = question;
+            result.outcome = Outcome::Clarification;
+            result.error = Error::None;
+            result.text = ask;
+            discardStory();
+            return result;
+        }
         if (ambiguous) {
             if (!interactive || !clarifyStory) return fail(Error::AmbiguousUnits);
             if (auto error = refine({}); error != Error::None) return fail(error);

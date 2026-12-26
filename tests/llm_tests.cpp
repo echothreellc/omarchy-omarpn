@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=20 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=21 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -274,7 +274,7 @@ int main(int argc, char **argv) {
     auto system = decision;
     system.operation = Operation::SystemOne;
     const auto questions = UnitDecision::questions();
-    CHECK(questions.size() == 19 && questions.contains("ambiguous") && questions.contains("no_units_used"));
+    CHECK(questions.size() == 20 && questions.contains("ambiguous") && questions.contains("no_units_used"));
     CHECK(questions["no_units_used"].toObject()["instructions"].toString().contains("3 * 8"));
     const auto plainChoice = UnitDecision::questions({"area", "no_units_used"});
     CHECK(plainChoice["units"].toObject()["instructions"].toString().contains("Choose no_units_used"));
@@ -668,6 +668,24 @@ int main(int argc, char **argv) {
             CHECK(parseProposal(R"({"rpn":"1","target":"s"})").error == Error::Invalid);
             CHECK(!solve({scored(scores("no_units_used",.95,.2)),R"({"rpn":"1_m"})"}).id);
             const auto volume = scored(scores("volume",.99,.1));
+            auto unspecified = scores("volume",.99,.1);
+            unspecified.insert("unspecified_gallon",scores("unspecified_gallon",.75,.1).value("unspecified_gallon"));
+            CHECK(UnitDecision::shortlist(UnitDecision::decode(unspecified)) == QStringList{"volume"});
+            unspecified.insert("unspecified_gallon",scores("unspecified_gallon",.96,.1).value("unspecified_gallon"));
+            const auto unclearGallon = scored(unspecified);
+            const auto ask = solve({unclearGallon}, "Convert 10 liters to gallons.");
+            CHECK(ask.outcome == Outcome::Clarification && !ask.id && ask.tokens.isEmpty());
+            CHECK(ask.text.contains("US gallons") && ask.text.contains("imperial gallons"));
+            solver.clarifyStory = [&](const QString &body, const QString &draft) {
+                CHECK(body.contains(ask.text) && draft == "5 gallons in liters");
+                return QString("5 US gallons in liters");
+            };
+            replies = {unclearGallon,volume,R"({"rpn":"5_gal","target":"L"})"};
+            CHECK(solver.solveStory("5 gallons in liters",true).result == "18.92705892_L");
+            CHECK(replies.isEmpty() && wire.contains("5 US gallons in liters"));
+            solver.clarifyStory = [](const QString &, const QString &) -> std::optional<QString> { return {}; };
+            CHECK(solve({unclearGallon},"5 gallons in liters").error == Error::Cancelled);
+            solver.clarifyStory = {};
             const QString spoons = "convert 5 tablespoon to teaspoons";
             const auto teaspoons = solve({volume,R"({"rpn":"5_tbsp","target":"tsp"})"}, spoons);
             CHECK(teaspoons.result == "15_tsp" && teaspoons.verifiedUnit == "tsp");

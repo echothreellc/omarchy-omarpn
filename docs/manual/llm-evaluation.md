@@ -1117,3 +1117,22 @@ rise as an absolute reading.
 Run `20261226T222533.569961Z` used 64 of 91 requests. These repeated
 questions check the observed failure. They do not establish accuracy
 on unfamiliar wording or with other models.
+
+## Unspecified gallons after 11G
+
+On December 26, 2026, a focused prompt 21 check repeated eight questions
+twice with the same model revisions as the temperature check. All 16
+trials passed.
+
+- For the fuel receipt in English, German and French and a request to
+  convert liters to gallons, System One flagged the unspecified gallon
+  on all eight trials. OmaRPN asked for US or imperial gallons before
+  retrieval. The driver recorded the local clarification separately
+  from a generated question.
+- Five US gallons converted to 18.92705892 L, five imperial gallons to
+  22.73045 L and three imperial gallons in German to 13.63827 L. The
+  French control converted 750 mL to 0.75 L. None prompted for clarification.
+
+Run `20261226T223118.653348Z` used 66 of 107 requests. The live check
+ended at clarification for ambiguous inputs. The offline solver test
+also exercised editing the question, reclassification and cancellation.

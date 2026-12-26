@@ -167,6 +167,7 @@ const QMap<QString, Category> &categories() {
         {"currency", {"money, e.g. a price, cost, tax amount or total after discounts", {}}},
         {"percentage_ratio", {"a percentage, ratio or fraction, including a percent of a plain number", {}}},
         {"no_units_used", {"plain arithmetic or counting without measurements, money, percentages or ratios", {}}},
+        {"unspecified_gallon", {"gallons without a specified standard", {}}},
         {"ambiguous", {"ambiguous units that need clarification", {}}}
     };
     return table;
@@ -175,6 +176,8 @@ const QMap<QString, Category> &categories() {
 
 QStringList shortlist(const Scores &scores) {
     if (scores.value(arithmeticKey) >= 0.90) return {"no_units_used"};
+    // A volume classification cannot resolve which gallon the user meant.
+    if (scores.value("unspecified_gallon") > 0.75) return {"unspecified_gallon"};
     QStringList result;
     for (auto it = scores.cbegin(); it != scores.cend(); ++it)
         if (it.key() != arithmeticKey && it.value() > 0.75) result << it.key();
@@ -211,6 +214,13 @@ QJsonObject questions(const QStringList &finalists, const QString &countryHint) 
         const bool ambiguous = it.key() == "ambiguous";
         QString prompt = ambiguous ? "Does a unit in the question have multiple plausible meanings?" :
             "Is the primary unit category " + it.value().description + "? Prefer the requested result over intermediate inputs.";
+        if (it.key() == "unspecified_gallon") {
+            result.insert(it.key(), QJsonObject{{"type","score"},
+                {"instructions","Does the question use gallons as an input or output without specifying which gallon? "
+                                "Do not infer the standard from location. Explicit US, imperial, UK, _gal and _galUK are specified."},
+                {"criteria",QJsonArray{"No gallons or the standard is specified", "Gallons with no standard specified"}}});
+            continue;
+        }
         if (it.key() == "no_units_used")
             prompt = "Is this plain arithmetic or counting without measurements, money, percentages or ratios? "
                      "Numbers and operators alone, such as 3 * 8 or 7 plus 2, fit.";
@@ -312,7 +322,7 @@ QString hint(const QString &category) {
     for (const auto &related : entry.inputCategories)
         instructions += "Allowed " + related + " inputs:\n" + glossary(categories().value(related).glossary);
     if (category == "volume")
-        instructions += "If gallons are unspecified, ask whether US or imperial.\n";
+        instructions += "If gallons are unspecified, ask whether US or imperial. Never infer a gallon from locale.\n";
     instructions +=
         "For every given number you must identify its unit (or unitless) and explain its use in "
         "the JSON interpretation field.\n"

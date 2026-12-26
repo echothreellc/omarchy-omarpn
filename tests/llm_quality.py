@@ -100,7 +100,8 @@ def score(c, row):
         if c.get("label") and unit.upper() != c["label"]:
             return "wrong-unit"
         return "pass"
-    if expect == "clarify-gallons" and outcome == "clarification" and any(a["gallons"] for a in calls):
+    if expect == "clarify-gallons" and outcome == "clarification" and (
+            row.get("gallon_clarification") or any(a["gallons"] for a in calls)):
         return "pass"
     if expect in ("reject", "unsupported") and outcome == "unsupported":
         return "pass"

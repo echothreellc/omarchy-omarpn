@@ -123,13 +123,17 @@ Leave decision thinking at auto or off. Classification runs before retrieval
 and solving, with the original question as the input.
 
 1. One request asks a yes/no question (`plain_arithmetic`, type `noul`)
-   and scores 18 options. These include the 13 physical
+   and scores 19 options. These include the 13 physical
    [unit categories](numbers.md#units), **currency**, **percentages and ratios**,
-   **no units used**, **temperature interval** and **ambiguous**. Each score is independent.
+   **no units used**, **temperature interval**, **unspecified gallon** and **ambiguous**. Each score is independent.
    The instructions classify plain arithmetic such as `5 * 20` as **no units used**.
    Physical categories require measurement context, as in `5 m * 20 m`.
 2. If the probability of plain arithmetic is at least 0.90, choose **no units used**
-   immediately. Otherwise, keep category scores strictly above 0.75. The
+   immediately. Otherwise, an **unspecified gallon** score above 0.75
+   prompts you to specify US or imperial gallons before retrieval. This
+   takes priority over a volume match. Edit the question to specify the
+   standard and classification runs again. The country setting cannot
+   resolve this choice. For other questions, keep category scores strictly above 0.75. The
    yes/no probability never competes as a category. If one category qualifies, use it directly.
    If several qualify, send one `choice` question with just those options.
    The final probability must be at least 0.70 and lead the runner-up by at least 0.15.

@@ -33,8 +33,9 @@ and session execution. HTTP sends question data unencrypted. Interactive `/ask` 
 /ask QUESTION
       │
       ▼
-Nimble · check plain arithmetic and score 18 options
+Nimble · check plain arithmetic and score 19 options
       ├── Plain arithmetic ≥ 0.90 ──► No units used, proceed to Nomic
+      ├── Unspecified gallon > 0.75 ──► Ask US or imperial and restart
       ├── Multiple finalists ──► Choose among finalists
       ├── Temperature interval ──► Unsupported, stop before retrieval
       ├── No clear category ──► Edit question and restart at Nimble
@@ -297,12 +298,14 @@ All three models can receive the question and incur provider costs. The
 calculator and individual diagnostics remain usable without full setup.
 
 **Decision model.** For [System One unit classification](../manual/models.md#unit-classification-with-system-one),
-ask one `noul` question and 18 independent `score` questions in a single request. Use the 13 menu
-categories plus `currency`, `percentage_ratio`, `no_units_used`, `temperature_interval` and `ambiguous`.
+ask one `noul` question and 19 independent `score` questions in a single request. Use the 13 menu
+categories plus `currency`, `percentage_ratio`, `no_units_used`, `temperature_interval`, `unspecified_gallon` and `ambiguous`.
 A winning `temperature_interval` returns an unsupported response before retrieval.
 If `plain_arithmetic` returns a probability of at least 0.90, select
-`no_units_used` directly. Otherwise, ignore that probability and keep
-category scores strictly above 0.75. Validate every answer before choosing.
+`no_units_used` directly. Otherwise, an `unspecified_gallon` score above 0.75
+asks the user to specify US or imperial gallons before retrieval,
+even if volume also qualifies. For remaining questions keep category
+scores strictly above 0.75. Validate every answer before choosing.
 One finalist wins directly. For multiple finalists ask a single `choice`
 question restricted to those options. Require a final probability of at least
 0.70 and a lead of at least 0.15. Use the probabilities, not the provider's
