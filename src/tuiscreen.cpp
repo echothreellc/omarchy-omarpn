@@ -896,10 +896,13 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
         else {
             const int width = COLS - 4;
             const auto layout = input ? input->layout(draftWidth()) : Layout{};
-            // Keep at least one scrollable row even for a wrapped draft at 40 × 10.
-            const int answerRows = feedback ? (LINES >= 13 ? 3 : 1) : 0;
-            const int lines = input ? qMin(draftHeight(layout), LINES - 8 - answerRows) : 0;
-            const int height = LINES - 5 - (input ? lines + 2 : 0) - answerRows;
+            // Share the divider on short screens. Reserve a scrollable row
+            // even for a wrapped RPN draft at the 40 × 10 minimum.
+            const int panelTop = feedback ? (LINES < 13 ? 3 : 4) : 1;
+            const int bottom = LINES - (feedback ? 2 : 3);
+            const int lines = input ? qMin(draftHeight(layout), bottom - panelTop - 4) : 0;
+            const int panelBottom = bottom - (input ? lines + 2 : 0);
+            const int height = panelBottom - panelTop - 1;
             struct Row { std::wstring text; bool dim; };
             std::vector<Row> rows;
             for (const auto &line : body.split('\n')) {
@@ -919,40 +922,39 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             scroll = qBound(0, scroll, last);
             atEnd = scroll == last;
             appHeader();
-            frame(1, 0, height + 2, COLS, "/ask");
+            frame(1, 0, feedback ? 3 : panelBottom, COLS, "/ask");
             const auto warning = printable(QObject::tr("EXPERIMENTAL - CHECK RESULTS") + " ");
             // Leave one frame character between the padded title and warning.
             const int warningColumn = 10 + cells(warning) <= COLS - 1 ? 10 : 8;
             if (warningColumn == 10) put(1, 9, L" ", 1);
             put(1, warningColumn, warning, COLS - warningColumn - 1, COLOR_PAIR(4));
+            int titleEnd = warningColumn + cells(warning);
+            if (feedback) {
+                const auto label = printable(QObject::tr("Answer:") + " ");
+                put(2, 2, label, width, A_BOLD);
+                const int col = 2 + cells(label);
+                const auto style = A_BOLD | COLOR_PAIR(feedback->valid ? 2 : 4) |
+                                   (feedback->emphasized ? A_REVERSE : A_NORMAL);
+                const auto message = (feedback->valid ? "✓ " : "✗ ") + feedback->message;
+                const auto text = printable(message);
+                const int available = COLS - col - 2;
+                if (cells(text) > available)
+                    right(2, col, available, message, style);
+                else
+                    put(2, col, text, available, style);
+
+                const auto title = QObject::tr("Evaluation Result");
+                frame(panelTop, 0, panelBottom, COLS, title);
+                titleEnd = 4 + cells(printable(title));
+            }
             if (last) {
                 const auto position = QString(" ↑↓ %1/%2 ").arg(scroll + 1).arg(last + 1);
-                const bool fits = warningColumn + cells(warning) + cells(printable(position)) <= COLS - 3;
-                right(fits ? 1 : height + 2, 8, COLS - 11, position);
+                const bool fits = titleEnd + cells(printable(position)) <= COLS - 3;
+                right(fits ? panelTop : panelBottom, 8, COLS - 11, position);
             }
             for (int i = 0; i < height && i + scroll < int(rows.size()); ++i) {
                 const auto &[row, dim] = rows[i + scroll];
-                put(i + 2, 2, row, width, dim ? A_DIM : A_NORMAL);
-            }
-            if (feedback) {
-                const int top = height + 3;
-                const int row = top + answerRows / 2;
-                int col = 2;
-                if (answerRows == 3) {
-                    frame(top, 0, top + 2, COLS, QObject::tr("Answer"));
-                } else {
-                    const auto label = printable(QObject::tr("Answer:") + " ");
-                    put(row, col, label, width, A_BOLD);
-                    col += cells(label);
-                }
-                const auto style = COLOR_PAIR(feedback->valid ? 2 : 4) |
-                                   (feedback->emphasized ? A_REVERSE | A_BOLD : A_NORMAL);
-                const auto message = (feedback->valid ? "✓ " : "✗ ") + feedback->message;
-                const int available = COLS - col - 2;
-                if (cells(printable(message)) > available)
-                    right(row, col, available, message, style);
-                else
-                    put(row, col, printable(message), available, style);
+                put(panelTop + 1 + i, 2, row, width, dim ? A_DIM : A_NORMAL);
             }
             drawHints(footer);
             if (input) {

@@ -185,8 +185,8 @@ For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question and press Enter to submit it. The panel counts only
 revisions, starting at `Round 1 of 4`.
 PgUp and PgDn scroll the explanation. Invalid RPN opens a separate editor.
-Use ↑ and ↓ to scroll the original proposal. The **Answer** box above the RPN
-editor shows a green ✓ with the result or a red ✗ with the current error as
+Use ↑ and ↓ to scroll the original proposal. The **Answer:** line at the top of
+`/ask` shows a green ✓ with the result or a red ✗ with the current error as
 you type. **Enter Check** highlights an error.
 Change the rejected RPN and leave exactly one result on the stack. When the
 footer shows **Enter Review**, press Enter to review the corrected answer.
@@ -196,9 +196,8 @@ Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
 stay out of history, completion and saved drafts.
 
 You can also choose `/ask` in **Ctrl+O** while keeping an ordinary draft.
-Review the question, RPN, units and answer. The **Answer** box stays visible
-while you scroll during editing and review. In terminals with fewer than 13
-rows, it takes up a single line.
+Review the question, RPN, units and answer. The answer stays at the top
+while you scroll through **Evaluation Result** during editing and review.
 The result unit includes its name when available, such as `miles per hour (mph)`.
 Other calculated units use the symbol alone. Model suggestions are marked unverified.
 Check the math against the question. A valid expression can still be wrong.
