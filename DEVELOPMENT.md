@@ -13,6 +13,12 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw 
 | `bin/sanitize` | Run the same suites under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
+The model tests use synthetic credentials and ephemeral loopback ports.
+Run `bin/test -R '^llm'` for the Qt transport checks and Python standard-library
+fixtures driving each built terminal client. CI runs these through the normal
+test suite. Socket restrictions cause a test failure. No provider, model,
+personal settings or internet access is required.
+
 CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, `src/restricted.cpp`, and `src/keypad.cpp`. The CLI minimums are 95% for `cli.cpp`, `terminal.cpp` and `hp48.cpp` and 90% for `clieditor.cpp`, `terminalinput.cpp` and `clisessions.cpp`. Inspect `build/coverage/coverage.txt` for per-file line and branch results and the adjacent `*.cpp.gcov` files for individual branches. Branch counts include compiler-generated paths and can vary across toolchains, so CI reports them without a threshold.
 
 The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and HP 48 transfer cases. They run as part of `bin/test`. The Hyprland event tests need permission to bind temporary Unix sockets.

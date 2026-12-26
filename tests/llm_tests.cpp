@@ -26,7 +26,10 @@ int main(int argc, char **argv) {
     CHECK(client.start(chat, yes, [](Response) {}) == Error::Disabled);
 
     QTcpServer server;
-    CHECK(server.listen(QHostAddress::LocalHost, 0));
+    if (!server.listen(QHostAddress::LocalHost, 0)) {
+        fprintf(stderr, "Loopback fixture could not listen: %s\n", qPrintable(server.errorString()));
+        return EXIT_FAILURE;
+    }
     const auto origin = "http://127.0.0.1:" + QString::number(server.serverPort());
     CHECK(config.assign("llm_url", origin + "/prefix/"));
     CHECK(config.assign("llm_model", "test"));

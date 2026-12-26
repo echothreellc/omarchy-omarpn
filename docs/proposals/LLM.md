@@ -555,9 +555,9 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-3 — Model-free testing and security
 
-- [ ] **3A** Add loopback provider fixtures and isolated test settings to `bin/test` and CI.
-- [ ] **3B** Verify consent, credential isolation, destination restrictions and zero requests while disabled.
-- [ ] **3C** Simulate provider failures, oversized replies, timeouts and cancellation. Verify recovery and rejection of late replies.
+- [x] **3A** Run isolated loopback fixtures through both clients in `bin/test` and CI. Report fixture failures with a normal nonzero exit, without aborting or generating a core dump.
+- [ ] **3B** Separate model listing, public diagnostic probes and personal question consent. Verify credential clearing and notification on provider changes, destination restrictions and zero requests while disabled.
+- [ ] **3C** Simulate provider failures, oversized replies, timeouts and cancellation. Verify recovery, persistence and rejection of late replies in both `session` and `preview` modes.
 
 ### LLM-4 — Solver contract
 
