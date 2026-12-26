@@ -806,6 +806,16 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 - [x] **11D — Review and session integration.** Implement [unit-aware review](#unit-aware-review-and-acceptance) in both clients. Test edits, preview isolation, history, acceptance, undo, redo and session restoration.
 - [x] **11E — Comparative evaluation.** Run the [five configurations](#phase-11-unit-evaluation) with approval. Report correctness, safety, inference costs and resource use before recommending defaults.
 
+#### 11F — Solver simplification
+
+- [x] **11F.1** Convert complete, unambiguous measurements locally and preserve review.
+- [ ] **11F.2** Give groups short identifiers and expand them locally.
+- [ ] **11F.3** Accept a single RPN expression with optional annotations.
+- [ ] **11F.4** Shorten the system prompt while keeping the reviewed function catalog.
+- [ ] **11F.5** Resolve deterministic ambiguities and avoid redundant clarification.
+- [ ] **11F.6** Normalize safe formatting and give specific bounded repair feedback.
+- [ ] **11F.7** Compare the stages on the original cases and fresh questions.
+
 ### LLM-12 — Reasoning and configuration optimization
 
 - [ ] **12A** Compare solver and decision reasoning modes across retrieval configurations with `bin/llm-test --compare-thinking`.

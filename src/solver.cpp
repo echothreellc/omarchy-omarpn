@@ -169,7 +169,6 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         return story && id == storyId && story->target.current() && story->session == sessions.name() &&
                generation == llm.generation;
     };
-    if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     auto initial = storyRequest(question);
     const auto mode = preferences.value("llm_retrieval_mode");
     const auto policy = benchmarkFunctions.value_or(Knowledge::FunctionMode::Full);
@@ -182,6 +181,56 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     QJsonArray exchanges;
     // Leave at least half of the inference deadline for solving.
     request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
+    QHash<QString,QString> answers;
+    Measurements quantities;
+    auto identify = [&]() -> Error {
+        if (benchmarkScalar) return Error::None;
+        quantities = recognize(discoveryText, answers);
+        while (!quantities.ambiguity.isEmpty()) {
+            if (exchanges.size() >= 2 || !clarifyStory) return Error::ClarificationLimit;
+            const auto prompt = QObject::tr("Which unit for %1? (%2)")
+                .arg(quantities.ambiguity, quantities.choices.join(" / "));
+            const auto remaining = request.deadline.remainingTimeNSecs();
+            if (remaining <= 0) return Error::Timeout;
+            const auto answer = clarifyStory(prompt);
+            request.deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
+            if (!current() || !answer || answer->trimmed().isEmpty()) return Error::Cancelled;
+            if (answer->toUtf8().size() > 8192) return Error::Budget;
+            answers.insert(quantities.choices.first(), *answer);
+            exchanges.append(QJsonObject{{"question", prompt}, {"answer", *answer}});
+            quantities = recognize(discoveryText, answers);
+        }
+        if (!exchanges.isEmpty())
+            request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
+                {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
+        return quantities.invalid ? Error::Invalid : Error::None;
+    };
+    auto reviewed = [&](Solution proposal, Restricted::Calculation calculation) {
+        proposal.groups = quantities.groups();
+        proposal.targetUnit = story->targetUnit = quantities.target;
+        proposal.verifiedUnit = calculation.unit();
+        if (!proposal.groups.isEmpty()) proposal.unit.clear();
+        proposal.result = calculation.display();
+        proposal.angle = angleLabel(proposal.tokens, angle);
+        proposal.id = id;
+        story->calculation = std::move(calculation);
+        story->expression = proposal.tokens.join(' ');
+        return proposal;
+    };
+    if (auto error = identify(); error != Error::None) return fail(error);
+    auto direct = quantities.directConversion(question);
+    if (!direct.isEmpty()) {
+        direct << "1_" + quantities.target << "convert";
+        auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, direct,
+            {}, request.deadline, {}, 360, true);
+        if (calculation.error() != Restricted::Error::None) return fail(Error::Invalid);
+        Solution local;
+        local.error = Error::None;
+        local.outcome = Outcome::Solved;
+        local.tokens = direct;
+        return reviewed(local, std::move(calculation));
+    }
+    if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     if (!preferences.value("llm_decision_model").isEmpty()) {
         Request hint;
         hint.role = Role::Decision;
@@ -224,30 +273,6 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             error == Error::Authentication || error == Error::Redirect || error == Error::Unsupported)
             return fail(error);
     }
-    QHash<QString,QString> answers;
-    Measurements quantities;
-    auto identify = [&]() -> Error {
-        if (benchmarkScalar) return Error::None;
-        quantities = recognize(discoveryText, answers);
-        while (!quantities.ambiguity.isEmpty()) {
-            if (exchanges.size() >= 2 || !clarifyStory) return Error::ClarificationLimit;
-            const auto prompt = QObject::tr("Which unit for %1? (%2)")
-                .arg(quantities.ambiguity, quantities.choices.join(" / "));
-            const auto remaining = request.deadline.remainingTimeNSecs();
-            if (remaining <= 0) return Error::Timeout;
-            const auto answer = clarifyStory(prompt);
-            request.deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
-            if (!current() || !answer || answer->trimmed().isEmpty()) return Error::Cancelled;
-            if (answer->toUtf8().size() > 8192) return Error::Budget;
-            answers.insert(quantities.choices.first(), *answer);
-            exchanges.append(QJsonObject{{"question", prompt}, {"answer", *answer}});
-            quantities = recognize(discoveryText, answers);
-        }
-        if (!exchanges.isEmpty())
-            request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
-                {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
-        return quantities.invalid ? Error::Invalid : Error::None;
-    };
     auto retrieve = [&]() -> Error {
         if (mode != "semantic" && mode != "hybrid") {
             references = Knowledge::select(discoveryText, preferences);
@@ -276,7 +301,9 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     for (int call = 1; call <= maxCalls; ++call) {
         if (!current()) return fail(Error::Cancelled);
         if (!repairing) {
-            if (auto error = identify(); error != Error::None) return fail(error);
+            if (call > 1) {
+                if (auto error = identify(); error != Error::None) return fail(error);
+            }
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
             const bool compatible = std::any_of(quantities.inputs.begin(), quantities.inputs.end(),
@@ -379,16 +406,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         }
         if (calculation.error() == Restricted::Error::None) {
             record("OK", proposal.tokens);
-            proposal.groups = quantities.groups();
-            proposal.targetUnit = story->targetUnit = quantities.target;
-            proposal.verifiedUnit = calculation.unit();
-            if (!proposal.groups.isEmpty()) proposal.unit.clear();
-            proposal.result = calculation.display();
-            proposal.angle = angleLabel(proposal.tokens, angle);
-            proposal.id = id;
-            story->calculation = std::move(calculation);
-            story->expression = proposal.tokens.join(' ');
-            return proposal;
+            return reviewed(proposal, std::move(calculation));
         }
         QString reason;
         if (calculation.arithmeticError() == Decimal::Error::DivisionByZero) reason = "division by zero";

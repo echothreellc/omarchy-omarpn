@@ -14,6 +14,8 @@ struct Measurements {
     QString target, ambiguity;
     QStringList choices;
     bool invalid = false;
+    qsizetype targetStart = -1, targetEnd = -1;
+    QStringList directConversion(const QString &text) const;
     QStringList groups() const;
     bool binds(const QStringList &tokens) const;
 };

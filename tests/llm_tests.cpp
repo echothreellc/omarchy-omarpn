@@ -471,6 +471,14 @@ int main(int argc, char **argv) {
             solver.benchmarkFunctions = Terminal::Knowledge::FunctionMode::Dynamic;
             CHECK(solve({trig}).error == Error::Invalid);
             solver.benchmarkFunctions.reset();
+            const auto beforeLocal = requests;
+            const auto local = solver.solveStory("Convert 5 feet 8 inches to centimeters.");
+            CHECK(local.id && local.result == "172.72_cm");
+            CHECK(solver.solveStory("36_km/hr to m/s").result == "10_m/s");
+            CHECK(solver.solveStory("Convert 68°F to Celsius.").result == "20_degC");
+            CHECK(!solver.solveStory("Convert 3 meters to seconds.").id);
+            CHECK(requests == beforeLocal && calc.saveWithHistory() == empty);
+            CHECK(recognize("Double 4 meters in cm").directConversion("Double 4 meters in cm").isEmpty());
             const auto typedTrig = QString(trig).replace("\"30\"", "\"30_deg\"");
             const auto speed = QString(trig).replace(R"("30","sin")", R"("180_mi","2_hr","30_min","+","/")");
             const QString tripQuestion = "180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?";

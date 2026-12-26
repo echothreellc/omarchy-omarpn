@@ -12,6 +12,25 @@ QStringList Measurements::groups() const {
     return result;
 }
 
+QStringList Measurements::directConversion(const QString &text) const {
+    if (invalid || !ambiguity.isEmpty() || inputs.isEmpty() || targetStart < 0 ||
+        inputs.last().group != 0) return {};
+    static const QRegularExpression prefix(R"(^\s*(?:(?:convert|what is)\s+)?$)",
+                                           QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression suffix(R"(^\s*[?.!]?\s*$)");
+    const auto &first = inputs.first();
+    const auto &last = inputs.last();
+    const auto end = last.offset + last.source.size();
+    if (!prefix.match(text.left(first.offset)).hasMatch() || targetStart <= end ||
+        !text.mid(end,targetStart-end).trimmed().isEmpty() ||
+        !suffix.match(text.mid(targetEnd)).hasMatch()) return {};
+    // A negative sign on a mixed measurement can apply to the entire group.
+    if (inputs.size() > 1)
+        for (const auto &item : inputs)
+            if (item.number.startsWith('-')) return {};
+    return groups().first().split(' ');
+}
+
 bool Measurements::binds(const QStringList &tokens) const {
     QStringList pending;
     for (const auto &input : inputs) pending << input.token();
@@ -105,6 +124,8 @@ Measurements recognize(const QString &text, const QHash<QString, QString> &answe
         if (number.isEmpty()) {
             if (!out.target.isEmpty() && out.target != unit) out.invalid = true;
             out.target = unit;
+            out.targetStart = match.capturedStart();
+            out.targetEnd = match.capturedEnd();
             continue;
         }
         qsizetype group = 0;
