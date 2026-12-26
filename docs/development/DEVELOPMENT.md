@@ -337,6 +337,39 @@ A session restore, calculator change or successful acceptance invalidates
 the target. Discard it on cancellation or request replacement. The caller
 owns request identity and consent. The evaluator has no network or session I/O.
 
+## CI timing and retries
+
+After metadata validation, [Test](../../.github/workflows/test.yml) starts
+nine independent [native jobs](../../.github/workflows/native.yml).
+Both architectures build and test, package and install, measure coverage
+and run numerical comparisons. Only x86_64 runs sanitizers. A failed job
+leaves its siblings running. Use GitHub’s **Re-run failed jobs** for a
+transient failure. Check **All checks passed** before merging.
+
+The **CI timings** workflow reports each completed Test attempt in its job
+summary once the reporting workflow is on the default branch. It reads only
+GitHub metadata and runs independently of the release gate. From the checkout,
+use an authenticated GitHub CLI to inspect a completed run locally.
+
+```sh
+bin/ci-timings 51882428493
+bin/ci-timings 51875783850 --attempt 1
+```
+
+| v0.8.0 baseline | Elapsed | Runner minutes |
+| --- | ---: | ---: |
+| [PR](https://github.com/echothreellc/omarchy-omarpn/actions/runs/51878089561) | 17m 38s | 32.1 |
+| [Main](https://github.com/echothreellc/omarchy-omarpn/actions/runs/51880087067) | 21m 04s | 35.4 |
+| [Tag](https://github.com/echothreellc/omarchy-omarpn/actions/runs/51882428493) | 18m 43s | 32.7 |
+
+Queue time measures job creation to start. Runner minutes sum job durations,
+excluding skipped jobs and the separate reporting workflow. The first failure
+uses the earliest failed step completion, falling back to job completion.
+The [failed package check](https://github.com/echothreellc/omarchy-omarpn/actions/runs/51875783850)
+took 18m 51s to surface. Compare successful first attempts with the same
+event type. Retries may run only a subset of jobs and are reported separately.
+Check queue delays and the slowest job before tuning parallelism.
+
 ## Packaging and releases
 
 Follow the [release checklist](releasing.md) from preparation through post-release verification.

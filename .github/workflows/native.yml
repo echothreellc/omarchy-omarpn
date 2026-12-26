@@ -52,11 +52,7 @@ jobs:
       - name: Install dependencies, validate desktop files and prepare tester
         run: .github/ci/setup
 
-      - name: Build
-        if: inputs.task == 'test'
-        run: su tester -c bin/build
-
-      - name: Test
+      - name: Build and test
         if: inputs.task == 'test'
         run: .github/ci/test-session bin/test
 

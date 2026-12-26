@@ -20,7 +20,7 @@ retaining the checks in the [release checklist](docs/development/releasing.md).
 - [x] **2. Catch failures early.** Check version and tag consistency, release
   notes, download links, QML and desktop metadata first. Run the installed
   example and completion checks as soon as each package is available.
-- [ ] **3. Run independent checks in parallel.** Split coverage, sanitizers,
+- [x] **3. Run independent checks in parallel.** Split coverage, sanitizers,
   numerical comparisons and packaging into separate jobs. Keep all required
   checks and allow a failed job to be retried independently.
 - [ ] **4. Publish verified artifacts.** Build both packages and the source
