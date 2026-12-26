@@ -42,11 +42,16 @@ struct Database {
         struct stat st{};
         if (::lstat(dir, &st) || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077)) return false;
         const auto path = dir + "/catalog.sqlite";
-        const int fd = ::open(path, (inspect ? O_RDONLY : O_RDWR | O_CREAT) | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
-        if (fd < 0) return false;
-        const bool ok = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+        // Closing a separate descriptor can release this process's SQLite locks.
+        if (::lstat(path, &st)) {
+            if (inspect || errno != ENOENT) return false;
+            const int fd = ::open(path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+            if (fd >= 0) ::close(fd);
+            else if (errno != EEXIST) return false;
+            if (::lstat(path, &st)) return false;
+        }
+        const bool ok = S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
             st.st_nlink == 1 && !(st.st_mode & 077) && st.st_size <= maxSize;
-        ::close(fd);
         if (!ok || sqlite3_open_v2(path, &db, (inspect ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE) | SQLITE_OPEN_NOFOLLOW, nullptr) != SQLITE_OK)
             return false;
         sqlite3_busy_timeout(db, 75);
@@ -72,21 +77,23 @@ struct Database {
         sqlite3_finalize(s);
         return result;
     }
-    bool compatible() {
+    qint64 compatibility() {
         return scalar("SELECT group_concat(name||':'||upper(type)||':'||pk, ',') = "
                       "'ns:BLOB:1,id:TEXT:2,hash:BLOB:0,dim:INTEGER:0,data:BLOB:0,built:INTEGER:0' "
-                      "FROM pragma_table_info('vectors_v1')") == 1;
+                      "FROM pragma_table_info('vectors_v1')");
     }
     bool initialize() {
         if (!exec("PRAGMA max_page_count=16384; PRAGMA temp_store=MEMORY")) return false;
         const auto version = scalar("PRAGMA user_version");
-        if (version == schemaVersion) return compatible();
+        if (version == schemaVersion) return compatibility() == 1;
         if (version < 0 || version > schemaVersion || !exec("BEGIN IMMEDIATE")) return false;
         // Recheck after taking the writer lock. Closing rolls back any failed migration.
         const auto locked = scalar("PRAGMA user_version");
-        if (locked == schemaVersion) return compatible() && exec("COMMIT");
+        if (locked == schemaVersion) return compatibility() == 1 && exec("COMMIT");
         if (locked < 0 || locked > schemaVersion) return false;
-        if (!compatible() && !exec("DROP TABLE IF EXISTS vectors_v1;"
+        const auto match = compatibility();
+        if (match < 0) return false;
+        if (!match && !exec("DROP TABLE IF EXISTS vectors_v1;"
                     "CREATE TABLE vectors_v1("
                     "ns BLOB, id TEXT, hash BLOB, dim INTEGER CHECK(dim BETWEEN 1 AND 8192), "
                     "data BLOB CHECK(length(data)=4*dim), built INTEGER, PRIMARY KEY(ns,id)) WITHOUT ROWID;"))
@@ -305,7 +312,7 @@ Health verify(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Sn
     const auto version = db.scalar("PRAGMA user_version");
     if (version == -1) return failed();
     if (version < 0 || version > schemaVersion) return Health::Unsupported;
-    if (!db.compatible()) return Health::Corrupt;
+    if (db.compatibility() != 1) return Health::Corrupt;
     Statement check;
     if (!check.prepare(db, "PRAGMA integrity_check")) return failed();
     int rc;

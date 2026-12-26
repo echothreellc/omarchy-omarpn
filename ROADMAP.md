@@ -140,7 +140,7 @@ Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnosti
 - [x] [LLM-11 — Decision model and units](docs/proposals/LLM.md#llm-11--decision-model-and-units). Evaluate topic and unit hints independently and alongside retrieval. Verify dimensional checks and conversions. See the [five-way comparison](docs/development/llm-evaluation.md#phase-11e-results).
 - [x] [LLM-11G — Model-driven interpretation](docs/proposals/LLM-11G.md#11g6-adoption-decision). Retain typed RPN with classification and retrieval. [Three planned comparisons were retired](docs/proposals/LLM-11G.md#retired-comparisons).
 - [LLM-12 — Reasoning and configuration optimization](docs/proposals/LLM.md#llm-12--reasoning-and-configuration-optimization) was retired. Users can [configure reasoning](docs/manual/models.md#inspect-and-test-models) separately for the solver and decision model.
-- [ ] [LLM-13 — Embedding cache maintenance](docs/proposals/LLM.md#llm-13--embedding-cache-maintenance). Version the schema and embedding formats, detect model changes, coordinate rebuilds, verify and repair indexes, bound storage, report cache health and test upgrade recovery.
+- [x] [LLM-13 — Embedding cache maintenance](docs/proposals/LLM.md#llm-13--embedding-cache-maintenance). Both clients share a versioned cache with coordinated builds, retention limits and [local diagnostics and repair](docs/manual/models.md#retrieval-diagnostics).
 - [ ] [LLM-14 — Release qualification](docs/proposals/LLM.md#llm-14--release-qualification). Verify both clients and run the live release evaluation.
 
 ## Optional MCP server

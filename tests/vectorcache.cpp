@@ -5,6 +5,8 @@
 #include <sqlite3.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <sys/resource.h>
+#include <csignal>
 #include <unistd.h>
 using namespace Terminal::Llm;
 #define CHECK(x) do { if (!(x)) qFatal("line %d: %s", __LINE__, #x); } while (false)
@@ -47,6 +49,48 @@ int main(int argc, char **argv) {
         sqlite3_finalize(q);
         return value;
     };
+    // Reconstruct the previous two layouts in an isolated file. Neither
+    // contained usage metadata. Keep one stale hash to exercise migration.
+    for (int version : {0,1}) {
+        execute("DROP TABLE cache_usage");
+        execute(version ? "PRAGMA user_version=1" : "PRAGMA user_version=0");
+        execute("VACUUM");
+        CHECK(Cache::verify(key,hashes,snapshot) == Cache::Health::Stale);
+        CHECK(number("PRAGMA user_version") == version);
+        CHECK(sqlite3_close(db) == SQLITE_OK);
+        db = nullptr;
+        auto simulate = [&](bool full) {
+            const pid_t pid = fork();
+            CHECK(pid >= 0);
+            if (pid == 0) {
+                if (full) {
+                    // Force a write failure without filling the host filesystem.
+                    signal(SIGXFSZ,SIG_IGN);
+                    const rlimit cap{1024,1024};
+                    CHECK(setrlimit(RLIMIT_FSIZE,&cap) == 0);
+                    _exit(Cache::read(key,hashes,snapshot) ? 1 : 0);
+                }
+                CHECK(sqlite3_open(path,&db) == SQLITE_OK);
+                execute("BEGIN IMMEDIATE; DROP TABLE vectors_v1; PRAGMA user_version=2");
+                CHECK(sqlite3_db_cacheflush(db) == SQLITE_OK);
+                _exit(0); // abandon the transaction with its journal
+            }
+            int status = 0;
+            CHECK(waitpid(pid,&status,0) == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+            CHECK(sqlite3_open(path,&db) == SQLITE_OK);
+            CHECK(number("PRAGMA user_version") == version);
+            CHECK(number("SELECT count(*) FROM vectors_v1") == 2);
+            CHECK(number("SELECT count(*) FROM sqlite_master WHERE name='cache_usage'") == 0);
+            CHECK(sqlite3_close(db) == SQLITE_OK);
+            db = nullptr;
+        };
+        simulate(false);
+        simulate(true);
+        CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.size() == 1);
+        CHECK(sqlite3_open(path,&db) == SQLITE_OK);
+        CHECK(number("PRAGMA user_version") == Cache::schemaVersion);
+        CHECK(number("SELECT count(*) FROM cache_usage") == 1);
+    }
     execute("PRAGMA user_version=0");
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.size() == 1);
     CHECK(number("PRAGMA user_version") == Cache::schemaVersion);
@@ -131,7 +175,8 @@ int main(int argc, char **argv) {
     CHECK(number("SELECT count(*) FROM cache_usage") == 3);
     execute("ROLLBACK");
     sqlite3_close(db);
-    CHECK(Cache::maintain({key},0,300,full - 8192));
+    int removed = 0;
+    CHECK(Cache::maintain({key},0,300,full - 8192,&removed) && removed == 1);
     CHECK(Cache::fileSize() < full);
     CHECK(Cache::read(other,hashes,snapshot) && snapshot.rows.isEmpty());
     CHECK(Cache::read(third,hashes,snapshot) && snapshot.rows.size() == 2);

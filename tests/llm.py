@@ -9,6 +9,7 @@ import pty
 import re
 import select
 import signal
+import sqlite3
 import ssl
 import subprocess
 import sys
@@ -1133,14 +1134,30 @@ highlight = {highlight}
         if cache.exists():
             assert b"private discount" not in cache.read_bytes() and b"fixture-only" not in cache.read_bytes()
             count = len(server.calls)
+            db = sqlite3.connect(cache)
+            db.execute("PRAGMA user_version=999")
+            db.close()
+            newer = cache.read_bytes()
             with terminal(private_env) as term:
                 term.send("/llm retrieval build\r")
-                term.expect("ready")
-                assert len(server.calls) == count
+                term.expect("Catalog cache unavailable")
                 if tui:
                     term.send("\x1b")
                     time.sleep(.1)
-            import sqlite3
+                assert cache.read_bytes() == newer and len(server.calls) == count
+                db = sqlite3.connect(cache)
+                db.execute("DROP TABLE cache_usage")
+                db.execute("PRAGMA user_version=1" if native else "PRAGMA user_version=0")
+                db.close()
+                term.send("/llm retrieval build\r")
+                term.expect("ready")
+                assert len(server.calls) == count
+                db = sqlite3.connect(cache)
+                assert db.execute("PRAGMA user_version").fetchone() == (2,)
+                db.close()
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
             with terminal(private_env) as term:
                 term.send("/llm retrieval verify\r")
                 term.expect("examples = healthy")
@@ -1149,6 +1166,12 @@ highlight = {highlight}
                     time.sleep(.1)
                 term.send("/llm retrieval repair\r")
                 term.expect("ready")
+                if tui:
+                    term.send("\x1b")
+                    time.sleep(.1)
+                term.send("/llm retrieval prune\r")
+                term.expect("namespaces_removed = 0")
+                term.expect("bytes_reclaimed = ")
                 if tui:
                     term.send("\x1b")
                     time.sleep(.1)
