@@ -20,6 +20,7 @@ struct Measurements {
     QStringList references() const;
     QString substitute(QString text) const;
     bool alreadyKnown(const QString &question) const;
+    bool extraFactor(const QStringList &tokens, const QString &text) const;
     bool expand(QStringList &tokens) const;
     bool binds(const QStringList &tokens) const;
 };

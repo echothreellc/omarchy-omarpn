@@ -68,6 +68,21 @@ bool Measurements::alreadyKnown(const QString &question) const {
     return (unit == "deg" || unit == "rad") && angleQuestion.match(words).hasMatch();
 }
 
+bool Measurements::extraFactor(const QStringList &tokens, const QString &text) const {
+    if (inputs.isEmpty() || target.isEmpty()) return false;
+    // A model-supplied numeric scale can duplicate the engine conversion.
+    // Leave named constants and unit literals to the restricted evaluator.
+    static const QRegularExpression scalar(R"((?<![\w.])[+-]?\d+(?:\.\d+)?(?![\w.]))");
+    QStringList supplied;
+    auto matches = scalar.globalMatch(substitute(text));
+    while (matches.hasNext()) supplied << matches.next().captured();
+    for (const auto &token : tokens) {
+        const auto match = scalar.match(token);
+        if (match.hasMatch() && match.captured() == token && !supplied.removeOne(token)) return true;
+    }
+    return false;
+}
+
 bool Measurements::expand(QStringList &tokens) const {
     const auto expressions = groups();
     QStringList resolved;

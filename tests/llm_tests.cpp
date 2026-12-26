@@ -37,6 +37,9 @@ int main(int argc, char **argv) {
     CHECK(recognize("Convert 8 ounces to grams").binds({"8_oz"}));
     CHECK(recognize("Convert 2 pounds to kg").binds({"2_lb"}));
     CHECK(!recognize("Convert 2 gallons to liters").ambiguity.isEmpty());
+    const QString journey = "180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?";
+    CHECK(trip.extraFactor({"180_mi","1.60934","*"}, journey));
+    CHECK(!trip.extraFactor({"180_mi","2","*"}, journey + " Multiply by 2"));
     CHECK(trip.inputs[0].source == "180 miles" && trip.inputs[1].offset == 13);
     CHECK(trip.binds({"180_mi","2_hr","30_min","+","/"}));
     CHECK(!trip.binds({"180_km","2_hr","30_min","+","/"}));
@@ -139,6 +142,8 @@ int main(int argc, char **argv) {
     CHECK(parseProposal(R"({"rpn":"1","status":"unsupported"})").error == Error::Invalid);
     CHECK(parseProposal(R"({"rpn":"1","script":"quit"})").error == Error::Invalid);
     CHECK(parseProposal(R"({"rpn":" "})").error == Error::Invalid);
+    CHECK(parseProposal(R"({"rpn":"7\t2\n×  3 ÷ 1 −"})").tokens.join(" ") == "7 2 * 3 / 1 -");
+    CHECK(parseProposal(R"({"rpn":"7\u001b2"})").error == Error::Invalid);
     const QStringList answers{"9", "5", "14", "3.5", "3"};
     CHECK(prompt.instructions.count("Example") == 1);
     int example = 0;
@@ -506,7 +511,10 @@ int main(int argc, char **argv) {
             CHECK(solver.editStory(tripResult,"1_km 2_hr /") == Status::Reviewed);
             CHECK(tripResult.tokens.join(" ") == "1_km 2_hr / 1_km/hr convert");
             CHECK(tripResult.text.isEmpty() && tripResult.result == "0.5_km/hr");
-            replies = {QString(speed).replace("180_mi","180_km")};
+            replies = {R"({"rpn":"A B / 1.60934 *"})",R"({"rpn":"A B /"})"};
+            CHECK(solver.solveStory(tripQuestion).repaired);
+            CHECK(wire.contains("Remove the numeric conversion factor"));
+            replies = {QString(speed).replace("180_mi","180_km"),R"({"rpn":"A"})"};
             CHECK(!solver.solveStory(tripQuestion).id);
             replies = {QString(speed).replace("\"/\"","\"*\"")};
             replies << speed;
@@ -516,7 +524,7 @@ int main(int argc, char **argv) {
             auto angle = solver.solveStory("sine of 30 degrees");
             CHECK(angle.id && angle.result == "0.5" && angle.review().contains("DEG"));
             CHECK(solver.editStory(angle, "4 fact") == Status::Reviewed && angle.result == "24");
-            replies = {trig};
+            replies = {trig,trig};
             CHECK(solver.solveStory("sine of 30 radians").error == Error::Invalid);
             solver.clarifyStory = [](const QString &) { return std::optional<QString>("sine of 30 degrees"); };
             replies = {R"({"status":"clarification","question":"Which operation?"})", typedTrig};

@@ -390,19 +390,12 @@ Unit verification cannot detect every missing input or incorrect interpretation.
 
 Version the prompt template, response schema and restricted operation catalog independently. Generate the permitted operations, operand order and examples from the active profile. With fixed revisions and inputs, test that repeated generation produces identical prompts. Run every embedded RPN example through the restricted evaluator and compare its full-precision result with an independently checked expectation.
 
-Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. In Phase 11 keep the same flat solver reply. Express validated measurements as single RPN tokens such as `180_mi`. A model-supplied `unit` field cannot set or override the target or the engine's stored unit.
-
-The original scalar example uses this reply.
-
-```json
-{
-  "status": "solved",
-  "interpretation": "Divide distance by total elapsed hours.",
-  "assumptions": ["The 30 minutes are part of the trip."],
-  "tokens": ["180", "2", "30", "60", "/", "+", "/"],
-  "unit": "miles per hour"
-}
-```
+Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. The preferred solved reply is `{"rpn":"A B /"}`.
+OmaRPN assigns a letter to each group, expands it into verified measurement
+tokens and appends the target conversion. A solved reply can include
+interpretation, assumptions and a descriptive unit. Legacy solved token
+arrays remain accepted. Never combine both representations. A model-supplied
+unit cannot override the confirmed target or stored result.
 
 Alternatively return exactly `{"status":"clarification","question":"How long did the trip take?"}` or `{"status":"unsupported","reason":"This requires symbolic integration."}`. Require the fields for one variant only. Reject duplicate keys, unknown fields, mixed variants, tool calls, embedded scripts and incomplete responses. Never extract executable text from prose. A solved reply contains no authoritative numeric answer.
 
@@ -813,7 +806,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 - [x] **11F.3** Accept a single RPN expression with optional annotations.
 - [x] **11F.4** Shorten the system prompt while keeping the reviewed function catalog.
 - [x] **11F.5** Resolve deterministic ambiguities and avoid redundant clarification.
-- [ ] **11F.6** Normalize safe formatting and give specific bounded repair feedback.
+- [x] **11F.6** Normalize safe formatting and give specific bounded repair feedback.
 - [ ] **11F.7** Compare the stages on the original cases and fresh questions.
 
 ### LLM-12 — Reasoning and configuration optimization

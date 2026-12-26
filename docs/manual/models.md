@@ -297,13 +297,23 @@ Both clients send the question separately from the instructions. Both native
 Ollama and OpenAI-compatible endpoints receive a JSON object request.
 OmaRPN checks the same three shapes locally for both providers. A reply can
 propose RPN, ask a clarifying question or explain why the problem is unsupported.
+A complete conversion such as `/ask Convert 5 feet 8 inches to centimeters`
+runs locally in a configured workspace, without sending a question. When
+the solver is needed, OmaRPN can replace recognized measurements with
+letters. For example, `A B /` can expand to `180_mi 2_hr 30_min + /`.
+For a confirmed conversion, additional numeric factors must appear as
+separate numbers in the question. Formulas requiring implicit constants
+may need explicit numbers. Review always shows the expanded expression.
+
 Only the restricted calculator evaluates the tokens. Check the interpretation,
 assumptions and proposed unit yourself. A valid calculation can still answer
 the wrong question.
 
 The default `llm_retries = 0` stops on errors. Setting it to `1` allows
-one extra, potentially billable call per conversation for division by zero, incompatible units or a negative
-square root. The solver receives the task, any clarification exchanges,
-rejected tokens and a short arithmetic error within the original timeout. Local edits stay local.
+one extra, potentially billable call per conversation. Repairs cover arithmetic
+and dimension errors, missing operands, extra results, incorrect quantity
+references, redundant unit questions and extra conversion factors. The
+original timeout applies. A repair cannot change a confirmed target or
+approve execution. Local edits stay local.
 Inspection shows the original and repair separately, followed by combined
 usage. A repaired calculation still requires explicit acceptance in session mode.

@@ -61,8 +61,16 @@ Solution parseProposal(const QString &content) {
         auto tokens = object.value("tokens");
         if (expression) {
             const auto rpn = object.value("rpn");
-            if (!plain(rpn)) return {};
-            tokens = QJsonArray::fromStringList(rpn.toString().split(' ', Qt::SkipEmptyParts));
+            auto text = rpn.toString();
+            text.replace('\t',' ').replace('\r',' ').replace('\n',' ');
+            if (!plain(text)) return {};
+            auto words = text.split(' ', Qt::SkipEmptyParts);
+            for (auto &word : words) {
+                if (word == "×") word = "*";
+                if (word == "÷") word = "/";
+                if (word == "−") word = "-";
+            }
+            tokens = QJsonArray::fromStringList(words);
         }
         if (tokens.toArray().isEmpty() || tokens.toArray().size() > 128) return {};
         for (const auto &item : assumptions.toArray()) {
@@ -317,7 +325,8 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                     "All listed measurements and units are known. OmaRPN converts the result.\n"
                     + quantities.references().join('\n') + '\n';
                 if (!quantities.target.isEmpty())
-                    request.instructions += "Final target: " + quantities.target + ".\n";
+                    request.instructions += "Final target: " + quantities.target +
+                        ". Return the formula in the original units. No conversion factors.\n";
             }
             references.functions = Knowledge::discover(discoveryText, references.functionScores, policy,
                                                        compatible ? angle : QString());
@@ -365,6 +374,12 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             return fail(response.error);
         }
         if (!current()) return fail(Error::Cancelled);
+        auto retry = [&](const QString &feedback) {
+            if (usedRepair || !allowRepair) return false;
+            usedRepair = repairing = true;
+            request.instructions += "Repair: " + feedback + '\n';
+            return true;
+        };
         auto proposal = parseProposal(response.content);
         if (request.deadline.hasExpired()) {
             record("timeout");
@@ -374,8 +389,10 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (proposal.outcome != Outcome::Solved) {
             record(proposal.error != Error::None ? "invalid JSON contract" :
                    proposal.outcome == Outcome::Clarification ? "clarification" : "unsupported");
-            if (proposal.outcome == Outcome::Clarification && quantities.alreadyKnown(proposal.text))
+            if (proposal.outcome == Outcome::Clarification && quantities.alreadyKnown(proposal.text)) {
+                if (retry("The requested unit is already specified. Use the supplied letters.")) continue;
                 return fail(Error::Invalid);
+            }
             if (proposal.outcome == Outcome::Clarification && clarifyStory) {
                 if (exchanges.size() >= 2) return fail(Error::ClarificationLimit);
                 const auto remaining = request.deadline.remainingTimeNSecs();
@@ -398,6 +415,12 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         const auto original = proposal.tokens;
         if (!quantities.expand(proposal.tokens)) {
             record("invalid source quantities");
+            if (!quantities.inputs.isEmpty() && retry("Use each supplied letter once. Do not convert.")) continue;
+            return fail(Error::Invalid);
+        }
+        if (!quantities.target.isEmpty() && quantities.extraFactor(proposal.tokens, discoveryText)) {
+            record("extra conversion factor");
+            if (retry("Remove the numeric conversion factor. OmaRPN applies it automatically.")) continue;
             return fail(Error::Invalid);
         }
         if (!quantities.target.isEmpty())
@@ -420,9 +443,12 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             reason = "incompatible units";
         if (reason.isEmpty()) record("invalid RPN");
         else record(reason, proposal.tokens);
-        if (usedRepair || reason.isEmpty() || !allowRepair) return fail(Error::Invalid);
-        usedRepair = repairing = true;
-        request.instructions += "Repair " + compact(QJsonArray::fromStringList(original)) + ": " + reason + '\n';
+        if (!reason.isEmpty() && retry(compact(QJsonArray::fromStringList(original)) + ": " + reason)) continue;
+        if (calculation.error() == Restricted::Error::Underflow &&
+            retry("Missing operand. Put both operands before a binary operator.")) continue;
+        if (calculation.error() == Restricted::Error::ResultCount &&
+            retry("Leave exactly one result. For a percentage alone use amount rate 100 / *.")) continue;
+        return fail(Error::Invalid);
     }
     return fail(Error::ClarificationLimit);
 }
