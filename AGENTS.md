@@ -39,7 +39,7 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   Keep the engine independent of Qt GUI and desktop services.
 - `src/Main.qml` owns layout and shortcuts. Route clicks and keyboard input
   through `src/calculatorview.cpp` using the same physical key IDs. Keep the lavender left and cyan right
-  legends visible and update the README when mappings change.
+  legends visible and update the [desktop manual](docs/manual/desktop.md) when mappings change.
 - `src/theme.cpp`, `src/translator.cpp`, and `src/floating.cpp` handle desktop integration.
   Scope floating requests to this process at startup. Respect later manual tiling.
   Avoid changing the user's Hyprland configuration.
@@ -62,8 +62,7 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 - Register commands in the appropriate list in `src/program.cpp` or in
   `Backend::statisticsKeys`. Check parsing, Tab completion and reserved variable
   names together. Optional quotes around a name must never bypass keyword checks.
-- Add interactive `/help <command>` in `src/clihelp.h` and update the manual
-  and README.
+- Add interactive `/help <command>` in `src/clihelp.h` and update the relevant manual chapter.
   Show operand order and verify examples against the executable. In inline stack
   examples, x is on the right. The `stack` report labels x as level 1.
 
@@ -121,6 +120,37 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   as entries fall off and restart at 1 when loading the file. Preserve concurrent
   history merging and private file permissions.
 
+## Model requests and retrieval
+
+- Keep CLI and TUI behavior aligned. Use `src/llm.cpp` and `src/llmtransport.cpp`
+  for provider requests, `src/unitdecision.cpp` for classification and
+  `src/solver.cpp` for proposed calculations. Keep startup, completion, help,
+  settings changes and status checks local.
+- Keep question consent separate from model listing and diagnostic approval.
+  Store only the credential environment variable name. On provider or URL
+  changes, including reloads, clear the binding and auxiliary models and
+  tell the user what changed. Test country and currency sharing independently.
+  See [model settings and privacy](docs/manual/models.md).
+- Treat model output and local RPN edits as untrusted. Capture a
+  `Restricted::Target` before submitting the request. Evaluate with the Story
+  profile in isolation and preview only a single valid real result. On explicit
+  approval, check `accept` on the original target. Test cancellation, stale
+  replies and repeated acceptance. See [restricted calculations](docs/development/DEVELOPMENT.md#restricted-calculations).
+- Keep the reviewed operations in `src/restricted.cpp` separate from worked
+  examples in `src/knowledge.json`. In `src/retrieval.cpp` and `src/vectorcache.cpp`,
+  preserve compatible caches across upgrades and protect active catalogs
+  during eviction. Keep verification read-only. Test interrupted builds,
+  damaged entries and repair of a healthy cache without provider calls.
+
+## Documentation
+
+Keep the README focused on capabilities, screenshots and launch commands
+(desktop, TUI, CLI), installation, the Omarchy launcher, a first calculation,
+manual links and credits. Put detailed examples, settings and troubleshooting
+in [the manual](docs/manual/README.md) and contributor workflows in
+[docs/development](docs/development/DEVELOPMENT.md). When moving a guide,
+check incoming links, relative links, the source archive and the CMake install.
+
 ## Proposal milestones
 
 Commit each completed milestone separately. Start the commit subject with the
@@ -155,8 +185,15 @@ For UI changes, exercise the real window with QtTest keys and clicks. Check the
 416 × 620 default, the 292 × 440 minimum, and a taller window. Extra height should
 reveal more stack levels. Check shifted legends in both light and dark themes.
 
-The Hyprland event tests bind temporary Unix sockets. If the environment blocks
-those calls, report the affected tests separately and leave the assertions intact.
+Use `tests/llm_tests.cpp` for shared model behavior, `tests/knowledge.cpp` for
+bundled examples and `tests/llm.py` for both terminal clients. Isolate config,
+state and cache directories. Use loopback providers in automated tests.
+Live [solver evaluations](docs/development/llm-evaluation.md) are opt-in and
+stay outside CI. List cases offline with `bin/llm-test --quality --list`.
+
+Hyprland event tests use temporary Unix sockets and model tests use loopback
+sockets. If the sandbox blocks them, rerun with socket access when permitted.
+Report any tests still blocked separately and leave the assertions intact.
 Offscreen tests cannot confirm placement on a live compositor.
 
 ## Releases
