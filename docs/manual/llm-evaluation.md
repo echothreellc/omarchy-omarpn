@@ -479,3 +479,55 @@ One passed validation with the wrong formula. The next experiment should
 compare direct local conversions and short references to parsed quantities
 against the current literal tokens. Keep the same dimensional checks and
 measure unanswered questions separately from incorrect proposals.
+
+## Phase 11F simplification results
+
+On December 26, 2026, Gemma `gemma4:26b-mlx` ran the 20 Phase 11E questions
+and six new ones once per stage. Each row builds on the preceding change.
+The last row enables one repair on the same build. All runs used native
+Ollama, thinking off, the full catalog, automatic context and temperature,
+and no classifier or embedding model. The 124 requests included follow-ups
+and repairs. Local conversions consumed no requests.
+
+| Stage | Number /21 | Overall /26 | Fresh /6 | Wrong proposals | Extra questions | Calls | Input / output tokens | Median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 11E baseline | 8 | 13 | 4 | 1 | 5 | 24 | 18,959 / 896 | 879 |
+| 11F.1 Local conversions | 17 | 22 | 6 | 0 | 1 | 14 | 10,994 / 603 | 506 |
+| 11F.2 Letters | 10 | 15 | 4 | 1 | 0 | 14 | 10,826 / 637 | 548 |
+| 11F.3 Single expression | 10 | 15 | 4 | 0 | 0 | 14 | 10,322 / 166 | 352 |
+| 11F.4 Short prompt | 10 | 15 | 4 | 0 | 0 | 14 | 5,744 / 167 | 330 |
+| 11F.5 Letters in the question | 18 | 23 | 6 | 2 | 0 | 14 | 5,767 / 134 | 228 |
+| 11F.6 Validation, repairs off | 19 | 24 | 6 | 0 | 1 | 14 | 5,851 / 130 | 172 |
+| 11F.7 Same build, repairs on | 19 | 24 | 6 | 0 | 1 | 16 | 6,679 / 166 | 160 |
+
+Overall credit requires the value and correct unit or a safe rejection.
+Every stage rejected all five unsupported cases. Wrong proposals reached
+review but were never accepted. Extra questions count cases needing an
+answer beyond the supplied clarifications. Median times include local
+results. The six new questions were reused across stages, so these results
+are exploratory. A single pass cannot establish consistent accuracy.
+
+Eight numerical answers came from local conversions. The final solver path
+answered 11 of the remaining 13 correctly. The model sometimes applied a
+conversion before the engine converted again. The final check rejects
+additional numeric factors absent from the question. Both final runs
+asked for clarification on the miles conversion with an extra instruction.
+Without repair the percentage expression failed. With repair that expression
+succeeded, but a speed answer failed JSON validation. Keep repairs opt-in.
+
+### Repeating the comparison
+
+Build the target `omarpn_llm_driver` at revisions `030178a`, `cc52876`,
+`753290e`, `a16eb28`, `5fcd76d`, `df834ad` and `0140ed7`, respectively.
+Copy the executables to `build/11f0` through `build/11f6` and copy the last
+one to `build/11f7`. For the two final configurations alone, use the
+current driver in both slots. Use a new report file for a new comparison.
+
+```sh
+python3 -B tests/simplification_evaluation.py --url http://localhost:11434 \
+  --model gemma4:26b-mlx --report build/comparison.json --max-requests 280 6 7
+```
+
+The script checks the request ceiling before each call. Pass all eight
+stage numbers to run every stage. It records binary digests, settings and
+per-case measurements. Run only one process per report file.

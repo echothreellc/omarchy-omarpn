@@ -170,14 +170,15 @@ After [configuring a solver](models.md), type `/ask What is half of 42?`
 and press Enter. The question stays in the calculator input box.
 Tab completes the command. After the space, ↑ and ↓ move through wrapped
 question text without recalling history. Follow-up questions use a `?` prompt.
-Check `/llm status` first. Network HTTP sends questions immediately.
+Complete conversions such as `/ask Convert 36_km/hr to m/s` open review
+locally. Check `/llm status` before other questions. Network HTTP sends them immediately.
 HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
 request number and elapsed time. Answer up to two clarification questions.
 Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
 stay out of history, completion and saved drafts.
 
 You can also choose `/ask` in **Ctrl+O** while keeping an ordinary draft.
-Review the interpretation, assumptions, quantities, target, RPN and result. Descriptive labels are unverified.
+Review the quantities, target, RPN, result and any explanation. Descriptive labels are unverified.
 Check the math against the question. A valid expression can still be wrong.
 
 - **E** or **e** opens the RPN editor. Changes recalculate locally and clear

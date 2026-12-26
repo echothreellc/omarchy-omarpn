@@ -226,7 +226,8 @@ def main():
             import unit_evaluation as units
             args.decision_model = "two"
             initial = server.calls
-            with patch.object(units, "CASES", [("scalar","Multiply 3 by 8",24,"tiles")]), \
+            with patch.object(units, "OUTPUT", bench.OUTPUT), \
+                    patch.object(units, "CASES", [("scalar","Multiply 3 by 8",24,"tiles")]), \
                     patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value="y"), \
                     redirect_stdout(StringIO()), bench.driver() as send:
                 units.evaluate(send, args)
@@ -238,5 +239,18 @@ def main():
         assert snapshot() == before
 
 
+def scoring():
+    import simplification_evaluation as simplification
+    row = dict(outcome="solved", value="72", unit="mi/hr", verified=True,
+               attempts=[], error="none", elapsed_ms=2, repaired=False, fresh=True)
+    result = simplification.score(row, 72, "mi/hr")
+    assert result["correct"] and result["local"]
+    assert simplification.score(dict(row, verified=False), 72, "mi/hr")["incorrect"]
+    assert simplification.score(row, None, "")["incorrect"]
+    summary = simplification.summarize([dict(row, **result)])
+    assert summary["calls"] == 0 and summary["fresh"] == summary["numeric"] == 1
+
+
 if __name__ == "__main__":
     main()
+    scoring()

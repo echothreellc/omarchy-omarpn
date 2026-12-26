@@ -434,12 +434,16 @@ def check_tui_recovery(env, server, config):
 def check_parity(env, server):
     server.mode = "story"
     server.calls.clear()
-    server.answers = [dict(status="solved", interpretation="Multiply", assumptions=[],
-                           unit="liters", tokens=["18_L", "25", "*"]),
-                      dict(status="solved", interpretation="Take the sine", assumptions=[],
-                           unit="", tokens=["30_deg", "sin"])] * 2
+    server.answers = [dict(rpn="A 25 *"), dict(rpn="A sin")] * 2
     for client in (binary.with_name("omarpn-cli"), binary):
         with terminal(env, "--fresh", client=client) as term:
+            before = len(server.calls)
+            term.send("/ask Convert 5 feet 8 inches to centimeters.\r")
+            term.expect("OmaRPN: 172.72_cm")
+            term.expect("Discard")
+            term.send("\x1b")
+            time.sleep(.12)
+            assert len(server.calls) == before
             term.send("/ask private pump 18 liters times 25\r")
             term.expect("[y/N]")
             term.send("y\r")

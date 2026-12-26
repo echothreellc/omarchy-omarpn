@@ -386,7 +386,9 @@ Try `/help percent.discount` for an offline example. See
 Configure a [solver](models.md), then type `/ask What is half of 42?` at
 an idle interactive prompt. Keep typing on the same line after `/ask `.
 Press Enter to submit or Esc to cancel. Only follow-up questions use `?`. The RPN editor uses `>`.
-Check the destination with `/llm status`. Network HTTP sends questions
+A complete conversion such as `/ask Convert 36_km/hr to m/s` opens
+review without contacting the provider. For other questions, check the
+destination with `/llm status`. Network HTTP sends questions
 immediately. HTTPS and loopback ask for confirmation once per configuration
 in each process. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
@@ -407,8 +409,6 @@ If prompted for elapsed time, enter `2 hours 30 minutes`. A possible review
 looks like this.
 
 ```text
-Interpretation: Divide distance by elapsed hours.
-Assumption: All 30 minutes count toward the journey.
 Quantities: 180_mi; 2_hr 30_min +
 Target: mi/hr
 RPN: 180_mi 2_hr 30_min + / 1_mi/hr convert
@@ -418,7 +418,7 @@ Check whether the calculation answers your question.
 Enter Accept • E Edit RPN • Esc Discard
 ```
 
-Read the interpretation and assumptions. OmaRPN evaluates the expression on
+Check the quantities and any interpretation or assumptions. OmaRPN evaluates the expression on
 an empty stack. It cannot verify that the model chose the right formula or
 unit. For example, a discount amount may be correct even when you asked for
 the final price.

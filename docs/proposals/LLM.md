@@ -801,13 +801,15 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 
 #### 11F — Solver simplification
 
+The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-results) met the exploratory targets of 85% numerical accuracy, at most one extra clarification, zero incorrect proposals and safe rejection of all unsupported cases. Keep repair optional and repeat on unseen questions before release.
+
 - [x] **11F.1** Convert complete, unambiguous measurements locally and preserve review.
 - [x] **11F.2** Give groups short identifiers and expand them locally.
 - [x] **11F.3** Accept a single RPN expression with optional annotations.
 - [x] **11F.4** Shorten the system prompt while keeping the reviewed function catalog.
 - [x] **11F.5** Resolve deterministic ambiguities and avoid redundant clarification.
 - [x] **11F.6** Normalize safe formatting and give specific bounded repair feedback.
-- [ ] **11F.7** Compare the stages on the original cases and fresh questions.
+- [x] **11F.7** Compare the stages on the original cases and fresh questions.
 
 ### LLM-12 — Reasoning and configuration optimization
 
