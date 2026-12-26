@@ -82,13 +82,11 @@ and example before trying the solver separately. No diagnostic invokes the solve
 
 ### RPN function discovery
 
-Every prompt includes `+`, `-`, `*`, `/` and `sqrt`. With retrieval off the
-model gets only these five operations. Keyword mode finds additional
-functions by name and phrase. Both vector modes also use similarity.
-OmaRPN checks every proposed token against the actual prompt. A clarification
-can change the selection and triggers another query embedding in vector modes.
+By default, `/ask` sends all 26 reviewed operations to the solver, even
+with `llm_retrieval_mode off`. Retrieval controls optional worked examples.
+You can use the full catalog without an embedding model or `sqlite-vec`.
 
-The reviewed functions are `^`, `square`, `root`, `ln`, `log`, `logx`, `exp`,
+The five basic operations are `+`, `-`, `*`, `/` and `sqrt`. The other 21 are `^`, `square`, `root`, `ln`, `log`, `logx`, `exp`,
 `ten`, `abs`, `neg`, `inv`, `%`, `fact`, `pi`, `euler`, `sin`, `cos`, `tan`,
 `asin`, `acos` and `atan`. Local RPN edits may use all of them. For example,
 `8 2 logx` returns 3. The percent operator keeps the original amount, so
@@ -104,11 +102,15 @@ are also bounded.
 ### Shared index cache
 
 The CLI and TUI share a disk cache with separate entries for functions and worked examples.
-Both searches reuse one query embedding. `/llm retrieval test TEXT` lists
-candidate functions separately from example IDs. The solver prompt reserves
-space for up to six additional definitions. Whole examples are dropped first
-if context is tight. Use `/llm inspect` to check the final selection. The first semantic or
-hybrid request embeds any missing catalog entries without a separate prompt.
+The diagnostic `/llm retrieval test TEXT` searches both catalogs with one
+query embedding. Interactive vector retrieval only needs example embeddings.
+Missing entries are indexed automatically. Each clarification triggers
+another query embedding in vector modes.
+
+If the prompt exceeds the context budget, OmaRPN drops worked examples
+first, then keeps the five basic operations and up to six functions matched
+locally by name or phrase, trimming further as needed. Only operations
+actually sent to the model are accepted. Use `/llm inspect` to see the list.
 The disk cache lives under
 `$XDG_CACHE_HOME/omarpn/catalog.sqlite` or `~/.cache/omarpn/catalog.sqlite`.
 Queries, matches, credentials and calculator state stay out of this file.

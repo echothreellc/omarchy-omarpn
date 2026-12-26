@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=3 schema=2 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=4 schema=2 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit == "pens");
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -375,6 +375,21 @@ int main(int argc, char **argv) {
                 CHECK(calc.results(true).isEmpty());
                 return answer;
             };
+            config.saved.remove("llm_retrieval_mode");
+            config.saved.remove("llm_embedding_model");
+            solver.llm.configure(config);
+            const auto factorial = QString(solved).replace(R"("100","20","100","/","*")", R"("5","fact")");
+            CHECK(solve({factorial}).result == "120");
+            CHECK(!wire.contains("120 1 25 100 / - *"));
+            for (const auto &op : Restricted::functions())
+                CHECK(wire.contains((op.inputs() + op.token + "  " + op.description).toUtf8()));
+            const int fullBytes = wire.size() - wire.indexOf("\r\n\r\n") - 4;
+            const auto context = config.value("llm_context_size");
+            CHECK(config.assign("llm_context_size", QString::number(fullBytes + config.value("llm_max_tokens").toInt())));
+            solver.llm.configure(config);
+            CHECK(solve({factorial}).error == Error::Invalid);
+            CHECK(!wire.contains("x fact ") && wire.contains("y x % "));
+            CHECK(config.assign("llm_context_size", context));
             CHECK(config.assign("llm_retrieval_mode", "hybrid"));
             CHECK(config.assign("llm_embedding_model", "embed"));
             solver.llm.configure(config);
@@ -417,7 +432,10 @@ int main(int argc, char **argv) {
             CHECK(solve({R"({"status":"clarification","question":"Which price?"})"}).outcome == Outcome::Clarification);
             CHECK(solve({R"({"status":"unsupported","reason":"symbolic"})"}).outcome == Outcome::Unsupported);
             const auto trig = QString(solved).replace(R"("100","20","100","/","*")", R"("30","sin")");
+            CHECK(solve({trig}).result == "0.5");
+            solver.benchmarkFunctions = Terminal::Knowledge::FunctionMode::Dynamic;
             CHECK(solve({trig}).error == Error::Invalid);
+            solver.benchmarkFunctions.reset();
             replies = {trig};
             auto angle = solver.solveStory("sine of 30 degrees");
             CHECK(angle.id && angle.result == "0.5" && angle.review().contains("DEG"));

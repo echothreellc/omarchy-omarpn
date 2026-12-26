@@ -72,8 +72,8 @@ bin/llm-test --with-retrieval --provider ollama --url http://127.0.0.1:11434 \
   --model example:3b --embedding-model nomic-embed-text:v1.5 --thinking off --dry-run
 ```
 
-With 75 examples and 21 functions, one pass and no repairs, the ceiling
-is 864 requests. That includes discovery, 13 index batches, up to 130
+With the full function list, 75 examples, one pass and no repairs, the ceiling
+is 861 requests. That includes discovery, 10 index batches, up to 130
 query embeddings including clarifications, and up to 720 solver calls. Reports separate solver tokens and calls from embedding
 timings, index work and local ranking. Check the actual attempt records for
 provider load and input counts. Unknown provider metrics are marked with
@@ -412,7 +412,7 @@ arms asked for clarification on the private-history case without accessing
 history. Clarifications count as misses here.
 
 The full list without examples scored highest on this advanced-function
-set. It remains a benchmark option. Keep the interactive defaults unchanged
-pending replication on more models and a separate general-purpose dataset.
+set. Prompt revision 4 makes this the interactive default. Replication
+on more models and a separate general-purpose dataset remains useful.
 The single pass measures numerical or refusal agreement, not unit accuracy
 or the quality of explanations.

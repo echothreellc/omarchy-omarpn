@@ -454,7 +454,7 @@ def check_parity(env, server):
             time.sleep(.12)
     assert len(server.calls) == 4 and server.calls[:2] == server.calls[2:]
     instructions = server.calls[1][3]["messages"][0]["content"]
-    assert "x sin " in instructions and "x cos " not in instructions
+    assert "x sin " in instructions and "x cos " in instructions and "x fact " in instructions
     server.mode = "normal"
 
 

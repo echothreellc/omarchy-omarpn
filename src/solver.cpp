@@ -160,6 +160,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     const auto initial = storyRequest(question);
     const auto mode = preferences.value("llm_retrieval_mode");
+    const auto policy = benchmarkFunctions.value_or(Knowledge::FunctionMode::Full);
     QString discoveryText = question;
     const auto angle = engine.angleUnit();
     Knowledge::Selection references;
@@ -176,7 +177,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         }
         references.mode = mode;
         const auto timeout = request.deadline.remainingTime();
-        const bool functions = !benchmarkFunctions || *benchmarkFunctions == Knowledge::FunctionMode::Dynamic;
+        const bool functions = policy == Knowledge::FunctionMode::Dynamic;
         const auto error = llm.search(discoveryText, false, confirmModel, waitForModel, references,
                                       QDeadlineTimer(timeout / 2), !benchmarkSkipExamples, functions);
         if (!current()) return Error::Cancelled;
@@ -199,8 +200,6 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (!repairing) {
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
-            const auto policy = benchmarkFunctions.value_or(
-                references.mode == "off" ? Knowledge::FunctionMode::Base : Knowledge::FunctionMode::Dynamic);
             const bool compatible = angleCompatible(discoveryText, angle);
             references.functions = Knowledge::discover(discoveryText, references.functionScores, policy,
                                                        compatible ? angle : QString());
@@ -214,6 +213,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         // sacrificing any question, clarification, repair or output space.
         auto attempt = request;
         attempt.references = references;
+        bool reducedCatalog = false;
         Error error;
         while (true) {
             attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
@@ -221,7 +221,12 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
             if (error != Error::Budget) break;
             if (!attempt.references.ids.isEmpty()) attempt.references.dropLast();
-            else if (!attempt.references.functions.tokens.isEmpty()) attempt.references.functions.dropLast();
+            else if (!benchmarkFunctions && !reducedCatalog) {
+                // Preserve explicitly requested functions before trimming by size.
+                reducedCatalog = true;
+                attempt.references.functions = Knowledge::discover(discoveryText, {}, Knowledge::FunctionMode::Lexical,
+                    angleCompatible(discoveryText, angle) ? angle : QString());
+            } else if (!attempt.references.functions.tokens.isEmpty()) attempt.references.functions.dropLast();
             else break;
         }
         if (error != Error::None) return fail(error);

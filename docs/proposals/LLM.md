@@ -193,7 +193,7 @@ In 9D migrate the existing `llm_retrieval_keywords` preference. Read `on` as `ke
 
 | Mode | How `/ask` chooses examples | Extra requests with a ready index |
 | --- | --- | --- |
-| `off` | Use the compact solver prompt alone. | None |
+| `off` | Use the full reviewed function catalog without worked examples. | None |
 | `keywords` | Use Phase 8 phrase matching and exclusions. | None |
 | `semantic` | Rank supported references by embedding similarity. | One query embedding |
 | `hybrid` | Retrieve semantic candidates and refine them with deterministic rules. | One query embedding |
@@ -738,7 +738,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 - [x] **10D — Restricted execution.** Enable reviewed mathematical operations individually. Enforce the advertised subset locally against the story allowlist. Test operand order, domain errors, resource limits and rejection of unlisted tokens. Preserve isolated previews, explicit acceptance and the separate MCP profile.
 - [x] **10E — Live evaluation.** With approval, compare the fixed base list, the full reviewed list and dynamic selection on identical held-out questions, with worked examples off and on. Measure required-function recall, irrelevant selections, answer accuracy, invalid proposals, latency and prompt tokens. Check basic arithmetic for regressions before changing defaults.
 
-**10E outcome.** In the [six-way comparison](../manual/llm-evaluation.md#phase-10e-results), the full catalog scored 22/24 and dynamic selection 15/24 without worked examples. Keep the full list available for benchmarks. Repeat on other models and general arithmetic before changing interactive defaults.
+**10E outcome.** In the [six-way comparison](../manual/llm-evaluation.md#phase-10e-results), the full catalog scored 22/24 and dynamic selection 15/24 without worked examples. Prompt revision 4 defaults to the full catalog in both clients. Example retrieval remains opt-in. If the full catalog exceeds the context budget, drop examples first, then select functions locally by name and phrase. Keep dynamic selection available for benchmarks.
 
 ### LLM-11 — Decision model and units
 
