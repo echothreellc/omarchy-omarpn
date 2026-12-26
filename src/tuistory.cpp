@@ -24,13 +24,14 @@ void Workspace::privateInput(Screen &screen) {
     askStory(screen, line.mid(end));
 }
 
-static std::optional<QString> readAnswer(Screen &screen, const QString &prompt, const QString &initial = {}) {
+std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prompt, const QString &initial) {
     Draft input;
     input.set(initial);
     int scroll = 0;
     const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel")};
     while (true) {
-        auto event = screen.storyEvent(prompt, footer, scroll, &input);
+        auto event = prompt.isEmpty() ? screen.questionEvent(view, input, engine)
+                                      : screen.storyEvent(prompt, footer, scroll, &input);
         if (event.key == Key::Cancel) return {};
         if (event.key == Key::Enter) return QString::fromStdWString(input.text).trimmed();
         if (event.key == Key::Up || event.key == Key::Down) {
@@ -46,8 +47,8 @@ static std::optional<QString> readAnswer(Screen &screen, const QString &prompt, 
 void Workspace::askStory(Screen &screen, const QString &initial) {
     using namespace Terminal::Llm;
     using Mode = Screen::StoryMode;
-    const auto question = readAnswer(screen, QObject::tr("Question"), initial);
     view.message.clear();
+    const auto question = readAnswer(screen, {}, initial);
     if (!question || question->isEmpty()) return;
 
     // Limit these callbacks to the conversation. Diagnostics retain their own UI.

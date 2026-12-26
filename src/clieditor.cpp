@@ -138,8 +138,7 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
     if (editor().allowDrop && length >= 5 && info->buffer[length - 1] == ' ' &&
         QString::fromWCharArray(info->buffer, length).trimmed() == "/ask") {
         editor().question = true;
-        *ch = L'\n';
-        return 1;
+        return 0; // End this read without echoing a newline.
     }
     if (editor().highlight && length && editor().columns > 0) {
         winsize size{};
@@ -435,7 +434,10 @@ bool CliEditor::readPrivate(QString &text, PrivatePrompt prompt) {
     // Activate edit mode before the prompt becomes visible. Otherwise a
     // fast Ctrl+C can be swallowed by the terminal's line discipline.
     if (!input || el_set(input.get(), EL_PREP_TERM, 1) < 0) return false;
-    el_set(input.get(), EL_PROMPT, prompt == PrivatePrompt::Question
+    if (prompt == PrivatePrompt::InlineQuestion) {
+        fputc('\r', stdout);
+        el_set(input.get(), EL_PROMPT_ESC, ::prompt, '\001');
+    } else el_set(input.get(), EL_PROMPT, prompt == PrivatePrompt::Question
         ? +[](EditLine *) -> const char * { return "? "; }
         : +[](EditLine *) -> const char * { return "> "; });
     const bool submitted = responseLine(input.get(), text, text.toUcs4().size(), false);
@@ -454,25 +456,30 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
     e.backspace.reset();
     e.allowDrop = backspace && !continuing;
     e.dropped = false;
-    e.question = false;
     e.continuing = continuing;
     e.pendingCompletion.clear();
-    e.prompt = prompt;
     auto visible = QString::fromUtf8(prompt).remove(QRegularExpression("\001[^\001]*\001")).toStdWString();
     e.columns = wcswidth(visible.data(), visible.size());
-    int count = 0;
-    // Enable editing before announcing the prompt, including Ctrl+R.
-    el_set(e.line, EL_PREP_TERM, 1);
-    const char *input = el_gets(e.line, &count);
-    el_set(e.line, EL_PREP_TERM, 0);
-    if (!input) return false;
-    if (backspace) *backspace = e.dropped;
-    if (e.question) {
+    do {
+        e.question = false;
+        e.prompt = prompt;
+        int count = 0;
+        // Enable editing before announcing the prompt, including Ctrl+R.
+        el_set(e.line, EL_PREP_TERM, 1);
+        const char *input = el_gets(e.line, &count);
+        el_set(e.line, EL_PREP_TERM, 0);
+        if (backspace) *backspace = e.dropped;
+        if (!e.question) {
+            if (!input) return false;
+            line = QString::fromUtf8(input, count);
+            if (line.endsWith('\n')) line.chop(1);
+            return true;
+        }
+        e.prompt += "/ask ";
         QString text;
-        line = readPrivate(text, PrivatePrompt::Question) ? "/ask " + text : "/ask";
-        return true;
-    }
-    line = QString::fromUtf8(input, count);
-    if (line.endsWith('\n')) line.chop(1);
-    return true;
+        if (readPrivate(text, PrivatePrompt::InlineQuestion)) {
+            line = "/ask " + text;
+            return true;
+        }
+    } while (true);
 }

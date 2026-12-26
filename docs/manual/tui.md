@@ -162,9 +162,9 @@ the CLI and TUI, with examples.
 ## Ask a question
 
 After [configuring a solver](models.md), type `/ask What is half of 42?`
-and press Enter. Space after `/ask` opens a private panel with the usual
-input box and a `?` prompt. Tab completes the command. Use ↑ and ↓ to move
-through wrapped question text and PgUp and PgDn to scroll the panel.
+and press Enter. The question stays in the calculator input box.
+Tab completes the command. After the space, ↑ and ↓ move through wrapped
+question text without recalling history. Follow-up questions use a `?` prompt.
 Check `/llm status` first. Network HTTP sends questions immediately.
 HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
 request number and elapsed time. Answer up to two clarification questions.

@@ -379,8 +379,8 @@ line per submission.
 ## Ask a question
 
 Configure a [solver](models.md), then type `/ask What is half of 42?` at
-an idle interactive prompt. Space after `/ask` opens a private `?` prompt.
-Clarification answers use the same prompt. The RPN editor uses `>`.
+an idle interactive prompt. Keep typing on the same line after `/ask `.
+Press Enter to submit or Esc to cancel. Only follow-up questions use `?`. The RPN editor uses `>`.
 Check the destination with `/llm status`. Network HTTP sends questions
 immediately. HTTPS and loopback ask for confirmation once per configuration
 in each process. Provider logs and terminal scrollback can

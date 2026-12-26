@@ -1024,13 +1024,35 @@ static void drawSource(SourceView &source, const Backend &engine, bool highlight
     } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), "Ctrl+T  " + QObject::tr("Debug"), "Ctrl+R  " + QObject::tr("Run copy"), "Ctrl+B  " + QObject::tr("Breakpoint"), QObject::tr("Esc  Back")});
 }
 
-bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
+Event Screen::questionEvent(View &view, Draft &input, const Backend &engine) {
+    // The command belongs to the display only. Selection, undo and cuts
+    // stay inside the private question, even at the start of the line.
+    constexpr std::wstring_view prefix = L"/ask ";
+    Draft display;
+    display.text = prefix;
+    display.text += input.text;
+    display.cursor = prefix.size() + input.cursor;
+    if (input.anchor != std::wstring::npos) display.anchor = prefix.size() + input.anchor;
+    if (!draw(view, display, engine, true)) return {Key::Cancel};
+    auto event = next();
+    switch (event.key) {
+    case Key::Error: case Key::Close: stopping = 1; return {Key::Cancel};
+    case Key::Interrupt: case Key::Quit: case Key::Escape: case Key::External: return {Key::Cancel};
+    case Key::Up: case Key::Down:
+        if (!small() && display.vertical(draftWidth(), event.key == Key::Up ? -1 : 1))
+            input.moveTo(std::max(display.cursor, prefix.size()) - prefix.size());
+        return {Key::Idle};
+    default: return small() ? Event{Key::Idle} : event;
+    }
+}
+
+bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool question) {
     if (pasting) return true;
-    track(!small() && !(view.inspector && !view.inspector->plain.isEmpty()));
+    track(!question && !small() && !(view.inspector && !view.inspector->plain.isEmpty()));
     erase();
     if (small()) {
         curs_set(0);
-        resizeNotice(printable(view.source || view.grid ? QString() : draft.text.empty() ?
+        resizeNotice(printable(question || view.source || view.grid ? QString() : draft.text.empty() ?
             QObject::tr("Ctrl+D  Quit") : QObject::tr("Ctrl+U  Clear")));
         return finish();
     }
@@ -1170,7 +1192,8 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
         footer = QStringList{view.submitPalette ? "Enter  " + QObject::tr("Run") : QObject::tr("Enter  Select"),
                              QObject::tr("Esc  Back"), "Tab  " + QObject::tr("Complete word")};
     }
-    if (!choices && draft.text.empty()) {
+    if (question) footer = QStringList{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel")};
+    else if (!choices && draft.text.empty()) {
         if (view.stack.isEmpty()) footer.removeFirst();
         else footer[0] = "Enter  " + QObject::tr("Duplicate X");
     } else if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
@@ -1214,7 +1237,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine) {
     }
     if (!choices && layout.rows.back().line > 1 && view.message.isEmpty())
         right(top - 1, 2, width - 2, " " + QObject::tr("Line %1").arg(layout.rows[layout.current].line) + " ");
-    const auto styles = highlightInput ? draftStyles(draft, engine) : std::vector<int>{};
+    const auto styles = highlightInput && !question ? draftStyles(draft, engine) : std::vector<int>{};
     drawDraft(draft, layout, top, height, styles);
     return finish();
 }

@@ -96,7 +96,8 @@ public:
     void nativeSelection();
     bool copyText(const QString &text);
     bool small() const;
-    bool draw(View &view, const Draft &draft, const Backend &engine);
+    bool draw(View &view, const Draft &draft, const Backend &engine, bool question = false);
+    Event questionEvent(View &view, Draft &input, const Backend &engine);
     int panelHeight() const;
     int stackPageSize() const;
     int pageSize(Page page) const;

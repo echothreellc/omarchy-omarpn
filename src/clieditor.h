@@ -8,7 +8,7 @@ void setup(const Backend &engine, bool fresh, bool highlight);
 void resetHistory(int limit, const QList<QByteArray> &lines);
 void remember(const QByteArray &command);
 bool isQuestion(const QString &line);
-enum class PrivatePrompt { Question, Rpn };
+enum class PrivatePrompt { InlineQuestion, Question, Rpn };
 bool readPrivate(QString &text, PrivatePrompt prompt);
 char reviewKey(bool accept);
 bool confirmModel(const QString &prompt);

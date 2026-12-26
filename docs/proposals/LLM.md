@@ -413,7 +413,7 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 
 Phase 5 puts consent, clarification limits, timing, cancellation, review and acceptance in the shared terminal library. The CLI handles libedit input and presentation. Phase 7 connects the TUI to the same controller.
 
-1. **Collect private input.** Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
+1. **Collect private input.** Keep the question inline after `/ask ` in the normal CLI and TUI input area. Enter submits and Esc cancels. Reserve `?` for clarification. Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
 2. **Track one conversation.** Show progress for each call. In Phase 5, allow one initial solver call, up to two clarification resubmissions and at most one optional arithmetic repair. That gives a ceiling of three calls by default or four with repair enabled. If more information is still needed after two rounds, invite the user to restate the problem. Carry the remaining `llm_timeout` budget, repair allowance and [inspection](#request-inspection) across all calls. Pause the clock for user input and resume with the remaining time.
 3. **Review the interpretation.** Show the model's interpretation, assumptions and suggested unit alongside the evaluated RPN and OmaRPN result. Label suggested units as unverified. Remind the user to check whether the expression answers the question.
 4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
@@ -681,7 +681,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 Reuse the [shared conversation controller](#interactive-conversation-lifecycle). Keep the CLI prompt, JSON format, restricted evaluator, reasoning settings and repair policy unchanged. Render the interface locally without extra model calls. Evaluate solver improvements separately.
 
-- [x] **7A — Conversation.** Open `/ask` in a dedicated, scrollable overlay that adapts to the terminal size.
+- [x] **7A — Conversation.** Keep `/ask` inline and show follow-up questions in a scrollable overlay that adapts to the terminal size.
   - Preserve the underlying workspace and restore its layout and focus on exit. Suspend unrelated calculator changes during the conversation.
   - Show consent, an animated activity indicator, elapsed time and the current operation or clarification round. Keep resizing and scrolling responsive. Escape or Ctrl+C cancels immediately. Ignore late replies.
   - Keep questions, follow-ups and draft edits out of history, search, completion, saved drafts, sessions and logs. Copy private text only on explicit request.
