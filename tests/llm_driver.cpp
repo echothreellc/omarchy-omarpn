@@ -119,7 +119,7 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     }
     if (result.id) {
         // Never score rounded display text or accept a result into a session.
-        const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens, {}, QDeadlineTimer::Forever, advertised, engine.degrees() ? 360 : 0);
+        const auto checked = Restricted::Calculation::evaluate(Restricted::Profile::Story, result.tokens, {}, QDeadlineTimer::Forever, advertised, engine.degrees() ? 360 : 0, true);
         // Only validated numeric tokens can be compared with example literals.
         QJsonArray numbers;
         for (const auto &token : result.tokens)

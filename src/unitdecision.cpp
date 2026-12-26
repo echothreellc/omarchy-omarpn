@@ -15,7 +15,7 @@ const QMap<QString, Category> &categories() {
     static const QMap<QString, Category> table{
         {"length", {"length or distance",
             "nanometer=nm, micrometer=um, millimeter=mm, centimeter=cm, meter=m, kilometer=km, "
-            "inch=in, foot=ft, yard=yd, mile=mi, nautical mile=nmi"}},
+            "inch=in, foot=ft, yard=yd, mile=mi, nautical mile=nmi", {"speed","time"}}},
         {"area", {"area",
             "square millimeter=mm^2, square centimeter=cm^2, square meter=m^2, square kilometer=km^2, "
             "square inch=in^2, square foot=ft^2, square yard=yd^2, square mile=mi^2, hectare=ha, acre=acre",
@@ -27,7 +27,7 @@ const QMap<QString, Category> &categories() {
         {"mass", {"mass or weight",
             "microgram=ug, milligram=mg, gram=g, kilogram=kg, metric ton=t, ounce=oz, pound=lb, stone=st"}},
         {"time", {"time or duration",
-            "nanosecond=ns, microsecond=us, millisecond=ms, second=s, minute=min, hour=hr, day=d, week=wk"}},
+            "nanosecond=ns, microsecond=us, millisecond=ms, second=s, minute=min, hour=hr, day=d, week=wk", {"length","speed"}}},
         {"speed", {"speed or distance per time",
             "meters per second=m/s, kilometers per hour=km/hr, feet per second=ft/s, miles per hour=mph, knot=knot",
             {"length","time"}}},
@@ -146,11 +146,15 @@ QString hint(const QString &category) {
         "Relevant units: " + entry.glossary + "\n";
     for (const auto &related : entry.inputCategories)
         instructions += "Possible " + related + " inputs: " + categories().value(related).glossary + "\n";
+    if (category == "volume")
+        instructions += "If gallons are unspecified, ask whether US or imperial.\n";
     return instructions +
         "For every given number you must identify its unit (or unitless) and explain its use in "
-        "the JSON interpretation field. Use the abbreviations above when applicable. "
-        "Ask for clarification if a necessary unit is unclear. "
-        "Apply conversions in scalar rpn, without unit suffixes. Give the requested result unit "
-        "abbreviation in the unit field.\n";
+        "the JSON interpretation field. Ask for clarification if a unit is unclear.\n"
+        "In rpn write each measurement as number_symbol using its ORIGINAL value and unit. "
+        "Leave unitless numbers bare. Never supply conversion factors or offsets. "
+        "For a requested output unit, end with 1_symbol convert exactly once. "
+        "Omit the unit field. OmaRPN handles conversions.\n"
+        R"(Example: {"rpn":"3_hr 15_min + 1_s convert","interpretation":"Add 3 hours and 15 minutes in seconds."})" "\n";
 }
 }

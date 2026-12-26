@@ -419,7 +419,7 @@ or the quality of explanations.
 
 ## Phase 11E results
 
-Run `bin/llm-test --compare-units --url http://localhost:11434 --model gemma4:26b-mlx --decision-model tev1:latest --embedding-model nomic-embed-text:v1.5 --max-requests 327` with the appropriate server and installed models. The harness uses temporary settings, rotates the five configurations and saves a report under `build/llm-evaluation/`. It reserves each request before sending. Current builds compare four configurations using scalar RPN. The historical typed path below was removed.
+Run `bin/llm-test --compare-units --url http://localhost:11434 --model gemma4:26b-mlx --decision-model tev1:latest --embedding-model nomic-embed-text:v1.5 --max-requests 327` with the appropriate server and installed models. The harness uses temporary settings, rotates the five configurations and saves a report under `build/llm-evaluation/`. It reserves each request before sending. Current builds compare four configurations. Physical System One classifications enable native unit literals in proposed RPN. The historical local recognition path below was removed.
 
 On December 26, 2026, one pass used native Ollama over LAN HTTP, the full
 21-function catalog, automatic context and temperature, 4096 solver output

@@ -63,9 +63,10 @@ and solving, with the original question as the input.
    receives a scalar hint. For a physical category, the solver gets unit names
    paired with exact symbols for that category and common inputs. For example,
    speed includes distance and time. The prompt asks it to identify the unit
-   or unitless role of each number, explain how it uses each value and apply
-   any conversions in scalar RPN. Check the interpretation and result label
-   during review. OmaRPN cannot verify those choices.
+   or unitless role of each number and preserve original measurements in RPN.
+   OmaRPN computes conversions. For example, `1_hr 45_min + 1_s convert`
+   produces `6300_s`. A physical category requires at least one measured input.
+   A scalar answer with a unit label is rejected.
 4. No qualifying option, an ambiguous winner or an unclear final choice stops
    the question. Restate it with more detail. A failed or malformed System One
    response also stops the request before retrieval or solving.
@@ -123,12 +124,17 @@ The five basic operations are `+`, `-`, `*`, `/` and `sqrt`. The other 21 are `^
 `8 2 logx` returns 3. The percent operator keeps the original amount, so
 `200 15 % -` returns 170. The final stack must contain one real value.
 
-Trigonometry uses the active DEG, RAD or GRAD mode shown during review.
-Check the mode before asking. The solver receives the original question.
-OmaRPN does not interpret unit names, substitute quantity references or
-append conversions. Model proposals use scalar RPN. Any unit label is
-unverified and omitted from the stored value. Local edits can still use
-explicit unit literals and a final conversion, such as `36_km/hr 1_m/s convert`.
+An explicit angle overrides the active DEG, RAD or GRAD mode for that operation.
+The solver receives the original question. With a physical System One category,
+it can use native quantities and one optional final conversion, such as
+`77_degF 1_degC convert`. Absolute temperatures support conversion only.
+OmaRPN checks unit compatibility and stores the calculated unit on acceptance.
+Check the original quantities, formula and target during review. The engine
+cannot tell whether the model interpreted the question correctly.
+
+Without a physical classification, solver replies use scalar RPN. Descriptive
+labels are unverified and omitted from the stored value. Local edits always
+allow explicit quantities and a final conversion.
 
 Factorial accepts integers from 0 through 150. Power and
 exponential arguments and root degrees have an absolute limit of 4096.

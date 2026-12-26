@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Current implementation.** The 11F English recognizer and automatic conversions have been removed. [11G](#11g--model-driven-interpretation) is a proposed experiment. The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Current implementation.** The 11F English recognizer has been removed. For physical System One categories the solver identifies measurements directly in RPN and the engine performs conversions. [11G](#11g--model-driven-interpretation) is a proposed experiment. The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. The desktop, batch modes and calculator library need no model or network service.
 
@@ -28,7 +28,7 @@ and embedding models are optional. By default classification and retrieval are o
 | Decision | `nimble:latest` | Score unit categories in one `/v1/systemone` request. Compare multiple finalists in a second request. Only the selected hint reaches the solver. |
 | Embedding | `nomic-embed-text:v1.5` | The question and any follow-up answers become a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
 | Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
-| Calculator | OmaRPN | The restricted evaluator checks the proposed scalar expression on an empty, isolated stack. Only explicit acceptance can change the session. |
+| Calculator | OmaRPN | The restricted evaluator checks the proposed expression and units on an empty, isolated stack. Only explicit acceptance can change the session. |
 
 ```text
 /ask QUESTION
@@ -75,24 +75,22 @@ If speed wins, Gemma receives the speed category and a glossary of speed,
 distance and time units. Entries include `mile=mi`, `hour=hr`, `minute=min` and
 `kilometers per hour=km/hr`. Nomic embeds the question for example retrieval.
 OmaRPN sends the original question with the reviewed function catalog and
-any hints. The prompt requires the solver to describe each input and apply
-the conversions in scalar RPN. For example, it might return
+any hints. The solver describes each input and requests the target unit in RPN. For example, it might return
 
 ```json
 {
   "interpretation": "Divide 180 mi by 2 hr plus 30 min converted to hours. Convert mph to km/hr.",
-  "rpn": "180 2 30 60 / + / 1.609344 *",
-  "unit": "km/hr"
+  "rpn": "180_mi 2_hr 30_min + / 1_km/hr convert"
 }
 ```
 
 ```text
 Interpretation: Divide 180 mi by 2 hr plus 30 min converted to hours. Convert mph to km/hr.
 
-RPN: 180 2 30 60 / + / 1.609344 *
-OmaRPN: 115.872768
+RPN: 180_mi 2_hr 30_min + / 1_km/hr convert
+OmaRPN: 115.872768_km/hr
 
-Suggested unit (unverified): km/hr
+Units verified: km/hr
 
 Check whether the calculation answers your question.
 
@@ -100,10 +98,10 @@ Enter Accept • E Edit RPN • Esc Discard
 ```
 
 Check the arithmetic with
-`./build/omarpn-cli --no-config '180 2 30 60 / + / 1.609344 *'`.
-The evaluator cannot verify the model's interpretation or conversion factor.
+`./build/omarpn-cli --no-config '180_mi 2_hr 30_min + / 1_km/hr convert'`.
+The engine checks dimensions and applies conversion factors. Verify that the selected measurements and formula match the question.
 
-In `session` mode Enter pushes the result without the suggested label, adds one undo
+In `session` mode Enter pushes the result with its calculated unit, adds one undo
 step and records the reviewed expression in results and command history.
 The question, clarification answers and model commentary stay out of saved
 sessions and command history. In `preview` mode there is no acceptance action.
@@ -294,9 +292,13 @@ A winning `no_units_used` continues normally. A physical category supplies a
 short glossary of unit names and symbols, including common input categories.
 The solver must identify each given number's unit or unitless role in the
 interpretation and explain how it uses that value. Ask for clarification
-when a necessary unit is unclear. This is a prompt instruction. The reply
-schema still accepts scalar RPN alone. The hint cannot authorize typed tokens
-or execute a conversion. Stop before retrieval for an ambiguous winner, no
+when a necessary unit is unclear. For a physical winner require at least one
+measured operand in native `number_symbol` syntax. A target alone does not count.
+Allow one optional final `1_symbol convert`. Reject unknown units, incompatible
+operations and labels conflicting with the computed unit. A valid expression
+can still omit or misidentify a measurement. No local parsing of the original
+question is involved. Other paths retain scalar proposals.
+Stop before retrieval for an ambiguous winner, no
 finalists, an unclear choice or a failed System One call. The optional chat
 classifier for other models retains its advisory action and topic labels.
 

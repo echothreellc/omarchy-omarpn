@@ -173,6 +173,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     Knowledge::Selection references;
     auto request = initial;
     const bool allowRepair = preferences.value("llm_retries") == "1";
+    bool physical = false;
     bool usedRepair = false, repairing = false;
     QJsonArray exchanges;
     // Leave at least half of the inference deadline for solving.
@@ -217,7 +218,10 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                         status = screening ? finalists.value(0, "ambiguous") :
                                              UnitDecision::winner(reply.unitScores);
                         if (status == "ambiguous") error = Error::AmbiguousUnits;
-                        else initial.instructions += UnitDecision::hint(status);
+                        else {
+                            physical = status != "no_units_used";
+                            initial.instructions += UnitDecision::hint(status);
+                        }
                     }
                 }
             } else if (error == Error::None && !hint.deadline.hasExpired()) {
@@ -351,14 +355,31 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             discardStory();
             return proposal;
         }
+        // A conversion target alone is not a measured input.
+        if (physical) {
+            const auto &tokens = proposal.tokens;
+            const auto inputs = tokens.size() - (tokens.last() == "convert" ? 2 : 0);
+            bool measured = false;
+            for (qsizetype i = 0; i < inputs; ++i) measured |= tokens.at(i).contains('_');
+            if (!measured) {
+                record("missing input units");
+                if (retry("Write each measurement as number_symbol in its original unit.")) continue;
+                return fail(Error::Invalid);
+            }
+        }
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,
             {}, request.deadline, attempt.references.functions.tokens,
-            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0);
+            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0, physical);
         if (request.deadline.hasExpired() || calculation.error() == Restricted::Error::Timeout) {
             record("timeout");
             return fail(Error::Timeout);
         }
         if (calculation.error() == Restricted::Error::None) {
+            if (physical && !proposal.unit.isEmpty() && proposal.unit != calculation.unit()) {
+                record("conflicting result unit");
+                return fail(Error::Invalid);
+            }
+            proposal.verifiedUnit = calculation.unit();
             record("OK", proposal.tokens);
             proposal.result = calculation.display();
             proposal.angle = angleLabel(proposal.tokens, angle);
