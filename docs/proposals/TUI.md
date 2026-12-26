@@ -4,7 +4,7 @@
 [Matrix Writer guide](../manual/matrices.md#tui-matrix-writer).
 [Structured array inspection](#phase-3f-structured-array-inspection) is available in all three clients.
 
-The [terminal preview](../../README.md#full-screen-terminal-preview)
+The [full-screen terminal calculator](../../README.md#full-screen-terminal-calculator)
 shares commands and sessions with `omarpn-cli`. It supports a responsive
 stack, reports, interactive programs, searchable F1 help and Ctrl+O actions.
 The multiline editor supports highlighting, completion, reverse history

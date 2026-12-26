@@ -6,7 +6,7 @@
 
 OmaRPN is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
 
-**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Desktop](#desktop-calculator) · [CLI](#command-line-calculator) · [TUI](#full-screen-terminal-preview) · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · **[User manual](docs/manual/README.md)** · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
+**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Desktop](#desktop-calculator) · [CLI](#command-line-calculator) · [TUI](#full-screen-terminal-calculator) · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · **[User manual](docs/manual/README.md)** · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
 
 ## Desktop calculator
 
@@ -38,13 +38,13 @@ The CLI keeps exact fractions, polar complex numbers, vectors and quantities on 
 
 For a single calculation, run `omarpn-cli '3 4 + 5 *'`. Try a [script with arguments](docs/manual/scripts.md#pass-arguments-from-the-shell) from the repository root with `omarpn-cli -f docs/examples/hypot.rpn 3 4` to get 5.
 
-## Full-screen terminal preview
+## Full-screen terminal calculator
 
-Current source builds include the [full-screen terminal calculator](docs/manual/tui.md), `omarpn-tui`. Try it in a terminal at least
+Try `omarpn-tui` in a terminal at least
 40 columns wide and 10 rows high.
 
 ```sh
-./build/omarpn-tui --fresh --no-config
+omarpn-tui --fresh --no-config
 ```
 
 Keep the stack, memory and recent results in view as you type. Press F1 for shortcuts or F11 to inspect a value. See the [TUI manual](docs/manual/tui.md) for the command palette, editors and debugger.
@@ -53,15 +53,16 @@ Keep the stack, memory and recent results in view as you type. Press F1 for shor
 
 ## Install on Omarchy
 
-Both **v0.7.0** Arch packages include the desktop app (`omarpn`) and the
-command-line calculator (`omarpn-cli`). Choose the package matching `uname -m`.
+Both **v0.8.0** Arch packages include the desktop app (`omarpn`), CLI (`omarpn-cli`)
+and TUI (`omarpn-tui`), shell completions and the manual under
+`/usr/share/doc/omarpn/docs/manual/`. Choose the package matching `uname -m`.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/omarpn-0.7.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/omarpn-0.7.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.8.0/omarpn-0.8.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.8.0/omarpn-0.8.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.7.0/SHA256SUMS)
+Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.8.0/SHA256SUMS)
 in `~/Downloads`. Keep the original filenames and leave the package compressed.
 
 For additional verification before installing, use the
@@ -70,7 +71,7 @@ For additional verification before installing, use the
 optional check fails, stop.
 
 ```sh
-gh release verify-asset v0.7.0 "omarpn-0.7.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
+gh release verify-asset v0.8.0 "omarpn-0.8.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
 ```
 
 Run the entire block. It checks only the package for your architecture and
@@ -84,7 +85,7 @@ requests administrator privileges only if verification succeeds.
     x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.7.0-1-$arch.pkg.tar.zst"
+  package="omarpn-0.8.0-1-$arch.pkg.tar.zst"
   digest=$(awk -v file="$package" '$2 == file { print $1 }' SHA256SUMS) || exit 1
   printf '%s  %s\n' "$digest" "$package" | sha256sum --check --strict - &&
     sudo pacman -U "./$package"

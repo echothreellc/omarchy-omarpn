@@ -5,47 +5,15 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 Draw on HP 48G series conventions for command names, operand order and stack behavior where applicable.
 
-## Next up
-
-Prepare the [first TUI release](docs/proposals/TUI.md#verification) with keyboard and resize checks on both architectures.
-Verify the [shared function keys](docs/proposals/TUI.md#function-keys) in a live terminal
-and check Bash, Zsh and Fish completion from the installed packages.
-
 ## Calculator features
 
-- [x] Inspect any occupied desktop stack level by tapping it, or press F11 for x.
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
-
-## Complex numbers
-
-Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
-
-- [x] Add rectangular complex values, arithmetic, storage and recall.
-- [x] Add magnitude, argument, complex `sign` and polar display.
-- [x] Add principal complex square roots, integer powers, `exp` and `ln`.
-- [x] Extend complex powers and roots to general exponents and degrees.
-- [x] Add complex trigonometric and hyperbolic functions and their inverses.
-- [x] Add the desktop Complex menu (F6), including the imaginary unit and display selector.
-- [x] Fit complex stack rows to the window and show a conditional RECT/POLAR selector.
-- [x] Enter real and imaginary parts in a two-field desktop editor.
-- [x] Inspect and copy full-precision complex values on the desktop.
 
 ## Vectors and matrices
 
 Follow the [eight-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
 and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
-
-- [x] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
-- [x] Add vector arithmetic, magnitude, dot and cross products.
-- [x] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
-- [x] Support row, column and submatrix operations.
-- [x] Add determinants, trace, inverses, square solves and minimum-norm least squares.
-- [x] Build a reusable desktop Matrix Writer for vectors and matrices.
-- [x] [7A. Rank, conditioning and row reduction](docs/proposals/VECTORS_AND_MATRICES.md#7a-rank-conditioning-and-row-reduction) — `RANK`, `COND`, `RREF`.
-- [x] [7B. LU, LQ and QR decompositions](docs/proposals/VECTORS_AND_MATRICES.md#7b-lu-lq-and-qr-decompositions) — `LU`, `LQ`, `QR`.
-- [x] [7C. Singular values and SVD](docs/proposals/VECTORS_AND_MATRICES.md#7c-singular-values-and-svd) — `SVL`, `SVD`.
-- [x] [7D. Schur decomposition and real eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#7d-schur-decomposition-and-real-eigenpairs) — `SCHUR`, `EGV`, `EGVL`.
 
 ### Phase 8. Complex vectors and matrices
 
@@ -60,16 +28,6 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 
 Follow the [advanced statistics proposal](docs/proposals/ADVANCED_STATISTICS.md).
 Array storage and row and column access are ready for multivariable statistics.
-
-- [x] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables, including `stosig` replacement.
-- [x] Compute statistics by column.
-- [x] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
-- [x] Add `median` as an extension. Cover odd and even sample sizes.
-- [x] Add column selection, correlation and covariance.
-- [x] Add linear regression and prediction.
-- [x] Add nonlinear fitting and model selection.
-- [x] Expand F8 Statistics with a dataset editor and analysis controls.
-- [x] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
 
 [Proposed statistics follow-ups](docs/proposals/ADVANCED_STATISTICS.md#proposed-follow-ups)
 are on hold. Phase 11 is the recommended starting point when work resumes.
@@ -94,75 +52,6 @@ covers a CLI text report, tabular export and an interactive TUI view.
 - [ ] Phase 5. Draw probability densities and shade tail areas.
 - [ ] Phase 6. Compare functions and find intersections, roots and extrema.
 - [ ] Phase 7. Add parametric and polar plots.
-
-## Terminal experience
-
-- [x] **TUI phase 1.** Add [`omarpn-tui`](docs/proposals/TUI.md) with shared CLI sessions, a responsive stack, interactive programs, searchable help and an action menu.
-- [x] **TUI phase 2.** [Command editor](docs/proposals/TUI.md#phase-2-milestones)
-  - [x] 2A. Draft editing, selection and independent undo/redo
-  - [x] 2B. Multiline editing, wrapping and bracketed paste
-  - [x] 2C. Semantic syntax highlighting
-  - [x] 2D. Contextual Tab completion
-  - [x] 2E. Reverse history search
-  - [x] 2F. External editor and end-to-end verification
-- [x] **TUI phase 3.** [Stack and precision](docs/proposals/TUI.md#phase-3-milestones)
-  - [x] 3A. F11 stack browser
-  - [x] 3B. Precision inspector
-  - [x] 3C. Indexed stack operations
-  - [x] 3D. Full-value clipboard and fallback
-  - [x] 3E. Highlight-to-copy and native selection
-  - [x] 3F. [Structured array inspection](docs/proposals/TUI.md#phase-3f-structured-array-inspection) (3F.1–3F.6)
-- [x] **TUI phase 4.** [Calculator panels](docs/proposals/TUI.md#phase-4-milestones)
-  - [x] 4A. Selection, isolated previews and confirmation
-  - [x] 4B. Base and word size
-  - [x] 4C. Angle and complex modes
-  - [x] 4D. Memory registers and variables
-  - [x] 4E. Unit search and conversion
-  - [x] 4F. Statistics, fits and distributions
-  - [x] 4G. Display preferences and startup defaults
-  - [x] 4H. Integration tests and documentation
-- [x] **TUI phase 5.** [Shared configuration, history, results and sessions](docs/proposals/TUI.md#phase-5-milestones)
-  - [x] 5A. [Settings registry and safe persistence](docs/proposals/TERMINAL_PREFERENCES.md)
-  - [x] 5B. CLI and TUI `/config` commands
-  - [x] 5C. Completion, highlighting and contextual help
-  - [x] 5D. F12 persistent preferences
-  - [x] 5E. Command history browser
-  - [x] 5F. Results browser
-  - [x] 5G. Session browser, path validation and safe previews
-  - [x] 5H. Session management, Set as default and missing-session recovery
-  - [x] 5I. [Session safety and recovery tests](docs/proposals/TERMINAL_PREFERENCES.md#session-failure-tests), integration and documentation
-- [x] **TUI phase 6.** [Program browser and editor](docs/proposals/TUI.md#phase-6-milestones)
-  - [x] 6A. Searchable program and function browser
-  - [x] 6B. Source viewer and Run saved
-  - [x] 6C. Multiline editor, indentation and delimiter matching
-  - [x] 6D. Atomic definition management and undo
-  - [x] 6E. Validation and source diagnostics
-  - [x] 6F. Run copy and test stack
-  - [x] 6G. Recovery, integration and documentation
-- [x] **Multiline arrays.** Continue open vectors and matrices in both interactive editors.
-- [x] **[Import and export](docs/manual/terminal-transfer.md).** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
-- [x] **TUI phase 7.** [Program debugging](docs/proposals/TUI.md#phase-7-milestones)
-  - [x] 7A. Observe RPN and algebraic execution on a copy
-  - [x] 7B. Step into, over and out of calls, continue and stop
-  - [x] 7C. Highlight instructions and toggle line breakpoints
-  - [x] 7D. Inspect frames, locals, test stack and LCD
-  - [x] 7E. Verify error recovery and session isolation and document controls
-- [x] **TUI phase 8.** [Matrix Writer and dataset grid](docs/proposals/TUI.md#phase-8-milestones)
-  - [x] 8A. Editable grid and shared inspector viewport
-  - [x] 8B. F7 Matrix Writer and operation previews
-  - [x] 8C. Row and column changes and resizing
-  - [x] 8D. Atomic CSV and TSV paste
-  - [x] 8E. F8 statistical dataset editing
-  - [x] 8F. Integration, recovery, shortcuts and documentation
-- [x] **TUI phase 9.** [Polish and release readiness](docs/proposals/TUI.md#phase-9-milestones)
-  - [x] 9A. Contextual shortcut hints and consistent selection markers
-  - [x] 9B. Reverse navigation and list shortcuts
-  - [x] 9C. Compact terminals and monochrome readability
-  - [x] 9D. Desktop and terminal command parity
-  - [x] 9E. Localized shortcuts and full-screen terminal manual
-  - [x] 9F. Redraw performance, numerical regressions and package checks
-- [x] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
-- [x] **[Shell completion](docs/proposals/SHELL_COMPLETION.md#milestones-and-acceptance).** Complete CLI and TUI invocations in Bash, Zsh and Fish.
 
 ## Desktop experience
 
@@ -237,6 +126,130 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.
 
 ## Completed
+
+### [v0.8.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.8.0)
+
+- [x] Launch `omarpn-tui` for a full-screen calculator with a multiline editor, searchable help, command palette, program editor and debugger.
+- [x] Inspect stack values at full precision with F11. Browse vectors and matrices by row and column in all three calculators.
+- [x] Calculate with complex numbers in rectangular or polar form, work with real vectors and matrices, solve linear systems and compute matrix decompositions.
+- [x] Edit multivariable datasets, compare regression models and calculate upper-tail probabilities for four distributions.
+- [x] Share named sessions, history and preferences between the CLI and TUI. Transfer sessions and objects, import and export CSV or TSV tables and confirm file replacements.
+- [x] Pass arguments to RPN scripts and complete shell commands in Bash, Zsh and Fish.
+- [x] Write interactive programs with strings, lists, input and display commands. Try seven example games and exchange a subset of User RPL with the HP 48.
+- [x] Use lowercase calculator commands when upgrading. Commands are case-sensitive. Use `/help`, `/history`, `/results` and `/quit` at interactive prompts. A bare `/` still divides Y by X.
+- [x] At an empty terminal prompt, Enter duplicates X and Backspace drops X. Holding Backspace to erase text stops when the draft is empty.
+
+#### Desktop stack inspection
+
+- [x] Inspect any occupied desktop stack level by tapping it, or press F11 for x.
+
+#### Complex numbers
+
+Follow the [complex numbers proposal](docs/proposals/COMPLEX_NUMBERS.md).
+
+- [x] Add rectangular complex values, arithmetic, storage and recall.
+- [x] Add magnitude, argument, complex `sign` and polar display.
+- [x] Add principal complex square roots, integer powers, `exp` and `ln`.
+- [x] Extend complex powers and roots to general exponents and degrees.
+- [x] Add complex trigonometric and hyperbolic functions and their inverses.
+- [x] Add the desktop Complex menu (F6), including the imaginary unit and display selector.
+- [x] Fit complex stack rows to the window and show a conditional RECT/POLAR selector.
+- [x] Enter real and imaginary parts in a two-field desktop editor.
+- [x] Inspect and copy full-precision complex values on the desktop.
+
+#### Real vectors and matrices
+
+- [x] Add real vectors and matrices to the shared engine, including parsing, display, persistence and inspection.
+- [x] Add vector arithmetic, magnitude, dot and cross products.
+- [x] Add matrix arithmetic, transpose, identity, dimensions and one-based element access.
+- [x] Support row, column and submatrix operations.
+- [x] Add determinants, trace, inverses, square solves and minimum-norm least squares.
+- [x] Build a reusable desktop Matrix Writer for vectors and matrices.
+- [x] [7A. Rank, conditioning and row reduction](docs/proposals/VECTORS_AND_MATRICES.md#7a-rank-conditioning-and-row-reduction) — `RANK`, `COND`, `RREF`.
+- [x] [7B. LU, LQ and QR decompositions](docs/proposals/VECTORS_AND_MATRICES.md#7b-lu-lq-and-qr-decompositions) — `LU`, `LQ`, `QR`.
+- [x] [7C. Singular values and SVD](docs/proposals/VECTORS_AND_MATRICES.md#7c-singular-values-and-svd) — `SVL`, `SVD`.
+- [x] [7D. Schur decomposition and real eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#7d-schur-decomposition-and-real-eigenpairs) — `SCHUR`, `EGV`, `EGVL`.
+
+#### Multivariable statistics
+
+- [x] Extend the dataset to a `ΣDAT` matrix with multiple observations and variables, including `stosig` replacement.
+- [x] Compute statistics by column.
+- [x] Add `rclsig` (RCLΣ) to push a copy of the complete statistics matrix onto the stack without clearing it.
+- [x] Add `median` as an extension. Cover odd and even sample sizes.
+- [x] Add column selection, correlation and covariance.
+- [x] Add linear regression and prediction.
+- [x] Add nonlinear fitting and model selection.
+- [x] Expand F8 Statistics with a dataset editor and analysis controls.
+- [x] Add normal, Student’s t, chi-square and F upper-tail probabilities and evaluate inference extensions.
+
+#### Terminal experience
+
+- [x] **TUI phase 1.** Add [`omarpn-tui`](docs/proposals/TUI.md) with shared CLI sessions, a responsive stack, interactive programs, searchable help and an action menu.
+- [x] **TUI phase 2.** [Command editor](docs/proposals/TUI.md#phase-2-milestones)
+  - [x] 2A. Draft editing, selection and independent undo/redo
+  - [x] 2B. Multiline editing, wrapping and bracketed paste
+  - [x] 2C. Semantic syntax highlighting
+  - [x] 2D. Contextual Tab completion
+  - [x] 2E. Reverse history search
+  - [x] 2F. External editor and end-to-end verification
+- [x] **TUI phase 3.** [Stack and precision](docs/proposals/TUI.md#phase-3-milestones)
+  - [x] 3A. F11 stack browser
+  - [x] 3B. Precision inspector
+  - [x] 3C. Indexed stack operations
+  - [x] 3D. Full-value clipboard and fallback
+  - [x] 3E. Highlight-to-copy and native selection
+  - [x] 3F. [Structured array inspection](docs/proposals/TUI.md#phase-3f-structured-array-inspection) (3F.1–3F.6)
+- [x] **TUI phase 4.** [Calculator panels](docs/proposals/TUI.md#phase-4-milestones)
+  - [x] 4A. Selection, isolated previews and confirmation
+  - [x] 4B. Base and word size
+  - [x] 4C. Angle and complex modes
+  - [x] 4D. Memory registers and variables
+  - [x] 4E. Unit search and conversion
+  - [x] 4F. Statistics, fits and distributions
+  - [x] 4G. Display preferences and startup defaults
+  - [x] 4H. Integration tests and documentation
+- [x] **TUI phase 5.** [Shared configuration, history, results and sessions](docs/proposals/TUI.md#phase-5-milestones)
+  - [x] 5A. [Settings registry and safe persistence](docs/proposals/TERMINAL_PREFERENCES.md)
+  - [x] 5B. CLI and TUI `/config` commands
+  - [x] 5C. Completion, highlighting and contextual help
+  - [x] 5D. F12 persistent preferences
+  - [x] 5E. Command history browser
+  - [x] 5F. Results browser
+  - [x] 5G. Session browser, path validation and safe previews
+  - [x] 5H. Session management, Set as default and missing-session recovery
+  - [x] 5I. [Session safety and recovery tests](docs/proposals/TERMINAL_PREFERENCES.md#session-failure-tests), integration and documentation
+- [x] **TUI phase 6.** [Program browser and editor](docs/proposals/TUI.md#phase-6-milestones)
+  - [x] 6A. Searchable program and function browser
+  - [x] 6B. Source viewer and Run saved
+  - [x] 6C. Multiline editor, indentation and delimiter matching
+  - [x] 6D. Atomic definition management and undo
+  - [x] 6E. Validation and source diagnostics
+  - [x] 6F. Run copy and test stack
+  - [x] 6G. Recovery, integration and documentation
+- [x] **Multiline arrays.** Continue open vectors and matrices in both interactive editors.
+- [x] **[Import and export](docs/manual/terminal-transfer.md).** Transfer calculator state, variables, programs and functions between sessions or machines. Share CSV/TSV handling for matrices and statistical datasets.
+- [x] **TUI phase 7.** [Program debugging](docs/proposals/TUI.md#phase-7-milestones)
+  - [x] 7A. Observe RPN and algebraic execution on a copy
+  - [x] 7B. Step into, over and out of calls, continue and stop
+  - [x] 7C. Highlight instructions and toggle line breakpoints
+  - [x] 7D. Inspect frames, locals, test stack and LCD
+  - [x] 7E. Verify error recovery and session isolation and document controls
+- [x] **TUI phase 8.** [Matrix Writer and dataset grid](docs/proposals/TUI.md#phase-8-milestones)
+  - [x] 8A. Editable grid and shared inspector viewport
+  - [x] 8B. F7 Matrix Writer and operation previews
+  - [x] 8C. Row and column changes and resizing
+  - [x] 8D. Atomic CSV and TSV paste
+  - [x] 8E. F8 statistical dataset editing
+  - [x] 8F. Integration, recovery, shortcuts and documentation
+- [x] **TUI phase 9.** [Polish and release readiness](docs/proposals/TUI.md#phase-9-milestones)
+  - [x] 9A. Contextual shortcut hints and consistent selection markers
+  - [x] 9B. Reverse navigation and list shortcuts
+  - [x] 9C. Compact terminals and monochrome readability
+  - [x] 9D. Desktop and terminal command parity
+  - [x] 9E. Localized shortcuts and full-screen terminal manual
+  - [x] 9F. Redraw performance, numerical regressions and package checks
+- [x] **Script arguments.** Pass arguments from the shell into `.rpn` scripts.
+- [x] **[Shell completion](docs/proposals/SHELL_COMPLETION.md#milestones-and-acceptance).** Complete CLI and TUI invocations in Bash, Zsh and Fish.
 
 ### [v0.7.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.7.0)
 
