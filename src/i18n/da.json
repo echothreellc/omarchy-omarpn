@@ -1,4 +1,6 @@
 {
+  "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Forespørgsel %1 af højst %2. Ctrl+C eller Esc annullerer.",
+  "Two clarifications used. Please restate the problem.": "To afklaringer brugt. Omformuler problemet.",
   "Ask the configured solver. Questions stay out of history.": "Spørg den valgte model. Spørgsmål gemmes ikke i historikken.",
   "No inspection data": "Ingen inspektionsdata",
   "Next request only. Questions may appear on screen and in scrollback.": "Kun næste forespørgsel. Spørgsmål kan vises på skærmen og i terminalens historik.",

@@ -99,6 +99,8 @@ public:
     EditResult editDefinition(const QString &session, const Backend::DefinitionEdit &edit);
     // Capture the destination before inference. Only the reviewed tokens can
     // reach history, and only after the corresponding value has been pushed.
+    std::function<std::optional<QString>(const QString &)> clarifyStory;
+    std::function<void(int, int)> storyProgress;
     Llm::Solution solveStory(const QString &question);
     quint64 beginStory();
     enum class StorySource { Provider, Edit };

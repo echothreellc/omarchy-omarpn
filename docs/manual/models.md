@@ -121,7 +121,7 @@ Run these commands in order and approve the public example when prompted.
 /llm inspect off
 ```
 
-Inspection is off by default. Arming it covers one network diagnostic,
+Inspection is off by default. Arming it covers one question and its follow-ups or one network diagnostic,
 including all calls in a capabilities test. Local status and capabilities
 reports leave it armed. The view shows the prompt, model settings, validation
 outcome, token counts and timings. A question mark means the measurement
@@ -138,7 +138,7 @@ text already printed by your terminal.
 
 ## How the shared solver checks a proposal
 
-The solver is ready for the planned `/ask` interface. It sends the question
+The CLI solver sends the question
 separately from the instructions. Native Ollama receives a schema for the
 three reply types. OpenAI-compatible endpoints receive a JSON object request.
 OmaRPN checks the same three shapes locally for both providers. A reply can

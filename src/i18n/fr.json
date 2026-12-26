@@ -1,4 +1,6 @@
 {
+  "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Requête %1 sur %2 au maximum. Ctrl+C ou Échap pour annuler.",
+  "Two clarifications used. Please restate the problem.": "Deux précisions utilisées. Reformulez le problème.",
   "Ask the configured solver. Questions stay out of history.": "Interroger le modèle configuré. Les questions restent hors de l’historique.",
   "No inspection data": "Aucune donnée d’inspection",
   "Next request only. Questions may appear on screen and in scrollback.": "Prochaine requête uniquement. Les questions peuvent apparaître à l’écran et dans le tampon du terminal.",

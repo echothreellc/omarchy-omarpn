@@ -1,4 +1,6 @@
 {
+  "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Solver request %1 of up to %2. Ctrl+C or Esc cancels.",
+  "Two clarifications used. Please restate the problem.": "Two clarifications used. Please restate the problem.",
   "Ask the configured solver. Questions stay out of history.": "Ask the configured solver. Questions stay out of history.",
   "No inspection data": "No inspection data",
   "Next request only. Questions may appear on screen and in scrollback.": "Next request only. Questions may appear on screen and in scrollback.",

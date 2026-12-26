@@ -384,3 +384,11 @@ Check the destination before granting consent. Approval lasts until settings
 change or the process exits. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
+
+The CLI shows progress and accepts up to two clarification answers. Each
+answer resends the question and earlier exchanges to the same solver. The
+whole conversation shares one timeout and one optional repair. Time spent
+answering prompts is excluded. With the default settings there are at most
+three provider calls, or four with repair enabled. Each call may incur a
+charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
+`/llm inspect on` before asking to inspect all calls together.

@@ -1,4 +1,6 @@
 {
+  "Solver request %1 of up to %2. Ctrl+C or Esc cancels.": "Modellanfrage %1 von maximal %2. Abbruch mit Strg+C oder Esc.",
+  "Two clarifications used. Please restate the problem.": "Zwei Rückfragen beantwortet. Bitte formulieren Sie die Aufgabe neu.",
   "Ask the configured solver. Questions stay out of history.": "Das konfigurierte Modell fragen. Fragen bleiben aus dem Verlauf ausgeschlossen.",
   "No inspection data": "Keine Prüfdaten",
   "Next request only. Questions may appear on screen and in scrollback.": "Nur nächste Anfrage. Fragen können auf dem Bildschirm und im Terminalpuffer erscheinen.",

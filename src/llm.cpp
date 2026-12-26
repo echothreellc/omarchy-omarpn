@@ -123,6 +123,7 @@ QString failure(Error error) {
     case Error::Budget: return "llm_context_size / llm_max_tokens";
     case Error::Cancelled: case Error::Consent: return QObject::tr("Cancelled");
     case Error::Timeout: return "llm_timeout";
+    case Error::ClarificationLimit: return QObject::tr("Two clarifications used. Please restate the problem.");
     case Error::Unsupported: return QObject::tr("Unsupported reasoning mode. Try auto.");
     case Error::Redirect: return "HTTP 3xx";
     case Error::TooLarge: return "HTTP > 128 KiB";

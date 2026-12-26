@@ -15,6 +15,7 @@
 #include <poll.h>
 #include <csignal>
 #include <sys/ioctl.h>
+#include <termios.h>
 #include <unistd.h>
 
 namespace {
@@ -27,11 +28,29 @@ void waitForModel(Terminal::Llm::Client &client) {
     sigemptyset(&handler.sa_mask);
     interrupted = 0;
     if (sigaction(SIGINT, &handler, &previous)) return;
-    pollfd terminal{STDIN_FILENO, 0, 0};
+    termios saved{};
+    if (tcgetattr(STDIN_FILENO, &saved)) {
+        sigaction(SIGINT, &previous, nullptr);
+        return;
+    }
+    auto mode = saved;
+    mode.c_lflag &= ~(ICANON | ECHO | ISIG);
+    mode.c_cc[VMIN] = 1;
+    mode.c_cc[VTIME] = 0;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &mode)) {
+        sigaction(SIGINT, &previous, nullptr);
+        return;
+    }
+    pollfd terminal{STDIN_FILENO, POLLIN, 0};
     while (client.busy() && !interrupted) {
         QCoreApplication::processEvents();
-        if (client.busy() && poll(&terminal, 1, 20) != 0) break;
+        if (client.busy() && poll(&terminal, 1, 20) != 0) {
+            char key;
+            if (terminal.revents != POLLIN || ::read(STDIN_FILENO, &key, 1) != 1 ||
+                key == 3 || key == 4 || key == 27) break;
+        }
     }
+    tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
     sigaction(SIGINT, &previous, nullptr);
 }
 }
@@ -553,6 +572,15 @@ int main(int argc, char **argv) {
         };
         workspace.confirmModel = CliEditor::confirmModel;
         workspace.waitForModel = waitForModel;
+        workspace.storyProgress = [&](int call, int limit) {
+            output << QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit) << Qt::endl;
+        };
+        workspace.clarifyStory = [&](const QString &question) -> std::optional<QString> {
+            output << QObject::tr("Question") << ": " << question << Qt::endl;
+            QString answer;
+            if (!CliEditor::readPrivate(answer)) return {};
+            return answer;
+        };
         sessions.confirmDelete = [&](const QString &name) {
             return workspace.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
         };

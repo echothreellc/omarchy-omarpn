@@ -126,37 +126,69 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         return result;
     };
     if (!id || !waitForModel || question.trimmed().isEmpty()) return fail(Error::Invalid);
-    auto request = storyRequest(question, preferences.value("llm_provider") == "ollama");
+    if (!llm.enabled()) return fail(Error::Disabled);
+    if (question.toUtf8().size() > 8192) return fail(Error::Budget);
+    const auto generation = llm.generation;
+    auto current = [&] {
+        return story && id == storyId && story->target.current() && story->session == sessions.name() &&
+               generation == llm.generation;
+    };
+    if (!llm.authorize(confirmModel)) return fail(Error::Consent);
+    const auto initial = storyRequest(question, preferences.value("llm_provider") == "ollama");
+    auto request = initial;
+    const bool allowRepair = preferences.value("llm_retries") == "1";
+    bool usedRepair = false, repairing = false;
+    QJsonArray exchanges;
+    // Consent and time spent answering questions do not consume inference time.
     request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
-    for (int attempt = 0; ; ++attempt) {
+    const int maxCalls = allowRepair ? 4 : 3;
+    for (int call = 1; call <= maxCalls; ++call) {
+        if (!current()) return fail(Error::Cancelled);
         Response response;
         const auto error = llm.start(request, confirmModel, [&](Response reply) { response = std::move(reply); });
         if (error != Error::None) return fail(error);
         QElapsedTimer timer;
         timer.start();
+        if (storyProgress) storyProgress(call, maxCalls);
         waitForModel(llm);
         if (llm.busy()) llm.cancel();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         const auto elapsed = timer.restart();
         auto record = [&](const QString &status, const QStringList &tokens = {}) {
             response.validationMs = timer.elapsed();
-            llm.record(request, response, status, elapsed, tokens, attempt != 0);
+            llm.record(request, response, status, elapsed, tokens, repairing);
         };
         if (response.error != Error::None) {
             record("transport error");
             return fail(response.error);
         }
-        if (!story || id != storyId || !story->target.current() || story->session != sessions.name())
-            return fail(Error::Cancelled);
+        if (!current()) return fail(Error::Cancelled);
         auto proposal = parseProposal(response.content);
         if (request.deadline.hasExpired()) {
             record("timeout");
             return fail(Error::Timeout);
         }
-        proposal.repaired = attempt && proposal.error == Error::None;
+        proposal.repaired = repairing && proposal.error == Error::None;
         if (proposal.outcome != Outcome::Solved) {
             record(proposal.error != Error::None ? "invalid JSON contract" :
                    proposal.outcome == Outcome::Clarification ? "clarification" : "unsupported");
+            if (proposal.outcome == Outcome::Clarification && clarifyStory) {
+                if (exchanges.size() >= 2) return fail(Error::ClarificationLimit);
+                const auto remaining = request.deadline.remainingTimeNSecs();
+                if (remaining <= 0) return fail(Error::Timeout);
+                const auto answer = clarifyStory(proposal.text);
+                request.deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
+                if (!current() || !answer || answer->trimmed().isEmpty()) return fail(Error::Cancelled);
+                if (answer->toUtf8().size() > 8192) return fail(Error::Budget);
+                exchanges.append(QJsonObject{{"question", proposal.text}, {"answer", *answer}});
+                // Keep untrusted follow-ups in the user message. A repair hint
+                // belongs only to the one call following the arithmetic error.
+                request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
+                    {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
+                request.instructions = initial.instructions;
+                repairing = false;
+                continue;
+            }
             discardStory();
             return proposal;
         }
@@ -179,8 +211,10 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (calculation.arithmeticError() == Decimal::Error::NegativeSquareRoot) reason = "negative square root";
         if (reason.isEmpty()) record("invalid RPN");
         else record(reason, proposal.tokens);
-        if (attempt || reason.isEmpty() || preferences.value("llm_retries") != "1") return fail(Error::Invalid);
+        if (usedRepair || reason.isEmpty() || !allowRepair) return fail(Error::Invalid);
+        usedRepair = repairing = true;
         request.instructions += "Repair " + compact(QJsonArray::fromStringList(proposal.tokens)) + ": " + reason;
     }
+    return fail(Error::ClarificationLimit);
 }
 }

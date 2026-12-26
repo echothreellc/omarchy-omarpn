@@ -318,12 +318,46 @@ def check_ask(env, server, config):
         term.expect("[y/N]")
         term.send("y\r")
         term.expect("fixture unsupported")
-        term.expect("omarpn>")
+        clarify = {"status": "clarification", "question": "How many hours?"}
+        stop = {"status": "unsupported", "reason": "end of exchange"}
+        server.answers = [clarify, clarify, stop]
+        term.send("/ask private trip\r")
+        for answer in ["!! /quit", "2.5 hours"]:
+            term.expect("How many hours?")
+            term.expect("> ")
+            term.send(answer + "\r")
+        term.expect("end of exchange")
+        assert len(server.calls) == 4
+        final = json.loads(server.calls[-1][3]["messages"][1]["content"])
+        assert final == {"task": "private trip", "clarifications": [
+            {"question": "How many hours?", "answer": "!! /quit"},
+            {"question": "How many hours?", "answer": "2.5 hours"}]}
+        for key in ("\x1b", "\x04", "\x03"):
+            server.answers = [clarify]
+            term.send("/ask another trip\r")
+            term.expect("How many hours?")
+            term.expect("> ")
+            term.send(key)
+            term.expect("Cancelled")
+            term.expect("omarpn>")
+            ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
+            server.mode = "cancel"
+            term.send("/ask cancellable\r")
+            term.expect("Solver request 1")
+            assert ready.wait(3)
+            term.send(key)
+            try:
+                term.expect("Cancelled")
+            finally:
+                release.set()
+            assert finished.wait(3)
+            term.expect("omarpn>")
+            server.mode = "story"
         term.send("23 4 +\r")
         term.expect("27")
         term.send("\x1b[A\r")
         assert b"private-denied" not in term.expect("27")
-    assert len(server.calls) == 1
+    assert len(server.calls) == 10
     assert server.calls[0][3]["messages"][1] == {"role": "user", "content": question}
     assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
     assert b"private-denied" not in (config.parent / "session").read_bytes()

@@ -20,7 +20,7 @@ QJsonObject strictObject(const QByteArray &bytes);
 enum class Role { Solver, Decision, Embedding };
 enum class Operation { Chat, Models, Embed, Show };
 enum class Error { None, Disabled, Busy, Consent, Credential, Budget, Timeout, Cancelled,
-                   Redirect, Authentication, Network, TooLarge, Invalid, Truncated, Unsupported };
+                   Redirect, Authentication, Network, TooLarge, Invalid, Truncated, ClarificationLimit, Unsupported };
 
 QString failure(Error error);
 

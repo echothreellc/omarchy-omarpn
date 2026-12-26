@@ -613,7 +613,7 @@ Each phase groups related milestones in development order. Add regression tests,
 ### LLM-5 — Interactive CLI
 
 - [x] **5A** Route `/ask` before history expansion and program collection. Isolate private input and handle consent.
-- [ ] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, two clarification rounds and shared timeout, repair and inspection limits.
+- [x] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, two clarification rounds and shared timeout, repair and inspection limits.
 - [ ] **5C** Review interpretation and arithmetic, edit locally, then accept once or discard. Report save failures and run the [CLI regression tests](#phase-5-cli-regression-tests).
 
 ### LLM-6 — Live evaluation

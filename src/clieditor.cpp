@@ -285,7 +285,10 @@ Line responseEditor(bool privateInput) {
         if (!line) return line;
         el_set(line, EL_EDITOR, "emacs");
         el_set(line, EL_SIGNAL, privateInput ? 0 : 1);
-        if (privateInput) el_wset(line, EL_GETCFN, privateCharacter);
+        if (privateInput) {
+            el_set(line, EL_SETTY, "-d", "-isig", nullptr);
+            el_wset(line, EL_GETCFN, privateCharacter);
+        }
         el_set(line, EL_PROMPT, +[](EditLine *) -> const char * { return "> "; });
         el_set(line, EL_ADDFN, "cancel-input", "Cancel input",
                +[](EditLine *, int) -> unsigned char { return CC_EOF; });

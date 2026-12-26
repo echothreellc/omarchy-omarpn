@@ -1,3 +1,4 @@
+#include <QThread>
 #include <QTemporaryDir>
 #include <QDir>
 #include "solver.h"
@@ -238,6 +239,7 @@ int main(int argc, char **argv) {
             const auto empty = calc.saveWithHistory();
             solver.confirmModel = yes;
             QStringList replies;
+            int delay = 0;
             bool stale = false;
             solver.waitForModel = [&](Client &pending) {
                 CHECK(!replies.isEmpty());
@@ -252,6 +254,7 @@ int main(int argc, char **argv) {
                 QDeadlineTimer limit(2500);
                 while (pending.busy() && !limit.hasExpired()) QCoreApplication::processEvents();
                 CHECK(!pending.busy());
+                if (delay) QThread::msleep(delay);
                 if (stale) solver.discardStory();
             };
             auto solve = [&](QStringList fixtures) {
@@ -294,6 +297,35 @@ int main(int argc, char **argv) {
             solver.discardStory();
             CHECK(solver.acceptStory(discount.id) == Status::Stale);
             auto inspect = [&] { return solver.llm.diagnostics("inspect", {}, {}); };
+            CHECK(inspect() == "No inspection data");
+            const QString clarify = R"({"status":"clarification","question":"Which price?"})";
+            int followups = 0;
+            solver.clarifyStory = [&](const QString &prompt) {
+                CHECK(prompt == "Which price?");
+                return QString("!! /quit answer %1").arg(++followups);
+            };
+            solver.submit("/llm inspect on");
+            CHECK(solve({clarify, clarify, arithmetic, solved}).repaired);
+            CHECK(followups == 2 && inspect().contains("calls = 4") && inspect().contains("repair 4"));
+            CHECK(wire.contains("!! /quit answer 1") && wire.contains("!! /quit answer 2"));
+            CHECK(solve({clarify, clarify, clarify}).error == Error::ClarificationLimit);
+            CHECK(followups == 4);
+            CHECK(solve({arithmetic, clarify, arithmetic}).error == Error::Invalid);
+            CHECK(!wire.contains("division by zero"));
+            if (mode == "session") {
+                solver.clarifyStory = [](const QString &) {
+                    QThread::msleep(1100);
+                    return QString("slow human");
+                };
+                CHECK(solve({clarify, solved}).id);
+                delay = 560;
+                solver.clarifyStory = [](const QString &) { return QString("fast human"); };
+                CHECK(solve({clarify, solved}).error == Error::Timeout);
+                delay = 0;
+            }
+            solver.clarifyStory = [](const QString &) { return std::optional<QString>{}; };
+            solver.submit("/llm inspect on");
+            CHECK(solve({clarify}).error == Error::Cancelled);
             CHECK(inspect() == "No inspection data");
             for (const QString action : {"inspect off", "next", "cancel", "config", "session", "quit", "keep"}) {
                 solver.submit("/llm inspect on");
