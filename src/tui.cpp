@@ -50,6 +50,16 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
         })) return 1;
     failure = QObject::tr("Terminal I/O failed.");
     workspace.confirm = [&](const QString &message) { return screen.confirm(message); };
+    workspace.confirmModel = [&](const QString &message) { return screen.confirmModel(message); };
+    workspace.waitForModel = [&](Terminal::Llm::Client &client) {
+        while (client.busy()) {
+            QCoreApplication::processEvents();
+            if (!client.busy()) break;
+            const auto key = screen.next(25).key;
+            if (key == Tui::Key::Interrupt || key == Tui::Key::Escape || key == Tui::Key::External ||
+                key == Tui::Key::Close || key == Tui::Key::Error || key == Tui::Key::Quit) break;
+        }
+    };
     sessions.confirmDelete = [&](const QString &name) {
         return screen.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
     };

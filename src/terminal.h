@@ -84,6 +84,8 @@ public:
     Config &preferences;
     const Config launch;
     Llm::Client llm;
+    Llm::Client::Confirm confirmModel;
+    Llm::Client::Wait waitForModel;
     QTextStream &output, &errors;
     std::function<bool(const QString &)> confirm;
     QString settingDetails(const QString &name, bool changesOnly = false) const;

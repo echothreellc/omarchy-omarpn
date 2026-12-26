@@ -16,7 +16,7 @@ QUrl endpoint(const QString &text);
 bool validSetting(const QString &key, const QString &text);
 
 enum class Role { Solver, Decision, Embedding };
-enum class Operation { Chat, Models, Embed };
+enum class Operation { Chat, Models, Embed, Show };
 enum class Error { None, Disabled, Busy, Consent, Credential, Budget, Timeout, Cancelled,
                    Redirect, Authentication, Network, TooLarge, Invalid, Truncated, Unsupported };
 
@@ -28,10 +28,21 @@ struct Request {
     QDeadlineTimer deadline = QDeadlineTimer::Forever;
 };
 
+struct Evidence {
+    QString revision, sent;
+    QJsonArray levels;
+    bool advertisedThinking = false, tools = false;
+    bool json = false, schemaExample = false, embedding = false;
+    int context = 0;
+    qint64 inputTokens = -1, outputTokens = -1;
+};
+
 struct Response {
     Error error = Error::None;
     QString content;
     QStringList models;
+    QMap<QString, QString> revisions;
+    Evidence metadata;
     QJsonArray embedding;
     qint64 inputTokens = -1, outputTokens = -1;
 };
@@ -43,6 +54,10 @@ public:
     void configure(const Config &config);
     bool authorize(const Confirm &confirm);
     QString status() const;
+    QString capabilities() const;
+    using Wait = std::function<void(Client &)>;
+    QString diagnostics(const QString &action, const Confirm &confirm, const Wait &wait);
+    static QString prefix(Role role);
     using Completion = std::function<void(Response)>;
     // A successful start delivers one completion, including on cancellation.
     Error start(const Request &request, const Confirm &confirm, Completion done);
@@ -56,6 +71,7 @@ private:
     QNetworkReply *active = nullptr;
     Completion completion;
     QByteArray buffer;
+    QMap<Role, Evidence> evidence;
     QMap<QString, QString> settings;
     QUrl base;
     bool approved = false;

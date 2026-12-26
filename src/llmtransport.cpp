@@ -9,13 +9,14 @@
 #include <QTimer>
 
 namespace Terminal::Llm {
-namespace {
-constexpr int maxBytes = 128 * 1024;
-QString prefix(Role role) {
+QString Client::prefix(Role role) {
     if (role == Role::Decision) return "llm_decision_";
     if (role == Role::Embedding) return "llm_embedding_";
     return "llm_";
 }
+
+namespace {
+constexpr int maxBytes = 128 * 1024;
 
 Response decode(const QByteArray &bytes, Operation op, bool native) {
     Response response;
@@ -29,7 +30,26 @@ Response decode(const QByteArray &bytes, Operation op, bool native) {
             const auto name = entry.toObject().value(native ? "name" : "id").toString();
             if (!validSetting("llm_model", name)) return response;
             response.models << name;
+            const auto digest = entry.toObject().value("digest").toString();
+            if (QRegularExpression(R"(\A(?:sha256:)?[0-9a-f]{64}\z)").match(digest).hasMatch())
+                response.revisions.insert(name, digest);
+            else if (!native && entry.toObject().value("created").isDouble())
+                response.revisions.insert(name, QString::number(entry.toObject().value("created").toInteger()));
         }
+    } else if (op == Operation::Show) {
+        auto &metadata = response.metadata;
+        const auto caps = object.value("capabilities").toArray();
+        metadata.tools = caps.contains("tools");
+        metadata.advertisedThinking = caps.contains("thinking");
+        const auto levels = object.value("thinking").toObject().value("values").toArray();
+        for (const auto &level : levels) {
+            if (!level.isBool() && level != "low" && level != "medium" && level != "high") return response;
+            metadata.levels.append(level);
+        }
+        const auto info = object.value("model_info").toObject();
+        const auto arch = info.value("general.architecture").toString();
+        if (!arch.isEmpty()) metadata.context = info.value(arch + ".context_length").toInt();
+        if (caps.isEmpty() && levels.isEmpty() && info.isEmpty()) return response;
     } else if (op == Operation::Embed) {
         const auto vectors = object.value(native ? "embeddings" : "data").toArray();
         if (vectors.size() != 1) return response;
@@ -68,18 +88,26 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
     const auto op = request.operation;
     const auto role = prefix(request.role);
     const auto model = settings.value(role + "model");
-    if (model.isEmpty() || !done || (op == Operation::Embed) != (request.role == Role::Embedding))
+    if (model.isEmpty() || !done || (op == Operation::Show && !native) ||
+        (op == Operation::Embed && request.role != Role::Embedding) ||
+        (op == Operation::Chat && request.role == Role::Embedding))
         return Error::Invalid;
     const auto deadline = std::min(request.deadline, QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000));
     QUrl url = base;
     QString path = url.path();
     if (path.endsWith('/')) path.chop(1);
     QJsonObject body;
-    if (op == Operation::Models) {
+    QString sent;
+    if (op == Operation::Show) {
+        path += "/api/show";
+        body.insert("model", model);
+    } else if (op == Operation::Models) {
         path += native ? "/api/tags" : "/models";
     } else {
         if (request.input.isEmpty() || request.input.toUtf8().size() > 8192) return Error::Budget;
         body.insert("model", model);
+        const auto keep = settings.value(role + "keep_alive");
+        if (native && keep != "auto") body.insert("keep_alive", keep == "0" ? QJsonValue(0) : QJsonValue(keep));
         if (op == Operation::Embed) {
             path += native ? "/api/embed" : "/embeddings";
             body.insert("input", request.input);
@@ -93,6 +121,28 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
             body.insert("messages", QJsonArray{
                 QJsonObject{{"role", "system"}, {"content", request.instructions}},
                 QJsonObject{{"role", "user"}, {"content", request.input}}});
+            const auto thinking = settings.value(role + "thinking");
+            sent = "omitted";
+            if (thinking != "auto") {
+                const bool on = thinking == "on";
+                if (native) {
+                    const auto levels = evidence.value(request.role).levels;
+                    QJsonValue value(on);
+                    if (!levels.isEmpty() && !levels.contains(value)) {
+                        if (!on || !levels.contains("medium")) return Error::Unsupported;
+                        value = "medium";
+                    } else if (levels.isEmpty() && model.startsWith("gpt-oss")) {
+                        if (!on) return Error::Unsupported;
+                        value = "medium";
+                    }
+                    body.insert("think", value);
+                    sent = "think=" + value.toVariant().toString();
+                } else {
+                    const QString effort = on ? "medium" : "none";
+                    body.insert("reasoning_effort", effort);
+                    sent = "reasoning_effort=" + effort;
+                }
+            }
             const auto temperature = settings.value("llm_temperature");
             if (native) {
                 QJsonObject options{{"num_predict", limit}};
@@ -147,6 +197,7 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
         active = network->post(http, payload);
     }
     completion = std::move(done);
+    if (op == Operation::Chat) evidence[request.role].sent = sent;
     auto *reply = active;
     reply->setReadBufferSize(maxBytes + 1);
     QTimer::singleShot(deadline.remainingTime(), Qt::PreciseTimer, reply, [this, reply] {
@@ -157,7 +208,7 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
         buffer += reply->read(maxBytes + 1 - buffer.size());
         if (buffer.size() > maxBytes) cancel(Error::TooLarge);
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, op, native, deadline] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, op, native, deadline, role = request.role] {
         if (active != reply) return;
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         Response result;
@@ -171,6 +222,30 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
             buffer += reply->read(maxBytes + 1 - buffer.size());
             if (buffer.size() > maxBytes) result.error = Error::TooLarge;
             else result = decode(buffer, op, native);
+        }
+        if (result.error == Error::None) {
+            if (op == Operation::Models) {
+                for (auto r : {Role::Solver, Role::Decision, Role::Embedding}) {
+                    const auto name = settings.value(prefix(r) + "model");
+                    auto revision = result.revisions.value(name);
+                    if (native && !name.contains(':')) revision = result.revisions.value(name + ":latest", revision);
+                    auto &item = evidence[r];
+                    if (revision.isEmpty() || revision != item.revision) item = {};
+                    item.revision = revision;
+                }
+            } else {
+                auto &item = evidence[role];
+                if (op == Operation::Show) {
+                    result.metadata.revision = item.revision;
+                    item = result.metadata;
+                } else {
+                    item.inputTokens = result.inputTokens;
+                    item.outputTokens = result.outputTokens;
+                    if (op == Operation::Chat)
+                        item.json = QJsonDocument::fromJson(result.content.toUtf8()).isObject();
+                    else item.embedding = true;
+                }
+            }
         }
         finish(std::move(result));
     });

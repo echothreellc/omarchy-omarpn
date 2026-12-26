@@ -25,9 +25,8 @@ Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/
 ## Command-line calculator
 
 Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
-In either client, `/llm status` shows [optional model settings](docs/manual/models.md) without contacting a server.
 In either terminal client, type `/help square root` and press Tab to find
-commands by description. A bare `/` followed by Enter divides Y by X.
+commands by description. Use `/llm status` to inspect [model settings](docs/manual/models.md) locally or `/llm test` for a consented provider check. A bare `/` followed by Enter divides Y by X.
 
 Bash, Zsh and Fish support [shell completion](docs/manual/cli.md#shell-completion) for both terminal clients.
 

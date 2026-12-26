@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phase 1 complete.** The restricted evaluator is available in the core library. Interactive `/ask` remains planned. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1 and 2 complete.** The restricted evaluator and [terminal provider diagnostics](../manual/models.md) are available. Interactive `/ask` remains planned. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Both terminal clients share this behavior. The desktop, batch modes and calculator library need no model or network service.
 
@@ -82,7 +82,7 @@ For direct control over Ollama's context allocation, use the native adapter:
 
 Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
 
-No network activity on startup, preference changes, completion or help. Respect `--no-config` and the existing `--fresh` preference behavior. Keep `/llm status` local. Show destination, models, budgets and credential status. Optional `/llm models` and `/llm test` would explicitly contact the server, with a fixed public arithmetic example for the test. Never pull models automatically.
+No network activity on startup, preference changes, completion or help. Respect `--no-config` and the existing `--fresh` preference behavior. Keep `/llm status` local. Show destination, models, budgets and credential status. Optional `/llm models` and `/llm test` explicitly contact the server, with a fixed public arithmetic example for the test. Never pull models automatically.
 
 ### Providers and context
 
@@ -550,7 +550,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 - [x] **2A** Add shared preferences, local status, destination consent and credential binding.
 - [x] **2B** Implement asynchronous OpenAI-compatible and native Ollama requests with deadlines, cancellation and context budgets.
-- [ ] **2C** Add explicit model and capability probes, reasoning settings and Ollama residency controls.
+- [x] **2C** Add explicit model and capability probes, reasoning settings and Ollama residency controls.
 
 ### LLM-3 — Model-free testing and security
 

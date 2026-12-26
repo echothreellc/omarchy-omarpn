@@ -223,8 +223,9 @@ Reply Workspace::submit(QString line) {
     } else if (command == "/import" || command == "/export") {
         return transfer(line);
     } else if (command == "/llm") {
-        if (argument != "status") return fail("/llm status");
-        output << llm.status() << Qt::endl;
+        if (!QStringList{"status", "models", "test", "capabilities", "capabilities test"}.contains(argument))
+            return fail("/llm status | models | test | capabilities [test]");
+        output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {

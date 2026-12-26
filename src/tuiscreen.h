@@ -65,7 +65,7 @@ struct View {
     Menu menu;
     Panel panel;
     QStringList candidates;
-    enum Palette { NoPalette, Commands, Files, Transfer, SessionCommands, Sessions, FullTargets, HelpTopics, ConfigCommands, ConfigKeys, ConfigSet, ConfigValues };
+    enum Palette { NoPalette, Commands, Files, Transfer, SessionCommands, Sessions, FullTargets, HelpTopics, ModelCommands, ConfigCommands, ConfigKeys, ConfigSet, ConfigValues };
     Palette palette = NoPalette;
     bool submitPalette = false;
     int candidate = 0;
@@ -106,6 +106,7 @@ public:
     bool runEditor(const QString &executable, const QStringList &arguments);
     bool ask(const QString &message, QString &answer, bool cancellable = true);
     bool confirm(const QString &message);
+    bool confirmModel(const QString &message);
 
 private:
     struct Pointer {

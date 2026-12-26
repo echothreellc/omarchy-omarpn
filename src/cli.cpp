@@ -13,8 +13,29 @@
 
 #include <cwchar>
 #include <poll.h>
+#include <termios.h>
+#include <csignal>
 #include <sys/ioctl.h>
 #include <unistd.h>
+
+namespace {
+volatile std::sig_atomic_t interrupted = 0;
+void interruptRequest(int) { interrupted = 1; }
+
+void waitForModel(Terminal::Llm::Client &client) {
+    struct sigaction handler{}, previous{};
+    handler.sa_handler = interruptRequest;
+    sigemptyset(&handler.sa_mask);
+    interrupted = 0;
+    if (sigaction(SIGINT, &handler, &previous)) return;
+    pollfd terminal{STDIN_FILENO, 0, 0};
+    while (client.busy() && !interrupted) {
+        QCoreApplication::processEvents();
+        if (client.busy() && poll(&terminal, 1, 20) != 0) break;
+    }
+    sigaction(SIGINT, &previous, nullptr);
+}
+}
 
 static void printJson(QTextStream &output, const QVariantMap &display) {
     output << QString::fromUtf8(QJsonDocument::fromVariant(display).toJson(QJsonDocument::Compact)) << Qt::endl;
@@ -261,7 +282,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/llm status\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/llm status | models | test | capabilities [test]\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -523,6 +544,11 @@ int main(int argc, char **argv) {
             QString answer;
             return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
         };
+        workspace.confirmModel = [&](const QString &message) {
+            if (tcflush(STDIN_FILENO, TCIFLUSH) != 0) return false;
+            return workspace.confirm(message);
+        };
+        workspace.waitForModel = waitForModel;
         sessions.confirmDelete = [&](const QString &name) {
             return workspace.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
         };

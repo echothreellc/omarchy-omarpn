@@ -1,4 +1,10 @@
 {
+  "Up to %1 requests. Charges may apply.": "Op til %1 forespørgsler. Der kan være gebyrer.",
+  "Provider request failed": "Forespørgsel til udbyder mislykkedes",
+  "Invalid model response": "Ugyldigt modelsvar",
+  "Incomplete model response": "Ufuldstændigt modelsvar",
+  "Unsupported reasoning mode. Try auto.": "Ikke-understøttet ræsonneringstilstand. Prøv auto.",
+  "Cancelled": "Annulleret",
   "Allow requests to %1? [y/N]": "Tillad forespørgsler til %1? [y/N]",
   "Inspect model settings.": "Vis modelindstillinger.",
   "Invalid transfer file": "Ugyldig overførselsfil",

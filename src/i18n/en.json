@@ -1,4 +1,10 @@
 {
+  "Up to %1 requests. Charges may apply.": "Up to %1 requests. Charges may apply.",
+  "Provider request failed": "Provider request failed",
+  "Invalid model response": "Invalid model response",
+  "Incomplete model response": "Incomplete model response",
+  "Unsupported reasoning mode. Try auto.": "Unsupported reasoning mode. Try auto.",
+  "Cancelled": "Cancelled",
   "Allow requests to %1? [y/N]": "Allow requests to %1? [y/N]",
   "Inspect model settings.": "Inspect model settings.",
   "Invalid transfer file": "Invalid transfer file",

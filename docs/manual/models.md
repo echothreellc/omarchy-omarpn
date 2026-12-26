@@ -45,3 +45,34 @@ and rejects other encodings. Requests never follow redirects. For a
 connection error, check the provider, base path and certificate. For an
 authentication error, verify the environment variable in the launching
 shell. The calculator never prints the header or server error body.
+
+## Inspect and test models
+
+| Command | What happens |
+| --- | --- |
+| `/llm status` | Show local settings, consent, last sent reasoning controls and available token counts. |
+| `/llm capabilities` | Show local evidence for each configured model and role. |
+| `/llm models` | Request the provider's model list. No downloads. |
+| `/llm test` | Ask the solver for a JSON answer to `2 + 2` and check it locally. |
+| `/llm capabilities test` | List models, read native Ollama metadata and probe each configured role with the public arithmetic fixture. |
+
+Network diagnostics show an upper bound on calls and ask for approval,
+even on loopback. The provider may charge for these requests. Type `y`
+and press Enter after checking the prompt. Ctrl+C cancels pending work.
+No diagnostic executes generated text or changes your calculator, results
+or command history. A valid example cannot establish schema enforcement.
+Reports distinguish advertised capabilities from observed response shapes.
+Changing settings or reloading clears the evidence. A refreshed model list
+invalidates evidence when the revision changes or cannot be identified.
+
+Set `llm_thinking` and `llm_decision_thinking` independently. The default
+`auto` omits the parameter. Native Ollama receives a boolean or a supported
+effort level. OpenAI-compatible requests use `medium` for `on` and `none`
+for `off`. Servers differ in support. If rejected, try `auto`. The effective
+mode stays unknown unless confirmed. Reasoning traces are discarded.
+
+Native Ollama accepts `llm_keep_alive`, `llm_decision_keep_alive` and
+`llm_embedding_keep_alive`. Use `auto` for the server default, a duration
+such as `30s` or `5m`, or `0` to request unloading after use. This affects
+a shared server. OmaRPN sends no unload request on exit. These controls
+are inactive on OpenAI-compatible endpoints.

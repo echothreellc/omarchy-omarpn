@@ -1,4 +1,10 @@
 {
+  "Up to %1 requests. Charges may apply.": "Jusqu’à %1 requêtes. Des frais peuvent s’appliquer.",
+  "Provider request failed": "Échec de la requête au fournisseur",
+  "Invalid model response": "Réponse du modèle invalide",
+  "Incomplete model response": "Réponse du modèle incomplète",
+  "Unsupported reasoning mode. Try auto.": "Mode de raisonnement non pris en charge. Essayez auto.",
+  "Cancelled": "Annulé",
   "Allow requests to %1? [y/N]": "Autoriser les requêtes vers %1 ? [y/N]",
   "Inspect model settings.": "Afficher les paramètres du modèle.",
   "Invalid transfer file": "Fichier de transfert invalide",

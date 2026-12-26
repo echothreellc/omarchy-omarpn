@@ -587,6 +587,21 @@ bool Screen::ask(const QString &message, QString &answer, bool cancellable) {
     }
 }
 
+bool Screen::confirmModel(const QString &message) {
+    // Never accept a clipped destination or pasted approval.
+    if (flushinp() == ERR || pasting) return false;
+    Draft answer;
+    while (true) {
+        if (small() || cells(printable(message)) > (LINES - 7) * (COLS - 4)) return false;
+        if (!program({}, message, &answer, false)) return false;
+        const auto event = next();
+        if (event.key == Key::Idle || event.key == Key::Redraw) continue;
+        if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
+        if (event.key != Key::Text && event.key != Key::Backspace) return false;
+        answer.edit(event);
+    }
+}
+
 bool Screen::confirm(const QString &message) {
     QString answer;
     return ask(message, answer) && (answer.toLower() == "y" || answer.toLower() == "yes");
