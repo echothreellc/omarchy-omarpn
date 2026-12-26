@@ -97,10 +97,8 @@ FunctionSet discover(QString question, const QMap<QString, double> &scores, Func
     for (const auto &match : matches) {
         const auto &op = *match.op;
         const auto unit = op.angular ? " (" + angle + ")" : QString();
-        const auto example = op.keepsY ? QString("200 15 % - = 170") :
-            op.example.join(' ') + (op.operands.isEmpty() ? " ~ " : " = ") + op.expected;
         const auto line = op.inputs() + op.token + "  " + op.description + unit +
-            (op.keepsY ? ", keeps y" : "") + ". " + example + "\n";
+            (op.keepsY ? ", keeps y (use / and * for percentage alone)" : "") + "\n";
         if (mode != FunctionMode::Full &&
             (result.tokens.size() >= 6 || result.estimate + line.toUtf8().size() > budget)) continue;
         result.tokens << op.token;

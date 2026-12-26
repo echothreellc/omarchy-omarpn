@@ -123,7 +123,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=4 schema=3 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=5 schema=3 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -133,17 +133,13 @@ int main(int argc, char **argv) {
     CHECK(parseProposal(R"({"rpn":"1","script":"quit"})").error == Error::Invalid);
     CHECK(parseProposal(R"({"rpn":" "})").error == Error::Invalid);
     const QStringList answers{"9", "5", "14", "3.5", "3"};
+    CHECK(prompt.instructions.count("Example") == 1);
     int example = 0;
-    for (const auto &line : prompt.instructions.split('\n')) {
-        if (!line.contains(" example ")) continue;
-        const auto json = line.section(" example ", 1).section(" = ", 0, 0);
-        const auto tokens = QJsonDocument::fromJson(json.toUtf8()).array().toVariantList();
-        QStringList rpn;
-        for (const auto &token : tokens) rpn << token.toString();
-        CHECK(line.startsWith((rpn.size() == 3 ? "y x " : "x ") + rpn.last()));
-        const auto result = Restricted::Calculation::evaluate(Restricted::Profile::Story, rpn);
+    for (const auto &op : Restricted::catalog(Restricted::Profile::Story)) {
+        CHECK(prompt.instructions.contains(op.inputs() + op.token + "  " + op.description));
+        const auto result = Restricted::Calculation::evaluate(Restricted::Profile::Story, op.example);
         CHECK(example < answers.size() && result.fullText() == answers[example]);
-        CHECK(line.endsWith(" = " + answers[example++]));
+        CHECK(op.expected == answers[example++]);
     }
     CHECK(example == answers.size());
     Terminal::Config config;
