@@ -93,7 +93,7 @@ public:
     QString settingDetails(const QString &name, bool changesOnly = false) const;
     bool configure(const QString &args);
     bool askReady() const;
-    QString askSetup() const;
+    QString askSetup(QStringList *completed = nullptr) const;
     QString configureAsk(const QString &command);
     CliSessions sessions;
     std::function<void(const QString &)> onExpansion;

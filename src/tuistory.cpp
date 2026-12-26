@@ -70,8 +70,10 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
         const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
                                  "↑↓  " + QObject::tr("Scroll")};
         while (!commands.askReady()) {
-            const auto event = screen.storyEvent(commands.askSetup() + feedback, footer, scroll,
-                                                  &input, Mode::Edit, &engine);
+            QStringList completed;
+            const auto setup = commands.askSetup(&completed);
+            const auto event = screen.storyEvent(setup + feedback, footer, scroll,
+                                                  &input, Mode::Edit, &engine, completed);
             if (event.key == Key::Cancel) return;
             if (event.key == Key::Enter) {
                 const auto result = commands.configureAsk(QString::fromStdWString(input.text));

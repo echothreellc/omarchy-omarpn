@@ -264,16 +264,22 @@ bool Workspace::askReady() const {
            (mode == "semantic" || mode == "hybrid");
 }
 
-QString Workspace::askSetup() const {
+QString Workspace::askSetup(QStringList *completed) const {
+    if (completed) completed->clear();
     if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
-    return QObject::tr("Complete the following configuration to use /ask.") + "\n\n"
-        "/config set llm_provider ollama\n"
-        "/config set llm_url http://localhost:11434\n"
-        "/config set llm_model gemma4:26b-mlx\n"
-        "/config set llm_decision_model nimble:latest\n"
-        "/config set llm_embedding_model nomic-embed-text:v1.5\n\n" +
-        QObject::tr("Use your own server and models. Enter one command at a time.") +
-        (preferences.value("llm_retrieval_mode") == "keywords" ? "\n/config unset llm_retrieval_mode" : "");
+    QStringList lines{QObject::tr("Complete the following configuration to use /ask."), {}};
+    const auto example = [&](const QString &key, const QString &value) {
+        lines << "/config set " + key + " " + value;
+        if (completed && !preferences.saved.value(key).isEmpty()) *completed << lines.last();
+    };
+    example("llm_provider", "ollama");
+    example("llm_url", "http://localhost:11434");
+    example("llm_model", "gemma4:26b-mlx");
+    example("llm_decision_model", "nimble:latest");
+    example("llm_embedding_model", "nomic-embed-text:v1.5");
+    lines << "" << QObject::tr("Use your own server and models. Enter one command at a time.");
+    if (preferences.value("llm_retrieval_mode") == "keywords") lines << "/config unset llm_retrieval_mode";
+    return lines.join('\n');
 }
 
 QString Workspace::configureAsk(const QString &command) {

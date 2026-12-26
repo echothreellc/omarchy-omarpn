@@ -26,8 +26,8 @@ server with these three models installed, enter one command per line.
 ```
 
 If settings are missing, `/ask` shows these examples and accepts
-`/config set llm_…` commands or `/config reload`. Enter only the settings
-you need. Set the provider and URL first because changing either clears
+`/config set llm_…` commands or `/config reload`. Commands for saved settings appear dimmed in terminals that support it.
+Enter only the settings you need. Set the provider and URL first because changing either clears
 the auxiliary models and credential binding. Each successful command is
 saved immediately. Esc returns to the calculator with those settings intact.
 Completing setup also returns to the calculator. Run `/ask` again to submit

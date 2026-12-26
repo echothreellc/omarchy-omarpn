@@ -794,7 +794,9 @@ def check_setup(root, env, server):
     with terminal(dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))) as term:
         term.send("/ask\r")
         term.expect("Complete the following configuration")
-        term.expect("llm_provider ollama")
+        dim = (b"\x1b[2m/config set ", b"\x1b[0;2m/config set ")
+        initial = term.expect("llm_provider ollama")
+        assert not any(code in initial for code in dim)
         term.expect("llm_url http://localhost:11434")
         term.expect("llm_model gemma4:26b-mlx")
         term.expect("llm_decision_model nimble:latest")
@@ -802,11 +804,17 @@ def check_setup(root, env, server):
         term.send("clear\r")
         term.expect("Invalid setting")
         term.send("/config set llm_provider ollama\r")
-        term.expect("llm_provider = ollama")
+        redraw = term.expect("llm_provider = ollama")
+        if tui:
+            assert any(code + b"llm_provider ollama" in redraw for code in dim), redraw[-400:]
+        else:
+            term.expect("\x1b[2m/config set llm_provider ollama\x1b[0m")
         term.send("\x1b")
         time.sleep(.15)
         term.send("/ask /config set llm_model private-question\r")
         term.expect("Complete the following configuration")
+        reopened = term.expect("llm_url http://localhost:11434")
+        assert any(code + b"llm_provider ollama" in reopened for code in dim), reopened
         assert "private-question" not in settings.read_text()
         for key, value in [("llm_url", f"http://127.0.0.1:{server.server_port}"),
                            ("llm_model", "demo"), ("llm_decision_model", "classifier"),

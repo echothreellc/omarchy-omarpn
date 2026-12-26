@@ -84,6 +84,7 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
 struct Palette {
     bool enabled;
 
+    QString dim(const QString &text) const { return style(text, "\033[2m"); }
     QString label(const QString &text) const { return style(text, "\033[36m"); }
     QString hidden(qsizetype count) const {
         return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
@@ -652,7 +653,11 @@ int main(int argc, char **argv) {
                         continue;
                     }
                     while (!workspace.askReady()) {
-                        output << workspace.askSetup() << "\nEsc " << QObject::tr("Cancel") << Qt::endl;
+                        QStringList completed;
+                        const auto setup = workspace.askSetup(&completed);
+                        for (const auto &line : setup.split('\n'))
+                            output << (completed.contains(line) ? colors.dim(line) : line) << '\n';
+                        output << "Esc " << QObject::tr("Cancel") << Qt::endl;
                         QString command;
                         if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Rpn)) break;
                         output << workspace.configureAsk(command) << Qt::endl;

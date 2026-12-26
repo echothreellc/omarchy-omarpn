@@ -885,7 +885,7 @@ bool Screen::pendingInput() const {
 }
 
 Event Screen::storyEvent(const QString &body, const QStringList &footer, int &scroll,
-                         const Draft *input, StoryMode mode, const Backend *engine) {
+                         const Draft *input, StoryMode mode, const Backend *engine, const QStringList &dimmed) {
     bool atEnd = false;
     if (!pasting) {
         erase();
@@ -897,16 +897,18 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             const auto layout = input ? input->layout(draftWidth()) : Layout{};
             const int lines = input ? draftHeight(layout) : 0;
             const int height = LINES - 5 - (input ? lines + 2 : 0);
-            std::vector<std::wstring> rows;
+            struct Row { std::wstring text; bool dim; };
+            std::vector<Row> rows;
             for (const auto &line : body.split('\n')) {
                 const auto text = printable(line);
+                const bool dim = dimmed.contains(line);
                 size_t start = 0;
                 do {
                     size_t end = start;
                     int used = 0;
                     while (end < text.size() && used + wcwidth(text[end]) <= width)
                         used += wcwidth(text[end++]);
-                    rows.push_back(text.substr(start, end - start));
+                    rows.push_back({text.substr(start, end - start), dim});
                     start = end;
                 } while (start < text.size());
             }
@@ -917,8 +919,9 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             frame(1, 0, height + 2, COLS, "/ask");
             if (last) right(1, 8, COLS - 11, QString(" ↑↓ %1/%2 ").arg(scroll + 1).arg(last + 1));
             for (int i = 0; i < height && i + scroll < int(rows.size()); ++i) {
-                const auto &row = rows[i + scroll];
-                put(i + 2, 2, row, width, row.rfind(L"RPN:", 0) == 0 || row.rfind(L"OmaRPN:", 0) == 0 ? A_BOLD : A_NORMAL);
+                const auto &[row, dim] = rows[i + scroll];
+                const bool bold = row.rfind(L"RPN:", 0) == 0 || row.rfind(L"OmaRPN:", 0) == 0;
+                put(i + 2, 2, row, width, dim ? A_DIM : bold ? A_BOLD : A_NORMAL);
             }
             drawHints(footer);
             if (input) {
