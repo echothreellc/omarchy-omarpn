@@ -8,19 +8,13 @@ static void loadKnowledge() {
 }
 
 namespace Terminal::Knowledge {
-struct Entry {
-    QString id, title, question, expression, expected;
-    QStringList phrases, excluded;
-    bool supported;
-};
-
 static QStringList strings(const QJsonValue &value) {
     QStringList items;
     for (const auto &item : value.toArray()) items << item.toString();
     return items;
 }
 
-static const QList<Entry> &library() {
+const QList<Entry> &library() {
     static const auto entries = [] {
         loadKnowledge();
         QFile file(":/knowledge.json");
@@ -106,8 +100,7 @@ Selection select(const QString &question, const Config &config) {
         const auto &entry = *match.entry;
         const auto topic = entry.id.section('.', 0, 0);
         if (topics.contains(topic)) continue;
-        const auto hint = entry.title + "\nExample: " + entry.question +
-            "\nRPN: " + entry.expression + "\nUse the values in the user's question.\n";
+        const auto hint = entry.hint();
         // Same conservative upper estimate as the transport, one token per byte.
         const int cost = hint.toUtf8().size();
         if (result.estimate + cost > budget) {

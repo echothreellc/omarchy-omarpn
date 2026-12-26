@@ -37,7 +37,8 @@ struct Editor {
     History *history = history_init();
     const Backend *engine = nullptr;
     bool fresh = false, continuing = false;
-    bool highlight = false, question = false;
+    bool highlight = false;
+    QString question;
     bool allowDrop = false, dropped = false;
     Terminal::BackspaceGuard backspace;
     QByteArray prompt;
@@ -108,7 +109,7 @@ unsigned char completeWord(EditLine *el, int) {
 
 QByteArray paint(const QString &line) {
     if (editor().allowDrop && CliEditor::isQuestion(line))
-        return line.left(line.indexOf('/')).toUtf8() + "\033[36m/ask\033[0m";
+        return line.left(line.indexOf('/')).toUtf8() + "\033[36m" + line.trimmed().toUtf8() + "\033[0m";
     QByteArray result;
     qsizetype offset = 0;
     for (const auto &span : Terminal::classify(*editor().engine, line)) {
@@ -135,10 +136,12 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
     const auto length = info->lastchar - info->buffer;
     // Hand off before reading the first question character. The private
     // editor has no access to recall, macros or the command kill buffer.
-    if (editor().allowDrop && length >= 5 && info->buffer[length - 1] == ' ' &&
-        QString::fromWCharArray(info->buffer, length).trimmed() == "/ask") {
-        editor().question = true;
-        return 0; // End this read without echoing a newline.
+    if (editor().allowDrop && length >= 5 && info->buffer[length - 1] == ' ') {
+        const auto command = QString::fromWCharArray(info->buffer, length).simplified();
+        if (command == "/ask" || command == "/llm retrieval test") {
+            editor().question = command + " ";
+            return 0;
+        }
     }
     if (editor().highlight && length && editor().columns > 0) {
         winsize size{};
@@ -342,7 +345,7 @@ int CliEditor::readKey(bool blocking) {
 }
 
 bool CliEditor::isQuestion(const QString &line) {
-    static const QRegularExpression pattern(R"(^\s*/ask(?:\s|$))");
+    static const QRegularExpression pattern(R"(^\s*(?:/ask|/llm\s+retrieval\s+test)(?:\s|$))");
     return pattern.match(line).hasMatch();
 }
 
@@ -461,7 +464,7 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
     auto visible = QString::fromUtf8(prompt).remove(QRegularExpression("\001[^\001]*\001")).toStdWString();
     e.columns = wcswidth(visible.data(), visible.size());
     do {
-        e.question = false;
+        e.question.clear();
         e.prompt = prompt;
         int count = 0;
         // Enable editing before announcing the prompt, including Ctrl+R.
@@ -469,16 +472,16 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
         const char *input = el_gets(e.line, &count);
         el_set(e.line, EL_PREP_TERM, 0);
         if (backspace) *backspace = e.dropped;
-        if (!e.question) {
+        if (e.question.isEmpty()) {
             if (!input) return false;
             line = QString::fromUtf8(input, count);
             if (line.endsWith('\n')) line.chop(1);
             return true;
         }
-        e.prompt += "/ask ";
+        e.prompt += e.question.toUtf8();
         QString text;
         if (readPrivate(text, PrivatePrompt::InlineQuestion)) {
-            line = "/ask " + text;
+            line = e.question + text;
             return true;
         }
     } while (true);

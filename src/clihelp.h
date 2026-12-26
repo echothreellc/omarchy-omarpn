@@ -296,7 +296,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"/help", {"/help [command | topic]", "/help percent.discount"}},
         {"/results", {"/results [N | text]", "/results sqrt", QObject::tr("List recent results or search expressions.")}},
         {"result", {"N result → x", "2 result", QObject::tr("Push saved result N without repeating the calculation.")}},
-        {"/llm", {"/llm status | models | test | capabilities [test] | inspect [on|off]", "/llm status", QObject::tr("Inspect model settings.")}},
+        {"/llm", {"/llm status | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|test TEXT", "/llm status", QObject::tr("Inspect model settings.")}},
         {"/config", {"/config [list|get NAME|set NAME VALUE|unset NAME|reset|reload|path|help]",
                      "/config set precision 16", QObject::tr("Manage terminal preferences.")}},
         {"/full", {"/full [N | stack | regs | vars | results]", "/full 2", QObject::tr("Show stored precision once. Without an argument, show x.")}},

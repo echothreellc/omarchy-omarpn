@@ -30,6 +30,7 @@ struct Request {
     Operation operation = Operation::Chat;
     Role role = Role::Solver;
     QString instructions, input;
+    QStringList batch;
     Knowledge::Selection references;
     QJsonObject schema;
     QDeadlineTimer deadline = QDeadlineTimer::Forever;
@@ -51,20 +52,37 @@ struct Response {
     QMap<QString, QString> revisions, quantization;
     Evidence metadata;
     QJsonArray embedding;
+    QList<float> vectors;
+    int dimension = 0;
     qint64 totalTokens = -1, loadMs = -1, generationMs = -1, validationMs = -1;
     qint64 inputTokens = -1, outputTokens = -1;
 };
+
+struct Index {
+    QStringList ids;
+    QList<float> values;
+    int dimension = 0;
+    QString revision, rebuilt;
+};
+struct Candidate {
+    QString id;
+    double score;
+};
+QList<Candidate> rank(const Index &index, const QList<float> &query);
 
 class Client : public QObject {
 public:
     using Confirm = std::function<bool(const QString &)>;
     explicit Client(const Config &config) { configure(config); }
     void configure(const Config &config);
-    bool authorize(const Confirm &confirm);
+    bool authorize(const Confirm &confirm, bool embedding = false);
     void clearInspection();
     QString status() const;
     QString capabilities() const;
     using Wait = std::function<void(Client &)>;
+    std::function<void(const QString &)> progress;
+    std::function<bool()> reserveEmbedding;
+    QString retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait);
     QString diagnostics(const QString &action, const Confirm &confirm, const Wait &wait);
     static QString prefix(Role role);
     using Completion = std::function<void(Response)>;
@@ -81,6 +99,10 @@ private:
         QStringList attempts;
         qint64 input = 0, output = 0, total = 0;
     } inspection;
+    Index index;
+    bool canEmbed() const { return base.isValid() && !settings.value("llm_embedding_model").isEmpty(); }
+    Error search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
+                 Knowledge::Selection &selection, QDeadlineTimer deadline);
     bool armed = false;
     void beginInspection();
     QString inspect(const QString &action);

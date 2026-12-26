@@ -41,6 +41,11 @@ class Provider(BaseHTTPRequestHandler):
             "/v1/chat/completions": {"choices": [{"finish_reason": "stop", "message": message}]},
             "/api/chat": {"done": True, "done_reason": "stop", "message": message},
         }
+        if body and isinstance(body.get("input"), list):
+            vectors = [[1, 0] if "discount" in text else [0, 1] for text in body["input"]]
+            replies["/api/embed"] = {"embeddings": vectors}
+            replies["/v1/embeddings"] = {"data": [{"embedding": v, "index": i}
+                                                for i, v in reversed(list(enumerate(vectors)))]}
         if self.path not in replies:
             self.send_error(404)
             return
@@ -782,6 +787,32 @@ highlight = {highlight}
                                         {"role": "user", "content": "2 + 2"}]
             assert set(body) == {"model", "messages", "stream"} | (
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
+    if highlight == "on":
+        server.calls.clear()
+        retrieval = root / "retrieval"
+        settings = retrieval / "omarpn-cli/config"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(config.read_text().replace("llm_model = demo\n", ""))
+        with terminal(dict(env, XDG_CONFIG_HOME=str(retrieval), XDG_STATE_HOME=str(retrieval))) as term:
+            term.send("/llm retrieval status\r")
+            term.expect("not initialized")
+            assert not server.calls
+            if tui:
+                term.send("\x1b")
+                time.sleep(.1)
+            term.send("/llm retrieval test private discount !!\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            term.expect("selected =")
+            assert server.calls[-1][3]["input"] == ["private discount !!"]
+            assert all(call[1].endswith(("embed", "embeddings")) for call in server.calls)
+            assert all(1 <= len(call[3]["input"]) <= 8 for call in server.calls)
+            if tui:
+                term.send("\x1b")
+                time.sleep(.1)
+        assert all(b"private discount" not in f.read_bytes() for f in settings.parent.iterdir() if f.is_file())
     if tui:
         check_tui_ask(env, server)
     else:

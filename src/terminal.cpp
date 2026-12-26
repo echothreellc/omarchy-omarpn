@@ -266,9 +266,15 @@ Reply Workspace::submit(QString line) {
     } else if (command == "/import" || command == "/export") {
         return transfer(line);
     } else if (command == "/llm") {
+        const auto sub = argument.section(' ', 1, 1);
+        if (argument.section(' ', 0, 0) == "retrieval" &&
+            (sub == "test" || (argument.count(' ') == 1 && QStringList{"build", "rebuild", "status", "clear"}.contains(sub)))) {
+            output << llm.retrieval(sub, argument.section(' ', 2), confirmModel, waitForModel) << Qt::endl;
+            return reply;
+        }
         if (!QStringList{"status", "models", "test", "capabilities", "capabilities test",
                          "inspect", "inspect on", "inspect off"}.contains(argument))
-            return fail("/llm status | models | test | capabilities [test] | inspect [on|off]");
+            return fail("/llm status | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|test TEXT");
         if (argument == "status") reply.action = Action::LlmStatus;
         output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {

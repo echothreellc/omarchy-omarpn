@@ -5,8 +5,19 @@ namespace Terminal {
 struct Config;
 namespace Knowledge {
 inline constexpr int revision = 1;
+struct Entry {
+    QString id, title, question, expression, expected;
+    QStringList phrases, excluded;
+    bool supported;
+    QString hint() const {
+        return title + "\nExample: " + question + "\nRPN: " + expression +
+               "\nUse the values in the user's question.\n";
+    }
+};
+
+const QList<Entry> &library();
 struct Selection {
-    QString mode, reason;
+    QString mode, reason, details;
     QStringList ids, hints;
     int estimate = 0;
     void dropLast();

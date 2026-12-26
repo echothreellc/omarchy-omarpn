@@ -10,7 +10,7 @@ void Workspace::privateInput(Screen &screen) {
     if (draft.text.size() < 5) return;
     const auto start = draft.text.find_first_not_of(L" \t\n");
     if (start == std::wstring::npos || draft.text[start] != L'/') return;
-    static const QRegularExpression prefix(R"(^\s*/ask\s+)");
+    static const QRegularExpression prefix(R"(^\s*(?:/ask|/llm\s+retrieval\s+test)\s+)");
     const auto line = QString::fromStdWString(draft.text);
     const auto end = prefix.match(line).capturedEnd();
     if (end < 0) return;
@@ -21,16 +21,24 @@ void Workspace::privateInput(Screen &screen) {
     view.candidates.clear();
     view.palette = View::NoPalette;
     view.review = false;
-    askStory(screen, line.mid(end));
+    if (line.trimmed().startsWith("/llm")) {
+        const auto question = readAnswer(screen, {}, line.mid(end), true);
+        if (question && !question->isEmpty()) {
+            view.reportTitle = "LLM";
+            view.reportScheme.clear();
+            view.report = commands.llm.retrieval("test", *question, commands.confirmModel,
+                                                 commands.waitForModel).trimmed().split('\n');
+        }
+    } else askStory(screen, line.mid(end));
 }
 
-std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prompt, const QString &initial) {
+std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prompt, const QString &initial, bool retrieval) {
     Draft input;
     input.set(initial);
     int scroll = 0;
     const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel")};
     while (true) {
-        auto event = prompt.isEmpty() ? screen.questionEvent(view, input, engine)
+        auto event = prompt.isEmpty() ? screen.questionEvent(view, input, engine, retrieval)
                                       : screen.storyEvent(prompt, footer, scroll, &input);
         if (event.key == Key::Cancel) return {};
         if (event.key == Key::Enter) return QString::fromStdWString(input.text).trimmed();
@@ -70,6 +78,8 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
     QScopedValueRollback progress(commands.storyProgress);
     QScopedValueRollback clarify(commands.clarifyStory);
     QString status;
+    QScopedValueRollback embeddingProgress(commands.llm.progress);
+    commands.llm.progress = [&](const QString &message) { status = message; };
     commands.storyProgress = [&](int call, int limit) {
         status = QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit);
     };

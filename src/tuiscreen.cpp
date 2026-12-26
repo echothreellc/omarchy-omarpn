@@ -1024,10 +1024,10 @@ static void drawSource(SourceView &source, const Backend &engine, bool highlight
     } else drawHints({"R  " + QObject::tr("Run saved"), "E  " + QObject::tr("Edit"), "Ctrl+T  " + QObject::tr("Debug"), "Ctrl+R  " + QObject::tr("Run copy"), "Ctrl+B  " + QObject::tr("Breakpoint"), QObject::tr("Esc  Back")});
 }
 
-Event Screen::questionEvent(View &view, Draft &input, const Backend &engine) {
+Event Screen::questionEvent(View &view, Draft &input, const Backend &engine, bool retrieval) {
     // The command belongs to the display only. Selection, undo and cuts
     // stay inside the private question, even at the start of the line.
-    constexpr std::wstring_view prefix = L"/ask ";
+    const std::wstring_view prefix = retrieval ? L"/llm retrieval test " : L"/ask ";
     Draft display;
     display.text = prefix;
     display.text += input.text;

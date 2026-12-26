@@ -97,7 +97,7 @@ public:
     bool copyText(const QString &text);
     bool small() const;
     bool draw(View &view, const Draft &draft, const Backend &engine, bool question = false);
-    Event questionEvent(View &view, Draft &input, const Backend &engine);
+    Event questionEvent(View &view, Draft &input, const Backend &engine, bool retrieval);
     int panelHeight() const;
     int stackPageSize() const;
     int pageSize(Page page) const;

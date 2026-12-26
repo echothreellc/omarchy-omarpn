@@ -52,6 +52,7 @@ bool validSetting(const QString &key, const QString &text) {
 void Client::configure(const Config &config) {
     clearInspection();
     ++generation;
+    index = {};
     approved = false;
     evidence.clear();
     settings.clear();
@@ -91,8 +92,8 @@ QString Client::binding() const {
     return binding.join("  ");
 }
 
-bool Client::authorize(const Confirm &confirm) {
-    if (!enabled()) return false;
+bool Client::authorize(const Confirm &confirm, bool embedding) {
+    if (!(embedding ? canEmbed() : enabled())) return false;
     if (networkHttp(base) || approved) return true;
     const auto requested = generation;
     approved = confirm && confirm(QObject::tr("Allow sending your questions to %1? [y/N]").arg(binding())) &&

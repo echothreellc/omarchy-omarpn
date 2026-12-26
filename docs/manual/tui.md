@@ -161,6 +161,8 @@ the CLI and TUI, with examples.
 
 ## Ask a question
 
+Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
+
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
 

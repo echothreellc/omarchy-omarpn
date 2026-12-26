@@ -47,6 +47,27 @@ Use `/config help` for supported values. Unset `llm_url` or `llm_model` to
 disable requests. `--fresh` still loads settings. Use `--no-config` to skip
 settings and startup scripts. Embedding and classifier preferences are reserved for later phases.
 
+## Retrieval diagnostics
+
+Set `llm_url`, `llm_provider` and `llm_embedding_model` in either terminal.
+No solver model is required. For example, with native Ollama and an installed
+Nomic model, try these commands.
+
+```text
+/config set llm_embedding_model nomic-embed-text:v1.5
+/llm retrieval status
+/llm retrieval build
+/llm retrieval test What is the sale price after a discount?
+/llm retrieval rebuild
+/llm retrieval clear
+```
+
+Status is local. Build asks before sending missing bundled documents in batches
+of up to eight. Rebuild replaces the entire index after validation. Test builds
+on demand and sends the inline query to the embedding provider. The query
+stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores
+and example before trying the solver separately. No diagnostic invokes the solver.
+
 ## Keyword examples
 
 Both clients search 32 bundled English examples locally. Try `/help percent.discount`

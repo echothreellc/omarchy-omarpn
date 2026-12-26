@@ -1,4 +1,5 @@
 #include <QSet>
+#include <cmath>
 #include "llm.h"
 #include <algorithm>
 #include <utility>
@@ -12,8 +13,8 @@
 namespace Terminal::Llm {
 // Qt overwrites duplicate members. Scan strings and scopes first, letting Qt
 // decode individual names and then validate the full JSON grammar.
-QJsonObject strictObject(const QByteArray &bytes) {
-    if (bytes.size() > 128 * 1024 || !bytes.isValidUtf8()) return {};
+static QJsonObject parseObject(const QByteArray &bytes, int limit) {
+    if (bytes.size() > limit || !bytes.isValidUtf8()) return {};
     QList<QSet<QString>> scopes;
     for (qsizetype i = 0; i < bytes.size(); ++i) {
         const auto c = bytes[i];
@@ -46,6 +47,8 @@ QJsonObject strictObject(const QByteArray &bytes) {
     return QJsonDocument::fromJson(bytes).object();
 }
 
+QJsonObject strictObject(const QByteArray &bytes) { return parseObject(bytes, 128 * 1024); }
+
 QString Client::prefix(Role role) {
     if (role == Role::Decision) return "llm_decision_";
     if (role == Role::Embedding) return "llm_embedding_";
@@ -55,10 +58,10 @@ QString Client::prefix(Role role) {
 namespace {
 constexpr int maxBytes = 128 * 1024;
 
-Response decode(const QByteArray &bytes, Operation op, bool native) {
+Response decode(const QByteArray &bytes, Operation op, bool native, int count, int limit) {
     Response response;
     response.error = Error::Invalid;
-    const auto object = strictObject(bytes);
+    const auto object = parseObject(bytes, limit);
     if (object.isEmpty() || object.contains("error")) return response;
     if (op == Operation::Models) {
         const auto array = object.value(native ? "models" : "data");
@@ -92,12 +95,30 @@ Response decode(const QByteArray &bytes, Operation op, bool native) {
         if (caps.isEmpty() && levels.isEmpty() && info.isEmpty()) return response;
     } else if (op == Operation::Embed) {
         const auto vectors = object.value(native ? "embeddings" : "data").toArray();
-        if (vectors.size() != 1) return response;
-        response.embedding = native ? vectors.first().toArray() :
-            vectors.first().toObject().value("embedding").toArray();
-        if (response.embedding.isEmpty() || response.embedding.size() > 8192) return response;
-        for (const auto &value : std::as_const(response.embedding))
-            if (!value.isDouble()) return response;
+        if (vectors.size() != count) return response;
+        QSet<int> seen;
+        for (int i = 0; i < count; ++i) {
+            const auto item = vectors.at(i).toObject();
+            const int position = native ? i : item.value("index").toInt(count == 1 && !item.contains("index") ? 0 : -1);
+            if (position < 0 || position >= count || seen.contains(position)) return response;
+            seen.insert(position);
+            const auto row = native ? vectors.at(i).toArray() : item.value("embedding").toArray();
+            if (row.isEmpty() || row.size() > 8192) return response;
+            if (!i) {
+                response.dimension = row.size();
+                response.vectors.resize(count * row.size());
+                if (count == 1) response.embedding = row;
+            }
+            if (row.size() != response.dimension) return response;
+            double norm = 0;
+            for (const auto &value : row) {
+                if (!value.isDouble() || !std::isfinite(value.toDouble())) return response;
+                norm = std::hypot(norm, value.toDouble());
+            }
+            if (!norm || !std::isfinite(norm)) return response;
+            for (int j = 0; j < row.size(); ++j)
+                response.vectors[position * row.size() + j] = float(row.at(j).toDouble() / norm);
+        }
     } else {
         const auto choices = object.value("choices").toArray();
         if (native ? !object.value("done").toBool() : choices.size() != 1) return response;
@@ -139,7 +160,11 @@ Error Client::start(const Request &request, const Confirm &confirm, Completion d
 
 Error Client::send(const Request &request, const Confirm &confirm, Completion done, bool diagnostic) {
     if (active) return Error::Busy;
-    if (!enabled()) return Error::Disabled;
+    const bool embedding = request.operation == Operation::Embed;
+    if (!(embedding ? canEmbed() : enabled())) return Error::Disabled;
+    if (request.batch.size() > 8 || (!embedding && !request.batch.isEmpty())) return Error::Invalid;
+    const int count = qMax(1, int(request.batch.size()));
+    const int limitBytes = embedding ? count * 8192 * 32 + 4096 : maxBytes;
     const bool native = settings.value("llm_provider") == "ollama";
     const auto op = request.operation;
     const auto role = prefix(request.role);
@@ -160,13 +185,15 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     } else if (op == Operation::Models) {
         path += native ? "/api/tags" : "/models";
     } else {
-        if (request.input.isEmpty() || request.input.toUtf8().size() > 8192) return Error::Budget;
+        if (request.batch.isEmpty() && (request.input.isEmpty() || request.input.toUtf8().size() > 8192)) return Error::Budget;
         body.insert("model", model);
         const auto keep = settings.value(role + "keep_alive");
         if (native && keep != "auto") body.insert("keep_alive", keep == "0" ? QJsonValue(0) : QJsonValue(keep));
         if (op == Operation::Embed) {
             path += native ? "/api/embed" : "/embeddings";
-            body.insert("input", request.input);
+            for (const auto &text : request.batch)
+                if (text.isEmpty() || text.toUtf8().size() > 8256) return Error::Budget;
+            body.insert("input", request.batch.isEmpty() ? QJsonValue(request.input) : QJsonArray::fromStringList(request.batch));
             if (native) body.insert("truncate", false);
         } else {
             path += native ? "/api/chat" : "/chat/completions";
@@ -230,7 +257,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
             const auto requested = generation;
             if (!confirm || !confirm(QObject::tr("List models at %1? [y/N]").arg(binding())) ||
                 requested != generation) return Error::Consent;
-        } else if (!authorize(confirm)) return Error::Consent;
+        } else if (!authorize(confirm, embedding)) return Error::Consent;
     }
     if (deadline.hasExpired()) return Error::Timeout;
     if (active) return Error::Busy;
@@ -261,16 +288,16 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     completion = std::move(done);
     if (op == Operation::Chat) evidence[request.role].sent = sent;
     auto *reply = active;
-    reply->setReadBufferSize(maxBytes + 1);
+    reply->setReadBufferSize(limitBytes + 1);
     QTimer::singleShot(deadline.remainingTime(), Qt::PreciseTimer, reply, [this, reply] {
         if (active == reply) cancel(Error::Timeout);
     });
-    connect(reply, &QNetworkReply::readyRead, this, [this, reply] {
+    connect(reply, &QNetworkReply::readyRead, this, [this, reply, limitBytes] {
         if (active != reply) return;
-        buffer += reply->read(maxBytes + 1 - buffer.size());
-        if (buffer.size() > maxBytes) cancel(Error::TooLarge);
+        buffer += reply->read(limitBytes + 1 - buffer.size());
+        if (buffer.size() > limitBytes) cancel(Error::TooLarge);
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, op, native, deadline, role = request.role] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, op, native, deadline, count, limitBytes, role = request.role] {
         if (active != reply) return;
         const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         Response result;
@@ -281,9 +308,9 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
         else if (reply->hasRawHeader("Content-Encoding") && reply->rawHeader("Content-Encoding") != "identity")
             result.error = Error::Invalid;
         else {
-            buffer += reply->read(maxBytes + 1 - buffer.size());
-            if (buffer.size() > maxBytes) result.error = Error::TooLarge;
-            else result = decode(buffer, op, native);
+            buffer += reply->read(limitBytes + 1 - buffer.size());
+            if (buffer.size() > limitBytes) result.error = Error::TooLarge;
+            else result = decode(buffer, op, native, count, limitBytes);
         }
         if (result.error == Error::None) {
             if (op == Operation::Models) {
