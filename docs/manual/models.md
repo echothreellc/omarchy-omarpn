@@ -84,7 +84,7 @@ active snapshot without opening the database.
 
 ## Keyword examples
 
-Both clients search 32 bundled English examples locally. Try `/help percent.discount`
+Both clients search 75 bundled English examples locally. Try `/help percent.discount`
 or `/help sale price` offline. Tab completes reference IDs. Help queries
 follow normal command history rules. Keep private questions in `/ask`.
 

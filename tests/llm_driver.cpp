@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
     const auto originalUrl = endpoint(config.value("llm_url"));
     for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
         if (it.key() == "init") continue;
-        if (!QStringList{"llm_url", "llm_provider", "llm_model", "llm_thinking", "llm_max_tokens", "llm_temperature"}.contains(it.key()) ||
+        if (!QStringList{"llm_url", "llm_provider", "llm_model", "llm_embedding_model", "llm_thinking", "llm_max_tokens", "llm_temperature"}.contains(it.key()) ||
             !config.assign(it.key(), it.value().toString())) return 2;
     }
     if (originalProvider != config.value("llm_provider") || originalUrl != endpoint(config.value("llm_url")))
@@ -129,10 +129,32 @@ int main(int argc, char **argv) {
         settings.insert(key, config.value(QString("llm_") + key));
     settings.insert("url", endpoint(config.value("llm_url")).toString());
     settings.insert("network_http", networkHttp(endpoint(config.value("llm_url"))));
+    settings.insert("embedding_model", config.value("llm_embedding_model"));
     emitObject(settings);
+    Client retrieval(config);
+    retrieval.reserveEmbedding = reserve;
     while (true) {
         const auto job = receive();
         if (job.isEmpty()) break;
+        if (job.contains("retrieve")) {
+            QJsonObject result;
+            const auto query = job.value("retrieve").toString();
+            retrieval.observeRanking = [&](const QList<Candidate> &ranking) {
+                for (bool hybrid : {false, true}) {
+                    QList<Candidate> order;
+                    const auto selected = choose(ranking, query, hybrid, 512, config.value("llm_embedding_model"), &order);
+                    QJsonArray rows;
+                    for (const auto &item : order.mid(0, 4))
+                        rows.append(QJsonArray{item.id, item.score, item.bonus});
+                    result.insert(selected.mode, rows);
+                    result.insert(selected.mode + "_selected", selected.ids.value(0));
+                }
+            };
+            retrieval.retrieval("test", query, [](const QString &) { return true; }, wait);
+            retrieval.observeRanking = {};
+            emitObject(result);
+            continue;
+        }
         if (job.contains("reference")) {
             QStringList tokens;
             for (const auto &token : job.value("reference").toArray()) tokens << token.toString();

@@ -1,3 +1,4 @@
+#include "knowledge.h"
 #include "llm.h"
 #include "restricted.h"
 #include <QCoreApplication>
@@ -53,7 +54,7 @@ int main(int argc, char **argv) {
     if (!file.open(QIODevice::ReadOnly)) return 1;
     const auto library = Terminal::Llm::strictObject(file.readAll());
     const auto entries = library.value("entries").toArray();
-    if (library.size() != 2 || library.value("version") != 1 || entries.size() < 30) return 1;
+    if (library.size() != 2 || library.value("version") != Terminal::Knowledge::revision || entries.size() < 75) return 1;
     QSet<QString> ids;
     for (const auto &entry : entries) verify(entry.toObject(), ids);
 }

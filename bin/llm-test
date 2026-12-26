@@ -5,4 +5,8 @@ if [[ ${1:-} != --help && ${1:-} != -h ]]; then
     cmake -S "$root" -B "$root/build" >/dev/null
     cmake --build "$root/build" --target omarpn_llm_driver -j"$(nproc)" >/dev/null
 fi
+if [[ ${1:-} == --test-retrieval ]]; then
+    shift
+    exec python3 -B "$root/tests/retrieval_evaluation.py" "$@"
+fi
 exec python3 -B "$root/tests/llm_benchmark.py" "$@"

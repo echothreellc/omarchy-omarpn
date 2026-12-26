@@ -67,8 +67,12 @@ struct Index {
 struct Candidate {
     QString id;
     double score;
+    double bonus = 0;
 };
 QList<Candidate> rank(const Index &index, const QList<float> &query);
+
+Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &question, bool hybrid,
+                            int budget, const QString &model, QList<Candidate> *ordered = nullptr);
 
 class Client : public QObject {
 public:
@@ -82,6 +86,7 @@ public:
     using Wait = std::function<void(Client &)>;
     std::function<void(const QString &)> progress;
     std::function<bool()> reserveEmbedding;
+    std::function<void(const QList<Candidate> &)> observeRanking;
     QString retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait);
     QString diagnostics(const QString &action, const Confirm &confirm, const Wait &wait);
     static QString prefix(Role role);

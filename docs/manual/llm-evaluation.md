@@ -249,3 +249,24 @@ The TUI showed 450 liters in 0.79 seconds. On repeat both showed
 `18 25 *` and 450 liters, in 0.81 seconds for the CLI and 0.99 seconds
 for the TUI. These timings include consent submission through review.
 This one-case check cannot establish overall accuracy or a speed difference.
+
+## Phase 9 standalone retrieval
+
+Run `bin/llm-test --test-retrieval --provider ollama --url http://127.0.0.1:11434 --embedding-model nomic-embed-text:v1.5 --dry-run`
+to check the plan. Remove the dry-run flag to approve the batch. This uses
+75 catalog documents in ten batches and 32 separate queries without a solver.
+
+On the remote Nomic v1.5 model both searches ranked the expected ID in the
+top four for 11/12 labeled held-out questions. Four more cases called for
+abstention. After filtering, semantic search selected four correct examples
+and two wrong ones, skipping ten. Hybrid selected ten correct examples and
+one wrong one, skipping five. Their mean reciprocal ranks through fourth
+place were 0.708 and 0.875 respectively.
+
+The first tuning pass could maximize utility by always abstaining. The
+second required at least 25% coverage on 16 tuning cases when feasible,
+then maximized correct selections minus twice the wrong ones. The resulting
+minimum similarity and lead were 0.65 and 0.025 for semantic search, 0.55
+and 0.04 for hybrid. Both passes used the same held-out set, so the second
+is a repeat check. Other models use provisional thresholds. Search quality
+alone cannot predict solver accuracy.

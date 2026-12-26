@@ -4,7 +4,7 @@
 namespace Terminal {
 struct Config;
 namespace Knowledge {
-inline constexpr int revision = 1;
+inline constexpr int revision = 2;
 struct Entry {
     QString id, title, question, expression, expected;
     QStringList phrases, excluded;
@@ -16,6 +16,7 @@ struct Entry {
 };
 
 const QList<Entry> &library();
+QString normalize(QString text);
 struct Selection {
     QString mode, reason, details;
     QStringList ids, hints;

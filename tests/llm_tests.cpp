@@ -207,6 +207,12 @@ int main(int argc, char **argv) {
     CHECK(run(batch, R"({"data":[{"index":0,"embedding":[1]}]})").error == Error::Invalid);
     const auto ordered = run(batch, R"({"data":[{"index":1,"embedding":[3,4]},{"index":0,"embedding":[1,0]}]})");
     CHECK(ordered.vectors == QList<float>({1, 0, .6f, .8f}));
+    const QList<Candidate> close{{"percent.of", .72}, {"percent.discount", .71}};
+    CHECK(choose(close, "20% off", false, 512, "nomic-embed-text").ids.isEmpty());
+    CHECK(choose(close, "20% off", true, 512, "nomic-embed-text").ids == QStringList{"percent.discount"});
+    CHECK(choose(close, "20% of", true, 512, "nomic-embed-text").ids == QStringList{"percent.of"});
+    CHECK(choose(close, "20% off", true, 1, "nomic-embed-text").ids.isEmpty());
+    CHECK(choose({{"percent.of", .1}}, "20% of", true, 512, "nomic-embed-text").ids.isEmpty());
     Index tie;
     tie.ids = {"z", "a"};
     tie.dimension = 2;

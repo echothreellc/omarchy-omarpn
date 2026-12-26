@@ -135,26 +135,19 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     }
     const auto elapsed = timer.restart();
     const auto candidates = rank(index, response.vectors);
-    selection.mode = "semantic";
-    selection.details = QString("embedding_model = %1  embedding_ms = %2  search_us = %3  candidates = %4")
-        .arg(model).arg(elapsed).arg(timer.nsecsElapsed() / 1000).arg(candidates.size());
-    for (const auto &candidate : candidates.mid(0, 4))
-        selection.details += QString("\n%1  %2").arg(candidate.id).arg(candidate.score, 0, 'f', 5);
-    if (candidates.isEmpty() || candidates.first().score < 0.5 ||
-        (candidates.size() > 1 && candidates.first().score - candidates.at(1).score < 0.01)) {
-        selection.reason = "ambiguous";
-        return Error::None;
+    const auto micros = timer.nsecsElapsed() / 1000;
+    if (observeRanking) observeRanking(candidates);
+    const int budget = settings.value("llm_retrieval_budget").toInt();
+    const bool hybrid = selection.mode == "hybrid";
+    const bool diagnostic = selection.mode.isEmpty();
+    selection = choose(candidates, question, hybrid, budget, model);
+    if (diagnostic) {
+        const auto alternate = choose(candidates, question, true, budget, model);
+        selection.details += "\n" + alternate.details + "\nhybrid_selected = " +
+            alternate.ids.join(", ") + " " + alternate.reason + "\n" + alternate.hints.join("");
     }
-    for (const auto &e : Knowledge::library()) {
-        if (e.id != candidates.first().id) continue;
-        const int size = e.hint().toUtf8().size();
-        if (size > settings.value("llm_retrieval_budget").toInt()) selection.reason = "reference budget";
-        else {
-            selection.ids << e.id;
-            selection.hints << e.hint();
-            selection.estimate = size;
-        }
-    }
+    selection.details.prepend(QString("embedding_model = %1  cache = %2  embedding_ms = %3  search_us = %4  candidates = %5\n")
+        .arg(model, index.cache).arg(elapsed).arg(micros).arg(candidates.size()));
     return Error::None;
 }
 
@@ -197,5 +190,58 @@ QString Client::statusLocal() const {
         .arg(index.values.size() * sizeof(float)).arg(index.rebuilt)
         .arg(index.cache, settings.value("llm_retrieval_cache"), settings.value("llm_retrieval_backend")) +
         "\npending = " + QString::number(Knowledge::library().size() - index.ids.size()) + "\n" + index.warning;
+}
+}
+
+namespace Terminal::Llm {
+Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &question, bool hybrid,
+                            int budget, const QString &model, QList<Candidate> *ordered) {
+    Knowledge::Selection result;
+    result.mode = hybrid ? "hybrid" : "semantic";
+    const auto text = Knowledge::normalize(question);
+    const auto matches = [&](const QString &phrase) { return text.contains(" " + phrase + " "); };
+    QMap<QString, const Knowledge::Entry *> entries;
+    for (const auto &e : Knowledge::library()) if (e.supported) entries.insert(e.id, &e);
+    QList<Candidate> candidates;
+    QStringList excluded;
+    for (auto item : ranked) {
+        const auto e = entries.value(item.id);
+        if (!e) continue;
+        if (hybrid) {
+            if (std::any_of(e->excluded.begin(), e->excluded.end(), matches)) {
+                excluded << item.id;
+                continue;
+            }
+            for (const auto &phrase : e->phrases)
+                if (matches(phrase)) item.bonus = qMax(item.bonus, qMin(.16, .04 * (1 + phrase.count(' '))));
+        }
+        candidates << item;
+    }
+    auto total = [](const Candidate &item) { return item.score + item.bonus; };
+    std::sort(candidates.begin(), candidates.end(), [&](const auto &a, const auto &b) {
+        return total(a) == total(b) ? a.id < b.id : total(a) > total(b);
+    });
+    if (ordered) *ordered = candidates;
+    const bool nomic = model.section('/', -1).startsWith("nomic-embed-text");
+    const double minimum = nomic && hybrid ? .55 : .65;
+    const double margin = nomic ? (hybrid ? .04 : .025) : .03;
+    result.details = QString("%1  minimum = %2  margin = %3").arg(result.mode).arg(minimum).arg(margin);
+    for (const auto &c : candidates.mid(0, 4))
+        result.details += QString("\n%1  %2  keyword +%3").arg(c.id).arg(c.score, 0, 'f', 5).arg(c.bonus);
+    if (!excluded.isEmpty()) result.details += "\nexcluded = " + excluded.join(", ");
+    if (candidates.isEmpty() || candidates.first().score < minimum) result.reason = "low similarity";
+    else if (candidates.size() > 1 && total(candidates[0]) - total(candidates[1]) < margin)
+        result.reason = "ambiguous";
+    else {
+        const auto &best = candidates.first();
+        const auto hint = entries.value(best.id)->hint();
+        if (hint.toUtf8().size() > budget) result.reason = "reference budget";
+        else {
+            result.ids << best.id;
+            result.hints << hint;
+            result.estimate = hint.toUtf8().size();
+        }
+    }
+    return result;
 }
 }

@@ -46,7 +46,7 @@ QStringList topics() {
     return ids;
 }
 
-static QString normalize(QString text) {
+QString normalize(QString text) {
     static const QRegularExpression separators("[^a-z0-9]+");
     return " " + text.toLower().replace('%', " percent ").replace(separators, " ").trimmed() + " ";
 }
