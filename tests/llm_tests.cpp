@@ -25,6 +25,11 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     const auto trip = recognize("180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?");
     CHECK(trip.groups().join(";") == "180_mi;2_hr 30_min +" && trip.target == "km/hr");
+    CHECK(trip.references().join(";") == "A = 180 mi;B = 2 hr + 30 min");
+    QStringList symbolic{"A","B","/"};
+    CHECK(trip.expand(symbolic) && symbolic.join(" ") == "180_mi 2_hr 30_min + /");
+    for (auto invalid : {QStringList{"A","A","/"}, QStringList{"B","C","+"}, QStringList{"A","2_hr","30_min","+","/"}})
+        CHECK(!trip.expand(invalid));
     CHECK(trip.inputs[0].source == "180 miles" && trip.inputs[1].offset == 13);
     CHECK(trip.binds({"180_mi","2_hr","30_min","+","/"}));
     CHECK(!trip.binds({"180_km","2_hr","30_min","+","/"}));
@@ -482,7 +487,7 @@ int main(int argc, char **argv) {
             const auto typedTrig = QString(trig).replace("\"30\"", "\"30_deg\"");
             const auto speed = QString(trig).replace(R"("30","sin")", R"("180_mi","2_hr","30_min","+","/")");
             const QString tripQuestion = "180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?";
-            replies = {speed};
+            replies = {QString(trig).replace(R"("30","sin")", R"("A","B","/")")};
             auto tripResult = solver.solveStory(tripQuestion);
             CHECK(tripResult.id && tripResult.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_km/hr convert");
             CHECK(wire.contains("Final target: km/hr"));

@@ -31,6 +31,41 @@ QStringList Measurements::directConversion(const QString &text) const {
     return groups().first().split(' ');
 }
 
+static QString identifier(qsizetype index) {
+    return QString(QChar('A' + int(index)));
+}
+
+QStringList Measurements::references() const {
+    QStringList labels;
+    for (const auto &item : inputs) {
+        if (item.group == labels.size()) labels << identifier(item.group) + " = ";
+        else labels.last() += " + ";
+        labels.last() += item.number + " " + item.unit;
+    }
+    return labels;
+}
+
+bool Measurements::expand(QStringList &tokens) const {
+    const auto expressions = groups();
+    QStringList resolved;
+    bool referenced = false;
+    for (const auto &token : std::as_const(tokens)) {
+        if (token.size() == 1 && token[0] >= 'A' && token[0] <= 'Z') {
+            const auto index = token[0].unicode() - 'A';
+            if (index >= expressions.size()) return false;
+            referenced = true;
+            resolved << expressions[index].split(' ');
+        } else resolved << token;
+        if (resolved.size() > 128) return false;
+    }
+    if (referenced)
+        for (const auto &token : std::as_const(tokens))
+            if (token.contains('_')) return false;
+    if (!binds(resolved)) return false;
+    tokens = resolved;
+    return true;
+}
+
 bool Measurements::binds(const QStringList &tokens) const {
     QStringList pending;
     for (const auto &input : inputs) pending << input.token();

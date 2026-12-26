@@ -310,9 +310,8 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                 [](const Measurement &m) { return QStringList{"deg","grad","rad"}.contains(m.unit); }) ||
                 angleCompatible(discoveryText, angle);
             if (!quantities.inputs.isEmpty()) {
-                request.instructions += "Use these exact quantity tokens once each, including units. "
-                    "Mixed groups are shown in RPN: " + quantities.groups().join("; ") +
-                    ". Do not convert or add unit factors. OmaRPN converts the final result.\n";
+                request.instructions += "Use each letter once as an RPN operand. OmaRPN handles units and conversion.\n"
+                    + quantities.references().join('\n') + '\n';
                 if (!quantities.target.isEmpty())
                     request.instructions += "Final target: " + quantities.target + ".\n";
             }
@@ -390,11 +389,11 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             discardStory();
             return proposal;
         }
-        if (!quantities.binds(proposal.tokens)) {
+        const auto original = proposal.tokens;
+        if (!quantities.expand(proposal.tokens)) {
             record("invalid source quantities");
             return fail(Error::Invalid);
         }
-        const auto original = proposal.tokens;
         if (!quantities.target.isEmpty())
             proposal.tokens << "1_" + quantities.target << "convert";
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,

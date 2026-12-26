@@ -17,6 +17,8 @@ struct Measurements {
     qsizetype targetStart = -1, targetEnd = -1;
     QStringList directConversion(const QString &text) const;
     QStringList groups() const;
+    QStringList references() const;
+    bool expand(QStringList &tokens) const;
     bool binds(const QStringList &tokens) const;
 };
 Measurements recognize(const QString &text, const QHash<QString, QString> &answers = {});
