@@ -91,10 +91,14 @@ git diff --check
 bin/release-check "$tag"
 bin/build
 LANG=en_US.UTF-8 bin/test
-bin/numeric-test --extended --seed 4829107
-LANG=en_US.UTF-8 bin/coverage
 LANG=en_US.UTF-8 bin/package "$tag"
 (cd build/release && sha256sum --check SHA256SUMS)
+stage=$(mktemp -d build/install.XXXXXX)
+package=$(awk '/[.]pkg[.]tar[.]zst$/ { print $2 }' build/release/SHA256SUMS)
+bsdtar -xf "build/release/$package" -C "$stage" usr
+LANG=en_US.UTF-8 bin/check-installed "$stage/usr"
+bin/numeric-test --extended --seed 4829107
+LANG=en_US.UTF-8 bin/coverage
 ```
 
 - [ ] Review and commit the release changes on the development branch.

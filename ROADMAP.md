@@ -17,7 +17,7 @@ retaining the checks in the [release checklist](docs/development/releasing.md).
   setup and test commands between local containers and GitHub Actions.
   Reproduce package extraction, including pacman’s documentation exclusions.
   Keep native x86_64 and ARM64 runners for release verification.
-- [ ] **2. Catch failures early.** Check version and tag consistency, release
+- [x] **2. Catch failures early.** Check version and tag consistency, release
   notes, download links, QML and desktop metadata first. Run the installed
   example and completion checks as soon as each package is available.
 - [ ] **3. Run independent checks in parallel.** Split coverage, sanitizers,
