@@ -67,7 +67,22 @@ def run(server, folder, cap, constrain=False, arms="ABCDE"):
         paired.main()
 
 
+def check_percentages():
+    # Verify the six independent answers without evaluating model expressions.
+    expected = {"growth": (351-260)*100/260, "discount-rate": (190-133)*100/190,
+                "original-price": 140*8/7, "unknown-base": 63*100/18,
+                "saving": 240*18/100, "total": 96*108/100}
+    cases = paired.cases_for("percentage18")
+    assert len(cases) == len({c["id"] for c in cases}) == 18
+    assert {(c["groups"][-1], c["locale"]) for c in cases} == {
+        (name, locale) for name in expected for locale in paired.freeze.LOCALES}
+    assert all(c["value"] == expected[c["groups"][-1]] for c in cases)
+    known = {c["question"] for c in paired.quality.catalog()}
+    assert all(c["question"] not in known for c in cases)
+
+
 if __name__ == "__main__":
+    check_percentages()
     with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.TemporaryDirectory() as folder:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -123,15 +138,16 @@ if __name__ == "__main__":
             with tempfile.TemporaryDirectory() as other:
                 run(server, other, 100, arms="guide")
                 guide = json.loads(next(Path(other).glob("*.json")).read_bytes())
-                assert guide["guide_extra"] == paired.GUIDE_EXTRA
+                extra = guide["guide_extra"]
+                assert len(extra.splitlines()) == 4 and "75 63 - 75 / 100 *" in extra
                 assert [r["arm"] for r in guide["rows"]] == ["A", "A4", "A4", "A"]
                 assert summary(guide)["all"]["comparisons"]["A-A4"]["ties"] == 2
                 assert server.structured == [False]*4
                 for row, prompt in zip(guide["rows"], server.prompts, strict=True):
                     assert row["decisions"] and row["embeddings"] and row["score"] == "pass"
                     assert "Choose by the requested result" in prompt
-                    assert prompt.replace(paired.GUIDE_EXTRA, "") == server.prompts[0]
-                    assert prompt.count(paired.GUIDE_EXTRA) == int(row["arm"] == "A4")
+                    assert prompt.replace(extra, "") == server.prompts[0]
+                    assert prompt.count(extra) == int(row["arm"] == "A4")
             server.malformed = True
             with tempfile.TemporaryDirectory() as other:
                 run(server, other, 100, constrain=True)

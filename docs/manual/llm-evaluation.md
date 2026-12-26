@@ -1136,3 +1136,48 @@ trials passed.
 Run `20261226T223118.653348Z` used 66 of 107 requests. The live check
 ended at clarification for ambiguous inputs. The offline solver test
 also exercised editing the question, reclassification and cancellation.
+
+## Multilingual percentage validation
+
+On December 26, 2026, a follow-up to 11G tested six fresh problems
+translated into English, German and French, with two passes per
+language and guide. The tested candidate extended the three examples
+from 11G with a fourth showing a positive discount rate. Both arms
+used prompt 21 and the same models, retrieval and classification.
+Prompt 22 includes the tested four examples in the shared guide.
+The live trial used the paired driver. Offline checks confirmed the
+example text matches the new default.
+
+| Correct answers | Earlier guide | Four extra examples |
+|---|---:|---:|
+| Percentage increase | 5/6 | 6/6 |
+| Discount rate | 2/6 | 6/6 |
+| Original price | 0/6 | 1/6 |
+| Unknown base | 0/6 | 1/6 |
+| Amount saved | 1/6 | 4/6 |
+| Total with tax | 6/6 | 6/6 |
+| **Overall** | **14/36** | **24/36** |
+
+English improved from 5 to 8 passes out of 12, German from 4 to 9
+and French from 5 to 7. Ten pairs gained a pass, none lost a pass
+and 26 tied on pass status. Incorrect proposals reaching review fell
+from 13 to 2. Unsolved trials rose from 9 to 10. Both arms stopped
+at classification on all four German and French ballot trials.
+The expanded guide still produced an exponentiation for one English
+ballot question and multiplied by the percentage amount for one French
+savings question. Check the formula before accepting an answer.
+
+Run `20261226T223708.391153Z` used 234 of 331 requests. The additional
+examples cost 117 input tokens per solver call. Median end-to-end
+latency rose from 3,101 to 4,357.5 ms. Median solver time rose from
+609.5 to 751 ms. These six problems test specific failure modes.
+Their pass rate does not estimate general accuracy.
+
+To preview the comparison, run the following from the repository root.
+The guide comparison keeps A on the earlier guide and uses the current
+guide for A4. Obtain approval for each live run before removing
+`--dry-run`.
+
+```sh
+bin/llm-test --paired --url "$OLLAMA_URL" --stage percentage18 --arms guide --repeat 2 --max-requests 331 --dry-run
+```

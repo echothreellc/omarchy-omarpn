@@ -32,6 +32,7 @@ struct FunctionSet {
 FunctionSet discover(QString question, const QMap<QString, double> &scores,
                      FunctionMode mode, const QString &angle, int budget = 512);
 
+QString percentageExamples();
 struct Selection {
     FunctionSet functions;
     QString mode, reason, details;
@@ -39,7 +40,7 @@ struct Selection {
     QMap<QString, double> functionScores;
     int estimate = 0;
     qint64 searchUs = 0;
-    QString percentageGuide(const QString &category) const;
+    QString percentageGuide(const QString &category, bool expanded = true) const;
     void adaptExamples(const QString &physicalCategory, int budget);
     void dropLast();
 };

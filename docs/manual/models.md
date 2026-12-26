@@ -216,6 +216,14 @@ The five basic operations are `+`, `-`, `*`, `/` and `sqrt`. The other 21 are `^
 `8 2 logx` returns 3. The percent operator keeps the original amount, so
 `200 15 % -` returns 170. The final stack must contain one real value.
 
+When the classifier selects money or percentages and ratios, or retrieval
+finds a percentage example, `/ask` includes a formula guide if the prompt
+budget and available operations allow it. Check which amount the question
+asks for. For example, after a 15% discount on 80, you pay 68. To recover
+the original price from 68, use `68 1 15 100 / - /`. To find a discount
+rate, divide the amount saved by the original price. A drop from 75 to
+63 gives a 16% discount with `75 63 - 75 / 100 *`.
+
 An explicit angle overrides the active DEG, RAD or GRAD mode for that operation.
 The solver receives the original question. With a physical System One category,
 the solver supplies native quantities and a separate optional output symbol.

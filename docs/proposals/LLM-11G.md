@@ -375,11 +375,16 @@ proposals reaching review separately from rejected expressions.
 
 ### Expanded percentage guide
 
-Pair A with A4 using `--arms guide`. Both use classification, semantic
+The original 11G experiment used three extra examples. For the follow-up
+with four examples, see [percentage validation](../manual/llm-evaluation.md#multilingual-percentage-validation).
+With prompt 22, `--arms guide` selects the earlier guide for A and the
+production guide for A4. Other comparisons use the production guide.
+
+In the original experiment, pair A with A4 using `--arms guide`. Both use classification, semantic
 retrieval and typed RPN. A4 appends three worked examples only when
 the existing percentage guide is present. The paired driver passes
 the extra text in memory for one trial. The journal records it as
-`guide_extra`. The standard clients do not use this extension.
+`guide_extra`. The standard clients at that revision did not use this extension.
 
 ```sh
 bin/llm-test --paired --url "$OLLAMA_URL" --stage core30+percent15+physical --arms guide --repeat 2 --max-requests 767 --dry-run

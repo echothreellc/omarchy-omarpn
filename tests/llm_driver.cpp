@@ -69,7 +69,7 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     }
 #ifdef OMARPN_PAIRED_DRIVER
     workspace.benchmarkInterpretation = job.value("structured").toBool();
-    config.saved.insert("benchmark_guide_extra", job.value("guide_extra").toString());
+    config.saved.insert("benchmark_base_guide", job.value("base_guide").toBool() ? "on" : "off");
     if (workspace.benchmarkInterpretation)
         workspace.benchmarkSchema = job.value("generation_schema").toObject();
     QElapsedTimer solverTime;
@@ -254,7 +254,7 @@ int main(int argc, char **argv) {
         settings.insert("locale", QLocale::system().name());
 #ifdef OMARPN_PAIRED_DRIVER
     settings.insert("generation_schema_supported", true);
-    settings.insert("guide_extra_supported", true);
+    settings.insert("guide_extra", Knowledge::percentageExamples());
     settings.insert("interpretation_prompt", Interpretation::promptRevision);
     settings.insert("interpretation_schema", Interpretation::schemaRevision);
 #endif

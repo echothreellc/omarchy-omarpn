@@ -18,11 +18,6 @@ import llm_quality as quality
 
 
 TYPED = ["A", "A1", "A2", "A3"]
-GUIDE_EXTRA = (
-    "Percentage increase from 48 to 66: 66 48 - 48 / 100 *\n"
-    "Original price if you paid 68 after 15% off: 68 1 15 100 / - /\n"
-    "39 is 65% of what number? 39 100 * 65 /\n"
-)
 CLASSIFIED = {"A", "A4", "B", "D", "A2"}
 RETRIEVED = {"A", "A4", "B", "C", "A1"}
 STRUCTURED = {"B", "C", "D", "E"}
@@ -45,6 +40,11 @@ def generation_schema():
 
 
 def cases_for(stage):
+    if stage == "percentage18":
+        problems = json.loads((freeze.HERE / "llm_percentage.json").read_bytes())
+        return [dict(id=f"pct-{c['id']}-{locale}", locale=locale, question=c[locale],
+                     groups=[stage, c["id"]], expect="solved", value=c["value"])
+                for c in problems for locale in freeze.LOCALES]
     if stage == "historical":
         return freeze.historical()
     if stage == "holdout":
@@ -72,8 +72,8 @@ def job(case, arm, args):
                 answers=case.get("answers", []))
     if arm in STRUCTURED and args.generation_schema:
         data["generation_schema"] = args.generation_schema
-    if arm == "A4":
-        data["guide_extra"] = GUIDE_EXTRA
+    if arm == "A" and "A4" in args.arms:
+        data["base_guide"] = True
     if arm in CLASSIFIED:
         data["decision"] = args.decision_model
     return data
@@ -102,8 +102,8 @@ def execute(args, cases, clients, settings):
     if args.generation_schema:
         require(cfg.get("generation_schema_supported"), "Rebuild the paired driver for schema mode")
     if "A4" in args.arms:
-        require(cfg.get("guide_extra_supported"), "Rebuild the paired driver for guide mode")
-        print("A4 adds these percentage examples:", GUIDE_EXTRA)
+        require(cfg.get("guide_extra"), "Rebuild the paired driver for guide mode")
+        print("A4 adds these percentage examples:", cfg["guide_extra"])
     docs = len(json.loads(bench.LIBRARY.read_bytes())["entries"])
     batches = (docs+7)//8 + (cfg["function_count"]+7)//8
     roles = sum(1 + 2*(a in CLASSIFIED) + (a in RETRIEVED) for a in args.arms)
@@ -132,7 +132,7 @@ def execute(args, cases, clients, settings):
                   driver=bench.digest(bench.DRIVER.read_bytes()), runner=bench.digest(Path(__file__).read_bytes()),
                   library=bench.digest(bench.LIBRARY.read_bytes()), complete=False, rows=[])
     if "A4" in args.arms:
-        report["guide_extra"] = GUIDE_EXTRA
+        report["guide_extra"] = cfg["guide_extra"]
     if args.generation_schema:
         report["generation_schema"] = args.generation_schema
     print(path, flush=True)
@@ -178,7 +178,7 @@ def main():
     p.add_argument("--decision-model", default="nimble:latest")
     p.add_argument("--embedding-model", default="nomic-embed-text:v1.5")
     p.add_argument("--stage", choices=["smoke10", "core30+percent15+physical", "historical",
-                                      "solver", "holdout"], default="smoke10")
+                                      "solver", "holdout", "percentage18"], default="smoke10")
     p.add_argument("--arms", choices=["AB", "BCDE", "ABCDE", "typed", "retrieval", "guide"], default="AB")
     p.add_argument("--repeat", type=int, default=2)
     p.add_argument("--max-requests", type=int, required=True)

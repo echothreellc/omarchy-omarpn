@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
     const auto prompt = storyRequest("private question");
     CHECK(prompt.input == "private question" && !prompt.instructions.contains(prompt.input));
     CHECK(prompt.instructions == storyRequest("other").instructions);
-    CHECK(prompt.instructions.startsWith("OmaRPN prompt=21 schema=4 catalog=2\n"));
+    CHECK(prompt.instructions.startsWith("OmaRPN prompt=22 schema=4 catalog=2\n"));
     const auto sample = parseProposal(prompt.instructions.section('\n', 3, 3));
     CHECK(sample.outcome == Outcome::Solved && sample.unit.isEmpty());
     CHECK(Restricted::Calculation::evaluate(Restricted::Profile::Story, sample.tokens).fullText() == "9");
@@ -575,9 +575,11 @@ int main(int argc, char **argv) {
             CHECK(wire.contains("No physical units used") && !wire.contains("Allowed units:"));
             CHECK(solve({scored(scores("no_units_used",.955,.1)),R"({"rpn":"5 20 *"})"},"5 * 20").result == "100");
             CHECK(wire.contains("No physical units used") && !wire.contains("Allowed units:"));
-            CHECK(!wire.contains("320 15 % +"));
+            CHECK(!wire.contains("320 15 % +") && !wire.contains("39 100 * 65 /"));
             const auto checkPercentGuide = [&] {
-                for (const auto &rpn : {"320 15 * 100 /","320 15 % +","320 15 % -"})
+                for (const auto &rpn : {"320 15 * 100 /","320 15 % +","320 15 % -",
+                                        "66 48 - 48 / 100 *","75 63 - 75 / 100 *",
+                                        "68 1 15 100 / - /","39 100 * 65 /"})
                     CHECK(wire.count(rpn) == 1);
             };
             const auto money = scores("currency",.97,.1);
@@ -592,6 +594,10 @@ int main(int argc, char **argv) {
             checkPercentGuide();
             CHECK(solve({scored(money),R"({"rpn":"320 15 % +"})"},"Total with tax?").result == "368");
             CHECK(solve({scored(money),R"({"rpn":"320 15 % -"})"},"Discounted price?").result == "272");
+            CHECK(solve({scored(percent),R"({"rpn":"66 48 - 48 / 100 *"})"}, "Growth from 48 to 66?").result == "37.5");
+            CHECK(solve({scored(money),R"({"rpn":"75 63 - 75 / 100 *"})"}, "Discount rate from $75 to $63?").result == "16");
+            CHECK(solve({scored(money),R"({"rpn":"68 1 15 100 / - /"})"}, "Paid $68 after 15% off. Original price?").result == "80");
+            CHECK(solve({scored(percent),R"({"rpn":"39 100 * 65 /"})"}, "39 is 65% of what?").result == "60");
             CHECK(!solve({scored(money),R"({"rpn":"1_m"})"}).id);
             CHECK(!solve({scored(percent),R"({"rpn":"1","target":"s"})"}).id);
             auto competing = money;

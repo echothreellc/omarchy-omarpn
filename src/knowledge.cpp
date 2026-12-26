@@ -112,18 +112,27 @@ FunctionSet discover(QString question, const QMap<QString, double> &scores, Func
     return result;
 }
 
-QString Selection::percentageGuide(const QString &category) const {
+QString percentageExamples() {
+    return "Percentage increase from 48 to 66: 66 48 - 48 / 100 *\n"
+           "Discount rate (positive) when price falls from 75 to 63: 75 63 - 75 / 100 *\n"
+           "Original price if you paid 68 after 15% off: 68 1 15 100 / - /\n"
+           "39 is 65% of what number? 39 100 * 65 /\n";
+}
+
+QString Selection::percentageGuide(const QString &category, bool expanded) const {
     if (!functions.tokens.contains("%")) return {};
     const bool relevant = category == "currency" || category == "percentage_ratio" ||
         (!ids.isEmpty() && std::any_of(library().cbegin(), library().cend(), [&](const Entry &entry) {
             return (entry.category == "percent" || entry.id.startsWith("percent.")) && ids.contains(entry.id);
         }));
     if (!relevant) return {};
-    return "Choose by the requested result. Use the user's numbers.\n"
+    QString guide = "Choose by the requested result. Use the user's numbers.\n"
            "15% of 320 (tax, tip or savings alone): 320 15 * 100 /\n"
            "Total including 15% tax or tip: 320 15 % +\n"
            "Price after 15% off: 320 15 % -\n"
            "% keeps the original amount. Never use % for the percentage amount alone.\n";
+    if (expanded) guide += percentageExamples();
+    return guide;
 }
 
 // Apply the same prompt contract to keyword and vector matches. Keep the

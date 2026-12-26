@@ -416,9 +416,13 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
         auto attempt = request;
         attempt.references = references;
         bool reducedCatalog = false, omitGuide = false;
+        bool expandedGuide = true;
+#ifdef OMARPN_11G_FIXTURE
+        expandedGuide = preferences.saved.value("benchmark_base_guide") != "on";
+#endif
         Error error;
         while (true) {
-            const auto guide = omitGuide ? QString() : attempt.references.percentageGuide(category);
+            const auto guide = omitGuide ? QString() : attempt.references.percentageGuide(category, expandedGuide);
 #ifdef OMARPN_11G_FIXTURE
             if (structured) {
                 attempt = Interpretation::request(question, attempt.references, category, angle,
@@ -431,9 +435,6 @@ Llm::Solution Workspace::solveStory(QString question, bool interactive) {
             {
                 attempt.instructions = request.instructions + attempt.references.functions.lines.join("") +
                                        attempt.references.hints.join("") + guide;
-#ifdef OMARPN_11G_FIXTURE
-                if (!guide.isEmpty()) attempt.instructions += preferences.saved.value("benchmark_guide_extra");
-#endif
             }
             error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
             if (error != Error::Budget) break;

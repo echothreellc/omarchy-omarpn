@@ -153,8 +153,8 @@ Llm::Request request(const QString &question, Knowledge::Selection selected,
     const auto physical = Llm::UnitDecision::isPhysical(category);
     if (physical) {
         // Keep the pinned System One glossary and target list, excluding
-        // prompt 21's incompatible inline-measurement instructions.
-        static_assert(Llm::promptRevision == 21, "Review the 11G glossary adapter");
+        // prompt 22's incompatible inline-measurement instructions.
+        static_assert(Llm::promptRevision == 22, "Review the 11G glossary adapter");
         const auto hint = Llm::UnitDecision::hint(category);
         const auto start = hint.indexOf("Allowed units:");
         const auto end = hint.indexOf("For every given number");
