@@ -332,7 +332,11 @@ cache invalidates pending writes. Provider calls hold no SQLite transaction.
 Both clients record last use separately from build time. Cache use
 expires inactive model indexes after 90 days by default. Set
 `llm_cache_days` to 1–3650 days or 0 to disable age-based expiry.
-A busy database can defer cleanup until a later use.
+The database budget `llm_cache_mib` defaults to 32 MiB (1–64 MiB).
+Cleanup evicts the least recently used inactive catalogs first and
+reclaims free pages when possible. Active indexes take priority over
+the budget. A busy database can defer cleanup until a later use.
+No background process runs.
 
 Use `/llm retrieval clear` for the configured namespace. With the embedding
 model unset, confirm to clear all catalog vectors. Status reports the last

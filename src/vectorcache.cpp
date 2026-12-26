@@ -156,6 +156,10 @@ bool Lease::open(const QByteArray &key) {
     if (fd >= 0 || key.size() != 32) return false;
     Database db;
     if (!db.open()) return false;
+    return openFile(key);
+}
+bool Lease::openFile(const QByteArray &key) {
+    if (key.size() != 32) return false;
     name = key;
     fd = ::open(lockPath(key), O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
     struct stat st{};
@@ -355,7 +359,7 @@ bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const 
         sqlite3_bind_int64(usage.s,2,now) == SQLITE_OK && sqlite3_step(usage.s) == SQLITE_DONE && db.exec("COMMIT") && lease->publish();
 }
 
-bool maintain(const QList<QByteArray> &active, int days, qint64 now) {
+bool maintain(const QList<QByteArray> &active, int days, qint64 now, qint64 budget) {
     Database db;
     if (!db.open() || !db.exec("BEGIN IMMEDIATE")) return false;
     Statement touch;
@@ -365,18 +369,38 @@ bool maintain(const QList<QByteArray> &active, int days, qint64 now) {
         if (sqlite3_bind_int64(touch.s,1,now) != SQLITE_OK || !touch.blob(2,key) ||
             sqlite3_step(touch.s) != SQLITE_DONE) return false;
     }
-    if (days > 0) {
+    const auto pageSize = db.scalar("PRAGMA page_size");
+    const auto pages = db.scalar("PRAGMA page_count");
+    if (pageSize <= 0 || pages <= 0 || budget <= 0) return false;
+    const auto cutoff = now - days * 86400LL;
+    // Bound work per use. Freed pages count towards the budget until VACUUM
+    // succeeds, but must not cause additional namespaces to be evicted.
+    QList<QPair<QByteArray,qint64>> candidates;
+    {
         Statement old;
-        if (!old.prepare(db, "SELECT ns FROM cache_usage WHERE used<? ORDER BY used LIMIT 64") ||
-            sqlite3_bind_int64(old.s,1,now - days * 86400LL) != SQLITE_OK) return false;
-        QList<QByteArray> expired;
+        if (!old.prepare(db, "SELECT ns,used FROM cache_usage ORDER BY used,ns LIMIT 128")) return false;
         int rc;
-        while ((rc = sqlite3_step(old.s)) == SQLITE_ROW) expired << old.bytes(0);
+        while ((rc = sqlite3_step(old.s)) == SQLITE_ROW)
+            candidates.append({old.bytes(0),sqlite3_column_int64(old.s,1)});
         if (rc != SQLITE_DONE) return false;
-        for (const auto &key : std::as_const(expired))
-            if (key.isEmpty() || !erase(db,key)) return false;
     }
-    return db.exec("COMMIT");
+    for (const auto &[key,used] : std::as_const(candidates)) {
+        if (active.contains(key)) continue;
+        const auto free = db.scalar("PRAGMA freelist_count");
+        if (free < 0) return false;
+        if ((!days || used >= cutoff) && (pages-free)*pageSize <= budget) break;
+        // Never wait on another client while holding the SQLite writer lock.
+        Lease idle;
+        if (!idle.openFile(key) || !idle.acquire(QDeadlineTimer(0))) continue;
+        if (!erase(db,key)) return false;
+        ::unlink(lockPath(key));
+    }
+    if (!db.exec("COMMIT")) return false;
+    // A reader may prevent compaction. Keep the committed eviction and
+    // retry reclamation on a later use, without evicting the active index.
+    if (pages*pageSize > budget && db.scalar("PRAGMA freelist_count") > 0)
+        db.exec("VACUUM");
+    return true;
 }
 
 bool clear(const QByteArray &key) {
@@ -407,7 +431,7 @@ bool Lease::current(const QByteArray &) const { return false; }
 bool Lease::refreshed() const { return false; }
 bool Lease::publish() { return false; }
 void Lease::release() {}
-bool maintain(const QList<QByteArray> &, int, qint64) { return false; }
+bool maintain(const QList<QByteArray> &, int, qint64, qint64) { return false; }
 bool clear(const QByteArray &) { return false; }
 #endif
 }

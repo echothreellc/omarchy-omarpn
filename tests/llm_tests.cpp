@@ -27,6 +27,9 @@ int main(int argc, char **argv) {
     CHECK(!settings.assign("llm_retrieval_cache", "memory"));
     const auto lookup = [&](const QString &text) { return Terminal::Knowledge::select(text, settings); };
     CHECK(settings.value("llm_retrieval_count") == "2" && settings.value("llm_retrieval_budget") == "512");
+    CHECK(settings.value("llm_cache_days") == "90" && settings.value("llm_cache_mib") == "32");
+    CHECK(settings.assign("llm_cache_days","0") && !settings.assign("llm_cache_days","-1"));
+    CHECK(settings.assign("llm_cache_mib","1") && !settings.assign("llm_cache_mib","65"));
     CHECK(lookup("20% of 450").mode == "off");
     CHECK(settings.assign("llm_retrieval_mode", "keywords"));
     CHECK(lookup("20% of 450").ids == QStringList{"percent.of"});

@@ -113,6 +113,37 @@ int main(int argc, char **argv) {
     CHECK(Cache::save(key, hashes, index));
     CHECK(Cache::clear({}));
     CHECK(Cache::read(key, hashes, snapshot) && snapshot.rows.isEmpty());
+    // Use enough overflow pages to distinguish live and free space.
+    Index large = index;
+    large.dimension = 4096;
+    large.values.fill(0, large.ids.size()*large.dimension);
+    large.values[0] = large.values[large.dimension] = 1;
+    const auto third = Cache::digest("recent");
+    CHECK(Cache::save(key,hashes,large));
+    CHECK(Cache::save(other,hashes,large));
+    CHECK(Cache::save(third,hashes,large));
+    CHECK(Cache::maintain({other},0,100));
+    CHECK(Cache::maintain({third},0,200));
+    const auto full = Cache::fileSize();
+    CHECK(sqlite3_open(path,&db) == SQLITE_OK);
+    execute("BEGIN; SELECT * FROM vectors_v1");
+    CHECK(!Cache::maintain({key},0,300,full - 8192));
+    CHECK(number("SELECT count(*) FROM cache_usage") == 3);
+    execute("ROLLBACK");
+    sqlite3_close(db);
+    CHECK(Cache::maintain({key},0,300,full - 8192));
+    CHECK(Cache::fileSize() < full);
+    CHECK(Cache::read(other,hashes,snapshot) && snapshot.rows.isEmpty());
+    CHECK(Cache::read(third,hashes,snapshot) && snapshot.rows.size() == 2);
+    {
+        Cache::Lease inUse;
+        CHECK(inUse.open(third) && inUse.acquire(QDeadlineTimer(0)));
+        CHECK(Cache::maintain({key},1,999999,1));
+        CHECK(Cache::read(third,hashes,snapshot) && snapshot.rows.size() == 2);
+    }
+    CHECK(Cache::maintain({key},0,1000000,1));
+    CHECK(Cache::read(third,hashes,snapshot) && snapshot.rows.isEmpty());
+    CHECK(Cache::read(key,hashes,snapshot) && snapshot.rows.size() == 2);
     QFile file(path);
     CHECK(file.open(QIODevice::WriteOnly));
     file.write("broken");

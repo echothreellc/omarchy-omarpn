@@ -31,6 +31,8 @@ class Lease {
     bool held = false;
     quint64 initial = 0;
     QByteArray name;
+    bool openFile(const QByteArray &key);
+    friend bool maintain(const QList<QByteArray> &, int, qint64, qint64);
 public:
     Lease() = default;
     ~Lease();
@@ -43,6 +45,6 @@ public:
 };
 bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const Index &index, Lease *lease = nullptr);
 qint64 fileSize();
-bool maintain(const QList<QByteArray> &active, int days, qint64 now);
+bool maintain(const QList<QByteArray> &active, int days, qint64 now, qint64 budget = 32LL * 1024 * 1024);
 bool clear(const QByteArray &key);
 }

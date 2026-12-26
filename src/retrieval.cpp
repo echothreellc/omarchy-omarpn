@@ -143,7 +143,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     }
     // Maintenance is best effort. A busy writer must not invalidate a usable index.
     Cache::maintain({cacheKey(), cacheKey(true)}, settings.value("llm_cache_days").toInt(),
-                    QDateTime::currentSecsSinceEpoch());
+                    QDateTime::currentSecsSinceEpoch(), settings.value("llm_cache_mib").toLongLong() * 1024 * 1024);
     databaseBytes = Cache::fileSize();
     for (auto &held : leases) held.release();
     if (question.isEmpty()) return Error::None;
@@ -241,7 +241,7 @@ QString Client::retrieval(const QString &action, const QString &question, const 
             return Cache::save(probeKey, hashes, sample, &probe) ? "probe = recorded" : failure(Error::CacheUnavailable);
         }
         Cache::maintain({probeKey, cacheKey(), cacheKey(true)}, settings.value("llm_cache_days").toInt(),
-                        QDateTime::currentSecsSinceEpoch());
+                        QDateTime::currentSecsSinceEpoch(), settings.value("llm_cache_mib").toLongLong() * 1024 * 1024);
         const auto &saved = previous.rows.first();
         double squared = 0;
         if (saved.size() == reply.vectors.size()) {
@@ -298,6 +298,8 @@ QString Client::statusLocal() const {
         QString("\nfunctions = %1/%2").arg(functionIndex.ids.size()).arg(Restricted::functions().size()) +
         "\npending = " + QString::number(documents - index.ids.size()) +
         "\nschema = " + (databaseBytes < 0 ? QString("unknown") : QString::number(Cache::schemaVersion)) +
+        "\nbudget_mib = " + settings.value("llm_cache_mib") +
+        "\nretention_days = " + settings.value("llm_cache_days") +
         "\ndatabase_bytes = " + (databaseBytes < 0 ? QString("unknown") : QString::number(databaseBytes)) +
         "\nfingerprint = " + (canEmbed() ? QString::fromLatin1(cacheKey().toHex()) : QString("unknown")) +
         "\nrebuild_requests = " + QString::number(calls(documents) + calls(Restricted::functions().size())) +
