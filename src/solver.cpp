@@ -1,5 +1,4 @@
 #include "solver.h"
-#include "measurements.h"
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -103,8 +102,6 @@ QString Solution::review(const QString &question) const {
     }
     if (!explanation.isEmpty()) sections << explanation.join('\n');
     if (solved) {
-        if (!groups.isEmpty()) sections << QObject::tr("Quantities") + ": " + groups.join("; ");
-        if (!targetUnit.isEmpty()) sections << QObject::tr("Target") + ": " + targetUnit;
         sections << "RPN: " + tokens.join(' ') + "\nOmaRPN: " + result;
         if (!angle.isEmpty()) sections.last() += " (" + angle + ")";
         if (!verifiedUnit.isEmpty()) sections << QObject::tr("Units verified") + ": " + verifiedUnit;
@@ -129,17 +126,6 @@ static QString angleLabel(const QStringList &tokens, const QString &angle) {
     return {};
 }
 
-// Never silently interpret explicit units in a different calculator mode.
-// A mismatch removes trigonometry from the model's available operations.
-static bool angleCompatible(QString text, const QString &angle) {
-    text = Knowledge::normalize(text.replace("°", " deg "));
-    static const QRegularExpression units(R"((?:^|\d| )(deg(?:rees?)?|rad(?:ians?)?|grad(?:s|ians?)?)(?= ))");
-    auto it = units.globalMatch(text);
-    while (it.hasNext())
-        if (!it.next().captured(1).toUpper().startsWith(angle)) return false;
-    return true;
-}
-
 Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QString &expression) {
     const auto tokens = expression.simplified().split(' ', Qt::SkipEmptyParts);
     const auto calculation = reviewStory(proposal.id, tokens, StorySource::Edit);
@@ -150,7 +136,7 @@ Workspace::StoryStatus Workspace::editStory(Llm::Solution &proposal, const QStri
         proposal.unit.clear();
         proposal.repaired = false;
     }
-    proposal.tokens = story->expression.isEmpty() ? tokens : story->expression.split(' ');
+    proposal.tokens = tokens;
     proposal.verifiedUnit = calculation->unit();
     proposal.angle = angleLabel(tokens, engine.angleUnit());
     proposal.result = calculation->display();
@@ -190,55 +176,6 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     QJsonArray exchanges;
     // Leave at least half of the inference deadline for solving.
     request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
-    QHash<QString,QString> answers;
-    Measurements quantities;
-    auto identify = [&]() -> Error {
-        if (benchmarkScalar) return Error::None;
-        quantities = recognize(discoveryText, answers);
-        while (!quantities.ambiguity.isEmpty()) {
-            if (exchanges.size() >= 2 || !clarifyStory) return Error::ClarificationLimit;
-            const auto prompt = QObject::tr("Which unit for %1? (%2)")
-                .arg(quantities.ambiguity, quantities.choices.join(" / "));
-            const auto remaining = request.deadline.remainingTimeNSecs();
-            if (remaining <= 0) return Error::Timeout;
-            const auto answer = clarifyStory(prompt);
-            request.deadline.setPreciseRemainingTime(0, remaining, Qt::PreciseTimer);
-            if (!current() || !answer || answer->trimmed().isEmpty()) return Error::Cancelled;
-            if (answer->toUtf8().size() > 8192) return Error::Budget;
-            answers.insert(quantities.choices.first(), *answer);
-            exchanges.append(QJsonObject{{"question", prompt}, {"answer", *answer}});
-            quantities = recognize(discoveryText, answers);
-        }
-        if (!exchanges.isEmpty())
-            request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
-                {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
-        return quantities.invalid ? Error::Invalid : Error::None;
-    };
-    auto reviewed = [&](Solution proposal, Restricted::Calculation calculation) {
-        proposal.groups = quantities.groups();
-        proposal.targetUnit = story->targetUnit = quantities.target;
-        proposal.verifiedUnit = calculation.unit();
-        if (!proposal.groups.isEmpty()) proposal.unit.clear();
-        proposal.result = calculation.display();
-        proposal.angle = angleLabel(proposal.tokens, angle);
-        proposal.id = id;
-        story->calculation = std::move(calculation);
-        story->expression = proposal.tokens.join(' ');
-        return proposal;
-    };
-    if (auto error = identify(); error != Error::None) return fail(error);
-    auto direct = quantities.directConversion(question);
-    if (!direct.isEmpty()) {
-        direct << "1_" + quantities.target << "convert";
-        auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, direct,
-            {}, request.deadline, {}, 360, true);
-        if (calculation.error() != Restricted::Error::None) return fail(Error::Invalid);
-        Solution local;
-        local.error = Error::None;
-        local.outcome = Outcome::Solved;
-        local.tokens = direct;
-        return reviewed(local, std::move(calculation));
-    }
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     if (!preferences.value("llm_decision_model").isEmpty()) {
         Request hint;
@@ -310,29 +247,9 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     for (int call = 1; call <= maxCalls; ++call) {
         if (!current()) return fail(Error::Cancelled);
         if (!repairing) {
-            if (call > 1) {
-                if (auto error = identify(); error != Error::None) return fail(error);
-            }
             references = {};
             if (auto error = retrieve(); error != Error::None) return fail(error);
-            const bool compatible = std::any_of(quantities.inputs.begin(), quantities.inputs.end(),
-                [](const Measurement &m) { return QStringList{"deg","grad","rad"}.contains(m.unit); }) ||
-                angleCompatible(discoveryText, angle);
-            if (!quantities.inputs.isEmpty()) {
-                if (exchanges.isEmpty()) request.input = quantities.substitute(question);
-                request.instructions.replace("7 plus 2", "A plus B").replace("7 2 +", "A B +");
-                request.instructions += "Use the given letters exactly once. Never replace them with numbers. "
-                    "All listed measurements and units are known. OmaRPN converts the result.\n"
-                    + quantities.references().join('\n') + '\n';
-                if (!quantities.target.isEmpty())
-                    request.instructions += "Final target: " + quantities.target +
-                        ". Return the formula in the original units. No conversion factors.\n";
-            }
-            references.functions = Knowledge::discover(discoveryText, references.functionScores, policy,
-                                                       compatible ? angle : QString());
-            if (!compatible)
-                request.instructions += "Angle unit conflicts with calculator mode " + angle +
-                                        ". Return unsupported for trigonometry.\n";
+            references.functions = Knowledge::discover(discoveryText, references.functionScores, policy, angle);
         }
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;
@@ -351,8 +268,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             else if (!benchmarkFunctions && !reducedCatalog) {
                 // Preserve explicitly requested functions before trimming by size.
                 reducedCatalog = true;
-                attempt.references.functions = Knowledge::discover(discoveryText, {}, Knowledge::FunctionMode::Lexical,
-                    angleCompatible(discoveryText, angle) ? angle : QString());
+                attempt.references.functions = Knowledge::discover(discoveryText, {}, Knowledge::FunctionMode::Lexical, angle);
             } else if (!attempt.references.functions.tokens.isEmpty()) attempt.references.functions.dropLast();
             else break;
         }
@@ -389,10 +305,6 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (proposal.outcome != Outcome::Solved) {
             record(proposal.error != Error::None ? "invalid JSON contract" :
                    proposal.outcome == Outcome::Clarification ? "clarification" : "unsupported");
-            if (proposal.outcome == Outcome::Clarification && quantities.alreadyKnown(proposal.text)) {
-                if (retry("The requested unit is already specified. Use the supplied letters.")) continue;
-                return fail(Error::Invalid);
-            }
             if (proposal.outcome == Outcome::Clarification && clarifyStory) {
                 if (exchanges.size() >= 2) return fail(Error::ClarificationLimit);
                 const auto remaining = request.deadline.remainingTimeNSecs();
@@ -403,6 +315,8 @@ Llm::Solution Workspace::solveStory(const QString &question) {
                 if (answer->toUtf8().size() > 8192) return fail(Error::Budget);
                 discoveryText += " " + *answer;
                 exchanges.append(QJsonObject{{"question", proposal.text}, {"answer", *answer}});
+                request.input = QString::fromUtf8(QJsonDocument(QJsonObject{
+                    {"task", question}, {"clarifications", exchanges}}).toJson(QJsonDocument::Compact));
                 // Keep untrusted follow-ups in the user message. A repair hint
                 // belongs only to the one call following the arithmetic error.
                 request.instructions = initial.instructions;
@@ -412,38 +326,28 @@ Llm::Solution Workspace::solveStory(const QString &question) {
             discardStory();
             return proposal;
         }
-        const auto original = proposal.tokens;
-        if (!quantities.expand(proposal.tokens)) {
-            record("invalid source quantities");
-            if (!quantities.inputs.isEmpty() && retry("Use each supplied letter once. Do not convert.")) continue;
-            return fail(Error::Invalid);
-        }
-        if (!quantities.target.isEmpty() && quantities.extraFactor(proposal.tokens, discoveryText)) {
-            record("extra conversion factor");
-            if (retry("Remove the numeric conversion factor. OmaRPN applies it automatically.")) continue;
-            return fail(Error::Invalid);
-        }
-        if (!quantities.target.isEmpty())
-            proposal.tokens << "1_" + quantities.target << "convert";
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,
             {}, request.deadline, attempt.references.functions.tokens,
-            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0, true);
+            engine.degrees() ? 360 : angle == "GRAD" ? 400 : 0);
         if (request.deadline.hasExpired() || calculation.error() == Restricted::Error::Timeout) {
             record("timeout");
             return fail(Error::Timeout);
         }
         if (calculation.error() == Restricted::Error::None) {
             record("OK", proposal.tokens);
-            return reviewed(proposal, std::move(calculation));
+            proposal.result = calculation.display();
+            proposal.angle = angleLabel(proposal.tokens, angle);
+            proposal.id = id;
+            story->calculation = std::move(calculation);
+            story->expression = proposal.tokens.join(' ');
+            return proposal;
         }
         QString reason;
         if (calculation.arithmeticError() == Decimal::Error::DivisionByZero) reason = "division by zero";
         if (calculation.arithmeticError() == Decimal::Error::NegativeSquareRoot) reason = "negative square root";
-        if (calculation.arithmeticError() == Decimal::Error::IncompatibleUnits)
-            reason = "incompatible units";
         if (reason.isEmpty()) record("invalid RPN");
         else record(reason, proposal.tokens);
-        if (!reason.isEmpty() && retry(compact(QJsonArray::fromStringList(original)) + ": " + reason)) continue;
+        if (!reason.isEmpty() && retry(compact(QJsonArray::fromStringList(proposal.tokens)) + ": " + reason)) continue;
         if (calculation.error() == Restricted::Error::Underflow &&
             retry("Missing operand. Put both operands before a binary operator.")) continue;
         if (calculation.error() == Restricted::Error::ResultCount &&

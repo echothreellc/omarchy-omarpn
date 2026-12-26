@@ -419,7 +419,7 @@ or the quality of explanations.
 
 ## Phase 11E results
 
-Run `bin/llm-test --compare-units --url http://localhost:11434 --model gemma4:26b-mlx --decision-model tev1:latest --embedding-model nomic-embed-text:v1.5 --max-requests 327` with the appropriate server and installed models. The harness uses temporary settings, rotates the five configurations and saves a report under `build/llm-evaluation/`. It reserves each request before sending. The scalar baseline is available only in the harness.
+Run `bin/llm-test --compare-units --url http://localhost:11434 --model gemma4:26b-mlx --decision-model tev1:latest --embedding-model nomic-embed-text:v1.5 --max-requests 327` with the appropriate server and installed models. The harness uses temporary settings, rotates the five configurations and saves a report under `build/llm-evaluation/`. It reserves each request before sending. Current builds compare four configurations using scalar RPN. The historical typed path below was removed.
 
 On December 26, 2026, one pass used native Ollama over LAN HTTP, the full
 21-function catalog, automatic context and temperature, 4096 solver output
@@ -482,6 +482,8 @@ measure unanswered questions separately from incorrect proposals.
 
 ## Phase 11F simplification results
 
+These results describe the earlier local recognizer. Current builds send conversion questions to the solver.
+
 On December 26, 2026, Gemma `gemma4:26b-mlx` ran the 20 Phase 11E questions
 and six new ones once per stage. Each row builds on the preceding change.
 The last row enables one repair on the same build. All runs used native
@@ -521,7 +523,7 @@ Build the target `omarpn_llm_driver` at revisions `030178a`, `cc52876`,
 `753290e`, `a16eb28`, `5fcd76d`, `df834ad` and `0140ed7`, respectively.
 Copy the executables to `build/11f0` through `build/11f6` and copy the last
 one to `build/11f7`. For the two final configurations alone, use the
-current driver in both slots. Use a new report file for a new comparison.
+driver from `0140ed7` in both slots. Use a new report file for a new comparison.
 
 ```sh
 python3 -B tests/simplification_evaluation.py --url http://localhost:11434 \

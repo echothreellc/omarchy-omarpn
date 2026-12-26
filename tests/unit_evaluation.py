@@ -1,4 +1,4 @@
-"""Compare five unit-handling configurations using fixed questions only."""
+"""Compare four solver configurations on unit questions using fixed questions only."""
 import argparse
 from datetime import datetime, timezone
 import math
@@ -33,7 +33,7 @@ CASES = [
     ("percentage", "What is 15 percent of 240?", 36, ""),
 ]
 ANSWERS = {"volume": ["gal"], "mass": ["oz"]}
-ARMS = ["scalar", "typed", "decision", "embedding", "both"]
+ARMS = ["scalar", "decision", "embedding", "both"]
 
 
 def summarize(rows):
@@ -82,10 +82,11 @@ def evaluate(send, args):
         require(model in listing["models"], "Requested model unavailable")
         report["revisions"][model] = listing["models"][model]
     for i, (case, question, expected, unit) in enumerate(CASES):
-        for arm in ARMS[i%5:] + ARMS[:i%5]:
+        start = i % len(ARMS)
+        for arm in ARMS[start:] + ARMS[:start]:
             vector = arm in ("embedding", "both")
             job = dict(question=question, model=args.model, policy="full", examples=vector,
-                       scalar=arm=="scalar", radians=case=="rad", answers=ANSWERS.get(case, []),
+                       radians=case=="rad", answers=ANSWERS.get(case, []),
                        mode="semantic" if vector else "off")
             if arm in ("decision","both"):
                 job["decision"] = args.decision_model

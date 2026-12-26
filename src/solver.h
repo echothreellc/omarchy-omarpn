@@ -13,8 +13,8 @@ struct Solution {
     quint64 id = 0;
     bool repaired = false;
     QString text, unit, result, angle;
-    QStringList assumptions, tokens, groups;
-    QString targetUnit, verifiedUnit;
+    QStringList assumptions, tokens;
+    QString verifiedUnit;
     QString review(const QString &question = {}) const;
 };
 Solution parseProposal(const QString &content);

@@ -106,7 +106,7 @@ public:
     std::function<void(const QString &, const Llm::Response &, qint64)> decisionAttempt;
     std::function<bool()> reserveStoryCall;
     std::optional<Knowledge::FunctionMode> benchmarkFunctions;
-    bool benchmarkSkipExamples = false, benchmarkScalar = false;
+    bool benchmarkSkipExamples = false;
     std::function<void(const QString &, const Llm::Response &, bool, const Knowledge::Selection &)> storyAttempt;
     Llm::Solution solveStory(const QString &question);
     quint64 beginStory();
@@ -125,7 +125,7 @@ private:
         Restricted::Target target;
         QString session;
         std::optional<Restricted::Calculation> calculation;
-        QString expression, targetUnit;
+        QString expression;
     };
     quint64 storyId = 0;
     std::optional<Story> story;

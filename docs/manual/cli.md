@@ -386,9 +386,9 @@ Try `/help percent.discount` for an offline example. See
 Configure a [solver](models.md), then type `/ask What is half of 42?` at
 an idle interactive prompt. Keep typing on the same line after `/ask `.
 Press Enter to submit or Esc to cancel. Only follow-up questions use `?`. The RPN editor uses `>`.
-A complete conversion such as `/ask Convert 36_km/hr to m/s` opens
-review without contacting the provider. For other questions, check the
-destination with `/llm status`. Network HTTP sends questions
+Every `/ask` question, including conversion requests, uses the configured
+solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
+Check the destination with `/llm status`. Network HTTP sends questions
 immediately. HTTPS and loopback ask for confirmation once per configuration
 in each process. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
@@ -409,11 +409,9 @@ If prompted for elapsed time, enter `2 hours 30 minutes`. A possible review
 looks like this.
 
 ```text
-Quantities: 180_mi; 2_hr 30_min +
-Target: mi/hr
-RPN: 180_mi 2_hr 30_min + / 1_mi/hr convert
-OmaRPN: 72_mi/hr
-Units verified: mi/hr
+RPN: 180 2 30 60 / + /
+OmaRPN: 72
+Suggested unit (unverified): mi/hr
 Check whether the calculation answers your question.
 Enter Accept • E Edit RPN • Esc Discard
 ```

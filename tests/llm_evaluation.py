@@ -233,7 +233,7 @@ def main():
                 units.evaluate(send, args)
             report = json.loads(next(bench.OUTPUT.glob("units-*.json")).read_text())
             assert report["complete"] and report["requests"] == server.calls - initial <= 24
-            assert len(report["summary"]) == 5 and all(a["correct"] == 1 for a in report["summary"].values())
+            assert set(report["summary"]) == {"scalar", "decision", "embedding", "both"} and all(a["correct"] == 1 for a in report["summary"].values())
             assert report["summary"]["decision"]["fallback"] == 1
             assert "private-" not in json.dumps(report)
         assert snapshot() == before

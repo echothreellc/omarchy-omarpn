@@ -434,21 +434,14 @@ def check_tui_recovery(env, server, config):
 def check_parity(env, server):
     server.mode = "story"
     server.calls.clear()
-    server.answers = [dict(rpn="A 25 *"), dict(rpn="A sin")] * 2
+    server.answers = [dict(rpn="5 12 * 8 + 2.54 *", unit="cm"), dict(rpn="30 sin")] * 2
     for client in (binary.with_name("omarpn-cli"), binary):
         with terminal(env, "--fresh", client=client) as term:
-            before = len(server.calls)
             term.send("/ask Convert 5 feet 8 inches to centimeters.\r")
-            term.expect("OmaRPN: 172.72_cm")
-            term.expect("Discard")
-            term.send("\x1b")
-            time.sleep(.12)
-            assert len(server.calls) == before
-            term.send("/ask private pump 18 liters times 25\r")
             term.expect("[y/N]")
             term.send("y\r")
-            term.expect("OmaRPN: 450_L")
-            term.expect("Units verified")
+            term.expect("OmaRPN: 172.72")
+            term.expect("Suggested unit (unverified)")
             term.expect("Discard")
             term.send("\x1b")
             time.sleep(.12)
@@ -458,6 +451,7 @@ def check_parity(env, server):
             term.send("\x1b")
             time.sleep(.12)
     assert len(server.calls) == 4 and server.calls[:2] == server.calls[2:]
+    assert server.calls[0][3]["messages"][1]["content"] == "Convert 5 feet 8 inches to centimeters."
     instructions = server.calls[1][3]["messages"][0]["content"]
     assert "x sin " in instructions and "x cos " in instructions and "x fact " in instructions
     server.mode = "normal"

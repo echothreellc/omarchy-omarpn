@@ -3,7 +3,6 @@
 #include <QTemporaryDir>
 #include <QDir>
 #include "solver.h"
-#include "measurements.h"
 #include "terminal.h"
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -23,41 +22,6 @@ using namespace Terminal::Llm;
 // Capture real Qt requests on a private, ephemeral loopback port. No user settings.
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
-    const auto trip = recognize("180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?");
-    CHECK(trip.groups().join(";") == "180_mi;2_hr 30_min +" && trip.target == "km/hr");
-    CHECK(trip.references().join(";") == "A = 180 mi;B = 2 hr + 30 min");
-    QStringList symbolic{"A","B","/"};
-    CHECK(trip.expand(symbolic) && symbolic.join(" ") == "180_mi 2_hr 30_min + /");
-    for (auto invalid : {QStringList{"A","A","/"}, QStringList{"B","C","+"}, QStringList{"A","2_hr","30_min","+","/"}})
-        CHECK(!trip.expand(invalid));
-    CHECK(trip.substitute("180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?") ==
-          "A in B. Speed in kilometers per hour?");
-    CHECK(trip.alreadyKnown("What is the target unit?"));
-    CHECK(!trip.alreadyKnown("What is the target speed?"));
-    CHECK(recognize("Convert 8 ounces to grams").binds({"8_oz"}));
-    CHECK(recognize("Convert 2 pounds to kg").binds({"2_lb"}));
-    CHECK(!recognize("Convert 2 gallons to liters").ambiguity.isEmpty());
-    const QString journey = "180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?";
-    CHECK(trip.extraFactor({"180_mi","1.60934","*"}, journey));
-    CHECK(!trip.extraFactor({"180_mi","2","*"}, journey + " Multiply by 2"));
-    CHECK(trip.inputs[0].source == "180 miles" && trip.inputs[1].offset == 13);
-    CHECK(trip.binds({"180_mi","2_hr","30_min","+","/"}));
-    CHECK(!trip.binds({"180_km","2_hr","30_min","+","/"}));
-    CHECK(!trip.binds({"180_mi","2_hr","/"}));
-    CHECK(!recognize("2 feet and 2 feet").binds({"2_ft"}));
-    CHECK(recognize("6 feet 3 inches to cm").groups().join("") == "6_ft 3_in +");
-    CHECK(recognize("32°F to Celsius").target == "degC");
-    CHECK(recognize("sin 90 degrees").binds({"90_deg","sin"}));
-    CHECK(recognize("1_gal").binds({"1_gal"}));
-    CHECK(recognize("1 gallon", {{"gal","Imperial gallons"}}).binds({"1_galUK"}));
-    CHECK(recognize("3_bogus").invalid);
-    CHECK(recognize("Convert 3 meters to glorps").invalid);
-    CHECK(recognize("3_m/s/bogus").invalid);
-    CHECK(recognize("Convert 3 in to feet").binds({"3_in"}));
-    const auto compound = recognize("Convert 36_km/hr to m/s.");
-    CHECK(compound.target == "m/s" && compound.binds({"36_km/hr"}));
-    for (const auto &word : {"degrees","gallons","pounds","tons","ounces","m duration"})
-        CHECK(!recognize(QString("3 ") + word).ambiguity.isEmpty());
     Terminal::Config settings;
     CHECK(!settings.assign("llm_retrieval_cache", "memory"));
     const auto lookup = [&](const QString &text) { return Terminal::Knowledge::select(text, settings); };
@@ -489,45 +453,29 @@ int main(int argc, char **argv) {
             solver.benchmarkFunctions = Terminal::Knowledge::FunctionMode::Dynamic;
             CHECK(solve({trig}).error == Error::Invalid);
             solver.benchmarkFunctions.reset();
-            const auto beforeLocal = requests;
-            const auto local = solver.solveStory("Convert 5 feet 8 inches to centimeters.");
-            CHECK(local.id && local.result == "172.72_cm");
-            CHECK(solver.solveStory("36_km/hr to m/s").result == "10_m/s");
-            CHECK(solver.solveStory("Convert 68°F to Celsius.").result == "20_degC");
-            CHECK(!solver.solveStory("Convert 3 meters to seconds.").id);
-            CHECK(requests == beforeLocal && calc.saveWithHistory() == empty);
-            CHECK(recognize("Double 4 meters in cm").directConversion("Double 4 meters in cm").isEmpty());
-            const auto typedTrig = QString(trig).replace("\"30\"", "\"30_deg\"");
-            const auto speed = QString(trig).replace(R"("30","sin")", R"("180_mi","2_hr","30_min","+","/")");
+            const auto beforeConversion = requests;
+            replies = {R"({"rpn":"5 12 * 8 + 2.54 *","unit":"cm"})"};
+            auto conversion = solver.solveStory("Convert 5 feet 8 inches to centimeters.");
+            CHECK(conversion.id && conversion.result == "172.72" && requests == beforeConversion + 1);
+            CHECK(wire.contains("Convert 5 feet 8 inches to centimeters."));
+            CHECK(conversion.review().contains("Suggested unit (unverified): cm"));
+            CHECK(solver.editStory(conversion, "2 3 +") == Status::Reviewed);
+            CHECK(conversion.result == "5" && conversion.tokens.join(" ") == "2 3 +");
+            CHECK(requests == beforeConversion + 1 && calc.saveWithHistory() == empty);
             const QString tripQuestion = "180 miles in 2 hours and 30 minutes. Speed in kilometers per hour?";
-            replies = {QString(trig).replace(R"("30","sin")", R"("A","B","/")")};
-            auto tripResult = solver.solveStory(tripQuestion);
-            CHECK(tripResult.id && tripResult.tokens.join(" ") == "180_mi 2_hr 30_min + / 1_km/hr convert");
-            CHECK(wire.contains("Final target: km/hr") && wire.contains("A in B. Speed"));
-            CHECK(!wire.contains("180 miles in 2 hours"));
-            CHECK(tripResult.review().contains("Units verified: km/hr"));
-            CHECK(tripResult.review().contains("Quantities: 180_mi; 2_hr 30_min +"));
-            CHECK(solver.editStory(tripResult,"1_m") == Status::Invalid);
-            CHECK(solver.editStory(tripResult,"1_km 2_hr /") == Status::Reviewed);
-            CHECK(tripResult.tokens.join(" ") == "1_km 2_hr / 1_km/hr convert");
-            CHECK(tripResult.text.isEmpty() && tripResult.result == "0.5_km/hr");
-            replies = {R"({"rpn":"A B / 1.60934 *"})",R"({"rpn":"A B /"})"};
-            CHECK(solver.solveStory(tripQuestion).repaired);
-            CHECK(wire.contains("Remove the numeric conversion factor"));
-            replies = {QString(speed).replace("180_mi","180_km"),R"({"rpn":"A"})"};
+            replies = {R"({"rpn":"A B /"})"};
             CHECK(!solver.solveStory(tripQuestion).id);
-            replies = {QString(speed).replace("\"/\"","\"*\"")};
-            replies << speed;
-            CHECK(solver.solveStory(tripQuestion).repaired);
-            CHECK(!solver.solveStory("Convert a temperature change of 10 degrees Celsius to Fahrenheit").id);
-            replies = {typedTrig};
+            CHECK(wire.contains(tripQuestion.toUtf8()) && !wire.contains("Final target:"));
+            replies = {R"({"rpn":"1_m 1_cm convert"})"};
+            CHECK(!solver.solveStory("Convert 1 meter to cm").id);
+            replies = {trig};
             auto angle = solver.solveStory("sine of 30 degrees");
             CHECK(angle.id && angle.result == "0.5" && angle.review().contains("DEG"));
             CHECK(solver.editStory(angle, "4 fact") == Status::Reviewed && angle.result == "24");
-            replies = {trig,trig};
-            CHECK(solver.solveStory("sine of 30 radians").error == Error::Invalid);
+            replies = {R"({"status":"clarification","question":"Which gallon?"})"};
+            CHECK(solver.solveStory("Convert 2 gallons to liters").text == "Which gallon?");
             solver.clarifyStory = [](const QString &) { return std::optional<QString>("sine of 30 degrees"); };
-            replies = {R"({"status":"clarification","question":"Which operation?"})", typedTrig};
+            replies = {R"({"status":"clarification","question":"Which operation?"})", trig};
             CHECK(solver.solveStory("Evaluate this").result == "0.5");
             solver.clarifyStory = {};
             const QStringList malformed{
@@ -625,8 +573,9 @@ int main(int argc, char **argv) {
             CHECK(solver.acceptStory(fixed.id) == (mode == "session" ? Status::Accepted : Status::PreviewOnly));
             CHECK(solver.acceptStory(fixed.id) == Status::Stale);
             CHECK(calc.undoDepth() == (mode == "session" ? 1 : 0));
-            replies = {speed};
-            const auto typed = solver.solveStory(tripQuestion);
+            replies = {solved};
+            auto typed = solver.solveStory(tripQuestion);
+            CHECK(solver.editStory(typed, "180_mi 2_hr 30_min + / 1_km/hr convert") == Status::Reviewed);
             CHECK(solver.acceptStory(typed.id) == (mode == "session" ? Status::Accepted : Status::PreviewOnly));
             if (mode == "session") {
                 CHECK(calc.rows().last() == "115.872768_km/hr");

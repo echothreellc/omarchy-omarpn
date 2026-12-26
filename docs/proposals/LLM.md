@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Implemented through 11F.** [11G](#11g--model-driven-interpretation) is a proposed experiment. The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Current implementation.** The 11F English recognizer and automatic conversions have been removed. [11G](#11g--model-driven-interpretation) is a proposed experiment. The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and accepts with Enter. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. The desktop, batch modes and calculator library need no model or network service.
 
@@ -27,34 +27,26 @@ and embedding models are optional. By default classification and retrieval are o
 | --- | --- | --- |
 | Decision | `nimble:latest` | The original question goes to `/v1/systemone` once. Two fixed choices describe the action and topic. Only a recognized topic reaches the solver. |
 | Embedding | `nomic-embed-text:v1.5` | The question and any follow-up answers become a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
-| Solver | `gemma4:26b-mlx` | Instructions, the question, quantity references, available operations and any topic hint or examples. It returns RPN, a clarification question or an unsupported response. |
-| Calculator | OmaRPN | The restricted evaluator checks the expanded expression on an empty, isolated stack. Only explicit acceptance can change the session. |
+| Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any topic hint or examples. It returns RPN, a clarification question or an unsupported response. |
+| Calculator | OmaRPN | The restricted evaluator checks the proposed scalar expression on an empty, isolated stack. Only explicit acceptance can change the session. |
 
 ```text
 /ask QUESTION
       │
       ▼
-Recognize quantities and target locally
-      ├── Ambiguous unit ──► Ask locally and recheck
-      ├── Direct conversion ─────────────────────────┐
-      ▼                                              │
-Nimble · classify once (optional)                     │
-      │                                              │
-      ▼                                              │
-Nomic · embed query (optional) ◄── Follow-up answer   │
-      │                                  ▲           │
-      ▼                                  │           │
-OmaRPN · build prompt with examples      │           │
-      │                                  │           │
-      ▼                                  │           │
-Gemma · propose RPN ────── Clarification ┘           │
-      ├── Unsupported ──► Stop                       │
-      ▼                                              │
-Expand references and check source quantities        │
-Append the confirmed target conversion               │
-      │                                              │
-      ▼                                              ▼
-OmaRPN · validate and evaluate locally ◄─────────────┘
+Nimble · classify once (optional)
+      │
+      ▼
+Nomic · embed query (optional) ◄── Follow-up answer
+      │                                  ▲
+      ▼                                  │
+OmaRPN · build prompt with examples      │
+      │                                  │
+      ▼                                  │
+Gemma · propose RPN ────── Clarification ┘
+      ├── Unsupported ──► Stop
+      ▼
+OmaRPN · validate and evaluate locally
       │
       ▼
 Review the complete expression and result
@@ -63,10 +55,10 @@ Review the complete expression and result
       └── Esc ────► Discard
 ```
 
-A configured solver is required to use `/ask`. A complete conversion such as
-`/ask Convert 5 feet 8 inches to centimeters` goes straight to local evaluation
-and review without contacting any model. An unresolved choice such as US or
-Imperial gallons can require a local answer first.
+Every `/ask` request uses a configured solver, including conversion questions.
+OmaRPN sends the original question without identifying units or replacing
+measurements. To keep a conversion local, enter an explicit expression such
+as `36_km/hr 1_m/s convert` at the calculator prompt.
 
 ### A speed calculation from question to review
 
@@ -74,43 +66,28 @@ Imperial gallons can require a local answer first.
 /ask A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?
 ```
 
-1. OmaRPN groups the two time components and keeps the target separate.
-2. Nimble might return choices that normalize to `{"action":"calculate","topic":"speed"}`. The action cannot route, refuse or authorize the calculation. The topic is advice for Gemma and does not control retrieval.
-3. Nomic embeds the original question. Semantic retrieval can supply up to two worked examples within the default budget of 512 estimated tokens. The interactive solver gets the full reviewed function catalog independently of example retrieval, subject to context limits.
-4. OmaRPN substitutes letters in the question and includes the definitions in the instructions. The original wording stays available for review.
+Nimble can suggest the topic `speed`. Nomic embeds the question for example
+retrieval. OmaRPN sends the original question to Gemma with the reviewed
+function catalog and any hints. Gemma must supply the entire calculation,
+including any numeric factors. For example, it might return
+`{"rpn":"180 2 30 60 / + / 1.609344 *","unit":"km/hr"}`.
 
 ```text
-A = 180 mi
-B = 2 hr + 30 min
-Final target: km/hr
+RPN: 180 2 30 60 / + / 1.609344 *
+OmaRPN: 115.872768
 
-A car travels A in B. What is its average speed in kilometers per hour?
-```
-
-Gemma can reply with `{"rpn":"A B /"}`. OmaRPN expands that expression to
-`180_mi 2_hr 30_min + /`, checks the source measurements and appends
-`1_km/hr convert` once. The evaluator checks the permitted operations, stack
-depth and dimensions. Multiplying distance by time would fail the target
-conversion. A valid expression can still answer the wrong question.
-
-```text
-Quantities: 180_mi; 2_hr 30_min +
-Target: km/hr
-
-RPN: 180_mi 2_hr 30_min + / 1_km/hr convert
-OmaRPN: 115.872768_km/hr
-
-Units verified: km/hr
+Suggested unit (unverified): km/hr
 
 Check whether the calculation answers your question.
 
 Enter Accept • E Edit RPN • Esc Discard
 ```
 
-Verify the arithmetic locally with
-`./build/omarpn-cli --no-config '180_mi 2_hr 30_min + / 1_km/hr convert'`.
+Check the arithmetic with
+`./build/omarpn-cli --no-config '180 2 30 60 / + / 1.609344 *'`.
+The evaluator cannot verify the model's interpretation or conversion factor.
 
-In `session` mode Enter pushes the full value with its unit, adds one undo
+In `session` mode Enter pushes the result without the suggested label, adds one undo
 step and records the reviewed expression in results and command history.
 The question, clarification answers and model commentary stay out of saved
 sessions and command history. In `preview` mode there is no acceptance action.
@@ -119,28 +96,27 @@ Local edits never go to a model.
 ### Requests per question
 
 These counts assume all three models above, a ready index, successful calls
-and no repairs. The two clarification rounds are shared between local unit
-questions and solver follow-ups.
+and no repairs. The solver can ask up to two clarification questions.
 
 | Path | Decision | Embedding | Solver | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Direct local conversion | 0 | 0 | 0 | 0 |
+| Calculator expression outside `/ask` | 0 | 0 | 0 | 0 |
 | One proposal | 1 | 1 | 1 | 3 |
 | One answered solver clarification | 1 | 2 | 2 | 5 |
 | Two answered solver clarifications | 1 | 3 | 3 | 7 |
 | Edit, accept or discard an existing review | 0 | 0 | 0 | 0 |
 
 For example, “I drove 180 miles. How fast was I going?” needs elapsed time.
-After an answer, OmaRPN rechecks quantities, refreshes retrieval and sends
+After an answer, OmaRPN refreshes retrieval and sends
 the original task with the clarification exchange to the solver. It skips
-repeat classification. Local unit questions add no requests themselves.
+repeat classification.
 Building or refreshing the index can add embedding batches for bundled
 references. Enabling repair allows one extra solver call within the shared
 timeout. Use [request inspection](#request-inspection) to check a conversation.
 
-The [Phase 11F comparison](../manual/llm-evaluation.md#phase-11f-simplification-results)
+The historical [Phase 11F comparison](../manual/llm-evaluation.md#phase-11f-simplification-results)
 measured 19 correct numerical answers out of 21 (90.5%) with Gemma alone,
-including eight local conversions. The solver handled 11 of the remaining
+including eight local conversions. These scores predate removal of the recognizer. The solver handled 11 of the remaining
 13 correctly. The earlier five-way comparison used Tev1 before simplification.
 Repeat the comparison with Nimble and Nomic on the simplified pipeline
 before drawing conclusions about their combined benefit.
@@ -431,6 +407,10 @@ List `sqlite-vec` as an optional Arch dependency. Load only `/usr/lib/vec0.so` o
 
 ## Unit identification and dimensional analysis
 
+**Historical 11F design.** The following three subsections describe the removed
+recognition and automatic conversion path. See [the current flow](#how-ask-works-in-the-cli-and-tui)
+for current behavior. Explicit calculator unit operations remain available.
+
 **Phase 11 must support typed calculations with the solver alone.** Run local recognition and dimensional checks even when both auxiliary models are disabled. Preserve the full reviewed catalog from Phase 10. Reuse current settings and add no preferences unless the evaluation demonstrates a need.
 
 For example, someone asks “A car travels 180 miles in 2 hours and 30 minutes. What is its average speed in kilometers per hour?” OmaRPN should identify three quantities, group the two time components and keep the requested target separate from the solver proposal.
@@ -500,8 +480,7 @@ Unit verification cannot detect every missing input or incorrect interpretation.
 ## Model-driven interpretation experiment
 
 [11G](#11g--model-driven-interpretation) tests whether a small solver can
-interpret a question without an English vocabulary in OmaRPN. Keep 11F
-as the interactive default and comparison baseline throughout the experiment.
+interpret a question without an English vocabulary in OmaRPN. Use the archived 11F build at `612ec22` as the comparison baseline.
 Start in the evaluation harness. Exercise both terminal clients with fixtures
 before considering a switch. Add no persistent preference or required model.
 
@@ -600,25 +579,23 @@ proposals reaching review, unnecessary questions, safe refusals, calls,
 tokens and latency. Separate local successes from model successes. Review
 language interpretation independently of numeric scoring.
 
-Keep 11F unless 11G matches or exceeds its paired numerical and unit accuracy,
+Consider adoption only if 11G matches or exceeds its paired numerical and unit accuracy,
 reaches at least 85% numerical accuracy, rejects every unsafe fixture and
 produces no incorrect proposals for review. Allow at most one unnecessary
 clarification on the original 26 cases. Report new failures by language
 and the added network exposure and cost even if aggregate scores improve.
 A passing comparison supports a separate adoption decision. It never
 changes defaults automatically. If the checks cannot distinguish unsafe
-interpretations, document that limitation and retain 11F.
+interpretations, document that limitation and leave the current behavior unchanged.
 
 ## Response contract
 
 Version the prompt template, response schema and restricted operation catalog independently. Generate the permitted operations, operand order and examples from the active profile. With fixed revisions and inputs, test that repeated generation produces identical prompts. Run every embedded RPN example through the restricted evaluator and compare its full-precision result with an independently checked expectation.
 
-Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. The preferred solved reply is `{"rpn":"A B /"}`.
-OmaRPN assigns a letter to each group, expands it into verified measurement
-tokens and appends the target conversion. A solved reply can include
-interpretation, assumptions and a descriptive unit. Legacy solved token
-arrays remain accepted. Never combine both representations. A model-supplied
-unit cannot override the confirmed target or stored result.
+Send the task instructions and the user's question separately. Treat the question as data. Request one JSON object. The preferred solved reply is `{"rpn":"7 2 +"}`.
+A solved reply can include interpretation, assumptions and a descriptive
+unit. Legacy solved token arrays remain accepted. Never combine both
+representations. A model-supplied unit is only an unverified label.
 
 Alternatively return exactly `{"status":"clarification","question":"How long did the trip take?"}` or `{"status":"unsupported","reason":"This requires symbolic integration."}`. Require the fields for one variant only. Reject duplicate keys, unknown fields, mixed variants, tool calls, embedded scripts and incomplete responses. Never extract executable text from prose. A solved reply contains no authoritative numeric answer.
 
@@ -1037,14 +1014,14 @@ The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-res
 #### 11G — Model-driven interpretation
 
 Run the [interpretation experiment](#model-driven-interpretation-experiment)
-before optimizing model settings. Keep 11F available as the baseline.
+before optimizing model settings. Use the archived 11F build as the baseline.
 
 - [ ] **11G.1 — Baseline and fixtures.** Freeze the paired test corpus, independent answers, safety cases and scoring rules.
 - [ ] **11G.2 — Solver contract.** Add the experimental one-call prompt and strict quantity, RPN and target reply parser.
 - [ ] **11G.3 — Local validation.** Bind numeric occurrences, expand references, validate units and exercise the restricted evaluator without English phrase rules.
 - [ ] **11G.4 — Conversation and review.** Test clarification, disclosure of provider calls, interpretation review, edits, preview and session recovery in both clients.
 - [ ] **11G.5 — Paired evaluation.** Compare 11F and 11G under an approved budget and publish accuracy, safety, privacy and cost results by language.
-- [ ] **11G.6 — Adoption decision.** Apply the [comparison criteria](#comparison-and-adoption-decision), document regressions and decide whether to retain 11F or propose a switch.
+- [ ] **11G.6 — Adoption decision.** Apply the [comparison criteria](#comparison-and-adoption-decision), document regressions and decide whether to propose a switch.
 
 ### LLM-12 — Reasoning and configuration optimization
 
