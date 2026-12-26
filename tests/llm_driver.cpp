@@ -1,6 +1,7 @@
 // Private pipe protocol for bin/llm-test. Keep provider access in the same
 // Qt adapter as /ask. The parent checks the plan and journals each call.
 #include "terminal.h"
+#include "llm_interpretation.h"
 #include "vectorcache.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -146,8 +147,39 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
     return row;
 }
 
+// Offline contract inspection, before provider or engine initialization.
+static int interpretation() {
+    while (true) {
+        const auto job = receive();
+        if (job.isEmpty()) return 0;
+        if (job.contains("reply")) {
+            const auto reply = Interpretation::parse(job.value("reply").toString());
+            if (reply.outcome == Outcome::Failed) {
+                emitObject({{"kind","invalid"}});
+            } else if (reply.outcome == Outcome::Solved) {
+                emitObject({{"kind", reply.quantities.isEmpty() ? "scalar" : "structured"},
+                            {"quantities", QJsonArray::fromStringList(reply.quantities)},
+                            {"tokens", QJsonArray::fromStringList(reply.tokens)}, {"target", reply.target}});
+            } else {
+                emitObject({{"kind", reply.outcome == Outcome::Clarification ? "clarification" : "unsupported"},
+                            {"text",reply.text}});
+            }
+        } else {
+            Knowledge::Selection selected;
+            for (const auto &id : job.value("ids").toArray()) selected.ids << id.toString();
+            const auto request = Interpretation::request(job.value("question").toString(), selected,
+                job.value("category").toString(), job.value("angle").toString("DEG"), job.value("budget").toInt(512));
+            emitObject({{"input",request.input}, {"instructions",request.instructions},
+                        {"ids",QJsonArray::fromStringList(request.references.ids)},
+                        {"hints",QJsonArray::fromStringList(request.references.hints)},
+                        {"estimate",request.references.estimate}});
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    if (app.arguments().contains("--11g")) return interpretation();
     if (app.arguments().contains("--check-vec")) return Terminal::Llm::Cache::vectorAvailable() ? 0 : 77;
     QTemporaryDir cache;
     if (!cache.isValid() || !qputenv("XDG_CACHE_HOME", cache.path().toUtf8())) return 2;

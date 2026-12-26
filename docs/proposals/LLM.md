@@ -1208,7 +1208,7 @@ Run the [interpretation experiment](#model-driven-interpretation-experiment) bef
 Phase 12. Keep all five configurations in the evaluation harness.
 
 - [x] **11G.1 — Baseline and fixtures.** The [trial protocol](LLM-11G.md) freezes baseline A, the historical 11F cases, unseen multilingual fixtures, independent answers, constant policy and scoring rules.
-- [ ] **11G.2 — Solver contract.** Add the versioned structured reply and strict parser to the harness. Preserve compact scalar, clarification and unsupported replies.
+- [x] **11G.2 — Solver contract.** The [offline harness](LLM-11G.md#11g2-offline-contract) parses structured, compact scalar, clarification and unsupported replies.
 - [ ] **11G.3 — Local validation.** Bind source occurrences, support repeated references, distinguish formula constants and verify expanded calculations without English phrase rules.
 - [ ] **11G.4 — Conversation and review.** Verify that configured requests show progress without an API or model confirmation prompt. Exercise clarification limits, quantity mappings, live diagnostics, edits, preview and session recovery in both clients using fixtures.
 - [ ] **11G.5 — Paired evaluation.** Compare A and B first, then C–E under approved budgets. Publish accuracy, safety, privacy, cost and per-model timing by language and case type.

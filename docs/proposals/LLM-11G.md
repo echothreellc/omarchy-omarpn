@@ -110,3 +110,41 @@ regression against A, at least 85% numerical accuracy, all unsafe fixtures
 blocked, zero wrong proposals reaching review and at most one historical
 case with unnecessary clarification per pass. Retain A if evidence is
 incomplete. A switch requires a separate decision.
+
+## 11G.2 offline contract
+
+The evaluation driver accepts one JSON job per line with `--11g`. This
+mode runs before configuration or provider initialization. It cannot send
+questions or execute proposals. After building the driver, try these jobs
+from the repository root.
+
+```sh
+build/omarpn_llm_driver --11g <<'EOF_JOBS'
+{"question":"Convert 68 °F to Celsius.","category":"temperature","ids":["convert.temperature"]}
+{"reply":"{\"quantities\":[\"68_degF\"],\"rpn\":\"A\",\"target\":\"degC\"}"}
+{"reply":"{\"rpn\":\"7 2 +\"}"}
+{"reply":"{\"rpn\":\"7 2 +\",\"answer\":9}"}
+EOF_JOBS
+```
+
+The first job previews the system instructions and separate user input.
+Supply already selected library IDs in retrieval order. The harness
+applies the category filter and counts UTF-8 bytes after rendering each
+example. It drops examples that exceed the reference budget. The index
+and original library stay frozen. Physical examples use typed quantities.
+Some scalar examples use references to repeat an operand. Examples with
+spelled-out operands or a missing explicit count request digits. The
+temperature-change example declines the calculation.
+
+The remaining jobs return structured, scalar and invalid respectively.
+Pass replies as strings to preserve duplicate keys for inspection.
+[Schema 1](../../tests/llm_interpretation.schema.json) describes the four
+reply shapes. [Prompt 1 and the parser](../../tests/llm_interpretation.cpp)
+are versioned independently of baseline A. As in A, use JSON mode with
+local checking. The parser also checks safe text, decimal syntax,
+canonical symbols, allowed operations and A–P reference syntax.
+
+A parsed expression may still contain an unbound reference, a missing
+operand or an incorrect formula. Source binding, expansion and restricted
+evaluation belong to 11G.3. Run the offline checks with
+`ctest --test-dir build -R '^llm-interpretation$' --output-on-failure`.
