@@ -46,7 +46,7 @@ reserved for later phases.
 ## Session or preview
 
 Both clients share `llm_execution`. It controls [CLI review](cli.md#review-and-edit).
-The TUI supports diagnostics, with question entry planned for Phase 7.
+The [TUI review](tui.md#ask-a-question) uses the same settings and keys.
 This setting does not change diagnostic commands.
 
 - **Session** is the default. After you explicitly accept a calculation,

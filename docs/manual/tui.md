@@ -169,6 +169,18 @@ request number and elapsed time. Answer up to two clarification questions.
 Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
 stay out of history, completion and saved drafts.
 
+You can also choose `/ask` in **Ctrl+O** while keeping an ordinary draft.
+Review the interpretation, assumptions, suggested unit, RPN and result.
+Check the math against the question. A valid expression can still be wrong.
+
+- **e** opens the RPN editor. Changes recalculate locally and clear the
+  original explanation and unit. Press Enter to review a valid revision.
+- **a** accepts once in the default `session` mode. This adds one undo step,
+  saves the expression and value in `/results` and records the RPN in history.
+  Its numbers can reveal private information even after undo.
+- **Esc** discards the conversation. In [preview mode](models.md#session-or-preview)
+  acceptance is unavailable. Enter and Backspace leave the stack alone during review.
+
 ## Calculator panels
 
 Open a calculator panel with its shortcut or **Ctrl+O**. Use ↑ and ↓

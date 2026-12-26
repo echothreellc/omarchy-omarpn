@@ -29,6 +29,7 @@ private:
     void sessionPreview(bool refresh);
     void openPanel(const QString &name);
     void help();
+    bool editProposal(Screen &screen, Terminal::Llm::Solution &proposal);
     void askStory(Screen &screen, const QString &initial);
     Binding browse(Event event, int height);
     void search(Event event);

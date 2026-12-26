@@ -108,8 +108,11 @@ public:
     bool confirm(const QString &message);
     bool confirmModel(const QString &message);
     bool freshInput();
+    bool pendingInput() const;
+    enum class StoryMode { Normal, Waiting, Consent, Edit };
     Event storyEvent(const QString &body, const QString &footer, int &scroll,
-                     const Draft *input = nullptr, bool waiting = false, bool consent = false);
+                     const Draft *input = nullptr, StoryMode mode = StoryMode::Normal,
+                     const Backend *engine = nullptr);
 
 private:
     struct Pointer {

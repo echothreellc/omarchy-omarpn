@@ -9,6 +9,13 @@ QString Binding::hint() const {
     return key.isEmpty() ? label : key + "  " + label;
 }
 
+QString storyHints(bool session, int width) {
+    auto text = QObject::tr("[e] Edit RPN  [Esc] Discard");
+    if (session) text.prepend(QObject::tr("[a] Accept") + "  ");
+    if (text.size() > width) return session ? "[a]   [e]   [Esc]" : "[e]   [Esc]";
+    return text;
+}
+
 static QList<Binding> bindings(bool report, bool activeOnly = false) {
     const auto prompt = QObject::tr("Prompt");
     const auto list = QObject::tr("Report");
@@ -55,6 +62,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "Ctrl+U", QObject::tr("Cut to start"), prompt},
         {Action::None, "Ctrl+K", QObject::tr("Cut to end"), prompt},
         {Action::None, "Ctrl+Y", QObject::tr("Yank"), prompt},
+        {Action::Command, "/ask", QObject::tr("Question"), prompt, "/ask"},
         {Action::Command, "stack", QObject::tr("Stack"), prompt, "stack"},
         {Action::Command, "status", QObject::tr("Status"), prompt, "status"},
         {Action::Panel, "Alt+P", QObject::tr("Programs"), prompt},

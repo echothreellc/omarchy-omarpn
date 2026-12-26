@@ -327,7 +327,7 @@ void appHeader(const QString &label = {}, bool shortcut = false) {
     else if (!text.empty()) put(0, 9, text, width, A_BOLD);
 }
 
-void inputLine(int row, const Draft &draft, const std::wstring &marker) {
+void inputLine(int row, const Draft &draft, const std::wstring &marker, const std::vector<int> &styles = {}) {
     const int col = cells(marker) + 2;
     const int width = COLS - col - 1;
     put(row, 1, marker, col - 2, A_BOLD | COLOR_PAIR(3));
@@ -339,7 +339,9 @@ void inputLine(int row, const Draft &draft, const std::wstring &marker) {
     for (size_t i = start; i < draft.text.size(); ++i) {
         const int n = wcwidth(draft.text[i]);
         if (x + n > COLS - 1) break;
-        put(row, x, draft.text.substr(i, 1), n, i >= draft.first() && i < draft.last() ? A_REVERSE : A_NORMAL);
+        int style = styles.empty() ? A_NORMAL : styles[i];
+        if (i >= draft.first() && i < draft.last()) style |= A_REVERSE;
+        put(row, x, draft.text.substr(i, 1), n, style);
         x += n;
     }
     move(row, col + left);
@@ -830,8 +832,13 @@ bool Screen::freshInput() {
     return !pasting && flushinp() != ERR;
 }
 
+bool Screen::pendingInput() const {
+    pollfd fd{STDIN_FILENO, POLLIN, 0};
+    return pasting || poll(&fd, 1, 0) != 0;
+}
+
 Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll,
-                         const Draft *input, bool waiting, bool consent) {
+                         const Draft *input, StoryMode mode, const Backend *engine) {
     bool atEnd = false;
     if (!pasting) {
         erase();
@@ -865,11 +872,14 @@ Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll
                 put(i + 2, 2, row, width, row.rfind(L"RPN:", 0) == 0 || row.rfind(L"OmaRPN:", 0) == 0 ? A_BOLD : A_NORMAL);
             }
             put(LINES - 1, 1, printable(footer), COLS - 2, A_BOLD);
-            if (input) inputLine(LINES - 2, *input, L">");
+            if (input) {
+                const bool color = mode == StoryMode::Edit && engine && highlightInput;
+                inputLine(LINES - 2, *input, L">", color ? draftStyles(*input, *engine) : std::vector<int>{});
+            }
         }
         if (refresh() == ERR) return {Key::Error};
     }
-    auto event = next(waiting ? 25 : 75);
+    auto event = next(mode == StoryMode::Waiting ? 25 : 75);
     switch (event.key) {
     case Key::Error: case Key::Close: stopping = 1; return {Key::Cancel};
     case Key::Interrupt: case Key::Quit: case Key::Escape: case Key::External: return {Key::Cancel};
@@ -882,7 +892,7 @@ Event Screen::storyEvent(const QString &body, const QString &footer, int &scroll
     default: break;
     }
     // Require the destination and warning to have scrolled into view.
-    if (consent && !atEnd && (event.key == Key::Text || event.key == Key::Enter)) return {Key::Idle};
+    if (mode == StoryMode::Consent && !atEnd && (event.key == Key::Text || event.key == Key::Enter)) return {Key::Idle};
     return small() ? Event{Key::Idle} : event;
 }
 

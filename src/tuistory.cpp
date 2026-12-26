@@ -39,6 +39,7 @@ static std::optional<QString> readAnswer(Screen &screen, const QString &prompt, 
 
 void Workspace::askStory(Screen &screen, const QString &initial) {
     using namespace Terminal::Llm;
+    using Mode = Screen::StoryMode;
     const auto question = readAnswer(screen, QObject::tr("Question"), initial);
     view.message.clear();
     if (!question || question->isEmpty()) return;
@@ -51,7 +52,7 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
         int scroll = 0;
         while (true) {
             const auto event = screen.storyEvent(prompt, "↑↓  " + QObject::tr("Scroll") + "   Esc  " +
-                                                QObject::tr("Cancel"), scroll, &answer, false, true);
+                                                QObject::tr("Cancel"), scroll, &answer, Mode::Consent);
             if (event.key == Key::Cancel || event.key == Key::Paste) return false;
             if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
             if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
@@ -74,7 +75,7 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
             const auto ms = timer.elapsed();
             const auto footer = QString("%1  %2 s   Esc  %3").arg(QString("|/-\\")[(ms / 125) % 4])
                 .arg(ms / 1000., 0, 'f', 1).arg(QObject::tr("Cancel"));
-            if (screen.storyEvent(status + "\n" + *question, footer, scroll, nullptr, true).key == Key::Cancel)
+            if (screen.storyEvent(status + "\n" + *question, footer, scroll, nullptr, Mode::Waiting).key == Key::Cancel)
                 break;
         }
     };
@@ -87,9 +88,71 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
         view.message = failure(proposal.error);
         return;
     }
+    using Status = Terminal::Workspace::StoryStatus;
+    const bool solved = proposal.outcome == Outcome::Solved;
+    const bool session = config.value("llm_execution") == "session";
     int scroll = 0;
-    while (screen.storyEvent(proposal.review() + "\n" + *question, "Esc", scroll).key != Key::Cancel) {}
+    bool burst = false;
+    while (screen.freshInput()) {
+        QString footer = "Esc  " + QObject::tr("Close");
+        if (solved) footer = storyHints(session, screen.draftWidth());
+        const auto body = proposal.review() + "\n\n" + QObject::tr("Question") + ": " + *question;
+        while (true) {
+            const auto event = screen.storyEvent(body, footer, scroll);
+            if (event.key == Key::Cancel) {
+                commands.discardStory();
+                commands.llm.clearInspection();
+                return;
+            }
+            const bool more = screen.pendingInput();
+            const bool isolated = !burst && !more;
+            burst = more;
+            if (!solved || !isolated || event.key != Key::Text) continue;
+            if (event.character == L'e') break;
+            if (event.character != L'a' || !session) continue;
+            const auto status = commands.acceptStory(proposal.id);
+            if (status == Status::Accepted || status == Status::SaveFailed) {
+                refresh();
+                if (status == Status::SaveFailed)
+                    view.message = QObject::tr("Result added to the stack, but the session could not be saved.");
+            } else {
+                view.message = status == Status::Full ? QObject::tr("Stack full") : QObject::tr("Calculation unavailable");
+            }
+            return;
+        }
+        if (!editProposal(screen, proposal)) break;
+        scroll = 0;
+    }
     commands.discardStory();
     commands.llm.clearInspection();
+}
+
+bool Workspace::editProposal(Screen &screen, Terminal::Llm::Solution &proposal) {
+    using Status = Terminal::Workspace::StoryStatus;
+    Draft editor;
+    editor.set(proposal.tokens.join(' '));
+    int scroll = 0;
+    auto status = Status::Reviewed;
+    const auto footer = QObject::tr("Enter  Review") + "   Esc  " + QObject::tr("Cancel");
+    while (true) {
+        const auto text = status == Status::Reviewed ? proposal.review() : QObject::tr("Invalid expression");
+        auto event = screen.storyEvent(text, footer, scroll, &editor, Screen::StoryMode::Edit, &engine);
+        if (event.key == Key::Cancel) return false;
+        if (event.key == Key::Enter) {
+            if (status == Status::Reviewed) return true;
+            continue;
+        }
+        if (event.key == Key::Newline || event.key == Key::Idle) continue;
+        for (auto &c : event.paste) if (c == L'\n') c = L' ';
+        const auto before = editor.text;
+        editor.edit(event);
+        if (before == editor.text) continue;
+        scroll = 0;
+        status = commands.editStory(proposal, QString::fromStdWString(editor.text));
+        if (status == Status::Stale) {
+            view.message = QObject::tr("Calculation unavailable");
+            return false;
+        }
+    }
 }
 }

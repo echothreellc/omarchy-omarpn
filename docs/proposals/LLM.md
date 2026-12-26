@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–6 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. TUI question entry is planned for Phase 7. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–6 implemented.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. The [interactive CLI](../manual/cli.md#ask-a-question) supports questions, clarification and editable review. The [TUI](../manual/tui.md#ask-a-question) uses the same solver and review keys. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Phase 7 will bring the same interaction to the TUI. The desktop, batch modes and calculator library need no model or network service.
 
@@ -685,7 +685,7 @@ Reuse the [shared conversation controller](#interactive-conversation-lifecycle).
   - Preserve the underlying workspace and restore its layout and focus on exit. Suspend unrelated calculator changes during the conversation.
   - Show consent, an animated activity indicator, elapsed time and the current operation or clarification round. Keep resizing and scrolling responsive. Escape or Ctrl+C cancels immediately. Ignore late replies.
   - Keep questions, follow-ups and draft edits out of history, search, completion, saved drafts, sessions and logs. Copy private text only on explicit request.
-- [ ] **7B — Review and correction.** Show the question, interpretation, assumptions and unverified unit suggestion. Make the RPN and evaluated result prominent so users can spot a valid calculation that answers the wrong question.
+- [x] **7B — Review and correction.** Show the question, interpretation, assumptions and unverified unit suggestion. Make the RPN and evaluated result prominent so users can spot a valid calculation that answers the wrong question.
   - Match the CLI review keys in menus, help and footer hints. Use **e** to edit and **Esc** to discard. In `session` mode, require a fresh **a** keystroke to accept once. Ignore queued or pasted confirmations. Enter and Backspace must never accept or change the stack during review. Omit acceptance in `preview` mode.
   - Reuse the TUI editor with syntax highlighting. Revalidate and recalculate locally as the expression changes. Clear stale interpretation, assumptions and units on edit. Disable acceptance until validation succeeds.
   - Document that accepted RPN can reveal sensitive quantities. Only the final accepted expression enters command history.

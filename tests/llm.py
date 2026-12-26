@@ -410,6 +410,57 @@ def check_ask(env, server, config):
     server.mode = "normal"
 
 
+def check_tui_review(env, server, config, execution):
+    server.calls.clear()
+    server.mode = "story"
+    config.write_text(config.read_text() + f"llm_execution = {execution}\n")
+    session = execution == "session"
+    solved = dict(status="solved", interpretation="private discount", assumptions=["before tax"],
+                  unit="USD", tokens=["100", "20", "100", "/", "*"])
+    history, state = config.parent / "history", config.parent / "session"
+    with terminal(env) as term:
+        term.send("873410\r\x0c")
+        term.expect("Stack [1]")
+        before = history.read_bytes(), state.read_bytes()
+        server.answers = [solved]
+        term.send("/ask private price\r")
+        term.expect("[y/N]")
+        term.send("y\ra")
+        term.expect("Interpretation: private discount")
+        term.expect("Assumption: before tax")
+        term.expect("OmaRPN: 20")
+        term.expect("Suggested unit (unverified): USD")
+        assert (b"[a] Accept" in term.expect("[Esc] Discard")) == session
+        term.send("\r\x7f\x1b[200~a\r\x1b[201~pasted-a")
+        time.sleep(.12)
+        term.send("e")
+        term.expect("Review")
+        term.send("\x01\x0b1 0 /\r")
+        term.expect("Invalid expression")
+        term.send("\x01\x0b1 3 /\r")
+        term.expect("OmaRPN: 0.3333333333")
+        term.expect("[Esc] Discard")
+        assert (history.read_bytes(), state.read_bytes()) == before
+        term.send("a")
+        if not session:
+            time.sleep(.08)
+            term.send("\x1b")
+        term.expect("Stack [2]" if session else "Stack [1]")
+        if session:
+            assert history.read_bytes().splitlines() == [b"873410", b"1 3 /"]
+            term.send("/results\r")
+            term.expect("1 3 /")
+            term.send("\x1b")
+            time.sleep(.1)
+            term.send("undo\r\x0c")
+            term.expect("Stack [1]")
+        else:
+            assert (history.read_bytes(), state.read_bytes()) == before
+    assert len(server.calls) == 1
+    assert b"private" not in history.read_bytes() + state.read_bytes()
+    server.mode = "normal"
+
+
 def check_review(env, server, config, execution):
     server.calls.clear()
     server.mode = "story"
@@ -581,12 +632,13 @@ highlight = {highlight}
         ask_config.parent.mkdir(parents=True)
         ask_config.write_text(config.read_text())
         check_ask(dict(env, XDG_CONFIG_HOME=str(private), XDG_STATE_HOME=str(private)), server, ask_config)
-        review = root / "review"
-        review_config = review / "omarpn-cli/config"
-        review_config.parent.mkdir(parents=True)
-        review_config.write_text(config.read_text())
-        check_review(dict(env, XDG_CONFIG_HOME=str(review), XDG_STATE_HOME=str(review)),
-                     server, review_config, "preview" if native == (highlight == "off") else "session")
+    review = root / "review"
+    review_config = review / "omarpn-cli/config"
+    review_config.parent.mkdir(parents=True)
+    review_config.write_text(config.read_text())
+    review_check = check_tui_review if tui else check_review
+    review_check(dict(env, XDG_CONFIG_HOME=str(review), XDG_STATE_HOME=str(review)),
+                 server, review_config, "preview" if native == (highlight == "off") else "session")
     check_recovery(env, server, config, native, "preview" if highlight == "off" else "session")
     if highlight == "off":
         check_inspection_lifetime(env, server)
