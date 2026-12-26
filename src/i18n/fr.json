@@ -1,4 +1,6 @@
 {
+  "No inspection data": "Aucune donnée d’inspection",
+  "Next request only. Questions may appear on screen and in scrollback.": "Prochaine requête uniquement. Les questions peuvent apparaître à l’écran et dans le tampon du terminal.",
   "Check whether the calculation answers your question.": "Vérifiez si le calcul répond à votre question.",
   "Proposed unit": "Unité proposée",
   "Assumption": "Hypothèse",

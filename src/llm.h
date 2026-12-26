@@ -11,6 +11,7 @@ class QNetworkReply;
 
 namespace Terminal {
 struct Config;
+class Workspace;
 namespace Llm {
 QUrl endpoint(const QString &text);
 bool validSetting(const QString &key, const QString &text);
@@ -45,6 +46,7 @@ struct Response {
     QMap<QString, QString> revisions;
     Evidence metadata;
     QJsonArray embedding;
+    qint64 totalTokens = -1, loadMs = -1, generationMs = -1, validationMs = -1;
     qint64 inputTokens = -1, outputTokens = -1;
 };
 
@@ -54,6 +56,7 @@ public:
     explicit Client(const Config &config) { configure(config); }
     void configure(const Config &config);
     bool authorize(const Confirm &confirm);
+    void clearInspection();
     QString status() const;
     QString capabilities() const;
     using Wait = std::function<void(Client &)>;
@@ -67,6 +70,17 @@ public:
     bool enabled() const { return base.isValid() && !settings.value("llm_model").isEmpty(); }
 
 private:
+    friend class Terminal::Workspace;
+    struct Inspection {
+        bool enabled = false;
+        QStringList attempts;
+        qint64 input = 0, output = 0, total = 0;
+    } inspection;
+    bool armed = false;
+    void beginInspection();
+    QString inspect(const QString &action);
+    void record(const Request &request, const Response &response, const QString &validation,
+                qint64 elapsed, const QStringList &tokens = {}, bool repair = false);
     QString binding() const;
     Error send(const Request &request, const Confirm &confirm, Completion done, bool diagnostic);
     quint64 generation = 0;

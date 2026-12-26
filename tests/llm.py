@@ -90,7 +90,7 @@ class Provider(BaseHTTPRequestHandler):
             pass  # The client closes the socket on cancellation or size rejection.
 
 
-message = {"role": "assistant", "content": '{"answer":4}'}
+message = {"role": "assistant", "reasoning": "private-trace", "content": '{"answer":4}'}
 
 
 class Terminal:
@@ -150,6 +150,9 @@ def check_recovery(env, server, config, native, execution):
         for i, (mode, expected) in enumerate(cases):
             ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
             server.mode = mode
+            if mode in ("auth", "normal", "cancel"):
+                term.send("/llm inspect on\r")
+                term.expect("scrollback")
             term.send("/llm test\r")
             term.expect("[y/N]")
             term.send("y\r")
@@ -163,6 +166,20 @@ def check_recovery(env, server, config, native, execution):
                 release.set()
             if mode in ("cancel", "timeout"):
                 assert finished.wait(2)
+            if mode in ("auth", "normal", "cancel", "unavailable"):
+                term.send("/llm inspect\r")
+                if mode in ("auth", "normal"):
+                    report = term.expect("calls = 1")
+                    assert b"input = 2 + 2" in report
+                    assert not any(k in report for k in (b"private-error-canary", b"private-trace", b"fixture-only"))
+                    if tui:
+                        term.send("\x1b")
+                        time.sleep(0.1)
+                    if mode == "normal":
+                        term.send("/llm inspect off\r")
+                        term.expect("No inspection data")
+                else:
+                    term.expect("No inspection data")
             assert len(server.calls) == i + 1, (mode, server.calls)
         assert state.read_bytes() == before[0] and history.read_bytes() == before[1]
         term.send("5 +\r")
@@ -172,6 +189,27 @@ def check_recovery(env, server, config, native, execution):
         term.send("1 +\r")
         term.expect("33")
     assert len(server.calls) == len(cases)
+
+
+def check_inspection_lifetime(env, server):
+    server.calls.clear()
+    with terminal(env) as term:
+        for change in ("/config set llm_retries 1", "/session new inspection", None):
+            term.send("/llm inspect on\r")
+            term.expect("scrollback")
+            term.send("/llm test\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            term.expect("2 + 2 = 4")
+            if change:
+                term.send(change + "\r")
+                time.sleep(0.1)
+                term.send("/llm inspect\r")
+                term.expect("No inspection data")
+    with terminal(env) as term:
+        term.send("/llm inspect\r")
+        term.expect("No inspection data")
+    assert len(server.calls) == 3
 
 
 def check_security(env, server, config, native):
@@ -310,6 +348,7 @@ highlight = {highlight}
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
     check_recovery(env, server, config, native, "preview" if highlight == "off" else "session")
     if highlight == "off":
+        check_inspection_lifetime(env, server)
         check_security(env, server, config, native)
         if not native:
             check_tls(root, env, config)

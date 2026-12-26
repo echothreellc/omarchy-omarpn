@@ -4,6 +4,8 @@
 #include <QJsonDocument>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QElapsedTimer>
+#include <utility>
 
 namespace Terminal::Llm {
 QUrl endpoint(const QString &text) {
@@ -42,6 +44,7 @@ bool validSetting(const QString &key, const QString &text) {
 }
 
 void Client::configure(const Config &config) {
+    clearInspection();
     ++generation;
     approved = false;
     evidence.clear();
@@ -128,9 +131,75 @@ static QString failure(Error error) {
     }
 }
 
+void Client::clearInspection() {
+    inspection = {};
+    armed = false;
+}
+
+void Client::beginInspection() {
+    inspection = {};
+    inspection.enabled = std::exchange(armed, false);
+}
+
+static QString countText(qint64 n) {
+    return n < 0 ? "?" : QString::number(n);
+}
+
+void Client::record(const Request &request, const Response &response, const QString &validation,
+                    qint64 elapsed, const QStringList &tokens, bool repair) {
+    if (response.error == Error::Cancelled) clearInspection();
+    if (!inspection.enabled || inspection.attempts.size() >= 8) return;
+    const auto role = prefix(request.role);
+    QStringList lines{QString(repair ? "repair" : "request") + " " +
+        QString::number(inspection.attempts.size() + 1) + "  " + settings.value("llm_provider") +
+        "  " + role + "model = " + settings.value(role + "model")};
+    if (request.operation == Operation::Chat) {
+        lines << "thinking = " + settings.value(role + "thinking") +
+                 "  temperature = " + settings.value("llm_temperature") +
+                 "  context = " + settings.value("llm_context_size") +
+                 "  max_tokens = " + settings.value("llm_max_tokens");
+        lines << "system = " + request.instructions;
+    }
+    if (!request.input.isEmpty()) {
+        static const QRegularExpression unsafe(R"([\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}])");
+        auto input = request.input;
+        lines << "input = " + input.replace(unsafe, "�");
+    }
+    if (!tokens.isEmpty()) lines << "RPN = " + tokens.join(' ');
+    lines << "validation = " + validation;
+    lines << "round_trip_ms = " + QString::number(elapsed) +
+        "  load_ms = " + countText(response.loadMs) + "  generation_ms = " + countText(response.generationMs) +
+        "  validation_ms = " + countText(response.validationMs);
+    auto usage = [](qint64 &sum, qint64 value) {
+        if (value < 0 || sum < 0 || value > std::numeric_limits<qint64>::max() - sum) sum = -1;
+        else sum += value;
+        return countText(value);
+    };
+    lines << "input_tokens = " + usage(inspection.input, response.inputTokens) +
+        "  output_tokens = " + usage(inspection.output, response.outputTokens) +
+        "  total_tokens = " + usage(inspection.total, response.totalTokens);
+    inspection.attempts << lines.join('\n');
+}
+
+QString Client::inspect(const QString &action) {
+    if (action == "inspect on") {
+        clearInspection();
+        armed = true;
+        return QObject::tr("Next request only. Questions may appear on screen and in scrollback.");
+    }
+    if (action == "inspect off") clearInspection();
+    if (inspection.attempts.isEmpty()) return QObject::tr("No inspection data");
+    return inspection.attempts.join("\n\n") + "\nreferences = []  retrieval_ms = ?\n" +
+        "calls = " + QString::number(inspection.attempts.size()) + "  input_tokens = " +
+        countText(inspection.input) + "  output_tokens = " + countText(inspection.output) +
+        "  total_tokens = " + countText(inspection.total);
+}
+
 QString Client::diagnostics(const QString &action, const Confirm &confirm, const Wait &wait) {
     if (action == "status") return status();
     if (action == "capabilities") return capabilities();
+    if (action.startsWith("inspect")) return inspect(action);
+    beginInspection();
     if (!enabled()) return "llm = off";
     if (!wait || !confirm || busy()) return failure(Error::Busy);
     const bool probe = action == "capabilities test";
@@ -173,16 +242,21 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
         if (generation != requested) return failure(Error::Consent);
         const auto error = send(request, {}, [&](Response r) { response = std::move(r); }, true);
         if (error != Error::None) return prefix(request.role) + "model: " + failure(error);
+        QElapsedTimer timer;
+        timer.start();
         wait(*this);
         if (busy()) cancel();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        const auto elapsed = timer.restart();
+        if (request.operation == Operation::Chat && response.error == Error::None) {
+            const auto actual = strictObject(response.content.toUtf8());
+            if (actual.size() != 1 || actual.value("answer") != 4) response.error = Error::Invalid;
+            else evidence[request.role].schemaExample = !request.schema.isEmpty();
+            response.validationMs = timer.elapsed();
+        }
+        record(request, response, response.error == Error::None ? "OK" : failure(response.error), elapsed);
         if (response.error != Error::None) return prefix(request.role) + "model: " + failure(response.error);
         if (action == "models") return "models = " + QString::number(response.models.size()) + "\n" + response.models.join('\n');
-        if (request.operation == Operation::Chat) {
-            const auto actual = strictObject(response.content.toUtf8());
-            if (actual.size() != 1 || actual.value("answer") != 4) return failure(Error::Invalid);
-            evidence[request.role].schemaExample = !request.schema.isEmpty();
-        }
     }
     return probe ? capabilities() : "2 + 2 = 4";
 }

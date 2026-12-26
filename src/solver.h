@@ -17,5 +17,5 @@ struct Solution {
     QString review() const;
 };
 Solution parseProposal(const QString &content);
-Request storyRequest(const QString &question);
+Request storyRequest(const QString &question, bool native = false);
 }

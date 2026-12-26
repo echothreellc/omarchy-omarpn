@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–3 complete.** The restricted evaluator and [terminal provider diagnostics](../manual/models.md) are available. Interactive `/ask` remains planned. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–4 complete.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. Interactive `/ask` remains planned. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Both terminal clients share this behavior. The desktop, batch modes and calculator library need no model or network service.
 
@@ -457,7 +457,7 @@ Before each release, follow the documented steps with temporary preferences in b
 
 ## Testing without installed models
 
-GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The [transport tests](../../tests/llm_tests.cpp), [terminal fixtures](../../tests/llm.py) and [session checks](../../tests/terminal_tests.cpp) cover the features available through Phase 3. Extend these checks as each later feature ships.
+GitHub Actions must verify the integration on a CPU runner without Ollama, model downloads, GPU access, provider credentials or external inference requests. Live model quality is measured separately. The [transport tests](../../tests/llm_tests.cpp), [terminal fixtures](../../tests/llm.py) and [session checks](../../tests/terminal_tests.cpp) cover the features available through Phase 4. Extend these checks as each later feature ships.
 
 ### Solver contract regression tests
 
@@ -585,7 +585,7 @@ Each phase groups related milestones in development order. Add regression tests,
 
 - [x] **4A** Version the prompt, schema and operation catalog independently. Test deterministic [prompt generation](#response-contract) and verify every embedded example.
 - [x] **4B** Validate all three reply types and reject duplicate keys before object parsing. Separate arithmetic checks from interpretation review, label the single optional repair and [test both execution modes](#solver-contract-regression-tests).
-- [ ] **4C** Add [one-request inspection](#request-inspection) with separate original and repair details, usage and timing. Verify redaction, terminal sanitization and automatic cleanup in both clients.
+- [x] **4C** Add [one-request inspection](#request-inspection) with separate original and repair details, usage and timing. Verify redaction, terminal sanitization and automatic cleanup in both clients.
 
 ### LLM-5 — Interactive CLI
 

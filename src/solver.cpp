@@ -1,7 +1,7 @@
+#include "solver.h"
 #include "terminal.h"
 #include <QCoreApplication>
-#include "solver.h"
-#include "restricted.h"
+#include <QElapsedTimer>
 #include <QJsonDocument>
 
 namespace Terminal::Llm {
@@ -9,8 +9,28 @@ static QString compact(const QJsonArray &array) {
     return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
 }
 
-Request storyRequest(const QString &question) {
+// The three variants require different keys. Use this union with native
+// Ollama and request JSON objects on compatible chat endpoints.
+static QJsonObject storySchema() {
+    const QJsonObject text{{"type", "string"}, {"maxLength", 512}};
+    auto array = [&](int min, int max) {
+        return QJsonObject{{"type", "array"}, {"items", text}, {"minItems", min}, {"maxItems", max}};
+    };
+    auto variant = [](const QString &status, QJsonObject fields) {
+        fields.insert("status", QJsonObject{{"type", "string"}, {"enum", QJsonArray{status}}});
+        return QJsonObject{{"type", "object"}, {"properties", fields}, {"additionalProperties", false},
+                           {"required", QJsonArray::fromStringList(fields.keys())}};
+    };
+    return {{"anyOf", QJsonArray{
+        variant("clarification", {{"question", text}}),
+        variant("unsupported", {{"reason", text}}),
+        variant("solved", {{"interpretation", text}, {"unit", text},
+                           {"assumptions", array(0, 8)}, {"tokens", array(1, 128)}})}}};
+}
+
+Request storyRequest(const QString &question, bool native) {
     Request request;
+    if (native) request.schema = storySchema();
     request.input = question;
     request.instructions = QString(
         "OmaRPN prompt=%1 schema=%2 catalog=%3\n"
@@ -94,38 +114,60 @@ QString Solution::review() const {
 namespace Terminal {
 Llm::Solution Workspace::solveStory(const QString &question) {
     using namespace Llm;
+    llm.beginInspection();
     const auto id = beginStory();
     auto fail = [&](Error error) {
-        if (storyId == id) discardStory();
+        if (storyId == id) {
+            discardStory();
+            if (error == Error::Cancelled) llm.clearInspection();
+        }
         Solution result;
         result.error = error;
         return result;
     };
     if (!id || !waitForModel || question.trimmed().isEmpty()) return fail(Error::Invalid);
-    auto request = storyRequest(question);
+    auto request = storyRequest(question, preferences.value("llm_provider") == "ollama");
     request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
     for (int attempt = 0; ; ++attempt) {
         Response response;
         const auto error = llm.start(request, confirmModel, [&](Response reply) { response = std::move(reply); });
         if (error != Error::None) return fail(error);
+        QElapsedTimer timer;
+        timer.start();
         waitForModel(llm);
         if (llm.busy()) llm.cancel();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        if (response.error != Error::None) return fail(response.error);
+        const auto elapsed = timer.restart();
+        auto record = [&](const QString &status, const QStringList &tokens = {}) {
+            response.validationMs = timer.elapsed();
+            llm.record(request, response, status, elapsed, tokens, attempt != 0);
+        };
+        if (response.error != Error::None) {
+            record("transport error");
+            return fail(response.error);
+        }
         if (!story || id != storyId || !story->target.current() || story->session != sessions.name())
             return fail(Error::Cancelled);
         auto proposal = parseProposal(response.content);
-        if (request.deadline.hasExpired()) return fail(Error::Timeout);
+        if (request.deadline.hasExpired()) {
+            record("timeout");
+            return fail(Error::Timeout);
+        }
         proposal.repaired = attempt && proposal.error == Error::None;
         if (proposal.outcome != Outcome::Solved) {
+            record(proposal.error != Error::None ? "invalid JSON contract" :
+                   proposal.outcome == Outcome::Clarification ? "clarification" : "unsupported");
             discardStory();
             return proposal;
         }
         auto calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, proposal.tokens,
                                                              {}, request.deadline);
-        if (request.deadline.hasExpired() || calculation.error() == Restricted::Error::Timeout)
+        if (request.deadline.hasExpired() || calculation.error() == Restricted::Error::Timeout) {
+            record("timeout");
             return fail(Error::Timeout);
+        }
         if (calculation.error() == Restricted::Error::None) {
+            record("OK", proposal.tokens);
             proposal.result = calculation.display();
             proposal.id = id;
             story->calculation = std::move(calculation);
@@ -135,6 +177,8 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         QString reason;
         if (calculation.arithmeticError() == Decimal::Error::DivisionByZero) reason = "division by zero";
         if (calculation.arithmeticError() == Decimal::Error::NegativeSquareRoot) reason = "negative square root";
+        if (reason.isEmpty()) record("invalid RPN");
+        else record(reason, proposal.tokens);
         if (attempt || reason.isEmpty() || preferences.value("llm_retries") != "1") return fail(Error::Invalid);
         request.instructions += "Repair " + compact(QJsonArray::fromStringList(proposal.tokens)) + ": " + reason;
     }

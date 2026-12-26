@@ -109,3 +109,47 @@ Native Ollama accepts `llm_keep_alive`, `llm_decision_keep_alive` and
 such as `30s` or `5m`, or `0` to request unloading after use. This affects
 a shared server. OmaRPN sends no unload request on exit. These controls
 are inactive on OpenAI-compatible endpoints.
+
+## Inspect one request
+
+Run these commands in order and approve the public example when prompted.
+
+```text
+/llm inspect on
+/llm test
+/llm inspect
+/llm inspect off
+```
+
+Inspection is off by default. Arming it covers one network diagnostic,
+including all calls in a capabilities test. Local status and capabilities
+reports leave it armed. The view shows the prompt, model settings, validation
+outcome, token counts and timings. A question mark means the measurement
+is unavailable. Round-trip time includes network delay. Generation and load
+times come from the provider when reported. Reference IDs are empty until
+retrieval is available.
+
+Inspection can expose question text on screen and in terminal scrollback.
+It excludes authorization headers, private reasoning, raw server errors and
+calculator state. OmaRPN keeps the report in memory only. Turning inspection
+off, starting another request, cancelling, issuing a session command,
+changing settings or exiting clears it. Clearing the report cannot remove
+text already printed by your terminal.
+
+## How the shared solver checks a proposal
+
+The solver is ready for the planned `/ask` interface. It sends the question
+separately from the instructions. Native Ollama receives a schema for the
+three reply types. OpenAI-compatible endpoints receive a JSON object request.
+OmaRPN checks the same three shapes locally for both providers. A reply can
+propose RPN, ask a clarifying question or explain why the problem is unsupported.
+Only the restricted calculator evaluates the tokens. Check the interpretation,
+assumptions and proposed unit yourself. A valid calculation can still answer
+the wrong question.
+
+The default `llm_retries = 0` stops on errors. Setting it to `1` allows
+one extra, potentially billable call for division by zero or a negative
+square root. The solver receives the original task, rejected tokens and
+a short arithmetic error within the original timeout. Local edits stay local.
+Inspection shows the original and repair separately, followed by combined
+usage. A repaired calculation still requires explicit acceptance in session mode.

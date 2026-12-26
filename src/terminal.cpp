@@ -259,17 +259,20 @@ Reply Workspace::submit(QString line) {
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
     if (line == "/quit") {
+        llm.clearInspection();
         reply.action = Action::Quit;
     } else if (command == "/import" || command == "/export") {
         return transfer(line);
     } else if (command == "/llm") {
-        if (!QStringList{"status", "models", "test", "capabilities", "capabilities test"}.contains(argument))
-            return fail("/llm status | models | test | capabilities [test]");
+        if (!QStringList{"status", "models", "test", "capabilities", "capabilities test",
+                         "inspect", "inspect on", "inspect off"}.contains(argument))
+            return fail("/llm status | models | test | capabilities [test] | inspect [on|off]");
         output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {
         discardStory();
+        llm.clearInspection();
         const bool changed = sessions.manage(argument, [&](Backend &target) {
             reply.evaluation = startup(target);
             return reply.evaluation.ok();

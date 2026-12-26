@@ -889,10 +889,10 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
-    llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm invalid\n/quit\n' |
+    llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
-    [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'/llm status'* ]]
-    llm=$(printf '/llm status\n3 4 +\n/llm invalid\n/quit\n' |
+    [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'scrollback'*'No inspection data'*'/llm status'* ]]
+    llm=$(printf '/llm status\n/llm inspect on\n/llm inspect invalid\n/llm inspect off\n3 4 +\n/llm invalid\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/llm-history" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $llm == *$'\033[36m/llm\033[0m'*'llm = off'* ]]
     [[ $(cat "$XDG_STATE_HOME/llm-history/omarpn-cli/history") == '3 4 +' ]]

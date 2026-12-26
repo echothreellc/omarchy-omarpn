@@ -126,6 +126,8 @@ int main(int argc, char **argv) {
     CHECK(!body().contains("max_completion_tokens") && body()["format"] == "json");
 
     CHECK(!body().contains("think") && !body().contains("keep_alive"));
+    CHECK(run(storyRequest("test", true), native).error == Error::None);
+    CHECK(body()["format"].toObject()["anyOf"].toArray().size() == 3);
     CHECK(config.assign("llm_keep_alive", "5m"));
     CHECK(config.assign("llm_decision_keep_alive", "0"));
     CHECK(config.assign("llm_embedding_keep_alive", "45s"));
@@ -214,7 +216,6 @@ int main(int argc, char **argv) {
     CHECK(!workspace.llm.authorize([&](const QString &) { workspace.llm.configure(config); return true; }));
     CHECK(engine.saveWithHistory() == original && workspace.sessions.history().lines.isEmpty() && engine.results().isEmpty());
 
-    auto slow = chat;
     CHECK(strictObject(R"({"a":[{"x":1},{"x":2}]})").size() == 1);
     CHECK(strictObject(R"({"a":[{"x":1,"\u0078":2}]})").isEmpty());
     CHECK(strictObject(QByteArray(17, '[') + QByteArray(17, ']')).isEmpty());
@@ -228,6 +229,7 @@ int main(int argc, char **argv) {
     using Status = Workspace::StoryStatus;
     for (const QString mode : {"preview", "session"}) {
         CHECK(config.assign("llm_execution", mode));
+        CHECK(config.assign("llm_timeout", "1"));
         CHECK(config.assign("llm_retries", "0"));
         {
             Backend calc;
@@ -244,8 +246,10 @@ int main(int argc, char **argv) {
                 if (content == "cancel") return;
                 QJsonObject message{{"role","assistant"},{"content",content},{"reasoning","private-trace"}};
                 QJsonObject choice{{"finish_reason","stop"},{"message",message}};
-                response = QJsonDocument(QJsonObject{{"choices",QJsonArray{choice}}}).toJson();
-                QDeadlineTimer limit(2000);
+                QJsonObject usage{{"prompt_tokens", 11}, {"completion_tokens", 7}};
+                response = QJsonDocument(QJsonObject{{"choices",QJsonArray{choice}}, {"usage",usage}}).toJson();
+                if (content == "timeout") response.clear();
+                QDeadlineTimer limit(2500);
                 while (pending.busy() && !limit.hasExpired()) QCoreApplication::processEvents();
                 CHECK(!pending.busy());
                 if (stale) solver.discardStory();
@@ -254,7 +258,7 @@ int main(int argc, char **argv) {
                 const int before = requests;
                 const int expected = fixtures.first() == "cancel" ? 0 : fixtures.size();
                 replies = fixtures;
-                auto answer = solver.solveStory("price after discount?");
+                auto answer = solver.solveStory("price after discount?\u001b\u202e");
                 CHECK(replies.isEmpty() && requests == before + expected);
                 CHECK(calc.saveWithHistory() == empty && solver.sessions.history().lines.isEmpty());
                 CHECK(calc.results(true).isEmpty());
@@ -277,6 +281,9 @@ int main(int argc, char **argv) {
             for (const auto &bad : malformed) CHECK(solve({bad}).error == Error::Invalid);
             CHECK(solve({arithmetic, arithmetic}).error == Error::Invalid);
             CHECK(solve({arithmetic, "{}"}).error == Error::Invalid);
+            CHECK(solve({arithmetic, "timeout"}).error == Error::Timeout);
+            CHECK(solve({QString(solved).replace(R"("100","20","100","/","*")", R"("-1","sqrt")"), solved}).repaired);
+            CHECK(wire.contains("negative square root"));
             stale = true;
             CHECK(solve({solved}).error == Error::Cancelled);
             stale = false;
@@ -286,7 +293,34 @@ int main(int argc, char **argv) {
             CHECK(discount.review().contains("Check whether") && !discount.repaired);
             solver.discardStory();
             CHECK(solver.acceptStory(discount.id) == Status::Stale);
+            auto inspect = [&] { return solver.llm.diagnostics("inspect", {}, {}); };
+            CHECK(inspect() == "No inspection data");
+            for (const QString action : {"inspect off", "next", "cancel", "config", "session", "quit", "keep"}) {
+                solver.submit("/llm inspect on");
+                CHECK(solve({arithmetic, solved}).repaired);
+                solver.discardStory();
+                const auto report = inspect();
+                CHECK(report.contains("request 1") && report.contains("repair 2"));
+                CHECK(report.contains("RPN = 100 20 0 / *") && report.contains("RPN = 100 20 100 / *"));
+                CHECK(report.contains("validation = division by zero") && report.contains("validation = OK"));
+                CHECK(report.contains("calls = 2  input_tokens = 22  output_tokens = 14  total_tokens = 36"));
+                CHECK(report.count("validation_ms = ") == 2 && report.count("generation_ms = ?") == 2);
+                CHECK(!report.contains("before tax") && !report.contains("fixture-only") && !report.contains("private-trace"));
+                CHECK(!report.contains(QChar(27)) && !report.contains(QChar(0x202e)));
+                if (action == "keep") break;
+                if (action == "inspect off") solver.submit("/llm inspect off");
+                if (action == "next") CHECK(solve({solved}).id);
+                if (action == "cancel") {
+                    solver.submit("/llm inspect on");
+                    CHECK(solve({"cancel"}).error == Error::Cancelled);
+                }
+                if (action == "config") solver.llm.configure(config);
+                if (action == "session") solver.submit("/session list");
+                if (action == "quit") solver.submit("/quit");
+                CHECK(inspect() == "No inspection data");
+            }
             const auto fixed = solve({arithmetic, solved});
+            CHECK(inspect() == "No inspection data");
             CHECK(fixed.repaired && fixed.review().contains("Repaired proposal"));
             CHECK(wire.contains("division by zero") && wire.contains("price after discount?"));
             CHECK(!wire.contains("before tax") && !wire.contains("private-trace"));
@@ -306,6 +340,7 @@ int main(int argc, char **argv) {
             CHECK(restored.results(true).size() == 1 && restored.results(true).first().value == "0." + QString(64, '3'));
         } else CHECK(restored.results(true).isEmpty() && !restored.hasX() && reader.sessions.history().lines.isEmpty());
     }
+    auto slow = chat;
     slow.deadline = QDeadlineTimer(500);
     CHECK(run(slow, {}).error == Error::Timeout);
     int callbacks = 0;

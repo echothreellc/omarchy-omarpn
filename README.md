@@ -26,7 +26,7 @@ Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/
 
 Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
 In either terminal client, type `/help square root` and press Tab to find
-commands by description. Use `/llm status` to inspect [model settings](docs/manual/models.md) locally or `/llm test` for a consented provider check. A bare `/` followed by Enter divides Y by X.
+commands by description. Use `/llm status` to inspect [model settings](docs/manual/models.md) locally or `/llm test` for a consented provider check. Use `/llm inspect on` before the check and `/llm inspect` afterward to review the prompt, validation and usage. A bare `/` followed by Enter divides Y by X.
 
 Bash, Zsh and Fish support [shell completion](docs/manual/cli.md#shell-completion) for both terminal clients.
 

@@ -113,6 +113,18 @@ Response decode(const QByteArray &bytes, Operation op, bool native) {
     const auto usage = native ? object : object.value("usage").toObject();
     response.inputTokens = usage.value(native ? "prompt_eval_count" : "prompt_tokens").toInteger(-1);
     response.outputTokens = usage.value(native ? "eval_count" : "completion_tokens").toInteger(-1);
+    response.totalTokens = usage.value("total_tokens").toInteger(-1);
+    if (response.totalTokens < 0 && response.inputTokens >= 0 && response.outputTokens >= 0 &&
+        response.outputTokens <= std::numeric_limits<qint64>::max() - response.inputTokens)
+        response.totalTokens = response.inputTokens + response.outputTokens;
+    if (native) {
+        auto milliseconds = [&](const QString &key) {
+            const auto ns = object.value(key).toInteger(-1);
+            return ns < 0 ? -1 : ns / 1000000;
+        };
+        response.loadMs = milliseconds("load_duration");
+        response.generationMs = milliseconds("eval_duration");
+    }
     response.error = Error::None;
     return response;
 }

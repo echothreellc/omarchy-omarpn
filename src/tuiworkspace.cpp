@@ -234,7 +234,7 @@ static View::Palette argumentPalette(const QString &line, bool fresh) {
     if (space < 0) return View::NoPalette;
     const auto before = line.left(space).simplified();
     const auto command = before.section(' ', 0, 0);
-    if (before == "/llm" || before == "/llm capabilities") return View::ModelCommands;
+    if (before == "/llm" || before == "/llm capabilities" || before == "/llm inspect") return View::ModelCommands;
     if (before == "/config") return View::ConfigCommands;
     if (before == "/config get" || before == "/config unset") return View::ConfigKeys;
     if (before == "/config set") return View::ConfigSet;

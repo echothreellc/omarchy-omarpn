@@ -1,4 +1,6 @@
 {
+  "No inspection data": "Ingen inspektionsdata",
+  "Next request only. Questions may appear on screen and in scrollback.": "Kun næste forespørgsel. Spørgsmål kan vises på skærmen og i terminalens historik.",
   "Check whether the calculation answers your question.": "Kontrollér, om beregningen besvarer dit spørgsmål.",
   "Proposed unit": "Foreslået enhed",
   "Assumption": "Antagelse",
