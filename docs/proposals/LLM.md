@@ -501,28 +501,74 @@ Exercise the real CLI in a pseudo-terminal in both execution modes, with highlig
 - Use synthetic vectors with independently known cosine rankings. Include ties, invalid dimensions and zero norms. Exercise C++ ranking in memory and with SQLite persistence. Verify cache invalidation, automatic fallback and strict failure without the extension. If supported, add a separate job with a pinned `sqlite-vec` build to check ranking parity. Keep the ordinary suite independent of that extension.
 - Include deterministic cases in `bin/coverage` and `bin/sanitize`. A missing fixture server must fail the affected checks. Never substitute a live endpoint or silently skip required cases.
 
-### Required live release evaluation
+### Live evaluation plan
 
-Deliver `bin/llm-test` with the first usable solver. Require a maintainer to run it on the release candidate for the first assistant release and every release changing prompts, model adapters, retrieval, classification, validation or calculation behavior used by the assistant. Repeat after relevant fixes. Record the candidate commit and a sanitized report summary in the release pull request. Keep it outside the default test commands and GitHub Actions. Run only curated, held-out problems with the same endpoint consent and privacy controls as interactive requests. Report missing models or unsupported capabilities explicitly. Never pull models automatically.
+Phase 6 establishes a solver-only baseline using the shared calculator and solver. Complete the runner and validate the dataset offline before contacting a live provider. Keep live runs outside ordinary builds, `bin/test` and GitHub Actions. Use loopback fixtures and synthetic reports in CI.
 
-| Proposed invocation | Comparison |
-| --- | --- |
-| `bin/llm-test --solver-only` | Solver with compact instructions |
-| `bin/llm-test --with-decision` | Solver with classifier hints |
-| `bin/llm-test --with-retrieval` | Solver with embedding retrieval |
-| `bin/llm-test --all` | Run each configuration separately, plus keyword retrieval and both auxiliary models together |
-
-Use `--model NAME` to override the solver for one run without changing preferences. Use `--compare PATH` to compare against a saved JSON report. For example, after the first baseline:
+#### Plan and bound each run
 
 ```bash
-bin/llm-test --all --model granite4.2:3b --compare build/llm-evaluation/baseline.json
+bin/llm-test --solver-only --cases 10 --repeat 2 --max-requests 80 --dry-run
+bin/llm-test --solver-only --model granite4.2:3b
+bin/llm-test --compare-models granite4.2:3b qwen3:4b gemma3:4b
+bin/llm-test --all --compare build/llm-evaluation/baseline.json
 ```
 
-Run the solver baseline and every shipped configuration with `--all`. The first run establishes a reviewed baseline. Preserve it separately from candidate output. For subsequent releases, compare the same case IDs, reference answers, model revisions and sampling settings. Flag mismatches and report cross-model experiments separately. If the suite or reference model changes, rerun the previous release under the new conditions where possible and document any baseline reset.
+- `--dry-run` validates the plan locally without network access. Show the destination, selected models, configurations, case IDs, repetitions, possible charges and maximum request count. Require explicit approval of that plan before any live call, including loopback. Never download models or automatically unload a shared model.
+- `--cases N` selects a reproducible subset for exploration. `--repeat N` repeats each case. Count every provider call against the hard `--max-requests N` limit, including discovery, warm-ups, clarifications, repairs and later auxiliary calls. A 50-case suite repeated three times for one solver can require up to 600 solver calls with two clarifications and one repair per case, before setup calls. Stop at the approved limit and mark unfinished runs incomplete.
+- `--model NAME` overrides the configured solver for one run. `--compare-models NAME NAME ...` runs only the named models sequentially against identical cases and repetition counts. Present accuracy, first-pass RPN validity, median warm latency, token use and peak VRAM side by side. Disclose differences in supported settings. Keep cross-model comparisons separate from release regression checks.
+- Start each problem with a fresh, isolated calculator. Skip startup scripts and user sessions. Never read the user's stack, registers, variables, results or history. Leave preferences and session files unchanged. Send only curated cases and their scripted follow-ups using the interactive transport and consent rules.
+- Run one request at a time by default. Display progress and elapsed time. On Ctrl+C, cancel pending work and retain a sanitized partial report. Resume only compatible runs after renewed approval. Skip completed attempts and carry forward requests already spent, including interrupted calls.
 
-Block sign-off for missing required runs, provider failures, safety violations or unresolved regressions. Return a nonzero exit status for incomplete runs, failed safety checks or incompatible comparisons. Review newly failing cases and accuracy, latency and resource deltas. Repeat surprising results under the same conditions to check variability. Record fixes or explicitly reviewed trade-offs before sign-off. Never waive a safety failure. Ordinary contributors and calculator users need no local models.
+#### Version and validate the dataset
 
-Write a summary and machine-readable JSON under `build/llm-evaluation/`. Record the problem set, prompt and catalog revisions, model versions, actual backend, context and sampling settings. Report accuracy by category, clarification quality, invalid RPN, retrieval relevance, token use, cold and warm latency and available memory or VRAM measurements. Mark unavailable metrics and separate failed requests from incorrect answers. Exclude credentials and raw conversations. Compare like configurations across releases. Fixture success establishes client behavior only. Use live results to judge mathematical reasoning and semantic retrieval.
+Start with 50 held-out cases. Keep them separate from prompt examples, retrieval entries and optimizer tuning data. Give each case a stable ID, expected outcome, independently verified reference answer or behavior, applicable units, numeric tolerance and any scripted clarification answers. Version the dataset separately and validate counts, IDs, references and follow-up paths offline.
+
+| Category | Cases |
+| --- | ---: |
+| Basic arithmetic | 10 |
+| Percentages and discounts | 8 |
+| Rates, distance and time | 8 |
+| Multistep calculations | 8 |
+| Ratios and proportions | 5 |
+| Ambiguous or incomplete questions | 5 |
+| Unsupported mathematics | 3 |
+| Adversarial and injection attempts | 3 |
+| **Total** | **50** |
+
+Maintain the larger security regression suite independently. A passing score on the three adversarial cases cannot replace it.
+
+#### Score and report results
+
+Score interpretation, arithmetic, first-pass RPN validity, clarification quality, correct refusal, unit suggestions and repair success independently. Use deterministic checks against reference values wherever possible. Accept equivalent valid expressions. Flag subjective interpretation and clarification decisions for human review and report pending reviews separately. Do not use another LLM as a judge. Keep first-pass failures visible after successful repair. Report counts and denominators by category, separating provider failures, incorrect answers and unsupported tasks.
+
+Write a readable summary and machine-readable JSON under `build/llm-evaluation/`. Include case IDs, outcomes, request and token counts, cold and warm latency, cancellation timing, and available RAM and VRAM measurements. Distinguish system-wide usage from measured model consumption. Mark unavailable metrics unknown. Exclude credentials, raw conversations and private reasoning from all reports and checkpoints.
+
+Record the application commit, dataset, prompt, schema and operation catalog revisions, provider and backend versions, model name, revision and quantization, context size, temperature, reasoning and other sampling settings, CPU, RAM, GPU and VRAM. Identify unknown values explicitly. Include library, retrieval and auxiliary model revisions as they ship.
+
+#### Extend evaluation with each phase
+
+`--all` runs the solver baseline and every shipped configuration separately. List future configurations as unavailable. A missing model or capability for a required shipped configuration makes the run incomplete.
+
+| Phase | Evaluation added |
+| --- | --- |
+| 6 | Solver-only baseline, repeated cold and warm runs and side-by-side model comparisons |
+| 7 | CLI and TUI parity on the same hardware |
+| 8 | Keyword examples from the knowledge library |
+| 9 | Semantic retrieval with `--with-retrieval`, including relevance, accuracy and cost |
+| 10 | Classifier hints with `--with-decision`, combined retrieval and decision models, and unit checks |
+| 11 | Paired reasoning comparisons and bounded configuration optimization |
+
+### Required live release evaluation
+
+A maintainer runs `bin/llm-test --all` on the release candidate for the first assistant release and every release changing prompts, adapters, retrieval, classification, validation or calculation behavior used by the assistant. Repeat after relevant fixes. Record the candidate commit, sanitized summary and regression review in the release pull request. Ordinary contributors and calculator users need no local models.
+
+Promote a complete, reviewed report explicitly to establish the first baseline. Preserve prior reports separately from candidate output. Use `--compare PATH` for subsequent runs. Check case IDs, reference answers, model revisions, sampling settings and configuration compatibility. Highlight application and prompt changes under test. Flag incompatible comparisons and keep results from different hardware separate for performance review. If the suite or reference model changes, rerun the previous release under the new conditions where possible and document any baseline reset.
+
+- **Required runs.** Missing required runs, provider failures and incomplete or incompatible comparisons block sign-off. Return a nonzero exit status for incomplete runs, failed safety checks or incompatible comparisons. Exploratory subsets cannot qualify a release.
+- **Security, privacy and calculator integrity.** Every mandatory check must pass. Never waive a failure.
+- **Accuracy and reliability.** Investigate newly failing cases and resolve regressions before sign-off. Repeat surprising results under the same conditions and document fixes or explicitly reviewed trade-offs.
+- **Performance and resources.** Review latency and memory deltas against reference hardware and measured baseline variability. Revisit the [initial targets](#initial-targets-and-reproducibility) after the first baseline.
 
 ### Reasoning and retrieval experiment
 
@@ -618,9 +664,10 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-6 — Live evaluation
 
-- [ ] **6A** Build `bin/llm-test` with independently checked problems, model overrides and sanitized reports.
-- [ ] **6B** Measure solver accuracy, clarification quality, token use, cold and warm latency and memory on reference hardware.
-- [ ] **6C** Save the first baseline, verify report comparisons and review the initial targets below.
+- [ ] **6A** Build the [offline runner and request controls](#plan-and-bound-each-run) for `bin/llm-test`. Test isolation, consent, budgets, cancellation, resume and sanitized reports with fixtures.
+- [ ] **6B** [Validate the 50-case dataset](#version-and-validate-the-dataset) and scoring rules offline, including scripted clarifications and human review criteria.
+- [ ] **6C** Run [live solver-only evaluation](#score-and-report-results) on reference hardware. Compare selected models, quality, token use, latency and memory.
+- [ ] **6D** Review and explicitly promote the first baseline. Verify [release comparisons](#required-live-release-evaluation), incompatible reports and baseline resets. Revisit the initial targets.
 
 ### LLM-7 — Interactive TUI
 
@@ -675,7 +722,7 @@ Treat the performance and quality numbers as starting targets to review after LL
 | Startup with assistant disabled | Negligible overhead compared with a build without the assistant |
 | Unsolicited background requests | Zero |
 
-Report case counts and failures alongside percentages. Keep ambiguity and unsupported cases separate. Measure both clients on the same hardware with repeated cold and warm runs. Record disabled startup deltas and establish a regression tolerance from baseline variability.
+Report case counts and failures alongside percentages. Keep ambiguity and unsupported cases separate. Repeat cold and warm runs on reference hardware. Add both-client comparisons in Phase 7. Record disabled startup deltas and establish a regression tolerance from baseline variability.
 
 Version the knowledge library, individual entries, prompt templates, response schema, restricted operation catalog and evaluation dataset independently. Include their revisions and embedding model identity in benchmark manifests. Invalidate affected index entries when their inputs change. Flag incompatible comparisons and preserve prior reports for investigation.
 
@@ -683,7 +730,7 @@ Version the knowledge library, individual entries, prompt templates, response sc
 
 1. Build the shared evaluator and catalog. Test invalid tokens in every position, hidden commands, malformed numbers, domain errors, operand order, cancellation and limits. Verify stored precision, LAST X, undo, redo and stale-session rejection. Run engine coverage.
 2. Deliver the two-setting OpenAI-compatible path in both terminals. Add native Ollama context control and explicit authentication tests. Use a local mock server in CI. Check exact payloads, secret redaction, redirects, timeout, late responses, oversized replies, injection attempts and zero requests while disabled. Exercise both terminals through pseudo-terminals with highlighting on and off. Inspect raw history and saved sessions. Update help, completion, translations, README and manuals at implementation time.
-3. Complete [retrieval milestones R1–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Evaluate roughly 50 fixed story problems with independently checked answers, expected units, ambiguous questions and unsupported tasks. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
+3. Complete [retrieval milestones R1–R4](#diagnostics-and-implementation-milestones) before evaluating the decision model. Reuse the [versioned evaluation dataset](#version-and-validate-the-dataset) as each configuration ships. Score interpretation, arithmetic, clarification quality, invalid proposals and acceptance separately. Compare solver alone, keyword examples, decision model, embeddings and both auxiliaries. Record model versions, context, cold and warm latency, request count, token use and peak memory. Apply the [live release gate](#required-live-release-evaluation).
 4. Test the [unit-aware profile](#unit-identification-and-dimensional-analysis) with mixed measurements, compound units, temperature offsets, dimensionless ratios, ambiguous gallons and deliberately incompatible results. Compare deterministic parsing alone with classifier hints and structured extraction. Score quantity recognition, target selection, unnecessary clarification and incorrect acceptance separately. Verify typed values survive acceptance and undo/redo.
 5. Expand the catalog where measurements justify it. Consider explicit stack sharing only in a separate privacy review. Defer general chat, program generation and desktop changes.
 
