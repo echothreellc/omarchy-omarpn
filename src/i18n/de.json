@@ -1,4 +1,5 @@
 {
+  "Ask the configured solver. Questions stay out of history.": "Das konfigurierte Modell fragen. Fragen bleiben aus dem Verlauf ausgeschlossen.",
   "No inspection data": "Keine Prüfdaten",
   "Next request only. Questions may appear on screen and in scrollback.": "Nur nächste Anfrage. Fragen können auf dem Bildschirm und im Terminalpuffer erscheinen.",
   "Check whether the calculation answers your question.": "Prüfen Sie, ob die Rechnung Ihre Frage beantwortet.",

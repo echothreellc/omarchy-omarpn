@@ -214,12 +214,16 @@ static void printArray(QTextStream &out, const Palette &colors, const QString &l
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
 static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt, const QByteArray &more,
-                        QTextStream &output) {
+                        QTextStream &output, bool &ask) {
     QStringList draft;
     while (true) {
         const bool continuing = !draft.isEmpty();
         if (!CliEditor::read(continuing ? more : prompt, line, continuing, &backspace)) return false;
         if (!continuing && line.isEmpty()) return true;
+        if (!continuing && CliEditor::isQuestion(line)) {
+            ask = true;
+            return true;
+        }
         line = line.trimmed();
         if (line.isEmpty()) continue;
         if (continuing) {
@@ -248,6 +252,10 @@ static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt
 }
 
 static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, const QString &topic) {
+    if (topic == "/ask") {
+        out << "/ask QUESTION" << Qt::endl << QObject::tr("Ask the configured solver. Questions stay out of history.") << Qt::endl;
+        return true;
+    }
     if (topic == "/session") {
         CliSessions::help(out);
         return true;
@@ -281,7 +289,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/llm status | models | test | capabilities [test] | inspect [on|off]\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/ask QUESTION\n/llm status | models | test | capabilities [test] | inspect [on|off]\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -554,7 +562,21 @@ int main(int argc, char **argv) {
             output.flush();
             const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh);
             bool backspace = false;
-            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output)) break;
+            bool ask = false;
+            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask)) break;
+            if (ask) {
+                const auto question = line.trimmed().mid(4).trimmed();
+                if (question.isEmpty() || engine.editing()) {
+                    errors << "/ask QUESTION" << Qt::endl;
+                    continue;
+                }
+                const auto solution = workspace.solveStory(question);
+                if (solution.error != Terminal::Llm::Error::None)
+                    errors << "llm_model: " << Terminal::Llm::failure(solution.error) << Qt::endl;
+                else output << solution.review() << Qt::endl;
+                workspace.discardStory();
+                continue;
+            }
             screen.reset();
             const auto reply = line.isEmpty()
                 ? workspace.idle(backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)

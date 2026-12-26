@@ -1,6 +1,6 @@
 # Story problems in the CLI and TUI
 
-**Phases 1–4 complete.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. Interactive `/ask` remains planned. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
+**Phases 1–4 complete.** The restricted evaluator, shared solver and [terminal provider diagnostics](../manual/models.md) are available. Interactive question entry is available in the CLI. Follow the [roadmap](../../ROADMAP.md#optional-story-problem-assistant). Commands, defaults and limits below are candidates for testing.
 
 A user asks a question in ordinary language. A model proposes a short calculation, OmaRPN evaluates it privately, and the user decides whether to push the result. The user can check the interpretation even when the arithmetic is correct. Both terminal clients share this behavior. The desktop, batch modes and calculator library need no model or network service.
 
@@ -66,14 +66,14 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_api_key_env` | unset | Environment variable holding the endpoint credential. |
 | `llm_context_size` | `auto` | Total context budget in tokens. A positive integer sets an explicit budget. |
 | `llm_max_tokens` | `4096` | Maximum generated tokens per solver response. |
-| `llm_timeout` | `120` | Seconds for the entire submission, including optional calls and retry. |
+| `llm_timeout` | `120` | Seconds shared across all calls in one submission, including clarification and repair. Pause while waiting for user input. |
 | `llm_temperature` | `auto` | Provider default. Allow 0 for models supporting low-temperature sampling. |
 | `llm_keep_alive` | `auto` | Native Ollama solver residency after a request. |
 | `llm_decision_keep_alive` | `auto` | Native Ollama classifier residency. |
 | `llm_embedding_keep_alive` | `auto` | Native Ollama embedding model residency. |
 | `llm_thinking` | `auto` | Solver reasoning request. Choose `auto`, `on` or `off`. |
 | `llm_decision_thinking` | `auto` | Independent reasoning request for the optional decision model. Same choices. |
-| `llm_retries` | `0` | Allow at most one repair request when explicitly set to 1. |
+| `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
 | `llm_decision_model` | unset | Optional classifier on the configured server. |
 | `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
 | `llm_retrieval_count` | `4` | Positive integer limiting reference entries per question. |
@@ -127,7 +127,7 @@ Keep the report local. Offer `/llm capabilities test` for consented probes using
 
 `/llm inspect on` arms the next interactive request only. Warn that the screen and terminal scrollback may expose question text. Use `/llm inspect` to view that request's sanitized prompt, retrieved reference IDs, proposed tokens, validation errors, aggregate usage, model settings and time spent loading, retrieving, generating and validating. Mark unavailable measurements unknown.
 
-An armed inspection covers the original proposal and its optional repair as one request. Show them separately, each with its own tokens, validation outcome, input and output token counts, and generation and validation times. Keep the rejected proposal available only in this temporary view. If the provider reports only totals, show those totals and mark per-attempt usage unknown.
+For `/ask`, one armed inspection covers the initial call, all clarification exchanges and the optional repair. Append each attempt to the same report and aggregate usage across the conversation. Show attempts separately, each with its own tokens, validation outcome, input and output token counts, and generation and validation times. Keep the rejected proposal available only in this temporary view. If the provider reports only totals, show those totals and mark per-attempt usage unknown.
 
 Build the view from allowlisted fields in bounded process memory. Exclude credentials, headers, raw error bodies, private reasoning traces and unrelated calculator state. Never write the view to logs, history, sessions or benchmark reports. Clear it on `/llm inspect off`, the next request, cancellation, session or configuration change, or exit. In both the CLI and TUI, use synthetic secrets to test redaction on both attempts. Exercise every cleanup trigger and verify that neither attempt can be recalled afterward. Confirm that an unarmed request leaves no inspection data.
 
@@ -400,8 +400,21 @@ MCP may separately permit shared stack reads, keypresses and transactions. The s
 - Send only the question, explicit follow-ups and bundled instructions or examples. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models before first transmission, including loopback. Require HTTPS beyond loopback, validate certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
 - The evaluator has no file operations. The terminal still reads preferences and saves accepted results. This API boundary provides no OS sandbox for the terminal or the model server. A strict filesystem confinement requirement would need a separately sandboxed process.
 - Share an asynchronous request controller across libedit and ncurses. Keep the UI responsive, allow Ctrl+C to cancel and ignore late replies. Use a request ID and session revision. Keep Qt Network in the terminal adapter. Reject requests from startup scripts, files, pipes, one-shot arguments, JSON and keypad modes. Preserve existing machine output.
-- Require a deliberate accept action. Empty Enter never accepts a preview. Edit opens an in-memory token editor with the same restrictions and re-evaluates locally. Clear model commentary and unit suggestions after editing. Cancel, EOF, timeout and failure leave state and undo untouched.
-- When repair is enabled for a model-generated proposal, send only the original task, rejected tokens and a short application-defined arithmetic error to the same solver. Never retry permission violations, authentication errors, cancellations or malformed responses. Keep `llm_retries` at 0 by default. At 1, allow a single repair within the original deadline. Never send user edits for repair. Revalidate the revised proposal, label it as repaired and require explicit acceptance in session mode. Retain the original only for [opt-in inspection](#request-inspection).
+
+### Interactive conversation lifecycle
+
+Phase 5 puts consent, clarification limits, timing, cancellation, review and acceptance in the shared terminal library. The CLI handles libedit input and presentation. Phase 7 connects the TUI to the same controller.
+
+1. **Collect private input.** Isolate the question, clarification answers and RPN edits from ordinary command history, search and completion. Treat follow-ups as data even when they look like commands. Only the final accepted RPN enters normal session history.
+2. **Track one conversation.** Show progress for each call. In Phase 5, allow one initial solver call, up to two clarification resubmissions and at most one optional arithmetic repair. That gives a ceiling of three calls by default or four with repair enabled. If more information is still needed after two rounds, invite the user to restate the problem. Carry the remaining `llm_timeout` budget, repair allowance and [inspection](#request-inspection) across all calls. Pause the clock for user input and resume with the remaining time.
+3. **Review the interpretation.** Show the model's interpretation, assumptions and suggested unit alongside the evaluated RPN and OmaRPN result. Label suggested units as unverified. Remind the user to check whether the expression answers the question.
+4. **Edit locally.** Prefill an in-memory editor with the current RPN and support normal line editing. Revalidate and reevaluate each revision under the same restrictions. Allow repeated edits without network calls. After a change, clear the model's interpretation, assumptions and unit suggestion. Disable acceptance until the current expression passes validation.
+5. **Accept once.** In `session` mode require a fresh, deliberate acceptance keystroke after the preview appears. Ignore queued or pasted confirmations. Empty Enter and Backspace during review must never accept, duplicate or drop a stack value. Omit acceptance entirely in `preview` mode. If the value was pushed but saving failed, report “Result added to the stack, but the session could not be saved.” Consume the review so another acceptance cannot push it again.
+6. **Recover safely.** Ctrl+C, Escape or EOF cancels the active interaction. Restore terminal settings, invalidate pending replies and preserve calculator state and undo history on cancellation, timeout or failure before acceptance. Allow ordinary calculations and new requests immediately after returning to the prompt.
+
+### Arithmetic repair
+
+When repair is enabled for a model-generated proposal, send only the original task including any explicit clarifications, rejected tokens and a short application-defined arithmetic error to the same solver. Never retry permission violations, authentication errors, cancellations or malformed responses. Keep `llm_retries` at 0 by default. At 1, allow a single repair within the original deadline. Never send user edits for repair. Revalidate the revised proposal, label it as repaired and require explicit acceptance in session mode. Retain the original only for [opt-in inspection](#request-inspection).
 
 ## Security risks and mitigations
 
@@ -470,6 +483,16 @@ Run every response variant and failure path in both `llm_execution` modes. Compa
 | Malformed or forbidden reply, cancellation, timeout, discard, stale reply or failed repair | No state change. Verify the exact request count and reject late replies. |
 | Eligible arithmetic error | With retries off, stop after the first attempt. With retries on, allow at most one repair. A local edit never triggers a request. |
 | Final reviewed calculation | In `preview`, leave all records unchanged. In `session`, explicit acceptance pushes the full-precision result once with one undo step. Record only the final reviewed RPN and result under normal history rules. |
+
+### Phase 5 CLI regression tests
+
+Exercise the real CLI in a pseudo-terminal in both execution modes, with highlighting enabled and disabled.
+
+- Try Ctrl+R, arrow-key recall, history expansion and session restore after cancellation, rejection, editing and acceptance. Inspect raw history and saved sessions for private text and superseded edits.
+- Queue and paste confirmation keys before and during review. Verify that only fresh input can accept. Test empty Enter and Backspace with a populated stack.
+- Combine two clarifications with repair. Check exact call counts, a single inspection report, and the remaining timeout after each call. Simulate a long pause for user input and verify that slow provider calls still exhaust the shared budget.
+- Exercise Ctrl+C, Escape and EOF at consent, during inference, at clarification, in the editor and at review. Simulate disconnects, timeouts and late replies. Check terminal restoration and run a calculation and a new request after recovery.
+- Verify the discount example, repeated edits, removal of stale commentary and units, and zero network calls during editing. Force a save failure after acceptance and check the warning, one push, one undo step and rejection of a second acceptance.
 
 ### Required GitHub Actions checks
 
@@ -589,9 +612,9 @@ Each phase groups related milestones in development order. Add regression tests,
 
 ### LLM-5 — Interactive CLI
 
-- [ ] **5A** Route `/ask` before history expansion and program collection. Keep questions and follow-ups private.
-- [ ] **5B** Show progress, handle cancellation and support up to two clarification rounds.
-- [ ] **5C** Preview the calculation, edit and reevaluate locally, then accept or discard. Test the complete flow in a pseudo-terminal.
+- [x] **5A** Route `/ask` before history expansion and program collection. Isolate private input and handle consent.
+- [ ] **5B** Build the [shared conversation controller](#interactive-conversation-lifecycle) with progress, cancellation, two clarification rounds and shared timeout, repair and inspection limits.
+- [ ] **5C** Review interpretation and arithmetic, edit locally, then accept once or discard. Report save failures and run the [CLI regression tests](#phase-5-cli-regression-tests).
 
 ### LLM-6 — Live evaluation
 

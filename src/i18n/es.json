@@ -1,4 +1,5 @@
 {
+  "Ask the configured solver. Questions stay out of history.": "Pregunte al modelo configurado. Las preguntas no se guardan en el historial.",
   "No inspection data": "Sin datos de inspección",
   "Next request only. Questions may appear on screen and in scrollback.": "Solo la próxima solicitud. Las preguntas pueden aparecer en pantalla y en el historial del terminal.",
   "Check whether the calculation answers your question.": "Compruebe si el cálculo responde a su pregunta.",

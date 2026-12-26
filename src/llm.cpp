@@ -116,8 +116,9 @@ QString Client::capabilities() const {
     return lines.join('\n');
 }
 
-static QString failure(Error error) {
+QString failure(Error error) {
     switch (error) {
+    case Error::Disabled: return "llm = off";
     case Error::Authentication: case Error::Credential: return "llm_api_key_env";
     case Error::Budget: return "llm_context_size / llm_max_tokens";
     case Error::Cancelled: case Error::Consent: return QObject::tr("Cancelled");

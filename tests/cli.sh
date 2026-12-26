@@ -889,6 +889,10 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    ask=$(printf '3 4 +\n/ask\n/as\tprivate !! <<\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/ask" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $ask == *$'\033[36m/ask\033[0m'*'/ask QUESTION'*'llm = off'* ]]
+    [[ $(cat "$XDG_STATE_HOME/ask/omarpn-cli/history") == '3 4 +' ]]
     llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
     [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'scrollback'*'No inspection data'*'/llm status'* ]]

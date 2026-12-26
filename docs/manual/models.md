@@ -3,7 +3,7 @@
 The assistant is optional and disabled by default. Both terminal clients
 share the same settings. Use `/llm status` to inspect them locally. Startup,
 Tab completion, help and settings changes never contact a provider.
-Story problem entry with `/ask` is still planned.
+Use [interactive CLI question entry](cli.md#ask-a-question) to try the solver.
 
 For a local Ollama server using its OpenAI-compatible interface, enter
 

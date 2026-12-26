@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <cwchar>
 #include <memory>
+#include <csignal>
 
 namespace {
 struct Editor {
@@ -17,6 +18,7 @@ struct Editor {
     History *history = history_init();
     const Backend *engine = nullptr;
     bool fresh = false, continuing = false;
+    bool highlight = false, question = false;
     bool allowDrop = false, dropped = false;
     Terminal::BackspaceGuard backspace;
     QByteArray prompt;
@@ -52,6 +54,11 @@ unsigned char completeWord(EditLine *el, int) {
     const auto *info = el_line(el);
     const auto left = QString::fromUtf8(info->buffer, info->cursor - info->buffer);
     auto [start, length, matches, files] = Terminal::completeInteractive(*editor().engine, left, editor().continuing, editor().fresh);
+    if (editor().allowDrop && !editor().continuing && !files) {
+        const auto prefix = left.mid(start);
+        if ((left.left(start).trimmed().isEmpty() || left.left(start).trimmed() == "/help") &&
+            prefix.startsWith('/') && QString("/ask").startsWith(prefix)) matches.prepend("/ask");
+    }
     const bool repeated = editor().pendingCompletion == left;
     editor().pendingCompletion.clear();
     if (matches.isEmpty()) return CC_REFRESH_BEEP;
@@ -86,6 +93,8 @@ unsigned char completeWord(EditLine *el, int) {
 }
 
 QByteArray paint(const QString &line) {
+    if (editor().allowDrop && CliEditor::isQuestion(line))
+        return line.left(line.indexOf('/')).toUtf8() + "\033[36m/ask\033[0m";
     QByteArray result;
     qsizetype offset = 0;
     for (const auto &span : Terminal::classify(*editor().engine, line)) {
@@ -110,7 +119,15 @@ QByteArray paint(const QString &line) {
 int nextCharacter(EditLine *el, wchar_t *ch) {
     const auto *info = el_wline(el);
     const auto length = info->lastchar - info->buffer;
-    if (length && editor().columns > 0) {
+    // Hand off before reading the first question character. The private
+    // editor has no access to recall, macros or the command kill buffer.
+    if (editor().allowDrop && length >= 5 && info->buffer[length - 1] == ' ' &&
+        QString::fromWCharArray(info->buffer, length).trimmed() == "/ask") {
+        editor().question = true;
+        *ch = L'\n';
+        return 1;
+    }
+    if (editor().highlight && length && editor().columns > 0) {
         winsize size{};
         ioctl(STDOUT_FILENO, TIOCGWINSZ, &size);
         const auto width = wcswidth(info->buffer, length);
@@ -152,7 +169,8 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
     el_set(e.line, EL_ADDFN, "backspace", "Erase a character or drop X", backspaceKey);
     el_set(e.line, EL_BIND, "^?", "backspace", nullptr);
     el_set(e.line, EL_BIND, "^H", "backspace", nullptr);
-    if (highlight) el_wset(e.line, EL_GETCFN, nextCharacter);
+    e.highlight = highlight;
+    el_wset(e.line, EL_GETCFN, nextCharacter);
 }
 
 void CliEditor::remember(const QByteArray &command) {
@@ -234,14 +252,40 @@ int CliEditor::readKey(bool blocking) {
     return code;
 }
 
-bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
-    struct Initial { std::wstring text; int cursor; };
-    // Separate editor so responses never use command history or completion.
-    static std::unique_ptr<EditLine, decltype(&el_end)> response([] {
+bool CliEditor::isQuestion(const QString &line) {
+    static const QRegularExpression pattern(R"(^\s*/ask(?:\s|$))");
+    return pattern.match(line).hasMatch();
+}
+
+namespace {
+volatile std::sig_atomic_t cancelled = 0;
+void interruptEditor(int) { cancelled = 1; }
+
+int privateCharacter(EditLine *, wchar_t *ch) {
+    std::mbstate_t state{};
+    while (!cancelled) {
+        char c;
+        if (::read(STDIN_FILENO, &c, 1) != 1 || c == 3 || c == 4 || c == 7) return 0;
+        if (c == 27) {
+            pollfd input{STDIN_FILENO, POLLIN, 0};
+            if (poll(&input, 1, 50) <= 0) return 0;
+        }
+        const auto n = std::mbrtowc(ch, &c, 1, &state);
+        if (n == size_t(-1) || !n) return 0;
+        if (n != size_t(-2)) return 1;
+    }
+    return 0;
+}
+
+struct Initial { std::wstring text; int cursor; };
+using Line = std::unique_ptr<EditLine, decltype(&el_end)>;
+Line responseEditor(bool privateInput) {
+    return Line([&] {
         EditLine *line = el_init("omarpn-input", stdin, stdout, stderr);
         if (!line) return line;
         el_set(line, EL_EDITOR, "emacs");
-        el_set(line, EL_SIGNAL, 1);
+        el_set(line, EL_SIGNAL, privateInput ? 0 : 1);
+        if (privateInput) el_wset(line, EL_GETCFN, privateCharacter);
         el_set(line, EL_PROMPT, +[](EditLine *) -> const char * { return "> "; });
         el_set(line, EL_ADDFN, "cancel-input", "Cancel input",
                +[](EditLine *, int) -> unsigned char { return CC_EOF; });
@@ -263,7 +307,9 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
         el_set(line, EL_BIND, "^]", "em-toggle-overwrite", nullptr);
         return line;
     }(), el_end);
-    auto *line = response.get();
+}
+
+bool responseLine(EditLine *line, QString &text, int cursor, bool overwrite) {
     if (!line) return false;
     Initial initial{text.toStdWString(), cursor};
     if (cursor < 0 && !overwrite) {
@@ -280,11 +326,35 @@ bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
     return submitted;
 }
 
+}
+
+bool CliEditor::readResponse(QString &text, int cursor, bool overwrite) {
+    static auto response = responseEditor(false);
+    return responseLine(response.get(), text, cursor, overwrite);
+}
+
+bool CliEditor::readPrivate(QString &text) {
+    struct sigaction handler{}, previous{};
+    handler.sa_handler = interruptEditor;
+    sigemptyset(&handler.sa_mask);
+    cancelled = 0;
+    if (sigaction(SIGINT, &handler, &previous)) return false;
+    const bool submitted = responseLine(responseEditor(true).get(), text, text.toUcs4().size(), false);
+    sigaction(SIGINT, &previous, nullptr);
+    if (!submitted || cancelled) {
+        tcflush(STDIN_FILENO, TCIFLUSH);
+        puts("");
+        return false;
+    }
+    return true;
+}
+
 bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, bool *backspace) {
     auto &e = editor();
     e.backspace.reset();
     e.allowDrop = backspace && !continuing;
     e.dropped = false;
+    e.question = false;
     e.continuing = continuing;
     e.pendingCompletion.clear();
     e.prompt = prompt;
@@ -294,6 +364,11 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
     const char *input = el_gets(e.line, &count);
     if (!input) return false;
     if (backspace) *backspace = e.dropped;
+    if (e.question) {
+        QString text;
+        line = readPrivate(text) ? "/ask " + text : "/ask";
+        return true;
+    }
     line = QString::fromUtf8(input, count);
     if (line.endsWith('\n')) line.chop(1);
     return true;

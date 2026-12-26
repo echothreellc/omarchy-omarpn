@@ -22,6 +22,8 @@ enum class Operation { Chat, Models, Embed, Show };
 enum class Error { None, Disabled, Busy, Consent, Credential, Budget, Timeout, Cancelled,
                    Redirect, Authentication, Network, TooLarge, Invalid, Truncated, Unsupported };
 
+QString failure(Error error);
+
 struct Request {
     Operation operation = Operation::Chat;
     Role role = Role::Solver;

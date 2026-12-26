@@ -375,3 +375,12 @@ line per submission.
 ---
 
 [← Desktop calculator](desktop.md) · [Manual](README.md) · [CLI settings and sessions →](sessions.md)
+
+## Ask a question
+
+Configure a [solver](models.md), then type `/ask What is half of 42?` at
+an idle interactive prompt. Space after `/ask` opens a private input line.
+Check the destination before granting consent. Approval lasts until settings
+change or the process exits. Provider logs and terminal scrollback can
+contain your question. The CLI excludes it from history and saved sessions.
+Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.

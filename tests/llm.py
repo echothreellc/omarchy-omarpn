@@ -53,6 +53,14 @@ class Provider(BaseHTTPRequestHandler):
             bad = "private-canary\x1b]52;c;example\x07\u202e"
             replies[self.path] = {"models": [{"name": bad}], "data": [{"id": bad}]}
         mode = self.server.mode
+        if mode == "story":
+            assert self.server.answers
+            reply = replies[self.path]
+            msg = dict(message, content=json.dumps(self.server.answers.pop(0)))
+            if "choices" in reply:
+                reply["choices"][0]["message"] = msg
+            else:
+                reply["message"] = msg
         data = json.dumps(replies[self.path]).encode()
         status = 200
         if mode == "auth":
@@ -246,6 +254,9 @@ def check_security(env, server, config, native):
         for args, data in [(["/llm test"], ""), ([], "/llm test\n"),
                            (["--json"], "/llm test\n"), (["--keys"], "/llm test\n")]:
             subprocess.run([binary, *args], input=data, text=True, capture_output=True, env=env, timeout=5)
+        for args, data in [(["/ask test"], ""), ([], "/ask test\n"),
+                           (["--json"], "/ask test\n"), (["--keys"], "/ask test\n")]:
+            subprocess.run([binary, *args], input=data, text=True, capture_output=True, env=env, timeout=5)
         assert not server.calls
     for mode, expected in [("redirect", "HTTP 3xx"), ("malicious", "Invalid model response")]:
         server.mode = mode
@@ -287,6 +298,37 @@ def check_tls(root, env, config):
         finally:
             tls.shutdown()
             thread.join()
+
+
+def check_ask(env, server, config):
+    server.calls.clear()
+    server.mode = "story"
+    server.answers = [{"status": "unsupported", "reason": "fixture unsupported"}]
+    question = "!! /quit << café 2 + \\"
+    with terminal(env) as term:
+        term.send("/ask\r")
+        term.expect("/ask QUESTION")
+        term.send("/ask private-denied\r")
+        term.expect("Allow sending your questions")
+        term.expect("[y/N]")
+        term.send("n\r")
+        term.expect("Cancelled")
+        assert not server.calls
+        term.send("/as\t" + question + "\r")
+        term.expect("[y/N]")
+        term.send("y\r")
+        term.expect("fixture unsupported")
+        term.expect("omarpn>")
+        term.send("23 4 +\r")
+        term.expect("27")
+        term.send("\x1b[A\r")
+        assert b"private-denied" not in term.expect("27")
+    assert len(server.calls) == 1
+    assert server.calls[0][3]["messages"][1] == {"role": "user", "content": question}
+    assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
+    assert b"private-denied" not in (config.parent / "session").read_bytes()
+    assert b"fixture unsupported" not in (config.parent / "session").read_bytes()
+    server.mode = "normal"
 
 
 def check_provider(root, server, native, highlight):
@@ -346,6 +388,12 @@ highlight = {highlight}
                                         {"role": "user", "content": "2 + 2"}]
             assert set(body) == {"model", "messages", "stream"} | (
                 {"options", "format"} if native else {"max_completion_tokens", "response_format"})
+    if not tui:
+        private = config.parent.parent / "ask"
+        ask_config = private / "omarpn-cli/config"
+        ask_config.parent.mkdir(parents=True)
+        ask_config.write_text(config.read_text())
+        check_ask(dict(env, XDG_CONFIG_HOME=str(private), XDG_STATE_HOME=str(private)), server, ask_config)
     check_recovery(env, server, config, native, "preview" if highlight == "off" else "session")
     if highlight == "off":
         check_inspection_lifetime(env, server)
