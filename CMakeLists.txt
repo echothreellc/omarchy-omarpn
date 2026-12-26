@@ -24,7 +24,7 @@ target_include_directories(omarpn_core PUBLIC src PRIVATE ${MPC_INCLUDE_DIR})
 target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE ${MPC_LIBRARY} PkgConfig::MPFR PkgConfig::GMPXX)
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
 
-add_library(omarpn_terminal STATIC src/solver.cpp src/llm.cpp src/llmtransport.cpp src/transfer.cpp src/shellcompletion.cpp src/arraygrid.cpp src/terminal.cpp src/terminalconfig.cpp src/terminalinput.cpp src/clisessions.cpp)
+add_library(omarpn_terminal STATIC src/knowledge.cpp src/knowledge.qrc src/solver.cpp src/llm.cpp src/llmtransport.cpp src/transfer.cpp src/shellcompletion.cpp src/arraygrid.cpp src/terminal.cpp src/terminalconfig.cpp src/terminalinput.cpp src/clisessions.cpp)
 target_link_libraries(omarpn_terminal PUBLIC omarpn_core Qt6::Network)
 
 function(omarpn_version target)

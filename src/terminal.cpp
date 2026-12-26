@@ -1,3 +1,4 @@
+#include "knowledge.h"
 #include "terminal.h"
 #include <algorithm>
 #include <utility>
@@ -27,7 +28,8 @@ bool Config::colorsEnabled(bool noColor) const {
 CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     const auto source = engine.program(topic);
     if (!source.isEmpty()) return {topic + " = " + source, {}};
-    return commandHelp(topic);
+    const auto entry = commandHelp(topic);
+    return entry.usage.isEmpty() ? Knowledge::help(topic) : entry;
 }
 
 Evaluation evaluate(Backend &target, const QString &line, bool record) {

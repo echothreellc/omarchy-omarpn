@@ -1,3 +1,4 @@
+#include "knowledge.h"
 #include "terminalinput.h"
 #include "terminal.h"
 #include "decimal.h"
@@ -28,7 +29,8 @@ CommandHelp paletteHelp(const Backend &engine, const QString &topic) {
     if (!source.isEmpty())
         return {topic, {}, source.startsWith('\'') ? QObject::tr("Saved function") : QObject::tr("Saved program")};
     if (topic == "/session") return {topic, {}, QObject::tr("Manage sessions")};
-    return commandHelp(topic);
+    const auto entry = commandHelp(topic);
+    return entry.usage.isEmpty() ? Knowledge::help(topic) : entry;
 }
 
 static bool helpContains(const Backend &engine, const QString &topic, const QString &query) {
@@ -183,6 +185,9 @@ Completion complete(const Backend &engine, const QString &left, bool continuing)
     }
     matches.removeDuplicates();
     matches.sort();
+    // Keep established commands first for descriptive matches such as "square root".
+    if (before == "/help")
+        for (const auto &id : Knowledge::topics()) offer(id);
     return {start, prefix.size(), matches};
 }
 

@@ -168,6 +168,12 @@ void Client::record(const Request &request, const Response &response, const QStr
                  "  temperature = " + settings.value("llm_temperature") +
                  "  context = " + settings.value("llm_context_size") +
                  "  max_tokens = " + settings.value("llm_max_tokens");
+        const auto &refs = request.references;
+        if (!refs.mode.isEmpty()) {
+            lines << QString("retrieval = %1  count = %2  references = [%3]  reference_tokens_estimate = %4")
+                .arg(refs.mode).arg(refs.ids.size()).arg(refs.ids.join(", ")).arg(refs.estimate);
+            if (!refs.reason.isEmpty()) lines << "retrieval_skip = " + refs.reason;
+        }
         lines << "system = " + request.instructions;
     }
     if (!request.input.isEmpty()) {
@@ -199,7 +205,7 @@ QString Client::inspect(const QString &action) {
     }
     if (action == "inspect off") clearInspection();
     if (inspection.attempts.isEmpty()) return QObject::tr("No inspection data");
-    return inspection.attempts.join("\n\n") + "\nreferences = []  retrieval_ms = ?\n" +
+    return inspection.attempts.join("\n\n") + "\n" +
         "calls = " + QString::number(inspection.attempts.size()) + "  input_tokens = " +
         countText(inspection.input) + "  output_tokens = " + countText(inspection.output) +
         "  total_tokens = " + countText(inspection.total);

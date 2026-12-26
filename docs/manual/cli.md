@@ -378,6 +378,9 @@ line per submission.
 
 ## Ask a question
 
+Try `/help percent.discount` for an offline example. See
+[keyword examples](models.md#keyword-examples) to adjust or disable solver hints.
+
 Configure a [solver](models.md), then type `/ask What is half of 42?` at
 an idle interactive prompt. Keep typing on the same line after `/ask `.
 Press Enter to submit or Esc to cancel. Only follow-up questions use `?`. The RPN editor uses `>`.

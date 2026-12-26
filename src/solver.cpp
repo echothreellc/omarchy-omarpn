@@ -141,6 +141,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     };
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     const auto initial = storyRequest(question);
+    const auto references = Knowledge::select(question, preferences);
     auto request = initial;
     const bool allowRepair = preferences.value("llm_retries") == "1";
     bool usedRepair = false, repairing = false;
@@ -152,7 +153,17 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         if (!current()) return fail(Error::Cancelled);
         if (reserveStoryCall && !reserveStoryCall()) return fail(Error::Budget);
         Response response;
-        const auto error = llm.start(request, confirmModel, [&](Response reply) { response = std::move(reply); });
+        // Budget rejection is local. Drop whole optional examples before
+        // sacrificing any question, clarification, repair or output space.
+        auto attempt = request;
+        attempt.references = references;
+        Error error;
+        while (true) {
+            attempt.instructions = request.instructions + attempt.references.hints.join("");
+            error = llm.start(attempt, confirmModel, [&](Response reply) { response = std::move(reply); });
+            if (error != Error::Budget || attempt.references.ids.isEmpty()) break;
+            attempt.references.dropLast();
+        }
         if (error != Error::None) return fail(error);
         QElapsedTimer timer;
         timer.start();
@@ -163,7 +174,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         const auto elapsed = timer.restart();
         auto record = [&](const QString &status, const QStringList &tokens = {}) {
             response.validationMs = timer.elapsed();
-            llm.record(request, response, status, elapsed, tokens, repairing);
+            llm.record(attempt, response, status, elapsed, tokens, repairing);
             if (storyAttempt) storyAttempt(status, response, repairing);
         };
         if (response.error != Error::None) {
@@ -221,7 +232,7 @@ Llm::Solution Workspace::solveStory(const QString &question) {
         else record(reason, proposal.tokens);
         if (usedRepair || reason.isEmpty() || !allowRepair) return fail(Error::Invalid);
         usedRepair = repairing = true;
-        request.instructions += "Repair " + compact(QJsonArray::fromStringList(proposal.tokens)) + ": " + reason;
+        request.instructions += "Repair " + compact(QJsonArray::fromStringList(proposal.tokens)) + ": " + reason + '\n';
     }
     return fail(Error::ClarificationLimit);
 }

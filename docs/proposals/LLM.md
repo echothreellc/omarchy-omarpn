@@ -192,7 +192,7 @@ Ordinary calculator use requires no model, index, SQLite cache or network access
 
 ### Reviewed content
 
-Bundle versioned JSON with both terminal clients. Register bundled resources in `src/resources.qrc` and verify headless packaging. Give each entry a stable ID, kind, topic, searchable description, synonyms, required operations, reference text and optional verified example. Cover commands and stack effects, formulas, units, worked problems, common mistakes and everyday terminology. Link operations to the restricted catalog by canonical name. Generate syntax and operand order from that catalog to avoid maintaining conflicting definitions.
+Bundle versioned JSON with both terminal clients. Register bundled resources in `src/knowledge.qrc` and verify headless packaging. Give each entry a stable ID, kind, topic, searchable description, synonyms, required operations, reference text and optional verified example. Cover commands and stack effects, formulas, units, worked problems, common mistakes and everyday terminology. Link operations to the restricted catalog by canonical name. Generate syntax and operand order from that catalog to avoid maintaining conflicting definitions.
 
 For example, this entry applies once the unit-aware profile includes `sq`, `pi` and conversion.
 
@@ -704,7 +704,7 @@ Keep the solver response schema unchanged. Keyword lookup runs locally in both t
   - Validate the schema, unique IDs and operation dependencies. Derive syntax and operand order from the operation catalog. Run executable examples against the engine and check stored results against independent references. Fail tests on stale or invalid entries.
   - Keep entries requiring unsupported operations or units available for offline help only. The cylinder conversion example must wait for a compatible unit-aware solver profile.
 
-- [ ] **8B (R1) — Integrate keyword lookup and inspection.**
+- [x] **8B (R1) — Integrate keyword lookup and inspection.**
   - Bundle the library for both clients, including headless builds. Reuse it for conventional offline help. Add `llm_retrieval_keywords` to switch solver examples on or off independently of help and embeddings.
   - Prefer meaningful phrases over isolated words. Support exclusion phrases and a tested minimum score. Break equivalent ties by stable ID. Omit weak, ambiguous, duplicate or contradictory matches. Test “20% of 450”, “20% off 450”, “20 is what percentage of 450?” and “percentage increase from 20 to 450” separately.
   - Change the configurable defaults from four references and 2,048 tokens to two references and 512 tokens total. Preserve explicit settings. Normally include one worked example. Reserve space for instructions, the question, clarifications and output first. Skip entire entries that do not fit.

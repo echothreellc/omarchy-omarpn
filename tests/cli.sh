@@ -889,6 +889,10 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    reference=$(printf '/help percent.dis\t\n/help percent.unknown\n/quit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/reference" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $reference == *'Price after discount'*'120 1 25 100 / - * → 90'*'Unknown help topic: percent.unknown'* ]]
+    [[ $(head -1 "$XDG_STATE_HOME/reference/omarpn-cli/history") == '/help percent.discount' ]]
     ask=$(printf '3 4 +\n/ask\n/as\tprivate !! <<\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/ask" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $ask == *$'\033[36m/ask\033[0m'*'/ask QUESTION'*'llm = off'* ]]

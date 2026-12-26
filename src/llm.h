@@ -1,4 +1,5 @@
 #pragma once
+#include "knowledge.h"
 #include <QMap>
 #include <QUrl>
 #include <functional>
@@ -29,6 +30,7 @@ struct Request {
     Operation operation = Operation::Chat;
     Role role = Role::Solver;
     QString instructions, input;
+    Knowledge::Selection references;
     QJsonObject schema;
     QDeadlineTimer deadline = QDeadlineTimer::Forever;
 };

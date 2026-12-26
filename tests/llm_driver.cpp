@@ -105,6 +105,7 @@ int main(int argc, char **argv) {
     QString sink;
     QTextStream errors(&sink);
     if (!config.read(errors) || !sink.isEmpty()) return 2;
+    config.assign("llm_retrieval_keywords", "off"); // Solver-only baseline, independent of interactive defaults.
     const auto options = receive();
     if (options.isEmpty()) return 2;
     const auto originalProvider = config.value("llm_provider");

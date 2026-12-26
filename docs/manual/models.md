@@ -45,8 +45,28 @@ Neither authorizes sending personal questions. The `llm_consent` field in
 
 Use `/config help` for supported values. Unset `llm_url` or `llm_model` to
 disable requests. `--fresh` still loads settings. Use `--no-config` to skip
-settings and startup scripts. Retrieval and classifier preferences are
-reserved for later phases.
+settings and startup scripts. Embedding and classifier preferences are reserved for later phases.
+
+## Keyword examples
+
+Both clients search 32 bundled English examples locally. Try `/help percent.discount`
+or `/help sale price` offline. Tab completes reference IDs. Help queries
+follow normal command history rules. Keep private questions in `/ask`.
+
+For `/ask What is 20% off $450?`, the solver can see an example using
+different values. Check that the proposed RPN uses your numbers. You should
+get 360. Lookup requires no extra provider calls. Only whole examples that
+fit the budget and use supported operations are eligible. Weak matches
+and tied best matches are skipped.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `llm_retrieval_keywords` | `on` | Set to `off` to omit retrieved examples. Help still works. |
+| `llm_retrieval_count` | `2` | Maximum references per request. Most matches use one. |
+| `llm_retrieval_budget` | `512` | Total estimated tokens for examples, conservatively counted as UTF-8 bytes. |
+
+Explicit settings survive upgrades. The solver drops examples first when
+the configured context is tight. The approval and validation rules are unchanged.
 
 ## Session or preview
 
@@ -140,8 +160,8 @@ including all calls in a capabilities test. Local status and capabilities
 reports leave it armed. The view shows the prompt, model settings, validation
 outcome, token counts and timings. A question mark means the measurement
 is unavailable. Round-trip time includes network delay. Generation and load
-times come from the provider when reported. Reference IDs are empty until
-retrieval is available.
+times come from the provider when reported. Each solver attempt shows keyword mode, reference count,
+IDs, estimated reference tokens and any reason for skipping examples.
 
 Inspection can expose question text on screen and in terminal scrollback.
 It excludes authorization headers, private reasoning, raw server errors and

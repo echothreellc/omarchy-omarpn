@@ -569,10 +569,11 @@ def check_tui_review(env, server, config, execution):
         term.expect("Stack [1]")
         before = history.read_bytes(), state.read_bytes()
         server.answers = [solved]
-        term.send("/ask private price\r")
+        term.send("/ask private price 20% off\r")
         term.expect("[y/N]")
         term.send("y\r\r")
-        term.expect("Question: private price")
+        term.expect("Question: private price 20% off")
+        assert "120 1 25 100 / - *" in server.calls[-1][3]["messages"][0]["content"]
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
         term.expect("OmaRPN: 20")
@@ -628,7 +629,7 @@ def check_review(env, server, config, execution):
         server.answers = [broken, solved]
         term.send("/llm inspect on\r")
         term.expect("scrollback")
-        term.send("/ask private price\r")
+        term.send("/ask private price 20% off\r")
         term.expect("[y/N]")
         term.send("y\r\r")
         term.expect("Repaired proposal")
@@ -673,6 +674,7 @@ def check_review(env, server, config, execution):
             assert (history.read_bytes(), state.read_bytes()) == before
         term.send("/llm inspect\r")
         report = term.expect("calls = 2")
+        assert b"retrieval = keyword  count = 1  references = [percent.discount]" in report
         assert b"repair 2" in report and b"1 3 /" not in report and b"private-trace" not in report
         term.expect("omarpn>")
         for key in ("\x1b", "\x04", "\x03"):
@@ -691,7 +693,7 @@ def check_review(env, server, config, execution):
         term.send("\x12private\x07\x07\x01\x0b/history\r")
         recovered = term.expect("omarpn>")
         assert b"bck?" in recovered and b"87" in recovered
-        assert b"private price" not in recovered and b"private cancel" not in recovered
+        assert b"private price 20% off" not in recovered and b"private cancel" not in recovered
         assert b"100 20" not in recovered
         for data in (history.read_bytes(), state.read_bytes()):
             assert all(secret not in data for secret in (b"private", b"before tax", b"1 0 /", b"100 20"))
