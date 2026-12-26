@@ -13,6 +13,8 @@ The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw 
 | `bin/sanitize` | Run the same suites under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer |
 | `bin/dist` | Create a source archive and print its SHA-256 checksum |
 
+For live model comparisons, follow the [story solver evaluation guide](docs/development/llm-evaluation.md).
+
 The model tests use synthetic credentials and ephemeral loopback ports.
 Run `bin/test -R '^llm'` for the Qt transport checks and Python standard-library
 fixtures driving each built terminal client. The TLS test uses the OpenSSL CLI
@@ -67,7 +69,7 @@ The terminal timings report the first sample and median of ten further
 runs. They cover a full 100-level stack, F11 on a 32 × 32 matrix,
 10,000 history entries and immediate Tab completion. The separate shell
 measurements include process startup and compare zero and 500 sessions.
-The timings have no speed threshold. Follow the [release checks](docs/RELEASING.md)
+The timings have no speed threshold. Follow the [release checks](docs/development/releasing.md)
 for live emulators, SSH and native packages.
 
 ## Numerical differential testing
@@ -337,7 +339,7 @@ owns request identity and consent. The evaluator has no network or session I/O.
 
 ## Packaging and releases
 
-Follow the [release checklist](docs/RELEASING.md) from preparation through post-release verification.
+Follow the [release checklist](docs/development/releasing.md) from preparation through post-release verification.
 
 The standard install and the `omarpn` Arch package include all three executables.
 The Arch package installs the [manual](docs/manual/README.md) under

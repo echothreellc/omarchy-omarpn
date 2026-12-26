@@ -8,7 +8,7 @@ The TUI’s **LLM Status** header shows the configured connection in red for
 HTTP and green for HTTPS. The label describes the URL without testing the
 connection. On narrow screens it appears below the title.
 
-See [live evaluation](llm-evaluation.md) to benchmark models on curated questions.
+See [live evaluation](../development/llm-evaluation.md) to benchmark models on curated questions.
 
 ## Configure /ask
 

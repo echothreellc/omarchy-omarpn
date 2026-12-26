@@ -2,8 +2,8 @@
 
 **Pushing a version tag publishes a release automatically.** Merging into
 `main` runs the full packaging checks without publishing. See the
-[Test workflow](../.github/workflows/test.yml) and
-[packaging overview](../DEVELOPMENT.md#packaging-and-releases).
+[Test workflow](../../.github/workflows/test.yml) and
+[packaging overview](../../DEVELOPMENT.md#packaging-and-releases).
 
 Run each block from the repository root in the same Bash session. Stop at
 any failed check. The examples use the 0.7.0 development branch. Substitute
@@ -12,14 +12,14 @@ the intended version and branch for later releases.
 ## 1. Prepare the release pull request
 
 - [ ] For the first assistant release and changes to assistant behavior, run the
-  [live evaluation](manual/llm-evaluation.md#compare-releases) on the candidate.
+  [live evaluation](llm-evaluation.md#compare-releases) on the candidate.
   Record the commit, sanitized summary and regression review. Block sign-off
   on incomplete runs, safety failures or unresolved regressions.
 
-- [ ] Install the [build and test dependencies](../DEVELOPMENT.md#building-and-testing)
-  and [packaging dependencies](../DEVELOPMENT.md#packaging-and-releases)
+- [ ] Install the [build and test dependencies](../../DEVELOPMENT.md#building-and-testing)
+  and [packaging dependencies](../../DEVELOPMENT.md#packaging-and-releases)
   on Arch. Check GitHub CLI authentication, push access and release immutability.
-- [ ] Set the project version in [CMakeLists.txt](../CMakeLists.txt) without
+- [ ] Set the project version in [CMakeLists.txt](../../CMakeLists.txt) without
   the leading `v`. Check that the tag is unused locally and on GitHub.
   Both tag queries below should produce no output.
 
@@ -35,7 +35,7 @@ git tag --list "$tag"
 git ls-remote --tags origin "refs/tags/$tag"
 ```
 
-- [ ] Under **Completed** in [ROADMAP.md](../ROADMAP.md), add a heading
+- [ ] Under **Completed** in [ROADMAP.md](../../ROADMAP.md), add a heading
   like `### [v0.7.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.7.0)`.
   Move completed items into that section. Leave unfinished work open.
   Preview the release bullets below. The workflow requires at least one
@@ -48,7 +48,7 @@ awk -v tag="$tag" '
 ' ROADMAP.md
 ```
 
-- [ ] Update [README.md](../README.md#install-on-omarchy) with both package
+- [ ] Update [README.md](../../README.md#install-on-omarchy) with both package
   links, filenames, bundled executables and the matching `SHA256SUMS` link.
   Update the tag and package filename in the optional GitHub CLI verification
   command. Remove outdated version caveats. CI supplies the hashes at publication.
@@ -56,7 +56,7 @@ awk -v tag="$tag" '
 ## 2. Run local checks
 
 - [ ] For the first release shipping the story problem assistant and any release
-  affecting its behavior, complete the [required live evaluation](proposals/LLM.md#required-live-release-evaluation)
+  affecting its behavior, complete the [required live evaluation](../proposals/LLM.md#required-live-release-evaluation)
   on the candidate commit. Run `bin/llm-test --all` with the reference models.
   Establish the first baseline or add `--compare PATH` for the previous report.
   Record the sanitized results and regression review in the release pull request.
@@ -67,7 +67,7 @@ awk -v tag="$tag" '
   Verify that native CI runs the installed TUI tests on x86-64 and ARM64.
   Check that Bash, Zsh and Fish complete both installed clients on both architectures.
   Check F1, F7, F8, F11, terminal resizing and shell restoration
-  against the [TUI verification guide](proposals/TUI.md#verification).
+  against the [TUI verification guide](../proposals/TUI.md#verification).
   With tmux installed, run `(cd build && python3 ../tests/tmux_smoke.py ./omarpn-tui)`.
   This uses a private server and checks the TUI exit status.
   In Ghostty, Kitty, Alacritty and an SSH terminal with a UTF-8 locale,

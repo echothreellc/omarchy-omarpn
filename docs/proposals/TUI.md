@@ -1084,7 +1084,7 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 9E. Help and manual | Search translated shortcuts and follow the [terminal walkthrough](../manual/tui.md). |
 | 9F. Performance and packaging | Reuse localized hints until the language changes. Run the test, coverage and numerical suites. Verify that the native package contains all three clients. |
 
-Before publishing, complete the [release checklist](../RELEASING.md),
+Before publishing, complete the [release checklist](../development/releasing.md),
 including package checks on both architectures.
 
 ## Verification

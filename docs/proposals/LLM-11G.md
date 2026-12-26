@@ -43,7 +43,7 @@ approved discovery time.
 - Use the existing quality catalog and IDs. The historical slice comprises
   the 20 units and six fresh cases including their scripted answers and
   angle modes. The checker pins the expanded rows. Compare the [archived
-  11F results](../manual/llm-evaluation.md#phase-11f-simplification-results)
+  11F results](../development/llm-evaluation.md#phase-11f-simplification-results)
   separately, including the eight zero-call conversions in the final stage.
 - Keep the [12 translated families](../../tests/llm_11g_holdout.json)
   outside the quality catalog, prompt examples, retrieval index and tuning.
@@ -238,7 +238,7 @@ The fixture does not change the installed clients' authorization rules.
 
 ## 11G.5 paired evaluation
 
-The first authorized [smoke run](../manual/llm-evaluation.md#phase-11g-paired-smoke-results)
+The first authorized [smoke run](../development/llm-evaluation.md#phase-11g-paired-smoke-results)
 completed 40 trials with 12 contract rejections. Subsequent experiments
 covered structured reply variants, typed RPN configurations and the
 multilingual holdout. Evaluation closed with the [scope decision](#retired-comparisons)
@@ -376,7 +376,7 @@ proposals reaching review separately from rejected expressions.
 ### Expanded percentage guide
 
 The original 11G experiment used three extra examples. For the follow-up
-with four examples, see [percentage validation](../manual/llm-evaluation.md#multilingual-percentage-validation).
+with four examples, see [percentage validation](../development/llm-evaluation.md#multilingual-percentage-validation).
 With prompt 22, `--arms guide` selects the earlier guide for A and the
 production guide for A4. Other comparisons use the production guide.
 
@@ -408,23 +408,23 @@ proposals, so this decision carries no assurance of correctness.
 
 ### Evidence for the decision
 
-- In the [four English smoke comparisons](../manual/llm-evaluation.md#phase-11g-paired-smoke-results),
+- In the [four English smoke comparisons](../development/llm-evaluation.md#phase-11g-paired-smoke-results),
   A passed 19/20 each time. B passed 7, 8, 12 and 11 of 20. Structured
   replies expose source bindings for inspection but require a second
   prompt format, schema, occurrence matching, reference expansion and
   review mappings. Those checks can reject malformed expressions while
   accepting a wrong formula or an assumed gallon type. Four of 15
   proposals reaching review in the schema trial were wrong.
-- [Disabling classification](../manual/llm-evaluation.md#typed-rpn-comparison)
+- [Disabling classification](../development/llm-evaluation.md#typed-rpn-comparison)
   removed the category that enables measured inputs. Neither affected
   arm verified any of the 12 required units. On the
-  [larger English stage](../manual/llm-evaluation.md#retrieval-on-the-combined-english-stage),
+  [larger English stage](../development/llm-evaluation.md#retrieval-on-the-combined-english-stage),
   removing retrieval reduced passes from 81 to 73 out of 94 and lost
   all four gallon clarifications. Removing a role saves calls, but
   neither change justified losing these checks or examples.
-- [A4 improved percentage passes](../manual/llm-evaluation.md#expanded-percentage-guide-results)
+- [A4 improved percentage passes](../development/llm-evaluation.md#expanded-percentage-guide-results)
   from 23 to 29 of 30 on questions used to design the guide. The
-  [holdout](../manual/llm-evaluation.md#multilingual-holdout-for-the-expanded-guide)
+  [holdout](../development/llm-evaluation.md#multilingual-holdout-for-the-expanded-guide)
   tested only a reduction, with four identical successes and two
   classification stops per arm. It supplies no independent evidence
   for the three added formulas. All differences in pass status occurred

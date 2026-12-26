@@ -14,7 +14,7 @@ Give each request one task. The solver translates the question into RPN. OmaRPN 
 
 Keep prompts short and direct. Use flat JSON with only the fields needed for the reply. Include a short worked example when it helps with the specific calculation. Keep optional reasoning off the critical path.
 
-Before adding instructions, fields or examples, compare accuracy, refusals and latency on a local model against the [solver baseline](../manual/llm-evaluation.md#first-comparison-baseline).
+Before adding instructions, fields or examples, compare accuracy, refusals and latency on a local model against the [solver baseline](../development/llm-evaluation.md#first-comparison-baseline).
 
 ## How `/ask` works in the CLI and TUI
 
@@ -136,7 +136,7 @@ Earlier drafts and solver messages stay out of the new request.
 Building or refreshing the index can add embedding batches for bundled
 references. Use [request inspection](#request-inspection) to check a conversation.
 
-The historical [Phase 11F comparison](../manual/llm-evaluation.md#phase-11f-simplification-results)
+The historical [Phase 11F comparison](../development/llm-evaluation.md#phase-11f-simplification-results)
 measured 19 correct numerical answers out of 21 (90.5%) with Gemma alone,
 including eight local conversions. These scores predate removal of the recognizer. The solver handled 11 of the remaining
 13 correctly. The earlier five-way comparison used Tev1 before simplification.
@@ -479,7 +479,7 @@ The trusted terminal cache component owns a fixed file under `$XDG_CACHE_HOME/om
 
 ### Evaluate sqlite-vec during R3
 
-**Decision.** Require the packaged [sqlite-vec extension](https://aur.archlinux.org/packages/sqlite-vec) for semantic and hybrid retrieval. The [9E experiment](../manual/llm-evaluation.md#phase-9-vector-backend-experiment) found that `vec0` could truncate tied results before sorting. Score all eligible catalog vectors with `vec_distance_cosine` and sort by score and stable ID before applying limits. Retain the existing cache format.
+**Decision.** Require the packaged [sqlite-vec extension](https://aur.archlinux.org/packages/sqlite-vec) for semantic and hybrid retrieval. The [9E experiment](../development/llm-evaluation.md#phase-9-vector-backend-experiment) found that `vec0` could truncate tied results before sorting. Score all eligible catalog vectors with `vec_distance_cosine` and sort by score and stable ID before applying limits. Retain the existing cache format.
 
 List `sqlite-vec` as an optional Arch dependency. Load only `/usr/lib/vec0.so` on a dedicated in-memory connection during diagnostics or vector retrieval. Disable C API loading immediately afterward and keep SQL extension loading disabled. Stop before any provider request if unavailable. No extension is required for calculator use, keyword matching or solver-only mode.
 
@@ -665,7 +665,7 @@ Freeze the current three-model implementation at the start of 11G.1.
 Record the commit, driver and library hashes, model digests, prompts,
 locale settings, sampling, context, output limits and deadlines. Rerun A
 alongside the experimental configurations. The archived 11F implementation
-at `612ec22` and its [26 cases](../manual/llm-evaluation.md#phase-11f-simplification-results)
+at `612ec22` and its [26 cases](../development/llm-evaluation.md#phase-11f-simplification-results)
 provide historical context. Report its zero-call conversions separately.
 
 | Configuration | Decision model | Embedding retrieval | Solver reply |
@@ -684,7 +684,7 @@ model's contribution, then use E to check their combined effect. Disabled
 roles make no calls. Record unavailable hints, including category-dependent
 glossaries. Keep question-only embedding trials separate.
 
-Use the [manual quality suite](../manual/llm-evaluation.md#manual-quality-suite)
+Use the [manual quality suite](../development/llm-evaluation.md#manual-quality-suite)
 outside CI. Test malformed and plausible but incorrect replies offline
 first. Start live evaluation with `smoke10`, then `core30`, `percent15`
 and `physical` (27 cases at planning time). Resolve contract failures before
@@ -978,7 +978,7 @@ failures so we know whether to improve interpretation or RPN generation.
 
 ### Phase 11 unit evaluation
 
-See the [five-way results](../manual/llm-evaluation.md#phase-11e-results). Keep both auxiliary models optional.
+See the [five-way results](../development/llm-evaluation.md#phase-11e-results). Keep both auxiliary models optional.
 
 Run an approved, bounded comparison with the same solver, full function catalog, questions, sampling and context limits. Rotate order and record actual calls and fallbacks. Keep the scalar baseline in the benchmark harness only. All interactive typed calculations must pass engine validation.
 
@@ -1044,7 +1044,7 @@ Each phase groups related milestones in development order. Add regression tests,
 - [x] **6A** Build the [offline runner and request controls](#plan-and-bound-each-run) for `bin/llm-test`. Test isolation, consent, budgets, cancellation, resume and sanitized reports with fixtures.
 - [x] **6B** [Validate the 50-case dataset](#version-and-validate-the-dataset) and scoring rules offline, including scripted clarifications and human review criteria.
 - [x] **6C** Run [live solver-only evaluation](#score-and-report-results) on reference hardware. Compare selected models, quality, token use, latency and memory.
-- [x] **6D** Review and explicitly promote the first baseline. Verify [release comparisons](#required-live-release-evaluation), incompatible reports and baseline resets. Revisit the initial targets. See the [first automated baseline and remaining review](../manual/llm-evaluation.md#first-comparison-baseline).
+- [x] **6D** Review and explicitly promote the first baseline. Verify [release comparisons](#required-live-release-evaluation), incompatible reports and baseline resets. Revisit the initial targets. See the [first automated baseline and remaining review](../development/llm-evaluation.md#first-comparison-baseline).
 
 ### LLM-7 — Interactive TUI
 
@@ -1061,7 +1061,7 @@ Reuse the [shared conversation controller](#interactive-conversation-lifecycle).
 - [x] **7C — Verification.** Test both terminal clients against the same fixtures and compare the requests they send under identical settings.
   - Exercise live resizing at 40 × 10, below the minimum and back to a larger window. Verify scrolling, focus, workspace recovery and terminal restoration.
   - Test cancellation at every stage, timeouts, late replies, pasted and queued input, privacy and recovery. Compare stack, results, history, undo and saved sessions after acceptance, preview and discard.
-  - Run a bounded, approved live CLI/TUI comparison on the same hardware using the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline). Record [accuracy, latency and any differences in request counts or behavior](../manual/llm-evaluation.md#cli-and-tui-parity).
+  - Run a bounded, approved live CLI/TUI comparison on the same hardware using the [Phase 6 baseline](../development/llm-evaluation.md#first-comparison-baseline). Record [accuracy, latency and any differences in request counts or behavior](../development/llm-evaluation.md#cli-and-tui-parity).
 
 ### LLM-8 — Mathematical knowledge library
 
@@ -1090,10 +1090,10 @@ Keep the solver response schema unchanged. Keyword lookup runs locally in both t
 - [x] **8C (R1) — Measure the benefit before Phase 9.**
   - Keep benchmark questions separate from bundled examples. Reserve unseen scenarios, paraphrases and changed values for evaluation. Include unrelated questions, misleading keyword overlaps and cases that expose copying of example numbers.
   - Run paired, approved `bin/llm-test` comparisons with keywords off and on. Disable embeddings and decision hints in both runs. Hold the model, reasoning, sampling, base prompt, hardware and cases constant. Record library and prompt revisions.
-  - Report relevant, missed and irrelevant matches, copied values, first-pass validity, answer accuracy by category, regressions, prompt tokens, request counts and latency. Compare percentages and multistep results with the [Phase 6 baseline](../manual/llm-evaluation.md#first-comparison-baseline).
+  - Report relevant, missed and irrelevant matches, copied values, first-pass validity, answer accuracy by category, regressions, prompt tokens, request counts and latency. Compare percentages and multistep results with the [Phase 6 baseline](../development/llm-evaluation.md#first-comparison-baseline).
   - Record whether to keep, tune or disable keyword examples by default. Identify remaining retrieval failures that might justify embeddings. Defer Phase 9 if the expected improvement does not justify its hardware, latency and maintenance costs.
 
-**8C outcome.** The [paired run](../manual/llm-evaluation.md#phase-8-keyword-results) scored 32/49 in both modes. Keep examples opt-in. Proceed with Phase 9 to test whether semantic matching improves paraphrase coverage. Track invalid responses and RPN errors separately from retrieval misses.
+**8C outcome.** The [paired run](../development/llm-evaluation.md#phase-8-keyword-results) scored 32/49 in both modes. Keep examples opt-in. Proceed with Phase 9 to test whether semantic matching improves paraphrase coverage. Track invalid responses and RPN errors separately from retrieval misses.
 
 ### LLM-9 — Semantic retrieval
 
@@ -1123,7 +1123,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 - [x] **10D — Restricted execution.** Enable reviewed mathematical operations individually. Enforce the advertised subset locally against the story allowlist. Test operand order, domain errors, resource limits and rejection of unlisted tokens. Preserve isolated previews, explicit acceptance and the separate MCP profile.
 - [x] **10E — Live evaluation.** With approval, compare the fixed base list, the full reviewed list and dynamic selection on identical held-out questions, with worked examples off and on. Measure required-function recall, irrelevant selections, answer accuracy, invalid proposals, latency and prompt tokens. Check basic arithmetic for regressions before changing defaults.
 
-**10E outcome.** In the [six-way comparison](../manual/llm-evaluation.md#phase-10e-results), the full catalog scored 22/24 and dynamic selection 15/24 without worked examples. Prompt revision 4 defaults to the full catalog in both clients. Example retrieval remains opt-in. If the full catalog exceeds the context budget, drop examples first, then select functions locally by name and phrase. Keep dynamic selection available for benchmarks.
+**10E outcome.** In the [six-way comparison](../development/llm-evaluation.md#phase-10e-results), the full catalog scored 22/24 and dynamic selection 15/24 without worked examples. Prompt revision 4 defaults to the full catalog in both clients. Example retrieval remains opt-in. If the full catalog exceeds the context budget, drop examples first, then select functions locally by name and phrase. Keep dynamic selection available for benchmarks.
 
 ### LLM-11 — Decision model and units
 
@@ -1135,7 +1135,7 @@ Keep the solver prompt small for local models. Always include `+`, `-`, `*`, `/`
 
 #### 11F — Solver simplification
 
-The [staged comparison](../manual/llm-evaluation.md#phase-11f-simplification-results) met the exploratory targets of 85% numerical accuracy, at most one extra clarification, zero incorrect proposals and safe rejection of all unsupported cases. The automatic repair arm is historical. Repeat on unseen questions before release.
+The [staged comparison](../development/llm-evaluation.md#phase-11f-simplification-results) met the exploratory targets of 85% numerical accuracy, at most one extra clarification, zero incorrect proposals and safe rejection of all unsupported cases. The automatic repair arm is historical. Repeat on unseen questions before release.
 
 - [x] **11F.1** Convert complete, unambiguous measurements locally and preserve review.
 - [x] **11F.2** Give groups short identifiers and expand them locally.
@@ -1154,7 +1154,7 @@ preserves all five configurations from the [original experiment](#model-driven-i
 - [x] **11G.2 — Solver contract.** The [offline harness](LLM-11G.md#11g2-offline-contract) parses structured, compact scalar, clarification and unsupported replies.
 - [x] **11G.3 — Local validation.** The [offline validator](LLM-11G.md#11g3-local-validation) binds numeric occurrences, expands repeated references, separates constants and checks calculations in isolation.
 - [x] **11G.4 — Conversation and review.** The [terminal fixtures](LLM-11G.md#11g4-conversation-and-review) check configured progress without another prompt, revision limits, mappings, diagnostics, local edits, preview and session recovery.
-- [x] **11G.5 — Paired evaluation.** The [paired results](../manual/llm-evaluation.md#phase-11g-paired-smoke-results) include structured smoke trials, typed RPN comparisons and a multilingual holdout. The full solver, historical and structured C–E comparisons were [retired without running them](LLM-11G.md#retired-comparisons).
+- [x] **11G.5 — Paired evaluation.** The [paired results](../development/llm-evaluation.md#phase-11g-paired-smoke-results) include structured smoke trials, typed RPN comparisons and a multilingual holdout. The full solver, historical and structured C–E comparisons were [retired without running them](LLM-11G.md#retired-comparisons).
 - [x] **11G.6 — Adoption decision.** [Retain A](LLM-11G.md#11g6-adoption-decision). The measured candidates failed the [comparison criteria](#comparison-and-adoption-decision). The recommendation records regressions, complexity and limits of the evidence.
 
 #### Locale hint evaluation
@@ -1236,7 +1236,7 @@ Each comparison used 15 synthetic questions twice per version with Gemma,
 Nimble and Nomic, semantic retrieval, US locale hints and thinking off.
 The order alternated within each pair. Score each change against its own
 baseline because repeated runs varied. The questions now form the
-`percent15` group in the [manual quality suite](../manual/llm-evaluation.md#manual-quality-suite).
+`percent15` group in the [manual quality suite](../development/llm-evaluation.md#manual-quality-suite).
 
 | Library change | Correct before → after | Wrong numbers reaching review | Requests |
 |---|---:|---:|---:|
@@ -1287,7 +1287,7 @@ provide historical context only. They do not qualify a release.
 
 ##### Full model comparison
 
-The [manual quality suite](../manual/llm-evaluation.md#manual-quality-suite)
+The [manual quality suite](../development/llm-evaluation.md#manual-quality-suite)
 at `263dabe` ran all 207 cases once per solver on the same Ollama server,
 Gemma first. Both used prompt 19, library 6, semantic retrieval,
 `nimble:latest` (`13ae0a506102`), `nomic-embed-text:v1.5` (`0a109f422b47`),

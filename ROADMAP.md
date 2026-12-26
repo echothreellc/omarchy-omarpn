@@ -11,7 +11,7 @@ Prioritize these changes before the next release. During v0.8.0, the x86_64
 runner skipped the packaged manual, but we only found out at the final
 install check. The pull request, merge and tag also repeated full builds.
 Track time to first failure and total release time against v0.8.0 while
-retaining the checks in the [release checklist](docs/RELEASING.md).
+retaining the checks in the [release checklist](docs/development/releasing.md).
 
 - [ ] **1. Reproduce CI locally.** Share pinned Arch image digests, dependency
   setup and test commands between local containers and GitHub Actions.
@@ -124,20 +124,20 @@ See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy
 - [x] Add [interactive CLI `/ask`](docs/manual/cli.md#ask-a-question) with isolated evaluation, editable previews and one-step acceptance.
 - [x] Connect the [interactive TUI](docs/manual/tui.md#ask-a-question) to the same question, clarification and review workflow.
 - [x] Require [model-free GitHub Actions checks](docs/proposals/LLM.md#testing-without-installed-models) for both clients and security controls.
-- [x] Ship [`bin/llm-test`](docs/manual/llm-evaluation.md) with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.
+- [x] Ship [`bin/llm-test`](docs/development/llm-evaluation.md) with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.
 - [ ] Publish and verify the [shared user manual chapter](docs/proposals/LLM.md#user-manual-and-terminal-parity) in both the CLI and TUI with each milestone. Include setup, worked examples, privacy, optional retrieval and troubleshooting.
 - [x] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
 
 Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnostics-and-implementation-milestones) before adding decision-model hints.
 
-- [x] R1. Bundle verified mathematical references and examples with stable IDs and keyword search. [Phase 8C results](docs/manual/llm-evaluation.md#phase-8-keyword-results) support keeping examples opt-in. Continue with the [Phase 9 retrieval experiments](docs/proposals/LLM.md#llm-9--semantic-retrieval).
+- [x] R1. Bundle verified mathematical references and examples with stable IDs and keyword search. [Phase 8C results](docs/development/llm-evaluation.md#phase-8-keyword-results) support keeping examples opt-in. Continue with the [Phase 9 retrieval experiments](docs/proposals/LLM.md#llm-9--semantic-retrieval).
 - [x] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
 - [x] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
   - [x] After solver evaluation, [evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
 - [x] R4. Evaluate semantic and hybrid matching, integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
 - [x] Add [independent reasoning controls](docs/proposals/LLM.md#reasoning-controls-and-status) for solver and decision models in both terminal clients. Show requested and effective modes.
-- [x] [LLM-10 — RPN function discovery](docs/proposals/LLM.md#llm-10--rpn-function-discovery). Catalog and embed mathematical functions, select relevant operations independently of worked examples, validate execution and measure accuracy and context use in the [six-way comparison](docs/manual/llm-evaluation.md#phase-10e-results).
-- [x] [LLM-11 — Decision model and units](docs/proposals/LLM.md#llm-11--decision-model-and-units). Evaluate topic and unit hints independently and alongside retrieval. Verify dimensional checks and conversions. See the [five-way comparison](docs/manual/llm-evaluation.md#phase-11e-results).
+- [x] [LLM-10 — RPN function discovery](docs/proposals/LLM.md#llm-10--rpn-function-discovery). Catalog and embed mathematical functions, select relevant operations independently of worked examples, validate execution and measure accuracy and context use in the [six-way comparison](docs/development/llm-evaluation.md#phase-10e-results).
+- [x] [LLM-11 — Decision model and units](docs/proposals/LLM.md#llm-11--decision-model-and-units). Evaluate topic and unit hints independently and alongside retrieval. Verify dimensional checks and conversions. See the [five-way comparison](docs/development/llm-evaluation.md#phase-11e-results).
 - [x] [LLM-11G — Model-driven interpretation](docs/proposals/LLM-11G.md#11g6-adoption-decision). Retain typed RPN with classification and retrieval. [Three planned comparisons were retired](docs/proposals/LLM-11G.md#retired-comparisons).
 - [LLM-12 — Reasoning and configuration optimization](docs/proposals/LLM.md#llm-12--reasoning-and-configuration-optimization) was retired. Users can [configure reasoning](docs/manual/models.md#inspect-and-test-models) separately for the solver and decision model.
 - [ ] [LLM-13 — Embedding cache maintenance](docs/proposals/LLM.md#llm-13--embedding-cache-maintenance). Version the schema and embedding formats, detect model changes, coordinate rebuilds, verify and repair indexes, bound storage, report cache health and test upgrade recovery.
