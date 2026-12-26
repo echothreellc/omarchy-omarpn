@@ -359,7 +359,8 @@ bool save(const QByteArray &key, const QMap<QString, QByteArray> &hashes, const 
         sqlite3_bind_int64(usage.s,2,now) == SQLITE_OK && sqlite3_step(usage.s) == SQLITE_DONE && db.exec("COMMIT") && lease->publish();
 }
 
-bool maintain(const QList<QByteArray> &active, int days, qint64 now, qint64 budget) {
+bool maintain(const QList<QByteArray> &active, int days, qint64 now, qint64 budget, int *removed) {
+    int count = 0;
     Database db;
     if (!db.open() || !db.exec("BEGIN IMMEDIATE")) return false;
     Statement touch;
@@ -393,12 +394,14 @@ bool maintain(const QList<QByteArray> &active, int days, qint64 now, qint64 budg
         Lease idle;
         if (!idle.openFile(key) || !idle.acquire(QDeadlineTimer(0))) continue;
         if (!erase(db,key)) return false;
+        ++count;
         ::unlink(lockPath(key));
     }
     if (!db.exec("COMMIT")) return false;
+    if (removed) *removed = count;
     // A reader may prevent compaction. Keep the committed eviction and
     // retry reclamation on a later use, without evicting the active index.
-    if (pages*pageSize > budget && db.scalar("PRAGMA freelist_count") > 0)
+    if ((removed || pages*pageSize > budget) && db.scalar("PRAGMA freelist_count") > 0)
         db.exec("VACUUM");
     return true;
 }
@@ -431,7 +434,7 @@ bool Lease::current(const QByteArray &) const { return false; }
 bool Lease::refreshed() const { return false; }
 bool Lease::publish() { return false; }
 void Lease::release() {}
-bool maintain(const QList<QByteArray> &, int, qint64, qint64) { return false; }
+bool maintain(const QList<QByteArray> &, int, qint64, qint64, int *) { return false; }
 bool clear(const QByteArray &) { return false; }
 #endif
 }

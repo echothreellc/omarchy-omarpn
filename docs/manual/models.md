@@ -336,6 +336,8 @@ The database budget `llm_cache_mib` defaults to 32 MiB (1–64 MiB).
 Cleanup evicts the least recently used inactive catalogs first and
 reclaims free pages when possible. Active indexes take priority over
 the budget. A busy database can defer cleanup until a later use.
+Run `/llm retrieval prune` to apply both limits locally and see how many
+namespaces were removed and how many database bytes were reclaimed.
 No background process runs.
 
 Use `/llm retrieval clear` for the configured namespace. With the embedding

@@ -413,7 +413,7 @@ Keep benchmark questions separate from bundled examples.
 
 ### Storage and search selection
 
-Both terminals automatically share a disk cache and use `sqlite-vec` for cosine scores. There are no storage or backend preferences.
+Both terminals automatically share a disk cache and use `sqlite-vec` for cosine scores. `llm_cache_days` and `llm_cache_mib` control retention and disk usage.
 
 ```text
 /config set llm_provider ollama
@@ -441,9 +441,10 @@ Expose the same commands, help and completion in the CLI and TUI. None invokes t
 | `/llm retrieval test TEXT` | Show ranked IDs, scores, keyword evidence, exclusions, budget decisions and the selected example exactly as it would appear in the prompt. |
 | `/llm retrieval rebuild` | Regenerate the active index and replace it only after validation. |
 | `/llm retrieval clear` | Clear owned index data locally. Allow cleanup after the embedding model has been disabled. |
-| `/llm retrieval verify` (planned, 13F) | Inspect SQLite integrity and active catalog entries locally without writing, recovering the database or contacting a provider. |
-| `/llm retrieval repair` (planned, 13F) | Reuse valid vectors and request replacements only for missing, stale or invalid entries under the usual embedding consent and cancellation rules. |
-| `/llm retrieval prune` (planned, 13D and 13H) | Apply retention and size limits locally and report namespaces removed and bytes reclaimed. |
+| `/llm retrieval probe` | Compare a fixed public embedding after confirmation when no model revision is known. |
+| `/llm retrieval verify` | Inspect SQLite integrity and active catalog entries locally without writing, recovering the database or contacting a provider. |
+| `/llm retrieval repair` | Reuse valid vectors and request replacements only for missing, stale or invalid entries under the usual embedding consent and cancellation rules. |
+| `/llm retrieval prune` | Apply retention and size limits locally and report namespaces removed and bytes reclaimed. |
 
 Keep test text inline and private using the same editing, consent, cancellation and history protections as `/ask`. Before 9D, test semantic ranking independently of the solver mode. In 9C show how hybrid rules change the ranking. Report embedding failures directly so a fallback cannot mask a failed diagnostic.
 
@@ -462,17 +463,14 @@ Keep the approval screen focused on the calculation. In `/llm inspect`, show req
 
 Use the disk cache to share completed catalog embeddings across CLI and TUI launches without repeating inference. Both use the same scoring function on a private in-memory connection.
 
-Proposed cache schema:
+The cache uses SQLite schema version 2. Compatible unversioned and version 1 files keep their vectors.
 
 ```sql
-CREATE TABLE catalog_vectors (
-    namespace TEXT NOT NULL,
-    entry_id TEXT NOT NULL,
-    input_hash TEXT NOT NULL,
-    dimensions INTEGER NOT NULL CHECK (dimensions BETWEEN 1 AND 8192),
-    vector BLOB NOT NULL CHECK (length(vector) = 4 * dimensions),
-    PRIMARY KEY (namespace, entry_id)
+CREATE TABLE vectors_v1 (
+    ns BLOB, id TEXT, hash BLOB, dim INTEGER CHECK(dim BETWEEN 1 AND 8192),
+    data BLOB CHECK(length(data)=4*dim), built INTEGER, PRIMARY KEY(ns,id)
 ) WITHOUT ROWID;
+CREATE TABLE cache_usage (ns BLOB PRIMARY KEY, used INTEGER NOT NULL) WITHOUT ROWID;
 ```
 
 Use a versioned schema and little-endian float32 encoding. Treat the database as disposable. Check size, IDs, hashes, dimensions and numeric validity again on load. Resolve all reference text and tokens from the bundled library. Store only opaque namespace identifiers and catalog vector records. Never persist user questions, query vectors, matches, model replies, credentials or calculator state.

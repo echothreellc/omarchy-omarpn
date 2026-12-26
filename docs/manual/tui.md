@@ -165,7 +165,7 @@ The `/ask` header displays `EXPERIMENTAL - CHECK RESULTS`.
 Check the proposed calculation and units before accepting the result.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
-Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Use `/llm retrieval probe` to check an unversioned model with one approved request.
+Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one approved request.
 
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.

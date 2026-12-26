@@ -188,6 +188,18 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
 }
 
 QString Client::retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait) {
+    if (action == "prune") {
+        if (!canEmbed()) return failure(Error::Disabled);
+        const auto before = Cache::fileSize();
+        int removed = 0;
+        const QList<QByteArray> active{cacheKey(), cacheKey(true)};
+        if (!Cache::maintain(active, settings.value("llm_cache_days").toInt(), QDateTime::currentSecsSinceEpoch(),
+                             settings.value("llm_cache_mib").toLongLong() * 1024 * 1024, &removed))
+            return failure(Error::CacheUnavailable);
+        databaseBytes = Cache::fileSize();
+        return QString("namespaces_removed = %1\nbytes_reclaimed = %2").arg(removed)
+            .arg(std::max<qint64>(0, before - databaseBytes));
+    }
     if (action == "verify") {
         if (!canEmbed()) return failure(Error::Disabled);
         QStringList report;

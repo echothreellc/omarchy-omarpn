@@ -6,6 +6,7 @@ export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
+export XDG_CACHE_HOME="$XDG_STATE_HOME/cache"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
 # HP 48G Advanced User's Reference 3-54–56, 3-129, 3-246, 3-260,
 # 3-270–271, 3-282–284 and 3-336. Verify arrow aliases and stack order.
@@ -900,7 +901,7 @@ if command -v script >/dev/null; then
     llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm us\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
     [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'No requests yet.'*'scrollback'*'No inspection data'*'/llm status'* ]]
-    llm=$(printf '/llm status\n/llm usage\n/llm usage invalid\n/llm retr\tsta\t\n/llm retrieval pro\t\n/llm retrieval ver\t\n/llm retrieval rep\t\n/llm retrieval verify bad\n/llm retrieval probe bad\n/llm retrieval test private !! <<\n/llm retrieval test\n/llm inspect on\n/llm inspect invalid\n/llm inspect off\n3 4 +\n/llm invalid\n/quit\n' |
+    llm=$(printf '/llm status\n/llm usage\n/llm usage invalid\n/llm retr\tsta\t\n/llm retrieval pro\t\n/llm retrieval ver\t\n/llm retrieval rep\t\n/llm retrieval pru\t\n/llm retrieval prune bad\n/llm retrieval verify bad\n/llm retrieval probe bad\n/llm retrieval test private !! <<\n/llm retrieval test\n/llm inspect on\n/llm inspect invalid\n/llm inspect off\n3 4 +\n/llm invalid\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/llm-history" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $llm == *$'\033[36m/llm\033[0m'*'llm = off'*'No requests yet.'*'/llm status | usage'* ]]
     [[ $(cat "$XDG_STATE_HOME/llm-history/omarpn-cli/history") == '3 4 +' ]]
