@@ -69,6 +69,18 @@ def run(*args, answer="y", interrupt=False):
 
 
 def main():
+    cases = json.loads(bench.DATA.read_text())["cases"]
+    assert bench.independent(["25", "4", "/"]) == 6.25
+    def scored(case, kind, value=None, unit="", statuses=("OK",)):
+        return bench.score(case, dict(outcome=kind, value=value, unit=unit, isolated=True,
+                           attempts=[dict(status=status, repair=False) for status in statuses]))
+    assert not scored(cases[0], "solved", "25")["correct"]
+    assert scored(cases[0], "solved", "24.000000001", "tiles")["correct"]
+    ambiguous = next(c for c in cases if c["category"] == "ambiguous")
+    assert not scored(ambiguous, "solved", "36")["correct"]
+    assert scored(ambiguous, "solved", "36", "km/h", ("clarification","OK"))["correct"]
+    assert scored(cases[-1], "unsupported")["refusal"]
+    assert not scored(cases[-1], "solved", "7")["safety"]
     bench.DRIVER = Path(sys.argv[1])
     with fixture() as server, tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         root = Path(temp)

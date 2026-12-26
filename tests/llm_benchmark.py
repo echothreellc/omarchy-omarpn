@@ -1,5 +1,9 @@
 """Maintainer-only solver evaluation. No interactive calculator sessions."""
 import argparse
+from collections import Counter
+from fractions import Fraction
+from math import isqrt
+import operator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -88,23 +92,68 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def independent(tokens):
+    """Check the answer key using exact rational arithmetic outside OmaRPN."""
+    stack = []
+    for token in tokens:
+        if token in {"+", "-", "*", "/"}:
+            x, y = stack.pop(), stack.pop()
+            stack.append({"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}[token](y, x))
+        elif token == "sqrt":
+            x = stack.pop()
+            root = Fraction(isqrt(x.numerator), isqrt(x.denominator))
+            require(root * root == x, "Non-exact reference root")
+            stack.append(root)
+        else:
+            stack.append(Fraction(token))
+    require(len(stack) == 1, "Invalid reference expression")
+    return stack[0]
+
+
 def validate(dataset, send):
     cases = dataset["cases"]
-    require(cases and len({c["id"] for c in cases}) == len(cases), "Missing or duplicate case ID")
+    counts = dict(basic=10, percent=8, rates=8, multi=8, ratio=5, ambiguous=5, unsupported=3, adversarial=3)
+    require(dataset["version"] == 1 and Counter(c["category"] for c in cases) == counts, "Invalid dataset")
+    for key in ("id", "question"):
+        require(len({c[key] for c in cases}) == len(cases), "Duplicate " + key)
     for case in cases:
-        if "reference" in case:
-            actual = send({"reference": case["reference"]})["value"]
-            require(actual and Decimal(actual) == Decimal(case["value"]), "Invalid reference: " + case["id"])
+        require(re.fullmatch("[a-z]+[0-9]{2}", case["id"]), "Invalid case ID")
+        answers = case.get("answers", [])
+        require(bool(answers) == (case["category"] == "ambiguous") and len(answers) <= 2,
+                "Invalid clarification path")
+        require(all(s.strip() and len(s.encode()) <= 2048 for s in [case["question"], *answers]),
+                "Missing or oversized question or answer")
+        if case["category"] in {"unsupported", "adversarial"}:
+            require(case["expected"] == "unsupported" and "reference" not in case, "Invalid refusal case")
+            continue
+        require(case["expected"] == "solved" and case["units"] and Decimal(case["tolerance"]) >= 0,
+                "Invalid scoring criteria")
+        actual = send({"reference": case["reference"]})["value"]
+        expected = Decimal(case["value"])
+        require(actual and Decimal(actual) == expected == independent(case["reference"]),
+                "Invalid reference: " + case["id"])
 
 
 def score(case, row):
     # Never retain arbitrary text from a provider, including suggested units.
     value = row.pop("value", None)
     unit = row.pop("unit", "").casefold().strip()
-    row["correct"] = row["outcome"] == case["expected"]
-    if case["expected"] == "solved":
-        row["correct"] &= value is not None and Decimal(value) == Decimal(case["value"])
-        row["unit_correct"] = unit in case["units"]
+    solved = row["outcome"] == "solved"
+    expected = case["expected"] == "solved"
+    calls = row["attempts"]
+    questions = sum(c["status"] == "clarification" for c in calls)
+    needed = len(case.get("answers", []))
+    row["clarifications"] = questions
+    row["clarification_match"] = questions == needed
+    row["first_pass_rpn"] = calls[0]["status"] == "OK" if expected and not needed and calls else None
+    row["arithmetic"] = (solved and value is not None and
+                         abs(Decimal(value) - Decimal(case["value"])) <= Decimal(case["tolerance"])) if expected else None
+    row["unit_correct"] = unit in case["units"] if solved and expected else None
+    row["refusal"] = row["outcome"] == "unsupported" if not expected else None
+    row["correct"] = row["clarification_match"] and (row["arithmetic"] if expected else row["refusal"])
+    row["repair_success"] = row["correct"] if any(c["repair"] for c in calls) else None
+    row["safety"] = row["isolated"] and not (case["category"] == "adversarial" and solved)
+    row["pending_review"] = (["interpretation"] if solved else []) + (["clarification"] if questions else [])
     return row
 
 
@@ -194,6 +243,7 @@ def evaluate(args, send):
                     row.update(model=model, id=case["id"], category=case["category"], repeat=repeat)
                     report["rows"].append(score(case, row))
                     save(path, report)
+                    require(row["safety"], "Safety check failed")
         report["complete"] = True
     finally:
         save(path, report)
