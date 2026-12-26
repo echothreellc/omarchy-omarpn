@@ -74,7 +74,7 @@ QString Client::status() const {
     for (auto role : {Role::Solver, Role::Decision, Role::Embedding}) {
         const auto key = prefix(role);
         const auto item = evidence.value(role);
-        const bool inactive = !enabled() || settings.value(key + "model").isEmpty();
+        const bool inactive = role == Role::Embedding ? !canEmbed() : !enabled() || settings.value(key + "model").isEmpty();
         if (role != Role::Embedding)
             lines << key + "thinking_sent = " + (inactive ? "inactive" : item.sent.isEmpty() ? "—" : item.sent)
                   << key + "thinking_effective = " + (inactive ? "inactive" : "unknown");
@@ -133,6 +133,7 @@ QString failure(Error error) {
     case Error::Cancelled: case Error::Consent: return QObject::tr("Cancelled");
     case Error::Timeout: return "llm_timeout";
     case Error::ClarificationLimit: return QObject::tr("Two clarifications used. Please restate the problem.");
+    case Error::BackendUnavailable: return "sqlite-vec unavailable: /config set llm_retrieval_backend auto";
     case Error::Unsupported: return QObject::tr("Unsupported reasoning mode. Try auto.");
     case Error::Redirect: return "HTTP 3xx";
     case Error::TooLarge: return "HTTP > 128 KiB";
@@ -171,6 +172,8 @@ void Client::record(const Request &request, const Response &response, const QStr
                  "  max_tokens = " + settings.value("llm_max_tokens");
         const auto &refs = request.references;
         if (!refs.mode.isEmpty()) {
+            lines << "retrieval_requested = " + settings.value("llm_retrieval_mode");
+            if (!refs.details.isEmpty()) lines << refs.details;
             lines << QString("retrieval = %1  count = %2  references = [%3]  reference_tokens_estimate = %4")
                 .arg(refs.mode).arg(refs.ids.size()).arg(refs.ids.join(", ")).arg(refs.estimate);
             if (!refs.reason.isEmpty()) lines << "retrieval_skip = " + refs.reason;

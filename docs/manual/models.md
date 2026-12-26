@@ -43,9 +43,9 @@ Listing models and running public tests each require their own approval.
 Neither authorizes sending personal questions. The `llm_consent` field in
 `/llm status` refers to question consent only.
 
-Use `/config help` for supported values. Unset `llm_url` or `llm_model` to
-disable requests. `--fresh` still loads settings. Use `--no-config` to skip
-settings and startup scripts. Embedding and classifier preferences are reserved for later phases.
+Use `/config help` for supported values. Unset `llm_url` to disable requests. Unsetting only `llm_model` disables
+the solver but leaves separate embedding diagnostics available. `--fresh` still loads settings. Use `--no-config` to skip
+settings and startup scripts. Classification is reserved for a later phase.
 
 ## Retrieval diagnostics
 
@@ -89,7 +89,7 @@ or `/help sale price` offline. Tab completes reference IDs. Help queries
 follow normal command history rules. Keep private questions in `/ask`.
 
 Solver hints are [opt-in after the paired evaluation](llm-evaluation.md#phase-8-keyword-results).
-To try them, enter `/config set llm_retrieval_keywords on`. Then ask
+To try them, enter `/config set llm_retrieval_mode keywords`. Then ask
 `/ask What is 20% off $450?`. The solver can see an example using
 different values. Check that the proposed RPN uses your numbers. You should
 get 360. Lookup requires no extra provider calls. Only whole examples that
@@ -98,11 +98,32 @@ and tied best matches are skipped.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `llm_retrieval_keywords` | `off` | Set to `on` for matching examples. Help works in either mode. |
+| `llm_retrieval_mode` | `off` | Choose `off`, `keywords`, `semantic` or `hybrid`. Offline help works in all modes. |
+| `llm_retrieval_fallback` | `off` | If embedding fails, continue without hints (`off`), try `keywords`, or stop (`error`). |
 | `llm_retrieval_count` | `2` | Maximum references per request. Most matches use one. |
 | `llm_retrieval_budget` | `512` | Total estimated tokens for examples, conservatively counted as UTF-8 bytes. |
 
-Explicit settings survive upgrades. The solver drops examples first when
+To try semantic search with keyword rules, first configure the embedding
+model and build its index as above. Then enter the following in either client.
+
+```text
+/config set llm_retrieval_mode hybrid
+/config set llm_retrieval_fallback keywords
+/llm inspect on
+/ask A desk is marked down by a fifth from $670. What will I pay?
+/llm inspect
+```
+
+Check for $536 before accepting. Both vector modes send the question to
+the embedding model once before solving. On a cold start they also ask to
+index missing documents. HTTP sends text unencrypted. Semantic search uses
+similarity alone. Hybrid adds phrase evidence and excludes conflicting
+matches. Both can skip a weak or ambiguous result. A declined request,
+cancellation, credential failure or explicit backend error stops the operation.
+Use `/config set llm_retrieval_mode off` to return to solver-only operation.
+
+Old `llm_retrieval_keywords` values migrate to `keywords` or `off` at
+the next save. An explicit mode takes priority. The solver drops examples first when
 the configured context is tight. The approval and validation rules are unchanged.
 
 ## Session or preview
@@ -197,7 +218,7 @@ including all calls in a capabilities test. Local status and capabilities
 reports leave it armed. The view shows the prompt, model settings, validation
 outcome, token counts and timings. A question mark means the measurement
 is unavailable. Round-trip time includes network delay. Generation and load
-times come from the provider when reported. Each solver attempt shows keyword mode, reference count,
+times come from the provider when reported. Each solver attempt shows requested and effective retrieval modes, reference count,
 IDs, estimated reference tokens and any reason for skipping examples.
 
 Inspection can expose question text on screen and in terminal scrollback.

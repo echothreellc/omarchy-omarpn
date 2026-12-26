@@ -269,7 +269,10 @@ Reply Workspace::submit(QString line) {
         const auto sub = argument.section(' ', 1, 1);
         if (argument.section(' ', 0, 0) == "retrieval" &&
             (sub == "test" || (argument.count(' ') == 1 && QStringList{"build", "rebuild", "status", "clear"}.contains(sub)))) {
-            output << llm.retrieval(sub, argument.section(' ', 2), confirmModel, waitForModel) << Qt::endl;
+            static const QRegularExpression testPrefix(R"(^/llm\s+retrieval\s+test\s+)");
+            const auto end = testPrefix.match(line).capturedEnd();
+            const auto query = end < 0 ? QString() : line.mid(end);
+            output << llm.retrieval(sub, query, confirmModel, waitForModel) << Qt::endl;
             return reply;
         }
         if (!QStringList{"status", "models", "test", "capabilities", "capabilities test",

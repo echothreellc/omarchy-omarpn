@@ -100,7 +100,7 @@ bool read(const QByteArray &key, const QMap<QString, QByteArray> &hashes, Snapsh
         }
         if (!std::isfinite(norm) || std::abs(norm - 1.) > .0001 || snapshot.rows.contains(id)) return false;
         snapshot.rows.insert(id, row);
-        snapshot.rebuilt = QDateTime::fromSecsSinceEpoch(sqlite3_column_int64(q.s, 4), Qt::UTC).toString(Qt::ISODate);
+        snapshot.rebuilt = QDateTime::fromSecsSinceEpoch(sqlite3_column_int64(q.s, 4)).toUTC().toString(Qt::ISODate);
     }
     if (rc != SQLITE_DONE) return false;
     out = std::move(snapshot);

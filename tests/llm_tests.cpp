@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
     const auto lookup = [&](const QString &text) { return Terminal::Knowledge::select(text, settings); };
     CHECK(settings.value("llm_retrieval_count") == "2" && settings.value("llm_retrieval_budget") == "512");
     CHECK(lookup("20% of 450").mode == "off");
-    CHECK(settings.assign("llm_retrieval_keywords", "on"));
+    CHECK(settings.assign("llm_retrieval_mode", "keywords"));
     CHECK(lookup("20% of 450").ids == QStringList{"percent.of"});
 
     const auto discount = lookup("20% OFF 450");
@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
     CHECK(lookup("Fixed fee plus price per item").ids.size() == 1);
     CHECK(settings.assign("llm_retrieval_budget", "8"));
     CHECK(lookup("20% off").reason == "reference budget");
-    CHECK(settings.assign("llm_retrieval_keywords", "off"));
+    CHECK(settings.assign("llm_retrieval_mode", "off"));
     CHECK(lookup("20% off").mode == "off" && lookup("20% off").ids.isEmpty());
     CHECK(Terminal::Knowledge::help("sale price").usage.startsWith("percent.discount"));
     const auto prompt = storyRequest("private question");
@@ -273,7 +273,7 @@ int main(int argc, char **argv) {
     qputenv("XDG_STATE_HOME", root.path().toUtf8());
     using Terminal::Workspace;
     using Status = Workspace::StoryStatus;
-    CHECK(config.assign("llm_retrieval_keywords", "on"));
+    CHECK(config.assign("llm_retrieval_mode", "keywords"));
     for (const QString mode : {"preview", "session"}) {
         CHECK(config.assign("llm_execution", mode));
         CHECK(config.assign("llm_timeout", "1"));
@@ -313,8 +313,30 @@ int main(int argc, char **argv) {
                 CHECK(calc.results(true).isEmpty());
                 return answer;
             };
+            CHECK(config.assign("llm_retrieval_mode", "hybrid"));
+            CHECK(config.assign("llm_embedding_model", "embed"));
+            solver.llm.configure(config);
+            const auto noIndex = requests;
+            solver.confirmModel = [](const QString &prompt) { return !prompt.startsWith("Index "); };
+            CHECK(solver.solveStory("test").error == Error::Consent && requests == noIndex);
+            solver.confirmModel = yes;
+            CHECK(solve({"cancel"}).error == Error::Cancelled && requests == noIndex);
+            const auto embedding = config.saved.take("llm_embedding_model");
+            CHECK(config.assign("llm_retrieval_fallback", "error"));
+            solver.llm.configure(config);
+            const int noCalls = requests;
+            CHECK(solver.solveStory("price after discount").error == Error::Disabled && requests == noCalls);
+            CHECK(config.assign("llm_retrieval_fallback", "off"));
+            solver.llm.configure(config);
+            CHECK(solve({arithmetic}).error == Error::Invalid);
+            CHECK(!wire.contains("120 1 25 100 / - *"));
+            CHECK(config.assign("llm_retrieval_fallback", "keywords"));
+            solver.llm.configure(config);
             CHECK(solve({arithmetic}).error == Error::Invalid);
             CHECK(wire.contains("120 1 25 100 / - *"));
+            if (!embedding.isEmpty()) CHECK(config.assign("llm_embedding_model", embedding));
+            CHECK(config.assign("llm_retrieval_mode", "keywords"));
+            solver.llm.configure(config);
             const int payload = wire.size() - wire.indexOf("\r\n\r\n") - 4;
             CHECK(config.assign("llm_context_size", QString::number(payload + 31 + config.value("llm_max_tokens").toInt())));
             solver.llm.configure(config);

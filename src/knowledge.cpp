@@ -69,7 +69,7 @@ void Selection::dropLast() {
 
 Selection select(const QString &question, const Config &config) {
     Selection result;
-    result.mode = config.value("llm_retrieval_keywords") == "on" ? "keyword" : "off";
+    result.mode = config.value("llm_retrieval_mode") == "keywords" ? "keywords" : "off";
     if (result.mode == "off") return result;
     const auto text = normalize(question);
     struct Match { const Entry *entry; int score; };

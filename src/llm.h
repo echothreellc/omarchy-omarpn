@@ -22,7 +22,7 @@ QJsonObject strictObject(const QByteArray &bytes);
 enum class Role { Solver, Decision, Embedding };
 enum class Operation { Chat, Models, Embed, Show };
 enum class Error { None, Disabled, Busy, Consent, Credential, Budget, Timeout, Cancelled,
-                   Redirect, Authentication, Network, TooLarge, Invalid, Truncated, ClarificationLimit, Unsupported };
+                   Redirect, Authentication, Network, TooLarge, Invalid, Truncated, ClarificationLimit, Unsupported, BackendUnavailable };
 
 QString failure(Error error);
 
@@ -86,6 +86,10 @@ public:
     using Wait = std::function<void(Client &)>;
     std::function<void(const QString &)> progress;
     std::function<bool()> reserveEmbedding;
+    std::function<void(bool, qint64, const Response &)> embeddingAttempt;
+    void reuseIndex(const Client &other) {
+        if (cacheKey() == other.cacheKey()) index = other.index;
+    }
     std::function<void(const QList<Candidate> &)> observeRanking;
     QString retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait);
     QString diagnostics(const QString &action, const Confirm &confirm, const Wait &wait);

@@ -38,14 +38,17 @@ QByteArray Client::cacheKey() const {
 
 Error Client::search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
                      Knowledge::Selection &selection, QDeadlineTimer deadline) {
+    if (settings.value("llm_retrieval_backend") == "sqlite-vec") return Error::BackendUnavailable;
     if (!canEmbed()) return Error::Disabled;
     if (busy() || !wait) return Error::Busy;
     if (question.toUtf8().size() > 8192) return Error::Budget;
     const auto requested = generation;
     const auto model = settings.value("llm_embedding_model");
     const auto revision = evidence.value(Role::Embedding).revision;
+    const auto beforeConsent = deadline.remainingTime();
     if (!question.isEmpty() && !authorize(confirm, true)) return Error::Consent;
-    auto embed = [&](const QStringList &inputs, Response &response) {
+    deadline.setRemainingTime(beforeConsent);
+    auto embed = [&](const QStringList &inputs, Response &response, bool building) {
         if (requested != generation) return Error::Cancelled;
         if (deadline.hasExpired()) return Error::Timeout;
         if (reserveEmbedding && !reserveEmbedding()) return Error::Budget;
@@ -55,15 +58,17 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         request.batch = inputs;
         request.deadline = deadline;
         // The batch or private query was approved before entering this loop.
+        QElapsedTimer timer;
+        timer.start();
         auto error = send(request, {}, [&](Response r) { response = std::move(r); }, true);
         if (error != Error::None) return error;
         wait(*this);
         if (busy()) cancel();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        if (embeddingAttempt) embeddingAttempt(building, timer.elapsed(), response);
         return requested == generation ? response.error : Error::Cancelled;
     };
     const bool persistent = settings.value("llm_retrieval_cache") == "sqlite";
-    if (settings.value("llm_retrieval_backend") == "sqlite-vec") return Error::Unsupported;
     if (persistent || rebuild || index.ids.isEmpty() || index.revision != revision) {
         Index next;
         next.revision = revision;
@@ -96,14 +101,16 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         if (calls) {
             const auto prompt = QObject::tr("Index %1 references at %2?").arg(missing.size()).arg(binding()) + " " +
                 QObject::tr("Up to %1 requests. Charges may apply.").arg(calls) + " [y/N]";
+            const auto remaining = deadline.remainingTime();
             if (!confirm || !confirm(prompt) || requested != generation) return Error::Consent;
+            deadline.setRemainingTime(remaining);
         }
         next.dimension = snapshot.rows.isEmpty() ? 0 : snapshot.rows.first().size();
         for (int i = 0; i < missing.size(); i += batch) {
             if (progress) progress(QString("Index %1/%2").arg(i / batch + 1).arg(calls));
             Response response;
             const auto inputs = missing.mid(i, batch);
-            auto error = embed(inputs, response);
+            auto error = embed(inputs, response, true);
             if (error != Error::None) return error;
             if (next.dimension && response.dimension != next.dimension) {
                 if (store && !rebuild && i == 0) return search(question, true, confirm, wait, selection, deadline);
@@ -126,7 +133,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
     timer.start();
     Response response;
     if (progress) progress("Embedding");
-    auto error = embed({prefixFor(model, true) + question}, response);
+    auto error = embed({prefixFor(model, true) + question}, response, false);
     if (error != Error::None) return error;
     if (response.dimension != index.dimension) {
         index = {};
@@ -146,6 +153,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         selection.details += "\n" + alternate.details + "\nhybrid_selected = " +
             alternate.ids.join(", ") + " " + alternate.reason + "\n" + alternate.hints.join("");
     }
+    selection.searchUs = micros;
     selection.details.prepend(QString("embedding_model = %1  cache = %2  embedding_ms = %3  search_us = %4  candidates = %5\n")
         .arg(model, index.cache).arg(elapsed).arg(micros).arg(candidates.size()));
     return Error::None;
@@ -163,15 +171,14 @@ QString Client::retrieval(const QString &action, const QString &question, const 
                 return statusLocal();
             }
         }
-        if (!Cache::clear(key)) return "sqlite unavailable";
         index = {};
-    }
-    else if (action != "status") {
+        if (!Cache::clear(key)) return "sqlite unavailable";
+    } else if (action != "status") {
         if (action == "test" && question.trimmed().isEmpty()) return "/llm retrieval test TEXT";
         Knowledge::Selection selection;
         const auto error = search(question, action == "rebuild", confirm, wait, selection,
                                   QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000));
-        if (error == Error::Unsupported) return "sqlite-vec unavailable: /config set llm_retrieval_backend auto";
+        if (error == Error::TooLarge) return "llm_embedding_model: HTTP response exceeds embedding budget";
         if (error != Error::None) return "llm_embedding_model: " + failure(error);
         if (!question.isEmpty())
             return selection.details + "\nselected = " + selection.ids.join(", ") +

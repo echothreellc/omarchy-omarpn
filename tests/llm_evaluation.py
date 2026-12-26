@@ -22,8 +22,11 @@ class Fixture(BaseHTTPRequestHandler):
         self.reply({"models": [{"name": name, "digest": "a" * 64} for name in ["one", "two"]]})
 
     def do_POST(self):
-        assert self.path == "/api/chat"
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/api/embed":
+            self.reply(dict(embeddings=[[1., 0.] for text in body["input"]]))
+            return
+        assert self.path == "/api/chat"
         assert "private-session" not in json.dumps(body)
         proposal = dict(status="solved", interpretation="private-explanation",
                         tokens=["3", "8", "*"], assumptions=[], unit="tiles")
@@ -58,7 +61,7 @@ def run(*args, answer="y", interrupt=False):
             patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", return_value=answer), \
             redirect_stdout(StringIO()), bench.driver() as send:
         def request(job, reserve=None):
-            if interrupt and "question" in job and (interrupt is True or job["keywords"]):
+            if interrupt and "question" in job and (interrupt is True or job["mode"] == "keywords"):
                 reserve()
                 raise KeyboardInterrupt
             return send(job, reserve)
@@ -167,7 +170,7 @@ def main():
             assert len(list((bench.OUTPUT / "baselines").glob("*.json"))) == 2
             assert bench.load_report(bench.OUTPUT / "baseline.json") == candidate
         assert server.calls == 10
-        assert run("--all", "--case-ids", "held01", "held09")
+        assert run("--compare-keywords", "--case-ids", "held01", "held09")
         paired = json.loads(latest().read_text())
         assert paired["requests"] == 5 and paired["manifest"]["limit"] == 13
         rows = paired["rows"]
@@ -196,6 +199,12 @@ def main():
         partial = latest()
         assert run("--compare-keywords", "--case-ids", "held01", "held09", "--resume", str(partial))
         assert json.loads(latest().read_text())["requests"] == 7
+        assert not run("--all", "--dry-run")
+        assert run("--all", "--embedding-model", "two")
+        full = json.loads(latest().read_text())
+        assert full["requests"] == 17 and full["manifest"]["limit"] == 25
+        assert full["summary"]["one + semantic"]["embedding_calls"] == 11
+        assert full["summary"]["one + hybrid"]["embedding_calls"] == 1
         assert snapshot() == before
 
 

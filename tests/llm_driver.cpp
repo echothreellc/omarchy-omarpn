@@ -46,13 +46,20 @@ static QString errorName(Error error) {
     }
 }
 
-static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
+static QJsonObject evaluateCase(Config &config, const QJsonObject &job, Client &retrieval) {
     Backend engine;
     const auto before = engine.saveWithHistory();
     QString sink;
     QTextStream output(&sink);
     Workspace workspace(engine, config, output, output, false);
     workspace.reserveStoryCall = reserve;
+    workspace.llm.reuseIndex(retrieval);
+    workspace.llm.reserveEmbedding = reserve;
+    QJsonArray embeddings;
+    workspace.llm.embeddingAttempt = [&](bool build, qint64 ms, const Response &response) {
+        embeddings.append(QJsonObject{{"index", build}, {"ms", ms}, {"load_ms", response.loadMs},
+                                      {"input", response.inputTokens}});
+    };
     workspace.confirmModel = [](const QString &) { return true; };
     workspace.waitForModel = wait;
     const auto answers = job.value("answers").toArray();
@@ -72,16 +79,17 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
         calls.append(QJsonObject{{"status", status}, {"repair", repair}, {"input", r.inputTokens},
             {"output", r.outputTokens}, {"total", r.totalTokens}, {"load_ms", r.loadMs},
             {"generation_ms", r.generationMs}, {"references", QJsonArray::fromStringList(refs.ids)},
-            {"reference_estimate", refs.estimate}, {"skip", refs.reason}});
+            {"mode", refs.mode}, {"search_us", refs.searchUs}, {"reference_estimate", refs.estimate}, {"skip", refs.reason}});
     };
     QElapsedTimer timer;
     timer.start();
     const auto result = workspace.solveStory(job.value("question").toString());
     const auto elapsed = timer.elapsed();
+    retrieval.reuseIndex(workspace.llm);
     const auto kind = result.outcome == Outcome::Solved ? "solved" :
         result.outcome == Outcome::Unsupported ? "unsupported" :
         result.outcome == Outcome::Clarification ? "clarification" : "failed";
-    QJsonObject row{{"outcome",kind}, {"error",errorName(result.error)}, {"attempts",calls},
+    QJsonObject row{{"outcome",kind}, {"error",errorName(result.error)}, {"attempts",calls}, {"embeddings",embeddings},
                     {"elapsed_ms",elapsed}, {"repaired",result.repaired}};
     if (exhausted) {
         // The fixture ran out of answers. This is a solver miss, not a transport failure.
@@ -125,7 +133,7 @@ int main(int argc, char **argv) {
     QJsonObject settings{{"prompt_revision",promptRevision}, {"schema_revision",schemaRevision},
                          {"catalog_revision",catalogRevision}, {"library_revision",Knowledge::revision}};
     for (const auto &key : {"provider","model","context_size","temperature","max_tokens","thinking",
-                            "timeout","retries","keep_alive","retrieval_count","retrieval_budget"})
+                            "timeout","retries","keep_alive","embedding_keep_alive","retrieval_count","retrieval_budget"})
         settings.insert(key, config.value(QString("llm_") + key));
     settings.insert("url", endpoint(config.value("llm_url")).toString());
     settings.insert("network_http", networkHttp(endpoint(config.value("llm_url"))));
@@ -178,7 +186,10 @@ int main(int argc, char **argv) {
             continue;
         }
         if (!config.assign("llm_model", job.value("model").toString())) return 2;
-        if (!config.assign("llm_retrieval_keywords", job.value("keywords").toBool() ? "on" : "off")) return 2;
-        emitObject(evaluateCase(config, job));
+        if (!config.assign("llm_retrieval_mode", job.value("mode").toString()) ||
+            !config.assign("llm_retrieval_fallback", "error") ||
+            !config.assign("llm_retrieval_cache", "memory") ||
+            !config.assign("llm_retrieval_backend", "cpp")) return 2;
+        emitObject(evaluateCase(config, job, retrieval));
     }
 }

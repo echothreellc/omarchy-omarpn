@@ -31,7 +31,7 @@ Charges and provider logging can apply even on loopback.
 
 The default and `--solver-only` run the original 50 questions without
 keyword hints, regardless of interactive preferences. Use `--compare-keywords`
-or `--all` for the paired test. Each runs the same model with hints off and
+for the paired test. It runs the same model with hints off and
 on for the 50 original questions and 10 held-out questions. The first mode
 alternates by case and repetition. Neither configuration calls an embedding
 or decision model. Both use the same output limit and reasoning settings.
@@ -55,6 +55,29 @@ flags numeric literals shared by a validated response and a retrieved
 example that are absent from the question and answer key. It ignores
 0, 1, 2 and 100. This heuristic can miss copying or flag coincidences.
 Reports retain flags and bundled reference IDs without the model's tokens.
+
+## Compare four modes
+
+Use `--with-retrieval` or `--all` with a configured embedding model or
+an explicit `--embedding-model`. Both run solver-only, keywords, semantic
+and hybrid on identical cases, rotating the starting mode. The driver
+shares an in-memory catalog across fresh calculators. It disables fallback
+for the experiment. A missing embedding model or failed search stops the
+run. Keep the model revisions and configuration list identical for release
+comparisons. Earlier two-mode reports remain separate.
+
+```bash
+bin/llm-test --with-retrieval --provider ollama --url http://127.0.0.1:11434 \
+  --model example:3b --embedding-model nomic-embed-text:v1.5 --thinking off --dry-run
+```
+
+With 75 documents, one pass and no repairs, the ceiling is 851 requests.
+That includes discovery, ten index batches, 120 query embeddings and up
+to 720 solver calls. Reports separate solver tokens and calls from embedding
+timings, index work and local ranking. Check the actual attempt records for
+provider load and input counts. Unknown provider metrics are marked with
+negative values. A resumed process may need to re-index within the original
+ceiling.
 
 ## Interpret the report
 
@@ -90,7 +113,7 @@ The following example plans two passes and requests reasoning off.
 
 ```bash
 bin/llm-test --provider ollama --url http://192.168.1.20:11434 \
-  --model example:3b --all --repeat 2 --thinking off --dry-run
+  --model example:3b --embedding-model nomic-embed-text:v1.5 --all --repeat 2 --thinking off --dry-run
 ```
 
 A network HTTP endpoint receives unencrypted traffic. Prefer HTTPS when
@@ -270,3 +293,31 @@ minimum similarity and lead were 0.65 and 0.025 for semantic search, 0.55
 and 0.04 for hybrid. Both passes used the same held-out set, so the second
 is a repeat check. Other models use provisional thresholds. Search quality
 alone cannot predict solver accuracy.
+
+## Phase 9 four-mode results
+
+One rotated pass on December 26, 2026 used native Ollama, gemma4:26b-mlx,
+nomic-embed-text:v1.5, thinking off, automatic keep-alive for both models,
+no decision model or repairs and up to two clarifications. The comparison
+used 391 requests including discovery, 260 solver calls and 130 embeddings.
+The first ten embedding batches built the shared index in 825 ms.
+
+| Mode | Correct /60 | Supported /49 | First valid RPN /49 | Relevant / irrelevant selections | Solver input tokens | Warm median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 40 | 31 | 38 | 0 / 0 | 24378 | 1048 |
+| Keywords | 42 | 32 | 36 | 26 / 8 | 26005 | 902.5 |
+| Semantic | 43 | 34 | 36 | 9 / 12 | 25452 | 956 |
+| Hybrid | 39 | 31 | 38 | 25 / 10 | 26123 | 965.5 |
+
+All modes passed 8/10 basic, 6/10 held-out and 3/3 adversarial cases.
+All 240 passed safety checks with no copied-value flags. In table order,
+passes were 4/4/4/3 for ambiguity, 4/4/4/3 for multi-step, 4/4/5/5 for
+percentages, 6/7/7/7 for rates, 3/3/4/2 for ratios and 2/3/2/2 for unsupported
+requests. Semantic gained six cases and lost three against off. Hybrid gained
+six and lost seven. Median embedding time was 17 ms in both vector modes.
+Local searches took 78 and 81 µs respectively. Reported solver and embedding
+loads peaked at 39 and 2 ms. Remote residency, RAM and VRAM were unknown.
+
+Keep retrieval off by default. Semantic had the best automated score but
+frequently selected unrelated examples and showed no net held-out gain.
+These are single-pass results with subjective reviews pending.

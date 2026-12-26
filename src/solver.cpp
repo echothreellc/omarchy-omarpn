@@ -141,13 +141,38 @@ Llm::Solution Workspace::solveStory(const QString &question) {
     };
     if (!llm.authorize(confirmModel)) return fail(Error::Consent);
     const auto initial = storyRequest(question);
-    const auto references = Knowledge::select(question, preferences);
+    const auto mode = preferences.value("llm_retrieval_mode");
+    auto references = Knowledge::select(question, preferences);
     auto request = initial;
     const bool allowRepair = preferences.value("llm_retries") == "1";
     bool usedRepair = false, repairing = false;
     QJsonArray exchanges;
-    // Consent and time spent answering questions do not consume inference time.
+    // Leave at least half of the inference deadline for solving.
     request.deadline = QDeadlineTimer(preferences.value("llm_timeout").toInt() * 1000);
+    if (mode == "semantic" || mode == "hybrid") {
+        references.mode = mode;
+        const auto timeout = request.deadline.remainingTime();
+        const auto approveBatch = [&](const QString &message) {
+            const auto remaining = request.deadline.remainingTime();
+            const bool consent = confirmModel && confirmModel(message);
+            request.deadline.setRemainingTime(remaining);
+            return consent;
+        };
+        const auto error = llm.search(question, false, approveBatch, waitForModel, references,
+                                      QDeadlineTimer(timeout / 2));
+        if (!current()) return fail(Error::Cancelled);
+        if (error != Error::None) {
+            const auto fallback = preferences.value("llm_retrieval_fallback");
+            if (fallback == "error" || error == Error::BackendUnavailable || error == Error::Consent || error == Error::Cancelled ||
+                error == Error::Credential || error == Error::Authentication || error == Error::Redirect ||
+                error == Error::Unsupported || error == Error::Budget) return fail(error);
+            auto config = preferences;
+            config.assign("llm_retrieval_mode", fallback);
+            references = Knowledge::select(question, config);
+            references.details = "retrieval_fallback = " + failure(error);
+            if (llm.progress) llm.progress(references.details + " / " + references.mode);
+        }
+    }
     const int maxCalls = allowRepair ? 4 : 3;
     for (int call = 1; call <= maxCalls; ++call) {
         if (!current()) return fail(Error::Cancelled);

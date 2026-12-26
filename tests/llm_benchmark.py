@@ -28,6 +28,7 @@ KEYWORDS = ROOT / "tests/llm_keywords.json"
 LIBRARY = ROOT / "src/knowledge.json"
 BASE = "solver-only"
 PAIRED = [BASE, "keywords"]
+ALL_MODES = PAIRED + ["semantic", "hybrid"]
 OUTPUT = ROOT / "build/llm-evaluation"
 DRIVER = ROOT / "build/omarpn_llm_driver"
 
@@ -43,10 +44,13 @@ def require(condition, message):
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.epilog = "For standalone diagnostics use bin/llm-test --test-retrieval --help."
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--solver-only", action="store_true", help="evaluate the shared solver (default)")
     mode.add_argument("--all", action="store_true", help="include every shipped configuration")
     mode.add_argument("--compare-keywords", action="store_true", help="pair solver-only and keyword examples")
+    mode.add_argument("--with-retrieval", action="store_true", help="compare all four retrieval modes")
+    parser.add_argument("--embedding-model", help="temporary embedding model for the four-mode experiment")
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--model")
     models.add_argument("--compare-models", nargs="+", metavar="NAME")
@@ -137,7 +141,7 @@ def independent(tokens):
 def dataset_for(configurations):
     raw = DATA.read_bytes()
     dataset = json.loads(raw)
-    if configurations == PAIRED:
+    if len(configurations) > 1:
         extra = KEYWORDS.read_bytes()
         annotations = json.loads(extra)
         require(annotations["version"] == 1, "Unknown keyword dataset")
@@ -184,7 +188,7 @@ def validate(dataset, send, paired=False):
 
 def retrieval_score(case, row):
     numbers = row.pop("numbers", [])
-    if row.get("configuration") != "keywords":
+    if row.get("configuration", BASE) == BASE:
         return
     ids = {ref for attempt in row["attempts"] for ref in attempt["references"]}
     expected = case["relevant"]
@@ -300,7 +304,13 @@ def summarize(rows):
     warm = sorted(r["elapsed_ms"] for r in rows if r["phase"] == "warm" and r["outcome"] == "solved")
     basics = [r for r in rows if r["category"] == "basic"]
     supported = [r for r in rows if r["arithmetic"] is not None and r["category"] != "ambiguous"]
-    return dict(retrieval={key: sum(bool(r.get(key)) for r in rows)
+    embeddings = [e for r in rows for e in r.get("embeddings", [])]
+    queries = [e["ms"] for e in embeddings if not e["index"]]
+    searches = [r["attempts"][0]["search_us"] for r in rows if r.get("embeddings") and r["attempts"]]
+    return dict(embedding_calls=len(embeddings), build_ms=sum(e["ms"] for e in embeddings if e["index"]),
+                embedding_median_ms=median(queries) if queries else None,
+                search_median_us=median(searches) if searches else None,
+                retrieval={key: sum(bool(r.get(key)) for r in rows)
                            for key in ("relevant", "missed", "irrelevant", "possible_copy")},
                 calls=sum(len(r["attempts"]) for r in rows),
                 baseline_supported=rate("correct", [r for r in supported if r["category"] != "held"]),
@@ -323,16 +333,16 @@ def summarize(rows):
 def groups(report):
     for model in report["manifest"]["models"]:
         for mode in report["manifest"]["configurations"]:
-            name = model if mode == BASE else model + " + keywords"
+            name = model if mode == BASE else model + " + " + mode
             yield name, [r for r in report["rows"] if r["model"] == model and r.get("configuration", BASE) == mode]
 
 
-def paired_changes(report):
+def paired_changes(report, mode="keywords"):
     changes = {}
     for model in report["manifest"]["models"]:
         results = {mode: {(r["id"], r["repeat"]): r["correct"] for r in report["rows"]
-                          if r["model"] == model and r["configuration"] == mode} for mode in PAIRED}
-        before, after = (results[mode] for mode in PAIRED)
+                          if r["model"] == model and r["configuration"] == mode} for mode in report["manifest"]["configurations"]}
+        before, after = results[BASE], results[mode]
         changes[model] = {label: [f"{case}#{rep+1}" for case, rep in sorted(before.keys() & after.keys())
                                   if before[case, rep] == old and after[case, rep] != old]
                           for label, old in (("regressions", True), ("gains", False))}
@@ -353,6 +363,7 @@ def summary(report):
                                          stats["warm_median_ms"], stats["total_tokens"], stats["system_vram_bytes"]])))
     for model, stats in report["summary"].items():
         lines += [model, f'Original supported: {ratio(stats["baseline_supported"])}   Calls: {stats["calls"]}   Input tokens: {stats["input_tokens"]}',
+                  f'Embedding calls: {stats["embedding_calls"]}  Index ms: {stats["build_ms"]}  Query median ms: {stats["embedding_median_ms"]}  Search median us: {stats["search_median_us"]}',
                   "Retrieval: " + " ".join(f"{key}={n}" for key, n in stats["retrieval"].items()),
                   "Categories: " + " ".join(k+"="+ratio(v) for k,v in stats["categories"].items()),
                   "Scores: " + " ".join(k+"="+ratio(v) for k,v in stats["scores"].items()),
@@ -360,25 +371,33 @@ def summary(report):
                   f'Peak system RAM used KiB: {stats["system_used_kib"]}   Pending review: {stats["pending_reviews"]}',
                   "Supported failures: " + " ".join(k+"="+str(v) for k,v in stats["failure_counts"].items()),
                   "Failures: " + ", ".join(stats["failures"])]
-    if report["manifest"]["configurations"] == PAIRED:
-        report["paired"] = paired_changes(report)
-        for model, changes in report["paired"].items():
+    for mode in report["manifest"]["configurations"][1:]:
+        key = "paired" if mode == "keywords" else mode
+        report[key] = paired_changes(report, mode)
+        for model, changes in report[key].items():
             for label, cases in changes.items():
-                lines.append(f"{model} keyword {label}: " + (", ".join(cases) or "none"))
+                lines.append(f"{model} {mode} {label}: " + (", ".join(cases) or "none"))
     return "\n".join(lines).replace("None", "unknown") + "\n"
 
 
 def plan(args, send):
-    configurations = PAIRED if args.all or args.compare_keywords else [BASE]
+    configurations = ALL_MODES if args.all or args.with_retrieval else PAIRED if args.compare_keywords else [BASE]
     dataset, dataset_id = dataset_for(configurations)
     options = {"init": True}
     for name in ("provider", "url", "model", "thinking", "max_tokens", "temperature"):
         if getattr(args, name):
             options["llm_" + name] = getattr(args, name)
+    if args.embedding_model:
+        options["llm_embedding_model"] = args.embedding_model
     settings = send(options)
-    if configurations == PAIRED:
-        settings.update(library_id=digest(LIBRARY.read_bytes()), retrieval_revision=1)
-    validate(dataset, send, configurations == PAIRED)
+    if configurations == ALL_MODES:
+        require(settings["embedding_model"], "Set llm_embedding_model or --embedding-model")
+    else:
+        settings.pop("embedding_model", None)
+        settings.pop("embedding_keep_alive", None)
+    if len(configurations) > 1:
+        settings.update(library_id=digest(LIBRARY.read_bytes()), retrieval_revision=2)
+    validate(dataset, send, len(configurations) > 1)
     cases = dataset["cases"]
     if args.case_ids:
         cases = [c for c in cases if c["id"] in args.case_ids]
@@ -401,6 +420,11 @@ def plan(args, send):
     settings["endpoint_id"] = digest(url.encode())
     cases = cases[:count]
     maximum = 1 + count * args.repeat * len(models) * len(configurations) * (3 + int(settings["retries"]))
+    if configurations == ALL_MODES:
+        documents = len(json.loads(LIBRARY.read_bytes())["entries"])
+        maximum += (documents + 7) // 8 + count * args.repeat * len(models) * 2
+        print("Embedding model:", settings["embedding_model"], "Documents:", documents,
+              "Index batches:", (documents + 7) // 8, "Query embeddings:", count * args.repeat * len(models) * 2)
     limit = maximum if args.max_requests is None else min(maximum, args.max_requests)
     require(limit > 0, "Request ceiling must be positive")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
@@ -417,7 +441,7 @@ def plan(args, send):
     print("Modes:", ", ".join(configurations), "Cases:", ", ".join(manifest["cases"]))
     if args.all:
         print("CLI and TUI share this solver. Verify interactive parity separately with the terminal tests.")
-        print("Unavailable until later phases: semantic retrieval, decision model, combined modes")
+        print("Unavailable until later phases: decision model, combined modes")
     print(f"{args.repeat} repetition(s). Maximum {limit} requests including discovery. Charges may apply.")
     return manifest, cases
 
@@ -436,7 +460,7 @@ def load_report(path, complete=True):
             "Invalid run plan")
     models, cases = set(manifest["models"]), set(manifest["cases"])
     modes = manifest["configurations"]
-    require(modes in ([BASE], PAIRED), "Invalid configurations")
+    require(modes in ([BASE], PAIRED, ALL_MODES), "Invalid configurations")
     expected = len(models) * manifest["repeat"] * len(cases) * len(modes)
     keys = {(r["model"], r["repeat"], r["id"], r.get("configuration", BASE)) for r in rows}
     require(len(keys) == len(rows) and all(m in models and i in range(manifest["repeat"]) and c in cases and mode in modes
@@ -453,13 +477,20 @@ def load_report(path, complete=True):
                 manifest["cases"] == [c["id"] for c in dataset["cases"]],
                 "Incompatible dataset or subset")
         totals = {name: summarize(group) for name, group in groups(data)}
+        if manifest["settings"].get("retrieval_revision", 0) < 2 and all("embeddings" not in r for r in rows):
+            for stats in totals.values():
+                for key in ("embedding_calls", "build_ms", "embedding_median_ms", "search_median_us"):
+                    del stats[key]
         if modes == [BASE] and "library_revision" not in manifest["settings"]:
             # Phase 6 reports predate retrieval. Verify all their original totals.
             for stats in totals.values():
                 for key in ("retrieval", "calls", "baseline_supported"):
                     del stats[key]
-        if modes == PAIRED:
-            require(data.get("paired") == paired_changes(data), "Invalid paired gains or regressions")
+        for mode in modes[1:]:
+            key = "paired" if mode == "keywords" else mode
+            require(data.get(key) == paired_changes(data, mode), "Invalid paired gains or regressions")
+        if modes == ALL_MODES:
+            require(data.get("embedding_revision"), "Unverified embedding revision")
         require(data["summary"] == totals, "Report totals do not match observations")
     return data
 
@@ -484,6 +515,7 @@ def compatible(old, new):
 
 def comparison(old, new):
     changes = compatible(old, new)
+    require(old.get("embedding_revision") == new.get("embedding_revision"), "Incompatible embedding revision")
     regressions = []
     for name in old["summary"]:
         regressions.extend(compare_group(old, new, name, changes))
@@ -576,6 +608,16 @@ def evaluate(args, send):
         report["quantization"] = {m: listing["quantization"].get(m) for m in revisions}
         if previous:
             compatible(previous, report)
+        if manifest["configurations"] == ALL_MODES:
+            name = manifest["settings"]["embedding_model"]
+            if name not in available:
+                name += ":latest"
+            require(name in available, "Embedding model unavailable")
+            revision = available[name] or None
+            require(report.get("embedding_revision", revision) == revision, "Embedding revision changed")
+            if previous:
+                require(previous.get("embedding_revision") == revision, "Incompatible embedding revision")
+            report["embedding_revision"] = revision
         done = {(r["model"], r["repeat"], r["id"], r["configuration"]) for r in report["rows"]}
         modes = manifest["configurations"]
         total = len(cases) * manifest["repeat"] * len(revisions) * len(modes)
@@ -583,8 +625,8 @@ def evaluate(args, send):
             first = True
             for repeat in range(manifest["repeat"]):
                 # Alternate the first configuration to reduce order bias.
-                pairs = ((case, mode) for i, case in enumerate(cases)
-                         for mode in (modes if (i + repeat) % 2 == 0 else reversed(modes)))
+                pairs = ((case, modes[(i + repeat + step) % len(modes)])
+                         for i, case in enumerate(cases) for step in range(len(modes)))
                 for case, mode in pairs:
                     if (model, repeat, case["id"], mode) in done:
                         continue
@@ -592,13 +634,17 @@ def evaluate(args, send):
                     print(f'{len(report["rows"])+1}/{total} {model} {mode} {case["id"]} {elapsed:.1f}s', flush=True)
                     row = {}
                     with sample_memory(row):
-                        row.update(send(dict(model=model, question=case["question"], keywords=mode == "keywords",
+                        row.update(send(dict(model=model, question=case["question"], mode="off" if mode == BASE else mode,
                                              answers=case.get("answers", [])), reserve))
                     row["phase"] = "first" if first else "warm"
                     first = False
                     require(row["isolated"], "Calculator isolation failure")
                     require(row["error"] in {"none", "invalid", "truncated", "clarification_limit"},
                             "Provider failure: " + row["error"])
+                    if mode in ("semantic", "hybrid"):
+                        require(row["attempts"] and all(a["mode"] == mode for a in row["attempts"])
+                                and sum(not e["index"] for e in row["embeddings"]) == 1,
+                                "Incomplete embedding or fallback")
                     row.update(model=model, configuration=mode, id=case["id"], category=case["category"], repeat=repeat)
                     report["rows"].append(score(case, row))
                     save(path, report)

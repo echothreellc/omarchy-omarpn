@@ -17,7 +17,8 @@ const QMap<QString, Setting> &Config::registry() {
         {"llm_decision_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
         {"llm_embedding_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
         {"llm_retries", {"0", "0|1"}}, {"llm_decision_model", {{}, "MODEL"}},
-        {"llm_embedding_model", {{}, "MODEL"}}, {"llm_retrieval_keywords", {"off", "on|off"}},
+        {"llm_embedding_model", {{}, "MODEL"}}, {"llm_retrieval_mode", {"off", "off|keywords|semantic|hybrid"}},
+        {"llm_retrieval_fallback", {"off", "off|keywords|error"}},
         {"llm_retrieval_count", {"2", "1–10000"}},
         {"llm_retrieval_budget", {"512", "1–1000000"}},
         {"llm_retrieval_cache", {"memory", "memory|sqlite"}},
@@ -98,16 +99,26 @@ static bool contents(QByteArray &data, bool &exists) {
 
 static Config parse(const QByteArray &bytes, QTextStream &errors) {
     Config result;
+    QString legacy;
     int number = 0;
     for (const auto &raw : bytes.split('\n')) {
         ++number;
         auto line = QString::fromUtf8(raw).section('#', 0, 0).trimmed();
         if (line.isEmpty()) continue;
         const auto split = line.indexOf('=');
+        if (split > 0 && line.left(split).trimmed() == "llm_retrieval_keywords") {
+            const auto value = line.mid(split + 1).trimmed();
+            if (value == "on" || value == "off") {
+                legacy = value == "on" ? "keywords" : "off";
+                continue;
+            }
+        }
         if (split <= 0 || !result.assign(line.left(split).trimmed(), line.mid(split + 1).trimmed()))
             errors << Config::path() << ':' << number << ": " << QObject::tr("Invalid setting")
                    << ": " << (line.startsWith("llm_") ? QString("llm_*") : line.remove(QRegularExpression(R"(\p{Cc})"))) << Qt::endl;
     }
+    if (!legacy.isEmpty() && !result.saved.contains("llm_retrieval_mode"))
+        result.assign("llm_retrieval_mode", legacy);
     return result;
 }
 
@@ -166,13 +177,26 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors,
     const bool rebind = changedDestination(disk) ||
         ((key == "llm_provider" || key == "llm_url") &&
          disk.value(key) != (text.isNull() ? registry().value(key).initial : text));
-    bool replaced = false;
+    bool replaced = false, migrated = false;
+    const bool canonical = std::any_of(lines.cbegin(), lines.cend(), [](const QByteArray &line) {
+        return line.split('=').first().trimmed() == "llm_retrieval_mode" && line.contains('=');
+    });
     for (int i = lines.size() - 1; i >= 0; --i) {
         auto &line = lines[i];
         const auto body = line.split('#').first();
         const auto equal = body.indexOf('=');
         if (equal < 1) continue;
         const auto name = QString::fromUtf8(body.left(equal).trimmed());
+        if (name == "llm_retrieval_keywords") {
+            const auto comment = line.contains('#') ? line.mid(body.size()) : QByteArray();
+            if (!migrated && !canonical && key != "llm_retrieval_mode" && (!key.isEmpty() || reload) &&
+                disk.saved.contains("llm_retrieval_mode")) {
+                line = "llm_retrieval_mode = " + disk.value("llm_retrieval_mode").toUtf8() + " " + comment;
+                migrated = true;
+            } else if (comment.isEmpty()) lines.removeAt(i);
+            else line = comment;
+            continue;
+        }
         const bool clear = rebind && bindings.contains(name);
         if (!clear && (reload || (key.isEmpty() ? !registry().contains(name) : key != name))) continue;
         if (clear || text.isNull()) {

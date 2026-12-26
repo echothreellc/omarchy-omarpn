@@ -84,8 +84,8 @@ For direct control over Ollama's context allocation, use the native adapter:
 | `llm_retries` | `0` | Set to 1 to allow one arithmetic repair across the entire conversation. |
 | `llm_decision_model` | unset | Optional classifier on the configured server. |
 | `llm_embedding_model` | unset | Optional retrieval model on the configured server. |
-| `llm_retrieval_mode` | `off` | Proposed in 9D. Choose `off`, `keywords`, `semantic` or `hybrid` for `/ask`. |
-| `llm_retrieval_fallback` | `off` | Proposed in 9D. On embedding failure, continue without examples (`off`), use local `keywords` or stop with an `error`. |
+| `llm_retrieval_mode` | `off` | Choose `off`, `keywords`, `semantic` or `hybrid` for `/ask`. |
+| `llm_retrieval_fallback` | `off` | On embedding failure, continue without examples (`off`), use local `keywords` or stop with an `error`. |
 | `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
 | `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
 | `llm_retrieval_cache` | `memory` | Session memory or optional `sqlite` persistence for catalog vectors. |
@@ -191,7 +191,7 @@ Retrieval-augmented generation (RAG) gives the solver a few relevant references 
 
 Ordinary calculator use and offline reference help require no model, index, SQLite cache or network access. In 9A, configuring `llm_embedding_model` permits explicit index and search commands without a solver. It does not enable embeddings for `/ask`. Selecting SQLite alone never opens the cache. Unsetting the model cancels indexing and releases the in-memory index. The decision model remains independent.
 
-In 9D migrate the existing `llm_retrieval_keywords` preference. Read `on` as `keywords` and `off` as `off` when the new mode is absent. An explicit mode wins. Write the canonical key on the next settings save. Test both clients with old, new and mixed configurations. Keep keyword behavior unchanged until 9D.
+In 9D migrate the existing `llm_retrieval_keywords` preference. Read `on` as `keywords` and `off` as `off` when the new mode is absent. An explicit mode wins. Write the canonical key on the next settings save. Test both clients with old, new and mixed configurations. The solver stays off unless configured.
 
 | Mode | How `/ask` chooses examples | Extra requests with a ready index |
 | --- | --- | --- |
@@ -229,7 +229,7 @@ Validate IDs, references, units and operation dependencies at build or test time
 
 ### Storage and search selection
 
-Storage controls where catalog vectors live. The backend controls how OmaRPN ranks them. The proposed 9D configuration below needs no decision model. Use C++ ranking for both cache types through 9D. The extension choices in the table apply only if the [9E evaluation](#evaluate-sqlite-vec-during-r3) justifies shipping them.
+Storage controls where catalog vectors live. The backend controls how OmaRPN ranks them. The 9D configuration below needs no decision model. Use C++ ranking for both cache types through 9D. The extension choices in the table apply only if the [9E evaluation](#evaluate-sqlite-vec-during-r3) justifies shipping them.
 
 ```text
 /config set llm_provider ollama
@@ -747,7 +747,7 @@ Follow the [retrieval checks](#diagnostics-and-implementation-milestones). Keep 
 - [x] **9A (R2) — In-memory index and diagnostics.** Implement bounded native Ollama and OpenAI-compatible batches, model-specific prefixes, exact cosine ranking and the [standalone commands](#retrieval-diagnostics). Verify cancellation, progress, privacy and operation without a solver.
 - [x] **9B (R3) — Optional persistence.** Share validated SQLite catalog vectors between clients. Test incremental refresh, model changes, concurrent writers, interrupted rebuilds, corruption, memory fallback and cleanup after disabling embeddings.
 - [x] **9C (R4) — Semantic and hybrid matching.** Calibrate similarity and ambiguity thresholds, apply deterministic rules and evaluate ranked results without solver calls. Gradually expand toward 75–100 verified entries covering distinct mathematical structures. Avoid near-duplicates and keep evaluation questions separate.
-- [ ] **9D (R4) — Solver integration and evaluation.** Migrate preferences, implement all four modes and fallback, and extend inspection. Run the approved comparison below and document the trade-offs before changing defaults.
+- [x] **9D (R4) — Solver integration and evaluation.** Migrate preferences, implement all four modes and fallback, and extend inspection. Run the approved comparison below and document the trade-offs before changing defaults.
 - [ ] **9E (R3 experiment) — Evaluate sqlite-vec.** Compare correctness, speed, resource use, packaging and fallback with C++ ranking. Record a decision on shipping the extension. SQLite persistence remains useful independently.
 
 #### Phase 9 evaluation

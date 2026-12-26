@@ -679,7 +679,7 @@ def check_review(env, server, config, execution):
             assert (history.read_bytes(), state.read_bytes()) == before
         term.send("/llm inspect\r")
         report = term.expect("calls = 2")
-        assert b"retrieval = keyword  count = 1  references = [percent.discount]" in report
+        assert b"retrieval = keywords  count = 1  references = [percent.discount]" in report
         assert b"repair 2" in report and b"1 3 /" not in report and b"private-trace" not in report
         term.expect("omarpn>")
         for key in ("\x1b", "\x04", "\x03"):

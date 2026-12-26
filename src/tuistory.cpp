@@ -79,9 +79,13 @@ void Workspace::askStory(Screen &screen, const QString &initial) {
     QScopedValueRollback clarify(commands.clarifyStory);
     QString status;
     QScopedValueRollback embeddingProgress(commands.llm.progress);
-    commands.llm.progress = [&](const QString &message) { status = message; };
+    QString fallback;
+    commands.llm.progress = [&](const QString &message) {
+        status = message;
+        if (message.startsWith("retrieval_fallback")) fallback = message + '\n';
+    };
     commands.storyProgress = [&](int call, int limit) {
-        status = QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit);
+        status = fallback + QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit);
     };
     commands.waitForModel = [&](Client &client) {
         QElapsedTimer timer;

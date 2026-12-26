@@ -21,6 +21,7 @@ struct Selection {
     QString mode, reason, details;
     QStringList ids, hints;
     int estimate = 0;
+    qint64 searchUs = 0;
     void dropLast();
 };
 Selection select(const QString &question, const Config &config);
