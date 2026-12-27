@@ -6,8 +6,9 @@
 #include <limits>
 
 namespace Tui {
-bool confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &destination) {
-    if (!screen.freshInput()) return false;
+Terminal::Llm::Approval confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &destination) {
+    using Terminal::Llm::Approval;
+    if (!screen.freshInput()) return Approval::Decline;
     Draft answer;
     int scroll = 0;
     const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
@@ -15,8 +16,11 @@ bool confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &d
     while (true) {
         const auto event = screen.storyEvent({}, footer, scroll, &answer, Screen::StoryMode::Consent,
                                              nullptr, {}, nullptr, &destination);
-        if (event.key == Key::Cancel || event.key == Key::Paste) return false;
-        if (event.key == Key::Enter) return Terminal::Llm::acceptsPrompt(answer.text);
+        if (event.key == Key::Cancel || event.key == Key::Paste) return Approval::Decline;
+        if (event.key == Key::Enter) {
+            if (QString::fromStdWString(answer.text).toLower() == "always") return Approval::Always;
+            return Terminal::Llm::acceptsPrompt(answer.text) ? Approval::Session : Approval::Decline;
+        }
         if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
     }
 }
@@ -44,7 +48,7 @@ void Workspace::privateInput(Screen &screen) {
             view.reportTitle = QObject::tr("Retrieval Test");
             view.reportScheme.clear();
             view.report = commands.llm.retrieval("test", *question,
-                [&](const QString &) { return confirmProvider(screen, commands.llm.questionDestination()); }, commands.waitForModel).trimmed().split('\n');
+                commands.confirmModel, commands.waitForModel).trimmed().split('\n');
         }
     } else askStory(screen, line.mid(end), true);
 }
@@ -133,10 +137,6 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
     if (!question || question->isEmpty()) return;
 
     // Limit these callbacks to the conversation. Diagnostics retain their own UI.
-    QScopedValueRollback consent(commands.confirmModel);
-    commands.confirmModel = [&](const QString &) {
-        return confirmProvider(screen, commands.llm.questionDestination());
-    };
     QScopedValueRollback wait(commands.waitForModel);
     QScopedValueRollback progress(commands.storyProgress);
     QScopedValueRollback clarify(commands.clarifyStory);

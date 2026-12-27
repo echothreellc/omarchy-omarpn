@@ -82,10 +82,15 @@ Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &quest
                             int budget, const QString &model, QList<Candidate> *ordered = nullptr,
                             const QString &physicalCategory = {});
 
+enum class Approval { Decline, Session, Always };
 struct QuestionDestination {
     QUrl url;
     QString provider, solver, decision, embedding, keyVariable;
     QString probeText = {};
+    QString diagnosticCommand = {};
+    int requests = 0;
+    bool fullBuild = false;
+    QString fingerprint = {};
 };
 
 class Client : public QObject {
@@ -99,7 +104,7 @@ public:
     QString status() const;
     QString capabilities() const;
     using Wait = std::function<void(Client &)>;
-    std::function<bool(const QuestionDestination &)> confirmProbe;
+    std::function<Approval(const QuestionDestination &)> confirmProvider;
     std::function<void(const QString &)> progress;
     std::function<bool()> reserveEmbedding;
     std::function<void(bool, qint64, const Response &)> embeddingAttempt;
@@ -141,7 +146,7 @@ private:
     bool canEmbed() const { return base.isValid() && !settings.value("llm_embedding_model").isEmpty(); }
     Error search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
                  Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples = true, bool functions = true,
-                 const QString &physicalCategory = {});
+                 const QString &physicalCategory = {}, const QString &maintenance = {});
     bool armed = false;
     void beginInspection();
     QString inspect(const QString &action);
@@ -160,7 +165,16 @@ private:
     QMap<QString, QString> settings;
     QUrl base;
     bool providerConfigured = false;
+    std::function<bool(const QString &, const QString &)> saveApproval;
+    QString approvalId(const QString &key, const QString &fingerprint = {}) const;
+    bool askApproval(const QString &key, const QuestionDestination &target);
+    bool trustCertificate(const QString &fingerprint);
+    void resetApprovals();
+    QString trustedFingerprint;
     bool approved = false;
+    bool diagnosticsApproved = false;
+    bool needsDiagnosticConsent() const;
+    bool authorizeDiagnostics(const QString &action, int requests, const QString &sample = {}, bool fullBuild = false);
 };
 }
 }

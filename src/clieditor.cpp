@@ -286,7 +286,7 @@ struct PromptMode {
 
 // Keep consent out of libedit macros, history and completion. Discard typeahead
 // and reject bracketed paste or any escape sequence at this prompt.
-bool CliEditor::confirmModel(const QString &prompt) {
+bool CliEditor::confirmModel(const QString &prompt, bool *remember) {
     PromptMode mode;
     if (!mode.active) return false;
     fprintf(stdout, "%s\n%s", prompt.toUtf8().constData(), editor().confirmation.constData());
@@ -296,10 +296,11 @@ bool CliEditor::confirmModel(const QString &prompt) {
     char c;
     while (!cancelled && ::read(STDIN_FILENO, &c, 1) == 1) {
         if (c == '\n' || c == '\r') {
-            accepted = answer.toLower() == "y" || answer.toLower() == "yes";
+            if (remember) *remember = answer.toLower() == "always";
+            accepted = answer.toLower() == "y" || answer.toLower() == "yes" || (remember && *remember);
             break;
         }
-        if (c < 32 || c > 126 || answer.size() == 3) break;
+        if (c < 32 || c > 126 || answer.size() == (remember ? 6 : 3)) break;
         answer += c;
         putchar(c);
         fflush(stdout);

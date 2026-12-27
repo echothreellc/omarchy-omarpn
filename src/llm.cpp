@@ -2,6 +2,7 @@
 #include "llm.h"
 #include "terminal.h"
 #include <QHostAddress>
+#include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QCoreApplication>
 #include <QEvent>
@@ -11,8 +12,8 @@
 
 namespace Terminal::Llm {
 static bool loopback(const QUrl &url) {
-    // Only literal loopback addresses bypass consent. HTTP localhost is pinned by endpoint().
-    return QHostAddress(url.host()).isLoopback();
+    // Both transports pin the exact localhost name to loopback.
+    return url.host() == "localhost" || QHostAddress(url.host()).isLoopback();
 }
 
 bool networkHttp(const QUrl &url) {
@@ -61,12 +62,12 @@ void Client::configure(const Config &config) {
     ++generation;
     index = functionIndex = {};
     databaseBytes = -1;
-    approved = false;
     evidence.clear();
     settings.clear();
     for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
         if (it.key().startsWith("llm_")) settings.insert(it.key(), config.value(it.key()));
     base = config.enabled ? endpoint(settings.value("llm_url")) : QUrl{};
+    resetApprovals();
     providerConfigured = config.enabled && (config.saved.contains("llm_provider") || base.isValid());
     cancel();
 }
@@ -74,6 +75,10 @@ void Client::configure(const Config &config) {
 QString Client::status() const {
     QStringList lines{"llm = " + QString(enabled() ? "on" : "off"),
                       "llm_consent = " + QString((enabled() || canEmbed()) && loopback(base) ? "auto" : approved ? "yes" : "no")};
+    lines << "llm_diagnostic_consent = " + QString(base.isValid() && loopback(base) ? "auto" :
+                                                 diagnosticsApproved ? "yes" : "no");
+    lines << "llm_certificate_consent = " + QString(!trustedFingerprint.isEmpty() ? "yes" :
+        !settings.value("llm_trust_certificate").isEmpty() ? "saved" : "no");
     if (networkHttp(base))
         lines << QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text.");
     for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
@@ -107,9 +112,52 @@ QString Client::binding() const {
     return binding.join("  ");
 }
 
+QString Client::approvalId(const QString &key, const QString &fingerprint) const {
+    // Bind each grant to its purpose and every effective model setting.
+    QJsonObject scope{{"purpose", key}, {"certificate", fingerprint}};
+    for (auto it = settings.cbegin(); it != settings.cend(); ++it)
+        if (!it.key().startsWith("llm_trust_")) scope.insert(it.key(), it.value());
+    const auto bytes = QJsonDocument(scope).toJson(QJsonDocument::Compact);
+    return QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+}
+
+void Client::resetApprovals() {
+    approved = settings.value("llm_trust_questions") == approvalId("llm_trust_questions");
+    diagnosticsApproved = settings.value("llm_trust_diagnostics") == approvalId("llm_trust_diagnostics");
+    trustedFingerprint.clear();
+}
+
+bool Client::askApproval(const QString &key, const QuestionDestination &target) {
+    if (!confirmProvider) return false;
+    const auto requested = generation;
+    const auto choice = confirmProvider(target);
+    if (requested != generation || choice == Approval::Decline) return false;
+    if (choice == Approval::Always) {
+        const auto id = approvalId(key, target.fingerprint);
+        if (!saveApproval || !saveApproval(key, id)) return false;
+        settings[key] = id;
+    }
+    return true;
+}
+
+bool Client::trustCertificate(const QString &fingerprint) {
+    if (fingerprint.isEmpty()) return false;
+    if (trustedFingerprint == fingerprint) return true;
+    auto target = questionDestination();
+    target.fingerprint = fingerprint;
+    const QString key = "llm_trust_certificate";
+    if (settings.value(key) != approvalId(key, fingerprint) && !askApproval(key, target)) return false;
+    trustedFingerprint = fingerprint;
+    return true;
+}
+
 bool Client::authorize(const Confirm &confirm, bool embedding) {
     if (!(embedding ? canEmbed() : enabled())) return false;
     if (loopback(base) || approved) return true;
+    if (confirmProvider) {
+        approved = askApproval("llm_trust_questions", questionDestination());
+        return approved;
+    }
     const auto requested = generation;
     QStringList prompt{QObject::tr("Permission covers /ask and /llm retrieval test."),
                        QObject::tr("Access lasts until settings change or the session ends."), ""};
@@ -119,6 +167,23 @@ bool Client::authorize(const Confirm &confirm, bool embedding) {
            << QObject::tr("Allow sending your questions to %1?").arg(binding());
     approved = confirm && confirm(prompt.join('\n')) && requested == generation;
     return approved;
+}
+
+bool Client::needsDiagnosticConsent() const {
+    return !loopback(base) && !diagnosticsApproved;
+}
+
+bool Client::authorizeDiagnostics(const QString &action, int requests, const QString &sample, bool fullBuild) {
+    if (!base.isValid()) return false;
+    if (!needsDiagnosticConsent()) return true;
+    auto target = questionDestination();
+    target.diagnosticCommand = "/llm " + action;
+    target.requests = requests;
+    target.probeText = sample;
+    target.fullBuild = fullBuild;
+    if (!askApproval("llm_trust_diagnostics", target)) return false;
+    diagnosticsApproved = true;
+    return true;
 }
 
 QString Client::capabilities() const {
@@ -369,7 +434,7 @@ QString Client::diagnostics(const QString &action, const Wait &wait) {
     }
     if (plan.isEmpty()) return failure(Error::Invalid);
     const auto requested = generation;
-    // Explicit diagnostics authorize this fixed plan only. They never grant question consent.
+    if (!authorizeDiagnostics(action, plan.size())) return failure(Error::Consent);
     const QDeadlineTimer deadline(settings.value("llm_timeout").toInt() * 1000);
     QScopedValueRollback resetStep(currentStep);
     int step = 0;

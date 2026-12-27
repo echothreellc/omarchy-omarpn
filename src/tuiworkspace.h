@@ -5,7 +5,7 @@
 
 namespace Tui {
 class Program;
-bool confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &destination);
+Terminal::Llm::Approval confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &destination);
 void waitForReply(Screen &screen, Terminal::Llm::Client &client, const QString &body);
 class Workspace {
 public:

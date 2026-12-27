@@ -182,7 +182,7 @@ The `/ask` header displays `AI MAY MAKE MISTAKES - CHECK RESULTS`.
 Check the proposed calculation and units before accepting the result.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
-Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one approved request.
+Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one diagnostic request.
 
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
@@ -199,21 +199,24 @@ question text without recalling history. Question and RPN editors both use a `?`
 Check `/llm status` before asking. Conversion questions also go to the
 provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
 
-Only loopback skips confirmation. For remote HTTP and HTTPS, check the
+Loopback skips question approval. For remote HTTP and HTTPS, check the
 provider, URL, connection and models. The prompt shows the API key variable
 name when configured. Remote HTTP exposes questions and any key in clear text.
 The `[y/N]?` input stays visible while you scroll. If the footer says
 **Scroll to answer**, use ↓ or PgDn until **Enter Submit** appears.
 Type `y` or `yes` in any letter case and press Enter to approve. Enter alone
 declines. Esc cancels at any point.
-Approval covers both `/ask` and `/llm retrieval test` until settings change,
+Session approval covers both `/ask` and `/llm retrieval test` until settings change,
 you reload the configuration, switch sessions or exit.
 
 While waiting for an answer, a spinner shows the request number and elapsed time.
 
 Type `/llm ` and pause or press Tab to see command descriptions. The
-[model tests](models.md#inspect-and-test-models) contact the provider as soon
-as you submit them. Esc cancels the current test and any remaining steps.
+[model tests](models.md#inspect-and-test-models) share a separate diagnostic approval. Esc cancels the current test and any remaining steps.
+At a provider prompt, type `always` to save that approval. See
+[provider approvals](models.md#provider-approvals) for certificate checks
+and how to revoke each permission.
+
 Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question and press Enter to submit it. The panel counts only

@@ -99,41 +99,59 @@ Set `llm_url` to the base URL including any `/v1` prefix, then choose models
 supported by that endpoint.
 For hosted services use HTTPS.
 For a server on your network, set `llm_url` to its full address, for
-example `http://192.168.1.20:11434`. Only loopback addresses skip confirmation for
-`/ask` and `/llm retrieval test`. The client pins HTTP `localhost` to
-`127.0.0.1`. A hostname that resolves to a local address still prompts.
-A local server can log or forward requests.
-
-For other destinations, both HTTP and HTTPS require approval once per
-configuration and session. Check the server and models before agreeing.
-**Remote HTTP exposes questions and any API key in clear text.**
-Use HTTPS for sensitive questions or credentials. The client never
-follows redirects. Never include a
-key, query or fragment in the URL.
+example `http://192.168.1.20:11434`. Use HTTPS for sensitive questions or
+credentials. **Remote HTTP exposes requests and any API key in clear text.**
+OmaRPN never follows redirects. Keep keys, queries and fragments out of the URL.
 
 Set `llm_api_key_env` to the **name** of a dedicated environment variable,
-such as `OPENAI_API_KEY`. Never paste a secret into the calculator. Check
-the destination, model names and variable name before granting access.
-Consent stays in memory. Changing or reloading settings, switching sessions
-or exiting clears it. Changing `llm_provider` or
-`llm_url` clears the saved credential variable name and auxiliary models.
-Both clients report when they clear `llm_api_key_env`, including when
-`/config reload` detects a changed destination. The environment variable
+such as `OPENAI_API_KEY`. Never paste a secret into the calculator. Changing
+`llm_provider` or `llm_url` clears the saved credential variable name and
+auxiliary models. Both clients report when they clear `llm_api_key_env`,
+including when `/config reload` detects a changed destination. The variable
 itself is unchanged. Check the new destination before setting the name again.
 
-`/llm models` immediately requests the model list from the configured API
-endpoint, using the configured credential if present. Missing settings appear as “not configured”.
-You can list models before choosing a solver. Without a configured API
-endpoint the report shows setup instructions and makes no request.
-Entering `/llm test` or `/llm capabilities test` also contacts the provider
-immediately. Each command authorizes only its own diagnostic requests.
-None of these commands grants permission to send personal questions.
+## Provider approvals
 
-**`/llm retrieval test TEXT` sends your text** to the embedding provider.
-It shares the `llm_consent` setting shown by `/llm status` with `/ask`.
-Approving either command also authorizes the other until consent resets.
-Check `/llm status` for `llm_consent`. The value is `auto` for loopback,
-`no` before approval and `yes` after approval for a remote provider.
+Before contacting a remote HTTP or HTTPS server, both terminals ask once
+per configuration and session for each kind of access. Review the server,
+models, credential variable and possible charges. At `[y/N]?`, press Enter
+to decline, type `y` or `yes` for this session, or type `always` to save
+that approval in the shared terminal configuration.
+
+| Approval | What it covers | How to revoke a saved approval |
+| --- | --- | --- |
+| Questions | `/ask`, revisions and `/llm retrieval test TEXT`, including any indexing needed for the question | `/config unset llm_trust_questions` |
+| Public diagnostics | `/llm models`, `/llm test`, `/llm capabilities test` and `/llm retrieval build`, `repair`, `rebuild` and `probe` | `/config unset llm_trust_diagnostics` |
+| Untrusted certificate | The specific certificate for this provider configuration | `/config unset llm_trust_certificate` |
+
+The approvals are independent. **Retrieval test sends your text** to the
+embedding provider. Diagnostic approval alone cannot send your questions.
+The first diagnostic prompt shows the planned request count. For index
+maintenance it shows the cost in requests of a full build. Cached entries
+can reduce that count. A healthy repair needs no network request or prompt.
+
+Loopback addresses such as `127.0.0.1` and `[::1]` and the exact hostname
+`localhost` skip question and diagnostic prompts. Both HTTP and HTTPS pin
+`localhost` to `127.0.0.1`. HTTPS checks the name `localhost` on the
+certificate. Other names still prompt even when they resolve to loopback.
+A local server can log or forward requests.
+
+**Certificate checks apply to every HTTPS server, including loopback.**
+If the issuer is untrusted, compare the SHA-256 fingerprint with one
+obtained independently from the server owner. Decline if you cannot verify
+it. An impostor could receive your API key and questions. A different
+untrusted certificate requires a fresh decision. Expired certificates and
+hostname mismatches still fail. Approval leaves the system trust store unchanged.
+
+`/llm status` shows `llm_consent` and `llm_diagnostic_consent` as `auto`
+for loopback, `no` before approval or `yes` after approval. For certificates,
+`llm_certificate_consent = saved` means a saved exception exists. OmaRPN
+checks it against the actual certificate during the handshake.
+
+Session approvals clear on configuration changes, reload, session switch or
+exit. Saved approvals use configuration fingerprints. A change to the model
+settings makes a previous fingerprint inapplicable. Use the commands above
+to remove saved approvals and run `/config reload` in other open clients.
 
 To disable provider requests, run `/config unset llm_url`. Check
 `/llm status` in the same client. If the other client is already open,
@@ -317,7 +335,7 @@ calls. If dimensions disagree without a majority, the affected catalog
 needs a full build. Structural corruption may require rebuilding all
 namespaces. Build sends missing bundled documents in batches
 of up to eight. Build, repair and rebuild can send bundled references
-without a confirmation prompt and may incur charges. Rebuild replaces the entire index after validation. Test builds
+under [diagnostic approval](#provider-approvals) and may incur charges. Rebuild replaces the entire index after validation. Test builds
 on demand and sends the inline query to the embedding provider. The query
 stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores
 and example before trying the solver separately. No diagnostic invokes the solver.
@@ -419,11 +437,10 @@ Queries, matches, credentials and calculator state stay out of this file.
 Changed documents are embedded again. After `/llm models`, the cache key
 includes the reported digest, revision or compatible creation timestamp.
 Without discovery it uses the configured endpoint and model identity.
-When no revision is known, `/llm retrieval probe` asks before sending
-one embedding request for “OmaRPN. A square has four equal sides.” with
-the model's document prefix. Check the server, model and exact sample
-before answering `[y/N]?`. Enter alone declines. Approval covers one probe
-and leaves question consent unchanged. The first call saves a reference. A later
+When no revision is known, `/llm retrieval probe` uses diagnostic approval
+to send one embedding request for “OmaRPN. A square has four equal sides.”
+with the model's document prefix. If the probe triggers the approval prompt,
+it shows the exact sample. The first call saves a reference. A later
 dimension change or Euclidean distance above 0.01 between normalized
 vectors suggests a model change. The probe never discards catalog rows.
 Clear the namespace to reset the sample. Use `/llm retrieval rebuild` when a
@@ -559,12 +576,16 @@ shell. The calculator never prints the header or server error body.
 | `/llm status` | Show local settings, consent, last sent reasoning controls and available token counts. |
 | `/llm usage` | Show [current session usage](#session-usage) by model. This command makes no requests. |
 | `/llm capabilities` | Show local evidence for each configured model and role. |
-| `/llm models` | Show the provider, API endpoint and configured models above the available models. One request, no confirmation or downloads. |
+| `/llm models` | Show the provider, API endpoint and configured models above the available models. One request, no downloads. Works without a solver. |
 | `/llm test` | Ask the solver for a JSON answer to `2 + 2` and check it locally. |
 | `/llm capabilities test` | List models, read native Ollama metadata and probe each configured role with the public arithmetic fixture. |
 
+You can run `/llm models` before choosing a solver. Without a server URL,
+the command shows setup instructions locally. With a URL, it uses the
+configured credential, if present, to fetch the model list.
+
 Check the destination with `/llm status` before pressing Enter. Both tests
-start immediately and the provider may charge for requests. `/llm test`
+use [diagnostic approval](#provider-approvals) and may incur charges. `/llm test`
 makes one solver request and labels the response **Test Result:**.
 With all three roles configured, `/llm capabilities test` makes up to seven
 requests for Ollama or four for an OpenAI-compatible provider. Each step
@@ -640,7 +661,7 @@ Use `/llm inspect` for details of an individual interaction.
 
 ## Inspect one request
 
-Run these commands in order. The test sends the fixed example immediately.
+Run these commands in order. The test uses diagnostic approval to send the fixed example.
 
 ```text
 /llm inspect on

@@ -43,7 +43,7 @@ QByteArray Client::cacheKey(bool functions) const {
 
 Error Client::search(const QString &question, bool rebuild, const Confirm &confirm, const Wait &wait,
                      Knowledge::Selection &selection, QDeadlineTimer deadline, bool examples, bool functions,
-                     const QString &physicalCategory) {
+                     const QString &physicalCategory, const QString &maintenance) {
     if (!canEmbed()) return Error::Disabled;
     if (!Cache::vectorAvailable()) return Error::BackendUnavailable;
     if (busy() || !wait) return Error::Busy;
@@ -110,6 +110,22 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         QElapsedTimer building;
         building.start();
         const int calls = (missing.size() + batch - 1) / batch;
+        if (calls && question.isEmpty() && needsDiagnosticConsent()) {
+            // A cache hit needs no approval. Avoid holding writer leases while
+            // the user decides, then reread both catalogs in case they changed.
+            for (auto &held : leases) held.release();
+            const auto remaining = deadline.remainingTime();
+            const auto count = [](int n) { return (n + batch - 1) / batch; };
+            const auto &library = Knowledge::library();
+            const int total = count(std::count_if(library.begin(), library.end(),
+                                                  [](const auto &entry) { return entry.supported; })) +
+                              count(Restricted::functions().size());
+            if (maintenance.isEmpty() || !authorizeDiagnostics("retrieval " + maintenance, total, {}, true))
+                return Error::Consent;
+            deadline.setRemainingTime(remaining);
+            return search(question, rebuild, confirm, wait, selection, deadline, examples, functions,
+                          physicalCategory, maintenance);
+        }
         next.dimension = snapshot.rows.isEmpty() ? 0 : snapshot.rows.first().size();
         for (int i = 0; i < missing.size(); i += batch) {
             if (progress)
@@ -123,7 +139,7 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
             if (next.dimension && response.dimension != next.dimension) {
                 if (!rebuild && i == 0) {
                     for (auto &held : leases) held.release();
-                    return search(question, true, confirm, wait, selection, deadline, examples, functions, physicalCategory);
+                    return search(question, true, confirm, wait, selection, deadline, examples, functions, physicalCategory, maintenance);
                 }
                 return Error::Invalid;
             }
@@ -225,16 +241,12 @@ QString Client::retrieval(const QString &action, const QString &question, const 
         if (!evidence.value(Role::Embedding).revision.isEmpty()) return "probe = revision available";
         const auto requested = generation;
         const auto model = settings.value("llm_embedding_model");
-        const auto prompt = QObject::tr("Send one public embedding request to %1 (%2)? Charges may apply.");
-        auto target = questionDestination();
-        target.probeText = prefixFor(model, false) + "OmaRPN. A square has four equal sides.";
-        const bool allowed = confirmProbe ? confirmProbe(target) : confirm && confirm(prompt.arg(base.toString(), model));
-        if (!allowed || generation != requested)
-            return failure(Error::Consent);
+        const auto sample = prefixFor(model, false) + "OmaRPN. A square has four equal sides.";
+        if (!authorizeDiagnostics("retrieval probe", 1, sample)) return failure(Error::Consent);
         Request req;
         req.role = Role::Embedding;
         req.operation = Operation::Embed;
-        req.batch = {target.probeText};
+        req.batch = {sample};
         req.deadline = QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000);
         const QMap<QString,QByteArray> hashes{{"probe", Cache::digest(req.batch.first())}};
         Cache::Lease probe;
@@ -279,7 +291,7 @@ QString Client::retrieval(const QString &action, const QString &question, const 
         if (action == "test" && question.trimmed().isEmpty()) return "/llm retrieval test TEXT";
         Knowledge::Selection selection;
         const auto error = search(question, action == "rebuild", confirm, wait, selection,
-                                  QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000));
+                                  QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000), true, true, {}, action);
         if (error == Error::TooLarge) return "llm_embedding_model: HTTP response exceeds embedding budget";
         if (error != Error::None) return "llm_embedding_model: " + failure(error);
         if (!question.isEmpty())

@@ -268,6 +268,8 @@ def check_inspection_lifetime(env, server):
 
 
 def check_security(env, server, config, native):
+    env = env.copy()
+    env.pop("MISSING_FIXTURE_KEY", None)
     server.calls.clear()
     original = config.read_text()
     # HTTP status is local. A missing credential blocks even explicit diagnostics.
@@ -280,15 +282,103 @@ def check_security(env, server, config, native):
             term.expect("LLM Status")
             assert b"\x1b[31m" in term.expect("Using unencrypted communications to API")
         term.expect("llm_consent = no")
+        term.expect("llm_diagnostic_consent = no")
         if not tui:
             term.expect("Unencrypted HTTP")
         if tui:
             term.close_report()
-        term.send("/llm test\r")
-        term.expect("Test Result:")
-        failure = term.expect("llm_api_key_env")
-        assert b"[y/N]" not in plain_text(failure)
-        assert b"\x1b[31m" in failure, failure
+    # Stop at credential lookup before opening a socket. Both public and
+    # private prompts must work even if the other grant is already active.
+    remote = config.read_text()
+    actions = ["models", "test", "capabilities test"]
+    if vectors:
+        actions += ["retrieval build", "retrieval repair", "retrieval rebuild", "retrieval probe"]
+    for scheme in ("http", "https"):
+        config.write_text(remote.replace("http://", scheme + "://"))
+        with terminal(env, "--fresh") as term:
+            def finish(token):
+                raw = term.expect(token)
+                before = plain_text(raw)
+                assert b"[y/N]?" not in before
+                if tui:
+                    term.close_report()
+                return raw
+
+            def approve_question(command):
+                term.send(command + "\r")
+                prompt = term.confirmation()
+                assert b"Allow sending questions?" in prompt
+                assert (b"Unencrypted HTTP" in prompt) == (scheme == "http")
+                term.send("y\r")
+                finish("llm_api_key_env")
+
+            if vectors and scheme == "https":
+                approve_question("/llm retrieval test private query")
+            for action in actions:
+                term.send("/llm " + action + "\r")
+                prompt = plain_text(term.confirmation())
+                assert b"Allow public diagnostics?" in prompt and b"Charges may apply." in prompt
+                assert b"does not authorize questions" in prompt and b"MISSING_FIXTURE_KEY" in prompt
+                assert (b"Unencrypted HTTP" in prompt) == (scheme == "http")
+                assert ("/llm " + action).encode() in prompt
+                if action == "retrieval probe":
+                    assert b"OmaRPN. A square has four equal sides." in prompt
+                if action in ("retrieval build", "retrieval repair", "retrieval rebuild"):
+                    assert b"Full build requests" in prompt
+                else:
+                    assert b"Planned requests" in prompt
+                term.send("\r")
+                finish("Cancelled")
+            term.send("/llm test\r")
+            term.confirmation()
+            term.send("YeS\r")
+            term.expect("Test Result:")
+            assert b"\x1b[31m" in finish("llm_api_key_env")
+            for action in actions:
+                term.send("/llm " + action + "\r")
+                finish("llm_api_key_env")
+            term.send("/llm status\r")
+            status = finish("llm_diagnostic_consent = yes")
+            assert b"llm_consent = " + (b"yes" if vectors and scheme == "https" else b"no") in status
+            if vectors:
+                if scheme == "http":
+                    approve_question("/ask private question")
+                term.send(("/ask repeated" if scheme == "https" else "/llm retrieval test repeated") + "\r")
+                finish("llm_api_key_env")
+    if vectors:
+        config.write_text(remote)
+        for command, key in (("/llm models", "diagnostics"), ("/ask private", "questions")):
+            with terminal(env, "--fresh") as term:
+                term.send(command + "\r")
+                assert b"always" in term.confirmation()
+                term.send("always\r")
+                term.expect("llm_api_key_env")
+            assert "llm_trust_" + key + " = " in config.read_text()
+        with terminal(env, "--fresh") as term:
+            for command in ("/llm test", "/llm retrieval test repeated"):
+                term.send(command + "\r")
+                assert b"[y/N]?" not in plain_text(term.expect("llm_api_key_env"))
+                if tui:
+                    term.close_report()
+        saved = config.read_text()
+        with terminal(env, "--fresh") as term:
+            term.send("/config unset llm_trust_diagnostics\r")
+            term.expect("llm_trust_diagnostics = —")
+        assert "llm_trust_diagnostics =" not in config.read_text()
+        with terminal(env, "--fresh") as term:
+            term.send("/llm status\r")
+            term.expect("llm_consent = yes")
+            term.expect("llm_diagnostic_consent = no")
+            if tui:
+                term.close_report()
+        config.write_text(saved.replace("llm_model = demo", "llm_model = changed"))
+        with terminal(env, "--fresh") as term:
+            term.send("/llm status\r")
+            term.expect("llm_consent = no")
+            term.expect("llm_diagnostic_consent = no")
+            if tui:
+                term.close_report()
+    config.write_text(remote)
     if vectors and not tui:
         with terminal(env, "--fresh") as term:
             for key in ("\x03", "\x04", "\x1b"):
@@ -427,11 +517,18 @@ def check_security(env, server, config, native):
 def check_tls(root, env, config):
     # Generate a disposable, untrusted certificate. Nothing enters the system trust store.
     key, cert = root / "key.pem", root / "cert.pem"
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                    "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
-                    "-keyout", key, "-out", cert], check=True, capture_output=True, timeout=15)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.load_cert_chain(cert, key)
+
+    def issue(names):
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                        "-subj", "/CN=fixture.invalid", "-addext", "subjectAltName=" + names,
+                        "-keyout", key, "-out", cert], check=True, capture_output=True, timeout=15)
+        ctx.load_cert_chain(cert, key)
+        return subprocess.check_output(["openssl", "x509", "-in", cert, "-noout", "-fingerprint",
+                                        "-sha256"]).strip().split(b"=")[1]
+
+    names = "IP:127.0.0.1,DNS:localhost"
+    fingerprint = issue(names)
     hello = threading.Event()
     ctx.set_servername_callback(lambda *args: hello.set())
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as tls:
@@ -441,12 +538,44 @@ def check_tls(root, env, config):
         thread = threading.Thread(target=tls.serve_forever, daemon=True)
         thread.start()
         try:
-            config.write_text(f"llm_model = demo\nllm_url = https://127.0.0.1:{tls.server_port}/v1\n"
-                              "llm_api_key_env = FIXTURE_KEY\n")
-            with terminal(env, "--fresh") as term:
+            def request(term, answer=None, expected="2 + 2 = 4"):
+                before = len(tls.calls)
                 term.send("/llm test\r")
-                term.expect("Provider request failed")
-            assert hello.is_set() and not tls.calls
+                if answer is not None:
+                    prompt = plain_text(term.confirmation())
+                    assert b"Untrusted certificate" in prompt
+                    if tui:
+                        assert fingerprint[:47] in prompt and fingerprint[48:] in prompt, prompt
+                    else:
+                        assert fingerprint in prompt
+                    assert b"always" in prompt and b"fixture-only" not in prompt
+                    assert len(tls.calls) == before
+                    term.send(answer + "\r")
+                assert b"[y/N]?" not in plain_text(term.expect(expected))
+                assert len(tls.calls) == before + int(expected == "2 + 2 = 4")
+                if tui:
+                    term.close_report()
+
+            for host in ("127.0.0.1", "localhost"):
+                hello.clear()
+                config.write_text(f"llm_model = demo\nllm_url = https://{host}:{tls.server_port}/v1\n"
+                                  "llm_api_key_env = FIXTURE_KEY\n")
+                with terminal(env, "--fresh") as term:
+                    request(term, "", "Provider request failed")
+                    assert hello.is_set()
+                    request(term, "y")
+                    request(term)
+                assert "llm_trust_certificate" not in config.read_text()
+                with terminal(env, "--fresh") as term:
+                    request(term, "always")
+                assert "llm_trust_certificate = " in config.read_text()
+                with terminal(env, "--fresh") as term:
+                    request(term)
+                    fingerprint = issue(names)
+                    request(term, "n", "Provider request failed")
+            issue("DNS:wrong.example")
+            with terminal(env, "--fresh") as term:
+                request(term, expected="Provider request failed")
         finally:
             tls.shutdown()
             thread.join()
@@ -681,14 +810,14 @@ def check_ask(env, server, config):
     with terminal(env) as term:
         term.send("/help /llm\r")
         term.expect("Local checks")
-        term.expect("Contacts the provider immediately.")
+        term.expect("Public diagnostics")
         term.expect("Charges may apply.")
         term.expect("/llm capabilities test")
         term.expect("These commands do not authorize /ask")
         term.expect("Embedding provider")
         term.expect("Charges may apply.")
         term.expect("/llm retrieval test TEXT")
-        term.expect("Probe asks before sending a sample.")
+        term.expect("Probe sends a public sample.")
         term.expect("shares consent with /ask")
         term.expect("Only loopback skips confirmation")
         term.expect("omarpn>")
@@ -1202,18 +1331,8 @@ highlight = {highlight}
             if tui:
                 term.close_report()
             if vectors:
-                for answer in ("", "YES"):
-                    term.send("/llm retrieval probe\r")
-                    term.expect("Check the embedding model?")
-                    prompt = term.confirmation()
-                    assert b"Send this sample?" in prompt
-                    assert b"Embedding model" in prompt and b"FIXTURE_KEY" in prompt
-                    assert b"fixture-only" not in prompt and b"Decision model" not in prompt
-                    assert b"OmaRPN. A square has four equal sides." in prompt
-                    assert b"Charges may apply." in prompt and b"does not authorize questions" in prompt
-                    assert not server.calls
-                    term.send(answer + "\r")
-                    term.expect("probe = recorded" if answer else "Cancelled")
+                term.send("/llm retrieval probe\r")
+                assert b"[y/N]?" not in plain_text(term.expect("probe = recorded"))
                 assert len(server.calls) == 1
                 assert server.calls[0][3]["input"] == ["OmaRPN. A square has four equal sides."]
                 server.calls.clear()

@@ -5,7 +5,6 @@
 #include "terminal.h"
 #include "askstyle.h"
 #include "modelprompt.h"
-#include <QScopedValueRollback>
 #include "terminalinput.h"
 #include "clieditor.h"
 #include "hp48.h"
@@ -684,9 +683,12 @@ int main(int argc, char **argv) {
             QString answer;
             return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
         };
-        workspace.confirmModel = CliEditor::confirmModel;
-        workspace.llm.confirmProbe = [&](const Terminal::Llm::QuestionDestination &target) {
-            return CliEditor::confirmModel(colors.questionPrompt(target));
+        workspace.confirmModel = [](const QString &message) { return CliEditor::confirmModel(message); };
+        workspace.llm.confirmProvider = [&](const Terminal::Llm::QuestionDestination &target) {
+            using Terminal::Llm::Approval;
+            bool remember = false;
+            if (!CliEditor::confirmModel(colors.questionPrompt(target), &remember)) return Approval::Decline;
+            return remember ? Approval::Always : Approval::Session;
         };
         workspace.waitForModel = [&](Terminal::Llm::Client &client) {
             if (!client.diagnosticStep().isEmpty()) output << client.diagnosticStep() << Qt::endl;
@@ -718,10 +720,6 @@ int main(int argc, char **argv) {
             bool ask = false;
             if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask)) break;
             if (ask) {
-                QScopedValueRollback consent(workspace.confirmModel);
-                workspace.confirmModel = [&](const QString &) {
-                    return CliEditor::confirmModel(colors.questionPrompt(workspace.llm.questionDestination()));
-                };
                 if (line.trimmed().startsWith("/llm")) {
                     workspace.submit(line);
                     continue;

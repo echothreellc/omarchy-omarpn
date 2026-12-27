@@ -9,6 +9,9 @@
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkReply>
+#include <QSslConfiguration>
+#include <QSslError>
+#include <QCryptographicHash>
 #include <QTimer>
 
 namespace Terminal::Llm {
@@ -297,7 +300,16 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     if (deadline.hasExpired()) return Error::Timeout;
     if (active) return Error::Busy;
     url.setPath(path);
+    // Connect locally even if the resolver maps localhost elsewhere. Preserve
+    // the original HTTPS identity for certificate validation and virtual hosts.
+    const bool localTls = url.scheme() == "https" && url.host() == "localhost";
+    const auto authority = url.authority();
+    if (localTls) url.setHost("127.0.0.1");
     QNetworkRequest http(url);
+    if (localTls) {
+        http.setPeerVerifyName("localhost");
+        http.setRawHeader("Host", authority.toLatin1());
+    }
     http.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     http.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
     http.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
@@ -333,6 +345,28 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     if (op == Operation::Chat) evidence[request.role].sent = sent;
     auto *reply = active;
     reply->setReadBufferSize(limitBytes + 1);
+    connect(reply, &QNetworkReply::sslErrors, this, [this, reply, deadline](const QList<QSslError> &errors) {
+        // An issuer exception never overrides name, validity, revocation or
+        // signature errors. Apply only the exact errors on this handshake.
+        if (active != reply || errors.isEmpty() || !confirmProvider) return;
+        for (const auto &error : errors) {
+            switch (error.error()) {
+            case QSslError::SelfSignedCertificate:
+            case QSslError::SelfSignedCertificateInChain:
+            case QSslError::UnableToGetIssuerCertificate:
+            case QSslError::UnableToGetLocalIssuerCertificate:
+            case QSslError::UnableToVerifyFirstCertificate:
+            case QSslError::CertificateUntrusted:
+                break;
+            default: return;
+            }
+        }
+        const auto peer = reply->sslConfiguration().peerCertificate();
+        if (peer.isNull() || deadline.hasExpired()) return;
+        const auto fingerprint = QString::fromLatin1(peer.digest(QCryptographicHash::Sha256).toHex(':').toUpper());
+        if (trustCertificate(fingerprint) && active == reply && !deadline.hasExpired())
+            reply->ignoreSslErrors(errors);
+    });
     QTimer::singleShot(deadline.remainingTime(), Qt::PreciseTimer, reply, [this, reply] {
         if (active == reply) cancel(Error::Timeout);
     });

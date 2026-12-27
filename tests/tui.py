@@ -1125,7 +1125,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"OmaRPN")
         t.send(b"/help /llm\r")
         t.expect(b"Local checks")
-        t.expect(b"Contacts the provider immediately.")
+        t.expect(b"Public diagnostics")
         t.expect(b"/llm capabilities test")
         t.resize(40, 10)
         t.expect(b"Local checks")

@@ -8,6 +8,9 @@
 namespace Terminal {
 const QMap<QString, Setting> &Config::registry() {
     static const QMap<QString, Setting> keys{
+        {"llm_trust_questions", {{}, "SHA256"}},
+        {"llm_trust_diagnostics", {{}, "SHA256"}},
+        {"llm_trust_certificate", {{}, "SHA256"}},
         {"llm_share_country", {"on", "on|off"}},
         {"llm_share_currency", {"on", "on|off"}},
         {"llm_execution", {"session", "session|preview"}},
@@ -50,7 +53,10 @@ bool Config::assign(const QString &key, const QString &text) {
     if (!registry().contains(key) || text.isEmpty() || text != text.trimmed() || text.contains('#')) return false;
     const auto spec = registry().value(key);
     const int n = text.toInt();
-    if (key == "llm_url" || key == "llm_api_key_env" || key == "llm_context_size" ||
+    if (key.startsWith("llm_trust_")) {
+        static const QRegularExpression digest(R"(\A[0-9a-f]{64}\z)");
+        if (!digest.match(text).hasMatch()) return false;
+    } else if (key == "llm_url" || key == "llm_api_key_env" || key == "llm_context_size" ||
         key == "llm_temperature" || key.endsWith("_model") || key.endsWith("_keep_alive")) {
         if (!Llm::validSetting(key, text)) return false;
     } else if (key == "default_session") {
@@ -173,6 +179,10 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors,
     QTextStream ignored(&diagnostics);
     const auto disk = parse(old, ignored);
     const QStringList bindings{"llm_api_key_env", "llm_decision_model", "llm_embedding_model"};
+    if (key.startsWith("llm_trust_") && !text.isNull() && disk.saved != saved) {
+        errors << QObject::tr("File changed. Try again.") << "  /config reload" << Qt::endl;
+        return false;
+    }
     // Do not attach a new credential to a destination changed by another client.
     if (changedDestination(disk) && bindings.contains(key) && !text.isNull()) {
         errors << QObject::tr("File changed. Try again.") << "  /config reload" << Qt::endl;
@@ -201,7 +211,8 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors,
             else line = comment;
             continue;
         }
-        const bool clear = name == "llm_retrieval_backend" || (rebind && bindings.contains(name));
+        const bool clear = name == "llm_retrieval_backend" ||
+            (rebind && (bindings.contains(name) || name.startsWith("llm_trust_")));
         if (!clear && (reload || (key.isEmpty() ? !registry().contains(name) : key != name))) continue;
         if (clear || text.isNull()) {
             if (line.contains('#')) line = line.mid(body.size());

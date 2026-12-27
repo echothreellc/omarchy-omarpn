@@ -226,23 +226,28 @@ int main(int argc, char **argv) try {
     }
     {
         Terminal::Config prefs;
-        for (const auto &url : {"http://localhost.evil", "http://example.org", "http://192.168.1.4:11434",
+        for (const auto &url : {"https://localhost.evil", "http://localhost.evil", "http://example.org", "http://192.168.1.4:11434",
                                 "http://[fd00::7]:11434", "http://model-server:8080/v1"}) {
             CHECK(prefs.assign("llm_url", url));
             CHECK(prefs.assign("llm_model", "fixture"));
             Terminal::Llm::Client remote(prefs);
             CHECK(!remote.authorize({}));
             CHECK(remote.status().contains("llm_consent = no"));
-            CHECK(remote.status().contains("Unencrypted HTTP"));
-            CHECK(remote.authorize([](const QString &prompt) { return prompt.contains("Unencrypted HTTP"); }));
+            const bool cleartext = QString(url).startsWith("http:");
+            CHECK(remote.status().contains("Unencrypted HTTP") == cleartext);
+            CHECK(remote.authorize([&](const QString &prompt) {
+                return prompt.contains("Unencrypted HTTP") == cleartext;
+            }));
             CHECK(remote.authorize({}));
             CHECK(remote.status().contains("llm_consent = yes"));
         }
-        for (const auto &url : {"http://localhost:11434", "http://127.0.0.1", "http://[::1]", "https://127.0.0.1"}) {
+        for (const auto &url : {"http://localhost:11434", "http://127.0.0.1", "http://[::1]", "https://127.0.0.1",
+                                "https://localhost:11434", "https://[::1]"}) {
             CHECK(prefs.assign("llm_url", url));
             Terminal::Llm::Client local(prefs);
             CHECK(local.authorize([](const QString &) { CHECK(false); return false; }));
             CHECK(local.status().contains("llm_consent = auto"));
+            CHECK(local.status().contains("llm_diagnostic_consent = auto"));
         }
         for (const auto &url : {"http://127.1", "http://key@host", "http://host?key=x",
                                 "http://localhost:0", "https://user:pass@host", "https://host?a",
@@ -269,13 +274,30 @@ int main(int argc, char **argv) try {
         shell.submit("/llm status");
         CHECK(messages.contains("llm_consent = yes") && !messages.contains("private-canary"));
         CHECK(shell.llm.authorize({}, true));
+        // A missing key stops at credential lookup before any network activity.
+        qunsetenv("TEST_LLM_KEY");
+        shell.waitForModel = [](auto &) { CHECK(false); };
+        int prompts = 0;
+        shell.llm.confirmProvider = [&](const auto &target) {
+            ++prompts;
+            CHECK(target.requests == 1 && target.diagnosticCommand == "/llm models");
+            return Terminal::Llm::Approval::Session;
+        };
+        shell.submit("/llm models");
+        CHECK(prompts == 1 && shell.llm.status().contains("llm_diagnostic_consent = yes"));
         shell.submit("/config reload");
-        CHECK(!shell.llm.authorize({}));
+        CHECK(shell.llm.status().contains("llm_consent = no"));
+        CHECK(shell.llm.status().contains("llm_diagnostic_consent = no"));
+        shell.submit("/llm models");
+        shell.llm.confirmProvider = {};
+        CHECK(prompts == 2 && !shell.llm.authorize({}));
+        qputenv("TEST_LLM_KEY", "private-canary");
         CHECK(shell.llm.authorize([](const QString &) { return true; }, true));
         CHECK(shell.llm.authorize({}));
         CHECK(shell.sessions.open("consent", [](const QString &, QString &) { return true; }));
         shell.submit("/session new other-consent");
         CHECK(shell.sessions.name() == "other-consent" && !shell.llm.authorize({}));
+        CHECK(shell.llm.status().contains("llm_diagnostic_consent = no"));
         shell.submit("/config set llm_url https://example.org/v1");
         CHECK(prefs.value("llm_url") == "https://example.org/v1");
         CHECK(prefs.value("llm_api_key_env").isEmpty() && prefs.value("llm_decision_model").isEmpty() &&

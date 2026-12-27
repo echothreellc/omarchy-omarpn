@@ -403,7 +403,7 @@ The CLI prints `AI MAY MAKE MISTAKES - CHECK RESULTS` after you submit `/ask`.
 Check the proposed calculation and units before accepting the result.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
-Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one approved request.
+Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one diagnostic request.
 
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
@@ -418,16 +418,20 @@ an idle interactive prompt. Keep typing on the same line after `/ask `.
 Press Enter to submit or Esc to cancel. Question and RPN editors both use `?`.
 Every `/ask` question, including conversion requests, uses the configured
 solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
-Check the destination with `/llm status`. Only loopback skips confirmation.
-Remote HTTP and HTTPS ask once per configuration and session. Review the
+Check the destination with `/llm status`. Loopback skips question approval.
+Remote HTTP and HTTPS ask once per configuration and session by default. Review the
 server URL, connection and models before answering `[y/N]?`. Enter alone
-declines. Approval also covers [retrieval tests](models.md#configure-ask).
+declines. Approval also covers [retrieval tests](models.md#provider-approvals).
 Remote HTTP sends questions and any API key unencrypted. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 
-The [model tests](models.md#inspect-and-test-models) start immediately
-when you submit them. Check the provider with `/llm status` first.
+The [model tests](models.md#inspect-and-test-models) share a separate
+diagnostic approval. Check the provider with `/llm status` first.
+At a provider prompt, type `always` to save that approval. See
+[provider approvals](models.md#provider-approvals) for certificate checks
+and how to revoke each permission.
+
 Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question at the `?` prompt. Enter submits the whole revision.

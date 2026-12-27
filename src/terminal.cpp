@@ -66,9 +66,9 @@ static QString modelHelp() {
         }
     };
     group(QObject::tr("Local checks"), {"status", "usage", "capabilities"});
-    group(QObject::tr("Contacts the provider immediately."),
+    group(QObject::tr("Public diagnostics"),
           {"models", "test", "capabilities test"}, true);
-    lines << QObject::tr("No confirmation prompt. These commands do not authorize /ask.")
+    lines << QObject::tr("Remote servers ask once per configuration and session. These commands do not authorize /ask.")
           << QObject::tr("The tests use 2 + 2. The capabilities test can make several requests.");
     group(QObject::tr("Inspection (local)"), {"inspect on", "inspect", "inspect off"});
     lines << QObject::tr("Next request only. Questions may appear on screen and in scrollback.");
@@ -76,8 +76,8 @@ static QString modelHelp() {
           {"retrieval status", "retrieval verify", "retrieval prune", "retrieval clear"});
     group(QObject::tr("Embedding provider"),
           {"retrieval build", "retrieval repair", "retrieval rebuild", "retrieval probe", "retrieval test"}, true);
-    lines << QObject::tr("Build, repair and rebuild may send bundled examples and functions without asking.")
-          << QObject::tr("Probe asks before sending a sample.")
+    lines << QObject::tr("Build, repair and rebuild may send bundled examples and functions.")
+          << QObject::tr("Probe sends a public sample. Index maintenance and probes share diagnostic consent.")
           << QObject::tr("Retrieval test sends TEXT to the embedding provider and shares consent with /ask.")
           << questionConsentHelp();
     lines << "" << "/help /ask";
@@ -248,6 +248,9 @@ Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QText
     : preferences(config), launch(config), llm(config), output(output), errors(errors),
       sessions(engine, config.defaults, config.historySize, config.session, output, errors),
       engine(engine), enableStartup(enableStartup), full(full) {
+    llm.saveApproval = [this](const QString &key, const QString &id) {
+        return preferences.enabled && preferences.write(key, id, this->errors);
+    };
     sessions.onRemoved = [this](const QString &name) { inactiveUsage.remove(name); };
 }
 
@@ -397,7 +400,7 @@ Reply Workspace::submit(QString line) {
             return reply.evaluation.ok();
         });
         if (changed) {
-            llm.approved = false;
+            llm.resetApprovals();
             if (!llm.usage.isEmpty()) inactiveUsage.insert(previous, std::move(llm.usage));
             llm.usage = inactiveUsage.take(sessions.name());
             reply.action = Action::Display;

@@ -997,6 +997,13 @@ bool Screen::pendingInput() const {
 static std::vector<PanelRow> consentRows(const Terminal::Llm::QuestionDestination &target, int width) {
     std::vector<PanelRow> rows;
     auto line = [&](const QString &message, int style = A_NORMAL) {
+        if (!target.fingerprint.isEmpty() && message == target.fingerprint) {
+            // Keep each hexadecimal byte intact, even at the minimum width.
+            const int bytes = width >= 47 ? 16 : 8;
+            for (int i = 0; i < message.size(); i += 3 * bytes)
+                rows.push_back({printable(message.mid(i, 3 * bytes - 1))});
+            return;
+        }
         const auto text = printable(message);
         size_t start = 0;
         do {
@@ -1092,7 +1099,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             scroll = qBound(0, scroll, last);
             atEnd = scroll == last;
             const bool diagnostic = mode == StoryMode::Diagnostic ||
-                                    (destination && !destination->probeText.isEmpty());
+                                    (destination && (!destination->diagnosticCommand.isEmpty() || !destination->fingerprint.isEmpty()));
             const auto warning = diagnostic ? std::wstring{} :
                 printable(QObject::tr("AI MAY MAKE MISTAKES - CHECK RESULTS"));
             // Move /ask to the app header when the warning needs the full border.
