@@ -25,10 +25,74 @@ bool Config::colorsEnabled(bool noColor) const {
         && (!term.isEmpty() || color == "always");
 }
 
+QString modelCommandLabel(const QString &command) {
+    if (command == "/llm status") return QObject::tr("Show local readiness and settings");
+    if (command == "/llm usage") return QObject::tr("Show session requests and tokens");
+    if (command == "/llm models") return QObject::tr("Fetch models from the provider");
+    if (command == "/llm test") return QObject::tr("Send 2 + 2 to the solver and check its answer");
+    if (command == "/llm capabilities") return QObject::tr("Show known model capabilities locally");
+    if (command == "/llm inspect") return QObject::tr("Review the last captured request");
+    if (command == "/llm retrieval") return QObject::tr("Manage search indexes and test queries");
+    if (command == "/llm capabilities test") return QObject::tr("Contact the provider to test all configured roles");
+    if (command == "/llm inspect on") return QObject::tr("Capture the next request for inspection");
+    if (command == "/llm inspect off") return QObject::tr("Stop inspection and discard the report");
+    if (command == "/llm retrieval status") return QObject::tr("Show local index and cache status");
+    if (command == "/llm retrieval build") return QObject::tr("Index missing examples and functions");
+    if (command == "/llm retrieval rebuild") return QObject::tr("Regenerate all vectors for this index");
+    if (command == "/llm retrieval clear") return QObject::tr("Remove cached vectors");
+    if (command == "/llm retrieval probe") return QObject::tr("Check the embedding model with a sample request");
+    if (command == "/llm retrieval verify") return QObject::tr("Check the local cache without changing it");
+    if (command == "/llm retrieval repair") return QObject::tr("Restore missing or damaged cache entries");
+    if (command == "/llm retrieval prune") return QObject::tr("Apply cache age and size limits");
+    if (command == "/llm retrieval test") return QObject::tr("Search examples and functions with your text");
+    return {};
+}
+
+static QString modelHelp() {
+    QStringList lines;
+    auto group = [&](const QString &heading, const QStringList &commands) {
+        lines << "" << heading;
+        for (const auto &name : commands) {
+            const auto command = "/llm " + name;
+            const auto usage = name == "retrieval test" ? command + " TEXT" : command;
+            lines << usage.leftJustified(26) + modelCommandLabel(command);
+        }
+    };
+    group(QObject::tr("Local checks"), {"status", "usage", "capabilities"});
+    group(QObject::tr("Contacts the provider immediately. Charges may apply."),
+          {"models", "test", "capabilities test"});
+    lines << QObject::tr("Tests do not grant permission to send /ask questions.");
+    group(QObject::tr("Inspection (local)"), {"inspect on", "inspect", "inspect off"});
+    lines << QObject::tr("Next request only. Questions may appear on screen and in scrollback.");
+    group(QObject::tr("Local search index"),
+          {"retrieval status", "retrieval verify", "retrieval prune", "retrieval clear"});
+    group(QObject::tr("May send examples or query text to the embedding provider"),
+          {"retrieval probe", "retrieval build", "retrieval repair", "retrieval rebuild", "retrieval test"});
+    lines << "" << "/help /ask";
+    return lines.join('\n');
+}
+
+static QString askSteps() {
+    return QStringList{
+        "", QObject::tr("Check setup and destination with /llm status."),
+        QObject::tr("Install sqlite-vec if missing. Enter /ask to finish setup."),
+        QObject::tr("Choose a solver, a decision model and an embedding model."),
+        QObject::tr("Use semantic or hybrid retrieval."),
+        "", QObject::tr("Include quantities, units and the desired result."),
+        QObject::tr("The provider receives your question. Charges may apply."),
+        QObject::tr("Remote HTTP sends questions immediately without encryption."),
+        QObject::tr("Questions stay out of command history."),
+        "", QObject::tr("Check the calculation and units. Edit or discard mistakes."),
+        QObject::tr("Accept to put the result on the stack."), ""
+    }.join('\n');
+}
+
 CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     const auto source = engine.program(topic);
     if (!source.isEmpty()) return {topic + " = " + source, {}};
-    const auto entry = commandHelp(topic);
+    auto entry = commandHelp(topic);
+    if (topic == "/llm") entry.note += '\n' + modelHelp();
+    if (topic == "/ask") entry.note += '\n' + askSteps();
     return entry.usage.isEmpty() ? Knowledge::help(topic) : entry;
 }
 

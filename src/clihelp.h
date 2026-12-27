@@ -12,9 +12,8 @@ struct CommandHelp {
 };
 
 inline CommandHelp askHelp() {
-    return {"/ask QUESTION", "/ask What is half of 42?",
-            QObject::tr("Check sqlite-vec with /llm status.") + " " +
-            QObject::tr("Set up all three models and semantic or hybrid retrieval. Questions stay out of history.")};
+    return {"/ask QUESTION", QObject::tr("/ask I drove 180 miles in 2.5 hours. What was my speed in mph?"),
+            QObject::tr("Solve a word problem and review the proposed RPN.")};
 }
 
 inline CommandHelp commandHelp(const QString &topic) {
@@ -297,7 +296,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"/help", {"/help [command | topic]", "/help percent.discount"}},
         {"/results", {"/results [N | text]", "/results sqrt", QObject::tr("List recent results or search expressions.")}},
         {"result", {"N result → x", "2 result", QObject::tr("Push saved result N without repeating the calculation.")}},
-        {"/llm", {"/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT", "/llm usage", QObject::tr("Inspect model settings and session usage.")}},
+        {"/llm", {"/llm COMMAND", {}, QObject::tr("Inspect model settings and session usage.")}},
         {"/config", {"/config [list|get NAME|set NAME VALUE|unset NAME|reset|reload|path|help]",
                      "/config set precision 16", QObject::tr("Manage terminal preferences.")}},
         {"/full", {"/full [N | stack | regs | vars | results]", "/full 2", QObject::tr("Show stored precision once. Without an argument, show x.")}},

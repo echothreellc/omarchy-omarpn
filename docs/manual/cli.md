@@ -394,6 +394,10 @@ line per submission.
 
 ## Ask a question
 
+Use `/help /ask` for setup, a sample question and how to review the result.
+Use `/help /llm` to see which commands work locally and which contact a
+provider. Both help topics work offline.
+
 The CLI prints `EXPERIMENTAL - CHECK RESULTS` after you submit `/ask`.
 Check the proposed calculation and units before accepting the result.
 

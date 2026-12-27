@@ -1113,6 +1113,27 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     assert lines[6:9] == [b"[[1 2] [3 4]] det", b"clear", b"<< 3 * >> triple sto"]
     assert len(lines) == 13
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/help /llm\r")
+        t.expect(b"Local checks")
+        t.expect(b"Contacts the provider immediately. Charges may apply.")
+        t.expect(b"/llm capabilities test")
+        t.resize(40, 10)
+        t.expect(b"Local checks")
+        t.send(b"\033OB\x0c")
+        t.expect(b"Show local readiness and settings")
+        t.send(b"\033OF\x0c")
+        t.expect(b"/llm retrieval test TEXT")
+        t.expect(b"/help /ask")
+        t.send(b"\r/help /ask\r\x0c")
+        t.expect(b"/ask QUESTION")
+        t.expect(b"/llm status.")
+        t.send(b"\033OF\x0c")
+        t.expect(b"Accept to put the result on the")
+        t.expect(b"180 miles")
+        t.send(b"\r\x04")
+
     # The frame counts rendered rows and leaves the full viewport available.
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")

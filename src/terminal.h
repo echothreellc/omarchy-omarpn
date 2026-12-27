@@ -64,6 +64,7 @@ using Breakpoint = std::function<bool(const Backend::DebugFrame &)>;
 Backend::Observer debugger(Pause pause, Breakpoint breakpoint = {});
 Evaluation runScript(Backend &engine, const QString &path, bool record = false);
 CommandHelp paletteHelp(const Backend &engine, const QString &topic);
+QString modelCommandLabel(const QString &command);
 CommandHelp lookupHelp(const Backend &engine, const QString &topic);
 
 enum class Action { None, Display, Results, History, Help, LlmStatus, Quit };

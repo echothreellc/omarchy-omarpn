@@ -654,6 +654,19 @@ def check_ask(env, server, config):
     server.answers = [{"status": "unsupported", "reason": "fixture unsupported"}]
     question = "!! /quit << café 2 + \\"
     with terminal(env) as term:
+        term.send("/help /llm\r")
+        term.expect("Local checks")
+        term.expect("Contacts the provider immediately. Charges may apply.")
+        term.expect("/llm capabilities test")
+        term.expect("Tests do not grant permission")
+        term.expect("/llm retrieval test TEXT")
+        term.expect("omarpn>")
+        term.send("/help /ask\r")
+        term.expect("Check setup and destination with /llm status.")
+        term.expect("Questions stay out of command history.")
+        term.expect("Accept to put the result on the stack.")
+        term.expect("omarpn>")
+        assert not server.calls
         term.send("/ask\r")
         term.expect("/ask QUESTION")
         for key in ("\x03", "\x04", "\x1b"):
@@ -727,7 +740,7 @@ def check_ask(env, server, config):
         assert b"private-denied" not in term.expect("27")
     assert len(solver_calls(server)) == 14
     assert solver_calls(server)[0][3]["messages"][1] == {"role": "user", "content": question}
-    assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
+    assert (config.parent / "history").read_bytes().splitlines() == [b"/help /llm", b"/help /ask", b"23 4 +"]
     assert b"private-denied" not in (config.parent / "session").read_bytes()
     assert b"fixture unsupported" not in (config.parent / "session").read_bytes()
     server.mode = "normal"

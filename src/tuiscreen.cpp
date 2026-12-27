@@ -478,7 +478,7 @@ void workspace(const View &view, int last) {
 struct PanelRow {
     std::wstring text;
     int pair = 0;
-    size_t boldFrom = std::wstring::npos;
+    size_t boldFrom = std::wstring::npos, boldUntil = std::wstring::npos;
     bool dim = false;
 
     void decorate(const Terminal::AskRowStyle &style, size_t start) {
@@ -493,7 +493,7 @@ struct PanelRow {
         if (pair) put(y, x + 2, text.substr(2, 1), 1, COLOR_PAIR(pair));
         if (boldFrom < text.size()) {
             const int offset = cells(text.substr(0, boldFrom));
-            put(y, x + offset, text.substr(boldFrom), width - offset, A_BOLD);
+            put(y, x + offset, text.substr(boldFrom, boldUntil - boldFrom), width - offset, A_BOLD);
         }
     }
 };
@@ -507,6 +507,8 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
     if (margin) frame(top, left, LINES - 2, COLS - left, title);
     const int width = COLS - left - 2 * margin;
     std::vector<PanelRow> rows;
+    const bool modelHelp = title == QObject::tr("Help") &&
+        (lines.value(0) == "/llm COMMAND" || lines.value(0) == "/ask QUESTION");
     const bool checklist = title == "/ask" || title == QObject::tr("LLM Status");
     const int noticeStyle = A_BOLD | COLOR_PAIR(scheme == "https" ? 2 : 4);
     int noticeRows = 0;
@@ -541,13 +543,24 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
             size_t end = start;
             while (end < text.size() && used + wcwidth(text[end]) <= width)
                 used += wcwidth(text[end++]);
+            // Keep each command intact above its description in narrow help panes.
+            if (modelHelp && end < text.size()) {
+                const auto gap = text.find(L"  ");
+                const auto space = !start && gap < end ? gap : text.rfind(L' ', end);
+                if (space != text.npos && space > start) end = space;
+            }
             if (preview && int(rows.size()) + 1 == height && end < text.size()) {
                 right(top + height, margin, width, QString::fromStdWString(text.substr(start)), A_DIM);
                 break;
             }
             rows.push_back({text.substr(start, end - start)});
             if (checklist) rows.back().decorate(style, start);
+            if (modelHelp && !start && line.startsWith('/')) {
+                rows.back().boldFrom = 0;
+                rows.back().boldUntil = text.find(L"  ");
+            }
             start = end;
+            if (modelHelp) while (start < text.size() && text[start] == L' ') ++start;
         } while (start < text.size());
     }
     scroll = qBound(0, scroll, qMax(0, int(rows.size()) - height));
@@ -1078,29 +1091,6 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
     return small() ? Event{Key::Idle} : event;
 }
 
-static QString modelCommandLabel(const QString &command) {
-    if (command == "/llm status") return QObject::tr("Show local readiness and settings");
-    if (command == "/llm usage") return QObject::tr("Show session requests and tokens");
-    if (command == "/llm models") return QObject::tr("Fetch models from the provider");
-    if (command == "/llm test") return QObject::tr("Send 2 + 2 to the solver and check its answer");
-    if (command == "/llm capabilities") return QObject::tr("Show known model capabilities locally");
-    if (command == "/llm inspect") return QObject::tr("Review the last captured request");
-    if (command == "/llm retrieval") return QObject::tr("Manage search indexes and test queries");
-    if (command == "/llm capabilities test") return QObject::tr("Contact the provider to test all configured roles");
-    if (command == "/llm inspect on") return QObject::tr("Capture the next request for inspection");
-    if (command == "/llm inspect off") return QObject::tr("Stop inspection and discard the report");
-    if (command == "/llm retrieval status") return QObject::tr("Show local index and cache status");
-    if (command == "/llm retrieval build") return QObject::tr("Index missing examples and functions");
-    if (command == "/llm retrieval rebuild") return QObject::tr("Regenerate all vectors for this index");
-    if (command == "/llm retrieval clear") return QObject::tr("Remove cached vectors");
-    if (command == "/llm retrieval probe") return QObject::tr("Check the embedding model with a sample request");
-    if (command == "/llm retrieval verify") return QObject::tr("Check the local cache without changing it");
-    if (command == "/llm retrieval repair") return QObject::tr("Restore missing or damaged cache entries");
-    if (command == "/llm retrieval prune") return QObject::tr("Apply cache age and size limits");
-    if (command == "/llm retrieval test") return QObject::tr("Search examples and functions with your text");
-    return {};
-}
-
 static QString commandLabel(const QString &command) {
     if (command == "/") return QObject::tr("Division");
     if (command == "/ask") return askHelp().note;
@@ -1384,7 +1374,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
             if (describe && column < width - 1) {
                 const auto summary = setting ? Terminal::Config::registry().value(candidate).range
                                    : help ? topicSummary(engine, candidate)
-                                   : !modelMenu.isEmpty() ? modelCommandLabel(modelMenu + " " + candidate)
+                                   : !modelMenu.isEmpty() ? Terminal::modelCommandLabel(modelMenu + " " + candidate)
                                    : commandLabel(candidate);
                 put(row, column, printable(summary), width - column - 1, selected ? style : A_DIM);
             }
