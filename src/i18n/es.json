@@ -178,7 +178,7 @@
   "Temperature differences are not supported.": "No se admiten diferencias de temperatura.",
   "Unsupported": "No compatible",
   "Evaluating: %1": "Evaluando: %1",
-  "EXPERIMENTAL - CHECK RESULTS": "EXPERIMENTAL - REVISAR CÁLCULO",
+  "AI MAY MAKE MISTAKES - CHECK RESULTS": "LA IA PUEDE FALLAR - REVISE LA CIFRA",
   "Evaluation Result": "Resultado de la evaluación",
   "Answer:": "Respuesta:",
   "Question": "Pregunta",

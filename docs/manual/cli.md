@@ -398,7 +398,7 @@ Use `/help /ask` for setup, a sample question and how to review the result.
 Use `/help /llm` to see which commands work locally and which contact a
 provider. Both help topics work offline.
 
-The CLI prints `EXPERIMENTAL - CHECK RESULTS` after you submit `/ask`.
+The CLI prints `AI MAY MAKE MISTAKES - CHECK RESULTS` after you submit `/ask`.
 Check the proposed calculation and units before accepting the result.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).

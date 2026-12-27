@@ -472,7 +472,7 @@ def check_tui_recovery(env, server, config):
         term.send("/ask private resize\r")
         term.expect("Discard")
         resize(40, 10)
-        term.expect("EXPERIMENTAL - CHECK RESULTS")
+        term.expect("AI MAY MAKE MISTAKES - CHECK RESULTS")
         term.expect("Answer:")
         term.expect("✓ 450")
         term.expect("Evaluation Result")
@@ -701,7 +701,7 @@ def check_ask(env, server, config):
         stop = {"status": "unsupported", "reason": "end of exchange"}
         server.answers = [clarify] * 4 + [stop]
         term.send("/ask private trip\r")
-        term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
+        term.expect("\x1b[31mAI MAY MAKE MISTAKES - CHECK RESULTS\x1b[0m\r\n")
         draft = "private trip"
         for number, answer in enumerate([" !! /quit", " 2.5 hours", " by car", " in miles"], 1):
             term.expect("How many hours?")
@@ -1009,11 +1009,11 @@ def check_setup(root, env, server):
             return
         if tui:
             term.expect("/ask")
-            separator = term.expect("EXPERIMENTAL - CHECK RESULTS").rsplit(b"/ask", 1)[-1]
+            separator = term.expect("AI MAY MAKE MISTAKES - CHECK RESULTS").rsplit(b"/ask", 1)[-1]
             assert b"\x1b[31m" in separator
             assert re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", separator) == " ─ ".encode()
         else:
-            term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
+            term.expect("\x1b[31mAI MAY MAKE MISTAKES - CHECK RESULTS\x1b[0m\r\n")
         term.expect("Story Problem Solver — Setup")
         term.expect("Local requirements")
         local = term.expect("Model configuration")

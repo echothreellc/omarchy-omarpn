@@ -1021,17 +1021,19 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             const int last = qMax(0, int(rows.size()) - height);
             scroll = qBound(0, scroll, last);
             atEnd = scroll == last;
-            appHeader();
             const bool diagnostic = mode == StoryMode::Diagnostic;
-            frame(1, 0, feedback ? 3 : panelBottom, COLS, diagnostic ? "/llm" : "/ask");
+            const auto warning = diagnostic ? std::wstring{} :
+                printable(QObject::tr("AI MAY MAKE MISTAKES - CHECK RESULTS"));
+            // Move /ask to the app header when the warning needs the full border.
+            const bool compact = !diagnostic && cells(warning) + 12 > COLS;
+            appHeader(compact ? "/ask" : QString());
+            frame(1, 0, feedback ? 3 : panelBottom, COLS, diagnostic ? "/llm" : compact ? "" : "/ask");
             int titleEnd = 8;
             if (!diagnostic) {
-                const auto warning = printable(QObject::tr("EXPERIMENTAL - CHECK RESULTS") + " ");
-                // Leave one frame character between the padded title and warning.
-                const int warningColumn = 10 + cells(warning) <= COLS - 1 ? 10 : 8;
-                if (warningColumn == 10) put(1, 9, L" ", 1);
-                put(1, warningColumn, warning, COLS - warningColumn - 1, COLOR_PAIR(4));
-                titleEnd = warningColumn + cells(warning);
+                const int column = compact ? (COLS - cells(warning)) / 2 : 10;
+                const auto label = L" " + warning + L" ";
+                put(1, column - 1, label, COLS - column, COLOR_PAIR(4));
+                titleEnd = column + cells(warning) + 1;
             }
             if (feedback) {
                 const auto label = printable(QObject::tr("Answer:") + " ");

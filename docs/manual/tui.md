@@ -169,7 +169,7 @@ Use `/help /ask` for setup, a sample question and how to review the result.
 Use `/help /llm` to see which commands work locally and which contact a
 provider. Both help topics work offline.
 
-The `/ask` header displays `EXPERIMENTAL - CHECK RESULTS`.
+The `/ask` header displays `AI MAY MAKE MISTAKES - CHECK RESULTS`.
 Check the proposed calculation and units before accepting the result.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).

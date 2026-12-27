@@ -690,7 +690,7 @@ int main(int argc, char **argv) {
                     workspace.submit(line);
                     continue;
                 }
-                output << colors.error(QObject::tr("EXPERIMENTAL - CHECK RESULTS")) << Qt::endl;
+                output << colors.error(QObject::tr("AI MAY MAKE MISTAKES - CHECK RESULTS")) << Qt::endl;
                 if (const auto blocker = workspace.askBlocker(); !blocker.isEmpty()) {
                     errors << diagnostics.checklist(blocker) << Qt::endl;
                     continue;
