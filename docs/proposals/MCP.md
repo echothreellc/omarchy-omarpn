@@ -13,6 +13,14 @@ calculator. **No desktop integration is planned.** The server never starts,
 attaches to, reads or controls another calculator. It needs no graphical
 session, model provider, credentials for a model or internet connection.
 
+## Mathematical capability
+
+**Maximize useful mathematical capability within measured resource budgets.**
+Document the technical, numerical or security reason for every restriction
+and the evidence that would justify revisiting it. Prefer operation-specific
+limits when workload can be estimated from the inputs. Keep independent
+bounds on memory, request and response sizes, concurrent work and time.
+
 ## Transport choices
 
 A build can support any nonempty subset of stdio, Unix sockets and
@@ -739,8 +747,10 @@ after a failed sequence and after the next undo and redo.
 Use the [verification matrix](MCP-THREAT-MODEL.md#verification-matrix)
 at each milestone and record [release decisions](MCP-THREAT-MODEL.md#review-and-release-decisions)
 before enabling the affected capability. Each milestone is a proposed,
-separately testable commit. **Phase 3 provides a working local prototype.** Phases 4, 5 and 6 can start independently
-after Phase 3. Remote trials require Phase 5. The optional stateful and
+separately testable commit. **Phase 3 provides a working local prototype.**
+Complete Phase 4 and the Phase 4.5 resource review before Phase 5 network
+deployment. Phase 6 can exercise local tools after Phase 3. Remote trials
+require Phase 5. The optional stateful and
 program tools do not block the stateless service.
 
 The milestones below follow the HTTP-first plan. For a stdio-only or
@@ -885,6 +895,46 @@ each advertised example, arity boundary, refusal and recovery. Story and MCP
 permissions remain independent. See the [precision decision](MCP-MATH.md#4g-precision-decision)
 for the retained 64-digit limit and the [manual](../manual/mcp.md) for
 supported shapes and unit rules.
+
+### Phase 4.5 — Mathematical capability and resource expansion
+
+Use the [benchmark targets](MCP-MATH.md#phase-45-benchmark-targets) to
+investigate how much more of the scientific calculator agents can use.
+The Phase 4 limits remain in effect until each change passes review.
+
+- [ ] **4.5A** Compare the full engine catalog with MCP discovery and
+  execution. Record missing operations, current restrictions, reasons
+  and reconsideration criteria. Prioritize useful agent tasks.
+- [ ] **4.5B** Benchmark scaling, memory use and numerical stability.
+  Measure individual native calls and complete requests on x86-64 and
+  ARM64. Label emulated results separately.
+- [ ] **4.5C** Design operation-specific budgets. Estimate work before
+  dispatch, charge cumulative RPN work and recheck computed operands.
+  Account for concurrency, queue time and serialized output.
+- [ ] **4.5D** Compare cooperative cancellation with isolated worker
+  processes for expensive calls. Verify hard time and memory enforcement,
+  cleanup and recovery before relying on isolation.
+- [ ] **4.5E** Expand reviewed scientific functions and units. Include
+  inverse and hyperbolic functions, factorials, permutations, combinations,
+  complex arithmetic, statistics and probability distributions in the
+  review. Publish canonical RPN examples, domains and refusal cases.
+- [ ] **4.5F** Expand vector and matrix operations within measured budgets.
+  Review inverses, linear systems and decompositions individually. Evaluate
+  general real eigenvalues before complex spectra. Check conditioning,
+  convergence and residuals against independent references.
+- [ ] **4.5G** Investigate configurable precision using the
+  [4G findings](MCP-MATH.md#4g-precision-decision). Specify intermediate
+  rounding, accuracy guarantees and precision-dependent work and memory
+  costs. Keep display precision independent of stored precision.
+- [ ] **4.5H** Run adversarial resource, cancellation and recovery tests.
+  Update the [threat model](MCP-THREAT-MODEL.md#phase-45-resource-review)
+  and record supported limits, remaining risks and deferred capabilities.
+
+**Exit check.** Every investigated target has a measured decision or a
+documented reason for deferral and a condition for reconsideration.
+Every enabled operation has independent accuracy, boundary, refusal and
+recovery tests. Verify that unrelated clients can still make progress
+under load. Complete the resource review before network deployment.
 
 ### Phase 5 — Authenticated network deployment
 

@@ -316,6 +316,7 @@ still apply.
 | Phase 2 exit | Confirm isolation, cancellation, numerical contract and protocol enforcement |
 | Phase 3 exit | Review every applicable finding, especially T003, and document supported local environments |
 | Phase 4 changes | Repeat permission, numerical and workload checks for each operation |
+| Phase 4.5 exit | Record operation budgets, isolation evidence and residual risks before network deployment |
 | Phase 5 entry | Update the remote diagram, gateway trust and revocation model before deployment |
 | Phase 6 entry | Verify synthetic inputs, host data sharing and independent call budgets |
 | Phase 7 entry | Review isolation, handle custody, replay and retention before stateful calls |
@@ -376,3 +377,22 @@ The [precision review](MCP-MATH.md#4g-precision-decision) records rounding
 evidence and bounded workload observations. Operations can still lose
 significant digits after cancellation. Continue the T008 review before
 raising limits, especially for iterative algorithms.
+
+### Phase 4.5 resource review
+
+Apply these checks to the [investigation targets](MCP-MATH.md#phase-45-benchmark-targets)
+before increasing production limits. Treat the Phase 4 measurements as
+samples. They do not establish worst-case costs at larger sizes.
+
+| Findings | Required evidence |
+| --- | --- |
+| T004, T008, T010 | Combine large inputs, costly intermediate values, concurrent calls and blocked output. Measure queue fairness, peak memory, cancellation latency and recovery of a small unrelated request. Keep capacity charged until work actually stops. |
+| T001, T005, T007 | If using isolated workers, limit inherited authority and descriptors. Bound IPC, kill and reap stalled workers, discard late replies and test repeated failures without leaking resources or crossing client boundaries. |
+| T002, T013, T015 | Match discovery to independently reviewed permissions and schemas. Exercise malformed shapes, oversized dimensions, aliases and computed bounds before expensive native work. |
+| T006, T009, T016 | Verify redaction, precision disclosure, independent error bounds and explicit failure on unsupported or unresolved results. |
+
+Keep filesystem, shell, arbitrary program execution and personal calculator
+sessions inaccessible through math tools. Preserve explicit permissions,
+bounded work, cancellation and recovery across all transports. The T003
+acceptance remains limited to stateless math and read-only discovery on
+trusted loopback. Reopen it for any change in authority or trust assumptions.

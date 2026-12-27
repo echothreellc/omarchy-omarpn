@@ -148,3 +148,42 @@ worst-case bound or native ARM64 performance. The engine checks computed
 exponents before powering and the typed adapters limit input sizes before
 native dispatch. The deadline remains cooperative. MPFR thread-local caches
 are released on the worker after every tool call, including failed calls.
+
+## Phase 4.5 benchmark targets
+
+These are investigation points for [Phase 4.5](MCP.md#phase-45--mathematical-capability-and-resource-expansion).
+They do not change the server or promise support. Start at the measured
+Phase 4 baseline, increase one dimension at a time and find which resource
+or accuracy constraint binds first. A target can be exceeded if justified.
+
+| Operation or resource | Current MCP support | Investigation target |
+| --- | --- | --- |
+| Vector arithmetic | Norm and dot only, 32 entries | 1,024 entries |
+| Dot product | 32 entries per vector | 4,096 per vector |
+| Matrix addition and subtraction | Unavailable | 64 × 64 |
+| Matrix multiplication | Dimensions up to 4 | 32 × 32 |
+| Determinant | 2 × 2 | 32 × 32 |
+| Matrix inverse | Unavailable | 32 × 32 |
+| Linear system | Unavailable | 32 unknowns |
+| Eigenvalues | Real symmetric 2 × 2 | 16 × 16 |
+| Scalar RPN sequence | 128 tokens | 1,024 tokens |
+| Scalar stack | 32 levels | 100 levels |
+| Evaluation deadline including queue wait | 250 ms | 2 seconds |
+
+For an m × k matrix times a k × n matrix, estimate m × k × n product
+terms and m × n output cells. A square 32 × 32 product costs 32,768
+terms. A 1 × 32 by 32 × 1 product costs only 32. Benchmark rectangular
+shapes, operand widths, intermediate growth and output sizes separately.
+Reassess the 256-digit reduced fraction limit with exact arithmetic cases.
+
+Measure the wire format as well as the engine. Two 4,096-entry vectors of
+single-digit strings already exceed the 16 KiB request cap in JSON.
+Measure replies with both structured and text content against the 32 KiB
+response cap. Use bounded offline engine fixtures to study larger workloads
+before proposing changes to transport budgets.
+
+Record the revision, hardware or emulator, input generator, precision,
+concurrency, repetitions, cold and warm latency, tail latency, peak memory,
+wire bytes, cancellation delay and numerical error. Include ordinary and
+ill-conditioned cases. For every decision record the chosen limit, the
+binding constraint, supporting measurements and the trigger for review.
