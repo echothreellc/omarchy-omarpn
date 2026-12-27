@@ -263,7 +263,7 @@ The [keypad](../../src/keypad.cpp) handles A–F, `second`, `left`, `right`, `ca
 
 ### Optional MCP listener
 
-The Linux listener supports MCP discovery and tool listing. The normal application
+The Linux listener supports discovery and stateless arithmetic. The normal application
 and both Arch packages leave it disabled. In addition to the headless build
 dependencies, install Arch packages `llhttp` (version 9 or newer) and
 `libsodium`, plus `simdjson` (version 5 or newer). Qt Network handles sockets. The dedicated probe is a test
@@ -312,6 +312,12 @@ and add `"name":"calculate"` and `"arguments":{"tokens":["3","4","+"]}`
 to `params` alongside `_meta`. The stored value and display are both
 `"7"`. See [arithmetic fixtures](../../tests/mcp_calculate.py) for failures
 and precision options.
+
+For local development with synthetic data only, start a separate instance
+with `./build/mcp/omarpn-mcp --http --port 0 --trace`. Successful RPN inputs
+and stored results will be visible in terminal scrollback. The server
+rejects trace mode with redirected stderr, persistent credentials or JSON
+events. Default logs show counts and status codes without operands.
 
 Use a trusted local account and a private absolute `XDG_RUNTIME_DIR`.
 Ephemeral credentials require a filesystem supporting unnamed temporary

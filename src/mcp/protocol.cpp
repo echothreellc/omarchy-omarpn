@@ -105,16 +105,35 @@ bool matchesName(const QByteArray &header, const QJsonValue &source) {
     return header == expected;
 }
 
-Response toolResult(const QJsonValue &id, QJsonObject result, const QJsonObject &content) {
+Response toolResult(const QJsonValue &id, QJsonObject result, const QJsonObject &content,
+                    const QJsonObject &arguments, bool trace) {
+    const auto tokens = arguments.value("tokens").toArray();
+    Activity activity{"tools/call"};
+    activity.tokens = tokens.size();
+    if (!content.value("ok").toBool()) {
+        activity.code = content.value("error").toObject().value("code").toString().toLatin1();
+    } else if (trace) {
+        // Only the reviewed decimal grammar can reach this branch. Never
+        // include an unvalidated prefix, rejected token or extra argument.
+        for (const auto &token : tokens) {
+            const auto text = token.toString().toLatin1();
+            if (activity.trace.size() + text.size() > 640) {
+                activity.trace += "... ";
+                break;
+            }
+            activity.trace += text + " ";
+        }
+        activity.trace += "= " + content.value("result").toObject().value("value").toString().toLatin1();
+    }
     const auto text = QJsonDocument(content).toJson(QJsonDocument::Compact);
     result.insert("isError", !content.value("ok").toBool());
     result.insert("structuredContent", content);
     result.insert("content", QJsonArray{QJsonObject{{"type", "text"}, {"text", QString::fromUtf8(text)}}});
     const QJsonObject envelope{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}};
-    return {200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), "tools/call"};
+    return {200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), activity};
 }
 
-Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy) {
+Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy, bool trace) {
     const auto id = rpc.value("id");
     const auto method = rpc.value("method").toString();
     if (rpc.value("jsonrpc") != "2.0" || method.isEmpty() || rpc.contains("result") ||
@@ -182,20 +201,20 @@ Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy) {
     } else if (method == "tools/call") {
         if (params.value("name") != "calculate") return error(-32602, "Unknown tool", id);
         const auto arguments = params.value("arguments").toObject();
-        return Work{[id, result, arguments](const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
-            return toolResult(id, result, calculate(arguments, cancelled, deadline));
-        }, toolResult(id, result, timeoutResult())};
+        return Work{[id, result, arguments, trace](const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+            return toolResult(id, result, calculate(arguments, cancelled, deadline), arguments, trace);
+        }, toolResult(id, result, timeoutResult(), arguments, false)};
     } else {
         return error(-32601, "Method not found", id);
     }
     const QJsonObject envelope{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}};
-    return Response{200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), method.toLatin1()};
+    return Response{200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), {method.toLatin1()}};
 }
 }
 
-Dispatch protocol(const Request &request, bool legacy) {
+Dispatch protocol(const Request &request, bool legacy, bool trace) {
     try {
-        return dispatch(request, parse(request.body), legacy);
+        return dispatch(request, parse(request.body), legacy, trace);
     } catch (const simdjson::simdjson_error &) {
         return error(-32700, "Parse error");
     } catch (const InvalidRequest &) {

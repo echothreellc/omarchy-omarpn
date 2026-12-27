@@ -6,13 +6,15 @@
 #include <QTimer>
 
 namespace Mcp {
+struct Activity;
 class Console {
 public:
     explicit Console(bool json);
     ~Console();
+    void traceWarning();
     void ready(unsigned port, bool persistent);
     void failure(const char *status);
-    void connection(qint64 id, int status, qint64 elapsed, const QByteArray &method);
+    void connection(qint64 id, int status, qint64 elapsed, const Activity &activity);
     void shutdown();
 
 private:
@@ -24,6 +26,7 @@ private:
     QTimer retry;
     QElapsedTimer clock;
     qint64 window = 0, dropped = 0, connections = 0, rejected = 0, admitted = 0, cancelled = 0;
+    qint64 succeeded = 0, failed = 0;
     int emitted = 0;
 };
 }

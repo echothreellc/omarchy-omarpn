@@ -133,7 +133,7 @@ public:
         const auto status = result.status;
         writing = true;
         if (cancelled) cancelled->store(true);
-        if (server.observe) server.observe(id, status, elapsed.elapsed(), result.method);
+        if (server.observe) server.observe(id, status, elapsed.elapsed(), result.activity);
         timer.start(writeMs);
         QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " " + reason(status) +
                               "\r\nConnection: close\r\nCache-Control: no-store\r\n";
@@ -163,7 +163,7 @@ private:
             socket->reply(deadline.hasExpired() ? socket->timeout : response);
         };
         if (!server.submit(std::move(run), std::move(done))) return reply(503);
-        if (server.observe) server.observe(id, 100, elapsed.elapsed(), "tools/call");
+        if (server.observe) server.observe(id, 100, elapsed.elapsed(), {"tools/call"});
         timer.start(int(deadline.remainingTime()));
     }
 
@@ -208,7 +208,7 @@ public:
         connect(this, &QTcpSocket::disconnected, this, [this] {
             timer.stop();
             if (cancelled && !cancelled->exchange(true) && server.observe)
-                server.observe(id, -2, elapsed.elapsed(), "tools/call");
+                server.observe(id, -2, elapsed.elapsed(), {"tools/call"});
             if (server.observe) server.observe(id, -1, elapsed.elapsed(), {});
         });
         static const auto settings = callbacks();

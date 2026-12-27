@@ -2,9 +2,9 @@
 
 **MCP.1.0 · Initial design review complete · Release review open**
 Companion to the [server proposal](MCP.md). Covers the local stateless
-release in Phases 1–3. Later features have entry conditions below. Phase 1
-verified the local HTTP listener on x86-64 and emulated ARM64. MCP dispatch
-and release review remain open. No residual risk has been accepted.
+release in Phases 1–3. Later features have entry conditions below. The local
+listener and stateless arithmetic have regression tests. Release review
+remains open. No residual risk has been accepted.
 
 ## Decisions before implementation
 
@@ -201,9 +201,8 @@ the same parser. This checks JSON structure and ID representation only.
 The [2A protocol suite](../../tests/mcp_protocol.py) exercises the production
 parser over authenticated HTTP. It rejects empty envelopes, malformed UTF-8,
 nested duplicate keys and conflicting mirrored fields, preserves integer
-IDs and verifies recovery. T012 and T015 remain open for the tool schema
-and real host revision checks in 2C and 2E.
-Repeat on ARM64 during dependency qualification. See the [1B probe measurements](MCP.md#http-admission-and-resource-limits)
+IDs and verifies recovery. The production path also runs on
+emulated ARM64. Keep the standalone parser probe distinct from those tests. See the [1B probe measurements](MCP.md#http-admission-and-resource-limits)
 for HTTP budgets.
 
 **Decision on scope.** Proceed with isolated development under the local
@@ -225,6 +224,15 @@ cross-phase risks remain open for the remaining verification matrix rows.
 
 ## Phase 2 evidence
 
+- [Revision tests](../../tests/mcp_legacy.py) cover T012. The default
+  endpoint rejects older initialization. Explicit 2025-06-18 mode shares
+  the access and calculation controls. The [Codex inventory check](MCP.md#codex-phase-3)
+  observed tool listing without a model turn. Verify a real host call in 3D.
+- [Trace tests](../../tests/mcp_trace.py) cover T006 and T009 with a
+  pseudo-terminal and synthetic canaries. Successful operands and answers
+  appear only on the dedicated trace terminal. Rejected tokens, protocol
+  identifiers, headers and credentials stay out of both logging formats.
+  A terminal recorder could retain these traces. Use synthetic data only.
 - [Arithmetic fixtures](../../tests/mcp_calculate.py) cover T002, T013,
   T015 and T016 with a separate five-operation fixture, schema checks,
   refusal codes, operand order, stored precision and recovery.

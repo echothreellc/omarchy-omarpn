@@ -90,23 +90,25 @@ bin/mcp-test --url http://127.0.0.1:4848/mcp --group all
 
 The harness prints `PASS triangle  expected=5  actual=5`. Configure a compatible
 agent host with the same URL and a bearer credential from its secret store.
-Ask “Find the hypotenuse of a right triangle with sides 3 and 4.” The console
-might show the following events across both runs.
+Ask “Find the hypotenuse of a right triangle with sides 3 and 4.” This excerpt from a local authenticated check includes a
+successful calculation, division by zero and recovery. Connection events
+are omitted.
 
 ```text
-OmaRPN MCP   http://127.0.0.1:4848/mcp   auth=local   profile=MCP
-18:42:03 discovery  request=1 method=tools/list tools=1
-18:42:03 started    call=1 tool=calculate tokens=8
-18:42:03 finished   call=1 status=ok elapsed_ms=2
-18:43:11 rejected   request=3 status=unauthorized
-18:43:12 started    call=2 tool=calculate tokens=8
-18:43:12 finished   call=2 status=ok elapsed_ms=1
-18:43:13 summary    calls=2 ok=2 rejected=1 cancelled=0
+discovery elapsed_ms=0 http=200 method=server/discover request=1 uptime_ms=1
+accepted elapsed_ms=0 http=200 method=tools/list request=2 uptime_ms=2
+started elapsed_ms=0 request=3 tool=calculate uptime_ms=2
+finished elapsed_ms=0 http=200 method=tools/call request=3 status=ok tokens=8 tool=calculate uptime_ms=3
+started elapsed_ms=0 request=4 tool=calculate uptime_ms=3
+finished code=DIVISION_BY_ZERO elapsed_ms=0 http=200 method=tools/call request=4 status=error tokens=3 tool=calculate uptime_ms=3
+started elapsed_ms=0 request=5 tool=calculate uptime_ms=3
+finished elapsed_ms=0 http=200 method=tools/call request=5 status=ok tokens=3 tool=calculate uptime_ms=3
+shutdown authenticated=5 cancelled=0 connections=5 dropped=0 failed=1 ok=2 rejected=0 uptime_ms=4
 ```
 
-Request and call numbers use separate server counters. Only dispatched
-tools count as calls. Hosts may cache discovery or answer without calling a tool. Show only observed
-activity. Ctrl+C stops accepting requests, cancels outstanding work and
+The server assigns each request a local number. Use it to match start and
+completion events. Hosts may cache discovery or answer without calling a
+tool. The console reports only observed activity. Ctrl+C stops accepting requests, cancels outstanding work and
 removes only the ephemeral token it created.
 
 ## Requests worth testing
@@ -152,11 +154,9 @@ flowchart LR
     Dispatch --> Core["omarpn_core"]
 ```
 
-- **Headless executable.** Use C++ and Qt Network. Evaluate
-  [Qt HTTP Server](https://doc.qt.io/qt-6/qthttpserver-index.html) as a
-  dependency only for builds with the HTTP transport. Qt limits its intended use to trusted
-  environments. Keep it behind a gateway for network deployments. Check body
-  limits, timeouts and cancellation before committing to the library.
+- **Headless executable.** The C++ listener uses Qt Network, llhttp for
+  incremental HTTP parsing, libsodium for local credentials and simdjson
+  for JSON-RPC validation. See [admission limits](#http-admission-and-resource-limits).
 - **Transport.** Implement the [Streamable HTTP binding](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
   at `/mcp`. Each JSON-RPC message arrives by POST. Start with a single JSON
   response per calculation. Document supported methods, media types and
@@ -610,10 +610,14 @@ Blocked stderr must never block request handling, cancellation or shutdown.
 Filter Qt diagnostics and test redaction during malformed requests,
 exceptions and startup failures.
 
-An explicit `--trace` on a dedicated local development instance may show
-validated RPN tokens and results on its terminal. Warn at startup, require
-synthetic data and a terminal, and disable it in gateway mode. Never include
-headers, secrets, raw bodies or private handles. Keep trace output separate from JSON event logs.
+Use `--trace` only on a dedicated local development instance with synthetic
+data. It requires terminal stderr and ephemeral credentials, conflicts with
+`--json` and `--token-file`, and warns at startup. Requests cannot enable it.
+Only a successful calculation emits validated RPN and its stored decimal
+result. Long token sequences are abbreviated at token boundaries. Failed
+calls report a fixed error code without inputs. Never include headers,
+secrets, raw bodies or private handles. Keep tracing disabled in any future
+gateway mode.
 
 ## Relationship to the AI features
 
@@ -744,10 +748,10 @@ No LAN listener, GUI or model provider is required.
 - [x] **2E** With approval, check real Codex connection, discovery and listing
   early. Record the negotiated revision and scope any legacy initialization
   work. Keep pending if unavailable. Full acceptance remains in 3D.
-- [ ] **2F** Add local development `--trace`. Test canary redaction in normal
+- [x] **2F** Add local development `--trace`. Test canary redaction in normal
   logs, credential exclusion in traces and refusal of remote activation.
 
-**Exit check.** An authenticated HTTP client discovers the tool, obtains 5,
+**Exit check passed.** An authenticated HTTP client discovers the tool, obtains 5,
 receives a structured division error and successfully calculates again.
 
 ### Phase 3 — Connecting harness and local release

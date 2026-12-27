@@ -1,4 +1,5 @@
 #include "console.h"
+#include "http.h"
 
 #include <QJsonDocument>
 #include <fcntl.h>
@@ -73,6 +74,10 @@ void Console::event(const QString &name, QJsonObject fields, bool priority) {
     if (!retry.isActive() || priority) flush();
 }
 
+void Console::traceWarning() {
+    event("WARNING", {{"trace", "enabled, synthetic data only. Validated calculations are visible."}}, true);
+}
+
 void Console::ready(unsigned port, bool persistent) {
     event("ready", {{"url", QString("http://127.0.0.1:%1/mcp").arg(port)},
                     {"auth", persistent ? "persistent" : "ephemeral"}}, true);
@@ -82,7 +87,8 @@ void Console::failure(const char *status) {
     event("startup_failed", {{"status", status}}, true);
 }
 
-void Console::connection(qint64 id, int status, qint64 elapsed, const QByteArray &method) {
+void Console::connection(qint64 id, int status, qint64 elapsed, const Activity &activity) {
+    const auto &method = activity.method;
     QJsonObject fields{{"request", id}, {"elapsed_ms", elapsed}};
     if (status == 0) {
         ++connections;
@@ -100,7 +106,18 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const QByteArray
             if (!method.isEmpty()) fields.insert("method", QString::fromLatin1(method));
             if (method == "tools/call") {
                 fields.insert("tool", "calculate");
+                fields.insert("tokens", activity.tokens);
+                if (activity.code.isEmpty()) {
+                    ++succeeded;
+                    fields.insert("status", "ok");
+                } else {
+                    ++failed;
+                    fields.insert("status", "error");
+                    fields.insert("code", QString::fromLatin1(activity.code));
+                }
                 event("finished", fields);
+                if (!json && !activity.trace.isEmpty())
+                    event("trace", {{"request", id}, {"rpn", QString::fromLatin1(activity.trace)}});
             } else event(method == "server/discover" ? "discovery" : "accepted", fields);
         } else {
             ++rejected;
@@ -112,6 +129,6 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const QByteArray
 
 void Console::shutdown() {
     event("shutdown", {{"connections", connections}, {"authenticated", admitted},
-                       {"cancelled", cancelled}, {"rejected", rejected}, {"dropped", dropped}}, true);
+                       {"ok", succeeded}, {"failed", failed}, {"cancelled", cancelled}, {"rejected", rejected}, {"dropped", dropped}}, true);
 }
 }

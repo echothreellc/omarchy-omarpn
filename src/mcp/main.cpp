@@ -19,7 +19,7 @@ namespace {
 struct Options {
     unsigned port = 4848;
     const char *tokenFile = nullptr;
-    bool json = false, legacy = false;
+    bool json = false, legacy = false, trace = false;
 };
 
 bool parse(int argc, char **argv, Options &options) {
@@ -28,6 +28,10 @@ bool parse(int argc, char **argv, Options &options) {
         const std::string_view key(argv[i]);
         if (!seen.insert(key).second) return false;
         if (key == "--http") continue;
+        if (key == "--trace") {
+            options.trace = true;
+            continue;
+        }
         if (key == "--json") {
             options.json = true;
             continue;
@@ -48,13 +52,14 @@ bool parse(int argc, char **argv, Options &options) {
             options.tokenFile = argv[i];
         } else return false;
     }
+    if (options.trace && (options.json || options.tokenFile || !isatty(STDERR_FILENO))) return false;
     return seen.count("--http");
 }
 }
 
 int main(int argc, char **argv) {
     constexpr auto usage = "Usage: omarpn-mcp --http [--bind 127.0.0.1] [--port 0..65535] "
-                           "[--protocol 2026-07-28|2025-06-18] [--token-file /absolute/path] [--json]\n";
+                           "[--protocol 2026-07-28|2025-06-18] [--token-file /absolute/path] [--json | --trace]\n";
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--version" || arg == "-v") {
@@ -97,17 +102,18 @@ int main(int argc, char **argv) {
         console.failure("credential_unavailable");
         return 1;
     }
-    server.observe = [&](qint64 id, int status, qint64 elapsed, const QByteArray &method) {
-        console.connection(id, status, elapsed, method);
+    server.observe = [&](qint64 id, int status, qint64 elapsed, const Mcp::Activity &activity) {
+        console.connection(id, status, elapsed, activity);
     };
     server.admit = [&](const auto &request) { return Mcp::admission(request, server.serverPort(), credential); };
-    server.complete = [&](const auto &request) { return Mcp::protocol(request, options.legacy); };
+    server.complete = [&](const auto &request) { return Mcp::protocol(request, options.legacy, options.trace); };
     QObject::connect(&notifier, &QSocketNotifier::activated, &app, [&] {
         notifier.setEnabled(false);
         server.shutdown();
         console.shutdown();
         app.quit();
     });
+    if (options.trace) console.traceWarning();
     console.ready(server.serverPort(), options.tokenFile != nullptr);
     const int result = app.exec();
     close(stop);
