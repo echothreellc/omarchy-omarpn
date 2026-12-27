@@ -419,6 +419,8 @@ in each process. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 
+The [model tests](models.md#inspect-and-test-models) start immediately
+when you submit them. Check the provider with `/llm status` first.
 Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question at the `?` prompt. Enter submits the whole revision.

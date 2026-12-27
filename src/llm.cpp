@@ -282,7 +282,7 @@ QString Client::usageReport() const {
     return lines.join('\n');
 }
 
-QString Client::diagnostics(const QString &action, const Confirm &confirm, const Wait &wait) {
+QString Client::diagnostics(const QString &action, const Wait &wait) {
     if (action == "status") return status();
     if (action == "usage") return usageReport();
     if (action == "capabilities") return capabilities();
@@ -337,13 +337,7 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
     }
     if (plan.isEmpty()) return failure(Error::Invalid);
     const auto requested = generation;
-    if (!listing) {
-        const auto cost = QObject::tr("Up to %1 requests. Charges may apply.").arg(plan.size());
-        const auto purpose = probe ? QObject::tr("List models and test public examples at %1? [y/N]")
-                                   : QObject::tr("Test a public example at %1? [y/N]");
-        if (!confirm || !confirm(cost + " " + purpose.arg(binding())) || generation != requested)
-            return failure(Error::Consent);
-    }
+    // Explicit diagnostics authorize this fixed plan only. They never grant question consent.
     const QDeadlineTimer deadline(settings.value("llm_timeout").toInt() * 1000);
     for (auto &request : plan) {
         request.deadline = deadline;

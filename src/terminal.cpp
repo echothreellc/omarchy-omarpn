@@ -289,7 +289,7 @@ Reply Workspace::submit(QString line) {
             const auto status = askStatus();
             output << (formatAskStatus ? formatAskStatus(status) : status) << '\n';
         }
-        output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
+        output << llm.diagnostics(argument, waitForModel) << Qt::endl;
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {

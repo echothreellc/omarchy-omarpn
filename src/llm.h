@@ -97,7 +97,7 @@ public:
     std::function<void(bool, qint64, const Response &)> embeddingAttempt;
     std::function<void(const QList<Candidate> &)> observeRanking;
     QString retrieval(const QString &action, const QString &question, const Confirm &confirm, const Wait &wait);
-    QString diagnostics(const QString &action, const Confirm &confirm, const Wait &wait);
+    QString diagnostics(const QString &action, const Wait &wait);
     static QString prefix(Role role);
     using Completion = std::function<void(Response)>;
     // A successful start delivers one completion, including on cancellation.

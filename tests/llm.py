@@ -208,8 +208,6 @@ def check_recovery(env, server, config, native, execution):
                 term.send("/llm inspect on\r")
                 term.expect("scrollback")
             term.send("/llm test\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             if mode in ("cancel", "timeout"):
                 assert ready.wait(3)
                 if mode == "cancel":
@@ -251,8 +249,6 @@ def check_inspection_lifetime(env, server):
             term.send("/llm inspect on\r")
             term.expect("scrollback")
             term.send("/llm test\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             term.expect("2 + 2 = 4")
             if change:
                 term.send(change + "\r")
@@ -268,7 +264,7 @@ def check_inspection_lifetime(env, server):
 def check_security(env, server, config, native):
     server.calls.clear()
     original = config.read_text()
-    # HTTP status is local. Public tests retain their separate approval.
+    # HTTP status is local. A missing credential blocks even explicit diagnostics.
     config.write_text("llm_url = http://192.0.2.1:11434\nllm_model = demo\n"
                       "llm_decision_model = classifier\nllm_embedding_model = embed\n"
                       "llm_api_key_env = MISSING_FIXTURE_KEY\n")
@@ -283,11 +279,8 @@ def check_security(env, server, config, native):
         if tui:
             term.close_report()
         term.send("/llm test\r")
-        term.expect("Test a public example")
-        term.expect("192.0.2.1")
-        term.expect("[y/N]")
-        term.send("n\r")
-        term.expect("Cancelled")
+        assert b"[y/N]" not in term.expect("llm_api_key_env")
+    with terminal(env, "--fresh") as term:
         # The missing key stops the request before any socket opens.
         term.send("/ask fixture question\r")
         assert b"[y/N]" not in term.expect("llm_api_key_env" if vectors else "No question was sent")
@@ -325,10 +318,14 @@ def check_security(env, server, config, native):
         if tui:
             term.close_report()
         term.send("/llm test\r")
-        term.expect("Test a public example")
-        term.expect("[y/N]")
-        term.send("\x1b[200~y\x1b[201~\r")
-        term.expect("Cancelled")
+        assert b"[y/N]" not in term.expect("2 + 2 = 4")
+        assert len(server.calls) == 1
+        assert server.calls[0][3]["messages"][-1] == {"role": "user", "content": "2 + 2"}
+        server.calls.clear()
+        term.send("/llm status\r")
+        term.expect("llm_consent = no")
+        if tui:
+            term.close_report()
     assert not server.calls
 
     with terminal(env, "--fresh") as term:
@@ -345,12 +342,10 @@ def check_security(env, server, config, native):
     assert not server.calls
 
     if not tui:
-        for args, data in [(["/llm test"], ""), ([], "/llm test\n"),
-                           (["--json"], "/llm test\n"), (["--keys"], "/llm test\n")]:
-            subprocess.run([binary, *args], input=data, text=True, capture_output=True, env=env, timeout=5)
-        for args, data in [(["/ask test"], ""), ([], "/ask test\n"),
-                           (["--json"], "/ask test\n"), (["--keys"], "/ask test\n")]:
-            subprocess.run([binary, *args], input=data, text=True, capture_output=True, env=env, timeout=5)
+        for command in ("/llm test", "/llm capabilities test", "/ask test"):
+            for args in ([command], [], ["--json"], ["--keys"]):
+                subprocess.run([binary, *args], input="" if args == [command] else command + "\n",
+                               text=True, capture_output=True, env=env, timeout=5)
         assert not server.calls
     for configured in (False, True):
         config.write_text("".join(line for line in original.splitlines(keepends=True)
@@ -406,8 +401,6 @@ def check_tls(root, env, config):
                               "llm_api_key_env = FIXTURE_KEY\n")
             with terminal(env, "--fresh") as term:
                 term.send("/llm test\r")
-                term.expect("[y/N]")
-                term.send("y\r")
                 term.expect("Provider request failed")
             assert hello.is_set() and not tls.calls
         finally:
@@ -1083,11 +1076,9 @@ highlight = {highlight}
     with terminal(env, "--fresh") as term:
         term.send("7349821 stoA 1928374\r")
         term.expect("1928374")
-        term.send("/llm capabilities test\r")
-        term.expect("[y/N]")
         assert not server.calls
-        term.send("y\r")
-        term.expect("schema = example verified")
+        term.send("/llm capabilities test\r")
+        assert b"[y/N]" not in term.expect("schema = example verified")
         if tui:
             term.close_report()
         term.send("/llm usa\t\r")

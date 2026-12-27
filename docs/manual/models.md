@@ -76,8 +76,10 @@ itself is unchanged. Check the new destination before setting the name again.
 `/llm models` immediately requests the model list from the configured API
 endpoint, using the configured credential if present. Missing settings appear as “not configured”.
 You can list models before choosing a solver. Without a configured API
-endpoint the report shows setup instructions and makes no request. Public tests still require approval. Neither action
-authorizes sending personal questions. The `llm_consent` field in
+endpoint the report shows setup instructions and makes no request.
+Entering `/llm test` or `/llm capabilities test` also contacts the provider
+immediately. Each command authorizes only its own diagnostic requests.
+None of these commands grants permission to send personal questions. The `llm_consent` field in
 `/llm status` refers to question consent only.
 
 To disable provider requests, run `/config unset llm_url`. Check
@@ -505,9 +507,11 @@ shell. The calculator never prints the header or server error body.
 | `/llm test` | Ask the solver for a JSON answer to `2 + 2` and check it locally. |
 | `/llm capabilities test` | List models, read native Ollama metadata and probe each configured role with the public arithmetic fixture. |
 
-`/llm test` and `/llm capabilities test` show a call limit and ask for approval,
-even on loopback. The provider may charge for these requests. Type `y`
-and press Enter after checking the prompt. Ctrl+C cancels pending work.
+Check the destination with `/llm status` before pressing Enter. Both tests
+start immediately and the provider may charge for requests. `/llm test`
+makes one solver request.
+With all three roles configured, `/llm capabilities test` makes up to seven
+requests for Ollama or four for an OpenAI-compatible provider. Esc or Ctrl+C cancels pending work.
 After a timeout, cancellation or server failure, you can continue calculating
 or repeat the diagnostic. OmaRPN discards late replies. No diagnostic
 executes generated text or changes your stack, undo history, results or
@@ -567,7 +571,7 @@ Use `/llm inspect` for details of an individual interaction.
 
 ## Inspect one request
 
-Run these commands in order and approve the public example when prompted.
+Run these commands in order. The test sends the fixed example immediately.
 
 ```text
 /llm inspect on

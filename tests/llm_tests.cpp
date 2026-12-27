@@ -214,7 +214,7 @@ int main(int argc, char **argv) {
     };
     auto body = [&] { return QJsonDocument::fromJson(wire.mid(wire.indexOf("\r\n\r\n") + 4)).object(); };
     const auto openai = R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{}","reasoning":"hidden"}}],"usage":{"completion_tokens":5}})";
-    auto usage = [&] { return client.diagnostics("usage", {}, {}).simplified(); };
+    auto usage = [&] { return client.diagnostics("usage", {}).simplified(); };
     CHECK(usage().contains("No requests yet."));
     auto answer = run(chat, openai);
     CHECK(usage().contains("test 1 ? 5") && usage().contains("Total 1 ? 5"));
@@ -471,10 +471,7 @@ int main(int argc, char **argv) {
     Terminal::Workspace workspace(engine, config, output, output, false);
     const auto original = engine.saveWithHistory();
     const auto count = requests;
-    workspace.confirmModel = [](const QString &prompt) {
-        CHECK(prompt.contains("4 requests") && prompt.contains("classifier") && prompt.contains("embed"));
-        return true;
-    };
+    workspace.confirmModel = [](const QString &) { CHECK(false); return false; };
     workspace.waitForModel = [&](Client &pending) {
         wire.clear();
         const auto index = requests - count;
@@ -496,7 +493,7 @@ int main(int argc, char **argv) {
     CHECK(requests == count);
     workspace.submit("/llm capabilities test");
     CHECK(requests == count + 4 && text.contains("schema = example verified") && text.contains("embeddings = verified"));
-    const auto report = workspace.llm.diagnostics("usage", {}, {}).simplified();
+    const auto report = workspace.llm.diagnostics("usage", {}).simplified();
     CHECK(report.contains("Total 4 ? ?") && report.contains("embed 1 ? ?"));
     CHECK(!report.contains("fixture-only") && requests == count + 4);
     // The public batch grants neither personal-question nor model-list consent.
@@ -510,7 +507,7 @@ int main(int argc, char **argv) {
     CHECK(workspace.llm.start(question, {}, [](Response r) { CHECK(r.error == Error::Cancelled); }) == Error::None);
     workspace.llm.configure(config);
     CHECK(!workspace.llm.busy() && workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
-    CHECK(workspace.llm.diagnostics("usage", {}, {}).simplified().contains("Total 5 ? ?"));
+    CHECK(workspace.llm.diagnostics("usage", {}).simplified().contains("Total 5 ? ?"));
     CHECK(!workspace.llm.authorize([&](const QString &) { workspace.llm.configure(config); return true; }));
     CHECK(engine.saveWithHistory() == original && workspace.sessions.history().lines.isEmpty() && engine.results().isEmpty());
 
@@ -865,7 +862,7 @@ int main(int argc, char **argv) {
                   "Check whether the calculation answers your question.");
             solver.discardStory();
             CHECK(solver.acceptStory(discount.id) == Status::Stale);
-            auto inspect = [&] { return solver.llm.diagnostics("inspect", {}, {}); };
+            auto inspect = [&] { return solver.llm.diagnostics("inspect", {}); };
             CHECK(inspect() == "No inspection data");
             const QString clarify = R"({"status":"clarification","question":"Which price?"})";
             int followups = 0;
@@ -965,7 +962,7 @@ int main(int argc, char **argv) {
                 calc.press("redo");
                 CHECK(calc.rows().last() == "115.872768_km/hr");
             } else CHECK(!calc.hasX());
-            auto sessionUsage = [&] { return solver.llm.diagnostics("usage", {}, {}).simplified(); };
+            auto sessionUsage = [&] { return solver.llm.diagnostics("usage", {}).simplified(); };
             const auto previousUsage = sessionUsage();
             CHECK(previousUsage.contains("Total") && !previousUsage.contains(tripQuestion));
             solver.submit("/session new usage-" + mode);
@@ -988,7 +985,7 @@ int main(int argc, char **argv) {
         Backend restored;
         Workspace reader(restored, config, output, output, false);
         CHECK(reader.sessions.open(mode));
-        CHECK(reader.llm.diagnostics("usage", {}, {}).contains("No requests yet."));
+        CHECK(reader.llm.diagnostics("usage", {}).contains("No requests yet."));
         if (mode == "session") {
             CHECK((reader.sessions.history().lines == QList<QByteArray>{"1 3 /","180_mi 2_hr 30_min + / 1_km/hr convert"}));
             CHECK(restored.rows().last() == "115.872768_km/hr");

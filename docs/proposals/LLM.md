@@ -203,7 +203,7 @@ To request a specific context size from native Ollama, add `/config set llm_cont
 | `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
 | `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
 
-Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Report when the saved credential name was cleared. `/llm models` shows the provider, API endpoint and model roles. Mark missing values as “not configured”. If the endpoint is missing, show setup instructions after a blank line and make no request. Otherwise fetch the available models immediately, even without a solver, and separate the list from the settings with a blank line. Public tests require single-use consent. Neither action authorizes personal questions. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
+Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Report when the saved credential name was cleared. `/llm models` shows the provider, API endpoint and model roles. Mark missing values as “not configured”. If the endpoint is missing, show setup instructions after a blank line and make no request. Otherwise fetch the available models immediately, even without a solver, and separate the list from the settings with a blank line. Explicitly submitting either public test authorizes only that invocation. Neither model listing nor diagnostics authorize personal questions. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
 
 No network activity on startup, preference changes, completion or help. Respect `--no-config` and the existing `--fresh` preference behavior. Keep `/llm status` local. Show destination, models, budgets and credential status. Optional `/llm models` and `/llm test` explicitly contact the server, with a fixed public arithmetic example for the test. Never pull models automatically.
 
@@ -243,7 +243,7 @@ Show the last sent parameter and effective mode only for the current configurati
 
 Use `/llm capabilities` to show the last known evidence per endpoint, model revision and role. List JSON mode, schema constraints, reasoning controls, context limit, embeddings and tool support. Distinguish advertised, verified, explicitly unsupported and unknown. Separate the advertised maximum context from current allocation. Tool support is informational only. Never grant tool access.
 
-Keep the report local. Offer `/llm capabilities test` for consented probes using small public fixtures, with call count and potential cost shown first. Never probe on startup. Check actual response shapes and mark only the behavior observed. A successful request alone cannot prove schema enforcement or reasoning mode. Treat authentication errors and timeouts as inconclusive. Invalidate evidence on provider, URL or model revision changes. Test stale and contradictory metadata.
+Keep the report local. Run `/llm capabilities test` on explicit submission using small public fixtures. Show progress and document request counts and potential cost. Never probe on startup. Check actual response shapes and mark only the behavior observed. A successful request alone cannot prove schema enforcement or reasoning mode. Treat authentication errors and timeouts as inconclusive. Invalidate evidence on provider, URL or model revision changes. Test stale and contradictory metadata.
 
 ### Session usage
 
@@ -1467,6 +1467,9 @@ requests or consent prompts when blocked. See the [setup guide](../manual/models
 
 - [x] **15D** Describe each `/llm` submenu in the TUI. Verify the descriptions
   through local completion without submitting commands.
+- [x] **15E** Start both public tests on explicit submission without a second
+  prompt or a change to question consent. Verify the fixed payloads and
+  ensure batch inputs cannot issue requests.
 
 ### Initial targets and reproducibility
 

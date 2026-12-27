@@ -187,7 +187,9 @@ Check `/llm status` before asking. Conversion questions also go to the
 provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Network HTTP sends them immediately.
 HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
 request number and elapsed time.
-Type `/llm ` and pause or press Tab to see command descriptions.
+Type `/llm ` and pause or press Tab to see command descriptions. The
+[model tests](models.md#inspect-and-test-models) contact the provider as soon
+as you submit them. Esc cancels the current test and any remaining steps.
 Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question and press Enter to submit it. The panel counts only
