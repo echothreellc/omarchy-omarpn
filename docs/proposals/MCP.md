@@ -1068,7 +1068,7 @@ seven Phase 4.7 calculation tools plus `list_operations`, with **B**, a
 unified `calculate` plus `list_operations`. Keep A as the default during
 evaluation. Use the same engine, precision, operation set and budgets.
 
-- [ ] **4.8A** Freeze a reusable offline corpus, independent answers,
+- [x] **4.8A** Freeze a [reusable offline corpus](../development/mcp-pilot.md), independent answers,
   tolerances, expected refusals and scoring rules before seeing model
   results. Select 20 synthetic pilot prompts covering three scalar cases,
   two each for exact fractions, quantities, complex numbers, vectors,
