@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import time
 
+from mcp_approved import TOOLS
 from mcp_stdio import calculate, frame
 from mcp_harness import CASES, Stream, evaluate
 
@@ -73,10 +74,58 @@ def isolation(runtime, image):
     assert json.loads(fresh.stdout)["result"]["structuredContent"]["result"]["value"] == "5"
 
 
+def agent(runtime, image):
+    args = [*command(runtime, image), "--stdio", "--protocol", "2025-06-18"]
+    requests = [
+        {"method": "initialize", "id": 1, "params": {"protocolVersion": "2025-06-18",
+         "capabilities": {}, "clientInfo": {"name": "image-check", "version": "1"}}},
+        {"method": "notifications/initialized"},
+        {"method": "tools/list", "id": 2},
+        {"method": "tools/call", "id": 3, "params": {"name": "calculate",
+         "arguments": {"tokens": ["3", "4", "+"]}}},
+    ]
+    wire = "".join(json.dumps(dict(r, jsonrpc="2.0")) + "\n" for r in requests)
+    result = subprocess.run(args, input=wire, text=True, capture_output=True, timeout=15, check=True)
+    responses = [json.loads(line) for line in result.stdout.splitlines()]
+    assert [r["id"] for r in responses] == [1, 2, 3]
+    assert [tool["name"] for tool in responses[1]["result"]["tools"]] == TOOLS
+    assert responses[2]["result"]["structuredContent"]["result"]["value"] == "7"
+
+
+def protocol(runtime, image):
+    args = command(runtime, image)
+    for option in (["--http"], ["--unix", "demo"]):
+        refused = subprocess.run([*args, *option], input=b"", capture_output=True, timeout=15)
+        assert refused.returncode == 2 and not refused.stdout
+    name = "omarpn-" + secrets.token_hex(8)
+    named = command(runtime, image, options=["--name=" + name])
+    with subprocess.Popen(named, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        try:
+            client = Stream(child.stdout.fileno(), child.stdin.fileno())
+            serial = itertools.count(1)
+            for case, (group, _, expected) in CASES.items():
+                if group != "http":
+                    assert evaluate(client, serial, case) == expected, case
+        finally:
+            child.stdin.close()
+            assert child.wait(10) == 0
+            assert not child.stdout.read()
+    removed(runtime, name)
+    cancel = frame("notifications/cancelled", requestId=1, reason="canary")
+    result = subprocess.run([*args, "--stdio", "--json"], input=calculate(1) + cancel + calculate(2),
+                            timeout=15, capture_output=True, check=True)
+    assert json.loads(result.stdout)["id"] == 2
+    assert b"canary" not in result.stderr
+    shutdown = json.loads(result.stderr.splitlines()[-1])
+    assert shutdown["event"] == "shutdown" and shutdown["cancelled"] == shutdown["ok"] == 1
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("runtime", choices=["docker", "podman"])
     parser.add_argument("image")
     args = parser.parse_args()
     isolation(args.runtime, args.image)
-    print("Isolation, termination and recovery passed")
+    protocol(args.runtime, args.image)
+    agent(args.runtime, args.image)
+    print("Isolation, termination, recovery and stdio protocol passed")

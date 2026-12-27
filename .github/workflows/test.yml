@@ -81,10 +81,61 @@ jobs:
       arch: x86_64
       task: sanitize
 
+  image:
+    needs: preflight
+    name: Isolated MCP (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 35
+    env:
+      IMAGE: localhost/omarpn-mcp:test
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build once on the native runner
+        run: |
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          bin/mcp-image-build docker "$IMAGE"
+          docker image inspect "$IMAGE" | jq -e --arg arch "$ARCH" --arg sha "$GITHUB_SHA" '
+            .[0] | .Architecture == $arch and .Os == "linux" and
+            .Config.Labels["org.opencontainers.image.revision"] == $sha'
+          docker save -o build/oci/image.tar "$IMAGE"
+      - name: Exercise the same image with both runtimes
+        run: |
+          python3 -B tests/mcp_image.py docker "$IMAGE"
+          if ! command -v podman; then sudo apt-get update && sudo apt-get install -y podman; fi
+          sudo podman load -i build/oci/image.tar
+          sudo python3 -B tests/mcp_image.py podman "$IMAGE"
+      - name: Inventory the runtime and reject High or Critical findings
+        run: bin/mcp-image-scan
+      - name: Retain inventory and scan findings for review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.arch }}
+          path: |
+            build/oci/sbom.spdx.json
+            build/oci/scan.json
+      - name: Retain tested image and reports for the tag
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oci-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            build/oci/image.tar
+            build/oci/sbom.spdx.json
+            build/oci/scan.json
+
   checks:
     name: All checks passed
     if: always() && github.event.deleted != true
-    needs: [preflight, test, package, coverage, numeric, sanitize]
+    needs: [preflight, test, package, coverage, numeric, sanitize, image]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job group to succeed
@@ -92,7 +143,7 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key) = \(.value.result)"' <<< "$RESULTS"
-          jq -e 'keys == ["coverage","numeric","package","preflight","sanitize","test"]
+          jq -e 'keys == ["coverage","image","numeric","package","preflight","sanitize","test"]
                  and all(.[]; .result == "success")' <<< "$RESULTS"
 
   release:

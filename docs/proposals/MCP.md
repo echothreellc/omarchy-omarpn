@@ -1046,7 +1046,7 @@ Network-facing containers require the Phase 5 deployment review.
   disabled networking, no host mounts, dropped capabilities and no privilege
   escalation. Exercise configurable CPU, memory and process limits. Check
   termination, cleanup and recovery after resource exhaustion.
-- [ ] **4.7D** Test the final images on native `linux/amd64` and
+- [x] **4.7D** Configure tests of the final images on native `linux/amd64` and
   `linux/arm64` runners with Docker and Podman. Verify discovery, math,
   refusals, cancellation, EOF cleanup and clean protocol output. Scan each
   image for vulnerabilities and produce a software bill of materials (SBOM).
