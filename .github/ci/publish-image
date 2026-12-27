@@ -1,0 +1,74 @@
+#!/bin/bash
+# Only the protected tag job has credentials. Never run a downloaded image here.
+set -euo pipefail
+[[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_TYPE == tag ]]
+[[ $GITHUB_REPOSITORY == echothreellc/omarchy-omarpn ]]
+[[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+version=${GITHUB_REF_NAME#v}
+test "$version" = "$(bin/dist --version)"
+test "$GITHUB_SHA" = "$(git rev-parse HEAD)"
+repo=ghcr.io/echothreellc/omarpn-mcp
+source="https://github.com/$GITHUB_REPOSITORY"
+identity="$source/.github/workflows/test.yml@$GITHUB_REF"
+stage="run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+base=$(cat packaging/oci/base)
+cd images
+manifests=()
+for arch in amd64 arm64; do
+  dir="oci-$arch"
+  crane push "$dir/image.tar" "$repo:$stage-$arch" --image-refs "$dir/ref"
+  ref=$(cat "$dir/ref")
+  [[ $ref == "$repo@sha256:"* ]]
+  crane config "$ref" | jq -e --arg arch "$arch" --arg sha "$GITHUB_SHA" --arg v "$version" '
+    .architecture == $arch and .os == "linux" and
+    .config.Labels["org.opencontainers.image.revision"] == $sha and
+    .config.Labels["org.opencontainers.image.version"] == $v'
+  manifests+=(-m "$ref")
+done
+crane index append "${manifests[@]}" -t "$repo:$stage"
+digest=$(crane digest "$repo:$stage")
+[[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+index="$repo@$digest"
+crane manifest "$index" | jq -e --arg a "$(cat oci-amd64/ref)" --arg b "$(cat oci-arm64/ref)" '
+  [.manifests[] | [.platform.os, .platform.architecture, .digest]] ==
+  [["linux","amd64",($a|split("@")[1])],["linux","arm64",($b|split("@")[1])]]'
+
+# Serialize promotions and refuse to replace an existing release.
+crane ls "$repo" > tags
+if grep -Fxq "$version" tags; then
+  test "$(crane digest "$repo:$version")" = "$digest"
+fi
+jq -n --arg sha "$GITHUB_SHA" --arg source "$source" --arg base "$base" \
+  --arg builder "$identity" --arg run "$source/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
+  --arg ref "$GITHUB_REF" '{
+    buildDefinition: {buildType: ($source + "/blob/" + $sha + "/bin/mcp-image-build"),
+      externalParameters: {ref:$ref, platforms:["linux/amd64","linux/arm64"]},
+      resolvedDependencies: [{uri:("git+"+$source),digest:{gitCommit:$sha}},
+        {uri:("pkg:docker/"+($base|split("@")[0])),digest:{sha256:($base|split("sha256:")[1])}}]},
+    runDetails: {builder:{id:$builder},metadata:{invocationId:$run}}
+  }' > provenance.json
+cosign sign --yes "$index"
+cosign attest --yes --type slsaprovenance1 --predicate provenance.json "$index"
+for arch in amd64 arm64; do
+  cosign attest --yes --type spdxjson --predicate "oci-$arch/sbom.spdx.json" "$(cat "oci-$arch/ref")"
+done
+verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
+cosign verify "${verify[@]}" "$index" >/dev/null
+cosign verify-attestation "${verify[@]}" --type slsaprovenance1 "$index" >/dev/null
+for arch in amd64 arm64; do
+  cosign verify-attestation "${verify[@]}" --type spdxjson "$(cat "oci-$arch/ref")" >/dev/null
+done
+crane tag "$index" "$version"
+test "$(crane digest "$repo:$version")" = "$digest"
+echo "digest=$digest" >> "$GITHUB_OUTPUT"
+echo "$index" >> "$GITHUB_STEP_SUMMARY"
+# Backports may advance their series, but never roll a newer alias back.
+series=${version%.*}
+for alias in "$series" latest; do
+  newest=$(awk -F. -v alias="$alias" '/^[0-9]+\.[0-9]+\.[0-9]+$/ &&
+    (alias == "latest" || $1 "." $2 == alias)' tags | sort -V | tail -1)
+  if [[ -z $newest || $(printf '%s\n' "$newest" "$version" | sort -V | tail -1) == "$version" ]]; then
+    crane tag "$index" "$alias"
+    test "$(crane digest "$repo:$alias")" = "$digest"
+  fi
+done

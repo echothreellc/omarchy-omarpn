@@ -23,7 +23,23 @@ the intended version and branch for later releases.
 
 - [ ] For releases distributing the [MCP container](../proposals/MCP.md#phase-47--container-distribution),
   review native AMD64 and ARM64 test results, vulnerability findings, SBOMs
-  and publishing permissions before tagging.
+  and publishing permissions before tagging. Review the
+  [dependency locks and license obligations](../proposals/MCP-THREAT-MODEL.md#phase-47-container-review).
+  Protect version tags and restrict the `ghcr-release` environment to trusted
+  release tags. Require review there before granting package and OIDC access.
+  Check that the repository can publish `ghcr.io/echothreellc/omarpn-mcp`.
+  Arrange public visibility for that package before anonymous verification.
+  If the first upload creates a private package, make it public in GitHub
+  Packages and rerun the failed anonymous verification jobs.
+
+  The tag job publishes the tested archives after the GitHub Release succeeds.
+  It stages per-run tags, verifies both revision labels, signs the index
+  with Cosign and attaches SLSA provenance to the index and an SPDX SBOM
+  to each platform digest. It verifies all signatures before applying the
+  exact release tag. A conflicting exact tag stops publication. Only the
+  newest stable version in each series advances its major.minor alias.
+  Only the newest stable version overall advances `latest`. No branch
+  push publishes an image.
 
 - [ ] For releases shipping the [network service](../proposals/MCP.md#phase-5--authenticated-network-deployment),
   record Docker Compose and Podman checks for gateway isolation, revocation,

@@ -145,6 +145,85 @@ object per line (at most 64 KiB before the newline). Only replies go to
 stdout. Use `notifications/cancelled` with the pending request ID to cancel
 work. Closing stdin drains complete requests and exits.
 
+## Isolated stdio with Docker or Podman
+
+The image is planned for the first signed container release. These examples
+assume that `0.9.0` has been published. For local development, build from a
+committed checkout with `bin/mcp-image-build podman` or
+`bin/mcp-image-build docker` and use `localhost/omarpn-mcp:test`.
+
+Codex starts one calculator using the local runtime. The runtime must
+already work for your account. The only data channel is stdin/stdout.
+There is no login, shared session, host directory, data volume or port
+to configure. A Linux container runtime on Apple silicon should select
+`linux/arm64` and on Intel Macs `linux/amd64`. macOS testing is pending.
+
+### Verify and pull
+
+Use the signed **index digest** recorded for the release. The public package
+supports anonymous pulls. With Cosign 3, verify the workflow identity for
+the exact release tag and check the source commit in the provenance against
+the tag. Replace the digest below. Stop if any verification fails.
+
+```bash
+repo=ghcr.io/echothreellc/omarpn-mcp
+version=0.9.0
+image="$repo@sha256:REPLACE_WITH_INDEX_DIGEST"
+identity="https://github.com/echothreellc/omarchy-omarpn/.github/workflows/test.yml@refs/tags/v$version"
+verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
+cosign verify "${verify[@]}" "$image" &&
+cosign verify-attestation "${verify[@]}" --type slsaprovenance1 "$image" |
+  jq -er 'if type == "array" then .[] else . end | .payload | @base64d |
+    fromjson | .predicate.buildDefinition.resolvedDependencies[].digest.gitCommit // empty'
+```
+
+Use `crane manifest "$image"` to list the platform digests from that index.
+Verify the selected platform's software bill of materials with
+`cosign verify-attestation "${verify[@]}" --type spdxjson "$repo@$platform_digest"`
+where `platform_digest` includes `sha256:`. Pull once with
+`docker pull "$image"` or `podman pull "$image"`. Keep the verified digest
+in the agent configuration so moving release aliases cannot change it.
+
+### Codex launch
+
+Choose one entry for your Codex configuration. Replace the placeholder with
+the same index digest as above. The command uses the compatibility protocol.
+The default image command speaks the current protocol for other clients.
+
+```toml
+[mcp_servers.omarpn_isolated]
+command = "docker"
+args = [
+  "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
+  "--cap-drop=ALL", "--security-opt=no-new-privileges",
+  "--cpus=1", "--memory=256m", "--pids-limit=64",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "--stdio", "--protocol", "2025-06-18"
+]
+```
+
+```toml
+[mcp_servers.omarpn_isolated]
+command = "podman"
+args = [
+  "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
+  "--cap-drop=ALL", "--security-opt=no-new-privileges",
+  "--cpus=1", "--memory=256m", "--pids-limit=64",
+  "--read-only-tmpfs=false", "--http-proxy=false",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "--stdio", "--protocol", "2025-06-18"
+]
+```
+
+Restart Codex and check `/mcp` for all eight tools. Keep `-i` and omit
+`-t` so a terminal cannot mix diagnostics into the JSON stream. Closing
+stdin ends the process and `--rm` removes the container. After a forced
+client shutdown, check `docker ps` or `podman ps` for a leftover instance.
+The CPU, memory and process settings are adjustable examples. A runtime
+that cannot enforce them needs cgroup support. An exhausted calculator
+can be restarted with a fresh process. Podman tool discovery was verified
+locally with Codex. Native CI exercises both launch commands.
+
 ## Private Unix socket
 
 Choose this transport to share a foreground calculator between clients

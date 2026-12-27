@@ -351,6 +351,27 @@ the [credential and local trust requirements](../proposals/MCP.md#local-http-cre
 Use the server without elevation, with unrelated descriptors closed and
 provider secrets excluded from its launch environment.
 
+### Isolated MCP image
+
+Build the committed revision from the repository root. The build uses
+only tracked files from HEAD. Run on a Linux host with cgroup v2.
+
+```sh
+bin/mcp-image-build podman
+python3 -B tests/mcp_image.py podman localhost/omarpn-mcp:test
+podman save localhost/omarpn-mcp:test >build/oci/image.tar
+bin/mcp-image-scan
+```
+
+Substitute `docker` for `podman` throughout to use Docker. The scan downloads
+a checksum-pinned Trivy executable and its database. Inspect
+`build/oci/sbom.spdx.json` and `build/oci/scan.json`. High or Critical
+findings stop release. For refresh instructions see the
+[container review](../proposals/MCP-THREAT-MODEL.md#phase-47-container-review).
+See the [manual](../manual/mcp.md#isolated-stdio-with-docker-or-podman)
+for both launch commands and the
+[release checklist](releasing.md) for registry operations.
+
 ### Command verification
 
 For commands based on the HP 48G/GX, use the

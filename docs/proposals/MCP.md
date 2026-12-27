@@ -406,15 +406,8 @@ Prefer Local on Omarchy. Choose Isolated for a portable runtime or per-agent
 resource controls. Choose Service when clients need a shared endpoint and
 the operator can manage authorization, availability and revocation.
 
-**Proposed isolated launch.** After [Phase 4.7](#phase-47--container-distribution),
-pull the public image first. The following examples assume a published
-0.9.0 tag. Pin its verified digest for repeatable deployments. Configure
-the agent to launch one of these commands with stdin open and no TTY.
-
-```sh
-docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges ghcr.io/echothreellc/omarpn-mcp:0.9.0 --stdio
-podman run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges ghcr.io/echothreellc/omarpn-mcp:0.9.0 --stdio
-```
+**Isolated launch.** Follow the [verified image and Codex setup](../manual/mcp.md#isolated-stdio-with-docker-or-podman).
+Both runtime entries use a preloaded digest with stdin open and no TTY.
 
 The runtime pulls the image outside the calculator's network namespace.
 The calculator needs no host mounts, provider credentials or persistent
@@ -1050,7 +1043,7 @@ Network-facing containers require the Phase 5 deployment review.
   `linux/arm64` runners with Docker and Podman. Verify discovery, math,
   refusals, cancellation, EOF cleanup and clean protocol output. Scan each
   image for vulnerabilities and produce a software bill of materials (SBOM).
-- [ ] **4.7E** Extend the release workflow to publish one signed multi-platform
+- [x] **4.7E** Extend the release workflow to publish one signed multi-platform
   index with provenance and SBOMs after both images pass. Preserve exact
   version tags such as `0.9.0`. Advance `0.9` and `latest` only for eligible
   stable releases. Keep any future `dev` tag separate. Document anonymous
@@ -1061,6 +1054,11 @@ Network-facing containers require the Phase 5 deployment review.
 credentials on both architectures. Verify the signed digest and source
 revision, then run an offline calculation through each documented agent
 configuration. Confirm the container exits and is removed on disconnect.
+
+- [ ] Record successful native Docker and Podman jobs and the anonymous
+  pull checks for the first public release. Local verification covered
+  x86_64 Podman, Codex discovery and a local registry with synthetic
+  platform manifests. Public signing and publication require a release tag.
 
 ### Phase 5 — Authenticated network deployment
 

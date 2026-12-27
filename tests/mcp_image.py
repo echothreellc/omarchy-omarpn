@@ -2,6 +2,9 @@
 import argparse
 import itertools
 import json
+import re
+import tomllib
+from pathlib import Path
 import secrets
 import subprocess
 import time
@@ -75,7 +78,12 @@ def isolation(runtime, image):
 
 
 def agent(runtime, image):
-    args = [*command(runtime, image), "--stdio", "--protocol", "2025-06-18"]
+    manual = Path(__file__).resolve().parents[1] / "docs/manual/mcp.md"
+    blocks = re.findall(r"```toml\n\[mcp_servers.omarpn_isolated\]\n(.*?)\n```", manual.read_text(), re.S)
+    (entry,) = [v for v in map(tomllib.loads, blocks) if v["command"] == runtime]
+    placeholder = "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST"
+    args = [runtime, *(image if a == placeholder else a for a in entry["args"])]
+    assert args == [*command(runtime, image), "--stdio", "--protocol", "2025-06-18"]
     requests = [
         {"method": "initialize", "id": 1, "params": {"protocolVersion": "2025-06-18",
          "capabilities": {}, "clientInfo": {"name": "image-check", "version": "1"}}},

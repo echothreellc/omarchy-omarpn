@@ -184,7 +184,8 @@ calculation. It has no dependency on a running desktop or model provider.
 - [x] **Phase 4.5** — [Expand mathematical capabilities within measured resource budgets](docs/proposals/MCP.md#phase-45--mathematical-capability-and-resource-expansion) before network deployment.
 - [x] **Phase 4.6** — [Include MCP in the default Linux build and main Arch package](docs/proposals/MCP.md#phase-46--default-build-and-packaging) for v0.9.0. Keep activation and agent registration explicit.
 - [ ] **Release verification** — Record passing installed-package jobs on native x86_64 and aarch64 before publishing v0.9.0.
-- [ ] **Phase 4.7** — [Publish a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Start with isolated stdio on AMD64 and ARM64.
+- [x] **Phase 4.7** — [Build and automate publication of a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Use isolated stdio on AMD64 and ARM64.
+- [ ] **Container release** — Verify both native runners, signed index, provenance, SBOMs and anonymous pulls from GHCR.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
