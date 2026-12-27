@@ -315,7 +315,7 @@ port after successful startup. Support two mutually exclusive token policies.
 | Policy | Source | Restart and rotation |
 | --- | --- | --- |
 | Ephemeral (default) | After binding, generate a fresh 256-bit token using OS randomness. Atomically create `$XDG_RUNTIME_DIR/omarpn-mcp/PORT.token` using the actual port. | Remove the owned file on shutdown. A restart issues a different token. |
-| Persistent (explicit) | `--token-file PATH` reads an operator-provisioned 256-bit random bearer token from a private file outside the repository. | Keep the file on shutdown and reuse it after restart. Replace it atomically and restart to rotate. Refresh clients when rotated. |
+| Persistent (explicit) | `--token-file PATH` reads an absolute path to an operator-provisioned 256-bit random bearer token from a private file outside the repository. | Keep the file on shutdown and reuse it after restart. Replace it atomically and restart to rotate. Refresh clients when rotated. |
 
 Encode each token as 64 lowercase hexadecimal characters. Allow a single
 trailing newline in the file. Require an owner-only
@@ -680,7 +680,7 @@ transport to be enabled.
 - [x] **1C** Implement loopback binding, port selection, ephemeral credentials
   and orderly shutdown. Test collisions, unsafe storage and crash recovery.
   Keep dispatch disabled until authentication is enforced.
-- [ ] **1D** Add persistent files. Test ownership, mode, path replacement,
+- [x] **1D** Add persistent files. Test ownership, mode, path replacement,
   malformed files, restart continuity, rotation and rejection of old secrets
   once 1E lands. Check normal and error output for leaks.
 - [ ] **1E** Enforce HTTP validation and authentication in the specified order.

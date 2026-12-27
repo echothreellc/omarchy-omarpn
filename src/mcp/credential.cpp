@@ -71,6 +71,36 @@ bool Credential::create(unsigned port) {
            privateNode(file, S_IFREG | 0600);
 }
 
+bool Credential::load(const QByteArray &path) {
+    const auto slash = path.lastIndexOf('/');
+    if (slash <= 0) return false;
+    const int parent = openDirectory(path.left(slash));
+    if (parent < 0) return false;
+    const int input = openat(parent, path.mid(slash + 1).constData(),
+                             O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    close(parent);
+    if (input < 0) return false;
+    char bytes[66];
+    size_t used = 0;
+    bool valid = privateNode(input, S_IFREG | 0600);
+    while (valid && used < sizeof bytes) {
+        const auto n = read(input, bytes + used, sizeof bytes - used);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) {
+            valid = n == 0;
+            break;
+        }
+        used += n;
+    }
+    close(input);
+    valid = valid && (used == 64 || (used == 65 && bytes[64] == '\n'));
+    for (size_t i = 0; valid && i < sizeof token; ++i)
+        valid = (bytes[i] >= '0' && bytes[i] <= '9') || (bytes[i] >= 'a' && bytes[i] <= 'f');
+    if (valid) memcpy(token, bytes, sizeof token);
+    sodium_memzero(bytes, sizeof bytes);
+    return valid;
+}
+
 Credential::~Credential() {
     sodium_memzero(token, sizeof token);
     if (file >= 0) {

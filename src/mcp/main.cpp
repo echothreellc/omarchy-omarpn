@@ -82,7 +82,9 @@ int main(int argc, char **argv) {
         std::fputs("Loopback bind failed\n", stderr);
         return 1;
     }
-    if (options.tokenFile || !credential.create(server.serverPort())) {
+    const bool loaded = options.tokenFile ? credential.load(options.tokenFile)
+                                          : credential.create(server.serverPort());
+    if (!loaded) {
         std::fputs("Credential unavailable or unsafe\n", stderr);
         return 1;
     }

@@ -10,6 +10,7 @@ public:
     Credential &operator=(const Credential &) = delete;
     ~Credential();
     bool create(unsigned port);
+    bool load(const QByteArray &path);
 
 private:
     int directory = -1, lock = -1, file = -1;

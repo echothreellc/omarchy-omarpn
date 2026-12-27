@@ -85,3 +85,43 @@ def ephemeral(root):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         ephemeral(Path(tmp))
+
+
+def persistent(root):
+    path = root / "canary.token"
+    args = "--port", "0", "--token-file", str(path)
+    fails(root, *args)
+    os.mkfifo(path, 0o600)
+    fails(root, *args)
+    path.unlink()
+    path.touch(mode=0o600)
+    for data in (b"", b"a" * 63, b"F" * 64, b"x" * 64, b"a" * 65, b"a" * 64 + b"\n\n"):
+        path.write_bytes(data)
+        assert b"a" * 32 not in fails(root, *args)
+    token = os.urandom(32).hex().encode()
+    path.write_bytes(token)
+    path.chmod(0o644)
+    fails(root, *args)
+    path.chmod(0o600)
+    root.chmod(0o755)
+    fails(root, *args)
+    root.chmod(0o700)
+    link = root / "link"
+    link.symlink_to(path)
+    fails(root, *args[:-1], str(link))
+    link.unlink()
+    link.symlink_to(root)
+    fails(root, *args[:-1], str(link / path.name))
+    for data in (token, token, token + b"\n", os.urandom(32).hex().encode()):
+        replacement = root / "next"
+        replacement.touch(mode=0o600)
+        replacement.write_bytes(data)
+        replacement.replace(path)
+        with running(root, *args[2:]):
+            assert not (root / "omarpn-mcp").exists()
+        assert path.read_bytes() == data
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        persistent(Path(tmp))
