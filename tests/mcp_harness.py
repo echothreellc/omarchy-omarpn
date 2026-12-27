@@ -1,5 +1,5 @@
 """Offline fixtures and isolated clients for the local MCP endpoint."""
-from mcp_approved import TOOLS
+from mcp_approved import OPERATIONS, TOOLS
 import argparse
 from decimal import Decimal, localcontext
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +22,7 @@ import tempfile
 VERSION = "2026-07-28"
 CASES = {
     "discovery": ("protocol", None, "calculate"),
+    "operations": ("protocol", None, "verified"),
     "authentication": ("http", None, "401"),
     "malformed": ("http", None, "-32700"),
     "parallel": ("http", None, "isolated"),
@@ -47,6 +48,10 @@ CASES = {
 
 # Typed RPN fixtures compare the complete result, including dimensions.
 TYPED = {
+    "complex": ("calculate_complex",
+                [{"real": "3", "imaginary": "4"}, {"real": "1", "imaginary": "2"}, "/"],
+                {"type": "complex", "real": "2.2", "imaginary": "-0.4"}),
+    "statistics": ("calculate_statistics", [["1", "4", "7"], "sdev"], {"type": "real", "value": "3"}),
     "matrix": ("calculate_matrix", [[["1","2"],["3","4"]], "det"], {"type": "real", "value": "-2"}),
     "vector": ("calculate_vector", [["3", "4"], "abs"], {"type": "real", "value": "5"}),
     "distance": ("calculate_quantity",
@@ -271,6 +276,12 @@ def evaluate(client, serial, case):
         client.post(probe, abandon=True)
         check(client(probe)["id"] == probe["id"], "retry failed")
         return "recovered"
+    if case == "operations":
+        reply = invoke(client, serial, "tools/call", name="list_operations", arguments={})
+        entries = reply["structuredContent"]["operations"]
+        for name, expected in OPERATIONS.items():
+            check([op["token"] for op in entries if op["tool"] == name] == expected, "unexpected operations")
+        return "verified"
     if case == "discovery":
         info = invoke(client, serial, "server/discover")
         check(VERSION in info["supportedVersions"] and "tools" in info["capabilities"], "bad discovery")

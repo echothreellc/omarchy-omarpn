@@ -85,17 +85,9 @@ jobs:
           CTEST_PARALLEL_LEVEL: "3"
         run: .github/ci/test-session bin/test --measure
 
-      - name: Check the optional MCP listener separately
+      - name: Check headless MCP defaults, opt-out and single transports
         if: inputs.task == 'test'
-        run: |
-          pacman -S --noconfirm --needed llhttp libsodium simdjson
-          runuser -u tester -- cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
-          runuser -u tester -- cmake --build build/mcp -j2 --target omarpn-mcp omarpn-mcp-probe omarpn-mcp-peer-test omarpn-mcp-spectrum-test
-          runuser -u tester -- cmake --install build/mcp --prefix "$PWD/build/mcp-stage" --component mcp
-          runuser -u tester -- bin/mcp-test --spawn ./build/mcp-stage/bin/omarpn-mcp --transport http --group all
-          runuser -u tester -- bin/mcp-test --spawn ./build/mcp-stage/bin/omarpn-mcp --transport stdio --group all
-          runuser -u tester -- bin/mcp-test --spawn ./build/mcp-stage/bin/omarpn-mcp --transport unix --group all
-          runuser -u tester -- ctest --test-dir build/mcp -R mcp --no-tests=error --output-on-failure
+        run: runuser -u tester -- bin/check-mcp-builds
 
       - name: Package and test the archived sources
         if: inputs.task == 'package'
@@ -105,13 +97,18 @@ jobs:
           pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
           .github/ci/test-session bin/package "v$(bin/dist --version)"
 
-      - name: Install and check the manual, example and shell completions
+      - name: Install and check the manual, examples, shell completions and MCP transports
         if: inputs.task == 'package'
         run: |
+          # Detect agent registration and unwanted activation on this fresh runner.
+          runuser -u tester -- bash -ec 'mkdir -m 700 ~/.codex; echo "# existing agent settings" > ~/.codex/config.toml'
+          sha256sum /home/tester/.codex/config.toml > build/agent-settings.sha256
           # The minimal Arch image skips documentation. Include our manual for this install.
           sed '/^NoExtract.*usr\/share\/doc\//a NoExtract = !usr/share/doc/omarpn/*' /etc/pacman.conf > build/install.conf
           pacman --config build/install.conf -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
           pacman -Qk omarpn
+          sha256sum --check build/agent-settings.sha256
+          if pgrep -x omarpn-mcp; then exit 1; else test "$?" = 1; fi
           bsdtar -xOf build/release/*-"$PACKAGE_ARCH".pkg.tar.zst .PKGINFO | sed -n "s/^depend = //p" | xargs pacman -T
           su tester -c 'LANG=en_US.UTF-8 bin/check-installed'
 
@@ -120,7 +117,7 @@ jobs:
         run: |
           su tester -c 'cd build && python3 ../tests/completion_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
           su tester -c 'cd build && python3 ../tests/terminal_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
-          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli /usr/bin/omarpn-tui
+          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli /usr/bin/omarpn-tui /usr/bin/omarpn-mcp
           su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY python3 tests/tui.py /usr/bin/omarpn-tui'
           result=$(su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY /usr/bin/omarpn-cli 3 4 +')
           test "$result" = 7
@@ -128,6 +125,8 @@ jobs:
           su tester -c 'QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_KEYS="3 Return 4 +" \
             OMARCHY_LOOK_SCREENSHOT="$PWD/build/installed.png" timeout 30 /usr/bin/omarpn'
           test -s build/installed.png
+          sha256sum --check build/agent-settings.sha256
+          if pgrep -x omarpn-mcp; then exit 1; else test "$?" = 1; fi
 
       - name: Save verified package and source archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

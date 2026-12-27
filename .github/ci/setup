@@ -3,7 +3,7 @@
 set -euo pipefail
 pacman -S --noconfirm --needed base-devel bash-completion zsh fish cmake libedit \
   ncurses gmp mpfr libmpc llhttp libsodium simdjson python-mpmath dbus qt6-base qt6-declarative qt6-svg \
-  ttf-dejavu desktop-file-utils
+  ttf-dejavu desktop-file-utils procps-ng
 bin/release-check --desktop
 
 # Permission tests need an unprivileged account with a second group.

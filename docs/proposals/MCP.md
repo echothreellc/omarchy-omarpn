@@ -1010,7 +1010,7 @@ choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
   build environments for llhttp, libsodium and simdjson. Install
   `/usr/bin/omarpn-mcp` alongside the existing frontends. Exclude test
   probes and benchmarks. Add no service, autostart or agent registration.
-- [ ] **4.6D** Include MCP in regular CI. On native x86_64 and aarch64
+- [x] **4.6D** Include MCP in regular CI. On native x86_64 and aarch64
   runners, install the actual package in a clean environment, verify
   dependencies and run discovery, calculation, refusal, recovery and
   shutdown checks on all three transports. Check that installation and
