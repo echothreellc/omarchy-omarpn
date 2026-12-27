@@ -672,12 +672,12 @@ int main(int argc, char **argv) {
                     continue;
                 }
                 output << colors.error(QObject::tr("EXPERIMENTAL - CHECK RESULTS")) << Qt::endl;
-                if (!workspace.askReady()) {
-                    if (!workspace.preferences.enabled) {
-                        errors << workspace.askSetup() << Qt::endl;
-                        continue;
-                    }
-                    while (!workspace.askReady()) {
+                if (const auto blocker = workspace.askBlocker(); !blocker.isEmpty()) {
+                    errors << blocker << Qt::endl;
+                    continue;
+                }
+                if (!workspace.askConfigured()) {
+                    while (!workspace.askConfigured()) {
                         QStringList completed;
                         const auto setup = workspace.askSetup(&completed);
                         for (const auto &line : setup.split('\n'))
@@ -687,7 +687,7 @@ int main(int argc, char **argv) {
                         if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Setup)) break;
                         output << workspace.configureAsk(command) << Qt::endl;
                     }
-                    if (workspace.askReady()) output << QObject::tr("Setup complete. Run /ask again.") << Qt::endl;
+                    if (workspace.askConfigured()) output << QObject::tr("Setup complete. Run /ask again.") << Qt::endl;
                     continue;
                 }
                 const auto question = line.trimmed().mid(4).trimmed();

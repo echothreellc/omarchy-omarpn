@@ -1,5 +1,6 @@
 #include "terminal.h"
 #include "terminalfiles.h"
+#include "vectorcache.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
@@ -262,7 +263,43 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
 
 // Interactive /ask requires all three roles. Diagnostics and benchmark arms
 // can still exercise individual models without a complete configuration.
-bool Workspace::askReady() const {
+static QString vectorIssue(Llm::Cache::VectorStatus status) {
+    using Status = Llm::Cache::VectorStatus;
+    switch (status) {
+    case Status::Ready: return {};
+    case Status::NoSQLite: return QObject::tr("Use an OmaRPN build with SQLite support.");
+    case Status::Missing: return QObject::tr("On Omarchy, run this in a shell, then restart OmaRPN.") +
+                         "\nyay -S --needed sqlite-vec";
+    case Status::Unsafe: return QObject::tr("Check ownership and permissions on /usr/lib and /usr/lib/vec0.so.");
+    case Status::LoadFailed: return QObject::tr("Cannot load /usr/lib/vec0.so. Check SQLite and sqlite-vec compatibility.");
+    case Status::TestFailed: return QObject::tr("The vector search test failed. Check the sqlite-vec installation.");
+    }
+    Q_UNREACHABLE();
+}
+
+QString Workspace::askBlocker() const {
+    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
+    const auto issue = vectorIssue(Llm::Cache::probeVector());
+    if (issue.isEmpty()) return {};
+    return QObject::tr("/ask requires sqlite-vec to search worked examples. No question was sent.") +
+           "\n" + issue;
+}
+
+QString Workspace::askStatus() const {
+    const auto status = Llm::Cache::probeVector();
+    const auto issue = vectorIssue(status);
+    const bool configured = askConfigured();
+    QStringList lines;
+    lines << QString("ask_local = %1").arg(!issue.isEmpty() ? "blocked" : configured ? "ready" : "setup needed")
+          << QString("ask_configuration = %1").arg(configured ? "complete" : "incomplete")
+          << QString("SQLite = %1").arg(status == Llm::Cache::VectorStatus::NoSQLite ? "unavailable" : "available")
+          << QString("sqlite-vec = %1").arg(issue.isEmpty() ? "available" : "unavailable")
+          << "provider_connection = not tested by status";
+    if (!issue.isEmpty()) lines << issue;
+    return lines.join('\n');
+}
+
+bool Workspace::askConfigured() const {
     const auto mode = preferences.value("llm_retrieval_mode");
     return llm.enabled() && llm.canEmbed() && !preferences.value("llm_decision_model").isEmpty() &&
            (mode == "semantic" || mode == "hybrid");
@@ -270,8 +307,8 @@ bool Workspace::askReady() const {
 
 QString Workspace::askSetup(QStringList *completed) const {
     if (completed) completed->clear();
-    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
-    QStringList lines{QObject::tr("Complete the following configuration to use /ask."), {}};
+    QStringList lines{QObject::tr("Complete the following configuration to use /ask."),
+                      "SQLite + sqlite-vec  ✓", {}};
     const auto example = [&](const QString &key, const QString &value) {
         lines << "/config set " + key + " " + value;
         if (completed && !preferences.saved.value(key).isEmpty()) *completed << lines.last();

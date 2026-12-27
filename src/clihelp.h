@@ -13,6 +13,7 @@ struct CommandHelp {
 
 inline CommandHelp askHelp() {
     return {"/ask QUESTION", "/ask What is half of 42?",
+            QObject::tr("Check sqlite-vec with /llm status.") + " " +
             QObject::tr("Set up all three models and semantic or hybrid retrieval. Questions stay out of history.")};
 }
 

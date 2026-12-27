@@ -1432,6 +1432,29 @@ See the [v0.9.0 qualification record](../development/llm-14.md).
 - [x] **14B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
 - [x] **14C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
 
+### LLM-15 — Local readiness before /ask
+
+- [x] **15A** Check local vector support in both terminals before setup,
+  consent or any provider request. Keep SQLite and sqlite-vec mandatory for
+  interactive questions, including when keyword fallback is configured.
+
+Run the same trusted extension loader and in-memory cosine test used by
+retrieval. Check on entry to `/ask` and on explicit `/llm status`. Leave
+startup, ordinary arithmetic, offline help and MCP independent of the probe.
+Never install packages automatically or change retrieval modes.
+
+On failure, consume private input, preserve the stack and settings, and
+explain that no question was sent. Distinguish missing SQLite build support,
+a missing library, rejected ownership or permissions, load failure and a
+failed functional test. Offer the Omarchy install command only for a missing
+library. When the probe passes, show local readiness alongside setup progress.
+Report configuration separately from local availability. Status makes no
+connection and cannot confirm remote model availability.
+
+Verify both clients with a working extension and with it unavailable. Cover
+first use, configured inline questions, keyword fallback, recovery, and zero
+requests or consent prompts when blocked. See the [setup guide](../manual/models.md#configure-ask).
+
 ### Initial targets and reproducibility
 
 Treat the performance and quality numbers as starting targets to review after LLM-6. Security and disabled-mode guarantees remain mandatory.

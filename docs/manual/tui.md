@@ -174,6 +174,8 @@ Check cached vectors with `/llm retrieval verify` and restore missing or damaged
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
 
+Run `/llm status` to check local readiness. If sqlite-vec is unavailable,
+`/ask` shows recovery instructions before sending anything to a model.
 Enter `/ask` to [configure the three models and vector retrieval](models.md#configure-ask)
 if setup is incomplete. Enter each command while the instructions are visible.
 Esc returns to the calculator and keeps settings already saved. When setup

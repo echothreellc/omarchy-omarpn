@@ -485,7 +485,13 @@ int main(int argc, char **argv) {
         while (pending.busy() && !limit.hasExpired()) QCoreApplication::processEvents();
         if (index == 1 || index == 2) CHECK(body()["response_format"].toObject()["type"] == "json_schema");
     };
+    const auto blocker = workspace.askBlocker();
+    CHECK(blocker.isEmpty() == vectors);
+    CHECK(blocker.contains("yay -S --needed sqlite-vec") == (Cache::probeVector() == Cache::VectorStatus::Missing));
+    CHECK(workspace.askConfigured());
     workspace.submit("/llm status");
+    CHECK(text.contains(vectors ? "ask_local = ready" : "ask_local = blocked"));
+    CHECK(engine.saveWithHistory() == original);
     workspace.submit("/llm capabilities");
     CHECK(requests == count);
     workspace.submit("/llm capabilities test");

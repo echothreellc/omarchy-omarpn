@@ -284,7 +284,10 @@ Reply Workspace::submit(QString line) {
         if (!QStringList{"status", "usage", "models", "test", "capabilities", "capabilities test",
                          "inspect", "inspect on", "inspect off"}.contains(argument))
             return fail("/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT");
-        if (argument == "status") reply.action = Action::LlmStatus;
+        if (argument == "status") {
+            reply.action = Action::LlmStatus;
+            output << askStatus() << '\n';
+        }
         output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());

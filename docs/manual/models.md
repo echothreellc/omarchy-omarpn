@@ -12,6 +12,16 @@ See [live evaluation](../development/llm-evaluation.md) to benchmark models on c
 
 ## Configure /ask
 
+Run `/llm status` to check local readiness without contacting a provider.
+Both terminals also check SQLite and sqlite-vec when you enter `/ask`,
+before setup, consent or a request to any model.
+
+| `ask_local` | What to do |
+| --- | --- |
+| `blocked` | Follow the [local recovery instructions](#retrieval-diagnostics). Your question was not sent. |
+| `setup needed` | Enter `/ask` to complete the model settings. |
+| `ready` | Local requirements and model settings are in place. Status does not test the server or credentials. |
+
 Interactive `/ask` requires a server URL, solver, decision model, embedding
 model and either `semantic` (the default) or `hybrid` retrieval. Install
 [sqlite-vec](#retrieval-diagnostics) for vector search. For a local Ollama
@@ -201,10 +211,18 @@ the advisory JSON chat classifier with a 64-token output limit.
 Semantic and hybrid retrieval require SQLite and the Arch
 [`sqlite-vec` package](https://aur.archlinux.org/packages/sqlite-vec)
 providing `/usr/lib/vec0.so`. On Omarchy, run `yay -S --needed sqlite-vec`
-in a shell. Restart the CLI or TUI and check with `/llm retrieval status`.
-If the library is missing, `/ask` stops at retrieval even with
-`llm_retrieval_fallback` set to `keywords`. Check availability before
-asking a question because the decision model can receive it before retrieval.
+in a shell if the library is missing. Restart the CLI or TUI, check
+`/llm status` and enter `/ask` again. A blocked question is never retried
+automatically. Keyword fallback handles embedding failures only. It cannot
+replace sqlite-vec.
+
+If the library is present, follow the reported cause. Use a build with
+SQLite enabled if support is missing. For ownership or permission errors,
+verify the package files and the permissions on `/usr/lib` and `vec0.so`.
+For load or vector test failures, check the installed versions of SQLite
+and sqlite-vec and repair the affected package. The check runs in memory
+and does not require rebuilding the index.
+
 Offline help and the local MCP calculator work without `sqlite-vec`.
 The retired `llm_retrieval_backend` setting is ignored. Existing caches still work.
 

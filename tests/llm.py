@@ -290,7 +290,9 @@ def check_security(env, server, config, native):
         term.expect("Cancelled")
         # The missing key stops the request before any socket opens.
         term.send("/ask fixture question\r")
-        assert b"[y/N]" not in term.expect("llm_api_key_env")
+        assert b"[y/N]" not in term.expect("llm_api_key_env" if vectors else "No question was sent")
+        if tui and not vectors:
+            term.close_report()
     if tui:
         config.write_text("llm_url = https://example.org/v1\nllm_model = demo\n")
         with terminal(env, "--fresh") as term:
@@ -966,6 +968,13 @@ def check_setup(root, env, server):
     server.calls.clear()
     with terminal(dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))) as term:
         term.send("/ask\r")
+        if not vectors:
+            before = term.expect("No question was sent")
+            assert b"Complete the following configuration" not in before
+            if tui:
+                term.close_report()
+            assert not server.calls and not settings.exists()
+            return
         if tui:
             term.expect("/ask")
             separator = term.expect("EXPERIMENTAL - CHECK RESULTS").rsplit(b"/ask", 1)[-1]
@@ -974,6 +983,7 @@ def check_setup(root, env, server):
         else:
             term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
         term.expect("Complete the following configuration")
+        term.expect("SQLite + sqlite-vec")
         dim = (b"\x1b[2m/config set ", b"\x1b[0;2m/config set ")
         initial = term.expect("llm_provider ollama")
         assert not any(code in initial for code in dim)
@@ -1228,12 +1238,32 @@ highlight = {highlight}
         assert all(b"private discount" not in f.read_bytes() for f in settings.parent.iterdir() if f.is_file())
     if native and highlight == "on":
         check_setup(root, env, server)
+    server.calls.clear()
+    with terminal(env, "--fresh") as term:
+        term.send("/llm status\r")
+        term.expect("ask_local = " + ("ready" if vectors else "blocked"))
+        term.expect("ask_configuration = complete")
+        term.expect("sqlite-vec = " + ("available" if vectors else "unavailable"))
+        term.expect("provider_connection = not tested by status")
+        if tui:
+            term.close_report()
+        assert not server.calls
     if not vectors:
+        original = config.read_text()
+        config.write_text(original + "llm_retrieval_fallback = keywords\n")
         with terminal(env, "--fresh") as term:
-            term.send("/ask test\r")
-            term.expect("[y/N]")
-            term.send("y\r")
-            term.expect("sqlite-vec unavailable")
+            term.send("47123\r")
+            term.expect("47123")
+            term.send("/ask private-blocked-question\r")
+            before = term.expect("No question was sent")
+            assert b"[y/N]" not in before and b"Setup complete" not in before
+            if tui:
+                term.close_report()
+            term.send("1 +\r")
+            term.expect("47124")
+        assert not server.calls
+        assert config.read_text() == original + "llm_retrieval_fallback = keywords\n"
+        config.write_text(original)
     elif tui:
         check_tui_ask(env, server)
     else:

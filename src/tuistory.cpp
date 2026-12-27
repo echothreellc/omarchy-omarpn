@@ -59,10 +59,13 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
     view.message.clear();
     // Inline input is a private question, never a setup command. Consume it
     // before opening the config editor, including when entered by paste.
-    if (!commands.askReady()) {
+    const auto blocker = commands.askBlocker();
+    if (!blocker.isEmpty() || !commands.askConfigured()) {
         if (inlineQuestion && !readAnswer(screen, {}, initial)) return;
-        if (!config.enabled) {
-            view.message = commands.askSetup();
+        if (!blocker.isEmpty()) {
+            view.reportTitle = "/ask";
+            view.reportScheme.clear();
+            view.report = blocker.split('\n');
             return;
         }
         Draft input;
@@ -70,7 +73,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
         QString feedback;
         const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
                                  "↑↓  " + QObject::tr("Scroll")};
-        while (!commands.askReady()) {
+        while (!commands.askConfigured()) {
             QStringList completed;
             const auto setup = commands.askSetup(&completed);
             const auto event = screen.storyEvent(setup + feedback, footer, scroll,
@@ -81,7 +84,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
                 feedback = "\n\n" + result;
                 input = {};
                 scroll = 0;
-                if (commands.askReady()) {
+                if (commands.askConfigured()) {
                     view.message = result.simplified() + "  " + QObject::tr("Setup complete. Run /ask again.");
                     return;
                 }

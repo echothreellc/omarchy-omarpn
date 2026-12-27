@@ -92,7 +92,9 @@ public:
     std::function<bool(const QString &)> confirm;
     QString settingDetails(const QString &name, bool changesOnly = false) const;
     bool configure(const QString &args);
-    bool askReady() const;
+    bool askConfigured() const;
+    QString askBlocker() const;
+    QString askStatus() const;
     QString askSetup(QStringList *completed = nullptr) const;
     QString configureAsk(const QString &command);
     CliSessions sessions;
