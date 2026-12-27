@@ -632,7 +632,10 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
         }
         drawHints({QObject::tr("Esc / Ctrl+G  Cancel")});
         if (boxed) frame(input - 1, 0, input + 1, COLS);
-        if (answer) inputLine(input, *answer, overwrite ? L"_" : L">");
+        if (answer) {
+            const auto marker = prompt.endsWith("[y/N]") ? L"?" : overwrite ? L"_" : L">";
+            inputLine(input, *answer, marker);
+        }
     }
     return refresh() != ERR;
 }
@@ -1134,7 +1137,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
                 const bool color = (mode == StoryMode::Edit || mode == StoryMode::Setup) && engine && highlightInput;
                 const int top = LINES - lines - 2;
                 drawDraft(*input, layout, top, lines, color ? draftStyles(*input, *engine) : std::vector<int>{},
-                          mode == StoryMode::Normal || mode == StoryMode::Edit);
+                          mode == StoryMode::Normal || mode == StoryMode::Edit || mode == StoryMode::Consent);
             }
         }
         if (refresh() == ERR) return {Key::Error};

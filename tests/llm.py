@@ -303,6 +303,7 @@ def check_security(env, server, config, native):
             assert b"Unencrypted HTTP" in prompt and b"Charges may apply." in prompt
             assert b"MISSING_FIXTURE_KEY" in prompt and b"192.0.2.1:11434" in prompt
             if tui:
+                term.expect("?")  # Input marker after [y/N].
                 assert b"llm_provider=" not in prompt and b"Embedding model" in prompt
                 assert b"\x1b[31m" in prompt and b"\x1b[33m" in prompt
             term.send("\r")
