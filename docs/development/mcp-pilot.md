@@ -60,3 +60,29 @@ its work budget, deadline, exact fractions and typed validation without
 allowing cross-domain coercion or reinterpreting a failed operation.
 Mixed tasks use separate calls on both sides. No new arithmetic, state
 or implicit conversion is part of this comparison.
+
+## Offline gate
+
+Run `ctest --test-dir build/mcp48 -R '^mcp-pilot$' --output-on-failure`.
+The development matrix also exercises this suite in the stdio-only build.
+All 59 operation examples matched across A and B. The frozen witnesses
+passed, including the precision refusal. Adversarial checks covered tagged
+operator injection, extra fields, mixed types, forbidden commands, fraction
+growth, matrix and scalar work limits, cancellation, EOF and recovery.
+The prototype dispatches once and cannot use a mixed plan to reset limits.
+The protocol retains the original request, output and time bounds.
+
+With the cached vocabulary described in the [proposal](../proposals/MCP.md#offline-schema-measurements),
+run `python3 -B tests/mcp_schema_cost.py build/mcp48/omarpn-mcp build/mcp48/omarpn-mcp-pilot`.
+Both protocol revisions agreed within each interface. Measurements at
+c5d5524 with tiktoken 0.14.0 and o200k_base use compact JSON.
+
+| Token count | A | B |
+| --- | ---: | ---: |
+| Input projection | 1,501 | 1,156 |
+| Ollama function array before templating | 1,541 | 1,166 |
+| Full tool list | 2,781 | 2,338 |
+| Full discovery, structured content only | 4,577 | 5,004 |
+
+Granite uses its own tokenizer and chat template. Use observed prompt
+counts for the pilot. The larger discovery response can erase B's savings.

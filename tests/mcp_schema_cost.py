@@ -32,7 +32,7 @@ def capture(binary, data, *args):
     return [json.loads(line)["result"] for line in result.stdout.splitlines()]
 
 
-def baseline(binary):
+def baseline(binary, expected=TOOLS):
     listing, discovery = capture(binary, frame("tools/list", 1) +
                                  frame("tools/call", 2, name="list_operations", arguments={}))
     revision = "2025-06-18"
@@ -45,7 +45,7 @@ def baseline(binary):
     wire = "".join(compact(dict(x, jsonrpc="2.0")) + "\n" for x in requests)
     legacy = capture(binary, wire.encode(), "--protocol", revision)
     tools = listing["tools"]
-    assert tools == legacy[-1]["tools"] and [t["name"] for t in tools] == TOOLS
+    assert tools == legacy[-1]["tools"] and [t["name"] for t in tools] == expected
     return tools, discovery
 
 
@@ -75,7 +75,7 @@ def drafts(tools):
     return [tool, by_name["list_operations"]], [control, by_name["list_operations"]]
 
 
-def main(binary):
+def main(binary, pilot=None):
     encoding = tokenizer()
 
     def cost(value):
@@ -84,10 +84,18 @@ def main(binary):
 
     tools, discovery = baseline(binary)
     typed, control = drafts(tools)
+    catalogs = [("current", tools), ("typed draft", typed), ("unmerged control", control)]
+    if pilot:
+        other, found = baseline(pilot, ["calculate", "list_operations"])
+        catalogs.append(("pilot", other))
+        print("pilot discovery structured/full", cost(found["structuredContent"]), cost(found))
+        for label, definitions in (("A", tools), ("B", other)):
+            print(label, "function array", cost([{"type": "function", "function": {
+                "name": t["name"], "description": t["description"], "parameters": t["inputSchema"]
+            }} for t in definitions]))
     print("tiktoken", tiktoken.__version__, encoding.name)
     print("name | full bytes/tokens | name + description + inputSchema bytes/tokens")
-    for label, value in [(t["name"], t) for t in tools] + [
-            ("current", tools), ("typed draft", typed), ("unmerged control", control)]:
+    for label, value in [(t["name"], t) for t in tools] + catalogs:
         items = value if isinstance(value, list) else [value]
         inputs = [{k: t[k] for k in ("name", "description", "inputSchema")} for t in items]
         print(label, cost(value), cost(inputs if isinstance(value, list) else inputs[0]))
@@ -96,4 +104,4 @@ def main(binary):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

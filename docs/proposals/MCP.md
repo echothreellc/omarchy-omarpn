@@ -1077,7 +1077,7 @@ evaluation. Use the same engine, precision, operation set and budgets.
 - [x] **4.8B** Prototype B behind an explicit development option. Specify
   typed literals, ambiguity handling, operand order, result types, exactness
   and permitted conversions. Preserve RPN and read-only discovery.
-- [ ] **4.8C** Verify numerical parity, lifecycle and refusal behavior
+- [x] **4.8C** Verify numerical parity, lifecycle and refusal behavior
   offline. Review type confusion, intermediate growth and cumulative work
   limits across domains. Keep arbitrary programs, state and filesystem
   access unavailable. Remeasure both actual schemas before live trials.

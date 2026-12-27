@@ -73,6 +73,8 @@ if(OMARPN_MCP_PILOT)
   target_compile_options(omarpn-mcp-pilot PRIVATE -Wall -Wextra)
   target_link_libraries(omarpn-mcp-pilot PRIVATE omarpn_core Qt6::Core PkgConfig::SIMDJSON)
   qt_add_resources(omarpn-mcp-pilot "pilot_tool" PREFIX "/mcp" FILES calculate.json)
+  add_test(NAME mcp-pilot COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_pilot.py
+      $<TARGET_FILE:omarpn-mcp> $<TARGET_FILE:omarpn-mcp-pilot>)
 endif()
 if(NOT OMARPN_MCP_HTTP)
   return()
