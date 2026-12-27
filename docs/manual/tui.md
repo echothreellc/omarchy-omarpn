@@ -197,7 +197,7 @@ provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
 Only loopback skips confirmation. For remote HTTP and HTTPS, check the
 provider, URL, connection and models. The prompt shows the API key variable
 name when configured. Remote HTTP exposes questions and any key in clear text.
-Scroll to the end, then enter `y` or `yes` to approve. Enter alone declines.
+Scroll to the end, then enter `y` or `yes` in any letter case to approve. Enter alone declines.
 Approval covers both `/ask` and `/llm retrieval test` until settings change,
 you reload the configuration, switch sessions or exit.
 

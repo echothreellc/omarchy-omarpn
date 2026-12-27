@@ -1,4 +1,5 @@
 #include "tuiworkspace.h"
+#include "modelprompt.h"
 #include <QCoreApplication>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
@@ -16,7 +17,7 @@ static bool confirmQuestions(Screen &screen, const Terminal::Llm::Client &client
         const auto event = screen.storyEvent({}, footer, scroll, &answer, Screen::StoryMode::Consent,
                                              nullptr, {}, nullptr, &destination);
         if (event.key == Key::Cancel || event.key == Key::Paste) return false;
-        if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
+        if (event.key == Key::Enter) return Terminal::Llm::acceptsPrompt(answer.text);
         if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
     }
 }

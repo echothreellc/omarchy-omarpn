@@ -720,7 +720,7 @@ bool Screen::confirmModel(const QString &message) {
         if (!program({}, message, &answer, false)) return false;
         const auto event = next();
         if (event.key == Key::Idle || event.key == Key::Redraw) continue;
-        if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
+        if (event.key == Key::Enter) return Terminal::Llm::acceptsPrompt(answer.text);
         if (event.key != Key::Text && event.key != Key::Backspace) return false;
         answer.edit(event);
     }

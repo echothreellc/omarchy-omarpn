@@ -3,6 +3,11 @@
 #include "llm.h"
 
 namespace Terminal::Llm {
+inline bool acceptsPrompt(const std::wstring &text) {
+    const auto answer = QString::fromStdWString(text).toLower();
+    return answer == "y" || answer == "yes";
+}
+
 enum class ConsentStyle { Plain, Heading, Secure, Warning, Cost };
 
 // Both terminals show the exact configured destination. Never read the credential.

@@ -312,7 +312,7 @@ def check_security(env, server, config, native):
             term.expect("Cancelled")
             term.send("/ask fixture question\r")
             term.expect("[y/N]")
-            term.send("y\r")
+            term.send("Y\r" if native else "YeS\r")
             term.expect("llm_api_key_env")
             term.send("/ask repeated question\r")
             assert b"[y/N]" not in term.expect("llm_api_key_env")
