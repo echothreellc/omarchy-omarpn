@@ -762,7 +762,7 @@ receives a structured division error and successfully calculates again.
   Support both local HTTP token policies. Never stop an operator's server.
   In CI explicitly select HTTP for a disposable loopback listener with
   isolated runtime, config, cache and state directories.
-- [ ] **3B** Verify authentication, proxy bypass, redirect refusal, discovery, malformed requests,
+- [x] **3B** Verify authentication, proxy bypass, redirect refusal, discovery, malformed requests,
   concurrent clients, disconnects, retries, log redaction and restart. Report
   per-case status, latency and totals with nonzero exit on failure.
 - [ ] **3C** Compare answers with independent numerical references. Use CLI

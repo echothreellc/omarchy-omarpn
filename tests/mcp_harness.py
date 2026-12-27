@@ -1,5 +1,7 @@
 """Offline fixtures and isolated clients for the local MCP endpoint."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import time
 from contextlib import closing, contextmanager
 import http.client
 import itertools
@@ -15,6 +17,10 @@ import tempfile
 VERSION = "2026-07-28"
 CASES = {
     "discovery": ("protocol", None, "calculate"),
+    "authentication": ("http", None, "401"),
+    "malformed": ("http", None, "-32700"),
+    "parallel": ("http", None, "isolated"),
+    "disconnect-retry": ("http", None, "recovered"),
     "triangle": ("arithmetic", "3 3 * 4 4 * + sqrt", "5"),
     "division": ("arithmetic", "7 2 /", "3.5"),
     "division-zero": ("refusal", "8 0 /", "DIVISION_BY_ZERO"),
@@ -81,16 +87,25 @@ class Http:
             self.token = credential(token_file, False)
 
     def __call__(self, rpc):
+        return self.post(rpc)
+
+    def post(self, rpc, *, expected=200, raw=None, authorized=True, abandon=False):
         fields = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                  "Authorization": "Bearer " + self.token, "MCP-Protocol-Version": VERSION,
+                  "MCP-Protocol-Version": VERSION,
                   "Mcp-Method": rpc["method"]}
+        if authorized:
+            fields["Authorization"] = "Bearer " + self.token
         if rpc["method"] == "tools/call":
             fields["Mcp-Name"] = "calculate"
         # A direct connection neither consults proxy variables nor follows redirects.
         with closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)) as client:
-            client.request("POST", "/mcp", json.dumps(rpc), fields)
+            client.request("POST", "/mcp", raw if raw is not None else json.dumps(rpc), fields)
+            if abandon:
+                return
             with client.getresponse() as reply:
-                check(reply.status == 200, f"HTTP {reply.status}")
+                check(reply.status == expected, f"HTTP {reply.status}")
+                if expected == 401:
+                    return str(reply.status)
                 check(reply.headers.get_content_type() == "application/json", "wrong media type")
                 data = reply.read(32769)
                 check(len(data) <= 32768, "oversized response")
@@ -146,19 +161,36 @@ def invoke(client, serial, method, **params):
 
 def evaluate(client, serial, case):
     group, tokens, expected = CASES[case]
+    if group == "http":
+        probe = {"jsonrpc": "2.0", "id": next(serial), "method": "server/discover",
+                 "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": VERSION,
+                                      "io.modelcontextprotocol/clientCapabilities": {}}}}
+        if case == "authentication":
+            return client.post(probe, authorized=False, expected=401)
+        if case == "malformed":
+            return str(client.post(probe, raw=b"{", expected=400)["error"]["code"])
+        if case == "parallel":
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                results = list(pool.map(lambda key: evaluate(client, serial, key),
+                                        ["division-zero", "triangle", "division"]))
+            check(results == ["DIVISION_BY_ZERO", "5", "3.5"], "client isolation")
+            return "isolated"
+        client.post(probe, abandon=True)
+        check(client(probe)["id"] == probe["id"], "retry failed")
+        return "recovered"
     if case == "discovery":
         info = invoke(client, serial, "server/discover")
         check(VERSION in info["supportedVersions"] and "tools" in info["capabilities"], "bad discovery")
         tools = invoke(client, serial, "tools/list")["tools"]
         check([tool["name"] for tool in tools] == [expected], "unexpected catalog")
-        return
+        return tools[0]["name"]
     result = invoke(client, serial, "tools/call", name="calculate", arguments={"tokens": tokens.split()})
     output = result["structuredContent"]
     failed = group == "refusal"
     check(result["isError"] is failed and output["ok"] is not failed, "unexpected outcome")
     check(json.loads(result["content"][0]["text"]) == output, "content mismatch")
     value = output["error"]["code"] if failed else output["result"]["value"]
-    check(value == expected, "reference mismatch")
+    return value
 
 
 def main():
@@ -184,13 +216,25 @@ def main():
         for case in cases:
             print(CASES[case][0], case)
         return 0
+    failures = 0
     with client_for(args) as client:
         serial = itertools.count(1)
         for case in cases:
-            evaluate(client, serial, case)
+            start = time.monotonic()
             expected = CASES[case][2]
-            print(f"PASS {case}  expected={expected}  actual={expected}")
-    return 0
+            try:
+                actual = evaluate(client, serial, case)
+                check(actual == expected, "reference mismatch")
+                outcome = f"PASS {case}  expected={expected}  actual={actual}"
+            except Failure as error:
+                failures += 1
+                outcome = f"FAIL {case}  {error}"
+            except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, IndexError, AttributeError):
+                failures += 1
+                outcome = f"FAIL {case}  invalid response or connection"
+            print(f"{outcome}  elapsed_ms={(time.monotonic()-start)*1000:.2f}")
+    print(f"total={len(cases)} passed={len(cases)-failures} failed={failures}")
+    return int(failures != 0)
 
 
 if __name__ == "__main__":
