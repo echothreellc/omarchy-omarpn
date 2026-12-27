@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
+#include <limits>
 
 namespace Tui {
 // Hand off at the first separator, before recall, history expansion or
@@ -83,7 +84,8 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
                 const auto result = commands.configureAsk(QString::fromStdWString(input.text));
                 feedback = "\n\n" + result;
                 input = {};
-                scroll = 0;
+                // The next frame clamps to the last page, keeping feedback visible.
+                scroll = std::numeric_limits<int>::max();
                 if (commands.askConfigured()) {
                     view.message = result.simplified() + "  " + QObject::tr("Setup complete. Run /ask again.");
                     return;

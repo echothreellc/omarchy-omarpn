@@ -1455,6 +1455,12 @@ Verify both clients with a working extension and with it unavailable. Cover
 first use, configured inline questions, keyword fallback, recovery, and zero
 requests or consent prompts when blocked. See the [setup guide](../manual/models.md#configure-ask).
 
+- [x] **15B** Present the same grouped checklist in setup, recovery and
+  `/llm status`. Show local requirements separately from model configuration,
+  identify missing settings and display configured values without credentials.
+  Put installation and configuration examples beside missing items. Keep
+  setup feedback visible in short terminals.
+
 ### Initial targets and reproducibility
 
 Treat the performance and quality numbers as starting targets to review after LLM-6. Security and disabled-mode guarantees remain mandatory.

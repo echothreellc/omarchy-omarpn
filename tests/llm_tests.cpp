@@ -490,7 +490,7 @@ int main(int argc, char **argv) {
     CHECK(blocker.contains("yay -S --needed sqlite-vec") == (Cache::probeVector() == Cache::VectorStatus::Missing));
     CHECK(workspace.askConfigured());
     workspace.submit("/llm status");
-    CHECK(text.contains(vectors ? "ask_local = ready" : "ask_local = blocked"));
+    CHECK(text.contains(vectors ? "Local readiness         Ready" : "Local readiness         Blocked"));
     CHECK(engine.saveWithHistory() == original);
     workspace.submit("/llm capabilities");
     CHECK(requests == count);

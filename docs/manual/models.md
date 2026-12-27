@@ -16,11 +16,15 @@ Run `/llm status` to check local readiness without contacting a provider.
 Both terminals also check SQLite and sqlite-vec when you enter `/ask`,
 before setup, consent or a request to any model.
 
-| `ask_local` | What to do |
+The checklist marks available requirements and configured values with ✓,
+missing settings with ○ and problems to fix with ✗. A check next to a
+model name means it is configured. The provider connection remains untested.
+
+| Local readiness | What to do |
 | --- | --- |
-| `blocked` | Follow the [local recovery instructions](#retrieval-diagnostics). Your question was not sent. |
-| `setup needed` | Enter `/ask` to complete the model settings. |
-| `ready` | Local requirements and model settings are in place. Status does not test the server or credentials. |
+| Blocked | Follow the [local recovery instructions](#retrieval-diagnostics). Your question was not sent. |
+| Setup needed | Enter `/ask` to complete the model settings. |
+| Ready | Local requirements and model settings are in place. Status does not test the server or credentials. |
 
 Interactive `/ask` requires a server URL, solver, decision model, embedding
 model and either `semantic` (the default) or `hybrid` retrieval. Install
@@ -35,8 +39,10 @@ server with these three models installed, enter one command per line.
 /config set llm_embedding_model nomic-embed-text:v1.5
 ```
 
-If settings are missing, `/ask` shows these examples and accepts
-`/config set llm_…` commands or `/config reload`. Commands for saved settings appear dimmed in terminals that support it.
+Each missing setting shows an example command in place of its value.
+Enter the command with your own values in `/ask`, or use `/config reload`.
+Saved rows show the current value and appear dimmed where supported.
+If sqlite-vec is missing, run the command beside it in an Omarchy shell.
 Enter only the settings you need. Set the provider and URL first because changing either clears
 the auxiliary models and credential binding. Each successful command is
 saved immediately. Esc returns to the calculator with those settings intact.

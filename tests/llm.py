@@ -970,7 +970,14 @@ def check_setup(root, env, server):
         term.send("/ask\r")
         if not vectors:
             before = term.expect("No question was sent")
-            assert b"Complete the following configuration" not in before
+            assert b"Use your own server" not in before
+            for label in ("Story Problem Solver — Setup", "Local requirements", "sqlite-vec",
+                          "Model configuration", "○ Solver model", "/config set llm_model"):
+                assert label.encode() in before, before
+            if b"yay -S" in before:
+                install = before.split(b"Model configuration")[0]
+                assert b"yay -S --needed sqlite-vec" in install.split("✗ sqlite-vec".encode())[1]
+                assert before.count(b"yay -S") == 1
             if tui:
                 term.close_report()
             assert not server.calls and not settings.exists()
@@ -982,29 +989,31 @@ def check_setup(root, env, server):
             assert re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", separator) == " ─ ".encode()
         else:
             term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
-        term.expect("Complete the following configuration")
-        term.expect("SQLite + sqlite-vec")
-        dim = (b"\x1b[2m/config set ", b"\x1b[0;2m/config set ")
-        initial = term.expect("llm_provider ollama")
-        assert not any(code in initial for code in dim)
-        term.expect("llm_url http://localhost:11434")
-        term.expect("llm_model gemma4:26b-mlx")
-        term.expect("llm_decision_model nimble:latest")
-        term.expect("llm_embedding_model nomic-embed-text:v1.5")
+        term.expect("Story Problem Solver — Setup")
+        term.expect("Local requirements")
+        term.expect("✓ SQLite")
+        term.expect("✓ sqlite-vec")
+        term.expect("Model configuration")
+        for label, example in (("Provider", "llm_provider ollama"),
+                               ("Server URL", "llm_url http://localhost:11434"),
+                               ("Solver model", "llm_model gemma4:26b-mlx"),
+                               ("Decision model", "llm_decision_model nimble:latest"),
+                               ("Embedding model", "llm_embedding_model nomic-embed-text:v1.5")):
+            term.expect("○ " + label)
+            term.expect("/config set " + example)
+        term.expect("Use your own server")
         term.send("clear\r")
         term.expect("Invalid setting")
         term.send("/config set llm_provider ollama\r")
-        redraw = term.expect("llm_provider = ollama")
-        if tui:
-            assert any(code + b"llm_provider ollama" in redraw for code in dim), redraw[-400:]
-        else:
-            term.expect("\x1b[2m/config set llm_provider ollama\x1b[0m")
+        term.expect("llm_provider = ollama")
         term.send("\x1b")
         time.sleep(.15)
         term.send("/ask /config set llm_model private-question\r")
-        term.expect("Complete the following configuration")
-        reopened = term.expect("llm_url http://localhost:11434")
-        assert any(code + b"llm_provider ollama" in reopened for code in dim), reopened
+        term.expect("Model configuration")
+        reopened = term.expect("/config set llm_url http://localhost:11434")
+        assert "✓ Provider".encode() in reopened and b"ollama" in reopened, reopened
+        assert b"/config set llm_provider" not in reopened
+        assert b"\x1b[2m" in reopened or b"\x1b[0;2m" in reopened, reopened
         assert "private-question" not in settings.read_text()
         for key, value in [("llm_url", f"http://127.0.0.1:{server.server_port}"),
                            ("llm_model", "demo"), ("llm_decision_model", "classifier"),
@@ -1241,10 +1250,20 @@ highlight = {highlight}
     server.calls.clear()
     with terminal(env, "--fresh") as term:
         term.send("/llm status\r")
-        term.expect("ask_local = " + ("ready" if vectors else "blocked"))
-        term.expect("ask_configuration = complete")
-        term.expect("sqlite-vec = " + ("available" if vectors else "unavailable"))
-        term.expect("provider_connection = not tested by status")
+        term.expect("Story Problem Solver")
+        local = term.expect("Model configuration")
+        marker = "✓" if vectors else "○" if "✗ SQLite".encode() in local else "✗"
+        assert (marker + " sqlite-vec").encode() in local, local
+        term.expect("✓ Solver model")
+        term.expect("demo")
+        term.expect("✓ Decision model")
+        term.expect("classifier")
+        term.expect("✓ Embedding model")
+        term.expect("embed")
+        term.expect("Local readiness")
+        term.expect("Ready" if vectors else "Blocked")
+        term.expect("Provider connection")
+        term.expect("Not tested")
         if tui:
             term.close_report()
         assert not server.calls

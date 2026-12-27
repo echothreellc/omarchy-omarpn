@@ -261,15 +261,12 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
     return scope;
 }
 
-// Interactive /ask requires all three roles. Diagnostics and benchmark arms
-// can still exercise individual models without a complete configuration.
 static QString vectorIssue(Llm::Cache::VectorStatus status) {
     using Status = Llm::Cache::VectorStatus;
     switch (status) {
     case Status::Ready: return {};
     case Status::NoSQLite: return QObject::tr("Use an OmaRPN build with SQLite support.");
-    case Status::Missing: return QObject::tr("On Omarchy, run this in a shell, then restart OmaRPN.") +
-                         "\nyay -S --needed sqlite-vec";
+    case Status::Missing: return "yay -S --needed sqlite-vec";
     case Status::Unsafe: return QObject::tr("Check ownership and permissions on /usr/lib and /usr/lib/vec0.so.");
     case Status::LoadFailed: return QObject::tr("Cannot load /usr/lib/vec0.so. Check SQLite and sqlite-vec compatibility.");
     case Status::TestFailed: return QObject::tr("The vector search test failed. Check the sqlite-vec installation.");
@@ -277,28 +274,69 @@ static QString vectorIssue(Llm::Cache::VectorStatus status) {
     Q_UNREACHABLE();
 }
 
-QString Workspace::askBlocker() const {
-    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
-    const auto issue = vectorIssue(Llm::Cache::probeVector());
-    if (issue.isEmpty()) return {};
-    return QObject::tr("/ask requires sqlite-vec to search worked examples. No question was sent.") +
-           "\n" + issue;
-}
-
-QString Workspace::askStatus() const {
-    const auto status = Llm::Cache::probeVector();
-    const auto issue = vectorIssue(status);
-    const bool configured = askConfigured();
-    QStringList lines;
-    lines << QString("ask_local = %1").arg(!issue.isEmpty() ? "blocked" : configured ? "ready" : "setup needed")
-          << QString("ask_configuration = %1").arg(configured ? "complete" : "incomplete")
-          << QString("SQLite = %1").arg(status == Llm::Cache::VectorStatus::NoSQLite ? "unavailable" : "available")
-          << QString("sqlite-vec = %1").arg(issue.isEmpty() ? "available" : "unavailable")
-          << "provider_connection = not tested by status";
-    if (!issue.isEmpty()) lines << issue;
+static QString askChecklist(const Config &config, Llm::Cache::VectorStatus status,
+                            const QString &title, QStringList *completed = nullptr) {
+    using Status = Llm::Cache::VectorStatus;
+    QStringList lines{title, {}, "  " + QObject::tr("Local requirements")};
+    const auto row = [&](const QString &mark, const QString &label, const QString &detail = {}) {
+        QString line = "  " + mark + " " + label;
+        if (!detail.isEmpty()) line = line.leftJustified(21) + " " + detail;
+        lines << line;
+    };
+    if (status == Status::NoSQLite) {
+        row("✗", "SQLite", vectorIssue(status));
+        row("○", "sqlite-vec");
+    } else {
+        row("✓", "SQLite");
+        row(status == Status::Ready ? "✓" : "✗", "sqlite-vec", vectorIssue(status));
+    }
+    lines << "" << "  " + QObject::tr("Model configuration");
+    const auto model = [&](const QString &label, const QString &key, const QString &example) {
+        auto value = config.value(key);
+        // Without a URL or explicit provider, show the first setup command.
+        if (key == "llm_provider" && config.value("llm_url").isEmpty()) value = config.saved.value(key);
+        if (value.isEmpty()) {
+            row("○", label, "/config set " + key + " " + example);
+        } else {
+            row("✓", label, value);
+            if (completed) *completed << lines.last();
+        }
+    };
+    model(QObject::tr("Provider"), "llm_provider", "ollama");
+    model(QObject::tr("Server URL"), "llm_url", "http://localhost:11434");
+    model(QObject::tr("Solver model"), "llm_model", "gemma4:26b-mlx");
+    model(QObject::tr("Decision model"), "llm_decision_model", "nimble:latest");
+    model(QObject::tr("Embedding model"), "llm_embedding_model", "nomic-embed-text:v1.5");
+    const auto mode = config.value("llm_retrieval_mode");
+    if (mode == "keywords") row("✗", QObject::tr("Retrieval"), "/config unset llm_retrieval_mode");
+    else row("✓", QObject::tr("Retrieval"), mode);
+    if (status == Status::Missing)
+        lines << "" << QObject::tr("Run yay in an Omarchy shell, then restart OmaRPN and run /ask again.");
     return lines.join('\n');
 }
 
+QString Workspace::askBlocker() const {
+    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
+    const auto status = Llm::Cache::probeVector();
+    if (status == Llm::Cache::VectorStatus::Ready) return {};
+    return askChecklist(preferences, status, QObject::tr("Story Problem Solver — Setup")) +
+           "\n\n" + QObject::tr("No question was sent.");
+}
+
+QString Workspace::askStatus() const {
+    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
+    const auto status = Llm::Cache::probeVector();
+    const auto readiness = status != Llm::Cache::VectorStatus::Ready ? QObject::tr("Blocked") :
+                           askConfigured() ? QObject::tr("Ready") : QObject::tr("Setup needed");
+    QStringList lines{askChecklist(preferences, status, QObject::tr("Story Problem Solver")), {},
+                      "  " + QObject::tr("Local readiness").leftJustified(24) + readiness,
+                      "  " + QObject::tr("Provider connection").leftJustified(24) + QObject::tr("Not tested"),
+                      {}, QObject::tr("Model settings and diagnostics")};
+    return lines.join('\n');
+}
+
+// Interactive /ask requires all three roles. Diagnostics and benchmark arms
+// can still exercise individual models without a complete configuration.
 bool Workspace::askConfigured() const {
     const auto mode = preferences.value("llm_retrieval_mode");
     return llm.enabled() && llm.canEmbed() && !preferences.value("llm_decision_model").isEmpty() &&
@@ -307,20 +345,9 @@ bool Workspace::askConfigured() const {
 
 QString Workspace::askSetup(QStringList *completed) const {
     if (completed) completed->clear();
-    QStringList lines{QObject::tr("Complete the following configuration to use /ask."),
-                      "SQLite + sqlite-vec  ✓", {}};
-    const auto example = [&](const QString &key, const QString &value) {
-        lines << "/config set " + key + " " + value;
-        if (completed && !preferences.saved.value(key).isEmpty()) *completed << lines.last();
-    };
-    example("llm_provider", "ollama");
-    example("llm_url", "http://localhost:11434");
-    example("llm_model", "gemma4:26b-mlx");
-    example("llm_decision_model", "nimble:latest");
-    example("llm_embedding_model", "nomic-embed-text:v1.5");
-    lines << "" << QObject::tr("Use your own server and models. Enter one command at a time.");
-    if (preferences.value("llm_retrieval_mode") == "keywords") lines << "/config unset llm_retrieval_mode";
-    return lines.join('\n');
+    return askChecklist(preferences, Llm::Cache::VectorStatus::Ready,
+                        QObject::tr("Story Problem Solver — Setup"), completed) +
+           "\n\n" + QObject::tr("Use your own server and models. Enter one command at a time.");
 }
 
 QString Workspace::configureAsk(const QString &command) {
