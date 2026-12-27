@@ -2,7 +2,7 @@
 set -eu
 case "$1" in
   builder) set -- build-base cmake ninja pkgconf qt6-qtbase-dev libedit-dev mpc1-dev mpfr-dev gmp-dev simdjson-dev ;;
-  runtime) set -- qt6-qtbase simdjson mpc1 gmp mpfr4 ;;
+  runtime) set -- qt6-qtbase simdjson mpc1 gmp libgmpxx mpfr4 ;;
   *) exit 2 ;;
 esac
 apk add --no-cache "$@" >&2

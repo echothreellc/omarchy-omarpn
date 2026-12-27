@@ -1038,7 +1038,7 @@ Network-facing containers require the Phase 5 deployment review.
 - [x] **4.7A** Review base images, runtime dependencies, licenses and the
   [container trust boundary](MCP-THREAT-MODEL.md#phase-47-container-review).
   Pin build inputs and define how to refresh them for security fixes.
-- [ ] **4.7B** Build a minimal multi-stage image from the same source
+- [x] **4.7B** Build a minimal multi-stage image from the same source
   revision as the Arch packages. Enable only the stdio transport. Use
   `omarpn-mcp` as the entrypoint and `--stdio` as the default argument.
   Exclude build tools, test probes, desktop assets and credentials.

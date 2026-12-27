@@ -23,6 +23,7 @@ libcurl curl
 libeconf MIT
 libffi MIT
 libgcc GPL-2.0-or-later AND LGPL-2.1-or-later
+libgmpxx LGPL-3.0-or-later OR GPL-2.0-or-later
 libgomp GPL-2.0-or-later AND LGPL-2.1-or-later
 libidn2 GPL-2.0-or-later OR LGPL-3.0-or-later
 libintl LGPL-2.1-or-later
