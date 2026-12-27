@@ -12,6 +12,9 @@ struct Request {
     QByteArray body;
 };
 
+class Credential;
+int admission(const Request &request, unsigned port, const Credential &credential);
+
 // One HTTP/1.1 request per connection. Admission runs before body collection.
 class Listener final : public QTcpServer {
 public:

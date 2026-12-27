@@ -26,8 +26,11 @@ add_test(NAME mcp-admission COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/mcp_admi
 set_tests_properties(mcp-admission PROPERTIES TIMEOUT 45)
 
 pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
-target_sources(omarpn-mcp PRIVATE credential.cpp)
+target_sources(omarpn-mcp PRIVATE credential.cpp admission.cpp)
 target_link_libraries(omarpn-mcp PRIVATE omarpn_mcp_http PkgConfig::SODIUM)
 add_test(NAME mcp-lifecycle COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_lifecycle.py
          $<TARGET_FILE:omarpn-mcp>)
 set_tests_properties(mcp-lifecycle PROPERTIES TIMEOUT 60)
+add_test(NAME mcp-auth COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_auth.py
+         $<TARGET_FILE:omarpn-mcp>)
+set_tests_properties(mcp-auth PROPERTIES TIMEOUT 45)

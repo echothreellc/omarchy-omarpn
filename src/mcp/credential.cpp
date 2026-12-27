@@ -114,3 +114,12 @@ Credential::~Credential() {
     if (directory >= 0) close(directory);
 }
 }
+
+bool Mcp::Credential::accepts(const QByteArray &authorization) const {
+    const auto space = authorization.indexOf(' ');
+    if (space != 6 || authorization.left(space).toLower() != "bearer") return false;
+    auto start = space + 1;
+    while (start < authorization.size() && authorization[start] == ' ') ++start;
+    return authorization.size() - start == sizeof token &&
+           sodium_memcmp(authorization.constData() + start, token, sizeof token) == 0;
+}

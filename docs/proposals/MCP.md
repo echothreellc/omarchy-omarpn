@@ -683,7 +683,7 @@ transport to be enabled.
 - [x] **1D** Add persistent files. Test ownership, mode, path replacement,
   malformed files, restart continuity, rotation and rejection of old secrets
   once 1E lands. Check normal and error output for leaks.
-- [ ] **1E** Enforce HTTP validation and authentication in the specified order.
+- [x] **1E** Enforce HTTP validation and authentication in the specified order.
   Test invalid credentials, Host, Origin, methods, media types, framing,
   timeouts and rejection before dispatch with the Phase 1 client.
 - [ ] **1F** Add human and JSON events, counters and redaction tests. Verify

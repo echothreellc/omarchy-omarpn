@@ -11,6 +11,7 @@ public:
     ~Credential();
     bool create(unsigned port);
     bool load(const QByteArray &path);
+    bool accepts(const QByteArray &authorization) const;
 
 private:
     int directory = -1, lock = -1, file = -1;

@@ -88,8 +88,9 @@ int main(int argc, char **argv) {
         std::fputs("Credential unavailable or unsafe\n", stderr);
         return 1;
     }
-    server.admit = [](const auto &) { return 503; };
-    server.complete = [](const auto &) { return 503; };
+    server.admit = [&](const auto &request) { return Mcp::admission(request, server.serverPort(), credential); };
+    // Phase 2 will attach MCP dispatch here. No JSON is executed by this endpoint.
+    server.complete = [](const auto &) { return 501; };
     QObject::connect(&notifier, &QSocketNotifier::activated, &app, [&] {
         notifier.setEnabled(false);
         server.close();
