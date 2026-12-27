@@ -902,7 +902,7 @@ Use the [benchmark targets](MCP-MATH.md#phase-45-benchmark-targets) to
 investigate how much more of the scientific calculator agents can use.
 The Phase 4 limits remain in effect until each change passes review.
 
-- [ ] **4.5A** Compare the full engine catalog with MCP discovery and
+- [x] **4.5A** Compare the full engine catalog with MCP discovery and
   execution. Record missing operations, current restrictions, reasons
   and reconsideration criteria. Prioritize useful agent tasks.
 - [ ] **4.5B** Benchmark scaling, memory use and numerical stability.

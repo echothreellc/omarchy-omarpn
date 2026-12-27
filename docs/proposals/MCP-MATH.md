@@ -187,3 +187,21 @@ concurrency, repetitions, cold and warm latency, tail latency, peak memory,
 wire bytes, cancellation delay and numerical error. Include ordinary and
 ill-conditioned cases. For every decision record the chosen limit, the
 binding constraint, supporting measurements and the trigger for review.
+
+### 4.5A — Catalog audit at e32686f
+
+Compared Backend operations, control words, reports and variable actions
+(program.cpp), statisticsKeys (backend.cpp), Decimal and Restricted with
+tests/mcp_approved.py and typed.cpp. The target table above records shape
+gaps. The frozen test inventory covers both discovery and execution.
+
+| Priority | Agent task and gap | Admission or reconsideration criterion |
+| --- | --- | --- |
+| First | Scientific formulas have 13 scalar tokens. Missing square, root, exp, ten, logx, inv, abs, neg, %, fact, inverse trig, hyperbolics, tau, phi and sign | Review real domains, angle metadata, growth and cumulative costs individually |
+| First | Engineering conversions cover selected units and only speed times time. Exact arithmetic lacks powers and fraction conversion | Verify dimensional and offset semantics, bound numerator and denominator growth before generalizing |
+| First | Vector and matrix arithmetic, solves and spectral analysis | Measure dense work, serialized size and residuals. Require convergence reporting for LU, LQ, QR, SVD, Schur and eigenvectors |
+| Next | Complex components, conjugation, polar forms, descriptive statistics, fits, probability tails and combinatorics | Define typed operands, branch conventions, sample semantics, convergence and exact integer bounds. Permutations and combinations need new primitives |
+| Later | Word arithmetic, bit operations, comparisons, list and string transforms, array generation and editing, stack manipulation | Require explicit widths, bounded copying, typed results and a concrete agent workflow |
+| Separate authority | Registers, history, configuration, clocks, randomness, UI, variables, equations, programs, control flow and evaluation | Keep outside stateless deterministic math. Require a new threat review before any state or interpreter access |
+
+Aliases and search terms grant no execution rights. Story permissions are independent.
