@@ -42,7 +42,7 @@ void Workspace::privateInput(Screen &screen) {
     if (line.trimmed().startsWith("/llm")) {
         const auto question = readAnswer(screen, {}, line.mid(end), true);
         if (question && !question->isEmpty()) {
-            view.reportTitle = "LLM";
+            view.reportTitle = QObject::tr("Retrieval Test");
             view.reportScheme.clear();
             view.report = commands.llm.retrieval("test", *question,
                 [&](const QString &) { return confirmQuestions(screen, commands.llm); }, commands.waitForModel).trimmed().split('\n');

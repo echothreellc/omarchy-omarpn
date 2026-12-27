@@ -338,6 +338,8 @@ def check_security(env, server, config, native):
     with terminal(env, "--fresh") as term:
         term.send("/llm models\r")
         provider = "Ollama" if native else "OpenAI-compatible"
+        if tui:
+            term.expect("Available Models")
         assert b"[y/N]" not in term.expect("Provider: " + provider)
         endpoint = f"http://127.0.0.1:{server.server_port}" + ("" if native else "/v1")
         term.expect("API endpoint: " + endpoint)
@@ -1126,7 +1128,9 @@ highlight = {highlight}
         if tui:
             term.close_report()
         term.send("/llm usa\t\r")
-        term.expect("LLM Usage")
+        if tui:
+            term.expect("LLM Usage")
+        term.expect("LLM Usage — Current Session")
         term.expect("Input tokens")
         term.expect("Output tokens")
         term.expect("Model listing")
@@ -1186,6 +1190,8 @@ highlight = {highlight}
                            XDG_CACHE_HOME=str(retrieval / "cache"))
         with terminal(private_env) as term:
             term.send("/llm retrieval status\r")
+            if tui:
+                term.expect("Retrieval Status")
             term.expect("not initialized")
             assert not server.calls
             if tui:

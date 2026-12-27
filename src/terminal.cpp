@@ -358,6 +358,10 @@ Reply Workspace::submit(QString line) {
             static const QRegularExpression testPrefix(R"(^/llm\s+retrieval\s+test\s+)");
             const auto end = testPrefix.match(line).capturedEnd();
             const auto query = end < 0 ? QString() : line.mid(end);
+            if (sub == "test") reply.topic = QObject::tr("Retrieval Test");
+            else if (sub == "status") reply.topic = QObject::tr("Retrieval Status");
+            else if (sub == "verify") reply.topic = QObject::tr("Index Verification");
+            else reply.topic = QObject::tr("Index Maintenance");
             output << llm.retrieval(sub, query, confirmModel, waitForModel) << Qt::endl;
             return reply;
         }
@@ -369,6 +373,9 @@ Reply Workspace::submit(QString line) {
             const auto status = askStatus();
             output << (formatAskStatus ? formatAskStatus(status) : status) << '\n';
         }
+        if (argument == "models") reply.topic = QObject::tr("Available Models");
+        if (argument == "usage") reply.topic = QObject::tr("LLM Usage");
+        if (argument == "inspect") reply.topic = QObject::tr("Request Inspection");
         const auto result = llm.diagnostics(argument, waitForModel);
         if (argument == "capabilities" || argument == "capabilities test") {
             reply.topic = QObject::tr("Model Capabilities");
@@ -378,8 +385,10 @@ Reply Workspace::submit(QString line) {
         if (argument == "test") output << QObject::tr("Test Result:") << ' ';
         output << (argument == "test" && formatTestResult ? formatTestResult(result) : result) << Qt::endl;
     } else if (command == "/config") {
+        reply.topic = QObject::tr("Settings");
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {
+        reply.topic = QObject::tr("Sessions");
         discardStory();
         llm.clearInspection();
         const auto previous = sessions.name();
