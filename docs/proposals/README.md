@@ -6,6 +6,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | --- | --- |
 | [Algebraic entry and RPN/ALG switching](ALGEBRAIC_MODE.md) | Single-tick calculations, terminal modes, MCP expressions and /ask review. |
 | [Cross-platform support](CROSS_PLATFORM.md) | Share the calculator engine and interface across Omarchy, macOS, Windows, and iOS. |
+| [Terminal containers](TERMINAL_CONTAINERS.md) | Deliver the CLI and TUI on macOS and Windows with a shared persistent Docker profile. |
 | [Standalone MCP server](MCP.md) | Plan HTTP, stdio and Unix socket access with a console, harness and Codex and ChatGPT acceptance tests. |
 | [MCP threat model](MCP-THREAT-MODEL.md) | Track trust boundaries, security controls, verification and release decisions. |
 | [Story problems in the CLI and TUI](LLM.md) | Use a local or hosted model to propose a calculation for isolated evaluation and review. |

@@ -291,6 +291,7 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
+- [ ] [Package the CLI and TUI in one terminal image](docs/proposals/TERMINAL_CONTAINERS.md) and verify persistent sessions, rendering and upgrades on macOS and Windows.
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.
 

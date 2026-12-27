@@ -2,6 +2,8 @@
 
 **Design proposal · Not implemented.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
+The [terminal container proposal](TERMINAL_CONTAINERS.md) covers Docker-based CLI and TUI distribution on macOS and Windows independently of these native ports.
+
 **Omarchy is OmaRPN’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
 
 Preserve live Omarchy theme and language changes, launcher integration, keyboard and touch controls, and the compact floating window that respects manual tiling. Continue building and testing native Arch packages for x86-64 and ARM64.
