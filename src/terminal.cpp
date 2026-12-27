@@ -48,6 +48,11 @@ QString modelCommandLabel(const QString &command) {
     return {};
 }
 
+static QStringList questionConsentHelp() {
+    return {QObject::tr("HTTPS and loopback ask for consent once per configuration in this session."),
+            QObject::tr("Remote HTTP sends text immediately without encryption or confirmation.")};
+}
+
 static QString modelHelp() {
     QStringList lines;
     auto group = [&](const QString &heading, const QStringList &commands) {
@@ -61,30 +66,38 @@ static QString modelHelp() {
     group(QObject::tr("Local checks"), {"status", "usage", "capabilities"});
     group(QObject::tr("Contacts the provider immediately. Charges may apply."),
           {"models", "test", "capabilities test"});
-    lines << QObject::tr("Tests do not grant permission to send /ask questions.");
+    lines << QObject::tr("No confirmation prompt. These commands do not authorize /ask.")
+          << QObject::tr("The tests use 2 + 2. The capabilities test can make several requests.");
     group(QObject::tr("Inspection (local)"), {"inspect on", "inspect", "inspect off"});
     lines << QObject::tr("Next request only. Questions may appear on screen and in scrollback.");
     group(QObject::tr("Local search index"),
           {"retrieval status", "retrieval verify", "retrieval prune", "retrieval clear"});
-    group(QObject::tr("May send examples or query text to the embedding provider"),
-          {"retrieval probe", "retrieval build", "retrieval repair", "retrieval rebuild", "retrieval test"});
+    group(QObject::tr("Embedding provider (charges may apply)"),
+          {"retrieval build", "retrieval repair", "retrieval rebuild", "retrieval probe", "retrieval test"});
+    lines << QObject::tr("Build, repair and rebuild may send bundled examples and functions without asking.")
+          << QObject::tr("Probe asks before sending a sample.")
+          << QObject::tr("Retrieval test sends TEXT to the embedding provider and shares consent with /ask.")
+          << questionConsentHelp();
     lines << "" << "/help /ask";
     return lines.join('\n');
 }
 
 static QString askSteps() {
-    return QStringList{
+    QStringList lines{
         "", QObject::tr("Check setup and destination with /llm status."),
         QObject::tr("Install sqlite-vec if missing. Enter /ask to finish setup."),
         QObject::tr("Choose a solver, a decision model and an embedding model."),
         QObject::tr("Use semantic or hybrid retrieval."),
         "", QObject::tr("Include quantities, units and the desired result."),
-        QObject::tr("The provider receives your question. Charges may apply."),
-        QObject::tr("Remote HTTP sends questions immediately without encryption."),
+        QObject::tr("Setup is local. Submitting a question can trigger several paid requests."),
+        QObject::tr("The provider receives your question and any revisions you submit."),
+    };
+    lines << questionConsentHelp() << QStringList{
         QObject::tr("Questions stay out of command history."),
         "", QObject::tr("Check the calculation and units. Edit or discard mistakes."),
         QObject::tr("Accept to put the result on the stack."), ""
-    }.join('\n');
+    };
+    return lines.join('\n');
 }
 
 CommandHelp lookupHelp(const Backend &engine, const QString &topic) {

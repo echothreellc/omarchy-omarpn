@@ -117,8 +117,13 @@ You can list models before choosing a solver. Without a configured API
 endpoint the report shows setup instructions and makes no request.
 Entering `/llm test` or `/llm capabilities test` also contacts the provider
 immediately. Each command authorizes only its own diagnostic requests.
-None of these commands grants permission to send personal questions. The `llm_consent` field in
-`/llm status` refers to question consent only.
+None of these commands grants permission to send personal questions.
+
+**`/llm retrieval test TEXT` sends your text** to the embedding provider.
+It shares the `llm_consent` setting shown by `/llm status` with `/ask`.
+Approving either command also authorizes the other until consent resets.
+HTTPS and loopback prompt on first use. Remote HTTP sends the text
+immediately without encryption or confirmation.
 
 To disable provider requests, run `/config unset llm_url`. Check
 `/llm status` in the same client. If the other client is already open,
@@ -301,7 +306,8 @@ documents and drops obsolete rows. A healthy cache needs no provider
 calls. If dimensions disagree without a majority, the affected catalog
 needs a full build. Structural corruption may require rebuilding all
 namespaces. Build sends missing bundled documents in batches
-of up to eight. Rebuild replaces the entire index after validation. Test builds
+of up to eight. Build, repair and rebuild can send bundled references
+without a confirmation prompt and may incur charges. Rebuild replaces the entire index after validation. Test builds
 on demand and sends the inline query to the embedding provider. The query
 stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores
 and example before trying the solver separately. No diagnostic invokes the solver.
