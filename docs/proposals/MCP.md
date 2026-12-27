@@ -976,6 +976,40 @@ choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
 local release decision is recorded, the opt-out build passes and users
 can connect an agent without building from source or enabling a service.
 
+### Phase 4.7 — Container distribution
+
+After native packaging, distribute a public, headless OCI image at
+`ghcr.io/echothreellc/omarpn-mcp`. Use GitHub Container Registry as the
+sole initial registry. Run one disposable stdio calculator per agent.
+Network-facing containers require the Phase 5 deployment review.
+
+- [ ] **4.7A** Review base images, runtime dependencies, licenses and the
+  [container trust boundary](MCP-THREAT-MODEL.md#phase-47-container-review).
+  Pin build inputs and define how to refresh them for security fixes.
+- [ ] **4.7B** Build a minimal multi-stage image from the same source
+  revision as the Arch packages. Enable only the stdio transport. Use
+  `omarpn-mcp` as the entrypoint and `--stdio` as the default argument.
+  Exclude build tools, test probes, desktop assets and credentials.
+- [ ] **4.7C** Run as a non-root user. Verify a read-only root filesystem,
+  disabled networking, no host mounts, dropped capabilities and no privilege
+  escalation. Exercise configurable CPU, memory and process limits. Check
+  termination, cleanup and recovery after resource exhaustion.
+- [ ] **4.7D** Test the final images on native `linux/amd64` and
+  `linux/arm64` runners with Docker and Podman. Verify discovery, math,
+  refusals, cancellation, EOF cleanup and clean protocol output. Scan each
+  image for vulnerabilities and produce a software bill of materials (SBOM).
+- [ ] **4.7E** Extend the release workflow to publish one signed multi-platform
+  index with provenance and SBOMs after both images pass. Preserve exact
+  version tags such as `0.9.0`. Advance `0.9` and `latest` only for eligible
+  stable releases. Keep any future `dev` tag separate. Document anonymous
+  pulls, digest pinning, verification and tested agent configurations for
+  both runtimes in the [manual](../manual/mcp.md).
+
+**Exit check.** From clean clients, pull the public image without registry
+credentials on both architectures. Verify the signed digest and source
+revision, then run an offline calculation through each documented agent
+configuration. Confirm the container exits and is removed on disconnect.
+
 ### Phase 5 — Authenticated network deployment
 
 - [ ] **5A** Complete the [deployment review](#lan-and-remote-access) before

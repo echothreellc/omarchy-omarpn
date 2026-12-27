@@ -318,6 +318,7 @@ still apply.
 | Phase 4 changes | Repeat permission, numerical and workload checks for each operation |
 | Phase 4.5 exit | Record operation budgets, isolation evidence and residual risks before network deployment |
 | Phase 4.6 exit | Review local release contracts, T003 and native package evidence for explicit activation, unchanged agent settings and transport isolation |
+| Phase 4.7 exit | Verify image provenance, registry permissions, runtime isolation and native test evidence for both architectures |
 | Phase 5 entry | Update the remote diagram, gateway trust and revocation model before deployment |
 | Phase 6 entry | Verify synthetic inputs, host data sharing and independent call budgets |
 | Phase 7 entry | Review isolation, handle custody, replay and retention before stateful calls |
@@ -326,6 +327,20 @@ still apply.
 Revisit affected rows when dependencies, protocol revisions, transports,
 privileges, logging destinations or tool permissions change. Keep retired
 IDs stable so prior release decisions remain traceable.
+
+### Phase 4.7 container review
+
+Treat the registry, build workflow and container runtime as separate trust
+boundaries. Restrict publishing credentials to trusted release jobs. Verify
+base digests, image contents, vulnerability dispositions and the signed
+release index. Keep registry credentials out of build layers and agent runs.
+
+Test the documented runtime restrictions with no host directories, runtime
+sockets or published ports. Keep application budgets in force. Container
+limits apply to the entire instance. Verify a failed instance cannot disrupt
+a separate calculator. T003 covers trusted host loopback only. Reopen the
+network review before enabling container HTTP, port forwarding or shared
+network namespaces.
 
 ### T003 local HTTP server identity
 

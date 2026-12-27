@@ -181,6 +181,7 @@ calculator state. It has no dependency on a running desktop or model provider.
 - [x] **Phase 4** — Provide [reviewed RPN math](docs/proposals/MCP-MATH.md), including quantities, fractions, vectors and bounded matrices. Retain 64 significant storage digits.
 - [x] **Phase 4.5** — [Expand mathematical capabilities within measured resource budgets](docs/proposals/MCP.md#phase-45--mathematical-capability-and-resource-expansion) before network deployment.
 - [ ] **Phase 4.6** — [Ship MCP in the default Linux build and main Arch package](docs/proposals/MCP.md#phase-46--default-build-and-packaging) for v0.9.0. Keep activation and agent registration explicit.
+- [ ] **Phase 4.7** — [Publish a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Start with isolated stdio on AMD64 and ARM64.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
 - [ ] **Phase 7** — Add private calculators, typed snapshots, step traces and atomic undo.

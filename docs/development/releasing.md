@@ -16,6 +16,10 @@ the intended version and branch for later releases.
   Record the local security decision and installed-package results from
   native x86_64 and aarch64 runners.
 
+- [ ] For releases distributing the [MCP container](../proposals/MCP.md#phase-47--container-distribution),
+  review native AMD64 and ARM64 test results, vulnerability findings, SBOMs
+  and publishing permissions before tagging.
+
 - [ ] For the first assistant release and changes to assistant behavior, run the
   [live evaluation](llm-evaluation.md#compare-releases) on the candidate.
   Record the commit, sanitized summary and regression review. Block sign-off
@@ -172,6 +176,11 @@ gh release view "$tag" --repo "$repo"
 ```
 
 ## 5. Verify and finish
+
+- [ ] For container releases, verify anonymous pulls of
+  `ghcr.io/echothreellc/omarpn-mcp`, both platform manifests, the signed
+  index digest, provenance, release aliases and offline stdio smoke tests.
+  Record the digest alongside the release revision.
 
 - [ ] Download the four published assets and both CI artifacts into a fresh
   directory. Verify each package against the release and compare every
