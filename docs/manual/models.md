@@ -10,6 +10,44 @@ connection. On narrow screens it appears below the title.
 
 See [live evaluation](../development/llm-evaluation.md) to benchmark models on curated questions.
 
+## Solver prerequisites and installation
+
+Run `/llm status` in the interactive CLI or TUI to see what’s missing.
+This check stays local. Only the story problem solver needs this setup.
+
+**On the computer running OmaRPN**, you need SQLite and the
+[sqlite-vec extension](https://aur.archlinux.org/packages/sqlite-vec),
+even if your models run elsewhere. On Omarchy, run this in a shell
+for any missing packages.
+
+```sh
+yay -S --needed sqlite sqlite-vec
+```
+
+Restart the CLI or TUI and run `/llm status` again. Look for a ✓ beside
+both local requirements. If either check fails, see
+[retrieval diagnostics](#retrieval-diagnostics).
+
+**On the model server**, you need a solver model, a decision model
+to classify questions and an embedding model to find relevant examples.
+If you already have an Ollama or OpenAI-compatible server with these
+models, go straight to [configuration](#configure-ask).
+
+To run Ollama locally, follow the [Linux installation guide](https://docs.ollama.com/linux).
+If the server isn’t already running, start it with `ollama serve`.
+In another shell, use [`ollama pull`](https://docs.ollama.com/cli) for
+each model you choose. For example, download the embedding model and
+list installed models with these commands.
+
+```sh
+ollama pull nomic-embed-text:v1.5
+ollama list
+```
+
+Use the names from `ollama list` for all three roles in the settings below.
+The example names are specific to one server. Choose models that run on
+your hardware.
+
 ## Configure /ask
 
 Run `/llm status` to check local readiness without contacting a provider.

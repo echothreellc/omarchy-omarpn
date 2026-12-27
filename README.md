@@ -32,7 +32,7 @@ Run `omarpn-cli` for an interactive prompt with Tab completion and built-in help
 
 In the interactive CLI or TUI, use `/ask` to describe a problem in plain language. The solver can run with [local models served by Ollama](docs/manual/models.md). It’s off by default.
 
-After setup, try this at the prompt.
+Follow the [solver prerequisites and installation guide](docs/manual/models.md#solver-prerequisites-and-installation), then try this at the prompt:
 
 ```text
 /ask I drove 180 miles in 2 hours and 30 minutes. What was my average speed in mph?
