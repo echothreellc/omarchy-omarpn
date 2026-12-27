@@ -229,12 +229,14 @@ implementation before building the listener. Keep dependencies optional.
    headers. Gateway mode needs its own explicit origin and authority policy.
 3. Authenticate before parsing JSON or extracting labels and tool names.
    Return a generic unauthorized event on failure.
-4. Decode one UTF-8 JSON object. Select a streaming parser that reports
-   member names before object construction. Track decoded names separately
+4. Decode one UTF-8 JSON object. Use simdjson On-Demand on the
+   bounded body. Inspect decoded keys before constructing application objects
+   as demonstrated in the [parser probe](MCP-THREAT-MODEL.md#parser-feasibility). Track decoded names separately
    in each object and reject duplicates, including escape-equivalent names.
    Test nested duplicates, invalid UTF-8, excess depth, trailing documents,
    unexpected containers and oversized IDs. Cap string IDs at 128 UTF-8
-   bytes and preserve supported numeric IDs exactly. See [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259#section-4).
+   bytes and preserve signed 64-bit integer IDs exactly. Reject fractional
+   and out-of-range numeric IDs without rounding. See [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259#section-4).
 5. Validate the envelope, metadata, tool schema and complete token plan.
    Queue bounded work fairly. Pass the remaining deadline to the evaluator.
    Bound queued output and discard late results after cancellation.
@@ -650,9 +652,10 @@ transport to be enabled.
 
 ### Phase 1 — TCP listener and operator console
 
-- [ ] **0** Before listener implementation, review the [local threat model](MCP-THREAT-MODEL.md),
-  budgets, authentication assumptions and protocol contracts. Select a
-  duplicate-aware JSON parser and demonstrate rejection on nested fixtures.
+- [x] **0** Reviewed the [local threat model](MCP-THREAT-MODEL.md),
+  budgets, authentication assumptions and protocol contracts. Selected
+  simdjson On-Demand and [tested nested duplicates](../../tests/mcp_parser.cpp).
+  Transport enforcement and release risk decisions remain open.
   Use commit prefix `MCP.1.0`, then `MCP.1.1A`, `MCP.1.1B` and so on.
 - [ ] **1A** Add an optional headless CMake target with selectable transports.
   Reject empty transport selection when building the server. Test missing,

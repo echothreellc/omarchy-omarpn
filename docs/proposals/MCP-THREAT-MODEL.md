@@ -1,6 +1,6 @@
 # OmaRPN MCP threat model
 
-**MCP.1.0 · Design review · Open**
+**MCP.1.0 · Initial design review complete · Release review open**
 Companion to the [server proposal](MCP.md). Covers the local stateless
 release in Phases 1–3. Later features have entry conditions below. No
 transport has been verified and no residual risk has been accepted.
@@ -169,6 +169,42 @@ there is a reproducible result for the relevant build and transport.
 | T020, T021 | 5A–5E | Test direct access denial, caller separation, wrong audience, scope, expiry, credential stripping and measured revocation delay on each approved route. |
 | T022–T024 | 7A–7C | Inspect model-visible context for handle leakage. Verify cross-grant denial, retry races, stale revisions, both history branches, expiry, capacity and close during commit. |
 | T025 | 8A–8C | Check every instruction against an independent grammar fixture. Reject external effects, enforce work and trace limits and preserve the original calculator on all failures. |
+
+## Parser feasibility
+
+**MCP.1.0 decision for T015.** Select simdjson On-Demand for the optional
+server. The [standalone probe](../../tests/mcp_parser.cpp) passed 25 of 25
+fixtures on x86-64 with simdjson 5.2.0, both normally and with AddressSanitizer,
+LeakSanitizer and UndefinedBehaviorSanitizer on the probe. Existing frontends
+do not depend on simdjson. Reproduce from the repository root with a C++17
+compiler and the simdjson development package installed.
+
+```sh
+mkdir -p build
+g++ -std=c++17 -Wall -Wextra -Werror tests/mcp_parser.cpp \
+  $(pkg-config --cflags --libs simdjson) -o build/mcp-parser
+build/mcp-parser
+```
+
+The probe checks the byte budget before copying into a padded buffer.
+It walks every accepted value, tracks decoded key views per object and
+rejects duplicate names before inserting fields into an application object.
+The views expire with the parser buffer. Copy validated fields into owned
+storage before asynchronous dispatch. Never reparse the original bytes
+with a second parser. Only publish a request after the whole walk succeeds.
+
+Fixtures include nested and escape-equivalent keys, independent sibling
+objects, malformed text, extra documents, exact integer ID 9007199254740993,
+128-byte string IDs, 12 container levels, 16 KiB bodies and recovery on
+the same parser. This checks JSON structure and ID representation only.
+An empty object is valid here and must fail envelope validation in 2A.
+Keep T015 open until integration tests cover schema and mirrored metadata.
+Repeat on ARM64 during dependency qualification. HTTP buffering, per-request
+memory and rate limits still require the 1B probe.
+
+**Decision on scope.** Proceed with isolated development under the local
+trust assumptions. Keep T003 open for the release maintainer. No listener
+or persistent client is authorized by the parser result.
 
 ## Implementation evidence and open decisions
 
