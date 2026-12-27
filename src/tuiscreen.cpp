@@ -364,6 +364,50 @@ void frame(int top, int left, int bottom, int width, const QString &title = {}) 
     if (!title.isEmpty()) put(top, left + 2, printable(" " + title + " "), width - 4, A_BOLD);
 }
 
+// Coordinates include the frame. Keep titles and security notices intact.
+struct ScrollFrame {
+    int top, bottom, left, rightEdge, titleEnd, topReserve = 0;
+
+    void draw(int first, int total, bool framed = true, int bottomReserve = 0) const {
+        const int height = bottom - top - 1;
+        if (height <= 0 || total <= height) return;
+        const int remaining = total - height - first;
+        if (framed) {
+            const int thumb = qMax(1, int(qint64(height) * height / total));
+            const int offset = int(qint64(first) * (height - thumb) / (total - height));
+            // Reverse the existing border so selection still recognizes the edge.
+            for (int i = 0; i < thumb; ++i)
+                mvchgat(top + 1 + offset + i, rightEdge, 1, A_REVERSE, COLOR_PAIRS > 3 ? 3 : 0, nullptr);
+        }
+        const int style = A_BOLD | COLOR_PAIR(5);
+        const int width = rightEdge - left + 1;
+        int start = titleEnd + 1;
+        QString below;
+        if (first) {
+            const auto up = " ↑ " + QObject::tr("%1 more").arg(first) + " ";
+            const int size = cells(printable(up));
+            if (start + size <= rightEdge - 1 - topReserve) {
+                put(top, start, printable(up), size, style);
+                start += size + 1;
+            } else below = up;
+        }
+        if (remaining) below += " ↓ " + QObject::tr("%1 more").arg(remaining) + " ";
+        const int available = width - 4 - bottomReserve;
+        if (cells(printable(below)) > available)
+            below = (below.contains("↑") ? QString(" ↑%1 ").arg(first) : QString()) +
+                    (remaining ? QString(" ↓%1 ").arg(remaining) : QString());
+        const int size = cells(printable(below));
+        if (size && size <= available)
+            put(bottom, left + 2 + (available - size) / 2, printable(below), size, style);
+
+        const auto range = (width < 50 ? QString("%1–%2/%3") : QObject::tr("%1–%2 of %3"))
+                               .arg(first + 1).arg(first + height).arg(total);
+        const auto label = printable(" " + range + " ");
+        const int column = rightEdge - 1 - topReserve - cells(label);
+        if (column >= start) put(top, column, label, cells(label), A_DIM);
+    }
+};
+
 void resizeNotice(const std::wstring &hint = {}) {
     const auto message = printable(QObject::tr("Resize to 40 x 10"));
     const bool boxed = LINES >= 4 && COLS >= 4 + qMax(cells(message), cells(hint));
@@ -459,6 +503,7 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
     // Wrap the original strings afresh on resize. Never feed display text back to the engine.
     const int top = LINES - 3 - height;
     const int margin = title.isEmpty() ? 0 : 2;
+    int titleEnd = left + 4 + cells(printable(title));
     if (margin) frame(top, left, LINES - 2, COLS - left, title);
     const int width = COLS - left - 2 * margin;
     std::vector<PanelRow> rows;
@@ -471,6 +516,7 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
         const auto notice = printable(message);
         const int column = 5 + cells(printable(title));
         if (column + cells(notice) + 3 <= COLS) {
+            titleEnd = column + cells(notice) + 2;
             put(top, column, L" " + notice + L" ", COLS - column - 1, noticeStyle);
         } else {
             // Keep the entire notice readable on narrow terminals.
@@ -505,6 +551,7 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
         } while (start < text.size());
     }
     scroll = qBound(0, scroll, qMax(0, int(rows.size()) - height));
+    if (!preview) ScrollFrame{top, LINES - 2, left, COLS - 1, titleEnd}.draw(scroll, rows.size(), margin != 0);
     for (int row = 0; row < height && row + scroll < int(rows.size()); ++row)
         rows[row + scroll].draw(top + 1 + row, left + margin, width,
                                 row + scroll < noticeRows ? noticeStyle : A_NORMAL);
@@ -747,6 +794,8 @@ static void stackPanel(View &view, int height, const Backend &engine) {
           QString(" %1/%2 ").arg(selection.level).arg(depth), COLOR_PAIR(3));
     selection.bottom = qBound(qMax(1, selection.level - height + 1), selection.bottom,
                               qMin(selection.level, qMax(1, depth - height + 1)));
+    ScrollFrame{top, bottom, 0, COLS - 1, 4 + cells(printable(QObject::tr("Stack Inspector"))), 11}
+        .draw(depth - selection.bottom - height + 1, depth);
     for (int i = 0; i < height && i + selection.bottom <= depth; ++i) {
         const int level = selection.bottom + i;
         const int row = bottom - 1 - i;
@@ -772,6 +821,7 @@ static void calculatorPanel(const Panel &panel, int height) {
     height -= extra;
     frame(1, 0, height + 2, COLS, panel.title);
     const int first = qMax(0, panel.selected - height + 1);
+    ScrollFrame{1, height + 2, 0, COLS - 1, 4 + cells(printable(panel.title))}.draw(first, panel.matches.size());
     if (panel.matches.isEmpty()) put(2, 2, printable(QObject::tr("No matches")), width);
     int column = 7;
     for (int i = first; i < first + height && i < panel.matches.size(); ++i)
@@ -828,6 +878,10 @@ static void menuPanel(Menu &menu, int height) {
         if (compact && !actions && !menu.items.isEmpty())
             right(top + height + 1, 2, width, " " + menu.items.at(menu.selected).context + " ", A_BOLD);
         const int first = qMax(0, menu.selected - height + 1);
+        const int reserved = compact && !actions && !menu.items.isEmpty()
+            ? cells(printable(menu.items.at(menu.selected).context)) + 2 : 0;
+        ScrollFrame{top, top + height + 1, 0, COLS - 1, 4 + cells(printable(menu.title()))}
+            .draw(first, menu.items.size(), true, reserved);
         if (menu.items.isEmpty()) put(top + 1, 2, printable(QObject::tr("No matches")), width);
         for (int i = first; i < first + height && i < menu.items.size(); ++i) {
             const auto &item = menu.items[i];
@@ -916,10 +970,11 @@ bool Screen::pendingInput() const {
 Event Screen::storyEvent(const QString &body, const QStringList &footer, int &scroll,
                          const Draft *input, StoryMode mode, const Backend *engine, const QStringList &dimmed,
                          const Answer *feedback) {
+    int page = 1;
     bool atEnd = false;
     if (!pasting) {
         erase();
-        track(false);
+        track(!small(), true);
         curs_set(input && !small() ? 1 : 0);
         if (small()) resizeNotice();
         else {
@@ -932,6 +987,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             const int lines = input ? qMin(draftHeight(layout), bottom - panelTop - 4) : 0;
             const int panelBottom = bottom - (input ? lines + 2 : 0);
             const int height = panelBottom - panelTop - 1;
+            page = height;
             std::vector<PanelRow> rows;
             for (const auto &line : body.split('\n')) {
                 const auto text = printable(line);
@@ -982,11 +1038,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
                 frame(panelTop, 0, panelBottom, COLS, title);
                 titleEnd = 4 + cells(printable(title));
             }
-            if (last) {
-                const auto position = QString(" ↑↓ %1/%2 ").arg(scroll + 1).arg(last + 1);
-                const bool fits = titleEnd + cells(printable(position)) <= COLS - 3;
-                right(fits ? panelTop : panelBottom, 8, COLS - 11, position);
-            }
+            ScrollFrame{panelTop, panelBottom, 0, COLS - 1, titleEnd}.draw(scroll, rows.size());
             for (int i = 0; i < height && i + scroll < int(rows.size()); ++i)
                 rows[i + scroll].draw(panelTop + 1 + i, 2, width);
             drawHints(footer);
@@ -1001,17 +1053,23 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
         if (refresh() == ERR) return {Key::Error};
     }
     auto event = next(mode == StoryMode::Waiting || mode == StoryMode::Diagnostic ? 25 : 75);
+    if (event.key == Key::WheelUp || event.key == Key::WheelDown) {
+        scroll = qMax(0, scroll + (event.key == Key::WheelUp ? -1 : 1));
+        return {Key::Idle};
+    }
     // Wrapped private drafts use arrows for cursor movement and page keys for the panel.
     if (input && mode == StoryMode::Normal && (event.key == Key::Up || event.key == Key::Down))
         return small() ? Event{Key::Idle} : event;
     switch (event.key) {
     case Key::Error: case Key::Close: stopping = 1; return {Key::Cancel};
     case Key::Interrupt: case Key::Quit: case Key::Escape: return {Key::Cancel};
+    case Key::Home: if (!input) scroll = 0; break;
+    case Key::End: if (!input) scroll = INT_MAX; break;
     case Key::Up: case Key::PageUp:
-        scroll = qMax(0, scroll - (event.key == Key::Up ? 1 : panelHeight()));
+        scroll = qMax(0, scroll - (event.key == Key::Up ? 1 : page));
         break;
     case Key::Down: case Key::PageDown:
-        scroll += event.key == Key::Down ? 1 : panelHeight();
+        scroll += event.key == Key::Down ? 1 : page;
         break;
     default: break;
     }
@@ -1080,8 +1138,10 @@ static void drawSource(SourceView &source, const Backend &engine, bool highlight
     const int height = LINES - 4;
     const int first = qMax(0, layout.current - height + 1);
     const auto [open, close] = source.delimiters();
-    frame(0, 0, LINES - 3, width + 10, (source.paused ? QObject::tr("Debug") : source.editing ? QObject::tr("Edit") : QObject::tr("Programs")) +
-          "  ·  " + source.name + (source.dirty() ? " *" : ""));
+    const auto title = (source.paused ? QObject::tr("Debug") : source.editing ? QObject::tr("Edit") : QObject::tr("Programs")) +
+          "  ·  " + source.name + (source.dirty() ? " *" : "");
+    frame(0, 0, LINES - 3, width + 10, title);
+    ScrollFrame{0, LINES - 3, 0, width + 9, 4 + cells(printable(title))}.draw(first, layout.rows.size());
     for (int i = first; i < int(layout.rows.size()) && i < first + height; ++i) {
         const auto &row = layout.rows[i];
         const int y = i - first + 1;

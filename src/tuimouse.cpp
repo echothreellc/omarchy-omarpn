@@ -9,13 +9,19 @@ void Screen::nativeSelection() {
     track(false);
 }
 
-void Screen::track(bool enable) {
+void Screen::track(bool enable, bool onlyWheel) {
     enable = enable && !native && !clipboard.isEmpty();
+    if (wheelOnly != onlyWheel) pointer = {};
+    wheelOnly = onlyWheel;
     if (enable == tracking) return;
     pointer = {};
     if (enable) {
         const mmask_t mask = BUTTON1_PRESSED | BUTTON1_RELEASED | REPORT_MOUSE_POSITION;
-        if (!has_key(KEY_MOUSE) || (mousemask(mask, nullptr) & mask) != mask) {
+        mmask_t requested = mask;
+#ifdef BUTTON5_PRESSED
+        requested |= BUTTON4_PRESSED | BUTTON5_PRESSED;
+#endif
+        if (!has_key(KEY_MOUSE) || (mousemask(requested, nullptr) & mask) != mask) {
             mousemask(0, nullptr);
             native = true;
             return;
@@ -40,6 +46,11 @@ Event Screen::mouseEvent() {
         pointer = {};
         return {Key::Redraw};
     }
+#ifdef BUTTON5_PRESSED
+    if (!pointer.down && (event.bstate & BUTTON4_PRESSED)) return {Key::WheelUp};
+    if (!pointer.down && (event.bstate & BUTTON5_PRESSED)) return {Key::WheelDown};
+#endif
+    if (wheelOnly) return {Key::Idle};
     if (!pointer.down && (event.bstate & BUTTON1_PRESSED)) {
         const bool repeat = pointer.x == x && pointer.y == y && pointer.lastClick.isValid()
                          && pointer.lastClick.elapsed() < 400 && pointer.clicks < 3;
@@ -88,6 +99,7 @@ QString Screen::selectedText(bool highlight) {
         };
         const int anchor = index(pointer.x);
         if (anchor >= int(line.size())) continue;
+        if (line.find_first_of(L"╭╰") != line.npos && line.find_first_of(L"╮╯") != line.npos) continue;
         const auto edge = wcwidth(L'╭') == 1 ? L"│╭╮╰╯─" : L"|";
         if (line.find_first_of(edge, anchor) == size_t(anchor)) continue;
         const auto left = line.find_last_of(edge, anchor);

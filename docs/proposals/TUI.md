@@ -1072,6 +1072,7 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 | 7 | [Debugger](#phase-7-milestones) | Step through nested calls on an isolated stack with execution limits |
 | 8 | Matrix Writer and dataset grid | Edit a rectangular array, cancel a ΣDAT paste and undo a completed dataset edit |
 | 9 | [Polish and release readiness](#phase-9-milestones) | Verify keyboard navigation, translations, numerical parity and the package contents |
+| 10 | [Scrollable panes](#phase-10-milestones) | Find hidden text and navigate to either end at 40 × 10 |
 
 ### Phase 9 milestones
 
@@ -1086,6 +1087,13 @@ Each phase should leave the ordinary CLI usable and its tests passing.
 
 Before publishing, complete the [release checklist](../development/releasing.md),
 including package checks on both architectures.
+
+### Phase 10 milestones
+
+**10A. Scroll indicators (complete).** Show hidden row counts, the visible
+range and a proportional marker on existing pane borders. Preserve security
+warnings, selection and editor keys. Check the first, middle and last page,
+resize until everything fits, and verify monochrome and mouse navigation.
 
 ## Verification
 

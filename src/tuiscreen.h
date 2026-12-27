@@ -128,9 +128,9 @@ private:
         bool down = false;
         QElapsedTimer lastClick;
     } pointer;
-    bool native = false, tracking = false;
+    bool native = false, tracking = false, wheelOnly = false;
     bool copyFailed = false;
-    void track(bool enable);
+    void track(bool enable, bool onlyWheel = false);
     Event mouseEvent();
     QString selectedText(bool highlight);
     bool finish();

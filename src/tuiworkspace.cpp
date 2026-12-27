@@ -411,6 +411,15 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    if (event.key == Key::WheelUp || event.key == Key::WheelDown) {
+        if (view.grid || (view.source && view.source->test.isEmpty()) ||
+            (!view.source && !view.inspector && view.menu.page == Page::None &&
+             view.panel.id.isEmpty() && view.report.isEmpty())) return true;
+        const bool up = event.key == Key::WheelUp;
+        if (view.inspector && !view.inspector->array.isEmpty())
+            event.key = up ? Key::PageUp : Key::PageDown;
+        else event.key = up ? Key::Up : Key::Down;
+    }
     const bool filtering = view.palette && (view.palette == View::Files || view.palette == View::HelpTopics ||
                                             event.key != Key::Text || event.character != L' ');
     const bool pending = paletteDelay.isValid();
@@ -493,7 +502,8 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             return true;
         }
         if ((!selection.plain.isEmpty() || selection.expanded) &&
-            (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown)) {
+            (key == Key::Home || key == Key::End || key == Key::Up || key == Key::Down ||
+             key == Key::PageUp || key == Key::PageDown)) {
             scroll(selection.scroll);
             return true;
         }

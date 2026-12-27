@@ -51,6 +51,8 @@ precision.
    after the [v0.9.0 retrospective](docs/development/releases/v0.9.0.md).
    Detect skipped conversation tests and check GHCR readiness before tagging.
    Start documentation checks with manual links and a worked example.
+   [TUI 10A](docs/proposals/TUI.md#phase-10-milestones) adds scroll
+   indicators to long terminal reports, lists and program views.
 3. **Candidates if capacity allows.** Choose at most one of named registers,
    temperature differences or a focused solver accuracy fix. For solver work,
    compare against the [approved baseline](docs/development/llm-14.md) and

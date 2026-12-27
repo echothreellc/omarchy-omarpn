@@ -1113,6 +1113,29 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     assert lines[6:9] == [b"[[1 2] [3 4]] det", b"clear", b"<< 3 * >> triple sto"]
     assert len(lines) == 13
 
+    # The frame counts rendered rows and leaves the full viewport available.
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"1 " * 30 + b"\rstack\r\x0c")
+        t.expect("1–19 of 30".encode())
+        t.expect("↓ 11 more".encode())
+        t.resize(40, 10)
+        t.expect("1–6/30".encode())
+        t.send(b"\033[6~\x0c")
+        t.expect("↑ 6 more".encode())
+        t.expect("7–12/30".encode())
+        t.expect("↓ 18 more".encode())
+        t.send(b"\033OF\x0c")
+        t.expect("↑ 24 more".encode())
+        t.expect("25–30/30".encode())
+        t.send(b"\033OH\x0c")
+        t.expect("1–6/30".encode())
+        t.resize(80, 40)
+        t.expect(b"Stack")
+        screen = t.expect(b"X 1")
+        assert b"more" not in screen and b"of 30" not in screen
+        t.send(b"\r\x04")
+
     examples = Path(__file__).resolve().parents[1] / "docs/examples"
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
@@ -1736,6 +1759,15 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"\033[?1002h")
+        t.send(b"1 " * 30 + b"\rstack\r")
+        t.expect("↓ 11 more".encode())
+        mouse(5, 5, button=65)
+        t.send(b"\x0c")
+        t.expect("2–20 of 30".encode())
+        mouse(5, 5, button=64)
+        t.send(b"\x0c")
+        t.expect("1–19 of 30".encode())
+        t.send(b"\rclear\r")
         matrix = b"[[1.234567890123456789 1/3][4 5]]"
         t.send(matrix + b"\r" + f11 + b" \033OCy")
         copied(b"1/3")

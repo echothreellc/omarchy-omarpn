@@ -297,6 +297,20 @@ Esc cancels a drag. **Ctrl+O → Native selection** returns mouse selection
 to the terminal for the rest of the session. SSH, missing clipboard support
 and failed writes use native selection automatically.
 
+## Scrolling long reports
+
+Look for **↓ 12 more** along the bottom border or **↑ 6 more** at the top.
+These counts include wrapped rows. The right border marks your position,
+and **7–12 of 24** shows which rows you can see. On narrow screens the
+range shortens to **7–12/24** or disappears to leave room for the title
+and warnings. Both arrows can share the bottom border. The indicators
+disappear when the text fits.
+
+In a report, use Up and Down for one row, PgUp and PgDn for a page,
+Home and End for either end, and Esc to return. The mouse wheel works
+when TUI mouse tracking is active. While editing a question, use PgUp
+and PgDn to scroll the report without moving the cursor.
+
 ## History and results
 
 Ctrl+R searches history as you type. Repeat Ctrl+R for older matches,

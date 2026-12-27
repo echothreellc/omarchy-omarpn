@@ -7,7 +7,7 @@
 
 namespace Tui {
 enum class Key {
-    Idle, Redraw, Close, Quit, Error, Enter, Cancel, Left, Right, Home, End, Backspace, Delete, Text,
+    Idle, Redraw, WheelUp, WheelDown, Close, Quit, Error, Enter, Cancel, Left, Right, Home, End, Backspace, Delete, Text,
     Up, Down, PageUp, PageDown, Escape, Interrupt, Help, Actions, Tab, BackTab,
     WordLeft, WordRight, SelectLeft, SelectRight, CutStart, CutEnd, CutWord, Yank, UndoEdit, RedoEdit,
     Debug, Breakpoint, Panel, Inspect, Previous, Next, Newline, Paste, Search, External, CopyExpression

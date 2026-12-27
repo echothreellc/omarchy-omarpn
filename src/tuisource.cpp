@@ -177,7 +177,9 @@ void Workspace::sourceInput(Event event, Screen &screen, QTextStream &output, QS
     auto &buffer = source.buffer;
     const auto key = event.key;
     if (!source.test.isEmpty()) {
-        const auto step = screen.panelHeight();
+        const auto step = screen.panelHeight() + 4;
+        if (key == Key::Home) source.scroll = 0;
+        if (key == Key::End) source.scroll = INT_MAX;
         if (key == Key::Down || key == Key::PageDown) source.scroll += key == Key::Down ? 1 : step;
         if (key == Key::Up || key == Key::PageUp) source.scroll -= key == Key::Up ? 1 : step;
         if (key == Key::Escape || key == Key::Quit || key == Key::Cancel || key == Key::Enter)
