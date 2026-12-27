@@ -210,13 +210,25 @@ input, including for unauthenticated clients.
 | Serialized response including both result forms | 32 KiB |
 | Idle connection / blocked response write | 15 s / 5 s |
 
-Check [Qt HTTP Server configuration](https://doc.qt.io/qt-6/qhttpserverconfiguration.html)
-on x86-64 and ARM64. Keep-alive controls arrived in Qt 6.10, body, URL
-and header controls in 6.11 and connection limits in 6.12. Verify absolute
-receive deadlines separately from idle timeouts. A size check in a route
-handler comes too late if the library has already buffered the body.
-Demonstrate enforcement in the HTTP stack or select another bounded
-implementation before building the listener. Keep dependencies optional.
+**1B selection.** Use Qt Network with llhttp 9 for incremental HTTP/1.1
+parsing. This lets us cap wire bytes and enforce absolute deadlines before
+routing, independent of [Qt HTTP Server version-specific controls](https://doc.qt.io/qt-6/qhttpserverconfiguration.html).
+Accept one request per connection, close after the response and cap chunked
+wire data at 32 KiB in addition to the decoded body limit. Reject trailers,
+folded headers, repeated field names, upgrades and Expect. Use a global
+bucket of 64 connections replenished at 32 per second, including failed
+authentication. This allows two waves of 32 clients. Return 429 on rate
+exhaustion and close excess connections at the hard concurrency cap.
+
+The [disposable probe](../../tests/mcp_admission.py) measured the following
+with 30 incomplete bodies, an idle client and a healthy request. Timings
+are sample observations. QEMU peak RSS includes emulator costs. Neither
+measurement predicts production arithmetic throughput.
+
+| Arch Linux build | Peak RSS (KiB) | Oversize refusal | Healthy request | Receive timeout | Accepted burst |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64 | 17732 | 0.16 ms | 0.35 ms | 5.00 s | 64/96 |
+| ARM64 under QEMU | 29972 | 1.94 ms | 1.77 ms | 5.01 s | 64/96 |
 
 1. Cap connections, bytes, header counts and elapsed time during reception.
    Reject ambiguous framing, conflicting lengths, unsupported content
@@ -244,8 +256,7 @@ implementation before building the listener. Keep dependencies optional.
    may reuse JSON-RPC IDs. Keep cancelled workers charged against capacity
    until they exit. Verify library thread safety before enabling parallelism.
 
-Measure and set sustained and burst rate limits in 1B, including discovery
-and authentication failures. Limit work globally, per connection and per credential. Start with one
+Limit work globally, per connection and per credential. Start with one
 outstanding evaluation per connection. A shared local token represents
 one principal, so its quota covers all local clients. Neither loopback IP
 nor a self-reported label distinguishes callers. Test a healthy client
@@ -662,7 +673,7 @@ transport to be enabled.
   repeated, mixed, unsupported and mismatched selectors including piped stdin.
   Verify failure creates no listener, token or protocol output. Preserve
   existing builds on both architectures.
-- [ ] **1B** Build a disposable HTTP probe and minimal automated test client.
+- [x] **1B** Build a disposable HTTP probe and minimal automated test client.
   Verify [admission limits](#http-admission-and-resource-limits) before
   choosing the library. Measure memory, deadlines and responsiveness with
   incomplete, oversized and stalled requests on x86-64 and ARM64.

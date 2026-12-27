@@ -13,3 +13,14 @@ add_test(NAME version-omarpn-mcp COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/ver
          $<TARGET_FILE:omarpn-mcp> ${PROJECT_VERSION})
 add_test(NAME mcp-options COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/mcp_options.py
          $<TARGET_FILE:omarpn-mcp>)
+
+pkg_check_modules(LLHTTP REQUIRED IMPORTED_TARGET libllhttp>=9)
+add_library(omarpn_mcp_http STATIC http.cpp)
+target_compile_options(omarpn_mcp_http PRIVATE -Wall -Wextra)
+target_include_directories(omarpn_mcp_http PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(omarpn_mcp_http PUBLIC Qt6::Network PRIVATE PkgConfig::LLHTTP)
+add_executable(omarpn-mcp-probe ${PROJECT_SOURCE_DIR}/tests/mcp_probe.cpp)
+target_link_libraries(omarpn-mcp-probe PRIVATE omarpn_mcp_http)
+add_test(NAME mcp-admission COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/mcp_admission.py
+         $<TARGET_FILE:omarpn-mcp-probe>)
+set_tests_properties(mcp-admission PROPERTIES TIMEOUT 45)

@@ -1,0 +1,210 @@
+#include "http.h"
+
+#include <QNetworkProxy>
+#include <QTcpSocket>
+#include <QTimer>
+#include <llhttp.h>
+#include <unistd.h>
+
+namespace Mcp {
+namespace {
+constexpr int headerLimit = 16384, bodyLimit = 16384;
+constexpr int idleMs = 15000, receiveMs = 5000, writeMs = 5000;
+
+const char *reason(int status) {
+    switch (status) {
+    case 204: return "No Content";
+    case 400: return "Bad Request";
+    case 401: return "Unauthorized";
+    case 403: return "Forbidden";
+    case 404: return "Not Found";
+    case 405: return "Method Not Allowed";
+    case 408: return "Request Timeout";
+    case 413: return "Content Too Large";
+    case 414: return "URI Too Long";
+    case 415: return "Unsupported Media Type";
+    case 417: return "Expectation Failed";
+    case 429: return "Too Many Requests";
+    case 431: return "Request Header Fields Too Large";
+    case 501: return "Not Implemented";
+    default: return "Service Unavailable";
+    }
+}
+
+class Connection final : public QTcpSocket {
+    Listener &server;
+    QTimer timer;
+    llhttp_t parser{};
+    Request request;
+    QByteArray line, name, value;
+    int headerBytes = 0, wireBytes = 0;
+    bool started = false, headersDone = false, writing = false;
+    int rejection = 400;
+
+    static Connection &self(llhttp_t *p) {
+        return *static_cast<Connection *>(p->data);
+    }
+
+    static llhttp_settings_t callbacks() {
+        llhttp_settings_t settings;
+        llhttp_settings_init(&settings);
+        settings.on_url = [](llhttp_t *p, const char *s, size_t n) {
+            self(p).request.target.append(s, n);
+            return 0;
+        };
+        settings.on_header_field = [](llhttp_t *p, const char *s, size_t n) {
+            if (p->flags & F_TRAILING) return int(HPE_USER);
+            self(p).name.append(s, n);
+            return 0;
+        };
+        settings.on_header_value = [](llhttp_t *p, const char *s, size_t n) {
+            self(p).value.append(s, n);
+            return 0;
+        };
+        settings.on_header_value_complete = [](llhttp_t *p) {
+            auto &c = self(p);
+            auto &headers = c.request.headers;
+            const auto key = c.name.toLower();
+            if (headers.contains(key)) return -1;
+            if (headers.size() >= 64) {
+                c.rejection = 431;
+                return -1;
+            }
+            headers.insert(key, c.value.trimmed());
+            c.name.clear();
+            c.value.clear();
+            return 0;
+        };
+        settings.on_headers_complete = [](llhttp_t *p) {
+            auto &c = self(p);
+            if (p->http_major != 1 || p->http_minor != 1 || p->upgrade) return -1;
+            c.request.method = llhttp_method_name(static_cast<llhttp_method_t>(p->method));
+            const auto &headers = c.request.headers;
+            if (headers.contains("transfer-encoding") &&
+                (headers.value("transfer-encoding").toLower() != "chunked" ||
+                 headers.contains("content-length"))) return -1;
+            if (headers.contains("trailer")) return -1;
+            int status = 0;
+            if (c.request.target.size() > 1024) status = 414;
+            else if (p->content_length > bodyLimit) status = 413;
+            else if (headers.contains("content-encoding")) status = 415;
+            else if (headers.contains("expect")) status = 417;
+            else status = c.server.admit(c.request);
+            if (status) {
+                c.rejection = status;
+                return -1;
+            }
+            c.headersDone = true;
+            return 0;
+        };
+        settings.on_chunk_header = [](llhttp_t *p) {
+            auto &c = self(p);
+            if (p->content_length <= size_t(bodyLimit - c.request.body.size())) return 0;
+            c.rejection = 413;
+            return -1;
+        };
+        settings.on_body = [](llhttp_t *p, const char *s, size_t n) {
+            auto &c = self(p);
+            if (n > size_t(bodyLimit - c.request.body.size())) {
+                c.rejection = 413;
+                return int(HPE_USER);
+            }
+            c.request.body.append(s, n);
+            return 0;
+        };
+        settings.on_message_complete = [](llhttp_t *) { return int(HPE_PAUSED); };
+        return settings;
+    }
+
+public:
+    void reply(int status) {
+        writing = true;
+        timer.start(writeMs);
+        QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " " + reason(status) +
+                              "\r\nConnection: close\r\nCache-Control: no-store\r\n";
+        if (status != 204) response += "Content-Length: 0\r\n";
+        if (status == 405) response += "Allow: POST\r\n";
+        if (status == 401) response += "WWW-Authenticate: Bearer\r\n";
+        write(response + "\r\n");
+        disconnectFromHost();
+    }
+
+private:
+    void consume() {
+        if (writing) return;
+        if (!started) {
+            started = true;
+            timer.start(receiveMs);
+        }
+        while (bytesAvailable()) {
+            // Feed complete CRLF lines to the parser until admission. Enforce
+            // wire limits even for whitespace the parser would otherwise skip.
+            QByteArray bytes;
+            if (!headersDone) {
+                char ch;
+                if (!getChar(&ch)) return;
+                if (++headerBytes > headerLimit || line.size() >= 4096) return reply(431);
+                line.append(ch);
+                if (ch != '\n') continue;
+                if (!line.endsWith("\r\n") || line.startsWith(' ') || line.startsWith('\t'))
+                    return reply(400);
+                bytes.swap(line);
+            } else {
+                bytes = read(4096);
+                wireBytes += bytes.size();
+                if (wireBytes > 2 * bodyLimit) return reply(413);
+            }
+            const auto result = llhttp_execute(&parser, bytes.constData(), bytes.size());
+            if (result == HPE_PAUSED) {
+                if (!headersDone || llhttp_get_error_pos(&parser) != bytes.constData() + bytes.size()
+                    || bytesAvailable()) return reply(400);
+                return reply(server.complete(request));
+            }
+            if (result != HPE_OK) return reply(rejection);
+        }
+    }
+
+public:
+    explicit Connection(Listener &owner) : QTcpSocket(&owner), server(owner) {
+        static const auto settings = callbacks();
+        llhttp_init(&parser, HTTP_REQUEST, &settings);
+        parser.data = this;
+        setReadBufferSize(4096);
+        timer.setTimerType(Qt::PreciseTimer);
+        timer.setSingleShot(true);
+        connect(&timer, &QTimer::timeout, this, [this] {
+            if (writing || !started) abort();
+            else reply(408);
+        });
+        connect(this, &QTcpSocket::readyRead, this, &Connection::consume);
+        connect(this, &QTcpSocket::disconnected, this, &QObject::deleteLater);
+        timer.start(idleMs);
+    }
+};
+}
+
+Listener::Listener() {
+    setProxy(QNetworkProxy::NoProxy);
+    clock.start();
+    setListenBacklogSize(32);
+}
+
+void Listener::incomingConnection(qintptr descriptor) {
+    if (active >= 32 || !admit || !complete) {
+        ::close(descriptor);
+        return;
+    }
+    const auto now = clock.elapsed();
+    credits = qMin<qint64>(64000, credits + (now - updated) * 32);
+    updated = now;
+    auto *client = new Connection(*this);
+    if (!client->setSocketDescriptor(descriptor)) {
+        delete client;
+        return;
+    }
+    ++active;
+    connect(client, &QTcpSocket::disconnected, this, [this] { --active; });
+    if (credits < 1000) client->reply(429);
+    else credits -= 1000;
+}
+}
