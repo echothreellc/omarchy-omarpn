@@ -85,7 +85,7 @@ and Ctrl+Y pastes the last cut. Ctrl+_ undoes an edit. Ctrl+O offers
 [Esc or Ctrl+G](README.md#cancelling-an-interaction) backs out of an open
 view. At the main prompt use **Esc** to release a selection, clear one line
 immediately or confirm discarding multiple lines. Ctrl+G opens the editor
-here and copies the expression in Results. Ctrl+L repaints.
+here. Ctrl+L repaints.
 The prompt uses the CLI token colors. Set `highlight = off` in the CLI config
 to disable syntax colors alone, or use `--no-color` for monochrome output.
 
@@ -300,7 +300,7 @@ to submit. Esc or Ctrl+G restores the original draft and cursor.
 **Alt+H** opens numbered command history. Search and press Enter to edit.
 **Alt+R** browses stored results. Tab switches between the two lists.
 In Results, Enter recalls the original value and Space inspects it.
-Ctrl+Y copies the value and Ctrl+G copies its expression. Press → to
+Ctrl+Y copies the value and Alt+Y copies its expression. Press → to
 load the expression into the editor for review before running it again.
 
 Open `stack`, `regs`, `vars`, `status`, `/results` or `/history` and

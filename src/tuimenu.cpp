@@ -87,6 +87,9 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
     common.append({Action::None, "Home / End", QObject::tr("First / last item"), QObject::tr("Lists and reports")});
     common.append({Action::None, "Shift+Tab", QObject::tr("Previous tab"), QObject::tr("Panels")});
+    const auto results = QObject::tr("Results");
+    common.append({Action::None, "Ctrl+Y", QObject::tr("Copy value"), results});
+    common.append({Action::None, "Alt+Y", QObject::tr("Copy") + " " + QObject::tr("Expression"), results});
     const auto programs = QObject::tr("Programs");
     common.append({Action::None, "Ctrl+T", QObject::tr("Debug"), programs});
     common.append({Action::None, "Ctrl+B", QObject::tr("Breakpoint"), programs});

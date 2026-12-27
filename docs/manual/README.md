@@ -95,6 +95,5 @@ model answer. At an empty calculator prompt the stack stays unchanged.
 | Model request | Stop waiting for the response |
 
 The terminal clients distinguish a standalone Esc from the start of a key
-sequence. Ctrl+G needs no such delay. Two TUI shortcuts take priority. At
-the main prompt **Ctrl+G** opens the external editor. In Results **Ctrl+G**
-copies the expression. Use **Esc** to cancel in those two places.
+sequence. Ctrl+G needs no such delay. At the TUI main prompt, Ctrl+G
+opens the external editor. Use Esc there. In Results, Alt+Y copies the expression.

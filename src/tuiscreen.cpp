@@ -86,6 +86,7 @@ bool Screen::open(bool color, bool highlight) {
     }
     // Reserve Alt shortcuts without interpreting their Escape prefix as a
     // request to discard the draft. Do not override terminfo function keys.
+    define_key("\033y", KEY_MAX + 12);
     define_key("\033r", KEY_MAX + 9);
     define_key("\033h", KEY_MAX + 8);
     define_key("\033m", KEY_MAX + 7);
@@ -203,6 +204,7 @@ Event Screen::next(int timeout) {
         }
         if (pasting) return {Key::Idle};
         switch (c) {
+        case KEY_MAX + 12: return {Key::CopyExpression};
         case KEY_MAX + 11: return {Key::Panel, 'P'};
         case KEY_MAX + 10: return {Key::Panel, 'S'};
         case KEY_MAX + 9: return {Key::Panel, 'R'};

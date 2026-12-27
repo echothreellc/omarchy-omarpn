@@ -1661,10 +1661,15 @@ else:
         t.expect(b"OmaRPN")
         t.send(b"49 sqrt\r\033r\x0c")
         t.expect(b"Results [1]")
-        t.send(b"\x07")
+        t.send(b"\x19")
         t.expect(b"Copied")
+        assert clipboard.read_bytes() == b"7"
+        t.send(b"\033y\x0c")
+        t.expect(b"Results [1]")
         assert clipboard.read_bytes() == b"49 sqrt"
-        t.send(b"\033\x04")
+        t.send(b"\x07\x0c")
+        t.expect(b"X 1")
+        t.send(b"\x04")
 
     def mouse(x, y=22, button=0, release=False):
         t.send(f"\033[<{button};{x};{y}".encode() + (b"m" if release else b"M"))
@@ -1690,7 +1695,9 @@ else:
         copied(matrix)
         t.send(b"t")
         copied(b"1.234567890123456789\t1/3\n4\t5")
-        t.send(b"\033y")
+        t.send(b"\033\x0c")
+        t.expect(b"Stack Inspector")
+        t.send(b"y")
         copied(matrix)
         t.send(b"\033\x04")
 

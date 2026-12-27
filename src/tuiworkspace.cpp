@@ -411,12 +411,11 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
-    // Ctrl+G belongs to the external editor and Results only when those
-    // views have focus. Overlays receive the same event as standalone Esc.
+    // Ctrl+G opens the editor only at the main prompt. Overlays receive the same event as standalone Esc.
     if (event.key == Key::External &&
         (view.grid || view.source || view.inspector || view.search || !view.candidates.isEmpty() ||
          view.menu.page != Page::None || !view.report.isEmpty() ||
-         (!view.panel.id.isEmpty() && view.panel.id != "Alt+R")))
+         !view.panel.id.isEmpty()))
         event.key = Key::Escape;
     const bool filtering = view.palette && (view.palette == View::Files || view.palette == View::HelpTopics ||
                                             event.key != Key::Text || event.character != L' ');
