@@ -76,7 +76,7 @@ See the [example programs](../examples/README.md) for runnable scripts and games
 
 ## Cancelling an interaction
 
-**Esc and Ctrl+G do the same thing** in the desktop, TUI and interactive CLI.
+**Ctrl+G normally acts like Esc** in the desktop, TUI and interactive CLI.
 Hints usually show Esc. Press either key once for the current interaction and
 repeat to back out further. Neither key drops X, runs the draft or accepts a
 model answer. At an empty calculator prompt the stack stays unchanged.
@@ -94,5 +94,6 @@ model answer. At an empty calculator prompt the stack stays unchanged.
 | Model request | Stop waiting for the response |
 
 The terminal clients distinguish a standalone Esc from the start of a key
-sequence. Ctrl+G needs no such delay. In the TUI, use **Ctrl+X then Ctrl+E**
-for the external editor and **Alt+Y** to copy a Results expression.
+sequence. Ctrl+G needs no such delay. Two TUI shortcuts take priority. At
+the main prompt **Ctrl+G** opens the external editor. In Results **Ctrl+G**
+copies the expression. Use **Esc** to cancel in those two places.
