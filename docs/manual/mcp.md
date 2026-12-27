@@ -97,9 +97,7 @@ costs. Consult current discovery and handle unfamiliar codes as failures.
 
 ## Install and verify
 
-The planned v0.9.0 package includes `/usr/bin/omarpn-mcp`. The
-published v0.8.0 packages predate MCP. Until v0.9.0, use the
-[source build](install.md#build-from-source). Installation starts no
+Both v0.9.0 Arch packages include `/usr/bin/omarpn-mcp`. Installation starts no
 listener and makes no changes to agent settings.
 
 For a packaged installation check `/usr/bin/omarpn-mcp --version` and
@@ -147,8 +145,7 @@ work. Closing stdin drains complete requests and exits.
 
 ## Isolated stdio with Docker or Podman
 
-The image is planned for the first signed container release. These examples
-assume that `0.9.0` has been published. For local development, build from a
+For local development, build from a
 committed checkout with `bin/mcp-image-build podman` or
 `bin/mcp-image-build docker` and use `localhost/omarpn-mcp:test`.
 
