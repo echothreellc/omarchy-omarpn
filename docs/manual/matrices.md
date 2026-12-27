@@ -34,7 +34,8 @@ OmaRPN remembers this setting across desktop sessions.
 | Enter or Tab / Shift+Tab | Confirm the cell and move forward / backward in row order |
 | Ctrl+V | Paste a spreadsheet block starting at the selected cell |
 | Ctrl+Shift+C | Copy the entire draft as TSV or CSV |
-| Ctrl+Enter / Esc | Save the draft / cancel |
+| Ctrl+Enter | Save the draft |
+| Esc or Ctrl+G | Revert the current cell edit, discard the draft, then close the matrix menu on successive presses |
 
 Tap a cell to see its full stored value in the field below the grid.
 Use the keyboard or the on-screen keys for decimal numbers, exponents

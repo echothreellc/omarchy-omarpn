@@ -13,7 +13,7 @@ On Hyprland, the calculator requests a centered 416 × 620 floating window with 
 
 Press **F1** or **?** to open **OmaRPN introduction**, the first item in Settings. Choose **RPN introduction** for five worked calculations. Try `3 Enter 4 + 2 Enter 1 + *` to calculate **(3 + 4) × (2 + 1)**. The stack keeps 7 while you make 3, then multiplication gives **21**.
 
-Open **Stack and entry** to learn how to swap, copy, drop and roll values or correct an entry. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
+Open **Stack and entry** to learn how to swap, copy, drop and roll values or correct an entry. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Esc or Ctrl+G returns from a section, clears a search, then closes help. Tap Close to return directly to your calculation.
 
 Tap the lavender **←** or cyan **→**, then the key below the matching legend. The shift clears after one operation. Tap the same arrow again or press Escape to cancel.
 

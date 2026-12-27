@@ -6324,6 +6324,10 @@ private slots:
         click("matrix-ok");
         QTRY_VERIFY(item(content, "matrixError")->isVisible());
         QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+        QCOMPARE(field->property("text").toString(), "4");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(menu->property("page").toString(), "matrix");
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.saveWithHistory(), before);
         QTest::keyClick(window, Qt::Key_F12);
@@ -6437,6 +6441,8 @@ private slots:
         QTRY_VERIFY(field->hasActiveFocus());
         click("matrix-key-8");
         QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(menu->property("page").toString(), "writer");
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QTRY_COMPARE(menu->property("page").toString(), "statistics");
         QCOMPARE(b.saveWithHistory(), original);
         QTest::keyClick(window, Qt::Key_E);
@@ -7649,6 +7655,8 @@ private slots:
         QTest::keyClick(window, Qt::Key_Backspace);
         QTRY_COMPARE(list->property("count").toInt(), 1);
         QCOMPARE(backend.save(), beforeHelp);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+        QTRY_COMPARE(list->property("count").toInt(), 7);
         clickGuide("referenceClose");
         QTRY_VERIFY(!help->property("visible").toBool());
         window->resize(292, 440);
@@ -7664,6 +7672,8 @@ private slots:
         QTRY_COMPARE(help->property("section").toInt(), 6);
         QVERIFY(list->property("count").toInt() >= 18);
         QCOMPARE(backend.save(), beforeHelp);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(help->property("section").toInt(), -1);
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());

@@ -131,7 +131,6 @@ ApplicationWindow {
         }
     }
     Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
-    Shortcut { sequence: "Ctrl+G"; enabled: help.visible; onActivated: help.close() }
     Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
     Shortcut { sequence: "Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
@@ -831,7 +830,13 @@ ApplicationWindow {
         Shortcut {
             sequences: ["Esc", "Ctrl+G"]
             enabled: settings.visible
-            onActivated: settings.editingStatistics ? settings.returnToStatistics() : settings.close()
+            onActivated: {
+                if (settings.page === "writer") {
+                    if (writer.cancelCell()) return
+                    if (settings.editingStatistics) settings.returnToStatistics()
+                    else settings.page = "matrix"
+                } else settings.close()
+            }
         }
         function beginArray(mode: string, touch: bool) {
             const kind = calculator.beginArray(mode)

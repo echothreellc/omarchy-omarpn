@@ -47,7 +47,7 @@ on **Data** with entry commands and descriptive statistics.
 **Edit data** starts a one-cell draft when ΣDAT is empty. Edit cells or
 paste a spreadsheet block in TSV or CSV format. **Apply** or Ctrl+Enter
 replaces ΣDAT in one undo step, leaving the stack, unfinished entry,
-selected columns and model intact. **Cancel** or Esc discards the draft.
+selected columns and model intact. **Cancel** discards the draft. Esc or Ctrl+G first reverts an unfinished cell edit. Press again to discard the draft.
 Both paths return to the same F8 tab so you can run a calculation immediately.
 Use **CLΣ** to remove all observations.
 

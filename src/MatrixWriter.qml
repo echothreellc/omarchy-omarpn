@@ -24,11 +24,19 @@ ColumnLayout {
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
 
+    function cellText(r: int, c: int): string {
+        const text = draft.cell(r, c)
+        return comma ? text.replace(".", ",") : text
+    }
+    function cancelCell(): bool {
+        if (field.text === cellText(currentRow, currentColumn)) return false
+        selectCell(currentRow, currentColumn)
+        return true
+    }
     function selectCell(r: int, c: int) {
         currentRow = r
         currentColumn = c
-        field.text = draft.cell(r, c)
-        if (comma) field.text = field.text.replace(".", ",")
+        field.text = cellText(r, c)
         field.forceActiveFocus()
         field.selectAll()
         error = ""

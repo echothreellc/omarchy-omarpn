@@ -129,6 +129,15 @@ Popup {
     }
 
     contentItem: ColumnLayout {
+        Shortcut {
+            sequences: ["Esc", "Ctrl+G"]
+            enabled: guide.visible
+            onActivated: {
+                if (guide.section >= 0) guide.section = -1
+                else if (search.text) search.clear()
+                else guide.close()
+            }
+        }
         Shortcut { sequences: ["F1", "?"]; enabled: guide.visible; onActivated: guide.close() }
         spacing: 4 * guide.scaleFactor
         LayoutMirroring.enabled: guide.rtl
