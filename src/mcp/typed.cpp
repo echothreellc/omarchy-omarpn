@@ -80,7 +80,8 @@ QJsonObject validate(const QJsonArray &tokens, const QStringList &operators, Lit
 }
 
 const QStringList units{"mph", "m/s", "km/hr", "m", "km", "cm", "ft", "mi", "s", "min", "hr",
-                        "Pa", "kPa", "psi", "degC", "degF", "K", "deltaC", "deltaF", "deltaK"};
+                        "in", "yd", "lb", "kg", "g", "L", "mL", "gal", "J", "kJ", "kWh", "Wh",
+                        "Pa", "kPa", "psi", "bar", "atm", "degC", "degF", "K", "deltaC", "deltaF", "deltaK"};
 
 QString scale(const QString &unit) {
     // Temperature differences have no offset. Rankine and Fahrenheit
@@ -207,10 +208,10 @@ QJsonObject real(const QString &value) {
 
 // Array operations accept a single postfix instruction. Resolve its arity
 // before parsing the bounded cell arrays.
-QJsonObject instruction(const QJsonArray &tokens, const QStringList &unary, const QString &binary) {
+QJsonObject instruction(const QJsonArray &tokens, const QStringList &unary, const QStringList &binary) {
     if (tokens.isEmpty()) return failure("RESULT_COUNT", "Expected operands followed by an operation.");
     const auto key = tokens.last().toString();
-    const int arity = key == binary ? 2 : unary.contains(key) ? 1 : 0;
+    const int arity = binary.contains(key) ? 2 : unary.contains(key) ? 1 : 0;
     const int index = tokens.size() - 1;
     if (!arity) return failure("INVALID_TOKEN", "Expected a supported final operation.", index);
     if (index < arity) {
@@ -239,7 +240,7 @@ bool row(const QJsonValue &input, int max, QStringList &values) {
 }
 
 QJsonObject vectors(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
-    const auto invalid = instruction(tokens, {"abs"}, "dot");
+    const auto invalid = instruction(tokens, {"abs"}, {"dot"});
     if (!invalid.isEmpty()) return invalid;
     QStringList y, x;
     if (!row(tokens[0], 32, y)) return failure("INVALID_TOKEN", "Expected 1 to 32 decimal strings.", 0);
@@ -262,6 +263,63 @@ TypedTool vectorTool() {
 
 using Matrix = QList<QStringList>;
 
+TypedTool complexTool() {
+    const auto literal = objectSchema({{"real", numberSchema()}, {"imaginary", numberSchema()}});
+    const QJsonObject text{{"type","string"}};
+    const auto result = objectSchema({{"type", QJsonObject{{"const","complex"}}},
+                                      {"real", text}, {"imaginary", text}});
+    static const QStringList keys{"+","-","*","/"};
+    const QJsonObject a{{"real","3"},{"imaginary","4"}}, b{{"real","1"},{"imaginary","2"}};
+    QJsonArray ops;
+    for (const auto &key : keys)
+        ops.append(operation(key, "Complex arithmetic " + key, "left right", "complex", {a,b,key}));
+    return tool("calculate_complex", "Two rectangular complex numbers then + - * or /. Nonzero divisor.",
+                3, literal, result, ops, [](const QJsonArray &tokens, const std::atomic_bool &, QDeadlineTimer) {
+        const auto invalid = instruction(tokens, {}, keys);
+        if (!invalid.isEmpty()) return invalid;
+        QStringList parts;
+        for (int i = 0; i < 2; ++i) {
+            const auto z = tokens[i].toObject();
+            if (z.size() != 2 || !row(QJsonArray{z["real"], z["imaginary"]}, 2, parts))
+                return failure("INVALID_TOKEN", "Expected real and imaginary decimals.", i);
+        }
+        const auto z = Decimal::complexArithmetic(tokens.last().toString(), parts[0], parts[1], parts[2], parts[3]);
+        if (z.error != Decimal::Error::None) return failure("DIVISION_BY_ZERO", "Zero complex divisor.", 2);
+        return success({{"type","complex"}, {"real",z.real}, {"imaginary",z.imaginary}});
+    });
+}
+
+TypedTool statisticsTool() {
+    static const QStringList keys{"mean","median","var","sdev","utpn"};
+    QJsonArray ops;
+    for (const auto &key : keys)
+        ops.append(operation(key, "Descriptive statistics " + key, "observations", "real",
+                             {QJsonArray{"1","2","3"},key}));
+    return tool("calculate_statistics", "One array of 1–1024 decimal strings then mean or median. "
+                "Sample variance (var) and standard deviation (sdev) require at least two values. "
+                "For normal upper tail use [mean,variance,x] then utpn, variance positive.",
+                2, arraySchema(numberSchema(), 1024), realSchema(), ops,
+                [](const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+        const auto invalid = instruction(tokens, keys, {});
+        if (!invalid.isEmpty()) return invalid;
+        QStringList values;
+        if (!row(tokens[0], 1024, values)) return failure("INVALID_TOKEN", "Expected 1–1024 decimals.", 0);
+        const auto key = tokens.last().toString();
+        if ((key == "var" || key == "sdev") && values.size() < 2)
+            return failure("DOMAIN_ERROR", "Sample spread requires two values.", 1);
+        if (stop.load() || deadline.hasExpired()) return timeoutResult();
+        if (key == "utpn") {
+            if (values.size() != 3 || !Decimal::compare(">", values[1], "0"))
+                return failure("DOMAIN_ERROR", "Expected mean, positive variance and x.", 0);
+            const auto result = Decimal::upperTail(key, values);
+            if (result.error != Decimal::Error::None)
+                return failure("MAGNITUDE_LIMIT", "Tail outside storage range.", 1);
+            return real(result.value);
+        }
+        return real(Decimal::statistic(key, values).value);
+    });
+}
+
 bool matrix(const QJsonValue &token, Matrix &out) {
     const auto rows = token.toArray();
     if (rows.isEmpty() || rows.size() > 4) return false;
@@ -274,7 +332,7 @@ bool matrix(const QJsonValue &token, Matrix &out) {
 }
 
 QJsonObject matrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
-    const auto invalid = instruction(tokens, {"det", "egvl"}, "*");
+    const auto invalid = instruction(tokens, {"det", "egvl"}, {"*"});
     if (!invalid.isEmpty()) return invalid;
     Matrix y, x;
     if (!matrix(tokens[0], y)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 4x4.", 0);
@@ -341,7 +399,7 @@ TypedTool matrixTool() {
 }
 
 const QList<TypedTool> &typedTools() {
-    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool()};
+    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool()};
     return tools;
 }
 }

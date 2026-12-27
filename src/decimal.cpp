@@ -412,7 +412,17 @@ Decimal::Result Decimal::calculate(const QString &key, const QString &value, con
         else if (key == "*") mpfr_mul(r, y.v, x.v, nearest);
         else if (key == "/") mpfr_div(r, y.v, x.v, nearest);
         else if (key == "^") mpfr_pow(r, y.v, x.v, nearest);
-        else if (key == "mod") return modulo(base, value);
+        else if (key == "comb" || key == "perm") {
+            if (!mpfr_integer_p(x.v) || !mpfr_integer_p(y.v) || mpfr_sgn(x.v) < 0 ||
+                mpfr_cmp(x.v, y.v) > 0 || mpfr_cmp_ui(y.v, 150) > 0)
+                return {{}, Error::InvalidCount};
+            const auto n = mpfr_get_ui(y.v, nearest), k = mpfr_get_ui(x.v, nearest);
+            mpz_class count;
+            mpz_bin_uiui(count.get_mpz_t(), n, k);
+            if (key == "perm")
+                for (unsigned long i = 2; i <= k; ++i) count *= i;
+            mpfr_set_z(r, count.get_mpz_t(), nearest);
+        } else if (key == "mod") return modulo(base, value);
         else if (key == "logx") {
             if (mpfr_sgn(x.v) <= 0 || mpfr_cmp_ui(x.v, 1) == 0) return {{}, Error::LogBase};
             if (mpfr_sgn(y.v) <= 0) return {{}, Error::LogArgument};

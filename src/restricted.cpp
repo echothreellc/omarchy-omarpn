@@ -43,9 +43,20 @@ const QList<Restricted::Operation> &Restricted::catalog(Profile profile) {
     static const QList<Operation> story{add, subtract, multiply, divide, root};
     static const auto mcp = [] {
         QList<Operation> reviewed{add, subtract, multiply, divide, root};
-        const QStringList tokens{"^", "ln", "log", "pi", "euler", "sin", "cos", "tan"};
+        const QStringList tokens{"^", "square", "root", "ln", "log", "logx", "exp", "ten", "abs", "neg", "inv", "fact", "pi", "euler", "sin", "cos", "tan", "asin", "acos", "atan"};
         for (const auto &op : functions())
             if (tokens.contains(op.token)) reviewed.append(op);
+        constexpr auto R = Type::Real;
+        reviewed.append({
+            {"sinh",{R},R,{"0","sinh"},"0","sinh","hyperbolic sine",{}},
+            {"cosh",{R},R,{"0","cosh"},"1","cosh","hyperbolic cosine",{}},
+            {"tanh",{R},R,{"0","tanh"},"0","tanh","hyperbolic tangent",{}},
+            {"asinh",{R},R,{"0","asinh"},"0","asinh","inverse hyperbolic sine",{}},
+            {"acosh",{R},R,{"1","acosh"},"0","acosh","inverse hyperbolic cosine",{}},
+            {"atanh",{R},R,{"0","atanh"},"0","atanh","inverse hyperbolic tangent",{}},
+            {"comb",{R,R},R,{"5","2","comb"},"10","comb","combinations of y taken x at a time",{}},
+            {"perm",{R,R},R,{"5","2","perm"},"20","perm","ordered permutations of y taken x at a time",{}}
+        });
         return reviewed;
     }();
     static const QList<Operation> none;
@@ -125,7 +136,8 @@ Restricted::Calculation Restricted::Calculation::evaluate(
         const auto y = op->operands.size() == 2 ? (op->keepsY ? stack.last() : stack.takeLast()) : Backend::Value{};
         // Bound expensive operations before entering MPFR, including values
         // computed by earlier tokens. Check exact decimals, never display text.
-        if (key == "fact" || key == "^" || key == "root" || key == "exp" || key == "ten") {
+        if (key == "fact" || key == "^" || key == "root" || key == "exp" || key == "ten" ||
+            key == "sinh" || key == "cosh") {
             const QString limit = key == "fact" ? "150" : "4096";
             const auto magnitude = x.text.startsWith('-') ? x.text.mid(1) : x.text;
             if (Decimal::compare(">", magnitude, limit) ||

@@ -82,7 +82,7 @@ def verify(port, secret):
     good(" ".join(["1"]*100 + ["+"]*99), "100")
     bad("STACK_LIMIT", 100, tokens=["1"]*101)
     bad("MAGNITUDE_LIMIT", 8, tokens=["9"*64] + ["9"*64, "*"]*4)
-    for token in ("square", "asin", "fact", "power", "1e2", "1_m", "'+'", "add", "canary", "9"*65):
+    for token in ("sq", "arcsin", "!", "power", "1e2", "1_m", "'+'", "add", "canary", "9"*65):
         bad("INVALID_TOKEN", 0, tokens=[token])
     bad("INVALID_ARGUMENT", 0, tokens=[1])
     bad("INVALID_ARGUMENT", 0, tokens=[{"canary": "1"}])

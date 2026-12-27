@@ -278,6 +278,9 @@ private slots:
         auto calculate = [](QStringList tokens) { return Calculation::evaluate(Profile::MCP, tokens); };
         QCOMPARE(calculate({"1", "+"}).resultCount(), 1);
         QCOMPARE(calculate({"2", "4096", "1", "+", "^"}).error(), Error::Magnitude);
+        QCOMPARE(calculate({"5","2","comb"}).fullText(), "10");
+        QCOMPARE(calculate({"5","2","perm"}).fullText(), "20");
+        QCOMPARE(calculate({"5","6","perm"}).error(), Error::Arithmetic);
         QCOMPARE(calculate({"2", "10", "^"}).fullText(), "1024");
         QCOMPARE(calculate({"pi"}).fullText(), Decimal::pi());
         QCOMPARE(calculate({"euler"}).fullText(), Decimal::calculate("exp","1","0",0).value);

@@ -265,3 +265,18 @@ null standard streams and no result IPC. It establishes enforcement mechanics
 only. Before enabling long iterative work, require a least-authority executable,
 bounded framed IPC, late-result and descendant handling, and real engine
 memory and startup measurements. A subprocess alone still has user authority.
+
+### 4.5E — Scientific review
+
+See the [manual](../manual/mcp.md) and frozen mcp_approved.py inventory.
+MCP-only comb and perm follow n k order and accumulate exact integers
+before real conversion. No new terminal keywords. Complex arithmetic
+uses rational coordinates before final rounding. Statistics have one
+bounded sample, no persistent accumulator. Normal upper tails use erfc.
+Defer chi-square, F and Student tails until recurrence and beta work
+can be bounded by degree and checked against extreme-tail references.
+Keep complex branch functions pending branch-cut tests. Added mass, length,
+volume, energy and pressure conversions. Retain the narrow product rule
+until compound dimensions have a closed result schema. Defer % until a
+two-output stack contract is available. Sign, tau and phi remain candidates
+when independently tested examples are available.

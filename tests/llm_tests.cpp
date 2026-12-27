@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
             CHECK(value.error() == Restricted::Error::None);
             CHECK(value.display() == (op.keepsY ? "170" : op.expected));
             CHECK(Calculation::evaluate(Profile::Story, tokens).error() == Restricted::Error::InvalidToken);
-            const QStringList approved{"^","ln","log","pi","euler","sin","cos","tan"};
+            const QStringList approved{"^", "square", "root", "ln", "log", "logx", "exp", "ten", "abs", "neg", "inv", "fact", "pi", "euler", "sin", "cos", "tan", "asin", "acos", "atan"};
             CHECK(Calculation::evaluate(Profile::MCP, tokens, {}, QDeadlineTimer::Forever, allowed).error() ==
                   (approved.contains(op.token) ? Restricted::Error::None : Restricted::Error::InvalidToken));
         }

@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
         tool = tools[0]
         assert tool["name"] == "calculate"
         call = {"jsonrpc": "2.0", "method": "tools/call", "id": 3, "params": {
-            "name": "calculate", "arguments": {"tokens": ["fact"]}}}
+            "name": "calculate", "arguments": {"tokens": ["eval"]}}}
         post(port, None, call, status=401)
         post(port, token, call, header + b"Origin: null\r\n", 403)
         assert post(port, token, call)["structuredContent"]["error"]["code"] == "INVALID_TOKEN"

@@ -61,17 +61,17 @@ def verify(client):
         assert [op["token"] for op in operations if op["tool"] == name] == OPERATIONS[name]
         alternatives = tool["inputSchema"]["properties"]["tokens"]["items"]["oneOf"]
         assert [a["enum"] for a in alternatives if "enum" in a] == [OPERATIONS[name]]
-        for forbidden in (["/save"], ["sto"], ["'+'"], ["fact"], ["dup"]):
+        for forbidden in (["/save"], ["sto"], ["'+'"], ["eval"], ["dup"]):
             assert not call(name, forbidden)["ok"]
         assert not call(name, [], profile="Story")["ok"]
     assert [op["token"] for op in search(query="compound interest")["operations"]] == ["^"]
-    assert {op["token"] for op in search(query="trigonometry")["operations"]} == {"sin","cos","tan"}
+    assert {op["token"] for op in search(query="trigonometry")["operations"]} == {"sin","cos","tan","asin","acos","atan"}
     assert [op["token"] for op in search(query="psi")["operations"]] == ["convert"]
     assert search(query=".*")["operations"] == []
     assert not search(query="x"*65)["ok"] and not search(profile="Story")["ok"]
     for op in operations:
         assert op.get("storageDigits") == (None if op["result"] == "fraction" else 64)
-        args = {"angleUnit": "deg"} if op["token"] in ("sin", "cos", "tan") else {}
+        args = {"angleUnit": "deg"} if op["token"] in ("sin", "cos", "tan", "asin", "acos", "atan") else {}
         assert call(op["tool"], op["example"], **args)["ok"], op
         # Remove an operand at each operation's arity boundary. Constants
         # consume none, so exercise the extra-result boundary instead.
@@ -99,13 +99,39 @@ def verify(client):
     assert scalar("euler")["result"]["value"].startswith("2.71828182845904523536028747135266249")
     for token in ("pi", "euler"):
         assert scalar("1 " + token)["error"]["code"] == "RESULT_COUNT"
-    for token in ("sin", "cos", "tan"):
+    for token in ("sin", "cos", "tan", "asin", "acos", "atan"):
         assert scalar("0 " + token)["error"]["code"] == "INVALID_ARGUMENT"
     assert scalar("30 sin", angleUnit="deg")["result"]["value"] == "0.5"
     assert scalar("200 cos", angleUnit="grad")["result"]["value"] == "-1"
     assert scalar("pi cos", angleUnit="rad")["result"]["value"] == "-1"
     assert scalar("90 tan", angleUnit="deg")["error"]["code"] == "DOMAIN_ERROR"
     assert scalar("45 tan", angleUnit="deg")["result"]["value"] == "1"
+    for expression, expected in [
+        ("-4 square","16"), ("-8 3 root","-2"), ("8 2 logx","3"), ("0 exp","1"),
+        ("-2 ten","0.01"), ("-2 abs","2"), ("4 neg","-4"), ("4 inv","0.25"),
+        ("0 fact","1"), ("10 fact","3628800"), ("10 3 comb","120"), ("10 3 perm","720"),
+        ("150 0 comb","1"), ("1 asin","90"), ("0 acos","90"), ("1 atan","45"),
+        ("0 sinh","0"), ("0 cosh","1"), ("0 tanh","0"), ("0 asinh","0"),
+        ("1 acosh","0"), ("0 atanh","0")]:
+        assert scalar(expression, angleUnit="deg")["result"]["value"] == expected, expression
+    for expression in ("2 asin", "-2 acos", "0 acosh", "1 atanh", "0 inv", "-1 fact",
+                       "0.5 fact", "150 1 + fact", "150 1 + 2 perm", "3 4 comb", "2 1 logx",
+                       "1 0 root", "4096 1 + sinh", "4096 1 + cosh"):
+        assert not scalar(expression, angleUnit="deg")["ok"], expression
+    a = {"real":"3","imaginary":"4"}
+    b = {"real":"1","imaginary":"2"}
+    for key, r, i in [("+","4","6"), ("-","2","2"), ("*","-5","10"), ("/","2.2","-0.4")]:
+        assert call("calculate_complex", [a,b,key])["result"] == {"type":"complex","real":r,"imaginary":i}
+    assert not call("calculate_complex", [a,{"real":"0","imaginary":"0"},"/"])["ok"]
+    assert not call("calculate_complex", [a,{"real":"1"},"+"])["ok"]
+    for key, expected in [("mean","4"), ("median","4"), ("var","9"), ("sdev","3")]:
+        assert call("calculate_statistics", [["7","1","4"],key])["result"]["value"] == expected
+        assert not call("calculate_statistics", [["1"]*1025,key])["ok"]
+    assert not call("calculate_statistics", [["1"],"var"])["ok"]
+    assert not call("calculate_statistics", [["1","0","1"],"utpn"])["ok"]
+    assert call("calculate_statistics", [["1","4","1"],"utpn"])["result"]["value"] == "0.5"
+    assert call("calculate_statistics", [["1","4","3"],"utpn"])["result"]["value"].startswith("0.15865525393145705")
+    assert call("calculate_statistics", [["1"]*1024,"mean"])["result"]["value"] == "1"
     assert not scalar("0 sin", angleUnit="degrees")["ok"]
     error = scalar("1 +")["error"]
     assert (error["tokenIndex"], error["required"], error["available"]) == (1, 2, 1)
@@ -137,6 +163,9 @@ def verify(client):
     assert not quantity(q("1"*65, "s"))["ok"]
     assert not quantity(*([q("1", "m")] * 33))["ok"]
     assert quantity(q("0", "K"))["ok"]
+    for source, dest, expected in [("in","cm","2.54"), ("lb","kg","0.45359237"), ("gal","L","3.785411784"),
+                                   ("kWh","J","3600000"), ("atm","Pa","101325")]:
+        assert quantity(q("1",source),q("1",dest),"convert")["result"]["value"] == expected
 
     def exact(tokens, expected):
         output = call("calculate_exact", tokens)
@@ -250,7 +279,7 @@ def verify(client):
             assert scalar("1 1 - " + text + " +")["result"]["value"] == f"1e-{digits}"
     for sign in ("", "-"):
         assert scalar(sign+"1 8 /", significantDigits=2)["result"]["display"] == sign+"0.13"
-    assert scalar("1 10 30 ^ inv + 10 30 ^ ^")["error"]["code"] == "INVALID_TOKEN"
+    assert scalar("1 10 30 ^ inv + 10 30 ^ ^")["error"]["code"] == "MAGNITUDE_LIMIT"
     assert scalar("1 1 10 30 ^ / + 10 30 ^ ^")["error"]["code"] == "MAGNITUDE_LIMIT"
     assert scalar("1 1 +")["result"]["value"] == "2"
 

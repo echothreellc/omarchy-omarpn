@@ -21,6 +21,34 @@ to 1. Subtracting first in `1 1 - 1 10 100 ^ / +` retains `1e-100`.
 Requests for more than 64 display digits return `UNSUPPORTED_PRECISION`.
 Use `calculate_exact` for bounded rational work.
 
+The scalar stack allows 100 levels and 1024 tokens. Each literal or basic
+arithmetic operation costs 1, sqrt costs 2 and other operations cost 8,
+up to 4096 per plan. The two-second response budget includes queue wait.
+All transports allow 64 KiB requests and 128 KiB replies. Use smaller
+arrays on `OUTPUT_LIMIT`. Results are returned in both text and structured form.
+
+Additional scalar operations include `square`, `abs`, `neg`, `inv` (nonzero),
+`81 4 root` (degree magnitude 0.0001–4096, real roots only), `8 2 logx`
+(positive argument and positive base other than one), `exp` and `ten`.
+Use `asin` and `acos` on [−1,1] or `atan` with the same angle setting as
+forward trig. Hyperbolic functions `sinh cosh tanh asinh acosh atanh` need
+no angle setting. Use x ≥ 1 for acosh and |x| < 1 for atanh. For exp,
+ten, sinh and cosh, |x| ≤ 4096. Stored exponent magnitude cannot exceed 256.
+
+Use `5 fact`, `5 2 comb` and `5 2 perm` for 120, 10 and 20. Integers
+must satisfy 0 ≤ k ≤ n ≤ 150. These MCP results are rounded reals and
+the exponent limit still applies.
+
+`calculate_complex` takes two objects then `+`, `-`, `*` or `/`.
+For example `{"tokens":[{"real":"3","imaginary":"4"},{"real":"1","imaginary":"2"},"/"]}`
+gives 2.2 − 0.4i. A zero divisor fails.
+
+`calculate_statistics` accepts 1–1024 observations followed by `mean` or
+`median`. Sample `var` and `sdev` require at least two. For example
+`{"tokens":[["1","4","7"],"sdev"]}` gives 3. For a normal upper tail
+use mean, positive variance and threshold in that order.
+`{"tokens":[["1","4","3"],"utpn"]}` gives about 0.158655.
+
 Agents may send both inputs and answers to their provider.
 
 ## Install and verify

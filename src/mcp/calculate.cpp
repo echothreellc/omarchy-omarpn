@@ -52,7 +52,8 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
     for (const auto &item : input) {
         if (!item.isString()) return failure("INVALID_ARGUMENT", "Expected a string token.", tokens.size());
         const auto text = item.toString();
-        if (angle.isUndefined() && (text == "sin" || text == "cos" || text == "tan"))
+        if (angle.isUndefined() && (text == "sin" || text == "cos" || text == "tan" ||
+                                    text == "asin" || text == "acos" || text == "atan"))
             return failure("INVALID_ARGUMENT", "Trigonometry requires angleUnit.", tokens.size());
         tokens.append(text);
     }
@@ -114,6 +115,16 @@ static QJsonArray operations() {
         if (op.token == "/") limit = "x != 0";
         if (op.token == "sqrt") limit = "x >= 0";
         if (op.angular) limit = "Set angleUnit to deg, rad or grad. Example uses deg. Exclude poles.";
+        if (op.token == "asin" || op.token == "acos") limit += " |x| <= 1.";
+        if (op.token == "fact") limit = "Integer 0..150, subject to stored exponent limit 256.";
+        if (op.token == "perm" || op.token == "comb") limit = "Integers 0 <= x <= y <= 150. Rounded real.";
+        if (op.token == "root") limit = "Real root, 0.0001 <= |x| <= 4096.";
+        if (op.token == "logx") limit = "y > 0, x > 0 and x != 1.";
+        if (op.token == "inv") limit = "x != 0";
+        if (op.token == "acosh") limit = "x >= 1";
+        if (op.token == "atanh") limit = "|x| < 1";
+        if (op.token == "exp" || op.token == "ten" || op.token == "cosh" || op.token == "sinh")
+            limit = "|x| <= 4096 and stored exponent magnitude <= 256.";
         auto keywords = op.aliases;
         if (op.angular) keywords << "trigonometry" << "angle";
         if (op.operands.isEmpty()) keywords << "constant";

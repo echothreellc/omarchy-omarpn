@@ -914,7 +914,7 @@ The Phase 4 limits remain in effect until each change passes review.
 - [x] **4.5D** Compare cooperative cancellation with isolated worker
   processes for expensive calls. Verify hard time and memory enforcement,
   cleanup and recovery before relying on isolation.
-- [ ] **4.5E** Expand reviewed scientific functions and units. Include
+- [x] **4.5E** Expand reviewed scientific functions and units. Include
   inverse and hyperbolic functions, factorials, permutations, combinations,
   complex arithmetic, statistics and probability distributions in the
   review. Publish canonical RPN examples, domains and refusal cases.
