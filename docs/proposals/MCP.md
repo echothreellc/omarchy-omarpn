@@ -1002,7 +1002,7 @@ choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
   and read-only discovery. Document supported protocol revisions, schemas,
   errors and compatibility expectations. Record the [local release review](MCP-THREAT-MODEL.md#review-and-release-decisions)
   including T003 and the trusted-loopback restriction.
-- [ ] **4.6B** Default `OMARPN_BUILD_MCP` to ON on Linux. Preserve the
+- [x] **4.6B** Default `OMARPN_BUILD_MCP` to ON on Linux. Preserve the
   explicit OFF build, independent transport switches and headless builds.
   Include stdio, private Unix sockets and loopback HTTP by default. Require
   explicit transport selection at launch.

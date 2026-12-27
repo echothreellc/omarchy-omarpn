@@ -2,7 +2,7 @@
 # Run as root only in the disposable Arch CI container.
 set -euo pipefail
 pacman -S --noconfirm --needed base-devel bash-completion zsh fish cmake libedit \
-  ncurses gmp mpfr libmpc python-mpmath dbus qt6-base qt6-declarative qt6-svg \
+  ncurses gmp mpfr libmpc llhttp libsodium simdjson python-mpmath dbus qt6-base qt6-declarative qt6-svg \
   ttf-dejavu desktop-file-utils
 bin/release-check --desktop
 
