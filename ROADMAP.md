@@ -182,6 +182,9 @@ and the checks in the [release checklist](docs/development/releasing.md).
   installations without sqlite-vec.
 - [ ] **18. Correct retry accounting.** Exclude jobs carried over from earlier
   attempts in `bin/ci-timings`. Test the v0.9.0 public image retry.
+- [ ] Retain line-level gcov output when coverage fails. Investigate the
+  intermittent decimal coverage miss from [v0.9.1](docs/development/releases/v0.9.1.md#lessons).
+- [ ] Select retry artifacts by attempt and artifact ID when names repeat.
 
 ## Calculator features
 
@@ -312,6 +315,8 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 ## Completed
 
 ### [v0.9.1](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.1)
+
+[Release retrospective and verified container digest](docs/development/releases/v0.9.1.md)
 
 - [x] Run `/llm status` to check solver prerequisites locally. Missing dependencies and settings now show installation or configuration commands beside each item.
 - [x] Approve remote questions and public diagnostics separately in the CLI and TUI. Choose `y` for this session or `always` to save an approval for the matching configuration.

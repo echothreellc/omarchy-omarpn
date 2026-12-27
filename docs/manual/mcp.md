@@ -100,7 +100,7 @@ costs. Consult current discovery and handle unfamiliar codes as failures.
 Once connected, try the [Moon flight example](#verify-the-connection-with-a-moon-flight)
 to check that your agent can carry results between tool calls.
 
-Both v0.9.0 Arch packages include `/usr/bin/omarpn-mcp`. Installation starts no
+Both v0.9.1 Arch packages include `/usr/bin/omarpn-mcp`. Installation starts no
 listener and makes no changes to agent settings.
 
 For a packaged installation check `/usr/bin/omarpn-mcp --version` and
@@ -163,13 +163,13 @@ to configure. A Linux container runtime on Apple silicon should select
 Use the signed **index digest** recorded for the release. The public package
 supports anonymous pulls. With Cosign 3, verify the workflow identity for
 the exact release tag and check the source commit in the provenance against
-the tag. The example pins [v0.9.0](../development/releases/v0.9.0.md).
+the tag. The example pins [v0.9.1](../development/releases/v0.9.1.md).
 When upgrading, change the version and digest together. Stop if any verification fails.
 
 ```bash
 repo=ghcr.io/echothreellc/omarpn-mcp
-version=0.9.0
-image="$repo@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466"
+version=0.9.1
+image="$repo@sha256:9b1d1a8d470a0cd92ec6271c3607f8ccb02e959da7a17bd6e8c163927413617b"
 identity="https://github.com/echothreellc/omarchy-omarpn/.github/workflows/test.yml@refs/tags/v$version"
 verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
 cosign verify "${verify[@]}" "$image" &&
@@ -198,7 +198,7 @@ args = [
   "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:9b1d1a8d470a0cd92ec6271c3607f8ccb02e959da7a17bd6e8c163927413617b",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```
@@ -211,7 +211,7 @@ args = [
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
   "--read-only-tmpfs=false", "--http-proxy=false",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:9b1d1a8d470a0cd92ec6271c3607f8ccb02e959da7a17bd6e8c163927413617b",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```
