@@ -837,7 +837,7 @@ See the [math review and evidence](MCP-MATH.md) for the preparation decisions.
 
 - [x] **4.0A** Inventory engine operations, existing restrictions, type
   support and reusable tests. Identify gaps without extending permissions.
-- [ ] **4.0B** Draft discovery, tool boundaries, typed results, angle units
+- [x] **4.0B** Draft discovery, tool boundaries, typed results, angle units
   and recovery errors. Compare the [RPN encodings](#rpn-for-agents) with
   identical arithmetic, operand-order, malformed-input and limit cases.
   Require equivalent results, refusals and error positions. Compare schema

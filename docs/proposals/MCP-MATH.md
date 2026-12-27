@@ -19,3 +19,30 @@ Reuse [engine fixtures](../../tests/omarpn_tests.cpp), the independent
 [protocol tests](../../tests/mcp_calculate.py) and [offline harness](../../tests/mcp_harness.py).
 Keep terminal input, sessions, implicit modes, program execution and model
 providers outside the tool path.
+
+## 4.0B Agent interface
+
+Keep one RPN token array per call. The [encoding experiment](../../tests/mcp_encoding.py)
+uses the Phase 3 schema at fa762aa and ten fixed arithmetic, operand order,
+malformed token and limit cases. Run `uv run --with tiktoken python -B tests/mcp_encoding.py build/mcp/omarpn-mcp`
+with the vocabulary cached. Both decoders supplied equivalent plans to
+the restricted evaluator, including the same refusal codes and indexes.
+
+| Encoding | Schema bytes / o200k_base tokens | Requests bytes / tokens |
+| --- | --- | --- |
+| Array | 341 / 106 | 941 / 433 |
+| Single ASCII space | 252 / 62 | 537 / 425 |
+
+Compact strings saved bytes but only eight request tokens in this sample.
+The smaller candidate schema leaves token syntax to the decoder. Arrays
+preserve positions without splitting, reject nonstrings early and naturally
+embed typed operands. This offline comparison measures no agent success rate.
+
+Keep `calculate` for real strings with optional `significantDigits` and
+explicit `angleUnit` (deg, rad or grad) for trig. Require one result.
+Add read-only `list_operations` with bounded literal search. Use focused
+quantity, exact, vector and matrix tools with an ordered `tokens` array
+and one typed result. Decimal components stay strings. Use zero-based
+error positions and underflow counts. Never guess units or interpolate
+untrusted input into errors. Keep listings and execution identical across
+all enabled transports and both protocol revisions.
