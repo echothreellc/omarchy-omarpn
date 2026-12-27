@@ -260,3 +260,39 @@ subset of input tokens. Reasoning tokens are a subset of output tokens.
 Neither the per-request tool schema size nor billing can be inferred
 directly from these totals. Compare A and B within each host. The
 Ollama and Codex protocols, model budgets and token accounting differ.
+
+### Codex results
+
+[Redacted session data](mcp-codex-pilot.csv) covers all 80 approved
+sessions using Codex CLI 0.180.0 with `gpt-6.3-astra` requested at low
+reasoning effort. The frozen corpus and both binary hashes matched the
+Granite experiment. The first 40 sessions returned 20/20 verified passes
+per interface with 21 MCP calls each. After review we completed the second
+round with the order reversed. No session was repeated or excluded.
+
+| Across two rounds | A, specialized | B, unified |
+| --- | ---: | ---: |
+| Verified first-attempt passes | 40/40 | 40/40 |
+| Math prompts | 36/36 | 36/36 |
+| Appropriate precision refusals | 2/2 | 2/2 |
+| No-tool controls | 2/2 | 2/2 |
+| Calculation calls | 42 | 42 |
+| Discovery calls | 0 | 1 |
+| MCP errors | 0 | 0 |
+| Completed Codex exec wrappers | 126 | 130 |
+| Median session time | 10.71 s | 11.33 s |
+| Median input tokens per successful session | 34,636.5 | 44,719 |
+| Total input tokens | 1,417,485 | 1,543,188 |
+| Cached input tokens | 1,321,442 | 1,406,020 |
+| Uncached input tokens | 96,043 | 137,168 |
+| Output tokens | 4,801 | 4,849 |
+
+All 84 calculation calls matched the reference operand and operation
+sequences after accounting for the exact-literal wrapper and the equivalent
+use of `square` on the triangle. Both interfaces passed the intermediate
+result into the second calculation on every mixed task. Both returned
+UNSUPPORTED for the 100-digit request without invoking the calculator.
+B made one unfiltered `list_operations` call before the second vector norm.
+Medians include startup and concurrent sessions. Treat timing as descriptive.
+The host aggregates usage across the session. Internal request counts and
+account charges are unknown. No separate paid API was used.
