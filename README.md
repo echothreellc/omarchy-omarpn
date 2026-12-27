@@ -1,81 +1,70 @@
 # OmaRPN
 
-[![Build and test](https://github.com/echothreellc/omarchy-omarpn/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/echothreellc/omarchy-omarpn/actions/workflows/test.yml)
-[![Core line coverage requirement](https://img.shields.io/badge/core_line_coverage-100%25_required-2e7d32)](DEVELOPMENT.md#building-and-testing)
-[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+OmaRPN is a scientific calculator for [Omarchy](https://omarchy.org/) that uses reverse Polish notation (RPN). Its desktop app and two terminal clients share a 100-level stack design and a [GNU MPFR](https://www.mpfr.org/) math engine with at least 512 bits of working precision.
 
-OmaRPN is a compact scientific calculator for [Omarchy](https://omarchy.org/) with reverse Polish notation (RPN), a dual-shift keypad, and a scrollable 100-level stack.
-
-**[Download latest release](https://github.com/echothreellc/omarchy-omarpn/releases/latest)** · [Desktop](#desktop-calculator) · [CLI](#command-line-calculator) · [TUI](#full-screen-terminal-calculator) · [Install](#install-on-omarchy) · [First calculation](#first-calculation) · **[User manual](docs/manual/README.md)** · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)
+- Work with exact fractions, convert units, and calculate with complex numbers, vectors and matrices.
+- Solve linear systems, fit curves to data, and perform bit operations in different number bases.
+- Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional [experimental story problem solver](#experimental-story-problem-solver) that turns questions into RPN you can review before running.
+- Give an AI agent access to [stateless local calculations](docs/manual/mcp.md) with `omarpn-mcp`. Agents connect only when configured.
 
 ## Desktop calculator
 
-Open **OmaRPN** from the launcher or run `omarpn`. Use the [keypad](docs/manual/desktop.md#keypad) or [keyboard shortcuts](docs/manual/desktop.md#keyboard) to work with fractions, units, complex numbers and matrices on the same stack. Press **F1** or **?** for help and **F12** for settings.
+Run `omarpn`. Use the keyboard or tap the two colored shift keys to reach scientific functions. The calculator follows your Omarchy theme and restores your stack when you reopen it.
 
 <p align="center">
   <img src="docs/screenshots/preview-dark.png" width="360" alt="Catppuccin dark theme showing ⅓, 42 km, 3 + 4i and a two-by-two matrix">
   <img src="docs/screenshots/preview-light.png" width="360" alt="Catppuccin Latte light theme showing the same fraction, distance, complex number and matrix">
 </p>
 
-- **Keyboard and touch** — use shortcuts, tap the colored shift keys, or swipe to undo a whole number.
-- **Scientific functions** — work with powers, roots, logarithms, trigonometry, and six memory registers.
-- **[GNU MPFR](https://www.mpfr.org/) math engine** — calculate with at least 512 bits of working precision and keep up to 64 significant decimal digits per result.
-- **Desktop integration** — follow the active Omarchy theme and resume your stack after closing the app.
-
-## Command-line calculator
-
-Run `omarpn-cli` for an [interactive terminal session](docs/manual/cli.md).
-In either terminal client, type `/help square root` and press Tab to find
-commands by description. A bare `/` followed by Enter divides Y by X.
-
-Bash, Zsh and Fish support [shell completion](docs/manual/cli.md#shell-completion) for both terminal clients.
-
-Use [`/import` and `/export`](docs/manual/terminal-transfer.md) to move sessions, named objects and CSV or TSV tables between calculators.
-
-The CLI keeps exact fractions, polar complex numbers, vectors and quantities on the same stack.
-
-<img src="docs/screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
-
-For a single calculation, run `omarpn-cli '3 4 + 5 *'`. Try a [script with arguments](docs/manual/scripts.md#pass-arguments-from-the-shell) from the repository root with `omarpn-cli -f docs/examples/hypot.rpn 3 4` to get 5.
-
 ## Full-screen terminal calculator
 
-Try `omarpn-tui` in a terminal at least
-40 columns wide and 10 rows high.
-
-```sh
-omarpn-tui --fresh --no-config
-```
-
-Keep the stack, memory and recent results in view as you type. Press F1 for shortcuts or F11 to inspect a value. See the [TUI manual](docs/manual/tui.md) for the command palette, editors and debugger.
+Run `omarpn-tui` to keep the stack, registers and recent results in view while you type. Press **F11** to inspect a value or **F1** for shortcuts.
 
 <img src="docs/screenshots/tui-dark.png" width="850" alt="Dark TUI theme showing the stack and registers with a fraction, polar complex number, speeds, matrix, scientific notation and hexadecimal words above recent results and the editor">
 
+## Command-line calculator
+
+Run `omarpn-cli` for an interactive prompt with Tab completion and built-in help. You can also pass a calculation directly from the shell, pipe in data or use `--json` in scripts.
+
+<img src="docs/screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
+
+## Experimental story problem solver
+
+In the interactive CLI or TUI, use `/ask` to describe a problem in plain language. The solver can run with [local models served by Ollama](docs/manual/models.md). It’s off by default.
+
+After setup, try this at the prompt.
+
+```text
+/ask I drove 180 miles in 2 hours and 30 minutes. What was my average speed in mph?
+```
+
+The model proposes an RPN calculation and OmaRPN previews the result. Here, `180 2.5 /` gives **72 mph**. Check the calculation and units before accepting the result onto your stack.
+
+## Local MCP server
+
+OmaRPN includes `omarpn-mcp`, a Model Context Protocol (MCP) server. [Connect an AI agent](docs/manual/mcp.md) to let it find supported operations and run high-precision calculations locally. Each calculation starts with an empty stack and leaves your desktop and terminal sessions untouched.
+
+Try asking your connected agent to “Use OmaRPN to calculate the square root of 2 to 30 significant digits.” The agent can call `calculate` with these arguments.
+
+```json
+{"tokens":["2","sqrt"],"significantDigits":30}
+```
+
+The result rounded to 30 significant digits is `1.41421356237309504880168872421`.
+
 ## Install on Omarchy
 
-Both **v0.8.0** Arch packages include the desktop app (`omarpn`), CLI (`omarpn-cli`)
-and TUI (`omarpn-tui`), shell completions and the manual under
-`/usr/share/doc/omarpn/docs/manual/`. Choose the package matching `uname -m`.
+Both **v0.9.0** packages include `omarpn`, `omarpn-tui`, `omarpn-cli` and `omarpn-mcp`. Run `uname -m` to choose your download.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.8.0/omarpn-0.8.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.8.0/omarpn-0.8.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.0/omarpn-0.9.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.0/omarpn-0.9.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.8.0/SHA256SUMS)
+Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.0/SHA256SUMS)
 in `~/Downloads`. Keep the original filenames and leave the package compressed.
 
-For additional verification before installing, use the
-[GitHub CLI](https://cli.github.com/manual/gh_release_verify-asset) from
-`~/Downloads` to confirm the package belongs to the release. If this
-optional check fails, stop.
-
-```sh
-gh release verify-asset v0.8.0 "omarpn-0.8.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
-```
-
-Run the entire block. It checks only the package for your architecture and
-requests administrator privileges only if verification succeeds.
+For an extra check, [verify the release asset](docs/manual/install.md#verify-a-release-asset) before continuing. Run this block to check the checksum and install the package only if it matches.
 
 ```sh
 (
@@ -85,7 +74,7 @@ requests administrator privileges only if verification succeeds.
     x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.8.0-1-$arch.pkg.tar.zst"
+  package="omarpn-0.9.0-1-$arch.pkg.tar.zst"
   digest=$(awk -v file="$package" '$2 == file { print $1 }' SHA256SUMS) || exit 1
   printf '%s  %s\n' "$digest" "$package" | sha256sum --check --strict - &&
     sudo pacman -U "./$package"
@@ -94,49 +83,19 @@ requests administrator privileges only if verification succeeds.
 
 If checksum verification fails, stop and download both files again from the same release.
 
-Press **Super+Space** and search for **OmaRPN**. Installation leaves Omacalc and your key bindings unchanged.
+[Build from source](docs/manual/install.md#build-from-source) · [Uninstall](docs/manual/install.md)
 
-On Hyprland, the calculator requests a centered 416 × 620 floating window with seven visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+## Omarchy launcher
 
-To uninstall the Arch package, run `sudo pacman -R omarpn`.
+Press **Super+Space**, search for **OmaRPN** and press **Enter**. Installation leaves Omacalc and your key bindings unchanged.
 
-<details>
-<summary>Build from source and install for your user account</summary>
+The default launcher icon installs automatically. To [match it to your Papercraft or Arcade theme](docs/manual/install.md#match-the-launcher-icon-to-your-theme), run `omarpn-theme-icon` once without `sudo`.
 
-Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
-
-```sh
-sudo pacman -S --needed git base-devel cmake libedit ncurses gmp mpfr libmpc qt6-base qt6-declarative qt6-svg
-git clone https://github.com/echothreellc/omarchy-omarpn.git
-cd omarchy-omarpn
-bin/build
-```
-
-Try `./build/omarpn` for the desktop or `./build/omarpn-cli '3 4 +'` for
-the terminal. Install all three executables for your account from the project directory.
-
-```sh
-cmake --install build --prefix "$HOME/.local"
-```
-
-</details>
-
-<details>
-<summary>Match the launcher icon to your Omarchy theme</summary>
-
-After installation, run `omarpn-theme-icon` once as your regular user. It adds OmaRPN to your Papercraft and Arcade icon overlays. Omarchy redraws the tile, stack and return arrow from the theme background, foreground and accent even when the calculator is closed. The OmaRPN helper leaves custom icons and the previous RPN Calc icon in place.
-
-The running calculator follows the palette automatically. The standalone launcher icon uses a slate background and cyan arrow.
-
-</details>
-
-## Omarchy bar widget
-
-The optional [OmaRPN launcher](https://github.com/echothreellc/omarchy-omarpn-plugin#installation) adds a button to the Omarchy bar. Install the desktop calculator first. The launcher has its own repository and updates independently of the calculator.
+For a button on the Omarchy bar, install the optional [OmaRPN launcher plugin](https://github.com/echothreellc/omarchy-omarpn-plugin#installation) after installing the calculator.
 
 ## First calculation
 
-In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4) × 5**, type `3 Enter 4 + 5 *`.
+In RPN, enter the numbers before the operator. Try **(3 + 4) × 5** on the desktop.
 
 | Keys | What happens |
 | --- | --- |
@@ -144,20 +103,19 @@ In RPN, enter the numbers first, then press the operator. To calculate **(3 + 4)
 | `4 +` | Add 4 to 3. The result is 7. |
 | `5 *` | Multiply 7 by 5. The result is **35**. |
 
-Operators finish the current entry automatically. An empty stack shows blank values at depth 0. **Enter** finishes an entry or duplicates the top value, including zero. With no entry or value, **Enter** does nothing. The bottom row is level 1 (**x**), and the row above it is level 2 (**y**). For subtraction and division, order matters. `12 Enter 4 /` computes **y ÷ x**, giving **3**.
+In the TUI or interactive CLI, type `3 4 + 5 *` and press **Enter**. From a shell, run `omarpn-cli '3 4 + 5 *'`. All three give **35**.
 
-In a terminal, run `omarpn-cli '3 4 + 5 *'` to get the same **35**. Run
-`omarpn-cli` without arguments for an interactive session. Type `/help` to
-list commands or `/help root` for a worked example.
+## User manual
 
-## [User manual](docs/manual/README.md)
+[Full manual](docs/manual/README.md) · [Desktop](docs/manual/desktop.md) · [TUI](docs/manual/tui.md) · [CLI](docs/manual/cli.md) · [MCP for agents](docs/manual/mcp.md)
 
-- **Desktop** — [Keypad](docs/manual/desktop.md#keypad), [keyboard shortcuts](docs/manual/desktop.md#keyboard) and [Stack Inspector](docs/manual/desktop.md#stack-inspector)
-- **Terminal** — [CLI usage](docs/manual/cli.md), [TUI guide](docs/manual/tui.md), [configuration and sessions](docs/manual/sessions.md) and [scripts](docs/manual/scripts.md)
-- **Calculations** — [Fractions, units and precision](docs/manual/numbers.md), [number bases](docs/manual/bases.md), [complex numbers](docs/manual/complex.md), [matrices](docs/manual/matrices.md) and [statistics](docs/manual/statistics.md)
-- **Programming** — [Variables, lists and strings](docs/manual/objects.md), [RPN and algebraic functions](docs/manual/programs.md), [interactive programs](docs/manual/interactive.md), [HP 48 transfer](docs/manual/transfer.md) and [examples](docs/examples/README.md)
+[Calculations](docs/manual/README.md#calculations) · [Programming](docs/manual/README.md#programming) · [Examples](docs/examples/README.md) · [Sessions](docs/manual/sessions.md) · [Assistant setup and privacy](docs/manual/models.md)
 
-See the [development guide](DEVELOPMENT.md) for building and testing, and the [roadmap](ROADMAP.md) for planned features.
+## AI-assisted development
+
+OmaRPN is developed with the assistance of OpenAI Codex for implementation, testing, documentation, and code review.
+
+The project includes automated regression tests and [comparisons with independent mathematical reference calculations](docs/development/DEVELOPMENT.md#numerical-differential-testing).
 
 ## Credits
 
@@ -167,3 +125,5 @@ Omacalc inspired the Omarchy theme integration
 and the way the interface scales with the window.
 
 OmaRPN is an independent project by Echo Three, LLC. No affiliation with or endorsement by the creators of these products is implied.
+
+[MIT license](LICENSE) · [Development guide](docs/development/DEVELOPMENT.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/echothreellc/omarchy-omarpn/issues/new/choose)

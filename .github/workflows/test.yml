@@ -10,142 +10,156 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  preflight:
     if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release metadata before installing build dependencies
+        run: |
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            bin/release-check --metadata "$GITHUB_REF_NAME"
+          else
+            bin/release-check --metadata
+          fi
+
+  test:
+    needs: preflight
     name: Build and test (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x86_64
-            runner: ubuntu-latest
-            image: archlinux:latest
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-            # Same Arch Linux ARM image as omacom/omarchy-iso.
-            image: ghcr.io/menci/archlinuxarm@sha256:3e1074c407fc1a57c2a2117af6920c96a7cc906fa6f1f2da8a4a7fd3aa2c2f4e
-    runs-on: ${{ matrix.runner }}
-    container: ${{ matrix.image }}
+        arch: [x86_64, aarch64]
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: ${{ matrix.arch }}
+      task: test
+
+  package:
+    needs: preflight
+    name: Package and install (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: ${{ matrix.arch }}
+      task: package
+
+  coverage:
+    needs: preflight
+    name: Coverage (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: ${{ matrix.arch }}
+      task: coverage
+
+  numeric:
+    needs: preflight
+    name: Numerical comparisons (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: ${{ matrix.arch }}
+      task: numeric
+
+  sanitize:
+    needs: preflight
+    name: Sanitizers (x86_64)
+    uses: ./.github/workflows/native.yml
+    with:
+      arch: x86_64
+      task: sanitize
+
+  image:
+    needs: preflight
+    name: Isolated MCP (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 35
     env:
-      PACKAGE_ARCH: ${{ matrix.arch }}
-    defaults:
-      run:
-        shell: bash
+      IMAGE: localhost/omarpn-mcp:test
+      ARCH: ${{ matrix.arch }}
     steps:
-      - name: Configure the Omarchy ARM mirror
-        if: matrix.arch == 'aarch64'
-        run: |
-          echo 'Server = https://arm-stable-mirror.omarchy.org/$arch/$repo' > /etc/pacman.d/mirrorlist
-          # The hosted ARM container cannot apply Landlock to pacman's downloader.
-          sed -i '/^\[options\]/a DisableSandboxFilesystem' /etc/pacman.conf
-          pacman-key --init
-          pacman -Sy --noconfirm --needed archlinuxarm-keyring
-          pacman-key --populate archlinuxarm
-
-      - name: Install git for the checkout
-        run: |
-          test "$(uname -m)" = "$PACKAGE_ARCH"
-          pacman -Syu --noconfirm --needed git
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Validate release tag
-        if: github.ref_type == 'tag'
+      - name: Build once on the native runner
         run: |
-          bin/package "$GITHUB_REF_NAME" --check-tag
-
-      - name: Install the package's dependencies
-        run: pacman -S --noconfirm --needed base-devel bash-completion zsh fish cmake libedit ncurses gmp mpfr libmpc python-mpmath dbus qt6-base qt6-declarative qt6-svg ttf-dejavu desktop-file-utils
-
-      - name: Lint QML and validate launcher
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          bin/mcp-image-build docker "$IMAGE"
+          docker image inspect "$IMAGE" | jq -e --arg arch "$ARCH" --arg sha "$GITHUB_SHA" '
+            .[0] | .Architecture == $arch and .Os == "linux" and
+            .Config.Labels["org.opencontainers.image.revision"] == $sha'
+          docker save -o build/oci/image.tar "$IMAGE"
+      - name: Exercise the same image with both runtimes
         run: |
-          /usr/lib/qt6/bin/qmllint --unqualified disable --max-warnings 0 src/*.qml
-          desktop-file-validate share/omarpn.desktop
-
-      - name: Set up a user and a locale like a desktop's
-        # Root can read any file, so tests about unreadable ones need an ordinary user, with a second group for tests that change a file's group; and the container generates no locale.
-        run: |
-          useradd -m tester
-          groupadd other
-          usermod -aG other tester
-          chown -R tester .
-          sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
-          locale-gen
-
-      - name: Build
-        run: su tester -c bin/build
-
-      - name: Test
-        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/test'
-
-      - name: Compare numerical results against independent references
-        run: su tester -c 'bin/numeric-test --extended --seed 4829107'
-
-      - name: Save numerical discrepancies
-        if: failure()
+          python3 -B tests/mcp_image.py docker "$IMAGE"
+          if ! command -v podman; then sudo apt-get update && sudo apt-get install -y podman; fi
+          sudo podman load -i build/oci/image.tar
+          sudo python3 -B tests/mcp_image.py podman "$IMAGE"
+      - name: Inventory the runtime and reject High or Critical findings
+        run: bin/mcp-image-scan
+      - name: Retain inventory and scan findings for review
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: numeric-failures-${{ matrix.arch }}
-          path: build/numeric-*-failures.jsonl
-          if-no-files-found: ignore
-
-      - name: Check calculator coverage
-        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/coverage'
-
-      - name: Save line and branch coverage
-        if: always() && hashFiles('build/coverage/coverage.txt') != ''
+          name: scan-${{ matrix.arch }}
+          path: |
+            build/oci/sbom.spdx.json
+            build/oci/scan.json
+      - name: Retain tested image and reports for the tag
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-${{ matrix.arch }}
-          path: build/coverage/coverage.txt
-
-      - name: Check for memory leaks, address errors and undefined behavior
-        if: matrix.arch == 'x86_64'
-        run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/sanitize'
-
-      - name: Package and test the archived sources
-        run: |
-          pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
-          su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/package "v$(bin/dist --version)"'
-
-      - name: Install and smoke-test the Arch package
-        run: |
-          # The minimal Arch image skips documentation. Include our manual for this install.
-          sed '/^NoExtract.*usr\/share\/doc\//a NoExtract = !usr/share/doc/omarpn/*' /etc/pacman.conf > build/install.conf
-          pacman --config build/install.conf -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
-          pacman -Qk omarpn
-          bsdtar -xOf build/release/*-"$PACKAGE_ARCH".pkg.tar.zst .PKGINFO | sed -n "s/^depend = //p" | xargs pacman -T
-          test "$(su tester -c '/usr/bin/omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4')" = 5
-          for shell in bash zsh fish; do
-            su tester -c "cd build && LANG=en_US.UTF-8 python3 ../tests/shell_completion.py $shell /usr/share /usr/bin/omarpn-cli /usr/bin/omarpn-tui"
-          done
-          su tester -c 'cd build && python3 ../tests/completion_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
-          su tester -c 'cd build && python3 ../tests/terminal_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
-          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli /usr/bin/omarpn-tui
-          su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY python3 tests/tui.py /usr/bin/omarpn-tui'
-          result=$(su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY /usr/bin/omarpn-cli 3 4 +')
-          test "$result" = 7
-          desktop-file-validate /usr/share/applications/omarpn.desktop
-          su tester -c 'QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_KEYS="3 Return 4 +" \
-            OMARCHY_LOOK_SCREENSHOT="$PWD/build/installed.png" timeout 30 /usr/bin/omarpn'
-          test -s build/installed.png
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push'
-        with:
-          name: release-${{ matrix.arch }}
-          path: build/release/
+          name: oci-${{ matrix.arch }}
           if-no-files-found: error
+          path: |
+            build/oci/image.tar
+            build/oci/sbom.spdx.json
+            build/oci/scan.json
+
+  checks:
+    name: All checks passed
+    if: always() && github.event.deleted != true
+    needs: [preflight, test, package, coverage, numeric, sanitize, image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job group to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key) = \(.value.result)"' <<< "$RESULTS"
+          jq -e 'keys == ["coverage","image","numeric","package","preflight","sanitize","test"]
+                 and all(.[]; .result == "success")' <<< "$RESULTS"
 
   release:
-    if: github.event_name == 'push'
-    needs: test
+    if: github.event_name == 'push' && github.event.deleted != true && needs.checks.result == 'success'
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.ref_type == 'tag'
+        with:
+          sparse-checkout: bin/release-notes
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
@@ -175,10 +189,7 @@ jobs:
           # Publish only the curated changes from this tag's source archive.
           name="omarpn-${GITHUB_REF_NAME#v}"
           tar -xOzf "$name.tar.gz" "$name/ROADMAP.md" |
-            awk -v tag="$GITHUB_REF_NAME" '
-              /^##+ / { selected = (index($2, "[" tag "](") == 1) }
-              selected && /^- \[x\] / { sub(/^- \[x\] /, "- "); print }
-            ' > ../notes.md
+            ../bin/release-notes "$GITHUB_REF_NAME" > ../notes.md
           test -s ../notes.md
           {
             printf '\n## SHA-256\n\n```text\n'
@@ -188,3 +199,82 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --notes-file ../notes.md --title "OmaRPN $GITHUB_REF_NAME" \
             ./*.pkg.tar.zst ./*.tar.gz SHA256SUMS
+
+  publish-image:
+    needs: release
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'echothreellc/omarchy-omarpn'
+    runs-on: ubuntu-24.04
+    environment: ghcr-release
+    concurrency: ghcr-release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: oci-*
+          path: images
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Install verified registry client
+        working-directory: ${{ runner.temp }}
+        run: |
+          file=go-containerregistry_Linux_x86_64.tar.gz
+          curl -fsSLO "https://github.com/google/go-containerregistry/releases/download/v0.22.1/$file"
+          echo "0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0  $file" | sha256sum -c -
+          mkdir registry-tools
+          tar -C registry-tools -xzf "$file" crane
+          echo "$PWD/registry-tools" >> "$GITHUB_PATH"
+      - name: Sign and promote the tested index
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/registry-auth"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GH_TOKEN
+          .github/ci/publish-image
+
+  public-image:
+    needs: publish-image
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Verify anonymous pulls and run each stdio configuration
+        env:
+          DIGEST: ${{ needs.publish-image.outputs.digest }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          image="ghcr.io/echothreellc/omarpn-mcp@$DIGEST"
+          identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/test.yml@$GITHUB_REF"
+          verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
+          cosign verify "${verify[@]}" "$image"
+          cosign verify-attestation "${verify[@]}" --type slsaprovenance1 "$image" |
+            jq -e --arg sha "$GITHUB_SHA" 'if type == "array" then .[] else . end | .payload | @base64d | fromjson |
+              any(.predicate.buildDefinition.resolvedDependencies[]; .digest.gitCommit == $sha)'
+          docker pull "$image"
+          docker image inspect "$image" | jq -e --arg sha "$GITHUB_SHA" '.[0].Config.Labels["org.opencontainers.image.revision"] == $sha'
+          python3 -B tests/mcp_image.py docker "$image"
+          if ! command -v podman; then sudo apt-get update && sudo apt-get install -y podman; fi
+          sudo podman pull "$image"
+          sudo python3 -B tests/mcp_image.py podman "$image"

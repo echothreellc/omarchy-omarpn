@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OmaRPN 11G schema 1",
+  "description": "Reply shapes. The local parser additionally checks duplicate keys, safe text, operation tokens, decimal precision and canonical unit symbols.",
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"}
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["quantities", "rpn", "target"],
+      "properties": {
+        "quantities": {
+          "type": "array", "minItems": 1, "maxItems": 16,
+          "items": {"type": "string", "maxLength": 66, "pattern": "^[+-]?[0-9]+(\\.[0-9]+)?(_[^\\s_]+)?$"}
+        },
+        "rpn": {"$ref": "#/$defs/text"},
+        "target": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rpn"],
+      "properties": {"rpn": {"$ref": "#/$defs/text"}}
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "question"],
+      "properties": {"status": {"const": "clarification"}, "question": {"$ref": "#/$defs/text"}}
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason"],
+      "properties": {"status": {"const": "unsupported"}, "reason": {"$ref": "#/$defs/text"}}
+    }
+  ]
+}

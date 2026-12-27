@@ -1,5 +1,7 @@
+#include "knowledge.h"
 #include "terminal.h"
 #include <algorithm>
+#include <utility>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
@@ -26,7 +28,8 @@ bool Config::colorsEnabled(bool noColor) const {
 CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     const auto source = engine.program(topic);
     if (!source.isEmpty()) return {topic + " = " + source, {}};
-    return commandHelp(topic);
+    const auto entry = commandHelp(topic);
+    return entry.usage.isEmpty() ? Knowledge::help(topic) : entry;
 }
 
 Evaluation evaluate(Backend &target, const QString &line, bool record) {
@@ -162,9 +165,11 @@ Evaluation runScript(Backend &target, const QString &path, bool record) {
 
 Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
                      bool enableStartup, bool full)
-    : preferences(config), launch(config), output(output), errors(errors),
+    : preferences(config), launch(config), llm(config), output(output), errors(errors),
       sessions(engine, config.defaults, config.historySize, config.session, output, errors),
-      engine(engine), enableStartup(enableStartup), full(full) {}
+      engine(engine), enableStartup(enableStartup), full(full) {
+    sessions.onRemoved = [this](const QString &name) { inactiveUsage.remove(name); };
+}
 
 Evaluation Workspace::startup(Backend &target) const {
     const auto path = configDirectory() + "/startup.rpn";
@@ -181,6 +186,49 @@ Workspace::EditResult Workspace::editDefinition(const QString &session, const Ba
     if (session != sessions.name()) return {QObject::tr("Definition changed")};
     const auto error = engine.editDefinition(edit);
     return {error, error.isEmpty() && sessions.persist()};
+}
+
+quint64 Workspace::beginStory() {
+    discardStory();
+    if (engine.editing()) return 0;
+    story.emplace(Story{Restricted::Target(engine), sessions.name(), {}, {}});
+    return ++storyId;
+}
+
+void Workspace::discardStory() {
+    story.reset();
+}
+
+std::optional<Restricted::Calculation> Workspace::reviewStory(quint64 id, const QStringList &tokens,
+                                                             StorySource source) {
+    if (!story || id != storyId || story->session != sessions.name() || !story->target.current()) return {};
+    // Only local edits can replace a proposal already shown to the user.
+    if ((story->calculation.has_value() || !story->rejected.isEmpty()) != (source == StorySource::Edit)) return {};
+    QStringList permitted;
+    if (source == StorySource::Edit)
+        for (const auto &op : Restricted::functions()) permitted << op.token;
+    story->calculation = Restricted::Calculation::evaluate(Restricted::Profile::Story, tokens, {},
+        QDeadlineTimer::Forever, permitted, engine.degrees() ? 360 : engine.angleUnit() == "GRAD" ? 400 : 0, source == StorySource::Edit);
+    story->expression = story->calculation->error() == Restricted::Error::None ? tokens.join(' ') : QString();
+    return story->calculation;
+}
+
+Workspace::StoryStatus Workspace::acceptStory(quint64 id) {
+    if (!story || id != storyId) return StoryStatus::Stale;
+    const auto reviewed = std::exchange(story, std::nullopt);
+    if (reviewed->session != sessions.name() || !reviewed->target.current()) return StoryStatus::Stale;
+    if (preferences.value("llm_execution") != "session") return StoryStatus::PreviewOnly;
+    if (!reviewed->calculation) return StoryStatus::Invalid;
+    switch (reviewed->target.accept(*reviewed->calculation)) {
+    case Restricted::Acceptance::Invalid: return StoryStatus::Invalid;
+    case Restricted::Acceptance::Stale: return StoryStatus::Stale;
+    case Restricted::Acceptance::Editing: return StoryStatus::Editing;
+    case Restricted::Acceptance::Full: return StoryStatus::Full;
+    case Restricted::Acceptance::Accepted: break;
+    }
+    engine.recordResult(reviewed->expression);
+    sessions.remember(reviewed->expression.toUtf8());
+    return sessions.persist() ? StoryStatus::Accepted : StoryStatus::SaveFailed;
 }
 
 Reply Workspace::idle(IdleKey key) {
@@ -219,17 +267,38 @@ Reply Workspace::submit(QString line) {
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
     if (line == "/quit") {
+        llm.clearInspection();
         reply.action = Action::Quit;
     } else if (command == "/import" || command == "/export") {
         return transfer(line);
+    } else if (command == "/llm") {
+        const auto sub = argument.section(' ', 1, 1);
+        if (argument.section(' ', 0, 0) == "retrieval" &&
+            (sub == "test" || (argument.count(' ') == 1 && QStringList{"build", "rebuild", "status", "clear", "probe", "verify", "repair", "prune"}.contains(sub)))) {
+            static const QRegularExpression testPrefix(R"(^/llm\s+retrieval\s+test\s+)");
+            const auto end = testPrefix.match(line).capturedEnd();
+            const auto query = end < 0 ? QString() : line.mid(end);
+            output << llm.retrieval(sub, query, confirmModel, waitForModel) << Qt::endl;
+            return reply;
+        }
+        if (!QStringList{"status", "usage", "models", "test", "capabilities", "capabilities test",
+                         "inspect", "inspect on", "inspect off"}.contains(argument))
+            return fail("/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT");
+        if (argument == "status") reply.action = Action::LlmStatus;
+        output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {
+        discardStory();
+        llm.clearInspection();
+        const auto previous = sessions.name();
         const bool changed = sessions.manage(argument, [&](Backend &target) {
             reply.evaluation = startup(target);
             return reply.evaluation.ok();
         });
         if (changed) {
+            if (!llm.usage.isEmpty()) inactiveUsage.insert(previous, std::move(llm.usage));
+            llm.usage = inactiveUsage.take(sessions.name());
             reply.action = Action::Display;
             reply.evaluation.report.clear();
         }

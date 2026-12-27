@@ -28,6 +28,7 @@ void Backend::configure(const QString &name, const QVariant &value) {
     } else {
         preferences[name] = value.toBool();
     }
+    ++revision;
     emit changed();
 }
 
@@ -577,6 +578,7 @@ bool Backend::restore(const QByteArray &recordData) {
     savedResults = std::move(loadedResults);
     firstResult = first;
     nextGroup = group;
+    ++revision;
     emit changed();
     return true;
 }
@@ -686,8 +688,16 @@ Backend::Diagnostic Backend::checkDefinition(const DefinitionEdit &edit) {
     return result;
 }
 
+bool Backend::State::sameCalculation(const State &other) const {
+    return stack == other.stack && lastArgs == other.lastArgs && variables == other.variables &&
+           registers == other.registers && fitModel == other.fitModel && xColumn == other.xColumn &&
+           yColumn == other.yColumn && observations == other.observations && angle == other.angle &&
+           polar == other.polar && base == other.base && wordSize == other.wordSize;
+}
+
 QString Backend::execute(const QString &key, const QString &payload,
-                         std::optional<StackAction> indexed, int level, const DefinitionEdit *edit, const Value *imported) {
+                         std::optional<StackAction> indexed, int level, const DefinitionEdit *edit, const Value *imported,
+                         const Value *accepted) {
     QString copied;
     message.clear();
     const bool grouped = key == "undoEntry" || key == "redoEntry";
@@ -696,6 +706,7 @@ QString Backend::execute(const QString &key, const QString &payload,
         auto &from = backwards ? undo : redo;
         auto &to = backwards ? redo : undo;
         if (!from.isEmpty()) {
+            ++revision;
             const auto group = from.last().group;
             do {
                 auto step = from.takeLast();
@@ -713,19 +724,16 @@ QString Backend::execute(const QString &key, const QString &payload,
         State before = state;
         const auto displayBefore = lcd;
         int remaining = instructionLimit;
-        if (imported) state.variables.insert(payload, *imported);
+        if (accepted) state.stack.append(*accepted);
+        else if (imported) state.variables.insert(payload, *imported);
         else if (edit) message = applyDefinition(*edit);
         else message = indexed ? applyLevel(*indexed, level) : apply(key, payload, 0, remaining);
         if (message.isEmpty() && !state.fitsArrays()) message = tr("Array storage limit exceeded");
         if (!message.isEmpty()) {
             state = before;
             lcd = displayBefore;
-        } else if (state.input != before.input || state.stack != before.stack ||
-                   state.lastArgs != before.lastArgs ||
-                   state.variables != before.variables || state.registers != before.registers ||
-                   state.fitModel != before.fitModel || state.xColumn != before.xColumn || state.yColumn != before.yColumn ||
-                   !(state.observations == before.observations) || state.angle != before.angle || state.polar != before.polar ||
-                   state.base != before.base || state.wordSize != before.wordSize) {
+        } else if (state.input != before.input || !state.sameCalculation(before)) {
+            ++revision;
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";
             const bool continues = (typing || key == "enter" || key == "space")
@@ -740,7 +748,7 @@ QString Backend::execute(const QString &key, const QString &payload,
     return copied;
 }
 
-static QString mathMessage(Decimal::Error error) {
+QString Backend::mathMessage(Decimal::Error error) {
     using Decimal::Error;
     switch (error) {
     case Error::SingularFit: return Backend::tr("Singular fit");

@@ -4,11 +4,16 @@
 
 [Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
 
+To check the desktop version from a shell, run `omarpn --version` or
+`omarpn -v`. Either flag works anywhere before `--` without a graphical display.
+
+On Hyprland, the calculator requests a centered 416 × 620 floating window with seven visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+
 ## Keypad
 
 Press **F1** or **?** to open **OmaRPN introduction**, the first item in Settings. Choose **RPN introduction** for five worked calculations. Try `3 Enter 4 + 2 Enter 1 + *` to calculate **(3 + 4) × (2 + 1)**. The stack keeps 7 while you make 3, then multiplication gives **21**.
 
-Open **Stack and entry** to learn how to swap, copy, drop and roll values or correct an entry. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Press Escape or tap Close to return to your calculation.
+Open **Stack and entry** to learn how to swap, copy, drop and roll values or correct an entry. Search by key or description, such as `#B`, `ROLL` or `bits`. The **Shortcuts** section lists keyboard controls. Esc or Ctrl+G returns from a section, clears a search, then closes help. Tap Close to return directly to your calculation.
 
 Tap the lavender **←** or cyan **→**, then the key below the matching legend. The shift clears after one operation. Tap the same arrow again or press Escape to cancel.
 
@@ -78,9 +83,25 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
 | Ctrl+C, Ctrl+V | Copy top, paste a single number |
-| ?, Esc, Q | Help, cancel a mode or dismiss help, quit |
+| ?, Esc or Ctrl+G, Ctrl+Q | Help, [cancel](README.md#cancelling-an-interaction) a mode or unfinished entry or close a dialog, quit |
 
 ## Stack and memory
+
+Operators finish the current entry automatically. **Enter** finishes an entry
+or duplicates the top value, including zero. With an empty stack and no entry,
+**Enter** does nothing. For subtraction and division, order matters.
+`12 Enter 4 /` computes **y ÷ x**, giving **3**.
+
+Tap or click a stored value to duplicate it at **X** with full precision.
+Hold the row to open the [Stack Inspector](#stack-inspector). **Copy value**
+copies the stored literal to the clipboard. **Move to X** brings the selected
+value to the top without duplicating it. **Delete** removes just that level.
+You can undo a duplicate, move or deletion. Drag vertically to scroll through
+older values or horizontally to [undo or redo](#undo-and-redo).
+
+Stack values slide briefly as levels shift. The X row brightens after arithmetic.
+To disable these effects, launch with `OMARPN_NO_ANIMATIONS=1 omarpn`.
+On Qt 6.12 and later, OmaRPN also honors the system reduced-motion preference.
 
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
 - SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.
@@ -98,10 +119,11 @@ Swipes still follow number boundaries after reopening.
 
 ## Stack Inspector
 
-Press **F11** or choose **☰ → Stack Inspector** to inspect **x**. Tap any
-occupied stack row to inspect that level. The entry line stays separate. If you're typing a new number, F11
-shows the stored value beneath it. **Esc** or **Close** returns to the
-calculator without changing entry, stack, or undo history.
+Press **F11** or choose **☰ → Stack Inspector** to inspect **x**.
+Press and hold any stored row to inspect that level. While typing a number,
+a short tap also opens the inspector, and only inspection and copying are
+available. **F11** shows the stored value beneath the entry. **Esc** or
+**Close** returns to the calculator without changing the stack or entry.
 
 | Value | Inspector contents |
 |---|---|

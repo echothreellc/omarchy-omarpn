@@ -1,0 +1,26 @@
+#!/bin/bash
+# Run as an ordinary user against the installed package or a staged prefix.
+set -euo pipefail
+prefix=$(realpath "${1:-/usr}")
+cd "$(dirname "$0")/.."
+mkdir -p build
+cd build
+docs="$prefix/share/doc/omarpn/docs"
+for file in "$docs"/manual/{README,install,desktop,cli,tui,mcp}.md "$docs/examples/hypot.rpn"; do
+  [[ -s $file ]] || { echo "Missing installed file $file (check pacman NoExtract)" >&2; exit 1; }
+done
+for client in omarpn omarpn-cli omarpn-tui omarpn-mcp; do
+  [[ -x $prefix/bin/$client ]] || { echo "Missing installed executable $prefix/bin/$client" >&2; exit 1; }
+done
+result=$(PATH="$prefix/bin:$PATH" "$docs/examples/hypot.rpn" 3 4)
+[[ $result == 5 ]] || { echo "Installed hypot.rpn returned '$result', expected 5" >&2; exit 1; }
+for shell in bash zsh fish; do
+  python3 ../tests/shell_completion.py "$shell" "$prefix/share" "$prefix/bin/omarpn-cli" "$prefix/bin/omarpn-tui"
+done
+# Exercise the packaged binary, including refusal, recovery and clean shutdown.
+# Surface loader diagnostics (including a changed library SONAME) before capturing stderr.
+"$prefix/bin/omarpn-mcp" --version
+python3 -B ../tests/mcp_options.py "$prefix/bin/omarpn-mcp" ON ON ON
+for transport in stdio unix http; do
+  ../bin/mcp-test --spawn "$prefix/bin/omarpn-mcp" --transport "$transport" --group all
+done

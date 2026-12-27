@@ -4,7 +4,7 @@ OmaRPN is a scientific RPN calculator for Omarchy. The desktop app (`omarpn`),
 CLI (`omarpn-cli`) and TUI (`omarpn-tui`) share `omarpn_core`. Both terminal
 clients use `omarpn_terminal`. Start with the [README](README.md) and the
 [CLI](docs/manual/cli.md) and [TUI](docs/manual/tui.md) manuals. See
-[DEVELOPMENT.md](DEVELOPMENT.md) for build dependencies, testing, and releases.
+[DEVELOPMENT.md](docs/development/DEVELOPMENT.md) for build dependencies, testing, and releases.
 
 Omarchy is the primary platform. When a portability change conflicts with the
 Omarchy experience, adapt the port. Preserve theme and language integration,
@@ -39,7 +39,7 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   Keep the engine independent of Qt GUI and desktop services.
 - `src/Main.qml` owns layout and shortcuts. Route clicks and keyboard input
   through `src/calculatorview.cpp` using the same physical key IDs. Keep the lavender left and cyan right
-  legends visible and update the README when mappings change.
+  legends visible and update the [desktop manual](docs/manual/desktop.md) when mappings change.
 - `src/theme.cpp`, `src/translator.cpp`, and `src/floating.cpp` handle desktop integration.
   Scope floating requests to this process at startup. Respect later manual tiling.
   Avoid changing the user's Hyprland configuration.
@@ -54,7 +54,7 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   exponent entry, `euler` for the constant, `fact` for factorial and `regs` for
   register inspection. Leave `mem` unassigned. The CLI uses `!` for history expansion.
 - For commands modeled on an existing calculator, follow the
-  [command verification guide](DEVELOPMENT.md#command-verification).
+  [command verification guide](docs/development/DEVELOPMENT.md#command-verification).
   Cite the reference page in regression tests and document intentional
   extensions in help. Check operand order, result levels and error recovery.
 - Keep CLI requests scoped to the CLI and shared engine. Flag any proposed GUI
@@ -62,8 +62,7 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 - Register commands in the appropriate list in `src/program.cpp` or in
   `Backend::statisticsKeys`. Check parsing, Tab completion and reserved variable
   names together. Optional quotes around a name must never bypass keyword checks.
-- Add interactive `/help <command>` in `src/clihelp.h` and update the manual
-  and README.
+- Add interactive `/help <command>` in `src/clihelp.h` and update the relevant manual chapter.
   Show operand order and verify examples against the executable. In inline stack
   examples, x is on the right. The `stack` report labels x as level 1.
 
@@ -121,6 +120,43 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
   as entries fall off and restart at 1 when loading the file. Preserve concurrent
   history merging and private file permissions.
 
+## Model requests and retrieval
+
+- Keep CLI and TUI behavior aligned. Use `src/llm.cpp` and `src/llmtransport.cpp`
+  for provider requests, `src/unitdecision.cpp` for classification and
+  `src/solver.cpp` for proposed calculations. Keep startup, completion, help,
+  settings changes and status checks local.
+- Keep question consent separate from model listing and diagnostic approval.
+  Store only the credential environment variable name. On provider or URL
+  changes, including reloads, clear the binding and auxiliary models and
+  tell the user what changed. Test country and currency sharing independently.
+  See [model settings and privacy](docs/manual/models.md).
+- Treat model output and local RPN edits as untrusted. Capture a
+  `Restricted::Target` before submitting the request. Evaluate with the Story
+  profile in isolation and preview only a single valid real result. On explicit
+  approval, check `accept` on the original target. Test cancellation, stale
+  replies and repeated acceptance. See [restricted calculations](docs/development/DEVELOPMENT.md#restricted-calculations).
+- Keep the reviewed operations in `src/restricted.cpp` separate from worked
+  examples in `src/knowledge.json`. In `src/retrieval.cpp` and `src/vectorcache.cpp`,
+  preserve compatible caches across upgrades and protect active catalogs
+  during eviction. Keep verification read-only. Test interrupted builds,
+  damaged entries and repair of a healthy cache without provider calls.
+
+## Documentation
+
+Keep the README focused on capabilities, screenshots and launch commands
+(desktop, TUI, CLI), installation, the Omarchy launcher, a first calculation,
+manual links and credits. Put detailed examples, settings and troubleshooting
+in [the manual](docs/manual/README.md) and contributor workflows in
+[docs/development](docs/development/DEVELOPMENT.md). When moving a guide,
+check incoming links, relative links, the source archive and the CMake install.
+
+## Proposal milestones
+
+Commit each completed milestone separately. Start the commit subject with the
+proposal, phase and milestone separated by periods, followed by a short summary.
+For example, use `LLM.1.1A Define restricted operation profiles`.
+
 ## Verification
 
 Run commands from the repository root. Keep generated files under `build/`.
@@ -130,8 +166,8 @@ Run commands from the repository root. Keep generated files under `build/`.
 | `bin/build` | Build desktop, CLI and TUI executables |
 | `bin/test` | Rebuild and run shared terminal, CLI, TUI, completion, headless and offscreen Qt tests |
 | `bin/sanitize` | Run the suites with address, leak and undefined behavior checks |
-| `bin/numeric-test` | [Compare mathematical results](DEVELOPMENT.md#numerical-differential-testing) against independent references |
-| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, and `keypad.cpp` |
+| `bin/numeric-test` | [Compare mathematical results](docs/development/DEVELOPMENT.md#numerical-differential-testing) against independent references |
+| `bin/coverage` | Run GCC coverage and enforce 100% line coverage for `backend.cpp`, `decimal.cpp`, `program.cpp`, `algebra.cpp`, `restricted.cpp`, and `keypad.cpp` |
 | `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` | Check QML changes |
 | `omarchy agent look app --keys "3 Return 4 +" -- ./build/omarpn` | Preview a calculation offscreen without loading the saved session |
 
@@ -139,7 +175,7 @@ Add engine and GUI regressions in `tests/omarpn_tests.cpp`, shared terminal
 checks in `tests/terminal_tests.cpp`, CLI cases in `tests/cli.sh` and TUI
 pseudo-terminal cases in `tests/tui.py`. Check shell integrations with
 `tests/completion.py` and `tests/shell_completion.py`. For a CLI-only build, follow the
-[headless build instructions](DEVELOPMENT.md#building-another-frontend).
+[headless build instructions](docs/development/DEVELOPMENT.md#building-another-frontend).
 Run `bin/test` after code changes
 and `bin/coverage` when changing math or backend behavior. Inspect
 `build/coverage/coverage.txt` for file-level results. Line coverage alone does not
@@ -149,13 +185,20 @@ For UI changes, exercise the real window with QtTest keys and clicks. Check the
 416 × 620 default, the 292 × 440 minimum, and a taller window. Extra height should
 reveal more stack levels. Check shifted legends in both light and dark themes.
 
-The Hyprland event tests bind temporary Unix sockets. If the environment blocks
-those calls, report the affected tests separately and leave the assertions intact.
+Use `tests/llm_tests.cpp` for shared model behavior, `tests/knowledge.cpp` for
+bundled examples and `tests/llm.py` for both terminal clients. Isolate config,
+state and cache directories. Use loopback providers in automated tests.
+Live [solver evaluations](docs/development/llm-evaluation.md) are opt-in and
+stay outside CI. List cases offline with `bin/llm-test --quality --list`.
+
+Hyprland event tests use temporary Unix sockets and model tests use loopback
+sockets. If the sandbox blocks them, rerun with socket access when permitted.
+Report any tests still blocked separately and leave the assertions intact.
 Offscreen tests cannot confirm placement on a live compositor.
 
 ## Releases
 
-Follow the [release checklist](docs/RELEASING.md).
+Follow the [release checklist](docs/development/releasing.md).
 
 Update [ROADMAP.md](ROADMAP.md) with every release before tagging. Move completed
 items under the new version, link its GitHub release, and keep unfinished work open.

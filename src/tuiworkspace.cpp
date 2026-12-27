@@ -47,6 +47,7 @@ QString Workspace::submission() {
     if (lines.size() > 1 && (last == "/show" || last == "/back" || last == "/cancel")) {
         lines.removeLast();
         if (last == "/show") {
+            view.reportScheme.clear();
             view.reportTitle = QObject::tr("Prompt");
             view.report = lines;
         }
@@ -176,7 +177,7 @@ Binding Workspace::browse(Event event, int height) {
 void Workspace::search(Event event) {
     // The editor remains untouched until the user explicitly accepts a match.
     const auto key = event.key;
-    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Interrupt || key == Key::External) {
+    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Interrupt) {
         view.search.reset();
         return;
     }
@@ -234,6 +235,7 @@ static View::Palette argumentPalette(const QString &line, bool fresh) {
     if (space < 0) return View::NoPalette;
     const auto before = line.left(space).simplified();
     const auto command = before.section(' ', 0, 0);
+    if (before == "/llm" || before == "/llm capabilities" || before == "/llm inspect" || before == "/llm retrieval") return View::ModelCommands;
     if (before == "/config") return View::ConfigCommands;
     if (before == "/config get" || before == "/config unset") return View::ConfigKeys;
     if (before == "/config set") return View::ConfigSet;
@@ -317,7 +319,7 @@ void Workspace::complete() {
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
     const bool takesArgument = (view.palette == View::Commands &&
-        (word == L"/import" || word == L"/export" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
+        (word == L"/ask" || word == L"/import" || word == L"/export" || word == L"/llm" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
          word == L"/results" || word == L"/history")) ||
         view.palette == View::Transfer || view.palette == View::ConfigSet ||
         (view.palette == View::ConfigCommands && (word == L"set" || word == L"get" || word == L"unset")) ||
@@ -616,7 +618,8 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     view.review = false;
     if (key == Key::Escape) {
         if (draft.first() != draft.last()) { draft.moveTo(draft.cursor); return true; }
-        if (editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;
+        if (draft.text.find(L'\n') != std::wstring::npos &&
+            !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;
         key = Key::Cancel;
     }
     if (key == Key::Up || key == Key::Down) {
@@ -628,6 +631,11 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         draft.set({});
         view.message.clear();
     } else if (key == Key::Enter || (key == Key::Backspace && !editing)) {
+        if (line == "/ask" || (line.isEmpty() && QString::fromStdWString(draft.text).trimmed() == "/ask")) {
+            if (line.isEmpty()) draft = {};
+            askStory(screen, {});
+            return true;
+        }
         if (line.isEmpty()) line = submission();
         if (editing && line.isEmpty()) return true;
         output.seek(0);
@@ -638,12 +646,18 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         if (reply.action == Terminal::Action::Quit) return false;
         refresh();
         if (!reply.evaluation.ok()) view.frozen.clear();
+        view.reportScheme.clear();
         view.reportTitle = QObject::tr("Report");
         present(reply, output);
         output.flush();
         view.message = messages.simplified();
         if (messages.trimmed().contains('\n')) {
             view.report = messages.trimmed().split('\n');
+            if (reply.action == Terminal::Action::LlmStatus) {
+                view.reportTitle = QObject::tr("LLM Status");
+                view.reportScheme = Terminal::Llm::endpoint(config.value("llm_url")).scheme();
+                view.report.removeAll(QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text."));
+            }
             view.message.clear();
         }
     } else {

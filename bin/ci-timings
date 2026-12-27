@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Report one completed Test workflow attempt using read-only GitHub metadata."""
+import argparse
+from datetime import datetime
+from html import escape
+import json
+import subprocess
+
+# Successful v0.8.0 run ID, elapsed seconds and summed job seconds.
+BASELINES = {
+    "pull_request": (51878089561, 1058, 1926),
+    "main": (51880087067, 1264, 2123),
+    "tag": (51882428493, 1123, 1960),
+}
+
+
+def seconds(start, end):
+    def parse(value):
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return max(0, int((parse(end) - parse(start)).total_seconds()))
+
+
+def report(run, jobs):
+    attempt = run["run_attempt"]
+    start = run["created_at"] if attempt == 1 else run["run_started_at"]
+    elapsed = seconds(start, run["updated_at"])
+    total = 0
+    failures = []
+    print(f'## Test run {run["id"]}, attempt {attempt} ({run["conclusion"]})\n')
+    print("| Job | Result | Queue (s) | Run (s) |")
+    print("| --- | --- | ---: | ---: |")
+    for job in jobs:
+        name = escape(job["name"]).replace("|", "&#124;").replace("\n", " ")
+        result = job["conclusion"]
+        queue = duration = "—"
+        if result != "skipped" and job["started_at"] and job["completed_at"]:
+            queue = seconds(job["created_at"], job["started_at"])
+            duration = seconds(job["started_at"], job["completed_at"])
+            total += duration
+        if result in ("failure", "timed_out"):
+            failed = [s["completed_at"] for s in job["steps"]
+                      if s["conclusion"] == "failure" and s["completed_at"]]
+            failures.append(min(failed) if failed else job["completed_at"])
+        print(f"| {name} | {result} | {queue} | {duration} |")
+
+    print(f"\nElapsed {elapsed}s · {total / 60:.1f} runner minutes")
+    if failures:
+        print(f"\nFirst failure after {seconds(start, min(failures))}s.")
+    if attempt == 1 and run["conclusion"] == "success":
+        if run["event"] == "pull_request":
+            kind = "pull_request"
+        elif run["head_branch"] in ("main", "master"):
+            kind = "main"
+        else:
+            kind = "tag"
+        baseline, wall, runner_seconds = BASELINES[kind]
+        print(f"\nCompared with v0.8.0 {kind} run {baseline}, "
+              f"elapsed time changed by {elapsed / wall - 1:+.1%} "
+              f"and runner minutes by {total / runner_seconds - 1:+.1%}.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=int)
+    parser.add_argument("--attempt", type=int)
+    args = parser.parse_args()
+    path = f"repos/{{owner}}/{{repo}}/actions/runs/{args.run}"
+
+    def api(endpoint):
+        return json.loads(subprocess.check_output(["gh", "api", path + endpoint]))
+
+    run = api(f"/attempts/{args.attempt}" if args.attempt else "")
+    if run["status"] != "completed" or run["name"] != "Test":
+        parser.error("choose a completed Test run")
+    data = api(f'/attempts/{run["run_attempt"]}/jobs?per_page=100')
+    if len(data["jobs"]) != data["total_count"]:
+        parser.error("incomplete job list")
+    report(run, data["jobs"])
+
+
+if __name__ == "__main__":
+    main()

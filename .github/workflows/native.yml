@@ -1,0 +1,186 @@
+name: Native Arch checks
+
+on:
+  workflow_call:
+    inputs:
+      task:
+        required: true
+        type: string
+      arch:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Native checks
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    # Same Arch Linux ARM image as omacom/omarchy-iso.
+    container: ${{ inputs.arch == 'aarch64' && 'ghcr.io/menci/archlinuxarm@sha256:3e1074c407fc1a57c2a2117af6920c96a7cc906fa6f1f2da8a4a7fd3aa2c2f4e' || 'archlinux:latest' }}
+    env:
+      TASK: ${{ inputs.task }}
+      PACKAGE_ARCH: ${{ inputs.arch }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Configure the Omarchy ARM mirror
+        if: inputs.arch == 'aarch64'
+        run: |
+          echo 'Server = https://arm-stable-mirror.omarchy.org/$arch/$repo' > /etc/pacman.d/mirrorlist
+          # The hosted ARM container cannot apply Landlock to pacman's downloader.
+          sed -i '/^\[options\]/a DisableSandboxFilesystem' /etc/pacman.conf
+          pacman-key --init
+          pacman -Sy --noconfirm --needed archlinuxarm-keyring
+          pacman-key --populate archlinuxarm
+
+      - name: Install git for the checkout
+        run: |
+          case "$TASK" in
+            test|package|coverage|numeric|sanitize) ;;
+            *) exit 1 ;;
+          esac
+          test "$(uname -m)" = "$PACKAGE_ARCH"
+          pacman -Syu --noconfirm --needed git
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies, validate desktop files and prepare tester
+        run: .github/ci/setup
+
+      - name: Identify compiler and build configuration
+        if: inputs.task != 'package'
+        id: compiler
+        run: |
+          pacman -S --noconfirm --needed ccache
+          runuser -u tester -- mkdir -p build/ccache
+          .github/ci/compiler-cache
+
+      - name: Restore compiled objects
+        if: inputs.task != 'package'
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ccache
+          key: ${{ steps.compiler.outputs.key }}
+          restore-keys: ${{ steps.compiler.outputs.prefix }}
+
+      - name: Reset compiler statistics for this job
+        if: inputs.task != 'package'
+        run: |
+          chown -R tester build/ccache
+          runuser -u tester -- ccache --zero-stats
+
+      - name: Verify cached objects, invalidation and instrumentation
+        if: inputs.task == 'test'
+        run: runuser -u tester -- python3 tests/compiler_cache.py
+
+      - name: Build and test
+        if: inputs.task == 'test'
+        env:
+          CTEST_PARALLEL_LEVEL: "3"
+        run: .github/ci/test-session bin/test --measure
+
+      - name: Check headless MCP defaults, opt-out and single transports
+        if: inputs.task == 'test'
+        run: runuser -u tester -- bin/check-mcp-builds
+
+      - name: Package and test the archived sources
+        if: inputs.task == 'package'
+        env:
+          CTEST_PARALLEL_LEVEL: "2"
+        run: |
+          pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
+          .github/ci/test-session bin/package "v$(bin/dist --version)"
+
+      - name: Install and check the manual, examples, shell completions and MCP transports
+        if: inputs.task == 'package'
+        run: |
+          # Detect agent registration and unwanted activation on this fresh runner.
+          runuser -u tester -- bash -ec 'mkdir -m 700 ~/.codex; echo "# existing agent settings" > ~/.codex/config.toml'
+          sha256sum /home/tester/.codex/config.toml > build/agent-settings.sha256
+          # The minimal Arch image skips documentation. Include our manual for this install.
+          sed '/^NoExtract.*usr\/share\/doc\//a NoExtract = !usr/share/doc/omarpn/*' /etc/pacman.conf > build/install.conf
+          pacman --config build/install.conf -U --noconfirm build/release/*-"$PACKAGE_ARCH".pkg.tar.zst
+          pacman -Qk omarpn
+          sha256sum --check build/agent-settings.sha256
+          if pgrep -x omarpn-mcp; then exit 1; else test "$?" = 1; fi
+          bsdtar -xOf build/release/*-"$PACKAGE_ARCH".pkg.tar.zst .PKGINFO | sed -n "s/^depend = //p" | xargs pacman -T
+          su tester -c 'LANG=en_US.UTF-8 bin/check-installed'
+
+      - name: Check installed performance, ownership and interfaces
+        if: inputs.task == 'package'
+        run: |
+          su tester -c 'cd build && python3 ../tests/completion_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
+          su tester -c 'cd build && python3 ../tests/terminal_timing.py /usr/bin/omarpn-cli /usr/bin/omarpn-tui'
+          pacman -Qo /usr/bin/omarpn /usr/bin/omarpn-cli /usr/bin/omarpn-tui /usr/bin/omarpn-mcp
+          su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY python3 tests/tui.py /usr/bin/omarpn-tui'
+          result=$(su tester -c 'env -u DISPLAY -u WAYLAND_DISPLAY /usr/bin/omarpn-cli 3 4 +')
+          test "$result" = 7
+          desktop-file-validate /usr/share/applications/omarpn.desktop
+          su tester -c 'QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_KEYS="3 Return 4 +" \
+            OMARCHY_LOOK_SCREENSHOT="$PWD/build/installed.png" timeout 30 /usr/bin/omarpn'
+          test -s build/installed.png
+          sha256sum --check build/agent-settings.sha256
+          if pgrep -x omarpn-mcp; then exit 1; else test "$?" = 1; fi
+
+      - name: Save verified package and source archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.task == 'package'
+        with:
+          name: release-${{ inputs.arch }}
+          path: build/release/
+          if-no-files-found: error
+
+      - name: Compare numerical results against independent references
+        if: inputs.task == 'numeric'
+        run: su tester -c 'bin/numeric-test --extended --seed 4829107'
+
+      - name: Save numerical discrepancies
+        if: failure() && inputs.task == 'numeric'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: numeric-failures-${{ inputs.arch }}
+          path: build/numeric-*-failures.jsonl
+          if-no-files-found: ignore
+
+      - name: Check calculator coverage
+        if: inputs.task == 'coverage'
+        env:
+          CTEST_PARALLEL_LEVEL: "2"
+        run: .github/ci/test-session bin/coverage
+
+      - name: Save line and branch coverage
+        if: always() && inputs.task == 'coverage' && hashFiles('build/coverage/coverage.txt') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ inputs.arch }}
+          path: build/coverage/coverage.txt
+
+      - name: Check for memory leaks, address errors and undefined behavior
+        if: inputs.task == 'sanitize'
+        env:
+          CTEST_PARALLEL_LEVEL: "2"
+        run: .github/ci/test-session bin/sanitize
+
+      - name: Evict old objects before saving
+        id: cleanup
+        if: >-
+          success() && inputs.task != 'package' && github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+        run: runuser -u tester -- ccache --cleanup
+
+      - name: Report build time and compiler cache statistics
+        if: always() && inputs.task != 'package' && hashFiles('build/compile-ms') != ''
+        run: .github/ci/cache-report
+
+      - name: Save compiled objects from successful main builds
+        if: steps.cleanup.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ccache
+          key: ${{ steps.restore.outputs.cache-primary-key }}

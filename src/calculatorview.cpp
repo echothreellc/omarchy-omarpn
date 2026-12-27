@@ -3,11 +3,24 @@
 #include <QClipboard>
 #include <QGuiApplication>
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+#include <QAccessibilityHints>
+#include <QStyleHints>
+#endif
+
 CalculatorView::CalculatorView(Backend &backend) : engine(backend), snapshot(engine.display(true)) {
     connect(&engine, &Backend::changed, this, [this] {
         snapshot = engine.display(true);
         emit displayChanged();
     });
+}
+
+bool CalculatorView::motionEnabled() const {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0)
+    if (QGuiApplication::styleHints()->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion)
+        return false;
+#endif
+    return !qEnvironmentVariableIsSet("OMARPN_NO_ANIMATIONS");
 }
 
 bool CalculatorView::press(const QString &key) {

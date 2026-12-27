@@ -11,7 +11,13 @@ struct CommandHelp {
     QString note = {};
 };
 
+inline CommandHelp askHelp() {
+    return {"/ask QUESTION", "/ask What is half of 42?",
+            QObject::tr("Set up all three models and semantic or hybrid retrieval. Questions stay out of history.")};
+}
+
 inline CommandHelp commandHelp(const QString &topic) {
+    if (topic == "/ask") return askHelp();
     static const auto complexAngles = QObject::tr("Complex inputs use radians in every angle mode. Inverse functions return principal values.");
     static const QHash<QString, CommandHelp> topics{
         {"start", {"first last start … next     first last start … increment step", "<< 1 1 3 start 2 * next >> tripleDouble sto tripleDouble → 8",
@@ -111,7 +117,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"wait", {"seconds wait     0 wait → rc.p     -1 wait → rc.p", "42 0.1 wait → 42",
                   QObject::tr("Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.")}},
         {"input", {"\"prompt\" \"initial\" input → \"reply\"     \"prompt\" { options } input → \"reply\"", "\"Move?\" { \"5\" -1 v } input",
-                   QObject::tr("List options in any order: text, cursor or { row column }, alg, α (alpha), v. Negative cursor or row overwrites. v checks syntax. The CLI accepts letters and program text directly. Ctrl+G cancels.")}},
+                   QObject::tr("List options in any order: text, cursor or { row column }, alg, α (alpha), v. Negative cursor or row overwrites. v checks syntax. The CLI accepts letters and program text directly. Esc or Ctrl+G cancels.")}},
         {"msgbox", {"\"message\" msgbox", "\"X wins\" msgbox",
                     QObject::tr("Show up to 75 characters in the terminal and wait for Enter.")}},
         {"disp", {"y x disp", "\"Hello\" 1 disp → Hello",
@@ -287,9 +293,10 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"regs", {"regs", "42 stoA regs", QObject::tr("Show registers A–F.")}},
         {"status", {"status", "deg status", QObject::tr("Show modes, precision, stack depth, observation count and fit model.")}},
         {"vars", {"vars", "5 radius sto vars → radius = 5", QObject::tr("Show named variables.")}},
-        {"/help", {"/help [command]", "/help sqrt"}},
+        {"/help", {"/help [command | topic]", "/help percent.discount"}},
         {"/results", {"/results [N | text]", "/results sqrt", QObject::tr("List recent results or search expressions.")}},
         {"result", {"N result → x", "2 result", QObject::tr("Push saved result N without repeating the calculation.")}},
+        {"/llm", {"/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT", "/llm usage", QObject::tr("Inspect model settings and session usage.")}},
         {"/config", {"/config [list|get NAME|set NAME VALUE|unset NAME|reset|reload|path|help]",
                      "/config set precision 16", QObject::tr("Manage terminal preferences.")}},
         {"/full", {"/full [N | stack | regs | vars | results]", "/full 2", QObject::tr("Show stored precision once. Without an argument, show x.")}},

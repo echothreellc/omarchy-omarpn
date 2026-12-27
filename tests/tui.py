@@ -68,7 +68,7 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
 
 
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
-    os.environ.update(HOME=root, XDG_STATE_HOME=root, XDG_CONFIG_HOME=root, LC_ALL="C.UTF-8")
+    os.environ.update(HOME=root, XDG_STATE_HOME=root, XDG_CONFIG_HOME=root, XDG_CACHE_HOME=root, LC_ALL="C.UTF-8")
     os.environ.pop("NO_COLOR", None)
     os.environ.pop("WAYLAND_DISPLAY", None)
     state = Path(root, "omarpn-cli")
@@ -78,7 +78,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         with launch(term=term, status=1) as t:
             t.expect(b"omarpn-cli")
     for args in [("--json",), ("--keys",), ("--file", "x"), ("--list-sessions",),
-                 ("--session", "work", "--fresh"), ("1", "2", "+")]:
+                 ("--session", "work", "--fresh"), ("--", "-v"), ("--", "--version"),
+                 ("--session", "one", "--session", "two"), ("1", "2", "+")]:
         with launch(*args, status=1) as t:
             t.expect(b"omarpn-cli")
     assert not state.exists()
@@ -86,6 +87,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"\033[?1049h")
         startup = t.expect(b"Ctrl+D")
+        version = re.search(rb"v\d+\.\d+\.\d+", startup)
+        assert version and startup.index(b"(fresh)") < version.start() < startup.index(b"Stack")
         assert b"(fresh)" in startup and not re.search(rb"\033\[[0-9;]*3[0-7]m", startup)
         # Synchronize on a redraw after both digits. A bare 2 can also
         # match a cursor position before the second key is processed.
@@ -95,6 +98,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.resize(30, 8)
         t.expect(b"40 x 10")
         t.resize(60, 16)
+        t.expect(version.group())
         t.expect(b"Stack")
         t.expect(b"12")
         t.send(b"\x0c")
@@ -132,6 +136,14 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Restore precision?")
         t.send(b"y\r")
         t.expect(b"precision = 10")
+        t.send(b"\x04")
+
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/llm status\r")
+        t.expect(b"llm = off")
+        t.send(b"\033")
+        time.sleep(0.1)
         t.send(b"\x04")
 
     # Phase 4B
@@ -643,7 +655,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Run")
         t.expect(b"Ctrl+O")
         t.expect(b"Actions")
-        t.expect(b"Shift+Enter")
+        assert b"Redraw" not in t.expect(b"Shift+Enter")
         t.expect(b"Insert newline")
         t.send(b"\x0fzzzzzz\x0c")
         t.expect(b"No matches")
@@ -773,9 +785,11 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Commands")
         assert 0.48 <= time.monotonic() - started < 1.0
         t.expect(b"Division")
+        t.expect(b"/ask")
         t.expect(b"/full")
         t.expect(b"/help")
         t.expect(b"/history")
+        t.expect(b"/llm")
         t.expect(b"/quit")
         t.expect(b"/results")
         t.expect(b"/run")
@@ -1081,6 +1095,25 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     assert len(lines) == 13
 
     examples = Path(__file__).resolve().parents[1] / "docs/examples"
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/run " + os.fsencode(examples / "watch.rpn") + b"\r")
+        t.expect(b"NINE FATHOM WATCH")
+        t.send(b"1\x0c")
+        t.expect(b"Bat 17 Lock 2/6")
+        t.expect(b"Fix ")
+        t.send(b"5")
+        t.expect(b"Fire: col")
+        t.send(b"5")
+        t.expect(b"Col 5 Row")
+        t.send(b"0")
+        t.expect(b"Shot cancelled")
+        t.send(b"q")
+        t.expect(b"Patrol abandoned")
+        t.send(b"5 6 *\r\x0c")
+        t.expect(b"30")
+        t.send(b"\x04")
+
     game = b"/run " + os.fsencode(examples / "echohunt.rpn")
     with launch("--session", "games", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
@@ -1340,6 +1373,14 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"undo\r/quit\r")
     assert (state / "sessions/edits/history").read_bytes().splitlines() == [b"2 3 +", b"129 2 *", b"undo"]
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"7\r'2+3\r")
+        t.expect(b"Invalid expression")
+        t.send(b"\x15'2+3' eval +\r\x0c")
+        t.expect(b"12")
+        t.send(b"/quit\r")
+
     with launch("--session", "multiline", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
         t.send(b"42\r7\033[200~8\n99\n\033[201~\x0c")
@@ -1393,6 +1434,25 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     assert (state / "sessions/completion/history").read_bytes().splitlines() == [
         b"49 sqrt", b"2 radi_us sto", b"'radi_us' rcl", b"60_mph 1_m/s convert",
         b"<< 3 * >> tripler sto", b"2 tripler", b"49 sqrt"]
+
+    with launch("--session", "cancel", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"99\03349 sqrt\r\x0c")
+        t.expect("49 sqrt  →  7".encode())
+        t.send(b"88\x0781 sqrt\r\x0c")
+        t.expect("81 sqrt  →  9".encode())
+        t.send(b"1\033[13;2u2 +\x07")
+        t.expect(b"Discard draft?")
+        t.send(b"\x07\x0c")
+        t.expect(b"2 +")
+        t.send(b"\033")
+        t.expect(b"Discard draft?")
+        t.send(b"y\r\x0f")
+        t.expect(b"Actions")
+        t.send(b"\x07\x0c")
+        t.expect(b"X 1")
+        t.send(b"\x04")
+    assert (state / "sessions/cancel/history").read_bytes().splitlines() == [b"49 sqrt", b"81 sqrt"]
 
     with launch("--session", "search", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
@@ -1452,7 +1512,7 @@ else:
     os.environ.update(VISUAL=tool + " program", EDITOR=tool + " fail")
     with launch("--session", "external", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
-        t.send(b"<<\r2 *\r>> twice sto\x07")
+        t.send(b"<<\r2 *\r>> twice sto\033e")
         t.expect(b"\033[?2004l")
         t.expect(b"\033[?1049l")
         t.expect(b"\033[?1049h")
@@ -1482,7 +1542,7 @@ else:
             del os.environ["EDITOR"]
         with launch("--fresh", "--no-config", "--no-color") as t:
             t.expect(b"OmaRPN")
-            t.send(b"13\033OD\x07")
+            t.send(b"13\033OD\033e")
             if mode == "ok":
                 t.expect(b"1234")
                 t.send(b"\x1f")
@@ -1626,6 +1686,20 @@ else:
         assert clipboard.read_bytes() == b"0." + b"3" * 64
         t.send(b"\033\x04")
 
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\r\033r\x0c")
+        t.expect(b"Results [1]")
+        t.send(b"\x19")
+        t.expect(b"Copied")
+        assert clipboard.read_bytes() == b"7"
+        t.send(b"\033y\x0c")
+        t.expect(b"Results [1]")
+        assert clipboard.read_bytes() == b"49 sqrt"
+        t.send(b"\x07\x0c")
+        t.expect(b"X 1")
+        t.send(b"\x04")
+
     def mouse(x, y=22, button=0, release=False):
         t.send(f"\033[<{button};{x};{y}".encode() + (b"m" if release else b"M"))
         # Separate terminal reports so ncurses does not coalesce a burst.
@@ -1650,7 +1724,9 @@ else:
         copied(matrix)
         t.send(b"t")
         copied(b"1.234567890123456789\t1/3\n4\t5")
-        t.send(b"\033y")
+        t.send(b"\033\x0c")
+        t.expect(b"Stack Inspector")
+        t.send(b"y")
         copied(matrix)
         t.send(b"\033\x04")
 

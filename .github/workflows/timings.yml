@@ -1,0 +1,30 @@
+name: CI timings
+
+on:
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      # Only run the reporting tool from the default branch. Never use PR artifacts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: bin/ci-timings
+          sparse-checkout-cone-mode: false
+      - name: Compare completed attempt with v0.8.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        shell: bash
+        run: bin/ci-timings "$RUN_ID" --attempt "$ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"

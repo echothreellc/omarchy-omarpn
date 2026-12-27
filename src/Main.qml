@@ -84,7 +84,13 @@ ApplicationWindow {
         return labels[k] || k.toUpperCase()
     }
     function run(key: string) {
-        if (calculator.press(key)) stack.positionViewAtBeginning()
+        const count = screenData.rows.length
+        const singleLine = stack.topLines === 1
+        const action = screenData.commands[key] || key
+        if (calculator.press(key)) {
+            stack.positionViewAtBeginning()
+            stack.feedback(action, count, singleLine)
+        }
         if (key === "menu") settings.open()
     }
     Shortcut {
@@ -127,9 +133,9 @@ ApplicationWindow {
     Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
     Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
-    Shortcut { sequence: "Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
-        "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
+        "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","Ctrl+G":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
         "Ctrl+Z":"undo","Ctrl+Shift+Z":"redo","Ctrl+C":"copy","Ctrl+V":"paste",
         "X":"swap","N":"neg","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
@@ -555,7 +561,7 @@ ApplicationWindow {
                         ? (available ? qsTr("Undo →") : qsTr("Nothing to undo"))
                         : (available ? qsTr("← Redo") : qsTr("Nothing to redo"))
                     onGrabChanged: (transition, eventPoint) => {
-                        if (transition === PointerDevice.GrabTransition.UngrabPassive && ready && available)
+                        if (transition === PointerDevice.GrabTransition.UngrabPassive && ready && available && !settings.visible)
                             win.run(undoing ? "undoEntry" : "redoEntry")
                     }
                 }
@@ -610,6 +616,50 @@ ApplicationWindow {
                 }
                 onHeightChanged: Qt.callLater(alignX)
 
+                // Animate surviving values from a fraction of a row away.
+                // Labels, hit targets and the new result stay in place.
+                property real displacement: 0
+                property real resultGlow: 0
+                property int firstMovingLevel: 1
+                NumberAnimation {
+                    id: settle
+                    target: stack
+                    property: "displacement"
+                    to: 0
+                    duration: 120
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    id: fadeResult
+                    target: stack
+                    property: "resultGlow"
+                    from: 0.18
+                    to: 0
+                    duration: 150
+                    easing.type: Easing.OutQuad
+                }
+                function feedback(action: string, previous: int, singleLine: bool) {
+                    settle.stop()
+                    fadeResult.stop()
+                    displacement = 0
+                    resultGlow = 0
+                    if (win.screenData.error || !calculator.motionEnabled()) return
+
+                    const count = win.screenData.rows.length
+                    const delta = count - previous
+                    const dropped = action === "drop" || action === "back" || action === "cancel"
+                    const calculated = ["+", "-", "*", "/", "^", "root", "mod", "%", "sqrt",
+                        "square", "inv", "fact", "log", "logx", "ln", "exp", "ten",
+                        "sin", "cos", "tan", "asin", "acos", "atan"].includes(action)
+                    if (calculated && count && !win.screenData.editing) fadeResult.start()
+                    if (!singleLine || topLines !== 1 || Math.abs(delta) !== 1) return
+                    if (delta < 0 && !dropped && !calculated) return
+                    firstMovingLevel = delta < 0 && dropped ? 0 : 1
+                    if (count <= firstMovingLevel) return
+                    displacement = delta * rowHeight * 0.38
+                    settle.start()
+                }
+
                 component StackText: Label {
                     Layout.fillHeight: true
                     Layout.minimumWidth: 0
@@ -629,13 +679,28 @@ ApplicationWindow {
                     readonly property bool entering: win.screenData.editing && index === 0
                     TapHandler {
                         enabled: !settings.visible && !level.entering && stackValue.rowIndex >= 0
-                        onTapped: inspector.inspect(win.screenData.depth - stackValue.rowIndex)
+                        // DragThreshold keeps vertical flicks and horizontal swipes passive.
+                        gesturePolicy: TapHandler.DragThreshold
+                        readonly property int depth: win.screenData.depth - stackValue.rowIndex
+                        onLongPressed: inspector.openLevel(depth)
+                        onTapped: {
+                            if (win.screenData.editing) {
+                                inspector.inspect(depth)
+                                return
+                            }
+                            const previous = win.screenData.rows.length
+                            const singleLine = stack.topLines === 1
+                            if (calculator.duplicateLevel(depth)) {
+                                stack.positionViewAtBeginning()
+                                stack.feedback("pick", previous, singleLine)
+                            }
+                        }
                     }
                     width: stack.width
                     readonly property int lineCount: index === 0 ? stack.topLines : 1
                     height: stack.rowHeight * lineCount
                     radius: win.scaled(3)
-                    color: index === 0 ? Qt.alpha(win.accent, 0.14)
+                    color: index === 0 ? Qt.alpha(win.accent, 0.14 + stack.resultGlow)
                          : index % 2 === 0 ? Qt.alpha(win.ink, 0.055) : "transparent"
                     RowLayout {
                         anchors.fill: parent
@@ -668,6 +733,9 @@ ApplicationWindow {
                             font.bold: level.index === 0
                             color: level.index || win.light ? win.ink : win.accent
                             id: stackValue
+                            transform: Translate {
+                                y: level.index >= stack.firstMovingLevel ? stack.displacement : 0
+                            }
                             Layout.preferredWidth: 1
                             readonly property int rowIndex: win.screenData.rows.length - 1 - level.index
                             readonly property var variants: win.screenData.complexRows[rowIndex]
@@ -745,7 +813,7 @@ ApplicationWindow {
         width: Math.min(win.scaled(370), win.width - win.scaled(16))
         height: Math.min(win.scaled(page === "writer" ? 660 : page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
                          win.height - win.scaled(16),
-                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.values.literal ? 156 : 110) : win.height)
+                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.levelActions ? 202 : inspector.values.literal ? 156 : 110) : win.height)
         modal: true
         focus: true
         padding: win.scaled(12)
@@ -760,9 +828,15 @@ ApplicationWindow {
             statistics.forceActiveFocus()
         }
         Shortcut {
-            sequence: "Esc"
-            enabled: settings.visible && settings.editingStatistics
-            onActivated: settings.returnToStatistics()
+            sequences: ["Esc", "Ctrl+G"]
+            enabled: settings.visible
+            onActivated: {
+                if (settings.page === "writer") {
+                    if (writer.cancelCell()) return
+                    if (settings.editingStatistics) settings.returnToStatistics()
+                    else settings.page = "matrix"
+                } else settings.close()
+            }
         }
         function beginArray(mode: string, touch: bool) {
             const kind = calculator.beginArray(mode)
@@ -971,7 +1045,13 @@ ApplicationWindow {
                 property var values: ({})
                 property int depth: 0
                 property string copied: ""
+                property bool levelActions: false
+                function openLevel(number: int) {
+                    inspect(number)
+                    levelActions = !win.screenData.editing
+                }
                 function inspect(number: int) {
+                    levelActions = false
                     values = calculator.inspectLevel(number)
                     depth = number
                     copied = ""
@@ -1118,6 +1198,29 @@ ApplicationWindow {
                     Layout.preferredHeight: win.scaled(40)
                     operation: true
                     onClicked: inspector.copy("literal")
+                }
+                RowLayout {
+                    visible: inspector.levelActions
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: win.scaled(40)
+                    MenuKey {
+                        objectName: "level-move"
+                        text: qsTr("Move to X")
+                        enabled: inspector.depth > 1
+                        opacity: enabled ? 1 : 0.4
+                        onClicked: {
+                            if (calculator.moveLevel(inspector.depth)) stack.positionViewAtBeginning()
+                            settings.close()
+                        }
+                    }
+                    MenuKey {
+                        objectName: "level-delete"
+                        text: qsTr("Delete")
+                        onClicked: {
+                            calculator.deleteLevel(inspector.depth)
+                            settings.close()
+                        }
+                    }
                 }
             }
             ColumnLayout {

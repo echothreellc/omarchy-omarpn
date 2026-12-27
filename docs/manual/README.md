@@ -2,6 +2,8 @@
 
 Start with [your first calculation](../../README.md#first-calculation) or [install OmaRPN](../../README.md#install-on-omarchy). The desktop and terminal share the same math engine and keep separate sessions.
 
+[Installation options](install.md) · [Build from source](install.md#build-from-source) · [Launcher icon](install.md#match-the-launcher-icon-to-your-theme)
+
 ## Using OmaRPN
 
 **[Desktop calculator](desktop.md)**
@@ -19,6 +21,12 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 **[CLI settings and sessions](sessions.md)**
 
 [Startup configuration](sessions.md#startup-configuration) · [Configurable prompt](sessions.md#configurable-prompt) · [Automatic startup script](sessions.md#automatic-startup-script) · [Named sessions](sessions.md#named-sessions) · [Calculation results](sessions.md#calculation-results)
+
+**[Model settings in the CLI and TUI](models.md)**
+
+**[Local MCP calculator](mcp.md)**
+
+[Connect an agent](mcp.md#private-stdio-child) · [Share a Unix socket](mcp.md#private-unix-socket) · [Tool contract](mcp.md#public-tool-contract)
 
 ## Calculations
 
@@ -69,3 +77,27 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 [Command spellings](transfer.md#command-spellings) · [Transfer limits](transfer.md#transfer-limits)
 
 See the [example programs](../examples/README.md) for runnable scripts and games.
+
+## Cancelling an interaction
+
+**Ctrl+G acts like Esc** in the desktop, TUI and interactive CLI.
+Hints usually show Esc. Press either key once for the current interaction and
+repeat to back out further. Neither key drops X, runs the draft or accepts a
+model answer. At an empty calculator prompt the stack stays unchanged.
+
+| Where you are | What one press does |
+| --- | --- |
+| Desktop keypad | Cancel a pending shift or mode first, then unfinished entry |
+| Terminal prompt | Clear a single line immediately. Confirm before discarding a multiline draft |
+| TUI selection, completion or search | Release the selection, dismiss suggestions or restore the original draft |
+| Desktop help search or filtered TUI menu | Clear the filter before closing the menu |
+| Matrix or statistics grid | Revert the active cell edit first, then discard the grid draft |
+| Inspector or panel | Back out of the current view |
+| Confirmation | Decline the proposed action |
+| Program input or key wait | Cancel the program and roll back its calculation |
+| Model setup or review | Leave setup with saved settings intact or discard the proposal |
+| Model request | Stop waiting for the response |
+
+The terminal clients distinguish a standalone Esc from the start of a key
+sequence. Ctrl+G needs no such delay. In the TUI, **Alt+E** opens the
+external editor at the main prompt and **Alt+Y** copies the expression in Results.

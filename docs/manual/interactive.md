@@ -55,7 +55,7 @@ The CLI prints pending display lines before prompting, even without
 literal text. A reply like `2 3 +` stays a string unless you explicitly
 execute it with `str->`. Only execute trusted replies.
 
-**Ctrl+G** cancels a prompt and rolls back the enclosing program, even
+**Esc** or **Ctrl+G** cancels a prompt and rolls back the enclosing program, even
 inside `iferr`. Undo and redo never repeat prompts. Replies stay out of
 command history but can appear in saved stack values and results.
 
@@ -125,6 +125,7 @@ calculator stack and add `freeze` for the mask and `lcd` for the seven lines
 ## Single keys and timing
 
 Try [Lunar Descent](../examples/lunar.rpn),
+[Nine Fathom Watch](../examples/README.md#nine-fathom-watch),
 [Echo Hunt](../examples/echohunt.rpn), [Fleet Command](../examples/fleet.rpn),
 [Signal Lock](../examples/signallock.rpn),
 [Rock Paper Scissors](../examples/rps.rpn),
@@ -133,6 +134,7 @@ See the [example guide](../examples/README.md) for controls and replay.
 
 ```sh
 build/omarpn-cli --file docs/examples/lunar.rpn
+build/omarpn-cli --file docs/examples/watch.rpn
 build/omarpn-cli --file docs/examples/echohunt.rpn
 build/omarpn-cli --file docs/examples/fleet.rpn
 build/omarpn-cli --file docs/examples/signallock.rpn
@@ -160,7 +162,7 @@ limit in a polling loop. A wait prints pending display lines before it pauses.
 | Enter, Backspace, /, *, − | 51, 55, 65, 75, 85 | 1 |
 | A–F, G–L, M–R, S–X, Y–Z | 11–16, 21–26, 31–36, 41–46, 52–53 | 4 uppercase, 5 lowercase |
 
-**Ctrl+G** cancels a key wait. Unmapped keys are ignored. With no terminal,
+**Esc** or **Ctrl+G** cancels a key wait. Unmapped keys are ignored. With no terminal,
 `key` returns 0 and a blocking key wait fails without consuming script input.
 Timed waits work in ordinary CLI runs, including pipes. The CLI rounds delays
 up to milliseconds, with a maximum of 2,147,483,647 ms. Startup scripts,

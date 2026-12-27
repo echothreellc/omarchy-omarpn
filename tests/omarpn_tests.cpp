@@ -20,6 +20,7 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "restricted.h"
 #include "calculatorview.h"
 #include "desktopsession.h"
 #include "floating.h"
@@ -132,7 +133,7 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
                     ++i;
                 const QString word = code.mid(start, i - start);
                 skipSpace();
-                if ((word != "qsTr" && word != "tr") || i >= code.size() || code[i] != '(')
+                if ((word != "qsTr" && word != "tr" && word != "QT_TR_NOOP") || i >= code.size() || code[i] != '(')
                     continue;
                 ++i;
                 skipSpace();
@@ -185,6 +186,214 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void restrictedAcceptance() {
+        using namespace Restricted;
+        Backend b;
+        b.configure("significant", 3);
+        b.press("rad");
+        b.press("paste", "1/3_m");
+        b.press("stoA");
+        b.press("paste", "7");
+        b.press("paste", "2");
+        b.press("-");
+        QVERIFY(b.error().isEmpty());
+        const auto before = b.save();
+        const int depth = b.undoDepth();
+        const Target request(b);
+        const auto third = Calculation::evaluate(Profile::Story, {"1", "3", "/"});
+        QCOMPARE(b.save(), before);
+        QSignalSpy changes(&b, &Backend::changed);
+        QCOMPARE(request.accept(third), Acceptance::Accepted);
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(b.undoDepth(), depth + 1);
+        QCOMPARE(b.rows().last(), "0.333");
+        QCOMPARE(b.press("copy").copyText, third.fullText());
+        QCOMPARE(b.angleUnit(), "RAD");
+        QCOMPARE(b.memory(true).first(), "1/3_m");
+        const auto after = b.save();
+        QCOMPARE(request.accept(third), Acceptance::Stale);
+        b.press("undo");
+        QCOMPARE(b.save(), before);
+        QCOMPARE(request.accept(third), Acceptance::Stale);
+        b.press("redo");
+        QCOMPARE(b.save(), after);
+        b.press("lastx");
+        QCOMPARE(b.press("copy").copyText, "2");
+    }
+
+    void restrictedRejection() {
+        using namespace Restricted;
+        Backend b;
+        const auto result = Calculation::evaluate(Profile::MCP, {"42"});
+        const Target prior(b);
+        QVERIFY(b.restore(b.save()));
+        QCOMPARE(prior.accept(result), Acceptance::Stale);
+        const Target idle(b);
+        b.press("7");
+        const auto editing = b.saveWithHistory();
+        QCOMPARE(idle.accept(result), Acceptance::Stale);
+        QCOMPARE(Target(b).accept(result), Acceptance::Editing);
+        QCOMPARE(b.saveWithHistory(), editing);
+        b.press("undo");
+        const auto undone = b.saveWithHistory();
+        const Target current(b);
+        QCOMPARE(current.accept(Calculation::evaluate(Profile::Story, {"dup"})), Acceptance::Invalid);
+        QCOMPARE(b.saveWithHistory(), undone);
+        QVERIFY(b.canRedo());
+        QCOMPARE(current.accept(result), Acceptance::Accepted);
+        QVERIFY(!b.canRedo());
+
+        for (int i = 1; i < 100; ++i) b.press("enter");
+        QCOMPARE(b.rows().size(), 100);
+        const auto full = b.saveWithHistory();
+        QCOMPARE(Target(b).accept(result), Acceptance::Full);
+        QCOMPARE(b.saveWithHistory(), full);
+        b.press("undo");
+        QCOMPARE(Target(b).accept(result), Acceptance::Accepted);
+        QCOMPARE(b.rows().size(), 100);
+    }
+
+    void restrictedUnits() {
+        using namespace Restricted;
+        auto run = [](QStringList tokens) {
+            return Calculation::evaluate(Profile::Story, tokens, {}, QDeadlineTimer::Forever, {"sin"}, 0, true);
+        };
+        const auto speed = run({"180_mi","2_hr","30_min","+","/","1_km/hr","convert"});
+        QCOMPARE(speed.unit(), "km/hr");
+        QCOMPARE(speed.fullText(), "115.872768");
+        QCOMPARE(run({"1_m","1_s","+ "}).error(), Error::InvalidToken);
+        QCOMPARE(run({"1_m","1_s","+"}).error(), Error::Arithmetic);
+        QCOMPARE(run({"1_m","sin"}).error(), Error::Arithmetic);
+        QCOMPARE(run({"1_m","100_cm","/"}).fullText(), "1");
+        QCOMPARE(run({"30_deg","sin"}).display(), "0.5");
+        QCOMPARE(run({"32_degF","1_degC","convert"}).fullText(), "0");
+        QCOMPARE(run({"32_degF","1_degF","-"}).error(), Error::Arithmetic);
+        QCOMPARE(run({"1_bad"}).error(), Error::InvalidToken);
+        QCOMPARE(run({"1_m","1_cm","convert","1_ft","convert"}).error(), Error::InvalidToken);
+        QCOMPARE(Calculation::evaluate(Profile::MCP, {"1_m"}, {}, QDeadlineTimer::Forever, {}, 360, true).error(), Error::InvalidToken);
+    }
+
+    void restrictedMcpPresentation() {
+        using namespace Restricted;
+        auto calculate = [](QStringList tokens) { return Calculation::evaluate(Profile::MCP, tokens); };
+        QCOMPARE(calculate({"1", "+"}).resultCount(), 1);
+        QCOMPARE(calculate({"2", "4096", "1", "+", "^"}).error(), Error::Magnitude);
+        QCOMPARE(calculate({"5","2","comb"}).fullText(), "10");
+        QCOMPARE(calculate({"5","2","perm"}).fullText(), "20");
+        QCOMPARE(calculate({"5","6","perm"}).error(), Error::Arithmetic);
+        QCOMPARE(calculate({"2", "10", "^"}).fullText(), "1024");
+        QCOMPARE(calculate({"pi"}).fullText(), Decimal::pi());
+        QCOMPARE(calculate({"euler"}).fullText(), Decimal::calculate("exp","1","0",0).value);
+        const auto failure = calculate({"8","2","/","0","/"});
+        QCOMPARE(failure.errorIndex(), 4);
+        QVERIFY(failure.display(3).isEmpty());
+        QCOMPARE(calculate({"1","2","+","+"}).errorIndex(), 3);
+        QCOMPARE(calculate({"3","4","bad"}).errorIndex(), 2);
+        QCOMPARE(calculate(QStringList(101, "1")).errorIndex(), 100);
+        QCOMPARE(calculate(QStringList{"1"} + QStringList(512, "sin")).error(), Error::WorkLimit);
+        QCOMPARE(calculate(QStringList{"1"} + QStringList(1023, "sqrt")).fullText(), "1");
+        QCOMPARE(calculate({"1","2"}).errorIndex(), -1);
+        const auto third = calculate({"1","3","/"});
+        QCOMPARE(third.errorIndex(), -1);
+        QVERIFY(third.display(0).isEmpty());
+        QVERIFY(third.display(65).isEmpty());
+        QCOMPARE(third.display(1), "0.3");
+        QCOMPARE(third.display(64), "0." + QString(64, '3'));
+        QCOMPARE(third.fullText(), third.display(64));
+        QCOMPARE(third.display(), "0.3333333333");
+        QCOMPARE(calculate({"1","8","/"}).display(2), "0.13");
+        QCOMPARE(calculate({"-0.125"}).display(2), "-0.13");
+        QCOMPARE(calculate({"999.5"}).display(3), "1e3");
+        QCOMPARE(calculate({"0.00009995"}).display(3), "0.0001");
+        QCOMPARE(calculate({"0.00001"}).display(1), "1e-5");
+        QCOMPARE(calculate({"-0"}).display(1), "0");
+    }
+
+    void restrictedEvaluation() {
+        using namespace Restricted;
+        for (auto profile : {Profile::Story, Profile::MCP}) {
+            for (const auto &op : catalog(profile)) {
+                const auto result = Calculation::evaluate(profile, op.example);
+                QCOMPARE(result.error(), Error::None);
+                if (!op.operands.isEmpty()) QCOMPARE(result.fullText(), op.expected);
+                QCOMPARE(result.display(), op.expected);
+            }
+        }
+        const auto story = Profile::Story;
+        QCOMPARE(Calculation::evaluate(story, {"180", "2", "30", "60", "/", "+", "/"}).fullText(), "72");
+        QCOMPARE(Calculation::evaluate(story, {"-1.25", "+2", "*"}).fullText(), "-2.5");
+        const auto third = Calculation::evaluate(story, {"1", "3", "/"});
+        QCOMPARE(third.fullText(), "0." + QString(64, '3'));
+        QCOMPARE(third.display(), "0.3333333333");
+        QCOMPARE(Calculation::evaluate(story, {"1", "0", "/"}).arithmeticError(), Decimal::Error::DivisionByZero);
+        QCOMPARE(Calculation::evaluate(story, {"-1", "sqrt"}).arithmeticError(), Decimal::Error::NegativeSquareRoot);
+        QCOMPARE(Calculation::evaluate(static_cast<Profile>(99), {"1"}).error(), Error::InvalidProfile);
+
+        for (const auto &bad : QStringList{"", "1 2", " 2", "2\n", "1e3", "1.", ".1", "1,2", "１", "1_m",
+                                           "1/2", "NaN", "Inf", "√", "SQRT", "'x'", "sto", "dup", "if",
+                                           "<< 1 >>", "/save", "hex", QString(65, '1'), QString(67, '2')}) {
+            for (int i = 0; i < 3; ++i) {
+                QStringList tokens{"1", "2", "+"};
+                tokens[i] = bad;
+                QCOMPARE(Calculation::evaluate(story, tokens).error(), Error::InvalidToken);
+            }
+        }
+        // A trailing forbidden command wins over the earlier arithmetic error.
+        QCOMPARE(Calculation::evaluate(story, {"1", "0", "/", "/save"}).error(), Error::InvalidToken);
+        QCOMPARE(Calculation::evaluate(story, {"1", "-"}).error(), Error::Underflow);
+        QCOMPARE(Calculation::evaluate(story, {}).error(), Error::ResultCount);
+        QCOMPARE(Calculation::evaluate(story, {"1", "2"}).error(), Error::ResultCount);
+    }
+
+    void restrictedLimits() {
+        using namespace Restricted;
+        const auto story = Profile::Story;
+        QStringList tokens(32, "1");
+        tokens += QStringList(31, "*");
+        tokens += QStringList(65, "sqrt");
+        QCOMPARE(Calculation::evaluate(story, tokens).fullText(), "1");
+        tokens.append("sqrt");
+        QCOMPARE(Calculation::evaluate(story, tokens).error(), Error::TokenLimit);
+        QCOMPARE(Calculation::evaluate(story, QStringList(33, "1")).error(), Error::DepthLimit);
+
+        const QString large = "1" + QString(63, '0');
+        const QString tiny = "+0." + QString(62, '0') + "1";
+        for (const auto &factor : {large, tiny}) {
+            QStringList product{factor};
+            for (int i = 0; i < 3; ++i) product << factor << "*";
+            QCOMPARE(Calculation::evaluate(story, product).error(), Error::None);
+            product << factor << "*" << "0" << "*";
+            QCOMPARE(Calculation::evaluate(story, product).error(), Error::Magnitude);
+        }
+        int checks = 0;
+        const auto stopped = Calculation::evaluate(story, {"1", "0", "/"}, [&] { return ++checks == 3; });
+        QCOMPARE(stopped.error(), Error::Cancelled);
+        QVERIFY(stopped.fullText().isEmpty());
+        QCOMPARE(Calculation::evaluate(story, {"1"}, {}, QDeadlineTimer(0)).error(), Error::Timeout);
+    }
+
+    void restrictedCatalog() {
+        using namespace Restricted;
+        for (auto profile : {Profile::Story, Profile::MCP}) {
+            QStringList tokens;
+            for (const auto &op : catalog(profile)) {
+                tokens << op.token;
+                QCOMPARE(op.example.last(), op.token);
+                QCOMPARE(op.operands.size(), op.example.size() - 1);
+                QCOMPARE(op.result, Type::Real);
+                for (auto type : op.operands) QCOMPARE(type, Type::Real);
+            }
+            QStringList expected{"+", "-", "*", "/", "sqrt"};
+            if (profile == Profile::MCP)
+                expected << "^" << "square" << "root" << "ln" << "log" << "logx" << "exp" << "ten"
+                         << "abs" << "neg" << "inv" << "fact" << "pi" << "euler" << "sin" << "cos" << "tan"
+                         << "asin" << "acos" << "atan" << "sinh" << "cosh" << "tanh" << "asinh" << "acosh"
+                         << "atanh" << "comb" << "perm";
+            QCOMPARE(tokens, expected);
+        }
+        QVERIFY(catalog(static_cast<Profile>(99)).isEmpty());
+    }
+
     void floatingTargetsOnlyThisProcessOnce() {
         QTemporaryDir dir;
         const QString command = dir.filePath("hyprctl");
@@ -5859,6 +6068,23 @@ private slots:
         QCOMPARE(b.press("copy").copyText, QString("(12345678901234567,-98765432101234567)"));
     }
 
+    void cancelEntry() {
+        Backend b;
+        for (auto key : {"3", "enter", "4", "+"}) b.press(key);
+        const auto before = b.saveWithHistory();
+        for (auto key : {"1", "space", "2", "left", "cancel"}) b.press(key);
+        QVERIFY(b.editing());
+        b.press("cancel");
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("cancel");
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("2");
+        b.press("rad");
+        b.press("cancel");
+        QVERIFY(!b.editing());
+        QVERIFY(!b.degrees());
+    }
+
     void frontendContract() {
         Backend a, b;
         const auto initial = a.display();
@@ -6139,7 +6365,11 @@ private slots:
         QTest::keyClick(window, Qt::Key_Minus);
         click("matrix-ok");
         QTRY_VERIFY(item(content, "matrixError")->isVisible());
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+        QCOMPARE(field->property("text").toString(), "4");
         QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(menu->property("page").toString(), "matrix");
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.saveWithHistory(), before);
         QTest::keyClick(window, Qt::Key_F12);
@@ -6253,6 +6483,8 @@ private slots:
         QTRY_VERIFY(field->hasActiveFocus());
         click("matrix-key-8");
         QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(menu->property("page").toString(), "writer");
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QTRY_COMPARE(menu->property("page").toString(), "statistics");
         QCOMPARE(b.saveWithHistory(), original);
         QTest::keyClick(window, Qt::Key_E);
@@ -6554,6 +6786,15 @@ private slots:
         QCOMPARE(unit->property("text").toString(), "GRAD");
         clickKey("angleIndicator");
         clickKey("deg");
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        QTest::keyClick(window, Qt::Key_9);
+        QTest::keyClick(window, Qt::Key_F4);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+        QVERIFY(backend.editing());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        QTest::keyClick(window, Qt::Key_8);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QCOMPARE(backend.rows(), QStringList{"7"});
         auto *seconds = item(window->contentItem(), "legend-0-left");
         auto *millis = item(window->contentItem(), "legend-0-right");
@@ -6863,6 +7104,32 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.saveWithHistory(), beforeInspect);
+        backend.press("back"); // Finish editing before manipulating stored levels.
+        auto rowPoint = [&](int index) {
+            auto *row = item(stack, QString("stack-label-%1").arg(index));
+            return row->mapToScene(row->boundingRect().center()).toPoint();
+        };
+        QTest::mouseClick(window, Qt::LeftButton, {}, rowPoint(1));
+        QCOMPARE(backend.rows(true), QStringList({literal, "9", literal}));
+        QVERIFY(!menu->property("visible").toBool());
+        backend.press("undo");
+        auto holdLevel = [&](int index) {
+            const auto point = rowPoint(index);
+            QTest::mousePress(window, Qt::LeftButton, {}, point);
+            QTRY_VERIFY(menu->property("opened").toBool());
+            QTest::mouseRelease(window, Qt::LeftButton, {}, point);
+            QTRY_VERIFY(item(content, "level-delete")->isVisible());
+        };
+        holdLevel(1);
+        option("level-move");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(true), QStringList({"9", literal}));
+        holdLevel(1);
+        option("level-delete");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(backend.rows(true), QStringList{literal});
+        backend.press("undo");
+        QCOMPARE(backend.rows(true), QStringList({"9", literal}));
         backend.press("clear");
         const QString matrix = "[[" + exact + " 1/3][2 3]]";
         QGuiApplication::clipboard()->setText(matrix);
@@ -7119,6 +7386,20 @@ private slots:
         QCOMPARE(displayedX(), QString("0"));
         QTest::keyClick(window, Qt::Key_Return);
         QCOMPARE(backend.rows(), QStringList({"0", "0"}));
+        const bool motion = calculator.motionEnabled();
+        QCOMPARE(stack->property("displacement").toReal() > 0, motion);
+        clickKey("back");
+        QCOMPARE(stack->property("displacement").toReal() < 0, motion);
+        if (motion) QCOMPARE(stack->property("firstMovingLevel").toInt(), 0);
+        clickKey("enter");
+        clickKey("3");
+        clickKey("+");
+        QCOMPARE(displayedX(), QString("3"));
+        QCOMPARE(stack->property("displacement").toReal() < 0, motion);
+        if (motion) QCOMPARE(stack->property("firstMovingLevel").toInt(), 1);
+        QCOMPARE(stack->property("resultGlow").toReal() > 0, motion);
+        QTRY_COMPARE(stack->property("displacement").toReal(), 0.0);
+        QTRY_COMPARE(stack->property("resultGlow").toReal(), 0.0);
         clickKey("back");
         clickKey("back");
         QCOMPARE(displayedX(), QString(""));
@@ -7160,8 +7441,13 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("56"));
         touchSwipe({-55, -7});
         QCOMPARE(backend.rows().last(), QString("7"));
+        backend.press("enter");
+        const auto beforeScroll = backend.saveWithHistory();
+        const auto scrollStart = stack->property("contentY").toReal();
         touchSwipe({40, 75});
-        QCOMPARE(backend.rows().last(), QString("7"));
+        QTRY_VERIFY(stack->property("contentY").toReal() < scrollStart);
+        QCOMPARE(backend.saveWithHistory(), beforeScroll);
+        QVERIFY(!menu->property("visible").toBool());
         backend.press("clear");
         auto checkLegends = [&] {
             for (const QString name : {"swap", "#", "base", "0", "7", "8", "9", "sqrt", "neg"}) {
@@ -7326,8 +7612,8 @@ private slots:
             QVERIFY(secondLevel);
             point = secondLevel->mapToScene(secondLevel->boundingRect().center()).toPoint();
             QTest::touchEvent(window, screen).press(0, point, window);
-            QTest::touchEvent(window, screen).release(0, point, window);
             QTRY_VERIFY(menu->property("opened").toBool());
+            QTest::touchEvent(window, screen).release(0, point, window);
             QCOMPARE(menu->property("page").toString(), QString("inspect"));
             QCOMPARE(inspected("real"), QString("0"));
             QCOMPARE(inspected("imaginary"), QString("1"));
@@ -7370,8 +7656,16 @@ private slots:
         QVERIFY(help);
         backend.press("4");
         const auto beforeHelp = backend.save();
+        // Observe Qt.quit() without terminating the test application.
+        disconnect(&engine, &QQmlEngine::quit, qApp, nullptr);
+        QSignalSpy quitRequested(&engine, &QQmlEngine::quit);
+        QTest::keyClick(window, Qt::Key_Q);
+        QCOMPARE(quitRequested.count(), 0);
+        QCOMPARE(backend.save(), beforeHelp);
         QTest::keyClick(window, Qt::Key_F1);
         QTRY_VERIFY(help->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Q, Qt::ControlModifier);
+        QCOMPARE(quitRequested.count(), 0);
         QTest::keyClick(window, Qt::Key_F1);
         QTRY_VERIFY(!help->property("visible").toBool());
         QCOMPARE(backend.save(), beforeHelp);
@@ -7411,6 +7705,8 @@ private slots:
         QTest::keyClick(window, Qt::Key_Backspace);
         QTRY_COMPARE(list->property("count").toInt(), 1);
         QCOMPARE(backend.save(), beforeHelp);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+        QTRY_COMPARE(list->property("count").toInt(), 7);
         clickGuide("referenceClose");
         QTRY_VERIFY(!help->property("visible").toBool());
         window->resize(292, 440);
@@ -7426,10 +7722,14 @@ private slots:
         QTRY_COMPARE(help->property("section").toInt(), 6);
         QVERIFY(list->property("count").toInt() >= 18);
         QCOMPARE(backend.save(), beforeHelp);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(help->property("section").toInt(), -1);
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
+        QTest::keyClick(window, Qt::Key_Q, Qt::ControlModifier);
+        QCOMPARE(quitRequested.count(), 1);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }

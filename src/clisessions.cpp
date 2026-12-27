@@ -545,6 +545,7 @@ void CliSessions::remove(const QString &name) {
         return;
     }
     if (previous == name) previous.reset();
+    if (onRemoved) onRemoved(name);
     out << QObject::tr("Deleted session") << " " << name << '\n';
 }
 

@@ -2,6 +2,8 @@
 
 #include "clisessions.h"
 #include "clihelp.h"
+#include "solver.h"
+#include "restricted.h"
 
 namespace Terminal {
 QString configDirectory();
@@ -15,7 +17,8 @@ struct Config {
     QMap<QString, QString> saved;
     QString value(const QString &key) const;
     bool read(QTextStream &errors);
-    bool write(const QString &key, const QString &value, QTextStream &errors);
+    bool write(const QString &key, const QString &value, QTextStream &errors,
+               bool reload = false, bool *credentialCleared = nullptr);
     void displayOptions(Backend &engine) const;
     Backend::SessionDefaults defaults;
     QString session;
@@ -63,7 +66,7 @@ Evaluation runScript(Backend &engine, const QString &path, bool record = false);
 CommandHelp paletteHelp(const Backend &engine, const QString &topic);
 CommandHelp lookupHelp(const Backend &engine, const QString &topic);
 
-enum class Action { None, Display, Results, History, Help, Quit };
+enum class Action { None, Display, Results, History, Help, LlmStatus, Quit };
 struct Reply {
     Action action = Action::None;
     Evaluation evaluation;
@@ -82,19 +85,58 @@ public:
               bool enableStartup, bool full = false);
     Config &preferences;
     const Config launch;
+    Llm::Client llm;
+    Llm::Client::Confirm confirmModel;
+    Llm::Client::Wait waitForModel;
     QTextStream &output, &errors;
     std::function<bool(const QString &)> confirm;
     QString settingDetails(const QString &name, bool changesOnly = false) const;
     bool configure(const QString &args);
+    bool askReady() const;
+    QString askSetup(QStringList *completed = nullptr) const;
+    QString configureAsk(const QString &command);
     CliSessions sessions;
     std::function<void(const QString &)> onExpansion;
     Evaluation startup(Backend &target) const;
     struct EditResult { QString error; bool persisted = false; };
     EditResult editDefinition(const QString &session, const Backend::DefinitionEdit &edit);
+    // Capture the destination before inference. Only the reviewed tokens can
+    // reach history, and only after the corresponding value has been pushed.
+    std::function<std::optional<QString>(const QString &, const QString &)> clarifyStory;
+    std::function<void(int, int)> storyProgress;
+    // Benchmarks reserve a call before dispatch and observe only validated
+    // status and usage. Interactive clients leave these hooks empty.
+    std::function<void(const QString &, const Llm::Response &, qint64)> decisionAttempt;
+    std::function<bool()> reserveStoryCall;
+    std::optional<Knowledge::FunctionMode> benchmarkFunctions;
+    bool benchmarkSkipExamples = false;
+    bool benchmarkInterpretation = false;
+    QJsonObject benchmarkSchema;
+    std::function<void(const QString &, const Llm::Response &, const Knowledge::Selection &)> storyAttempt;
+    Llm::Solution solveStory(QString question, bool interactive = false);
+    quint64 beginStory();
+    enum class StorySource { Provider, Edit };
+    std::optional<Restricted::Calculation> reviewStory(quint64 id, const QStringList &tokens,
+                                                       StorySource source = StorySource::Provider);
+    enum class StoryStatus { Reviewed, Accepted, PreviewOnly, Invalid, Stale, Editing, Full, SaveFailed };
+    StoryStatus editStory(Llm::Solution &proposal, const QString &expression, QString *diagnostic = nullptr);
+    StoryStatus acceptStory(quint64 id);
+    void discardStory();
     Reply idle(IdleKey key);
     Reply submit(QString line);
 
 private:
+    bool configure(const QString &args, QTextStream &output, QTextStream &errors);
+    struct Story {
+        Restricted::Target target;
+        QString session;
+        std::optional<Restricted::Calculation> calculation;
+        QString expression;
+        QStringList rejected = {};
+    };
+    QMap<QString, QMap<QString, Llm::Client::Usage>> inactiveUsage;
+    quint64 storyId = 0;
+    std::optional<Story> story;
     Backend &engine;
     Reply transfer(const QString &line);
     bool enableStartup, full;

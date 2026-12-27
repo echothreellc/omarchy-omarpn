@@ -1,0 +1,4 @@
+#!/bin/bash
+# Match the desktop locale and keep each test session on a private bus.
+set -euo pipefail
+exec runuser -u tester -- env LANG=en_US.UTF-8 dbus-run-session -- "$@"

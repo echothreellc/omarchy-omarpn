@@ -1,0 +1,23 @@
+#!/bin/bash
+# Supply only tracked build inputs from the selected release revision.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+runtime=${1:-podman}
+image=${2:-localhost/omarpn-mcp:test}
+revision=$(git rev-parse HEAD)
+mkdir -p build/oci
+context=$(mktemp -d build/oci/source.XXXXXXXX)
+trap 'rm -rf -- "$context"' EXIT
+git archive "$revision" CMakeLists.txt LICENSE packaging/oci src tests share | tar -x -C "$context"
+version=$(sed -nE 's/^project\(omarpn VERSION ([0-9.]+) .*/\1/p' "$context/CMakeLists.txt")
+test -n "$version"
+base=$(cat "$context/packaging/oci/base")
+[[ $base =~ ^docker.io/library/alpine:[0-9.]+@sha256:[0-9a-f]{64}$ ]]
+args=()
+case "$runtime" in
+  docker) args+=(--provenance=false);;
+  podman) args+=(--layers);;
+  *) exit 2;;
+esac
+"$runtime" build "${args[@]}" --build-arg BASE="$base" --build-arg VERSION="$version" \
+  --build-arg REVISION="$revision" -t "$image" -f "$context/packaging/oci/Containerfile" "$context"

@@ -1,0 +1,23 @@
+#!/bin/bash
+# Generate review candidates only. Run on both native architectures.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+runtime=${1:-podman}
+arch=${2:-$(uname -m)}
+case "$arch" in x86_64) arch=amd64;; aarch64) arch=arm64;; amd64|arm64) ;; *) exit 2;; esac
+out="build/oci/$arch"
+mkdir -p "$out"
+for stage in builder runtime; do
+  "$runtime" run --rm -i --platform "linux/$arch" "$(cat packaging/oci/base)" sh -ec '
+    sh -s "$1"
+    if [ "$1" = runtime ]; then
+      echo "---"
+      awk "/^P:/{p=substr(\$0,3)} /^L:/{print p,substr(\$0,3)}" /lib/apk/db/installed | sort
+    fi
+  ' sh "$stage" < packaging/oci/packages > "$out/$stage.txt"
+  sed '/^---$/,$d' "$out/$stage.txt" > "$out/$stage.lock"
+done
+sed '1,/^---$/d' "$out/runtime.txt" > "$out/runtime.licenses"
+for file in builder.lock runtime.lock runtime.licenses; do
+  diff -u "packaging/oci/$file" "$out/$file" || echo "Review $out/$file"
+done

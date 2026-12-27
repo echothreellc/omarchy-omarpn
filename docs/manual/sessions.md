@@ -4,6 +4,8 @@
 
 [Startup configuration](#startup-configuration) · [Configurable prompt](#configurable-prompt) · [Automatic startup script](#automatic-startup-script) · [Named sessions](#named-sessions) · [Calculation results](#calculation-results)
 
+See [model settings](models.md) for local status, provider tests and the session or preview preference.
+
 ## Startup configuration
 
 The interactive CLI reads `$XDG_CONFIG_HOME/omarpn-cli/config` (normally

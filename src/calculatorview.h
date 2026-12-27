@@ -32,6 +32,7 @@ class CalculatorView : public QObject {
     Q_PROPERTY(QVariantMap display READ display NOTIFY displayChanged)
 public:
     explicit CalculatorView(Backend &engine);
+    Q_INVOKABLE bool motionEnabled() const;
     QStringList matrixKeys() const { return matrixMenuKeys; }
     MatrixDraft *draft() { return &grid; }
     Q_INVOKABLE QString beginArray(const QString &mode);
@@ -39,6 +40,9 @@ public:
     Q_INVOKABLE void selectColumn(bool independent, int column);
     QVariantMap display() const { return snapshot; }
     QAbstractItemModel *inspection() { return &preview; }
+    Q_INVOKABLE bool duplicateLevel(int level) { return engine.changeLevel(Backend::StackAction::Pick, level); }
+    Q_INVOKABLE bool moveLevel(int level) { return engine.changeLevel(Backend::StackAction::Roll, level); }
+    Q_INVOKABLE bool deleteLevel(int level) { return engine.changeLevel(Backend::StackAction::Delete, level); }
     Q_INVOKABLE QVariantMap inspectLevel(int level);
     Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE QString enterComplex(const QString &real, const QString &imaginary);

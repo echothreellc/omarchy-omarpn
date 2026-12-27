@@ -6,6 +6,7 @@ export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
+export XDG_CACHE_HOME="$XDG_STATE_HOME/cache"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
 # HP 48G Advanced User's Reference 3-54–56, 3-129, 3-246, 3-260,
 # 3-270–271, 3-282–284 and 3-336. Verify arrow aliases and stack order.
@@ -831,6 +832,23 @@ snapshots=$(printf 'paste 5\nenter\n+\n' | "$cli" --keys)
 
 # Script files share one isolated stack across lines.
 script_file="$XDG_STATE_HOME/test script.rpn"
+[[ $("$cli" -f 5 -v) == "$("$cli" --version)" ]]
+[[ $("$cli" -- -7 3 -) == -10 ]]
+[[ $("$cli" 5 -- 7) == 7 ]]
+[[ $("$cli" 5 -- 7 stack) == $'Y 2  5\nX 1  7' ]]
+[[ $("$cli" 5 -- 7 +) == 12 ]]
+[[ $("$cli" 3 4 + --json) == *'"rows":["7"]'* ]]
+[[ $("$cli" --keys -- 3 enter 4 +) == "$("$cli" --keys 3 enter 4 +)" ]]
+for flag in --version -v --json --fresh --no-config --help; do
+    if error=$("$cli" -- "$flag" 2>&1); then exit 1; fi
+    [[ $error == "$flag:"* ]]
+    if error=$("$cli" -f "$script_file" -- "$flag" 2>&1); then exit 1; fi
+    [[ $error == "$script_file: Argument 1:"* ]]
+done
+if "$cli" --full --json 42 2>/dev/null; then exit 1; fi
+if "$cli" --session a --session b 2>/dev/null; then exit 1; fi
+if error=$("$cli" --bogus 2>&1); then exit 1; fi
+[[ $error == *'Invalid option: --bogus'* ]]
 printf '<< 1_°C convert >> celsius sto\n212_°F celsius\n' > "$script_file"
 [[ $("$cli" -f "$script_file") == 100_degC ]]
 printf '#!/usr/bin/env -S omarpn-cli -f\n# Hypotenuse\n\n3 square\n4 square # second side\n+ sqrt\n' > "$script_file"
@@ -841,6 +859,7 @@ printf 'square swap square + sqrt\n' > "$script_file"
 [[ $("$cli" --file "$script_file" 5 12 --json) == *'"rows":["13"]'* ]]
 printf '%s\n' '-' > "$script_file"
 [[ $("$cli" -f "$script_file" -7 3) == -10 ]]
+[[ $("$cli" --no-color -f "$script_file" -- -7 3) == -10 ]]
 [[ $("$cli" -f "$script_file" 1/2 1/3) == 1/6 ]]
 [[ $("$cli" -f "$script_file" 5_m 2_m) == 3_m ]]
 [[ $("$cli" --full -f "$script_file" 1.00000000000000000001 1) == "$("$cli" --full 1e-20)" ]]
@@ -871,6 +890,21 @@ if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
 if command -v script >/dev/null; then
+    reference=$(printf '/help percent.dis\t\n/help percent.unknown\n/quit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/reference" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $reference == *'Price after discount'*'120 1 25 100 / - * → 90'*'Unknown help topic: percent.unknown'* ]]
+    [[ $(head -1 "$XDG_STATE_HOME/reference/omarpn-cli/history") == '/help percent.discount' ]]
+    ask=$(printf '3 4 +\n/ask\n/as\tprivate !! <<\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/ask" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $ask == *$'\033[36m/ask\033[0m'*'Restart without --no-config to configure /ask.'* ]]
+    [[ $(cat "$XDG_STATE_HOME/ask/omarpn-cli/history") == '3 4 +' ]]
+    llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm us\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
+        XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
+    [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'No requests yet.'*'scrollback'*'No inspection data'*'/llm status'* ]]
+    llm=$(printf '/llm status\n/llm usage\n/llm usage invalid\n/llm retr\tsta\t\n/llm retrieval pro\t\n/llm retrieval ver\t\n/llm retrieval rep\t\n/llm retrieval pru\t\n/llm retrieval prune bad\n/llm retrieval verify bad\n/llm retrieval probe bad\n/llm retrieval test private !! <<\n/llm retrieval test\n/llm inspect on\n/llm inspect invalid\n/llm inspect off\n3 4 +\n/llm invalid\n/quit\n' |
+        XDG_STATE_HOME="$XDG_STATE_HOME/llm-history" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
+    [[ $llm == *$'\033[36m/llm\033[0m'*'llm = off'*'No requests yet.'*'/llm status | usage'* ]]
+    [[ $(cat "$XDG_STATE_HOME/llm-history/omarpn-cli/history") == '3 4 +' ]]
     prefs=$(printf '/con\tset CiSi\t16\n/config get precision\n/config set precision 21\n/config reset\nn\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/prefs" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
     [[ $prefs == *'precision = 16'*'Invalid setting'*'Reset all preferences?'* ]]
@@ -991,6 +1025,9 @@ EOF
     session=$(printf '0 wait\n\0073 4 +\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
+    session=$({ printf '0 wait\n\033'; sleep .3; printf '3 4 +\n/quit\n'; } |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
     # A real window size enables inline LCD updates, including for --file.
     lcd_session() {
         printf '%s' "$1" | OMARPN_CLI="$cli" TERM="$2" LCD_COLS="$3" RPN_FILE="$XDG_STATE_HOME/lcd.rpn" \
@@ -1088,6 +1125,20 @@ EOF
     sed '$d' "$examples/lunar.rpn" > "$XDG_STATE_HOME/contact.rpn"
     echo '1 3 20 9 ldStep stack' >> "$XDG_STATE_HOME/contact.rpn"
     [[ $("$cli" -f "$XDG_STATE_HOME/contact.rpn") == *$'3  1.2\nY 2  17.85714286\nX 1  0.4761904762' ]]
+    # Nine Fathom Watch. Predict the contact one step beyond the ping.
+    [[ $(play_example "$examples/watch.rpn" q) == *'NINE FATHOM WATCH'*'Patrol abandoned'* ]]
+    sed '$d' "$examples/watch.rpn" > "$XDG_STATE_HOME/watch.rpn"
+    echo '5 5 1 0 6 nfPatrol' >> "$XDG_STATE_HOME/watch.rpn"
+    patrol() { play_example "$XDG_STATE_HOME/watch.rpn" "$1"; }
+    [[ $(patrol 1575) == *'Fix 65 E 6fm'*'Direct hit!'*'Turns 2  Shots 1'* ]]
+    [[ $(patrol 1565q) == *'Miss!'*'Patrol abandoned'* ]]
+    [[ $(patrol 4565q) == *'Sub 55 9fm'*'Miss!'*'Turns 2  Shots 1'* ]]
+    [[ $(patrol 5995020q) == *'Beyond range 3'*'Shot cancelled'*'Turns 0  Shots 0'* ]]
+    [[ $(patrol 363636q) == *'Sub 95'*'Shoals!'*'Turns 2  Shots 0'* ]]
+    [[ $(patrol 103826q) == *'Bat 16 Lock 0/6'*'Sub 57'*'Sub 67'*'Fix 95 W'* ]]
+    [[ $(patrol 111) == *'Enemy lock! Lost'* ]]
+    [[ $(patrol 55505550555) == *'Out of torpedoes'* ]]
+    [[ $(patrol 0000000000000000030) == *'Need 2 battery'*'Battery exhausted'* ]]
     # Fix the cave hazards to test warnings, shots, movement and resource limits.
     [[ $(play_example "$examples/echohunt.rpn" q) == *'Hunt abandoned'* ]]
     sed '$d' "$examples/echohunt.rpn" > "$XDG_STATE_HOME/cave.rpn"
@@ -1144,6 +1195,9 @@ EOF
     session=$(printf '[3 4]\n/export vector ~/two words.csv\ny\n/import vector ~/two words.csv\n/quit\n' |
         HOME="$XDG_STATE_HOME" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
     [[ $(cat "$XDG_STATE_HOME/two words.csv") == '3,4' && $session == *'Imported '* ]]
+    session=$(printf "%s\n" 7 "'2+3" stack "'2+3' eval" /history /quit |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session != *'...> '* && $session == *'Invalid expression'*'X 1  7'*'X 1  5'*"2  '2+3"*"4  '2+3' eval"* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x
@@ -1154,7 +1208,7 @@ inv
 square »
 >> power2 sto
 3 power2
-'double(x) =
+'double(x) = \
 x * 2' define
 4 double
 clear 99 \
@@ -1246,6 +1300,8 @@ EOF
     [[ $session == *$'\033[32m1/2\033[0m\033[35m_m\033[0m'* ]]
     [[ $session == *$'\033[33m"[1 dup]"\033[0m'*$'\033[33m\'1 + 2\'\033[0m'* ]]
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
+    llm=$(printf '/llm status\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $llm == *'llm = off'* && $llm != *$'\033[36m/llm'* ]]
     session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\n2 4 2 utpf\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
@@ -1294,6 +1350,10 @@ EOF
     session=$(printf '2 idn lu\tsize\n[[3 4]] lq\tsize\n[[1 2 3]] qr\tsize\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  { 2 2 }'*'X 1  { 1 1 }'*'X 1  { 3 3 }'* ]]
+    # Standalone Esc needs a gap before the next key. Ctrl+G does not.
+    session=$({ printf '99\033'; sleep .3; printf '49 sqrt\n88\001\007100 sqrt\n<<\n2\007n\n * >> twice sto\n3 twice\n<<\n3\007y\n12 3 /\n/quit\n'; } |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'X 1  7'*'X 1  10'*'Discard draft?'*'X 1  6'*'Discard draft?'*'X 1  4'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\n/quit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

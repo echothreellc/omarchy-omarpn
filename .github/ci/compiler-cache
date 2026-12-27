@@ -1,0 +1,25 @@
+#!/bin/bash
+# One immutable snapshot per UTC day, architecture, task and toolchain.
+set -euo pipefail
+case "$TASK" in
+  test)     limit=64Mi ;;
+  numeric)  limit=32Mi ;;
+  coverage) limit=224Mi ;;
+  sanitize) limit=384Mi ;;
+  *) echo "No cache budget for $TASK" >&2; exit 1 ;;
+esac
+toolchain=$(pacman -Q gcc ccache | sha256sum | cut -d' ' -f1)
+prefix="omarpn-ccache-v1-$PACKAGE_ARCH-$TASK-$toolchain-"
+{
+  echo "prefix=$prefix"
+  echo "key=$prefix$(date -u +%F)"
+} >> "$GITHUB_OUTPUT"
+{
+  echo "CCACHE_DIR=$PWD/build/ccache"
+  echo "CCACHE_TEMPDIR=$PWD/build/ccache-tmp"
+  echo "CCACHE_COMPILERCHECK=content"
+  echo "CCACHE_MAXSIZE=$limit"
+  echo "CCACHE_COMPRESS=1"
+  echo "CCACHE_COMPRESSLEVEL=3"
+  echo "OMARPN_BUILD_TIME_FILE=$PWD/build/compile-ms"
+} >> "$GITHUB_ENV"

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "growth", "value": 35,
+    "en_US": "Membership grew from 260 to 351. By what percentage did it grow?",
+    "de_DE": "Die Mitgliederzahl stieg von 260 auf 351. Um wie viel Prozent ist sie gestiegen?",
+    "fr_FR": "Le nombre de membres est passé de 260 à 351. Quel est le pourcentage d’augmentation ?"
+  },
+  {
+    "id": "discount-rate", "value": 30,
+    "en_US": "A coat used to cost 190 euros and now costs 133 euros. What percentage discount is that?",
+    "de_DE": "Ein Mantel kostete früher 190 Euro und kostet jetzt 133 Euro. Wie viel Prozent Rabatt sind das?",
+    "fr_FR": "Un manteau coûtait 190 euros et coûte maintenant 133 euros. Quel est le pourcentage de réduction ?"
+  },
+  {
+    "id": "original-price", "value": 160,
+    "en_US": "A shop took 12.5% off a lamp. I paid 140 euros. How much did it cost before the reduction?",
+    "de_DE": "Ein Geschäft gab 12,5 % Rabatt auf eine Lampe. Ich zahlte 140 Euro. Was kostete sie vor dem Rabatt?",
+    "fr_FR": "Un magasin a accordé une remise de 12,5 % sur une lampe. J’ai payé 140 euros. Quel était son prix avant la remise ?"
+  },
+  {
+    "id": "unknown-base", "value": 350,
+    "en_US": "Of all the ballots, 63 represent 18% of the total. How many ballots were there?",
+    "de_DE": "63 Stimmzettel entsprechen 18 % aller Stimmzettel. Wie viele Stimmzettel gab es insgesamt?",
+    "fr_FR": "63 bulletins représentent 18 % du total. Combien y avait-il de bulletins en tout ?"
+  },
+  {
+    "id": "saving", "value": 43.2,
+    "en_US": "A bike costs 240 euros before an 18% discount. How many euros do I save?",
+    "de_DE": "Ein Fahrrad kostet 240 Euro vor einem Rabatt von 18 %. Wie viele Euro spare ich?",
+    "fr_FR": "Un vélo coûte 240 euros avant une remise de 18 %. Combien d’euros vais-je économiser ?"
+  },
+  {
+    "id": "total", "value": 103.68,
+    "en_US": "A repair costs 96 euros before 8% tax. How many euros do I pay including tax?",
+    "de_DE": "Eine Reparatur kostet 96 Euro zuzüglich 8 % Steuer. Wie viele Euro zahle ich einschließlich Steuer?",
+    "fr_FR": "Une réparation coûte 96 euros hors taxe. Avec une taxe de 8 %, combien vais-je payer en euros ?"
+  }
+]

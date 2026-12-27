@@ -10,7 +10,8 @@ tui = client.name == "omarpn-tui"
 tmp = tempfile.TemporaryDirectory(dir=Path.cwd())
 home = Path(tmp.name)
 state = home / "state"
-env = dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(state), XDG_CONFIG_HOME=str(home / "config"))
+env = dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(state),
+           XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"))
 
 
 def query(index, data, valid=True, version="--complete-v1"):
@@ -38,10 +39,24 @@ complete("")
 complete("é", suffix="Ω", after=[""])
 assert not state.exists()
 
+assert complete("--ver") == ["--version"]
+assert complete("--fresh", "--ver") == ["--version"]
+if not tui:
+    assert complete("-f", "5", "--v") == ["--version"]
+assert "-v" in complete("-")
+for flag in ("--version", "-v"):
+    assert not complete(flag, "")
+    assert flag not in complete("--fresh", "-")
 assert complete("--s", suffix="ion") == ["--session"]
 assert "--session" not in complete("--fresh", "--")
 assert "--fresh" not in complete("--", after=["--session", "work"])
 assert "--no-startup" not in complete("--no-config", "")
+assert not complete("--", "--ver")
+if not tui:
+    assert "sqrt" in complete("--", "sq")
+    assert "1_mi" in complete("-f", "file", "--", "1_m")
+    assert not complete("-f", "file", "--", "sq")
+    assert "--json" in complete("--j", after=["--", "--full"])
 assert not complete("--session", "")
 assert not state.exists()
 sessions = state / "omarpn-cli/sessions"
@@ -50,6 +65,7 @@ for name in ("engineering", "science", ".hidden", "a b"):
 (sessions / "unsafe").symlink_to(sessions / "science")
 assert complete("--session", "") == ["engineering", "science"]
 assert complete("--session", "ENG") == ["engineering"]
+assert "engineering" not in complete("--", "--session", "eng")
 assert "--full" in complete("--session", "science", "--")
 assert not list((sessions / "science").iterdir())
 if tui:

@@ -1,0 +1,366 @@
+# Local MCP calculator
+
+[Manual](README.md) · [Build instructions](../development/DEVELOPMENT.md#local-mcp-server)
+
+`omarpn-mcp` ships in the default Linux build. It runs independently of the
+desktop and terminal sessions. All tools are stateless. Use
+`list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
+Only canonical tokens execute. Search terms are for discovery.
+
+`calculate` accepts decimal strings and `+`, `-`, `*`, `/`, `sqrt`, `^`,
+`ln`, `log` (base ten), `pi`, `euler`, `sin`, `cos` and `tan`.
+Each calculation starts empty and returns one real value as a string. For example,
+`{"tokens":["3","3","*","4","4","*","+","sqrt"]}` returns 5.
+For powers use base then exponent. The exponent must be between −4096
+and 4096. Trigonometry requires `angleUnit` set to `deg`, `rad` or `grad`.
+For example, `{"tokens":["30","sin"],"angleUnit":"deg"}` returns 0.5.
+Choose 1–64 `significantDigits` for display. Values are stored with up to
+64 significant digits after each step. Cancellation can reduce accuracy.
+For example, `1 1 10 100 ^ / + 1 -` loses the small increment when added
+to 1. Subtracting first in `1 1 - 1 10 100 ^ / +` retains `1e-100`.
+Requests for more than 64 display digits return `UNSUPPORTED_PRECISION`.
+Use `calculate_exact` for bounded rational work.
+
+The scalar stack allows 100 levels and 1024 tokens. Each literal or basic
+arithmetic operation costs 1, sqrt costs 2 and other operations cost 8,
+up to 4096 per plan. The two-second response budget includes queue wait.
+All transports allow 64 KiB requests and 160 KiB replies. Use smaller
+arrays on `OUTPUT_LIMIT`. Results are returned in both text and structured form.
+
+Additional scalar operations include `square`, `abs`, `neg`, `inv` (nonzero),
+`81 4 root` (degree magnitude 0.0001–4096, real roots only), `8 2 logx`
+(positive argument and positive base other than one), `exp` and `ten`.
+Use `asin` and `acos` on [−1,1] or `atan` with the same angle setting as
+forward trig. Hyperbolic functions `sinh cosh tanh asinh acosh atanh` need
+no angle setting. Use x ≥ 1 for acosh and |x| < 1 for atanh. For exp,
+ten, sinh and cosh, |x| ≤ 4096. Stored exponent magnitude cannot exceed 256.
+
+Use `5 fact`, `5 2 comb` and `5 2 perm` for 120, 10 and 20. Integers
+must satisfy 0 ≤ k ≤ n ≤ 150. These MCP results are rounded reals and
+the exponent limit still applies.
+
+`calculate_complex` takes two objects then `+`, `-`, `*` or `/`.
+For example `{"tokens":[{"real":"3","imaginary":"4"},{"real":"1","imaginary":"2"},"/"]}`
+gives 2.2 − 0.4i. A zero divisor fails.
+
+`calculate_statistics` accepts 1–1024 observations followed by `mean` or
+`median`. Sample `var` and `sdev` require at least two. For example
+`{"tokens":[["1","4","7"],"sdev"]}` gives 3. For a normal upper tail
+use mean, positive variance and threshold in that order.
+`{"tokens":[["1","4","3"],"utpn"]}` gives about 0.158655.
+
+Agents may send both inputs and answers to their provider.
+
+## Public tool contract
+
+The first packaged MCP release supports protocol revision `2026-07-28`
+by default and `2025-06-18` by explicit selection. Choose one at startup.
+A protocol revision controls framing and initialization independently of
+the application version. There is no automatic downgrade.
+
+| Tool | Input | Successful structured content |
+| --- | --- | --- |
+| `list_operations` | Optional string `query` | `ok` and an `operations` array with canonical tokens, tools, inputs, results, limits and examples |
+| `calculate` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
+| `calculate_quantity` | Quantities and operators | Quantity with `value` and `unit` |
+| `calculate_exact` | Integer or fraction tokens and operators | Reduced fraction with `numerator` and `denominator` |
+| `calculate_vector` | Vectors and an operator | Real or vector `value` |
+| `calculate_matrix` | Matrices and an operator | Real, vector or row-major matrix `value` |
+| `calculate_complex` | Two rectangular numbers and an operator | Complex `real` and `imaginary` components |
+| `calculate_statistics` | One decimal array and an operator | Real `value` |
+
+Calculation arguments use a `tokens` array in RPN order. Each call starts
+fresh. Read the input and output schemas from `tools/list`. Send numbers
+as decimal strings, including array cells. A calculation returns
+`ok: true` and a `result` object with a lowercase `type`.
+Read `structuredContent` directly. The text content encodes the same JSON.
+
+A tool refusal sets `isError` and returns `ok: false` with `error.code`,
+`error.message` and, when applicable, a zero-based `error.tokenIndex`.
+Handle codes programmatically. Messages and discovery order may change.
+Malformed envelopes and unknown tools can fail at the JSON-RPC layer.
+A cancelled call may have no reply.
+
+| Codes | Recovery |
+| --- | --- |
+| `INVALID_ARGUMENT`, `INVALID_TOKEN`, `STACK_UNDERFLOW`, `RESULT_COUNT` | Check schema, spelling, operand order and count |
+| `DIVISION_BY_ZERO`, `DOMAIN_ERROR`, `INCOMPATIBLE_UNITS`, `SHAPE_MISMATCH`, `SINGULAR_MATRIX`, `UNRESOLVED_SPECTRUM` | Recheck the mathematical inputs |
+| `UNSUPPORTED_PRECISION`, `MAGNITUDE_LIMIT`, `TOKEN_LIMIT`, `STACK_LIMIT`, `WORK_LIMIT`, `OUTPUT_LIMIT` | Adjust precision, scale or workload |
+| `CANCELLED`, `TIMEOUT` | Check caller intent and available capacity before retrying |
+
+After first publication, preserve tool names, operand order, existing
+argument meanings, result shapes and error code meanings. Add operations
+and optional arguments compatibly. Version breaking changes explicitly and
+publish migration instructions. Resource limits can change with measured
+costs. Consult current discovery and handle unfamiliar codes as failures.
+
+
+## Install and verify
+
+Both v0.9.0 Arch packages include `/usr/bin/omarpn-mcp`. Installation starts no
+listener and makes no changes to agent settings.
+
+For a packaged installation check `/usr/bin/omarpn-mcp --version` and
+`/usr/bin/omarpn-mcp --help`. To connect one agent, copy the
+[stdio configuration](#private-stdio-child) into its settings. For a user
+installation replace the command with the actual absolute path in
+`~/.local/bin`. Restart the agent and check that it lists eight tools.
+To disconnect, remove the entry and restart the agent.
+
+For an offline check from a source checkout use the following commands.
+Set `server` to `/usr/bin/omarpn-mcp` to test the Arch package.
+
+```sh
+server="$HOME/.local/bin/omarpn-mcp"
+bin/mcp-test --list
+bin/mcp-test --spawn "$server" --group all
+```
+
+The harness uses synthetic inputs without a model. Prefer **stdio** for a
+single agent and a **Unix socket** for clients sharing a local calculator.
+Use **HTTP** only when you trust every process that could bind the port.
+Choose one of the following entries for `~/.codex/config.toml`.
+
+Use `--group arithmetic` for numerical references or `--group refusal` for
+expected errors. A failing check exits nonzero. The harness targets revision
+2026-07-28. Choose one revision per server instance.
+
+## Private stdio child
+
+Use an absolute path to a trusted executable. The host starts a private
+child with inherited pipes and no listening port or bearer. The harness
+selects stdio by default only when spawning a child. It fails if the
+build lacks stdio. Use this entry for Codex CLI 0.180.0.
+
+```toml
+[mcp_servers.omarpn]
+command = "/usr/bin/omarpn-mcp"
+args = ["--stdio", "--protocol", "2025-06-18"]
+```
+
+For clients supporting 2026-07-28 omit the revision override. Send one UTF-8 JSON-RPC
+object per line (at most 64 KiB before the newline). Only replies go to
+stdout. Use `notifications/cancelled` with the pending request ID to cancel
+work. Closing stdin drains complete requests and exits.
+
+## Isolated stdio with Docker or Podman
+
+For local development, build from a
+committed checkout with `bin/mcp-image-build podman` or
+`bin/mcp-image-build docker` and use `localhost/omarpn-mcp:test`.
+
+Codex starts one calculator using the local runtime. The runtime must
+already work for your account. The only data channel is stdin/stdout.
+There is no login, shared session, host directory, data volume or port
+to configure. A Linux container runtime on Apple silicon should select
+`linux/arm64` and on Intel Macs `linux/amd64`. macOS testing is pending.
+
+### Verify and pull
+
+Use the signed **index digest** recorded for the release. The public package
+supports anonymous pulls. With Cosign 3, verify the workflow identity for
+the exact release tag and check the source commit in the provenance against
+the tag. Replace the digest below. Stop if any verification fails.
+
+```bash
+repo=ghcr.io/echothreellc/omarpn-mcp
+version=0.9.0
+image="$repo@sha256:REPLACE_WITH_INDEX_DIGEST"
+identity="https://github.com/echothreellc/omarchy-omarpn/.github/workflows/test.yml@refs/tags/v$version"
+verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
+cosign verify "${verify[@]}" "$image" &&
+cosign verify-attestation "${verify[@]}" --type slsaprovenance1 "$image" |
+  jq -er 'if type == "array" then .[] else . end | .payload | @base64d |
+    fromjson | .predicate.buildDefinition.resolvedDependencies[].digest.gitCommit // empty'
+```
+
+Use `crane manifest "$image"` to list the platform digests from that index.
+Verify the selected platform's software bill of materials with
+`cosign verify-attestation "${verify[@]}" --type spdxjson "$repo@$platform_digest"`
+where `platform_digest` includes `sha256:`. Pull once with
+`docker pull "$image"` or `podman pull "$image"`. Keep the verified digest
+in the agent configuration so moving release aliases cannot change it.
+
+### Codex launch
+
+Choose one entry for your Codex configuration. Replace the placeholder with
+the same index digest as above. The command uses the compatibility protocol.
+The default image command speaks the current protocol for other clients.
+
+```toml
+[mcp_servers.omarpn_isolated]
+command = "docker"
+args = [
+  "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
+  "--cap-drop=ALL", "--security-opt=no-new-privileges",
+  "--cpus=1", "--memory=256m", "--pids-limit=64",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "--stdio", "--protocol", "2025-06-18"
+]
+```
+
+```toml
+[mcp_servers.omarpn_isolated]
+command = "podman"
+args = [
+  "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
+  "--cap-drop=ALL", "--security-opt=no-new-privileges",
+  "--cpus=1", "--memory=256m", "--pids-limit=64",
+  "--read-only-tmpfs=false", "--http-proxy=false",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "--stdio", "--protocol", "2025-06-18"
+]
+```
+
+Restart Codex and check `/mcp` for all eight tools. Keep `-i` and omit
+`-t` so a terminal cannot mix diagnostics into the JSON stream. Closing
+stdin ends the process and `--rm` removes the container. After a forced
+client shutdown, check `docker ps` or `podman ps` for a leftover instance.
+The CPU, memory and process settings are adjustable examples. A runtime
+that cannot enforce them needs cgroup support. An exhausted calculator
+can be restarted with a fresh process. Podman tool discovery was verified
+locally with Codex. Native CI exercises both launch commands.
+
+## Private Unix socket
+
+Choose this transport to share a foreground calculator between clients
+running under the same Linux account. In one terminal start the listener.
+In another run the harness from the source tree.
+
+```sh
+omarpn-mcp --unix demo
+# In the second terminal
+bin/mcp-test --unix demo
+```
+
+For a disposable instance use `bin/mcp-test --spawn "$server" --transport unix`.
+Names are 1–32 ASCII letters or digits with hyphens and underscores allowed
+after the first character. Both processes must use the same private
+`XDG_RUNTIME_DIR`. The listener creates `omarpn-mcp/NAME.sock` (0600)
+under that directory. Both directories must have mode 0700. Both endpoints
+check the peer UID. Every process running as that user is trusted.
+A name collision stops startup. After a crash check for a running listener
+before removing a stale socket you own.
+
+For Codex CLI 0.180.0 start `omarpn-mcp --unix demo --protocol 2025-06-18`
+and choose this entry in place of the other configurations.
+
+```toml
+[mcp_servers.omarpn]
+command = "/usr/bin/omarpn-mcp"
+args = ["connect", "--unix", "demo"]
+env_vars = ["XDG_RUNTIME_DIR"]
+```
+
+Each adapter opens one connection to the existing listener. It forwards
+newline-delimited frames, requires no bearer and opens no TCP port.
+Press Ctrl+C in the listener terminal to stop it and disconnect its adapters. Restart the listener and
+reconnect the host to resume.
+
+## Attach over HTTP
+
+HTTP binds only to `127.0.0.1`. A bearer authenticates the client. Another process
+can claim a stopped server's port and receive the bearer or return false
+results. Use HTTP only on a trusted machine. Do not expose the listener to
+a network or share a token between trust domains.
+
+For a disposable check, run
+`bin/mcp-test --spawn "$server" --transport http --group all`.
+
+To attach, start `omarpn-mcp --http` in a terminal. In a second terminal run
+`bin/mcp-test --url http://127.0.0.1:4848/mcp --case triangle`.
+The harness reads the private ephemeral token from the login runtime
+directory. It leaves the server running. Ctrl+C stops the server and removes
+its token. Use `--port 0` to select a free port and copy the exact ready URL.
+
+## Codex over HTTP
+
+> **Persistent token warning**
+>
+> Codex can send the saved bearer to a different process if it reconnects
+> while OmaRPN is stopped. That process could read requests, return false
+> results and reuse the token after restart. If you suspect exposure,
+> disconnect the client, verify the listener and rotate the token before
+> reconnecting. Prefer stdio or Unix sockets on shared machines.
+
+Codex CLI 0.180.0 uses revision 2025-06-18. Provision a private directory
+(mode 0700) outside the repository. Use a secret manager to create a random
+32-byte token encoded as 64 lowercase hex characters, store it in a regular
+0600 file and inject the same value into the Codex process as
+`OMARPN_MCP_TOKEN`. Keep the value out of configuration and command lines.
+
+```sh
+omarpn-mcp --http --protocol 2025-06-18 --token-file "$HOME/.config/omarpn-mcp/local.token"
+```
+
+Add this entry to `~/.codex/config.toml` and reconnect Codex.
+
+```toml
+[mcp_servers.omarpn]
+url = "http://127.0.0.1:4848/mcp"
+bearer_token_env_var = "OMARPN_MCP_TOKEN"
+```
+
+Ask Codex to use OmaRPN to find the hypotenuse for legs 3 and 4. Check for
+a successful `tools/call` in the console and an answer of 5. Restarting with
+the same file preserves access. To rotate, stop the server, atomically replace
+the file, restart and refresh the client environment. Use `--token-file` on
+the harness for an operator-provisioned token on a 2026-07-28 instance.
+
+## Quantities
+
+`calculate_quantity` accepts up to 32 RPN tokens. Push the source and a
+target of value 1 before `convert`. Use `*` for speed in m/s times duration
+in seconds. This request returns 348.6912 m without display rounding.
+
+```json
+{"tokens":[{"value":"65","unit":"mph"},{"value":"1","unit":"m/s"},"convert",{"value":"12","unit":"s"},"*"]}
+```
+
+Use `degC`, `degF` and `K` for absolute temperatures at or above absolute
+zero and `deltaC`, `deltaF`, `deltaK` for differences. Converting between
+these two groups is invalid. The tool schema lists all permitted units.
+
+## Exact fractions
+
+`calculate_exact` accepts integer and fraction strings with `+`, `-`, `*`
+and `/`. Write denominators as positive integers without leading zeros.
+For example, `{"tokens":["1/7","2/13","+","5/17","+"]}` returns numerator
+`"914"` and denominator `"1547"`. Integers return denominator `"1"`.
+Use up to 32 tokens, 64 digits per input component and 256 digits per
+reduced component, including intermediate results.
+
+## Vectors
+
+`calculate_vector` accepts one postfix operation on decimal string arrays.
+Use `{"tokens":[["3","4"],"abs"]}` for length 5 or
+`{"tokens":[["3","4"],["1","2"],"dot"]}` for dot product 11. Vectors
+contain 1–1024 cells of up to 64 digits. Dot allows up to 4096. Use
+`+` and `-` for elementwise operations. Binary operands need equal lengths.
+
+## Matrices
+
+`calculate_matrix` accepts rectangular row arrays of decimal strings,
+with 1–64 rows and 1–64 columns per matrix and at most 64 digits per cell.
+Use `{"tokens":[[["1","2"],["3","4"]],"det"]}` for determinant −2.
+For a matrix product use `{"tokens":[[["1","2"]],[["3"],["4"]],"*"]}`
+to obtain `[["11"]]`. Left columns must equal right rows. The product
+of rows, inner dimension and output columns cannot exceed 32768. Use
+`+` and `-` for equal shapes.
+
+For a square matrix use `inv` for the inverse. To solve A x = b push the
+right-hand column first, then A, then `/`. For example
+`{"tokens":[[["5"],["11"]],[["1","2"],["3","4"]],"/"]}` gives `[["1"],["2"]]`.
+Solves, inverses and determinants allow order up to 32 with order times
+the largest digit count in any single cell at most 256. Count digits on
+both sides of the decimal point, including leading zeros and any cells
+in the right-hand column. For example, `90000000` and `0.1234567` each
+use eight digits and can appear together at order 32. Singular solves
+and inverses fail.
+Exact elimination rounds at output. Check residuals for sensitive systems.
+
+For eigenvalues, use `{"tokens":[[["2","1"],["1","2"]],"egvl"]}`.
+The result is a vector containing 1 and 3 in either order. Supported inputs include real
+symmetric 2×2 matrices and upper or lower triangular matrices up to 16×16. Repeated values retain their multiplicity.
+`UNRESOLVED_SPECTRUM` means the engine could not return both values
+reliably, including when distinct roots round to the same stored value.

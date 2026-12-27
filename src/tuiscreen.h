@@ -65,13 +65,13 @@ struct View {
     Menu menu;
     Panel panel;
     QStringList candidates;
-    enum Palette { NoPalette, Commands, Files, Transfer, SessionCommands, Sessions, FullTargets, HelpTopics, ConfigCommands, ConfigKeys, ConfigSet, ConfigValues };
+    enum Palette { NoPalette, Commands, Files, Transfer, SessionCommands, Sessions, FullTargets, HelpTopics, ModelCommands, ConfigCommands, ConfigKeys, ConfigSet, ConfigValues };
     Palette palette = NoPalette;
     bool submitPalette = false;
     int candidate = 0;
     QString session, angle, base, wordSize, message;
     QStringList stack, memory, results;
-    QString reportTitle;
+    QString reportTitle, reportScheme;
     QStringList report, frozen;
     int mask = 0;
     int scroll = 0;
@@ -96,7 +96,8 @@ public:
     void nativeSelection();
     bool copyText(const QString &text);
     bool small() const;
-    bool draw(View &view, const Draft &draft, const Backend &engine);
+    bool draw(View &view, const Draft &draft, const Backend &engine, bool question = false);
+    Event questionEvent(View &view, Draft &input, const Backend &engine, bool retrieval);
     int panelHeight() const;
     int stackPageSize() const;
     int pageSize(Page page) const;
@@ -106,6 +107,19 @@ public:
     bool runEditor(const QString &executable, const QStringList &arguments);
     bool ask(const QString &message, QString &answer, bool cancellable = true);
     bool confirm(const QString &message);
+    bool confirmModel(const QString &message);
+    bool freshInput();
+    bool pendingInput() const;
+    enum class StoryMode { Normal, Waiting, Consent, Edit, Setup };
+    struct Answer {
+        QString message;
+        bool valid = false;
+        bool emphasized = false;
+    };
+    Event storyEvent(const QString &body, const QStringList &footer, int &scroll,
+                     const Draft *input = nullptr, StoryMode mode = StoryMode::Normal,
+                     const Backend *engine = nullptr, const QStringList &dimmed = {},
+                     const Answer *feedback = nullptr);
 
 private:
     struct Pointer {

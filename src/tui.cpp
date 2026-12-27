@@ -1,4 +1,6 @@
 #include "shellcompletion.h"
+#include "version.h"
+#include "launchoptions.h"
 #include "terminal.h"
 #include "translator.h"
 #include "tuiworkspace.h"
@@ -8,24 +10,8 @@
 #include <unistd.h>
 
 namespace {
-const char usage[] = "omarpn-tui [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]";
-
-struct Options {
-    bool fresh = false, noConfig = false, noStartup = false, noColor = false, full = false;
-    QString name;
-
-    bool parse(QStringList args) {
-        fresh = args.removeAll("--fresh");
-        noConfig = args.removeAll("--no-config");
-        noStartup = args.removeAll("--no-startup");
-        noColor = args.removeAll("--no-color");
-        full = args.removeAll("--full");
-        if (args.isEmpty()) return true;
-        if (fresh || args.size() != 2 || args.first() != "--session") return false;
-        name = args.last();
-        return CliSessions::validName(name);
-    }
-};
+const char usage[] = "omarpn-tui [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
+                     "omarpn-tui (--version | -v)";
 
 QString diagnostic(const Terminal::Evaluation &result) {
     QString text;
@@ -38,7 +24,7 @@ QString diagnostic(const Terminal::Evaluation &result) {
     return text + result.error;
 }
 
-int run(Options options, Translator &translator, QString &failure) {
+int run(Terminal::LaunchOptions options, Translator &translator, QString &failure) {
     const auto term = qgetenv("TERM");
     failure = QObject::tr("An interactive terminal is required. Use omarpn-cli for batch input.");
     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO) || term.isEmpty() || term == "dumb") return 1;
@@ -64,6 +50,17 @@ int run(Options options, Translator &translator, QString &failure) {
         })) return 1;
     failure = QObject::tr("Terminal I/O failed.");
     workspace.confirm = [&](const QString &message) { return screen.confirm(message); };
+    workspace.confirmModel = [&](const QString &message) { return screen.confirmModel(message); };
+    workspace.llm.progress = [&](const QString &message) { screen.program({}, message, nullptr, false); };
+    workspace.waitForModel = [&](Terminal::Llm::Client &client) {
+        while (client.busy()) {
+            QCoreApplication::processEvents();
+            if (!client.busy()) break;
+            const auto key = screen.next(25).key;
+            if (key == Tui::Key::Interrupt || key == Tui::Key::Escape ||
+                key == Tui::Key::Close || key == Tui::Key::Error || key == Tui::Key::Quit) break;
+        }
+    };
     sessions.confirmDelete = [&](const QString &name) {
         return screen.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
     };
@@ -107,6 +104,7 @@ int run(Options options, Translator &translator, QString &failure) {
             app.view.scroll = 0;
         }
         if (!app.input(event, screen, output, messages)) break;
+        app.privateInput(screen);
     }
     if (sessions.finish([&](const QString &message, QString &answer) {
             output.flush();
@@ -118,21 +116,22 @@ int run(Options options, Translator &translator, QString &failure) {
 }
 
 int main(int argc, char **argv) {
+    if (printVersionIfRequested(argc, argv, "omarpn-tui")) return 0;
     if (argc > 1 && QByteArrayView(argv[1]).startsWith("--complete-v"))
         return Terminal::shellCompletion(Terminal::ShellClient::Tui, argc, argv);
     QCoreApplication app(argc, argv);
     std::setlocale(LC_CTYPE, "");
     Translator translator;
     app.installTranslator(&translator);
-    auto args = app.arguments().mid(1);
-    if (args == QStringList{"--help"} || args == QStringList{"-h"}) {
+    Terminal::LaunchOptions options;
+    const auto error = options.parse(app.arguments().mid(1), Terminal::LaunchOptions::Tui);
+    if (!error.isEmpty()) {
+        QTextStream(stderr) << error << '\n' << usage << '\n' << "omarpn-cli --help" << Qt::endl;
+        return 1;
+    }
+    if (options.help) {
         QTextStream(stdout) << usage << Qt::endl;
         return 0;
-    }
-    Options options;
-    if (!options.parse(args)) {
-        QTextStream(stderr) << usage << '\n' << "omarpn-cli --help" << Qt::endl;
-        return 1;
     }
     // Print diagnostics only after the screen has restored the shell.
     QString failure;

@@ -1,4 +1,6 @@
 #include "shellcompletion.h"
+#include "version.h"
+#include "launchoptions.h"
 #include "backend.h"
 #include "terminal.h"
 #include "terminalinput.h"
@@ -6,14 +8,52 @@
 #include "hp48.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
-#include <QRegularExpression>
 #include <QTextStream>
 #include <QThread>
 
 #include <cwchar>
 #include <poll.h>
+#include <csignal>
 #include <sys/ioctl.h>
+#include <termios.h>
 #include <unistd.h>
+
+namespace {
+volatile std::sig_atomic_t interrupted = 0;
+void interruptRequest(int) { interrupted = 1; }
+
+void waitForModel(Terminal::Llm::Client &client) {
+    struct sigaction handler{}, previous{};
+    handler.sa_handler = interruptRequest;
+    sigemptyset(&handler.sa_mask);
+    interrupted = 0;
+    if (sigaction(SIGINT, &handler, &previous)) return;
+    termios saved{};
+    if (tcgetattr(STDIN_FILENO, &saved)) {
+        sigaction(SIGINT, &previous, nullptr);
+        return;
+    }
+    auto mode = saved;
+    mode.c_lflag &= ~(ICANON | ECHO | ISIG);
+    mode.c_cc[VMIN] = 1;
+    mode.c_cc[VTIME] = 0;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &mode)) {
+        sigaction(SIGINT, &previous, nullptr);
+        return;
+    }
+    pollfd terminal{STDIN_FILENO, POLLIN, 0};
+    while (client.busy() && !interrupted) {
+        QCoreApplication::processEvents();
+        if (client.busy() && poll(&terminal, 1, 20) != 0) {
+            char key;
+            if (terminal.revents != POLLIN || ::read(STDIN_FILENO, &key, 1) != 1 ||
+                key == 3 || key == 4 || key == 7 || key == 27) break;
+        }
+    }
+    tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
+    sigaction(SIGINT, &previous, nullptr);
+}
+}
 
 static void printJson(QTextStream &output, const QVariantMap &display) {
     output << QString::fromUtf8(QJsonDocument::fromVariant(display).toJson(QJsonDocument::Compact)) << Qt::endl;
@@ -44,6 +84,8 @@ static int keySession(Backend &engine, const QStringList &keys, QTextStream &inp
 struct Palette {
     bool enabled;
 
+    QString bold(const QString &text) const { return style(text, "\033[1m"); }
+    QString dim(const QString &text) const { return style(text, "\033[2m"); }
     QString label(const QString &text) const { return style(text, "\033[36m"); }
     QString hidden(qsizetype count) const {
         return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
@@ -193,12 +235,16 @@ static void printArray(QTextStream &out, const Palette &colors, const QString &l
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
 static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt, const QByteArray &more,
-                        QTextStream &output) {
+                        QTextStream &output, bool &ask) {
     QStringList draft;
     while (true) {
         const bool continuing = !draft.isEmpty();
         if (!CliEditor::read(continuing ? more : prompt, line, continuing, &backspace)) return false;
         if (!continuing && line.isEmpty()) return true;
+        if (!continuing && CliEditor::isQuestion(line)) {
+            ask = true;
+            return true;
+        }
         line = line.trimmed();
         if (line.isEmpty()) continue;
         if (continuing) {
@@ -226,6 +272,81 @@ static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt
     }
 }
 
+// Return true only when the stack changed, including an unsaved push.
+static bool askSolver(Terminal::Workspace &workspace, const QString &question, const Palette &colors) {
+    using namespace Terminal;
+    using Status = Workspace::StoryStatus;
+    auto &out = workspace.output;
+    auto &err = workspace.errors;
+    auto proposal = workspace.solveStory(question, true);
+    if (proposal.error != Llm::Error::None) {
+        err << "llm_model: " << Llm::failure(proposal.error) << Qt::endl;
+        return false;
+    }
+    const bool session = workspace.preferences.value("llm_execution") == "session";
+    while (true) {
+        const bool correcting = !proposal.correction.isEmpty();
+        if (correcting) out << QObject::tr("Original proposal") << Qt::endl;
+        out << (correcting ? proposal.correction : proposal.review(colors.bold(QObject::tr("Answer:")))) << Qt::endl;
+        if (proposal.outcome != Llm::Outcome::Solved) return false;
+
+        const auto key = correcting ? 'e' : CliEditor::reviewKey(session);
+        if (key == '\n') {
+            const auto status = workspace.acceptStory(proposal.id);
+            if (status == Status::Accepted) return true;
+            if (status == Status::SaveFailed) {
+                err << QObject::tr("Result added to the stack, but the session could not be saved.") << Qt::endl;
+                return true;
+            }
+            err << (status == Status::Full ? QObject::tr("Stack full") : QObject::tr("Calculation unavailable")) << Qt::endl;
+            return false;
+        }
+        if (key == 'e') {
+            QString expression = proposal.tokens.join(' ');
+            bool reviewed = false;
+            CliEditor::Preview preview;
+            if (colors.enabled) {
+                preview = [&](const QString &draft) {
+                    // Transient edits must not strip metadata from an unchanged submission.
+                    auto candidate = proposal;
+                    QString diagnostic;
+                    const auto status = workspace.editStory(candidate, draft, &diagnostic);
+                    const bool valid = status == Status::Reviewed;
+                    const auto action = valid ? QObject::tr("Enter  Review") : QObject::tr("Enter  Check");
+                    const auto message = valid ? QObject::tr("Answer:") + " " + candidate.result : diagnostic;
+                    return CliEditor::Feedback{action + " • Esc  " + QObject::tr("Cancel") + "  " + message, valid};
+                };
+            } else {
+                out << QObject::tr("Enter  Check") << " • Esc  " << QObject::tr("Cancel") << Qt::endl;
+            }
+            while (CliEditor::readPrivate(expression, CliEditor::PrivatePrompt::Question, preview)) {
+                QString diagnostic;
+                const auto status = workspace.editStory(proposal, expression, &diagnostic);
+                if (status == Status::Stale) {
+                    err << QObject::tr("Calculation unavailable") << Qt::endl;
+                    return false;
+                }
+                if (status == Status::Reviewed) {
+                    proposal.correction.clear();
+                    reviewed = true;
+                    break;
+                }
+                // An unsupported token can contain quoted terminal controls.
+                for (auto &c : diagnostic)
+                    if (!c.isPrint()) c = '?';
+                err << (isatty(fileno(stderr)) ? colors.bold(diagnostic) : diagnostic) << Qt::endl;
+            }
+            if (reviewed) continue;
+        }
+        workspace.discardStory();
+        if (key != 'd') {
+            workspace.llm.clearInspection();
+            out << QObject::tr("Cancelled") << Qt::endl;
+        }
+        return false;
+    }
+}
+
 static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, const QString &topic) {
     if (topic == "/session") {
         CliSessions::help(out);
@@ -243,10 +364,11 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         return true;
     }
     out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
-           "omarpn-cli [--full | --json] (--file | -f) PATH [LITERAL ...]\n"
+           "omarpn-cli (--version | -v)\n"
+           "omarpn-cli [--full | --json] (--file | -f) PATH [--] [LITERAL ...]\n"
            "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
-           "omarpn-cli [--full | --json] 12 3 / ...\n"
+           "omarpn-cli [--full | --json] [--] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
            "omarpn-cli '3 sq 4 sq + sqrt'  →  5\n\n";
@@ -259,66 +381,49 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/ask QUESTION\n/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
 
 int main(int argc, char **argv) {
+    if (printVersionIfRequested(argc, argv, "omarpn-cli")) return 0;
     if (argc > 1 && QByteArrayView(argv[1]).startsWith("--complete-v"))
         return Terminal::shellCompletion(Terminal::ShellClient::Cli, argc, argv);
     QCoreApplication app(argc, argv);
     Backend engine;
     QTextStream input(stdin), output(stdout), errors(stderr);
-    auto args = app.arguments().mid(1);
-    if (args.value(0) == "--export-hp48" || args.value(0) == "--import-hp48") {
-        if (args.size() != 2) {
-            errors << "omarpn-cli " << args.first() << " PATH" << Qt::endl;
-            return 1;
-        }
-        return translateHp48(args.last(), args.first() == "--import-hp48", output, errors);
+    auto raw = app.arguments().mid(1);
+    if (raw.value(0) == "--keys") {
+        raw.removeOne("--");
+        return keySession(engine, raw.mid(1), input, output);
     }
-    if (args.value(0) == "--keys")
-        return keySession(engine, args.mid(1), input, output);
-    const bool noConfig = args.removeAll("--no-config") > 0;
-    const bool noStartup = args.removeAll("--no-startup") > 0;
-    QString scriptPath;
-    QStringList scriptArguments;
-    const auto fileOption = args.indexOf(QRegularExpression("^(--file|-f)$"));
-    if (fileOption >= 0) {
-        const auto path = args.value(fileOption + 1);
-        if (path.isEmpty() || path.startsWith("--") || path == "-f") {
-            errors << "omarpn-cli [--full | --json] --file PATH [LITERAL ...]" << Qt::endl;
+    if (raw.value(0) == "--export-hp48" || raw.value(0) == "--import-hp48") {
+        if (raw.value(1) == "--") raw.removeAt(1);
+        if (raw.size() != 2) {
+            errors << "omarpn-cli " << raw.first() << " PATH" << Qt::endl;
             return 1;
         }
-        // Preserve launch options after PATH, including the existing -f PATH --json form.
-        const auto tail = args.mid(fileOption + 2);
-        args = args.mid(0, fileOption);
-        for (const auto &arg : tail) {
-            if (arg.startsWith("--") || arg == "-f")
-                args.append(arg);
-            else
-                scriptArguments.append(arg);
-        }
-        args.removeAll("--no-color");
-        args.removeAll("--fresh");
-        if (!args.isEmpty() && !(args.size() == 1 && (args.first() == "--json" || args.first() == "--full"))) {
-            errors << "omarpn-cli [--full | --json] --file PATH [LITERAL ...]" << Qt::endl;
-            return 1;
-        }
-        scriptPath = path;
+        return translateHp48(raw.last(), raw.first() == "--import-hp48", output, errors);
     }
-    if (args.contains("--list-sessions")) {
-        const bool asJson = args.removeOne("--json");
-        if (args != QStringList{"--list-sessions"}) {
-            errors << "omarpn-cli --list-sessions [--json] [--no-config]" << Qt::endl;
-            return 1;
-        }
+    Terminal::LaunchOptions options;
+    const auto error = options.parse(raw, Terminal::LaunchOptions::Cli);
+    if (!error.isEmpty()) {
+        errors << error << Qt::endl;
+        return 1;
+    }
+    const auto &args = options.operands;
+    const auto &scriptPath = options.scriptPath;
+    const bool noConfig = options.noConfig, noStartup = options.noStartup;
+    const bool json = options.json, full = options.full, noColor = options.noColor;
+    if (options.help)
+        return help(engine, output, errors, args.join(' ').simplified()) ? 0 : 1;
+    if (options.list) {
         Terminal::Config settings;
         if (!noConfig) settings.load(errors);
         const auto names = CliSessions::names();
         const auto &preferred = settings.session;
-        if (asJson) {
+        if (json) {
             // Null represents the unnamed session without reserving a user name.
             QVariantList entries{QVariant{}};
             for (const auto &name : names) entries.append(name);
@@ -336,24 +441,8 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
-    QString sessionName;
-    const auto sessionOption = args.indexOf("--session");
-    if (sessionOption >= 0) {
-        sessionName = args.value(sessionOption + 1);
-        if (!CliSessions::validName(sessionName)) {
-            errors << QObject::tr("Invalid session name") << ": --session NAME" << Qt::endl;
-            return 1;
-        }
-        args.remove(sessionOption, 2);
-    }
-    bool fresh = args.removeAll("--fresh") > 0;
-    const bool noColor = args.removeAll("--no-color") > 0;
-    const auto first = args.value(0).simplified().section(' ', 0, 0);
-    if (first == "--help" || first == "-h" || first == "help" || first == "/help")
-        return help(engine, output, errors, args.join(' ').simplified().section(' ', 1)) ? 0 : 1;
-    const bool full = args.value(0) == "--full";
-    const bool json = args.value(0) == "--json";
-    if (full || json) args.removeFirst();
+    auto &sessionName = options.name;
+    auto &fresh = options.fresh;
     const bool terminal = !json && isatty(fileno(stdin)) && isatty(fileno(stdout));
     const bool interactive = terminal && scriptPath.isEmpty() && args.isEmpty();
     if (!sessionName.isEmpty() && (fresh || !interactive)) {
@@ -513,8 +602,8 @@ int main(int argc, char **argv) {
     };
     if (!scriptPath.isEmpty()) {
         // Parse each shell argument as one object, never as a command line.
-        for (qsizetype i = 0; i < scriptArguments.size(); ++i) {
-            engine.press("paste", scriptArguments.at(i));
+        for (qsizetype i = 0; i < args.size(); ++i) {
+            engine.press("paste", args.at(i));
             if (!engine.error().isEmpty()) {
                 errors << scriptPath << ": " << QObject::tr("Argument %1").arg(i + 1)
                        << ": " << engine.error() << Qt::endl;
@@ -554,6 +643,18 @@ int main(int argc, char **argv) {
             QString answer;
             return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
         };
+        workspace.confirmModel = CliEditor::confirmModel;
+        workspace.waitForModel = waitForModel;
+        workspace.llm.progress = [&](const QString &message) { output << message << Qt::endl; };
+        workspace.storyProgress = [&](int call, int limit) {
+            output << QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit) << Qt::endl;
+        };
+        workspace.clarifyStory = [&](const QString &prompt, const QString &question) -> std::optional<QString> {
+            output << prompt << "\n\n" << QObject::tr("Enter  Submit") << " • Esc  " << QObject::tr("Cancel") << Qt::endl;
+            QString answer = question;
+            if (!CliEditor::readPrivate(answer, CliEditor::PrivatePrompt::Question)) return {};
+            return answer;
+        };
         sessions.confirmDelete = [&](const QString &name) {
             return workspace.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
         };
@@ -563,7 +664,40 @@ int main(int argc, char **argv) {
             output.flush();
             const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh);
             bool backspace = false;
-            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output)) break;
+            bool ask = false;
+            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask)) break;
+            if (ask) {
+                if (line.trimmed().startsWith("/llm")) {
+                    workspace.submit(line);
+                    continue;
+                }
+                output << colors.error(QObject::tr("EXPERIMENTAL - CHECK RESULTS")) << Qt::endl;
+                if (!workspace.askReady()) {
+                    if (!workspace.preferences.enabled) {
+                        errors << workspace.askSetup() << Qt::endl;
+                        continue;
+                    }
+                    while (!workspace.askReady()) {
+                        QStringList completed;
+                        const auto setup = workspace.askSetup(&completed);
+                        for (const auto &line : setup.split('\n'))
+                            output << (completed.contains(line) ? colors.dim(line) : line) << '\n';
+                        output << "Esc " << QObject::tr("Cancel") << Qt::endl;
+                        QString command;
+                        if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Setup)) break;
+                        output << workspace.configureAsk(command) << Qt::endl;
+                    }
+                    if (workspace.askReady()) output << QObject::tr("Setup complete. Run /ask again.") << Qt::endl;
+                    continue;
+                }
+                const auto question = line.trimmed().mid(4).trimmed();
+                if (question.isEmpty() || engine.editing()) {
+                    errors << "/ask QUESTION" << Qt::endl;
+                    continue;
+                }
+                if (askSolver(workspace, question, colors)) print({}, full);
+                continue;
+            }
             screen.reset();
             const auto reply = line.isEmpty()
                 ? workspace.idle(backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)
@@ -584,7 +718,7 @@ int main(int argc, char **argv) {
             }
         }
         if (!sessions.finish([&](const QString &message, QString &answer) {
-                // Ctrl+D and Ctrl+G cancel a libedit response. A live
+                // Esc, Ctrl+D and Ctrl+G cancel a libedit response. A live
                 // terminal still needs an explicit discard decision.
                 pollfd input{STDIN_FILENO, POLLIN, 0};
                 do {

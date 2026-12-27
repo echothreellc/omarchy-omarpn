@@ -19,6 +19,7 @@ int main(int argc, char **argv) try {
     CHECK(root.isValid());
     qputenv("XDG_STATE_HOME", root.path().toUtf8());
     qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
+    qputenv("XDG_CACHE_HOME", root.path().toUtf8());
     {
         Terminal::ArrayGrid grid;
         grid.values = {{"1/3", "2"}, {"3", "4"}};
@@ -223,6 +224,220 @@ int main(int argc, char **argv) try {
         messages.clear();
         out.seek(0);
     }
+    {
+        Terminal::Config prefs;
+        for (const auto &url : {"http://localhost.evil", "http://example.org", "http://192.168.1.4:11434",
+                                "http://[fd00::7]:11434", "http://model-server:8080/v1"}) {
+            CHECK(prefs.assign("llm_url", url));
+            CHECK(prefs.assign("llm_model", "fixture"));
+            Terminal::Llm::Client remote(prefs);
+            CHECK(remote.authorize([](const QString &) { return false; }));
+            CHECK(remote.status().contains("llm_consent = auto"));
+            CHECK(remote.status().contains("Unencrypted HTTP"));
+            for (const auto &destination : {"https://example.org", "http://localhost:11434"}) {
+                CHECK(prefs.assign("llm_url", destination));
+                remote.configure(prefs);
+                CHECK(!remote.authorize([](const QString &) { return false; }));
+                CHECK(remote.status().contains("llm_consent = no"));
+            }
+        }
+        for (const auto &url : {"http://127.1", "http://key@host", "http://host?key=x",
+                                "http://localhost:0", "https://user:pass@host", "https://host?a",
+                                "https://host#x", "https://host/../api", "file:///tmp/test"})
+            CHECK(!prefs.assign("llm_url", url));
+        CHECK(prefs.assign("llm_url", "http://[::1]:11434"));
+        CHECK(!prefs.assign("llm_temperature", "nan") && !prefs.assign("llm_temperature", "2.1"));
+        CHECK(!prefs.assign("llm_model", "bad\nmodel") && !prefs.assign("llm_timeout", "0"));
+        CHECK(!prefs.assign("llm_api_key_env", "secret-path"));
+        CHECK(prefs.write("llm_url", "http://localhost:11434/v1/", out));
+        CHECK(prefs.write("llm_model", "granite4.2:3b", out));
+        CHECK(prefs.write("llm_api_key_env", "TEST_LLM_KEY", out));
+        CHECK(prefs.write("llm_decision_model", "classifier", out));
+        CHECK(prefs.write("llm_embedding_model", "embed", out));
+        qputenv("TEST_LLM_KEY", "private-canary");
+        Backend calc;
+        Terminal::Workspace shell(calc, prefs, out, out, false);
+        CHECK(!shell.llm.authorize({}));
+        CHECK(shell.llm.authorize([](const QString &prompt) {
+            return prompt.contains("127.0.0.1:11434/v1") && prompt.contains("TEST_LLM_KEY") &&
+                   prompt.contains("classifier") && prompt.contains("embed") && !prompt.contains("private-canary");
+        }));
+        CHECK(shell.llm.authorize({}));
+        shell.submit("/llm status");
+        CHECK(messages.contains("llm_consent = yes") && !messages.contains("private-canary"));
+        shell.submit("/config reload");
+        CHECK(!shell.llm.authorize({}));
+        shell.submit("/config set llm_url https://example.org/v1");
+        CHECK(prefs.value("llm_url") == "https://example.org/v1");
+        CHECK(prefs.value("llm_api_key_env").isEmpty() && prefs.value("llm_decision_model").isEmpty() &&
+              prefs.value("llm_embedding_model").isEmpty());
+        const auto cleared = "Provider or URL changed. Cleared llm_api_key_env.";
+        CHECK(messages.count(cleared) == 1);
+        CHECK(shell.configure("set llm_api_key_env TEST_LLM_KEY"));
+        CHECK(shell.configure("set llm_provider openai"));
+        CHECK(messages.count(cleared) == 1 && prefs.value("llm_api_key_env") == "TEST_LLM_KEY");
+        CHECK(shell.configure("set llm_provider ollama"));
+        CHECK(messages.count(cleared) == 2 && prefs.value("llm_api_key_env").isEmpty());
+        CHECK(qgetenv("TEST_LLM_KEY") == "private-canary");
+        Terminal::Config reopened;
+        CHECK(reopened.read(out) && reopened.value("llm_api_key_env").isEmpty());
+        CHECK(shell.configure("set llm_api_key_env TEST_LLM_KEY"));
+        QFile external(prefs.path());
+        CHECK(external.open(QIODevice::Append));
+        external.write("llm_provider = openai\nllm_api_key_env = TEST_LLM_KEY\n");
+        external.close();
+        CHECK(!shell.configure("set llm_api_key_env UNEXPECTED_KEY"));
+        CHECK(shell.configure("reload") && messages.count(cleared) == 3);
+        CHECK(reopened.read(out) && reopened.value("llm_provider") == "openai" &&
+              reopened.value("llm_api_key_env").isEmpty() && !messages.contains("private-canary"));
+        CHECK(shell.configure("set llm_provider ollama") && messages.count(cleared) == 3);
+        CHECK(!shell.submit("/llm bogus").evaluation.ok() && shell.sessions.history().lines.isEmpty());
+        CHECK(external.open(QIODevice::Append));
+        external.write("llm_retrieval_keywords = on\nllm_retrieval_backend = cpp\n");
+        external.close();
+        CHECK(prefs.read(out) && prefs.value("llm_retrieval_mode") == "keywords");
+        CHECK(prefs.write("llm_retrieval_fallback", "error", out));
+        CHECK(external.open(QIODevice::ReadOnly));
+        const auto migrated = external.readAll();
+        external.close();
+        CHECK(migrated.contains("llm_retrieval_mode = keywords") && !migrated.contains("llm_retrieval_keywords") && !migrated.contains("llm_retrieval_backend"));
+        CHECK(external.open(QIODevice::Append));
+        external.write("llm_retrieval_mode = hybrid\nllm_retrieval_keywords = off\n");
+        external.close();
+        CHECK(prefs.read(out) && prefs.value("llm_retrieval_mode") == "hybrid");
+        CHECK(prefs.write("llm_retrieval_mode", {}, out) && prefs.value("llm_retrieval_mode") == "semantic");
+        CHECK(!prefs.assign("llm_retrieval_fallback", "hybrid"));
+        CHECK(prefs.write({}, {}, out));
+        CHECK(QFile::remove(prefs.path()));
+        messages.clear();
+        out.seek(0);
+    }
+    {
+        using Status = Terminal::Workspace::StoryStatus;
+        Terminal::Config settings;
+        CHECK(settings.value("llm_execution") == "session");
+        CHECK(!settings.assign("llm_execution", "always"));
+        Backend calc;
+        Terminal::Workspace prompt(calc, settings, out, out, false);
+        CHECK(prompt.sessions.open("review", [](const QString &, QString &) { return true; }));
+        const auto empty = calc.saveWithHistory();
+        auto id = prompt.beginStory();
+        CHECK(prompt.reviewStory(id, {"1", "3", "/"})->display() == "0.3333333333");
+        CHECK(prompt.configure("set llm_execution preview"));
+        CHECK(prompt.acceptStory(id) == Status::Stale);
+        id = prompt.beginStory();
+        CHECK(prompt.reviewStory(id, {"1", "3", "/"})->error() == Restricted::Error::None);
+        CHECK(prompt.acceptStory(id) == Status::PreviewOnly);
+        CHECK(prompt.configure("unset llm_execution"));
+        id = prompt.beginStory();
+        prompt.reviewStory(id, {"42"});
+        prompt.reviewStory(id, {"42", "/save"}, Terminal::Workspace::StorySource::Edit);
+        CHECK(prompt.acceptStory(id) == Status::Invalid);
+        id = prompt.beginStory();
+        prompt.reviewStory(id, {"42"});
+        prompt.discardStory();
+        CHECK(prompt.acceptStory(id) == Status::Stale);
+        CHECK(calc.saveWithHistory() == empty && prompt.sessions.history().lines.isEmpty());
+        id = prompt.beginStory();
+        CHECK(!prompt.reviewStory(id - 1, {"99"}));
+        prompt.reviewStory(id, {"1", "2", "/"});
+        prompt.reviewStory(id, {"1", "3", "/"}, Terminal::Workspace::StorySource::Edit);
+        CHECK(!prompt.reviewStory(id, {"12345"}));
+        CHECK(prompt.acceptStory(id) == Status::Accepted);
+        CHECK(prompt.acceptStory(id) == Status::Stale);
+        CHECK(calc.undoDepth() == 1 && calc.results(true).size() == 1);
+        CHECK(calc.results(true).first().expression == "1 3 /");
+        CHECK(calc.results(true).first().value == "0." + QString(64, '3'));
+        CHECK(prompt.sessions.history().lines == QList<QByteArray>{"1 3 /"});
+    }
+    {
+        Backend calc;
+        Terminal::Config settings;
+        Terminal::Workspace prompt(calc, settings, out, out, false);
+        CHECK(prompt.sessions.open("review"));
+        CHECK(calc.results(true).first().expression == "1 3 /");
+        CHECK(prompt.sessions.history().lines == QList<QByteArray>{"1 3 /"});
+        CHECK(prompt.submit("!!").evaluation.ok());
+        CHECK(calc.rows(true).size() == 2 && calc.rows(true).first() == calc.rows(true).last());
+        const auto id = prompt.beginStory();
+        prompt.reviewStory(id, {"42"});
+        CHECK(prompt.submit("3").evaluation.ok());
+        const auto before = calc.saveWithHistory();
+        CHECK(prompt.acceptStory(id) == Terminal::Workspace::StoryStatus::Stale);
+        CHECK(calc.saveWithHistory() == before && prompt.sessions.history().lines.last() == "3");
+        messages.clear();
+        out.seek(0);
+    }
+    {
+        // An unlocked --fresh workspace keeps both records in memory only.
+        Backend calc;
+        Terminal::Config settings;
+        Terminal::Workspace prompt(calc, settings, out, out, false);
+        using Status = Terminal::Workspace::StoryStatus;
+        calc.press("7");
+        CHECK(prompt.beginStory() == 0);
+        calc.press("undo");
+        auto id = prompt.beginStory();
+        CHECK(prompt.acceptStory(id) == Status::Invalid);
+        for (int repeat = 0; repeat < 2; ++repeat) {
+            id = prompt.beginStory();
+            prompt.reviewStory(id, {"3", "2", "-"});
+            CHECK(prompt.acceptStory(id) == Status::Accepted);
+        }
+        CHECK(prompt.sessions.history().lines == QList<QByteArray>{"3 2 -"});
+        CHECK(calc.results().size() == 2);
+        for (int i = 2; i < 100; ++i) calc.press("enter");
+        const auto full = calc.saveWithHistory();
+        id = prompt.beginStory();
+        prompt.reviewStory(id, {"100"});
+        CHECK(prompt.acceptStory(id) == Status::Full);
+        CHECK(calc.saveWithHistory() == full && prompt.sessions.history().lines.size() == 1);
+    }
+    for (const auto &mode : {"session", "preview"}) {
+        using Status = Terminal::Workspace::StoryStatus;
+        Terminal::Config settings;
+        CHECK(settings.assign("llm_execution", mode));
+        const QString name = QString("recovery-") + mode;
+        const bool commit = settings.value("llm_execution") == "session";
+        {
+            Backend calc;
+            Terminal::Workspace prompt(calc, settings, out, out, false);
+            CHECK(prompt.sessions.open(name, [](const QString &, QString &) { return true; }));
+            CHECK(prompt.submit("8 2 /").evaluation.ok());
+            CHECK(prompt.submit("9").evaluation.ok());
+            CHECK(prompt.submit("undo").evaluation.ok() && calc.canRedo());
+            const auto saved = calc.saveWithHistory();
+            const auto history = prompt.sessions.history().lines;
+            auto id = prompt.beginStory();
+            CHECK(prompt.reviewStory(id, {"9", "0", "/"})->error() == Restricted::Error::Arithmetic);
+            prompt.discardStory();
+            CHECK(!prompt.reviewStory(id, {"99999"}));
+            CHECK(prompt.acceptStory(id) == Status::Stale);
+            CHECK(calc.saveWithHistory() == saved && prompt.sessions.history().lines == history);
+            id = prompt.beginStory();
+            CHECK(prompt.submit("redo").evaluation.ok());
+            CHECK(!prompt.reviewStory(id, {"42"}));
+            CHECK(prompt.acceptStory(id) == Status::Stale);
+            CHECK(prompt.submit("undo").evaluation.ok());
+            const auto previous = prompt.beginStory();
+            id = prompt.beginStory();
+            CHECK(!prompt.reviewStory(previous, {"111"}));
+            CHECK(prompt.reviewStory(id, {"7", "3", "-"})->fullText() == "4");
+            CHECK(!prompt.reviewStory(id, {"222"}));
+            CHECK(prompt.acceptStory(id) == (commit ? Status::Accepted : Status::PreviewOnly));
+            CHECK(prompt.acceptStory(id) == Status::Stale);
+            CHECK(prompt.sessions.persist());
+        }
+        Backend calc;
+        Terminal::Workspace reopened(calc, settings, out, out, false);
+        CHECK(reopened.sessions.open(name));
+        CHECK(calc.rows().size() == (commit ? 2 : 1) && calc.canRedo() == !commit);
+        CHECK(calc.results().size() == (commit ? 3 : 2));
+        const auto history = reopened.sessions.history().lines;
+        CHECK(history.count("7 3 -") == (commit ? 1 : 0));
+        CHECK(!history.contains("111") && !history.contains("222") && !history.contains("9 0 /"));
+        CHECK(reopened.submit("5 +").evaluation.ok() && calc.rows().last() == "9");
+    }
     Terminal::Config config;
     {
         Backend calculator;
@@ -404,6 +619,7 @@ int main(int argc, char **argv) try {
     CHECK(Terminal::complete(engine, partial, false).candidates.isEmpty());
     CHECK(!Terminal::completeInteractive(engine, partial, true, false).files);
     CHECK(Terminal::completeInteractive(engine, "/session use THE", false, false).candidates.contains("other"));
+    CHECK(Terminal::completeInteractive(engine, "/llm us", false, false).candidates == QStringList({"usage", "status"}));
     CHECK(Terminal::completeInteractive(engine, "/full ACK", false, false).candidates == QStringList{"stack"});
     CHECK(Terminal::completeInteractive(engine, "/help square root", false, false).candidates.contains("sqrt"));
     CHECK(Terminal::completeInteractive(engine, "/help SIN", false, false).candidates.first() == "sin");
@@ -623,6 +839,10 @@ int main(int argc, char **argv) try {
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
     const auto match = Terminal::complete(engine, "/help cub", false);
     CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));
+    CHECK(!Terminal::incomplete("'"));
+    CHECK(!Terminal::incomplete("'2+3"));
+    CHECK(!Terminal::incomplete("3 'rate"));
+    CHECK(Terminal::incomplete("<< '2+3"));
     CHECK(Terminal::incomplete("[1 2"));
     CHECK(Terminal::incomplete("[1 2] [[3 4] [5"));
     CHECK(!Terminal::incomplete("[[1 2] [3 4]] det"));

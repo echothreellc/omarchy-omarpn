@@ -3,14 +3,15 @@ pkgver=@VERSION@
 pkgrel=1
 conflicts=('rpncalc')
 replaces=('rpncalc')
-pkgdesc='Scientific RPN calculator for Omarchy with desktop, command-line and full-screen terminal interfaces'
+pkgdesc='Scientific RPN calculator for Omarchy with desktop, command-line and full-screen terminal interfaces and a local MCP server'
 url='https://github.com/echothreellc/omarchy-omarpn'
 arch=('x86_64' 'aarch64')
 license=('MIT')
-options=('!debug')
-depends=('glibc' 'gcc-libs' 'gmp' 'hicolor-icon-theme' 'libedit' 'libmpc' 'ncurses' 'mpfr>=4.2' 'qt6-base'
+options=('!debug' '!ccache')
+depends=('glibc' 'gcc-libs' 'sqlite' 'gmp' 'hicolor-icon-theme' 'libedit' 'libmpc' 'libsodium' 'llhttp>=9' 'simdjson>=5' 'ncurses' 'mpfr>=4.2' 'qt6-base'
          'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'xdg-desktop-portal')
 optdepends=('ttf-ia-writer: preferred stack display font'
+            'sqlite-vec: semantic and hybrid retrieval in CLI and TUI'
             'bash-completion: automatically load completions in Bash')
 makedepends=('cmake' 'gcc' 'make' 'pkgconf')
 checkdepends=('python' 'util-linux' 'desktop-file-utils' 'ttf-liberation')
@@ -19,13 +20,13 @@ sha256sums=('@SHA256@')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
-  ./bin/build
+  CCACHE_DISABLE=1 ./bin/build
 }
 
 check() {
   cd "$srcdir/$pkgname-$pkgver"
   desktop-file-validate share/omarpn.desktop
-  ctest --test-dir build --output-on-failure --no-tests=error
+  CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-2}" ctest --test-dir build --output-on-failure --no-tests=error
 }
 
 package() {

@@ -6,6 +6,10 @@ Run `omarpn-tui` in a terminal at least 40 columns wide and 10 rows high.
 For a trial with an empty stack, no saved settings and no startup script, run
 `omarpn-tui --fresh --no-config`. For batch input, use [omarpn-cli](cli.md).
 
+The upper-right corner shows the version when space permits. Run
+`omarpn-tui --version` or `omarpn-tui -v` to check it without starting the TUI.
+Either flag works anywhere before `--`. The TUI accepts no positional arguments.
+
 For Unicode input over SSH, run `locale charmap` on the remote host and
 check that it reports UTF-8. If the host provides `C.UTF-8`, try
 `LC_ALL=C.UTF-8 omarpn-tui --fresh --no-config`. Check `infocmp "$TERM"`
@@ -18,6 +22,8 @@ Before launching, type `omarpn-tui --` and press Tab for options, or
 type `omarpn-tui --session ` with the trailing space and press Tab for
 saved names. See [shell completion](cli.md#shell-completion) for Bash,
 Zsh and Fish setup. Once the TUI opens, Tab uses its own editor.
+
+See [model settings](models.md) for local status, provider tests and the session or preview preference.
 
 ## First calculation
 
@@ -76,13 +82,17 @@ by word. Ctrl+A and Ctrl+E move to the start and end of the line.
 Ctrl+W cuts a word, Ctrl+U and Ctrl+K cut to the start or end of the line,
 and Ctrl+Y pastes the last cut. Ctrl+_ undoes an edit. Ctrl+O offers
 **Undo edit** and **Redo edit** separately from calculator undo and redo.
-Esc releases a selection or offers to discard the draft. Ctrl+L repaints.
+[Esc or Ctrl+G](README.md#cancelling-an-interaction) backs out of an open
+view. At the main prompt either key releases a selection, clears one line
+immediately or asks before discarding multiple lines. Ctrl+L repaints.
 The prompt uses the CLI token colors. Set `highlight = off` in the CLI config
 to disable syntax colors alone, or use `--no-color` for monochrome output.
 
 Up and Down move between display rows, then recall commands at the edges. Ctrl+P and Ctrl+N browse history from any row.
 
-Use Shift+Enter to insert a newline. If your terminal sends plain Enter
+An unmatched single quote no longer continues a draft automatically.
+Use Shift+Enter to insert a newline before closing the quote. If your
+terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
 newlines for review and undoes in one step. Enter submits the draft as
 one command, joining physical lines with spaces. Soft wraps are visual only.
@@ -94,7 +104,7 @@ the list. A single match is inserted immediately.
 
 ### External editor
 
-Press **Ctrl+G** at the prompt to edit the whole draft in `$VISUAL`, or
+Press **Alt+E** at the prompt to edit the whole draft in `$VISUAL`, or
 `$EDITOR` if `$VISUAL` is unset or empty. For example, try
 `VISUAL=nvim ./build/omarpn-tui --fresh --no-config`. Choose an editor
 that waits for the file to close. Arguments are supported, with double
@@ -152,6 +162,59 @@ to keep the existing file.
 
 See [slash commands](cli.md#slash-commands) for the full list shared by
 the CLI and TUI, with examples.
+
+## Ask a question
+
+The `/ask` header displays `EXPERIMENTAL - CHECK RESULTS`.
+Check the proposed calculation and units before accepting the result.
+
+Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
+Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one approved request.
+
+Try `/help percent.discount` for an offline example. See
+[keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
+
+Enter `/ask` to [configure the three models and vector retrieval](models.md#configure-ask)
+if setup is incomplete. Enter each command while the instructions are visible.
+Esc returns to the calculator and keeps settings already saved. When setup
+is complete, type `/ask What is half of 42?`
+and press Enter. The question stays in the calculator input box.
+Tab completes the command. After the space, ↑ and ↓ move through wrapped
+question text without recalling history. Question and RPN editors both use a `?` prompt.
+Check `/llm status` before asking. Conversion questions also go to the
+provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Network HTTP sends them immediately.
+HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
+request number and elapsed time.
+Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
+For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
+the prefilled question and press Enter to submit it. The panel counts only
+revisions, starting at `Round 1 of 4`.
+PgUp and PgDn scroll the explanation. Invalid RPN opens a separate editor.
+Use ↑ and ↓ to scroll the original proposal. The **Answer:** line at the top of
+`/ask` shows a green ✓ with the result or a red ✗ with the current error as
+you type. **Enter Check** highlights an error.
+Change the rejected RPN and leave exactly one result on the stack. When the
+footer shows **Enter Review**, press Enter to review the corrected answer.
+In session mode, press Enter again at **Accept** to add it to the stack.
+Edits stay local.
+Esc or Ctrl+C cancels and returns to the calculator. Questions and answers
+stay out of history, completion and saved drafts.
+
+You can also choose `/ask` in **Ctrl+O** while keeping an ordinary draft.
+Review the question, RPN, units and answer. The answer stays at the top
+while you scroll through **Evaluation Result** during editing and review.
+The result unit includes its name when available, such as `miles per hour (mph)`.
+Other calculated units use the symbol alone. Model suggestions are marked unverified.
+Check the math against the question. A valid expression can still be wrong.
+
+- **E** or **e** opens the RPN editor. Changes recalculate locally and clear
+  any suggested unit. Press Enter to review a valid revision.
+- **Enter** (Return) accepts once in the default `session` mode. After editing,
+  press Enter again when the review appears. This adds one undo step,
+  saves the expression and value in `/results` and records the RPN in history.
+  Its numbers can reveal private information even after undo.
+- **Esc** discards the conversation. In [preview mode](models.md#session-or-preview)
+  acceptance is unavailable. Enter and Backspace leave the stack alone during review.
 
 ## Calculator panels
 
@@ -238,7 +301,7 @@ to submit. Esc or Ctrl+G restores the original draft and cursor.
 **Alt+H** opens numbered command history. Search and press Enter to edit.
 **Alt+R** browses stored results. Tab switches between the two lists.
 In Results, Enter recalls the original value and Space inspects it.
-Ctrl+Y copies the value and Ctrl+G copies its expression. Press → to
+Ctrl+Y copies the value and Alt+Y copies its expression. Press → to
 load the expression into the editor for review before running it again.
 
 Open `stack`, `regs`, `vars`, `status`, `/results` or `/history` and
@@ -274,7 +337,7 @@ Incomplete programs continue onto another line. Use `/show` to review
 the draft, `/back` to revise the last line or `/cancel` to discard it.
 Try `/run docs/examples/echohunt.rpn` from the repository root. Press 0 to
 scan and Q to quit the game. Programs read keys directly while waiting.
-Ctrl+G cancels a wait or a prompt. A frozen LCD stays visible until the
+Esc or Ctrl+G cancels a key wait or a prompt. A frozen LCD stays visible until the
 next submission. Use `omarpn-cli` for automation.
 
 ## Returning to work

@@ -7,6 +7,24 @@
 namespace Terminal {
 const QMap<QString, Setting> &Config::registry() {
     static const QMap<QString, Setting> keys{
+        {"llm_share_country", {"on", "on|off"}},
+        {"llm_share_currency", {"on", "on|off"}},
+        {"llm_execution", {"session", "session|preview"}},
+        {"llm_provider", {"openai", "openai|ollama"}}, {"llm_url", {{}, "URL"}},
+        {"llm_model", {{}, "MODEL"}}, {"llm_api_key_env", {{}, "ENV"}},
+        {"llm_context_size", {"auto", "auto / 1–10000000"}}, {"llm_max_tokens", {"4096", "1–1000000"}},
+        {"llm_timeout", {"120", "1–3600"}}, {"llm_temperature", {"auto", "auto / 0–2"}},
+        {"llm_thinking", {"auto", "auto|on|off"}}, {"llm_decision_thinking", {"auto", "auto|on|off"}},
+        {"llm_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
+        {"llm_decision_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
+        {"llm_embedding_keep_alive", {"auto", "auto / 0 / Ns / Nm"}},
+        {"llm_decision_model", {{}, "MODEL"}},
+        {"llm_embedding_model", {{}, "MODEL"}}, {"llm_retrieval_mode", {"semantic", "keywords|semantic|hybrid"}},
+        {"llm_retrieval_fallback", {"off", "off|keywords|error"}},
+        {"llm_retrieval_count", {"2", "1–10000"}},
+        {"llm_cache_mib", {"32", "1–64"}},
+        {"llm_cache_days", {"90", "0–3650"}},
+        {"llm_retrieval_budget", {"512", "1–1000000"}},
         {"angle", {"deg", "deg|rad|grad"}}, {"base", {"dec", "bin|oct|dec|hex"}},
         {"word_size", {"64", "1–64"}}, {"default_session", {{}, "NAME"}},
         {"precision", {"10", "1–20", "significant"}},
@@ -31,7 +49,10 @@ bool Config::assign(const QString &key, const QString &text) {
     if (!registry().contains(key) || text.isEmpty() || text != text.trimmed() || text.contains('#')) return false;
     const auto spec = registry().value(key);
     const int n = text.toInt();
-    if (key == "default_session") {
+    if (key == "llm_url" || key == "llm_api_key_env" || key == "llm_context_size" ||
+        key == "llm_temperature" || key.endsWith("_model") || key.endsWith("_keep_alive")) {
+        if (!Llm::validSetting(key, text)) return false;
+    } else if (key == "default_session") {
         if (!CliSessions::validName(text)) return false;
         session = text;
     } else if (key == "prompt") {
@@ -80,16 +101,27 @@ static bool contents(QByteArray &data, bool &exists) {
 
 static Config parse(const QByteArray &bytes, QTextStream &errors) {
     Config result;
+    QString legacy;
     int number = 0;
     for (const auto &raw : bytes.split('\n')) {
         ++number;
         auto line = QString::fromUtf8(raw).section('#', 0, 0).trimmed();
         if (line.isEmpty()) continue;
         const auto split = line.indexOf('=');
+        if (split > 0 && line.left(split).trimmed() == "llm_retrieval_backend") continue;
+        if (split > 0 && line.left(split).trimmed() == "llm_retrieval_keywords") {
+            const auto value = line.mid(split + 1).trimmed();
+            if (value == "on" || value == "off") {
+                legacy = value == "on" ? "keywords" : "semantic";
+                continue;
+            }
+        }
         if (split <= 0 || !result.assign(line.left(split).trimmed(), line.mid(split + 1).trimmed()))
             errors << Config::path() << ':' << number << ": " << QObject::tr("Invalid setting")
-                   << ": " << line.remove(QRegularExpression(R"(\p{Cc})")) << Qt::endl;
+                   << ": " << (line.startsWith("llm_") ? QString("llm_*") : line.remove(QRegularExpression(R"(\p{Cc})"))) << Qt::endl;
     }
+    if (!legacy.isEmpty() && !result.saved.contains("llm_retrieval_mode"))
+        result.assign("llm_retrieval_mode", legacy);
     return result;
 }
 
@@ -107,7 +139,21 @@ bool Config::read(QTextStream &errors) {
 void Config::load(QTextStream &errors) { read(errors); }
 
 // An empty key resets recognized assignments. A null value unsets one key.
-bool Config::write(const QString &key, const QString &text, QTextStream &errors) {
+bool Config::write(const QString &key, const QString &text, QTextStream &errors,
+                   bool reload, bool *credentialCleared) {
+    const auto changedDestination = [&](const Config &other) {
+        return value("llm_provider") != other.value("llm_provider") ||
+               value("llm_url") != other.value("llm_url");
+    };
+    if (reload) {
+        Config next;
+        if (!next.read(errors)) return false;
+        if (!changedDestination(next)) {
+            *this = next;
+            return true;
+        }
+        // Re-read under the write lock before removing any old bindings.
+    }
     if ((!key.isEmpty() && !registry().contains(key)) || (!text.isNull() && !Config().assign(key, text))) {
         errors << QObject::tr("Invalid setting") << ": " << key << Qt::endl;
         return false;
@@ -122,15 +168,41 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
     bool exists;
     if (!lock.tryLock(500) || !contents(old, exists)) return fail();
     auto lines = old.split('\n');
-    bool replaced = false;
+    QString diagnostics;
+    QTextStream ignored(&diagnostics);
+    const auto disk = parse(old, ignored);
+    const QStringList bindings{"llm_api_key_env", "llm_decision_model", "llm_embedding_model"};
+    // Do not attach a new credential to a destination changed by another client.
+    if (changedDestination(disk) && bindings.contains(key) && !text.isNull()) {
+        errors << QObject::tr("File changed. Try again.") << "  /config reload" << Qt::endl;
+        return false;
+    }
+    const bool rebind = changedDestination(disk) ||
+        ((key == "llm_provider" || key == "llm_url") &&
+         disk.value(key) != (text.isNull() ? registry().value(key).initial : text));
+    bool replaced = false, migrated = false;
+    const bool canonical = std::any_of(lines.cbegin(), lines.cend(), [](const QByteArray &line) {
+        return line.split('=').first().trimmed() == "llm_retrieval_mode" && line.contains('=');
+    });
     for (int i = lines.size() - 1; i >= 0; --i) {
         auto &line = lines[i];
         const auto body = line.split('#').first();
         const auto equal = body.indexOf('=');
         if (equal < 1) continue;
         const auto name = QString::fromUtf8(body.left(equal).trimmed());
-        if (key.isEmpty() ? !registry().contains(name) : key != name) continue;
-        if (text.isNull()) {
+        if (name == "llm_retrieval_keywords") {
+            const auto comment = line.contains('#') ? line.mid(body.size()) : QByteArray();
+            if (!migrated && !canonical && key != "llm_retrieval_mode" && (!key.isEmpty() || reload) &&
+                disk.saved.contains("llm_retrieval_mode")) {
+                line = "llm_retrieval_mode = " + disk.value("llm_retrieval_mode").toUtf8() + " " + comment;
+                migrated = true;
+            } else if (comment.isEmpty()) lines.removeAt(i);
+            else line = comment;
+            continue;
+        }
+        const bool clear = name == "llm_retrieval_backend" || (rebind && bindings.contains(name));
+        if (!clear && (reload || (key.isEmpty() ? !registry().contains(name) : key != name))) continue;
+        if (clear || text.isNull()) {
             if (line.contains('#')) line = line.mid(body.size());
             else lines.removeAt(i);
         } else if (!replaced) {
@@ -156,6 +228,9 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
             file.write(data) != data.size() || !contents(check, stillExists) ||
             exists != stillExists || check != old || !file.commit()) return fail();
     }
+    if (credentialCleared)
+        *credentialCleared = (rebind || changedDestination(next)) && next.value("llm_api_key_env").isEmpty() &&
+            (!value("llm_api_key_env").isEmpty() || !disk.value("llm_api_key_env").isEmpty());
     *this = next;
     return true;
 }
@@ -164,6 +239,8 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors)
 namespace Terminal {
 QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
     const auto spec = Config::registry().value(name);
+    if (name.startsWith("llm_"))
+        return changesOnly && !preferences.saved.contains(name) ? QString() : QObject::tr("This launch");
     QString live = launch.value(name);
     QString scope = QObject::tr("Next launch");
     if (!spec.option.isEmpty()) {
@@ -183,7 +260,48 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
     return scope;
 }
 
+// Interactive /ask requires all three roles. Diagnostics and benchmark arms
+// can still exercise individual models without a complete configuration.
+bool Workspace::askReady() const {
+    const auto mode = preferences.value("llm_retrieval_mode");
+    return llm.enabled() && llm.canEmbed() && !preferences.value("llm_decision_model").isEmpty() &&
+           (mode == "semantic" || mode == "hybrid");
+}
+
+QString Workspace::askSetup(QStringList *completed) const {
+    if (completed) completed->clear();
+    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
+    QStringList lines{QObject::tr("Complete the following configuration to use /ask."), {}};
+    const auto example = [&](const QString &key, const QString &value) {
+        lines << "/config set " + key + " " + value;
+        if (completed && !preferences.saved.value(key).isEmpty()) *completed << lines.last();
+    };
+    example("llm_provider", "ollama");
+    example("llm_url", "http://localhost:11434");
+    example("llm_model", "gemma4:26b-mlx");
+    example("llm_decision_model", "nimble:latest");
+    example("llm_embedding_model", "nomic-embed-text:v1.5");
+    lines << "" << QObject::tr("Use your own server and models. Enter one command at a time.");
+    if (preferences.value("llm_retrieval_mode") == "keywords") lines << "/config unset llm_retrieval_mode";
+    return lines.join('\n');
+}
+
+QString Workspace::configureAsk(const QString &command) {
+    static const QRegularExpression syntax(R"(\A/config\s+(set\s+llm_\w+\s+\S+|unset\s+llm_retrieval_mode|reload)\z)");
+    const auto match = syntax.match(command.trimmed());
+    if (!match.hasMatch()) return QObject::tr("Invalid setting") + "  /config set llm_model MODEL";
+    QString message;
+    QTextStream stream(&message);
+    configure(match.captured(1), stream, stream);
+    stream.flush();
+    return message.trimmed();
+}
+
 bool Workspace::configure(const QString &args) {
+    return configure(args, output, errors);
+}
+
+bool Workspace::configure(const QString &args, QTextStream &output, QTextStream &errors) {
     static const QRegularExpression syntax(R"(^(\w+)(?:\s+(\w+)(?:\s+(.+))?)?$)");
     const auto match = syntax.match(args);
     const auto op = match.captured(1), key = match.captured(2), value = match.captured(3);
@@ -211,7 +329,12 @@ bool Workspace::configure(const QString &args) {
         args == "reset" || args == "reload") {
         if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences? [y/N]")))) return false;
         const auto previous = preferences;
-        if (op == "reload" ? !preferences.read(errors) : !preferences.write(key, value, errors)) return false;
+        bool cleared = false;
+        if (!preferences.write(key, value, errors, op == "reload", &cleared)) return false;
+        if (cleared)
+            output << QObject::tr("Provider or URL changed. Cleared llm_api_key_env.") << '\n';
+        discardStory();
+        llm.configure(preferences);
         sessions.updateDefaults(preferences.defaults, preferences.session);
         if (preferences.historySize < previous.historySize ||
             preferences.defaults.resultLimit < previous.defaults.resultLimit ||

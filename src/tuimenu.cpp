@@ -9,6 +9,17 @@ QString Binding::hint() const {
     return key.isEmpty() ? label : key + "  " + label;
 }
 
+QStringList storyHints(bool session, int width) {
+    QStringList actions{"E  " + QObject::tr("Edit RPN"), "Esc  " + QObject::tr("Discard")};
+    if (session) actions.prepend("Enter  " + QObject::tr("Accept"));
+    // Prefer a shorter label over dropping the last shortcut at minimum width.
+    const auto fits = [&] { return actions.join(" • ").simplified().size() <= width; };
+    if (!fits()) actions[session ? 1 : 0] = "E  " + QObject::tr("Edit");
+    if (session && !fits()) actions.first() = "Enter  " + QObject::tr("OK");
+    if (!fits()) actions.last() = QObject::tr("Esc  Back");
+    return actions;
+}
+
 static QList<Binding> bindings(bool report, bool activeOnly = false) {
     const auto prompt = QObject::tr("Prompt");
     const auto list = QObject::tr("Report");
@@ -37,7 +48,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::Panel, "Alt+M", QObject::tr("Memory"), prompt},
         {Action::Run, "Enter", QObject::tr("Run"), prompt},
         {Action::Newline, "Shift+Enter", QObject::tr("Insert newline"), prompt},
-        {Action::External, "Ctrl+G", QObject::tr("External editor"), prompt},
+        {Action::External, "Alt+E", QObject::tr("External editor"), prompt},
         {Action::Complete, "Tab", QObject::tr("Complete word"), prompt},
         {Action::Search, "Ctrl+R", QObject::tr("Search history backward"), prompt},
         {Action::Previous, "Ctrl+P / ↑", QObject::tr("Previous command"), prompt},
@@ -55,6 +66,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "Ctrl+U", QObject::tr("Cut to start"), prompt},
         {Action::None, "Ctrl+K", QObject::tr("Cut to end"), prompt},
         {Action::None, "Ctrl+Y", QObject::tr("Yank"), prompt},
+        {Action::Command, "/ask", QObject::tr("Question"), prompt, "/ask"},
         {Action::Command, "stack", QObject::tr("Stack"), prompt, "stack"},
         {Action::Command, "status", QObject::tr("Status"), prompt, "status"},
         {Action::Panel, "Alt+P", QObject::tr("Programs"), prompt},
@@ -75,6 +87,9 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, {}, QObject::tr("Space  Inspect"), QObject::tr("Stack Inspector")});
     common.append({Action::None, "Home / End", QObject::tr("First / last item"), QObject::tr("Lists and reports")});
     common.append({Action::None, "Shift+Tab", QObject::tr("Previous tab"), QObject::tr("Panels")});
+    const auto results = QObject::tr("Results");
+    common.append({Action::None, "Ctrl+Y", QObject::tr("Copy value"), results});
+    common.append({Action::None, "Alt+Y", QObject::tr("Copy") + " " + QObject::tr("Expression"), results});
     const auto programs = QObject::tr("Programs");
     common.append({Action::None, "Ctrl+T", QObject::tr("Debug"), programs});
     common.append({Action::None, "Ctrl+B", QObject::tr("Breakpoint"), programs});
@@ -110,7 +125,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "R", "roll", inspector});
     common.append({Action::None, "Y", QObject::tr("Copy value"), inspector});
     common.append({Action::None, "D", QObject::tr("Delete"), inspector});
-    const Binding cancel{Action::None, "Ctrl+G", QObject::tr("Cancel"), QObject::tr("Program")};
+    const Binding cancel{Action::None, "Esc / Ctrl+G", QObject::tr("Cancel"), QObject::tr("Program")};
     return common + (report ? navigation + input : input + navigation) + QList<Binding>{cancel};
 }
 
@@ -118,7 +133,7 @@ QStringList hints(bool editing, bool report) {
     const auto all = bindings(report, true);
     QStringList labels;
     for (Action action : {report ? Action::Back : Action::Run,
-                          editing ? Action::Clear : Action::Quit, Action::Help, Action::Actions, Action::Redraw}) {
+                          editing ? Action::Clear : Action::Quit, Action::Help, Action::Actions}) {
         if (report && (action == Action::Clear || action == Action::Quit)) continue;
         for (const auto &item : all)
             if (item.action == action) labels << item.hint();

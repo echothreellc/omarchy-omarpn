@@ -7,9 +7,13 @@
 #include <QStringList>
 #include <QVariantMap>
 
+namespace Decimal { enum class Error; }
+namespace Restricted { class Calculation; class Target; }
+
 class Backend : public QObject {
     Q_OBJECT
 public:
+    static QString mathMessage(Decimal::Error error);
     // A frontend sends physical key IDs and renders display() after changed().
     // Paste supplies text as payload. Only copy can return nonempty copyText.
     struct KeyResult {
@@ -142,6 +146,10 @@ public:
 signals:
     void changed();
 private:
+    friend class Restricted::Calculation;
+    friend class Restricted::Target;
+    // Process-local invalidation only. Never restore a preview's revision from disk or undo.
+    quint64 revision = 0;
     QVariantMap preferences{{"multilineMatrices", true}, {"group", false}, {"separator", 0}, {"notation", 0}, {"significant", 10}, {"places", 2}};
     static constexpr int listDepth = 16;
     static constexpr int snapshotCellLimit = 10000;
@@ -326,6 +334,7 @@ private:
     ProgramPrompt promptHandler;
     ProgramWait waitHandler;
     struct State {
+        bool sameCalculation(const State &other) const;
         QList<Value> stack;
         QList<Value> lastArgs;
         void takeArgs(int count) {
@@ -381,7 +390,8 @@ private:
     void resetModes();
     QString execute(const QString &key, const QString &payload,
                     std::optional<StackAction> indexed = {}, int level = 0,
-                    const DefinitionEdit *edit = nullptr, const Value *imported = nullptr);
+                    const DefinitionEdit *edit = nullptr, const Value *imported = nullptr,
+                    const Value *accepted = nullptr);
     QString applyDefinition(const DefinitionEdit &edit);
     QString applyLevel(StackAction action, int level);
     static constexpr int instructionLimit = 10000;

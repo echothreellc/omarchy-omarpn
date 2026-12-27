@@ -1,0 +1,36 @@
+#!/bin/bash
+# Run as root only in the disposable Arch CI container.
+set -euo pipefail
+pacman -S --noconfirm --needed base-devel bash-completion zsh fish cmake libedit \
+  ncurses gmp mpfr libmpc llhttp libsodium simdjson python-mpmath dbus qt6-base qt6-declarative qt6-svg \
+  ttf-dejavu desktop-file-utils procps-ng
+bin/release-check --desktop
+
+# Permission tests need an unprivileged account with a second group.
+useradd -m tester
+# Exercise the interactive solver in instrumented builds as well as normal
+# tests. Leave the optional extension absent in the package installation job.
+if [[ $TASK == test || $TASK == coverage || $TASK == sanitize ]]; then
+  (
+    work=$(mktemp -d)
+    chown tester "$work"
+    cd "$work"
+    runuser -u tester -- curl -fsSL --retry 3 -o vec.tar.gz \
+      https://github.com/asg017/sqlite-vec/releases/download/v0.1.9/sqlite-vec-0.1.9-amalgamation.tar.gz
+    echo '3acd67cb4aff080c7050926fd3cf8227905fe5b7ee3829d8ee5024ab1283cf61  vec.tar.gz' | sha256sum -c -
+    runuser -u tester -- tar -xzf vec.tar.gz sqlite-vec.c sqlite-vec.h
+    runuser -u tester -- cc -O2 -shared -fPIC sqlite-vec.c -o vec0.so -lm
+    install -m 0644 vec0.so /usr/lib/vec0.so
+    runuser -u tester -- python -c '
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.enable_load_extension(True)
+db.load_extension("/usr/lib/vec0.so")
+assert db.execute("SELECT vec_version()").fetchone() == ("v0.1.9",)'
+  )
+fi
+groupadd other
+usermod -aG other tester
+chown -R tester .
+sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
+locale-gen

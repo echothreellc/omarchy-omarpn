@@ -5,10 +5,51 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 Draw on HP 48G series conventions for command names, operand order and stack behavior where applicable.
 
+## Next up — release pipeline
+
+During v0.8.0, the x86_64 runner skipped the packaged manual. The final
+install check caught the omission. The pull request, merge and tag also repeated full builds.
+Track time to first failure and total release time against v0.8.0 while
+retaining the checks in the [release checklist](docs/development/releasing.md).
+
+- [ ] **1. Reproduce CI locally.** Share pinned Arch image digests, dependency
+  setup and test commands between local containers and GitHub Actions.
+  Reproduce package extraction, including pacman’s documentation exclusions.
+  Keep native x86_64 and ARM64 runners for release verification.
+- [ ] **4. Publish verified artifacts.** Build both packages and the source
+  archive once for a trusted release commit on `main`. Record the commit,
+  workflow run and digests. Publish those exact files when the tag matches
+  the verified commit and all checks pass. Stop on any mismatch and verify
+  the published assets against the originals.
+- [ ] **5. Automate the release.** Provide one command with a dry run that
+  checks prerequisites, follows PR checks and required reviews, merges,
+  tags the verified commit, monitors publication and verifies downloads.
+  Support resuming after interruption without reusing a tag or replacing
+  published assets.
+- [ ] **7. Prebuild CI images.** Include build and test dependencies in pinned
+  Arch images for both architectures. Share them with local CI and measure
+  image download time against the current dependency setup.
+- [ ] **9. Avoid duplicate compilation.** Share identical CLI and TUI object
+  files with the LLM conversation fixtures. Keep fixture-specific solver
+  code out of production binaries.
+- [ ] **10. Evaluate Ninja.** Compare clean and incremental builds with Make
+  on both architectures. Verify packaging, coverage and sanitizer builds
+  before changing the default generator.
+- [ ] **11. Cancel superseded PR runs.** Cancel older runs when a new commit
+  lands on the same PR. Let other PRs, main builds and release tags finish.
+- [ ] **12. Streamline documentation-only PRs.** Run focused checks for links,
+  examples and packaged documentation on eligible changes. Keep the release
+  gate intact and run the full suite when the impact is uncertain.
+
 ## Calculator features
 
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
+- [ ] Support temperature differences in the shared engine, desktop, CLI and TUI.
+  Consider `ddegC`, `ddegF`, `dK` and `ddegR` as unit symbols. Convert
+  differences using scale factors alone so a rise of 9 °F equals a rise of
+  5 °C. Reject conversions between differences and absolute readings.
+  Use these units in `/ask` when it identifies a temperature change.
 
 ## Vectors and matrices
 
@@ -55,8 +96,6 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Desktop experience
 
-- [ ] Let users tap a stack level to duplicate its value and long-press to copy, move or delete it. Keep vertical scrolling and horizontal undo and redo gestures working.
-- [ ] Include a full-precision view in the long-press menu so users can inspect a stored value without changing display settings.
 - [ ] Add searchable calculation history and full-precision result recall to the desktop app.
 - [ ] Remember the previous window size.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
@@ -78,45 +117,32 @@ objects. Nested calls share execution limits. An unhandled error rolls
 back the invocation.
 
 The CLI [imports and exports a subset of HP 48 User RPL](docs/manual/transfer.md#hp-48-user-rpl-files).
-All seven [games](docs/examples/README.md) passed a first-turn check on an
-[emulated HP 48GX revision R](DEVELOPMENT.md#hp-48-transfer-checks).
-Physical file transfer and hardware execution remain unverified.
+The original seven [games](docs/examples/README.md) passed a first-turn check on an
+[emulated HP 48GX revision R](docs/development/DEVELOPMENT.md#hp-48-transfer-checks).
+[Nine Fathom Watch](docs/examples/README.md#nine-fathom-watch) has CLI and TUI
+tests and awaits an emulator check. Physical transfer and hardware execution
+remain unverified.
 
 ## Optional story problem assistant
 
-See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy and model evaluation. Follow the [LLM-1 through LLM-12 implementation phases](docs/proposals/LLM.md#implementation-phases) and review the initial performance targets after the first live baseline.
+See the [assistant proposal](docs/proposals/LLM.md) and [v0.9.0 qualification results](docs/development/llm-14.md) for accuracy limits and cases to revisit.
 
-- [ ] Share a restricted in-memory RPN evaluator with the proposed MCP calculation tool.
-- [ ] Add interactive `/ask` with isolated evaluation, editable previews and one-step acceptance.
-- [ ] Require [model-free GitHub Actions checks](docs/proposals/LLM.md#testing-without-installed-models) for both clients and security controls.
-- [ ] Ship `bin/llm-test` with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.
-- [ ] Publish and verify the [shared user manual chapter](docs/proposals/LLM.md#user-manual-and-terminal-parity) in both the CLI and TUI with each milestone. Include setup, worked examples, privacy, optional retrieval and troubleshooting.
-- [ ] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
-
-Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnostics-and-implementation-milestones) before adding decision-model hints.
-
-- [ ] R1. Bundle verified mathematical references and examples with stable IDs and keyword search.
-- [ ] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
-- [ ] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
-  - [ ] [Evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
-- [ ] R4. Integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
-- [ ] Add [independent reasoning controls](docs/proposals/LLM.md#reasoning-controls-and-status) for solver and decision models in both terminal clients. Show requested and effective modes.
-- [ ] Run the [reasoning and retrieval experiment](docs/proposals/LLM.md#reasoning-and-retrieval-experiment) with `bin/llm-test --compare-thinking` and validate hardware-specific configuration recommendations on held-out problems.
-- [ ] Add [`bin/llm-test --optimize`](docs/proposals/LLM.md#automated-configuration-search) with balanced, accuracy, speed and low-memory profiles. Validate recommendations against the current settings on held-out cases and explain measured trade-offs.
-- [ ] Evaluate decision-model hints for topic and unit identification independently and alongside retrieval.
-
-## Optional MCP server
+## Local MCP server
 
 See the [MCP design proposal](docs/proposals/MCP.md) for the architecture, tool interface, and transaction model.
 
-Let an AI assistant use the running calculator through the Model Context Protocol (MCP). In shared mode, users can follow the calculation on screen, undo it, or continue by hand.
+Linux builds include `omarpn-mcp` alongside the desktop, CLI and TUI by default.
+An agent or operator must explicitly launch it and select a transport.
+It runs in the foreground, logs tool activity to the console and isolates each
+calculation. It has no dependency on a running desktop or model provider.
 
-- [ ] Add an opt-in setting, off by default. Connect a separate MCP stdio bridge to the running app through a local Unix socket restricted to the current user.
-- [ ] Expose tools to read the display, stack, and memory, send key sequences, evaluate RPN expressions, select the base and angle unit, and undo a calculation.
-- [ ] Use the [shared calculator engine](DEVELOPMENT.md#building-another-frontend) and return stored values as full-precision strings alongside formatted display values and errors.
-- [ ] Show an activity indicator during shared calculations. Apply each sequence as one undoable action and restore the prior state if any step fails.
-- [ ] Offer an isolated mode with its own stack, registers, modes, and history so an assistant can calculate without touching the user's session.
-- [ ] Limit tools to calculator operations. Exclude arbitrary code execution and unrestricted clipboard access.
+- [ ] **Release verification** — Record passing installed-package jobs on native x86_64 and aarch64 before publishing v0.9.0.
+- [ ] **Container release** — Verify both native runners, signed index, provenance, SBOMs and anonymous pulls from GHCR.
+- [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
+- [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
+- [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
+- [ ] **Phase 7** — Add private calculators, typed snapshots, step traces and atomic undo.
+- [ ] **Phase 8** — Explore bounded HP program analysis and tracing.
 
 ## Cross-platform support
 
@@ -125,7 +151,84 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.
 
+## Documentation
+
+- [ ] Check relative links, heading anchors, screenshots and installed manual
+  references in CI. Run worked examples against the calculator and compare
+  the results with the documented answers.
+- [ ] Give each topic one authoritative home. Keep the README focused on
+  released features and getting started. Link to the manual for detailed
+  instructions and keep experimental designs in proposals.
+- [ ] Update the manual in the same commit as each user-facing milestone.
+  Turn implemented proposals into practical instructions and refresh screenshots
+  when interface changes make them misleading.
+- [ ] Write release notes around new capabilities, fixes and compatibility
+  changes that affect users.
+- [ ] Add a short `CONTRIBUTING.md` linking to the development guide. Keep
+  `AGENTS.md` focused on durable conventions and recurring mistakes.
+- [ ] Map the shared engine, frontends, model integration, persistence and
+  dependency boundaries in `docs/development/architecture.md`.
+
 ## Completed
+
+### [v0.9.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.0)
+
+- [x] Tap a desktop stack level to duplicate it. Long-press to inspect the value at full precision, copy it, move it or delete it. Scroll vertically or swipe horizontally to undo and redo.
+- [x] Try the experimental `/ask` assistant in the interactive CLI and TUI. It is off by default. Review the proposed RPN and units, edit locally and accept the result in one undoable step.
+- [x] Configure Ollama or an OpenAI-compatible provider, control country and currency sharing separately and inspect model requests and retrieval diagnostics.
+- [x] Connect an agent to the new `omarpn-mcp` server over stdio, a Unix socket or loopback HTTP. Installation starts no server and leaves agent settings unchanged.
+- [x] Run the isolated stdio server with Docker or Podman on AMD64 and ARM64.
+- [x] **CLI and TUI compatibility change** — An unmatched single quote no longer continues input automatically. To split a quoted expression across lines, end the line with a backslash (`\`) or use Shift+Enter in the TUI.
+
+#### Story problem assistant
+
+- [x] Provide a [restricted in-memory RPN evaluator](src/restricted.h) with separate story and MCP profiles.
+- [x] Add [interactive CLI `/ask`](docs/manual/cli.md#ask-a-question) with isolated evaluation, editable previews and one-step acceptance.
+- [x] Connect the [interactive TUI](docs/manual/tui.md#ask-a-question) to the same question, clarification and review workflow.
+- [x] Require [model-free GitHub Actions checks](docs/proposals/LLM.md#testing-without-installed-models) for both clients and security controls.
+- [x] Ship [`bin/llm-test`](docs/development/llm-evaluation.md) with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.
+- [x] Publish and verify the [shared user manual chapter](docs/proposals/LLM.md#user-manual-and-terminal-parity) in both the CLI and TUI with each milestone. Include setup, worked examples, privacy, optional retrieval and troubleshooting.
+- [x] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
+- [x] R1. Bundle verified mathematical references and examples with stable IDs and keyword search. [Phase 8C results](docs/development/llm-evaluation.md#phase-8-keyword-results) support keeping examples opt-in. See the [Phase 9 retrieval experiments](docs/proposals/LLM.md#llm-9--semantic-retrieval).
+- [x] R2. Build an in-memory embedding index with exact cosine ranking and standalone retrieval diagnostics.
+- [x] R3. Add optional [SQLite persistence](docs/proposals/LLM.md#sqlite-persistence-and-in-memory-ranking) for catalog vectors shared by the CLI and TUI. Test invalidation, concurrent access and privacy.
+  - [x] After solver evaluation, [evaluate `sqlite-vec`](docs/proposals/LLM.md#evaluate-sqlite-vec-during-r3) against C++ ranking for correctness, performance, optional Arch packaging and fallback.
+- [x] R4. Evaluate semantic and hybrid matching, integrate budgeted retrieval into `/ask` and benchmark relevance, latency, token use and answer accuracy against keyword and solver-only baselines.
+- [x] Add [independent reasoning controls](docs/proposals/LLM.md#reasoning-controls-and-status) for solver and decision models in both terminal clients. Show requested and effective modes.
+- [x] [LLM-10 — RPN function discovery](docs/proposals/LLM.md#llm-10--rpn-function-discovery). Catalog and embed mathematical functions, select relevant operations independently of worked examples, validate execution and measure accuracy and context use in the [six-way comparison](docs/development/llm-evaluation.md#phase-10e-results).
+- [x] [LLM-11 — Decision model and units](docs/proposals/LLM.md#llm-11--decision-model-and-units). Evaluate topic and unit hints independently and alongside retrieval. Verify dimensional checks and conversions. See the [five-way comparison](docs/development/llm-evaluation.md#phase-11e-results).
+- [x] [LLM-11G — Model-driven interpretation](docs/proposals/LLM-11G.md#11g6-adoption-decision). Retain typed RPN with classification and retrieval. [Three planned comparisons were retired](docs/proposals/LLM-11G.md#retired-comparisons).
+- [LLM-12 — Reasoning and configuration optimization](docs/proposals/LLM.md#llm-12--reasoning-and-configuration-optimization) was retired. Users can [configure reasoning](docs/manual/models.md#inspect-and-test-models) separately for the solver and decision model.
+- [x] [LLM-13 — Embedding cache maintenance](docs/proposals/LLM.md#llm-13--embedding-cache-maintenance). Both clients share a versioned cache with coordinated builds, retention limits and [local diagnostics and repair](docs/manual/models.md#retrieval-diagnostics).
+- [x] [LLM-14 — Release qualification](docs/proposals/LLM.md#llm-14--release-qualification). Verify both clients and run the live release evaluation.
+
+#### MCP implementation
+
+- [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
+- [x] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
+- [x] **Phase 2** — Serve MCP Streamable HTTP at `/mcp` with discovery and stateless `calculate`.
+- [x] **Phase 3** — Connect the offline harness and pass [Codex acceptance](docs/proposals/MCP.md#codex-phase-3). Keep Unix sockets and stdio optional. Only a harness spawning a child defaults to stdio.
+- [x] **Phase 4.0** — [Prepare the RPN interface for agents](docs/proposals/MCP.md#phase-40--preparation), compare encodings and review operation limits.
+- [x] **Phase 4** — Provide [reviewed RPN math](docs/proposals/MCP-MATH.md), including quantities, fractions, vectors and bounded matrices. Retain 64 significant storage digits.
+- [x] **Phase 4.5** — [Expand mathematical capabilities within measured resource budgets](docs/proposals/MCP.md#phase-45--mathematical-capability-and-resource-expansion) before network deployment.
+- [x] **Phase 4.6** — [Include MCP in the default Linux build and main Arch package](docs/proposals/MCP.md#phase-46--default-build-and-packaging) for v0.9.0. Keep activation and agent registration explicit.
+- [x] **Phase 4.7** — [Build and automate publication of a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Use isolated stdio on AMD64 and ARM64.
+- [x] **Phase 4.8** — [Compare specialized and unified typed RPN tools](docs/proposals/MCP.md#phase-48--mcp-interface-evaluation) before Phase 5. The [80-trial pilot](docs/development/mcp-pilot.md#phase-48f-decision) favored keeping the eight-tool contract pending stronger evidence.
+
+#### Release pipeline
+
+- [x] **2. Catch failures early.** Check version and tag consistency, release
+  notes, download links, QML and desktop metadata first. Run the installed
+  example and completion checks as soon as each package is available.
+- [x] **3. Run independent checks in parallel.** Split coverage, sanitizers,
+  numerical comparisons and packaging into separate jobs. Keep all required
+  checks and allow a failed job to be retried independently.
+- [x] **6. Cache compilation with ccache.** Separate caches by architecture,
+  toolchain and build configuration. Measure cache hits and elapsed time on
+  clean and incremental builds. Keep untrusted PR caches out of release jobs.
+- [x] **8. Run independent CTest suites in parallel.** Start with isolated
+  suites. Limit concurrency and check for timing failures or shared resources
+  before running terminal and desktop tests together.
 
 ### [v0.8.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.8.0)
 

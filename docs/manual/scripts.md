@@ -34,7 +34,7 @@ status 1 and a filename and line number on standard error. Running with
 
 ## Pass arguments from the shell
 
-Use `omarpn-cli -f PATH [LITERAL ...]` or `--file` to push values before
+Use `omarpn-cli -f PATH [--] [LITERAL ...]` or `--file` to push values before
 the first line runs. Arguments go on the stack from left to right. With
 two arguments, the first becomes Y and the second becomes X.
 
@@ -46,11 +46,17 @@ omarpn-cli -f docs/examples/hypot.rpn 3 4      # 5
 omarpn-cli --file docs/examples/hypot.rpn 5 12 # 13
 ```
 
-With the shebang above and execute permission, `./hypot.rpn 3 4` works too.
+With `omarpn-cli` on your PATH, run `./docs/examples/hypot.rpn 3 4` directly from the repository root.
 Use one calculator literal per shell argument. Quote values with spaces
 or shell metacharacters, for example `'[1 2 3]'`, `'(3,4)'`, `'#FFh'` or
 `'"hello world"'`. The inner double quotes identify a calculator string.
 Fractions such as `1/3` and quantities such as `5_m` retain their types.
+
+Options can follow the script path. For example, `omarpn-cli -f script.rpn -v`
+prints the version and exits before opening the script. Use `--` after the
+path to end option processing. Each following argument must still be a
+calculator literal. To pass the text `-v`, use `omarpn-cli -f script.rpn -- '"-v"'`.
+Prefix a filename that looks like an option with `./`.
 
 Commands and expressions such as `'1 2 +'` are rejected. Put calculations
 in the script. An invalid literal or a 101st value stops the launch with

@@ -1,0 +1,63 @@
+{
+  "name": "calculate",
+  "description": "Evaluate decimal arithmetic on an empty RPN stack. Supply signed decimal strings without exponents (up to 64 digits) and +, -, *, /, sqrt, ^ (y raised to x, |x| <= 4096), square, root, ln, log, logx, exp, ten, abs, neg, inv, fact, pi, euler, sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh, atanh, comb, perm. See list_operations for domains. Set angleUnit explicitly for trigonometry. Operands precede operators, numerator first for division. For example [\"3\",\"4\",\"+\"] gives 7. Maximum depth 100, one real result, 2000 ms budget. Work limit 4096 (1 per literal or basic arithmetic, 2 per sqrt, 8 otherwise). Storage is limited to 64 significant digits, which does not guarantee accuracy after cancellation. significantDigits changes only the rounded display. No persistent effects.",
+  "annotations": {"readOnlyHint": true, "openWorldHint": false},
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["tokens"],
+    "properties": {
+      "tokens": {
+        "type": "array", "minItems": 1, "maxItems": 1024,
+        "items": {
+          "type": "string", "maxLength": 66,
+          "oneOf": [
+            {"enum": ["+", "-", "*", "/", "sqrt", "^", "square", "root", "ln", "log", "logx", "exp", "ten", "abs", "neg", "inv", "fact", "pi", "euler", "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "comb", "perm"]},
+            {"pattern": "^[+-]?[0-9]+(?:[.][0-9]+)?$"}
+          ]
+        }
+      },
+      "angleUnit": {"enum": ["deg", "rad", "grad"]},
+      "significantDigits": {"type": "integer", "minimum": 1, "maximum": 64, "default": 10}
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "oneOf": [
+      {
+        "type": "object", "additionalProperties": false,
+        "required": ["ok", "result", "storageDigits"],
+        "properties": {
+          "ok": {"const": true},
+          "storageDigits": {"const": 64},
+          "result": {
+            "type": "object", "additionalProperties": false,
+            "required": ["type", "value", "display"],
+            "properties": {
+              "type": {"const": "real"}, "value": {"type": "string"}, "display": {"type": "string"}
+            }
+          }
+        }
+      },
+      {
+        "type": "object", "additionalProperties": false,
+        "required": ["ok", "error"],
+        "properties": {
+          "ok": {"const": false},
+          "error": {
+            "type": "object", "additionalProperties": false,
+            "required": ["code", "message"],
+            "properties": {
+              "code": {"enum": ["INVALID_ARGUMENT", "INVALID_TOKEN", "TOKEN_LIMIT", "WORK_LIMIT", "STACK_UNDERFLOW",
+                                "STACK_LIMIT", "RESULT_COUNT", "DIVISION_BY_ZERO", "DOMAIN_ERROR",
+                                "MAGNITUDE_LIMIT", "UNSUPPORTED_PRECISION", "TIMEOUT", "CANCELLED"]},
+              "message": {"type": "string"},
+              "required": {"type": "integer"}, "available": {"type": "integer"},
+              "tokenIndex": {"type": "integer", "minimum": 0, "maximum": 1023}
+            }
+          }
+        }
+      }
+    ]
+  }
+}

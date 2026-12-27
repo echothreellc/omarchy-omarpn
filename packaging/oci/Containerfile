@@ -1,0 +1,26 @@
+ARG BASE
+FROM ${BASE} AS builder
+COPY packaging/oci/packages packaging/oci/builder.lock /pins/
+RUN sh /pins/packages builder >/actual && diff -u /pins/builder.lock /actual
+WORKDIR /source
+COPY . .
+RUN cmake -S . -B out -G Ninja -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF \
+      -DOMARPN_BUILD_MCP=ON -DOMARPN_MCP_STDIO=ON -DOMARPN_MCP_UNIX=OFF -DOMARPN_MCP_HTTP=OFF \
+ && cmake --build out --target omarpn-mcp -j2 \
+ && strip out/omarpn-mcp
+
+FROM ${BASE}
+COPY packaging/oci/packages packaging/oci/runtime.lock /pins/
+RUN sh /pins/packages runtime >/actual && diff -u /pins/runtime.lock /actual && rm -r /pins /actual
+COPY --from=builder /source/out/omarpn-mcp /usr/bin/omarpn-mcp
+COPY LICENSE /usr/share/licenses/omarpn/LICENSE
+COPY packaging/oci/runtime.licenses /usr/share/licenses/omarpn/runtime.licenses
+ARG REVISION
+ARG VERSION
+LABEL org.opencontainers.image.source="https://github.com/echothreellc/omarchy-omarpn" \
+      org.opencontainers.image.revision="${REVISION}" org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.licenses="MIT"
+USER 65532:65532
+RUN ["/usr/bin/omarpn-mcp", "--version"]
+ENTRYPOINT ["/usr/bin/omarpn-mcp"]
+CMD ["--stdio"]

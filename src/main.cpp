@@ -12,6 +12,7 @@
 #include <QUrl>
 #include <optional>
 
+#include "version.h"
 #include "backend.h"
 #include "calculatorview.h"
 #include "desktopsession.h"
@@ -20,6 +21,7 @@
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    if (printVersionIfRequested(argc, argv, "omarpn")) return 0;
     // The screenshot launcher requests RHI first. Offscreen OpenGL can abort
     // before its software retry, triggering a desktop crash notification.
     if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen" &&

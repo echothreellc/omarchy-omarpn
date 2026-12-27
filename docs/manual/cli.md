@@ -7,6 +7,16 @@
 With the combined package or a standard source install, run `omarpn-cli`
 to open the interactive calculator. Desktop and CLI sessions stay separate.
 
+Run `omarpn-cli --version` or `omarpn-cli -v` to print the executable name
+and version on one line and exit without reading input or opening a session.
+Either flag takes precedence anywhere before the first standalone `--`.
+
+Use `--` to end option processing. Operands on either side stay in order.
+For example, `omarpn-cli 5 -- 7` prints 7 because the CLI shows X by default.
+Run `omarpn-cli 5 -- 7 stack` to see both values or `omarpn-cli 5 -- 7 +`
+to add them. Negative values and subtraction work with or without the
+separator. Choose either `--json` or `--full` for output.
+
 <img src="../screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
 
 For a CLI-only source install, use CMake, a C++17 compiler, pkg-config,
@@ -58,6 +68,8 @@ Use `fact` to calculate the factorial of the top
 value. It must be an integer from 0 through 4000.
 Quote expressions containing `*` so the shell leaves it intact. Run
 `omarpn-cli` in a terminal for a numbered stack with level 1 at the bottom.
+
+See [model settings](models.md) for local status, provider tests and the session or preview preference.
 
 ## Shell completion
 
@@ -141,6 +153,11 @@ and `2 result` keep their RPN syntax. Shell help remains available with
 
 ## Editing and completion
 
+[Esc and Ctrl+G](README.md#cancelling-an-interaction) clear an unfinished
+line without executing it or adding it to history. On a continuation line,
+type `y` and press Enter to discard the whole draft. Press Enter alone to
+keep editing. Esc waits briefly for a possible cursor or Alt key sequence.
+
 The CLI leaves function keys to your terminal and libedit configuration.
 Type `/help` for commands, `status` for calculator modes or `stack` to inspect
 levels. The [desktop shortcuts](desktop.md#keyboard) apply to `omarpn`.
@@ -149,7 +166,7 @@ Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
 Press **Ctrl+R** and type part of a command to search backward through
 history. Press **Ctrl+R** again for an older match, **Enter** to run the
-match, or **Ctrl+G** to cancel. Search includes saved commands unless you
+match, or **Esc** or **Ctrl+G** to cancel. Search includes saved commands unless you
 started with `--fresh`.
 
 Commands and control words are lowercase and case-sensitive. The register
@@ -159,7 +176,7 @@ For example, `pos` searches a list or string, while `POS` and `Pos` are
 distinct variable names. Conversion commands accept both ASCII and Unicode
 arrows (`->str` or `→str`, `str->` or `str→`, `->list` or `→list`, `list->` or `list→`).
 Programs also accept `<< >>` for `« »`, `->` for `→`, and `!=`, `<=`, `>=`
-for `≠`, `≤`, `≥`. All seven [games](../examples/README.md) use the Unicode spellings.
+for `≠`, `≤`, `≥`. All eight [games](../examples/README.md) use the Unicode spellings.
 
 Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
@@ -315,12 +332,12 @@ or `--json` for a final display snapshot. A failed operation stops batch input
 with exit status 1. In the prompt, the operands remain available for correction.
 
 **Existing scripts** should add `--keys` to keep the original keypad and JSON
-protocol. See [the command-line examples](../../DEVELOPMENT.md) for details.
+protocol. See [the command-line examples](../development/DEVELOPMENT.md) for details.
 
 ## Multiline editing
 
-At the interactive prompt, press **Enter** inside a program or an open
-single-quoted expression to continue at `...>`. Nested programs work with
+At the interactive prompt, press **Enter** inside an open program to
+continue at `...>`. Nested programs work with
 either `<< >>` or `« »`. Closing the outer program pushes a program object.
 To store it immediately, include its quoted name and `sto` on the closing line.
 
@@ -346,6 +363,17 @@ X 1  -2
 End any calculation line with a backslash (`\`) to keep writing. For
 example, enter `3 square \` and then `4 square + sqrt` to get 5.
 
+An unmatched single quote no longer starts a continuation. Close the quote
+before pressing Enter or use an explicit backslash to split an expression.
+As with other RPN errors, earlier tokens on the line can still run. For
+example, `3 'rate` pushes 3 before reporting the missing quote.
+
+```text
+omarpn> '2 + \
+...> 3' eval
+X 1  5
+```
+
 While the continuation prompt is visible, enter a command on its own line.
 
 | Command | Effect |
@@ -363,3 +391,85 @@ line per submission.
 ---
 
 [← Desktop calculator](desktop.md) · [Manual](README.md) · [CLI settings and sessions →](sessions.md)
+
+## Ask a question
+
+The CLI prints `EXPERIMENTAL - CHECK RESULTS` after you submit `/ask`.
+Check the proposed calculation and units before accepting the result.
+
+Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
+Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one approved request.
+
+Try `/help percent.discount` for an offline example. See
+[keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
+
+Enter `/ask` to [configure the three models and vector retrieval](models.md#configure-ask)
+if setup is incomplete. Enter each command while the instructions are visible.
+Esc returns to the calculator and keeps settings already saved. When setup
+is complete, type `/ask What is half of 42?` at
+an idle interactive prompt. Keep typing on the same line after `/ask `.
+Press Enter to submit or Esc to cancel. Question and RPN editors both use `?`.
+Every `/ask` question, including conversion requests, uses the configured
+solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
+Check the destination with `/llm status`. Network HTTP sends questions
+immediately. HTTPS and loopback ask for confirmation once per configuration
+in each process. Provider logs and terminal scrollback can
+contain your question. The CLI excludes it from history and saved sessions.
+Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
+
+Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
+For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
+the prefilled question at the `?` prompt. Enter submits the whole revision.
+The first edit shows `Round 1 of 4`. Each of up to four revisions restarts
+classification, retrieval and solving.
+The timeout pauses while you edit. If the RPN fails validation, the `?`
+prompt lets you correct it locally. On a colour terminal, the line above
+the prompt shows the current error or answer as you type. **Enter Check**
+reports the error and keeps the draft. Once the expression leaves exactly
+one result, **Enter Review** opens the review screen. With colours disabled,
+press Enter to check the expression and see the error or review the answer.
+Indexing can add more calls. Each call may incur a
+charge. Escape, Ctrl+G, Ctrl+C or Ctrl+D cancels the interaction. Use
+`/llm inspect on` before asking to inspect all calls together.
+
+### Review and edit
+
+For example, ask `/ask I drove 180 miles. What was my average speed in miles per hour?`
+If prompted for elapsed time, add it to the question. A possible review
+looks like this.
+
+```text
+Question: I drove 180 miles in 2 hours 30 minutes. What was my average speed in miles per hour?
+
+RPN: 180_mi 2_hr 30_min + / 1_mph convert
+
+Result unit: miles per hour (mph)
+
+Answer: 72_mph
+
+Check whether the calculation answers your question.
+
+Enter Accept • E Edit RPN • Esc Discard
+```
+
+Check the quantities, units and formula against your question. OmaRPN evaluates the expression on
+an empty stack. It cannot verify that the model chose the right formula or
+unit. For example, a discount amount may be correct even when you asked for
+the final price.
+
+- Press **E** or **e** to edit the current RPN. Use the arrow keys or Ctrl+A and
+  Ctrl+K to replace the line. Press Enter to review the result. A change
+  removes the model's suggested unit. Invalid input stays in the
+  editor for correction. Edits never go to the provider.
+- Press **Enter** at review to accept in the default `session` mode. Only the final
+  RPN enters history. The full-precision value goes onto the stack and into
+  `/results`. Type `undo` to remove the push. Undo leaves history and results
+  intact. If saving fails, the value is already on the stack. Use the normal
+  session recovery prompts instead of submitting it again.
+- Press **Esc** at review to discard. In `preview` mode you can edit and
+  discard only. No stack, history or results changes occur.
+
+Backspace does nothing during review. Press Enter to accept only after
+the controls appear. The CLI flushes queued input and ignores bracketed
+pastes. A terminal without paste framing cannot distinguish a single pasted
+character from a typed key.

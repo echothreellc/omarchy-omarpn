@@ -80,8 +80,8 @@ Keep QML for the initial port. If device testing reveals usability or accessibil
 
 1. Extract platform services and keep both existing Arch Linux jobs green.
 2. Add macOS and Windows builds to GitHub Actions. Prove dependency packaging and numerical parity on each native runner.
-3. Add verified desktop downloads and checksums to the existing [release process](../../DEVELOPMENT.md#packaging-and-releases). Keep signing credentials restricted to release jobs.
+3. Add verified desktop downloads and checksums to the existing [release process](../development/DEVELOPMENT.md#packaging-and-releases). Keep signing credentials restricted to release jobs.
 4. Build the iOS prototype, test it on physical devices, and decide on distribution after the licensing and lifecycle checks.
 5. Consider Android as a follow-up using the mobile layout and engine work.
 
-The [MCP proposal](MCP.md) is independent of these ports. Its local transport and access controls would need a separate platform review before being offered outside Linux.
+The [MCP proposal](MCP.md) is independent of these ports. Its TCP listener, credential storage and access controls would need a separate platform review before being offered outside Linux.

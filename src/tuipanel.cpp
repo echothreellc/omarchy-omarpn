@@ -439,7 +439,7 @@ void Workspace::openPanel(const QString &name) {
         const auto rows = engine.results(true);
         p.title = QObject::tr("Results") + QString(" [%1]  ·  Tab  ").arg(rows.size()) + QObject::tr("History");
         p.status = QObject::tr("Space  Inspect") + "   → " + QObject::tr("Enter  Review") +
-                   "   Ctrl+Y " + QObject::tr("Copy") + "   Ctrl+G " + QObject::tr("Expression");
+                   "   Ctrl+Y " + QObject::tr("Copy") + "   Alt+Y " + QObject::tr("Expression");
         for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
             const auto number = QString::number(it->number);
             p.choices.append({number, it->expression + "  →  " + it->value, "result", number});
@@ -560,7 +560,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         return;
     }
     if (p.id == "Alt+R" && !p.matches.isEmpty() &&
-        (key == Key::Right || key == Key::Yank || key == Key::External ||
+        (key == Key::Right || key == Key::Yank || key == Key::CopyExpression ||
          (key == Key::Text && event.character == ' '))) {
         const auto number = p.current().key.toULongLong();
         const auto rows = engine.results(true);
@@ -575,7 +575,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         }
         const auto fields = engine.inspectResult(number);
         if (fields.isEmpty()) return;
-        const auto text = key == Key::External ? expression : fields.value("literal").toString();
+        const auto text = key == Key::CopyExpression ? expression : fields.value("literal").toString();
         if (key != Key::Text && screen.copyText(text)) return;
         auto &inspection = view.inspector.emplace();
         inspection.result = fields;

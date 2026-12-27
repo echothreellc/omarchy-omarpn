@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+build_driver() {
+    cmake -S "$root" -B "$root/build" >/dev/null
+    cmake --build "$root/build" --target "${1:-omarpn_llm_driver}" -j"$(nproc)" >/dev/null
+}
+if [[ ${1:-} == --paired ]]; then
+    shift
+    case ${1:-} in
+        --help|-h|"") ;;
+        *) build_driver omarpn_llm_paired ;;
+    esac
+    exec python3 -B "$root/tests/llm_paired.py" "$@"
+fi
+if [[ ${1:-} == --quality ]]; then
+    shift
+    case ${1:-} in
+        --help|-h|--list|--compare|"") ;;
+        *) build_driver ;;
+    esac
+    exec python3 -B "$root/tests/llm_quality.py" "$@"
+fi
+if [[ ${1:-} != --help && ${1:-} != -h ]]; then
+    build_driver
+fi
+if [[ ${1:-} == --compare-units ]]; then
+    shift
+    exec python3 -B "$root/tests/unit_evaluation.py" "$@"
+fi
+if [[ ${1:-} == --compare-functions ]]; then
+    shift
+    exec python3 -B "$root/tests/function_evaluation.py" "$@"
+fi
+if [[ ${1:-} == --test-retrieval ]]; then
+    shift
+    exec python3 -B "$root/tests/retrieval_evaluation.py" "$@"
+fi
+exec python3 -B "$root/tests/llm_benchmark.py" "$@"

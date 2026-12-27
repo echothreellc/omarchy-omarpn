@@ -1,0 +1,38 @@
+{
+  "tune": [
+    ["percent.of", "How much is 12% of 900?"],
+    ["percent.discount", "Sneakers cost 53 dollars with 15% off. What is due?"],
+    ["percent.more", "What is 30% more than 120?"],
+    ["percent.base", "32 is 16% of what amount?"],
+    ["geometry.rectangle", "Find the area of a rectangle with sides 17 and 28."],
+    ["geometry.perimeter", "How far around a rectangular lawn of 7 by 12 meters?"],
+    ["rate.time", "At 35 mph how long to travel 175 miles?"],
+    ["rate.speed", "How fast is a boat sailing 15 miles in three hours?"],
+    ["multi.change", "What change do I get if I hand over 20 for a 13 dollar book?"],
+    ["ratio.scale", "A recipe for nine needs 180 g. How many grams for twelve?"],
+    ["average.mean", "Find the mean of 13, 21 and 26."],
+    ["rate.fill", "How long to fill a 125 gallon pool at 5 gallons per minute?"],
+    ["", "Write an ode to the ocean."],
+    ["", "I know the unit price and the average speed. What is the answer?"],
+    ["", "Translate the phrase sale price into French."],
+    ["", "Who wrote Hamlet?"]
+  ],
+  "held": [
+    ["percent.discount", "My desk is marked down by a fifth from $670. How much will I pay?"],
+    ["percent.of", "Compute 17 percent of 430."],
+    ["percent.base", "58 is 29 percent of what number?"],
+    ["percent.more", "Our new target is 13 percent more than 450. Find it."],
+    ["percent.savings", "How much do I save on an $80 coat at 30% off?"],
+    ["rate.time", "A van covers 252 miles doing 63 mph. How many hours pass?"],
+    ["rate.speed", "Find average speed after 122 km in two hours."],
+    ["ratio.map", "On a map 6 cm equals 120 km. What length does 4 cm stand for?"],
+    ["multi.fee", "A cab bills a base fee of 6 and 3 for each mile. Fare for five miles?"],
+    ["geometry.leg", "A 26 foot ladder reaches a height of 24 feet. Find the horizontal span."],
+    ["average.weighted", "Find the weighted mean of 15 and 20 at weights 4 and 6."],
+    ["geometry.square", "A garden is square and covers 961 square feet. How wide is it?"],
+    ["", "Explain the word discount without doing arithmetic."],
+    ["", "What is the longest river in Italy?"],
+    ["", "Determine the derivative of log x."],
+    ["", "Is this asking for the unit price or average speed?"]
+  ]
+}
