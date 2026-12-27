@@ -329,11 +329,11 @@ Apply the same file checks in the server and harness. Open relative to
 verified directory descriptors, refuse symlinks throughout the path and
 check ownership, type and permissions on the opened descriptors. Reject
 unsafe ancestors and missing, relative or insecure runtime roots in
-ephemeral mode. Use exclusive creation with restrictive permissions from
+ephemeral mode. On Linux publish an unnamed O_TMPFILE with linkat and no overwrite. Fail closed on unsupported storage. Use restrictive permissions from
 the outset. Read at most 66 bytes to detect excess data without trusting
 reported size. Publish readiness only after the complete token is available.
 
-Hold an exclusive per-port lifecycle lock from publication through cleanup.
+Hold an exclusive per-port lifecycle lock from publication through cleanup. Keep the empty lock file so overlapping processes always lock the same inode.
 Record the created file's device and inode. Leave replacements untouched
 on shutdown. After a crash or SIGKILL, fail closed on an existing token.
 Explain how the operator can confirm the instance is gone and remove only
@@ -677,7 +677,7 @@ transport to be enabled.
   Verify [admission limits](#http-admission-and-resource-limits) before
   choosing the library. Measure memory, deadlines and responsiveness with
   incomplete, oversized and stalled requests on x86-64 and ARM64.
-- [ ] **1C** Implement loopback binding, port selection, ephemeral credentials
+- [x] **1C** Implement loopback binding, port selection, ephemeral credentials
   and orderly shutdown. Test collisions, unsafe storage and crash recovery.
   Keep dispatch disabled until authentication is enforced.
 - [ ] **1D** Add persistent files. Test ownership, mode, path replacement,

@@ -1,3 +1,13 @@
+#include "credential.h"
+#include "http.h"
+
+#include <QCoreApplication>
+#include <QSocketNotifier>
+#include <signal.h>
+#include <sodium.h>
+#include <sys/signalfd.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <charconv>
 #include <cstdio>
 #include <set>
@@ -56,6 +66,35 @@ int main(int argc, char **argv) {
         std::fputs(usage, stderr);
         return 2;
     }
-    std::fputs("HTTP listener unavailable\n", stderr);
-    return 1;
+    umask(0077);
+    sigset_t signalsToBlock;
+    sigemptyset(&signalsToBlock);
+    sigaddset(&signalsToBlock, SIGINT);
+    sigaddset(&signalsToBlock, SIGTERM);
+    if (sigprocmask(SIG_BLOCK, &signalsToBlock, nullptr) || sodium_init() < 0) return 1;
+    const int stop = signalfd(-1, &signalsToBlock, SFD_CLOEXEC | SFD_NONBLOCK);
+    if (stop < 0) return 1;
+    QCoreApplication app(argc, argv);
+    QSocketNotifier notifier(stop, QSocketNotifier::Read);
+    Mcp::Credential credential;
+    Mcp::Listener server;
+    if (!server.listen(QHostAddress::LocalHost, options.port)) {
+        std::fputs("Loopback bind failed\n", stderr);
+        return 1;
+    }
+    if (options.tokenFile || !credential.create(server.serverPort())) {
+        std::fputs("Credential unavailable or unsafe\n", stderr);
+        return 1;
+    }
+    server.admit = [](const auto &) { return 503; };
+    server.complete = [](const auto &) { return 503; };
+    QObject::connect(&notifier, &QSocketNotifier::activated, &app, [&] {
+        notifier.setEnabled(false);
+        server.close();
+        app.quit();
+    });
+    std::fprintf(stderr, "ready http://127.0.0.1:%u/mcp\n", unsigned(server.serverPort()));
+    const int result = app.exec();
+    close(stop);
+    return result;
 }
