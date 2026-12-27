@@ -922,7 +922,7 @@ The Phase 4 limits remain in effect until each change passes review.
   Review inverses, linear systems and decompositions individually. Evaluate
   general real eigenvalues before complex spectra. Check conditioning,
   convergence and residuals against independent references.
-- [ ] **4.5G** Investigate configurable precision using the
+- [x] **4.5G** Investigate configurable precision using the
   [4G findings](MCP-MATH.md#4g-precision-decision). Specify intermediate
   rounding, accuracy guarantees and precision-dependent work and memory
   costs. Keep display precision independent of stored precision.

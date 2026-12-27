@@ -285,8 +285,8 @@ def verify(client):
     assert roots([["1", "1"], ["1", "1"]]) == [0, 2]
 
     # Higher-precision feasibility. Check square-root rounding using integers
-    # only. Compare to Decimal independently at 64, 100 and 101 significant digits.
-    for digits in (64, 100, 101):
+    # only. Compare to Decimal independently through 512 significant digits.
+    for digits in (64, 100, 101, 256, 512):
         scale = 10**(digits-1)
         n = 2 * scale**2
         floor = isqrt(n)
@@ -309,6 +309,9 @@ def verify(client):
             assert (1 + small) - 1 == 0
             assert (1 + Fraction(small)) - 1 == Fraction(1, 10**digits)
             text = f"1 10 {digits} ^ /"
+            if digits > 256:
+                assert scalar(text)["error"]["code"] == "MAGNITUDE_LIMIT"
+                continue
             assert Decimal(scalar(text)["result"]["value"]) == small
             assert scalar("1 " + text + " + 1 -")["result"]["value"] == "0"
             assert scalar("1 1 - " + text + " +")["result"]["value"] == f"1e-{digits}"

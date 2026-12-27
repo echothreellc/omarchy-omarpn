@@ -306,3 +306,32 @@ contract. Defer LU until pivot/permutation and singularity reporting is
 explicit, QR and LQ until orthogonality and reconstruction tests pass,
 SVD until singular-value residuals and convergence are checked, and
 Schur factors and eigenvectors until block and repeated-root tests pass.
+
+### 4.5G — Precision experiment
+
+Retain 64-digit intermediate storage and separate 1–64 display rounding.
+The candidate contract rounds each completed operation to p significant
+decimal digits, nearest with halfway cases away from zero. It would require
+an enclosure that resolves each rounding decision or an explicit precision
+failure. Even correctly rounded steps cannot promise p correct digits for
+a whole expression. The independent integer midpoint and rational cancellation
+checks in mcp_math.py now extend through p = 512. Increasing p still loses
+10⁻ᵖ on addition to one.
+
+The offline benchmark uses max(512, ceil(3.322p)+128) working bits. Intel
+Core 5 320 under concurrent build load, median ms for three batches of
+1000 integer inputs 2 through 1001, including MPFR decimal conversion.
+
+| p | bits | significand bytes per MPFR value | sqrt | sine |
+| --- | --- | --- | --- | --- |
+| 64 | 512 | 64 | 1.59 | 12.73 |
+| 100 | 512 | 64 | 1.85 | 13.10 |
+| 256 | 979 | 128 | 4.10 | 27.26 |
+| 512 | 1829 | 232 | 9.58 | 76.59 |
+
+These kernel measurements exclude stack strings, interval retries and
+temporary storage. A 100-level stack at 512 digits would need at least
+51200 digit characters alone. Reopen first at 100 digits when every enabled
+kernel can certify rounding or refuse within a finite retry budget. Charge
+each retry separately, scale operation costs by measured width and include
+both response forms. Fixed guard bits alone cannot certify midpoint cases.

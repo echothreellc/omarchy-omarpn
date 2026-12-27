@@ -3,6 +3,8 @@
 #include <QElapsedTimer>
 #include <sys/resource.h>
 #include <cstdio>
+#include <mpfr.h>
+#include <algorithm>
 
 template<class F>
 void measure(const char *name, int n, F work) {
@@ -20,7 +22,32 @@ void measure(const char *name, int n, F work) {
     fflush(stdout);
 }
 
+// Candidate decimal storage widths. Measure arithmetic plus decimal conversion.
+// The guard bits here are experimental, not an accuracy guarantee.
+void precisionProbe(int digits) {
+    const int bits = std::max(512, (digits * 3322 + 999)/1000 + 128);
+    mpfr_t value;
+    mpfr_init2(value, bits);
+    printf("digits=%d bits=%d significand_bytes=%zu\n", digits, bits, mpfr_custom_get_size(bits));
+    for (auto name : {"sqrt", "sin"}) {
+        const bool root = QByteArray(name) == "sqrt";
+        measure(name, digits, [&] {
+            QByteArray encoded(digits + 2, '\0');
+            mpfr_exp_t exponent = 0;
+            for (int i = 2; i <= 1001; ++i) {
+                mpfr_set_ui(value, i, MPFR_RNDN);
+                if (root) mpfr_sqrt(value, value, MPFR_RNDN);
+                else mpfr_sin(value, value, MPFR_RNDN);
+                mpfr_get_str(encoded.data(), &exponent, 10, digits, value, MPFR_RNDN);
+            }
+            return encoded;
+        });
+    }
+    mpfr_clear(value);
+}
+
 int main() {
+    for (int digits : {64, 100, 256, 512}) precisionProbe(digits);
     for (int n : {32, 1024, 4096}) {
         QStringList v(n, QString(64, '9'));
         measure("dot", n, [&]{ return Decimal::dotProduct(v,v).decimal; });
