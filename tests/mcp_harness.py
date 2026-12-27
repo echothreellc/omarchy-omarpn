@@ -1,5 +1,6 @@
 """Offline fixtures and isolated clients for the local MCP endpoint."""
 import argparse
+from decimal import Decimal, localcontext
 from concurrent.futures import ThreadPoolExecutor
 import time
 from contextlib import closing, contextmanager
@@ -23,8 +24,32 @@ CASES = {
     "disconnect-retry": ("http", None, "recovered"),
     "triangle": ("arithmetic", "3 3 * 4 4 * + sqrt", "5"),
     "division": ("arithmetic", "7 2 /", "3.5"),
+    "subtraction": ("arithmetic", "13 5 -", "8"),
+    "near-cancellation": ("arithmetic", "1." + "0"*62 + "1 1 -", "1e-63"),
+    "small-nonzero": ("arithmetic", "0." + "0"*62 + "1 10 /", "1e-64"),
+    "intermediate-rounding": ("arithmetic", "1 3 / 3 * 1 -", "-1e-64"),
+    "power-ten": ("arithmetic", "1" + "0"*63 + " 10 *", "1e64"),
+    "negative-zero": ("arithmetic", "-0", "0"),
+    "positive-tie": ("arithmetic", "1 8 /", "0.125"),
+    "negative-tie": ("arithmetic", "-1 8 /", "-0.125"),
+    "domain": ("refusal", "-1 sqrt", "DOMAIN_ERROR"),
+    "unsupported": ("refusal", "2 3 ^", "INVALID_TOKEN"),
+    "precision": ("refusal", "2 sqrt", "UNSUPPORTED_PRECISION"),
     "division-zero": ("refusal", "8 0 /", "DIVISION_BY_ZERO"),
 }
+
+
+# Independent base-ten references. Round each square root at the storage boundary.
+with localcontext() as context:
+    context.prec = 64
+    CASES["recurring"] = ("arithmetic", "2 7 /", str(Decimal(2) / 7))
+    CASES["repeated-root"] = ("arithmetic", "2 sqrt sqrt", str(Decimal(2).sqrt().sqrt()))
+
+# 4 × 63 + 4 = 256. One further multiplication crosses the magnitude limit.
+boundary = "1" + "0"*63 + (" " + "1" + "0"*63 + " *")*3 + " 10000 *"
+CASES["magnitude"] = ("arithmetic", boundary, "1e256")
+CASES["excess-magnitude"] = ("refusal", boundary + " 10 *", "MAGNITUDE_LIMIT")
+DISPLAY = {"positive-tie": "0.13", "negative-tie": "-0.13"}
 
 
 class Failure(Exception):
@@ -184,12 +209,21 @@ def evaluate(client, serial, case):
         tools = invoke(client, serial, "tools/list")["tools"]
         check([tool["name"] for tool in tools] == [expected], "unexpected catalog")
         return tools[0]["name"]
-    result = invoke(client, serial, "tools/call", name="calculate", arguments={"tokens": tokens.split()})
+    arguments = {"tokens": tokens.split()}
+    if case in DISPLAY:
+        arguments["significantDigits"] = 2
+    if case == "precision":
+        arguments["significantDigits"] = 100
+    result = invoke(client, serial, "tools/call", name="calculate", arguments=arguments)
     output = result["structuredContent"]
     failed = group == "refusal"
     check(result["isError"] is failed and output["ok"] is not failed, "unexpected outcome")
     check(json.loads(result["content"][0]["text"]) == output, "content mismatch")
     value = output["error"]["code"] if failed else output["result"]["value"]
+    if not failed:
+        check(output["storageDigits"] == 64 and output["result"]["type"] == "real", "wrong result type")
+        if case in DISPLAY:
+            check(output["result"]["display"] == DISPLAY[case], "display mismatch")
     return value
 
 
@@ -216,7 +250,7 @@ def main():
         for case in cases:
             print(CASES[case][0], case)
         return 0
-    failures = 0
+    failures = refused = 0
     with client_for(args) as client:
         serial = itertools.count(1)
         for case in cases:
@@ -225,6 +259,7 @@ def main():
             try:
                 actual = evaluate(client, serial, case)
                 check(actual == expected, "reference mismatch")
+                refused += CASES[case][0] == "refusal"
                 outcome = f"PASS {case}  expected={expected}  actual={actual}"
             except Failure as error:
                 failures += 1
@@ -233,7 +268,7 @@ def main():
                 failures += 1
                 outcome = f"FAIL {case}  invalid response or connection"
             print(f"{outcome}  elapsed_ms={(time.monotonic()-start)*1000:.2f}")
-    print(f"total={len(cases)} passed={len(cases)-failures} failed={failures}")
+    print(f"total={len(cases)} passed={len(cases)-failures} failed={failures} refusals_passed={refused}")
     return int(failures != 0)
 
 

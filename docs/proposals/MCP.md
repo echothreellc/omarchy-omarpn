@@ -765,7 +765,7 @@ receives a structured division error and successfully calculates again.
 - [x] **3B** Verify authentication, proxy bypass, redirect refusal, discovery, malformed requests,
   concurrent clients, disconnects, retries, log redaction and restart. Report
   per-case status, latency and totals with nonzero exit on failure.
-- [ ] **3C** Compare answers with independent numerical references. Use CLI
+- [x] **3C** Compare answers with independent numerical references. Use CLI
   parity only as an integration check. Score expected refusals separately.
   Cover cancellation of nearly equal values, small nonzero results,
   intermediate rounding, powers of ten, magnitude boundaries, negative
