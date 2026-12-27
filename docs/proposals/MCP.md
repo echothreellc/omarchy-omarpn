@@ -657,7 +657,7 @@ transport to be enabled.
   simdjson On-Demand and [tested nested duplicates](../../tests/mcp_parser.cpp).
   Transport enforcement and release risk decisions remain open.
   Use commit prefix `MCP.1.0`, then `MCP.1.1A`, `MCP.1.1B` and so on.
-- [ ] **1A** Add an optional headless CMake target with selectable transports.
+- [x] **1A** Add an optional headless CMake target with selectable transports.
   Reject empty transport selection when building the server. Test missing,
   repeated, mixed, unsupported and mismatched selectors including piped stdin.
   Verify failure creates no listener, token or protocol output. Preserve
