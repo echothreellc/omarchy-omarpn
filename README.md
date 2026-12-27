@@ -58,14 +58,14 @@ The result rounded to 30 significant digits is `1.41421356237309504880168872421`
 
 ## Install on Omarchy
 
-Both **v0.9.0** packages include `omarpn`, `omarpn-tui`, `omarpn-cli` and `omarpn-mcp`. Run `uname -m` to choose your download.
+Both **v0.9.1** packages include `omarpn`, `omarpn-tui`, `omarpn-cli` and `omarpn-mcp`. Run `uname -m` to choose your download.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.0/omarpn-0.9.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.0/omarpn-0.9.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.1/omarpn-0.9.1-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.1/omarpn-0.9.1-1-aarch64.pkg.tar.zst) |
 
-Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.0/SHA256SUMS)
+Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.9.1/SHA256SUMS)
 in `~/Downloads`. Keep the original filenames and leave the package compressed.
 
 For an extra check, [verify the release asset](docs/manual/install.md#verify-a-release-asset) before continuing. Run this block to check the checksum and install the package only if it matches.
@@ -78,7 +78,7 @@ For an extra check, [verify the release asset](docs/manual/install.md#verify-a-r
     x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.9.0-1-$arch.pkg.tar.zst"
+  package="omarpn-0.9.1-1-$arch.pkg.tar.zst"
   digest=$(awk -v file="$package" '$2 == file { print $1 }' SHA256SUMS) || exit 1
   printf '%s  %s\n' "$digest" "$package" | sha256sum --check --strict - &&
     sudo pacman -U "./$package"

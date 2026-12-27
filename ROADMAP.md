@@ -51,8 +51,6 @@ precision.
    after the [v0.9.0 retrospective](docs/development/releases/v0.9.0.md).
    Detect skipped conversation tests and check GHCR readiness before tagging.
    Start documentation checks with manual links and a worked example.
-   [TUI 10A](docs/proposals/TUI.md#phase-10-milestones) adds scroll
-   indicators to long terminal reports, lists and program views.
 3. **Candidates if capacity allows.** Choose at most one of named registers,
    temperature differences or a focused solver accuracy fix. For solver work,
    compare against the [approved baseline](docs/development/llm-14.md) and
@@ -312,6 +310,16 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
   dependency boundaries in `docs/development/architecture.md`.
 
 ## Completed
+
+### [v0.9.1](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.1)
+
+- [x] Run `/llm status` to check solver prerequisites locally. Missing dependencies and settings now show installation or configuration commands beside each item.
+- [x] Approve remote questions and public diagnostics separately in the CLI and TUI. Choose `y` for this session or `always` to save an approval for the matching configuration.
+- [x] Review the SHA-256 fingerprint before trusting a certificate from an unknown issuer. A replacement untrusted certificate requires fresh approval, even on localhost.
+- [x] See what each model role supports, track diagnostic progress and cancel remaining requests. Updated `/help /llm` and `/help /ask` explain which commands contact the provider.
+- [x] Spot hidden rows in long TUI reports, lists and program views. Scroll indicators show your position and confirmation choices stay visible while you read.
+- [x] Browse model command descriptions in the TUI palette. Completing a command that takes another argument adds a space for the next value.
+- [x] Try the new Moon flight and interferometer examples in the MCP manual to check tool calls and numerical precision.
 
 ### [v0.9.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.0)
 
