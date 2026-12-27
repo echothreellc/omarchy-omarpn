@@ -71,23 +71,24 @@ Restricted::Calculation Restricted::Calculation::evaluate(
     static const QRegularExpression literal(R"(\A[+-]?[0-9]+(?:\.[0-9]+)?\z)");
     QList<const Operation *> plan;
     int depth = 0;
-    for (const auto &token : std::as_const(tokens)) {
-        if (token.size() > 66) return {Error::InvalidToken, token};
+    for (int i = 0; i < tokens.size(); ++i) {
+        const auto &token = tokens.at(i);
+        if (token.size() > 66) return Calculation(Error::InvalidToken, token).at(i);
         const auto op = std::find_if(operations.begin(), operations.end(),
                                      [&](const Operation &item) { return item.token == token; });
         if (op == operations.end()) {
             const auto number = token.section('_',0,0);
             if (number != token && (!quantities || token.endsWith('_') ||
-                !Decimal::validUnit(token.mid(number.size()+1)))) return {Error::InvalidToken, token};
+                !Decimal::validUnit(token.mid(number.size()+1)))) return Calculation(Error::InvalidToken, token).at(i);
             const int digits = number.size() - number.contains('.') - number.startsWith('+') - number.startsWith('-');
-            if (digits > 64 || !literal.match(number).hasMatch()) return {Error::InvalidToken, token};
+            if (digits > 64 || !literal.match(number).hasMatch()) return Calculation(Error::InvalidToken, token).at(i);
             plan.append(nullptr);
         } else {
-            if (depth < op->operands.size()) return {Error::Underflow, token};
+            if (depth < op->operands.size()) return Calculation(Error::Underflow, token).at(i);
             depth -= op->operands.size() - int(op->keepsY);
             plan.append(&*op);
         }
-        if (++depth > 32) return Error::DepthLimit;
+        if (++depth > 32) return Calculation(Error::DepthLimit).at(i);
     }
     if (depth != 1) return {Error::ResultCount, QString(), depth};
 
@@ -118,13 +119,13 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             const auto magnitude = x.text.startsWith('-') ? x.text.mid(1) : x.text;
             if (Decimal::compare(">", magnitude, limit) ||
                 (key == "root" && magnitude != "0" && Decimal::compare("<", magnitude, "0.0001")))
-                return Error::Magnitude;
+                return Calculation(Error::Magnitude).at(i);
         }
         auto mode = turn;
         if (!x.unit.isEmpty() && (key == "sin" || key == "cos" || key == "tan")) {
             static const QHash<QString,unsigned long> angles{
                 {"rad",0},{"deg",360},{"grad",400},{"arcmin",21600},{"arcsec",1296000}};
-            if (!angles.contains(x.unit)) return {Error::Arithmetic, Decimal::Error::IncompatibleUnits};
+            if (!angles.contains(x.unit)) return Calculation(Error::Arithmetic, Decimal::Error::IncompatibleUnits).at(i);
             mode = angles.value(x.unit);
             x.unit.clear();
         }
@@ -134,7 +135,7 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             // Offset scales support absolute conversion only.
             static const QStringList temperatures{"degC","degF","K","degR"};
             if (key != "convert" && (temperatures.contains(x.unit) || temperatures.contains(y.unit)))
-                return {Error::Arithmetic, Decimal::Error::IncompatibleUnits};
+                return Calculation(Error::Arithmetic, Decimal::Error::IncompatibleUnits).at(i);
             const auto quantity = Decimal::quantity(key, x.text, x.unit, y.text, y.unit);
             result = quantity.number;
             unit = quantity.unit;
@@ -142,12 +143,12 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             result = key == "abs" ? Decimal::magnitude(x.text, "0")
                                   : Decimal::calculate(key, x.text, y.text, mode);
         }
-        if (result.error != Decimal::Error::None) return {Error::Arithmetic, result.error};
+        if (result.error != Decimal::Error::None) return Calculation(Error::Arithmetic, result.error).at(i);
         // Canonical real text uses scientific notation outside the fixed range.
         // Bound the next operation's MPFR precision and rational rounding work.
         const auto marker = result.value.indexOf('e');
         if (marker >= 0 && qAbs(result.value.mid(marker + 1).toInt()) > 256)
-            return Error::Magnitude;
+            return Calculation(Error::Magnitude).at(i);
         stack.append(Backend::Value::real(result.value));
         stack.last().unit = unit;
     }
@@ -155,6 +156,11 @@ Restricted::Calculation Restricted::Calculation::evaluate(
     result.value = stack.first();
     result.preview = isolated.rows().first();
     return result;
+}
+
+QString Restricted::Calculation::display(int significantDigits) const {
+    if (failure != Error::None || significantDigits < 1 || significantDigits > 64) return {};
+    return Decimal::display(value.text, 0, significantDigits, false, false);
 }
 
 Restricted::Target::Target(Backend &backend) : backend(&backend), revision(backend.revision) {}

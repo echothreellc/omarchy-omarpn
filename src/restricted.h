@@ -41,11 +41,13 @@ public:
                                 const QStringList &advertised = {}, unsigned long turn = 360,
                                 bool quantities = false);
     QString errorToken() const { return token; }
+    int errorIndex() const { return index; } // -1 for whole-request errors
     int resultCount() const { return count; }
     QString unit() const { return value.unit; }
     Error error() const { return failure; }
     Decimal::Error arithmeticError() const { return reason; }
     QString fullText() const { return value.text; }
+    QString display(int significantDigits) const;
     QString display() const { return preview; }
 
 private:
@@ -54,6 +56,11 @@ private:
         : failure(error), reason(reason) {}
     Calculation(Error error, const QString &token, int count = 0)
         : token(token), count(count), failure(error), reason(Decimal::Error::None) {}
+    Calculation at(int position) {
+        index = position;
+        return *this;
+    }
+    int index = -1;
     QString token;
     int count = 0;
     Error failure;

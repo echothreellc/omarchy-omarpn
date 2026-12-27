@@ -273,6 +273,32 @@ private slots:
         QCOMPARE(Calculation::evaluate(Profile::MCP, {"1_m"}, {}, QDeadlineTimer::Forever, {}, 360, true).error(), Error::InvalidToken);
     }
 
+    void restrictedMcpPresentation() {
+        using namespace Restricted;
+        auto calculate = [](QStringList tokens) { return Calculation::evaluate(Profile::MCP, tokens); };
+        const auto failure = calculate({"8","2","/","0","/"});
+        QCOMPARE(failure.errorIndex(), 4);
+        QVERIFY(failure.display(3).isEmpty());
+        QCOMPARE(calculate({"1","2","+","+"}).errorIndex(), 3);
+        QCOMPARE(calculate({"3","4","bad"}).errorIndex(), 2);
+        QCOMPARE(calculate(QStringList(33, "1")).errorIndex(), 32);
+        QCOMPARE(calculate({"1","2"}).errorIndex(), -1);
+        const auto third = calculate({"1","3","/"});
+        QCOMPARE(third.errorIndex(), -1);
+        QVERIFY(third.display(0).isEmpty());
+        QVERIFY(third.display(65).isEmpty());
+        QCOMPARE(third.display(1), "0.3");
+        QCOMPARE(third.display(64), "0." + QString(64, '3'));
+        QCOMPARE(third.fullText(), third.display(64));
+        QCOMPARE(third.display(), "0.3333333333");
+        QCOMPARE(calculate({"1","8","/"}).display(2), "0.13");
+        QCOMPARE(calculate({"-0.125"}).display(2), "-0.13");
+        QCOMPARE(calculate({"999.5"}).display(3), "1e3");
+        QCOMPARE(calculate({"0.00009995"}).display(3), "0.0001");
+        QCOMPARE(calculate({"0.00001"}).display(1), "1e-5");
+        QCOMPARE(calculate({"-0"}).display(1), "0");
+    }
+
     void restrictedEvaluation() {
         using namespace Restricted;
         for (auto profile : {Profile::Story, Profile::MCP}) {

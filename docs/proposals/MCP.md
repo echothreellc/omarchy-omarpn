@@ -493,8 +493,8 @@ size separately. Check cancellation between operations and bound individual
 operation costs.
 
 Use `Calculation::fullText()` for canonical `value`. The existing
-`Calculation::display()` returns a default preview. Add a precision-aware
-engine formatter using `Decimal::display` in Automatic mode, without grouping
+`Calculation::display()` returns a default preview. Use
+`Calculation::display(significantDigits)` with `Decimal::display` in Automatic mode, without grouping
 or decimal separator substitution. Default to 10 significant digits. Apply
 `significantDigits` only to `display`. Round the stored decimal once, with
 ties away from zero. Trim unnecessary fractional zeros, use a point and
@@ -516,8 +516,8 @@ dimensions, matrix shape and word type separately from display strings.
 Reject malformed protocol messages at the protocol layer. For a valid call
 that fails, set `isError`, return a stable calculator error code, a short safe
 message and a zero-based token index when known. For example, `["8","0","/"]`
-fails at index 2. Never return a partial result as success. Record the original index during validation
-and execution. For `["8","2","/","0","/"]` the failure is at index 4.
+fails at index 2. Never return a partial result as success. `Calculation::errorIndex()` records the original position during validation
+and execution and returns −1 for whole-request failures. For `["8","2","/","0","/"]` the failure is at index 4.
 Omit the index for whole-request errors. Never echo raw tokens, exception
 text or backend diagnostics.
 
@@ -711,7 +711,7 @@ No LAN listener, GUI or model provider is required.
 - [x] **2A** Implement discovery, listing, version checks and JSON-RPC errors.
   Automate the [protocol matrix](#protocol-acceptance-matrix) as each path
   becomes available. Cover duplicate fields and conflicting metadata.
-- [ ] **2B** Add evaluator positions and precision-aware decimal formatting.
+- [x] **2B** Add evaluator positions and precision-aware decimal formatting.
   Check repeated tokens, rounding and unchanged Story behavior. Run engine
   regressions and coverage before exposing the tool.
 - [ ] **2C** Expose only `calculate` through the MCP profile. Test schemas,
