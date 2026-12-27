@@ -148,7 +148,7 @@ See the [CLI and TUI proposal](docs/proposals/LLM.md) for configuration, privacy
 - [x] Connect the [interactive TUI](docs/manual/tui.md#ask-a-question) to the same question, clarification and review workflow.
 - [x] Require [model-free GitHub Actions checks](docs/proposals/LLM.md#testing-without-installed-models) for both clients and security controls.
 - [x] Ship [`bin/llm-test`](docs/development/llm-evaluation.md) with the solver and require [live release evaluation](docs/proposals/LLM.md#required-live-release-evaluation) with model overrides and saved baseline comparisons.
-- [ ] Publish and verify the [shared user manual chapter](docs/proposals/LLM.md#user-manual-and-terminal-parity) in both the CLI and TUI with each milestone. Include setup, worked examples, privacy, optional retrieval and troubleshooting.
+- [x] Publish and verify the [shared user manual chapter](docs/proposals/LLM.md#user-manual-and-terminal-parity) in both the CLI and TUI with each milestone. Include setup, worked examples, privacy, optional retrieval and troubleshooting.
 - [x] Support OpenAI-compatible endpoints and native Ollama with context controls and optional credentials.
 
 Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnostics-and-implementation-milestones) before adding decision-model hints.

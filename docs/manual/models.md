@@ -62,9 +62,32 @@ endpoint the report shows setup instructions and makes no request. Public tests 
 authorizes sending personal questions. The `llm_consent` field in
 `/llm status` refers to question consent only.
 
-Use `/config help` for supported values. Unset `llm_url` to disable requests. Unsetting only `llm_model` disables
-the solver but leaves separate embedding diagnostics available. `--fresh` still loads settings. Use `--no-config` to skip
-settings and startup scripts.
+To disable provider requests, run `/config unset llm_url`. Check
+`/llm status` in the same client. If the other client is already open,
+use `/config reload` there to pick up the change. The next `/ask` opens
+setup. Restoring the URL also requires setting the auxiliary models and
+any credential binding again.
+
+To keep embedding diagnostics available while disabling the solver, use
+`/config unset llm_model` instead. For one session without saved settings
+or startup scripts, launch with `--no-config`. The `--fresh` option still
+loads settings.
+
+## Check a first answer
+
+Try the [average speed example](cli.md#review-and-edit) in the CLI or
+[the TUI review panel](tui.md#ask-a-question). If the model gives a speed
+without knowing the travel time, discard it with Esc. Supply the missing
+time in a new question. For 180 miles in two and a half hours, check that
+the answer is 72 mph. In session mode, Enter accepts the reviewed result
+and `undo` restores the previous stack. The accepted RPN remains in history.
+
+If a model is unavailable, check its exact name and tag with `/llm models`
+(one provider request). Correct the matching setting and use
+`/llm capabilities test` to [test the configured roles](#inspect-and-test-models).
+For a missing vector extension, see [retrieval diagnostics](#retrieval-diagnostics).
+For timeouts, authentication errors or a full context, see
+[provider limits](#provider-limits).
 
 ## Country sharing and privacy
 

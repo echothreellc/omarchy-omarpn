@@ -23,3 +23,27 @@ malformed and oversized replies, cancellation, timeouts, late responses
 and recovery. CLI batch, pipe, JSON and keypad inputs made no requests.
 The [shared tests](../../tests/llm_tests.cpp) also exercised stale proposals
 and repeated acceptance.
+
+## LLM-14B manual walkthrough
+
+Using separate temporary config, state and cache directories, drive
+`omarpn-cli --fresh` and `omarpn-tui --fresh` through the
+[shared setup](../manual/models.md#configure-ask). On `a2206cb` both
+pseudo-terminals passed the following walkthrough with a loopback Ollama
+fixture, a System One speed classification and scripted solver replies.
+
+1. Start with no settings. Enter the five setup commands using the fixture
+   URL and models. Check that setup sends nothing. Put 87 on the stack.
+2. Ask the [CLI speed question](../manual/cli.md#review-and-edit), approve
+   the loopback destination and supply the missing 2.5 hours. Verify
+   `72_mph` after the second solver reply.
+3. Press E, replace the expression with `180_mi 2.5_hr / 1_mph convert`,
+   review and accept. Check that one undo restores the prior stack depth.
+4. Run `/config unset llm_url`. Verify that a new question returns to
+   setup. No request should follow the second solver reply.
+
+The [terminal fixtures](../../tests/llm.py) also exercised preview, discard,
+history privacy, independent country and currency preferences, capabilities,
+retrieval verification and repair, credential clearing, cancellation and
+recovery after a failed diagnostic. This tests the controls and messages
+independently of live model quality.
