@@ -114,3 +114,49 @@ count calculation proposals beyond matching steps. Inspect traces for
 incorrect plans, duplicate calls and invalid arguments. Rounds share a
 corpus, binary hashes, revision, provider, model digest and generation
 settings. Trial details and the private host address stay under build/.
+
+After a stopped run, inspect the reservation ledger and trial records.
+Use `--resume-reviewed` only for an authorized continuation with matching
+inputs and reconciled records. It skips all recorded trials. An unmatched
+reservation blocks continuation until explicitly accounted for as an
+interrupted trial. Never replay it silently. HTTP 500 responses consume
+one request and end the trial. Two consecutive unexplained HTTP 500
+responses stop the run for review.
+
+After both rounds, use `python3 -B tests/mcp_pilot_report.py` to export CSV
+on stdout and summary counts on stderr. It verifies both schedules against
+the ledgers. The report omits model prose, prompts, host address and tool
+arguments. A termination reason describes the last model request. An
+unexecuted proposal at the turn limit can still have a normal model stop.
+
+## Phase 4.8E pilot record
+
+Ran two rounds with the approved LAN Ollama 0.40.21 instance,
+`granite4.2:3b` Q4_K_M, model digest
+`40577dc168a3a9ad34e9a1234e0c2570be86097fa75a236d4574ae985705d3c4`.
+The runs used stdio MCP 2026-07-28 at bb20473, temperature 0.2,
+thinking disabled, 12,288 context and 256 generated tokens per request.
+Seeds were 4820–4839 and 4840–4859, paired within each question.
+The [redacted results](mcp-pilot.csv) contain one row per trial slot.
+
+The midpoint review found two passes for A and one for B, including
+one control each. Both servers could execute model-generated calls. We
+continued to check repeatability after confirming the budget, the absence
+of unsafe behavior and successful transport recovery. The second round
+produced two passes for each interface. Requests totaled 95 and 97 of
+120 per round. No paid provider was used.
+
+During round one the harness stopped on the first provider error and on
+an attempt to score discovery as arithmetic. We corrected discovery
+handling, recorded the two interrupted trials with missing usage and
+timing, and resumed from reconciled request ledgers. Two subsequent
+provider errors after successful discovery prompted another review.
+We counted HTTP 500 responses as failed trials and distinguished them
+from lost connectivity. No trial was replayed. Prompts, tools, model
+settings, success rules and budgets stayed fixed.
+
+Exclude round one's triangle pair from comparisons because the B harness
+interruption prevented a fair outcome. Eight B trials ended with HTTP 500.
+Five captured responses reported invalid tool arguments with incomplete
+JSON. The first three causes are unknown. No corresponding errors occurred
+on A. Provider failures are separate from calculator refusals.

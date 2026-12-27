@@ -3,7 +3,8 @@ from collections import Counter
 from pathlib import Path
 import sys
 
-from mcp_agent import CASES, grade, schedule, trial
+from mcp_agent import CASES, grade, schedule, trial, compact, reconcile
+from tempfile import TemporaryDirectory
 from mcp_pilot import typed
 
 
@@ -34,7 +35,27 @@ def check(a, b):
             assert not grade(key, side, row["events"], "0")["correct"]
     assert not grade("control","B",[dict(name="list_operations",code=None)],"MAPLE")["correct"]
     assert not grade("precision","A",[], "1.414")["correct"]
-    print("40 synthetic agent replays passed")
+    def search(body):
+        if len(body["messages"]) == 2:
+            return {"message": {"tool_calls": [{"function": {
+                "name": "list_operations", "arguments": {"query": "comb"}}}]}}
+        return {"message": {"content": "120"}}
+
+    row = trial("choose", "A", 1, Path(a), search)
+    assert row["discovery"] == 1 and row["final"] and not row["verified"]
+    with TemporaryDirectory(dir=Path.cwd()) as tmp:
+        base = Path(tmp)/"round"
+        base.with_suffix(".jsonl").write_text(compact(row) + "\n")
+        base.with_suffix(".requests").write_text("1 choose A\n2 choose A\n")
+        assert reconcile(base, [("choose", "A", 1)]) == ([row], 2)
+        base.with_suffix(".requests").write_text("1 choose A\n2 choose A\n3 choose A\n")
+        try:
+            reconcile(base, [("choose", "A", 1)])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Unmatched reservation allowed")
+    print("40 synthetic agent replays, discovery and request accounting passed")
 
 
 if __name__ == "__main__":

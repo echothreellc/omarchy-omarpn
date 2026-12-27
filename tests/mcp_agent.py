@@ -1,5 +1,6 @@
 """Opt-in paired evaluation through Ollama. No remote MCP listener or model fallback."""
 import argparse
+import fcntl
 from collections import Counter
 from hashlib import sha256
 from http.client import HTTPConnection
@@ -37,6 +38,11 @@ def request(host, path, body=None):
         conn.request("GET" if body is None else "POST", "/api/" + path,
                      None if body is None else json.dumps(body), {"Content-Type": "application/json"})
         response = conn.getresponse()
+        if response.status == 500 and path == "chat":
+            detail = response.read(2048).lower()
+            malformed = b"invalid tool call arguments" in detail or (b"tool" in detail and b"pars" in detail)
+            reason = "tool_parse" if malformed else "http_500"
+            return {"message": {}, "done_reason": reason}
         if response.status != 200:
             raise RuntimeError(f"Ollama {path} HTTP {response.status}")
         return json.loads(response.read(1048576))
@@ -130,7 +136,7 @@ def trial(key, side, seed, binary, chat):
                 name, args = fn.get("name"), fn.get("arguments")
                 data = call(client, serial, names, name, args)
                 events.append(dict(name=name, args=args, code=data.get("error", {}).get("code"),
-                                   value=render(data)))
+                                   value=None if name == "list_operations" else render(data)))
                 messages.append({"role": "tool", "tool_name": name, "content": compact(data)})
     return dict(key=key, side=side, seed=seed, usage=usage, events=events, answer=answer,
                 seconds=round(time.monotonic()-start, 3), **grade(key, side, events, answer))
@@ -149,14 +155,16 @@ def summary(rows):
               ("correct", "first", "final", "verified", "calls", "selected", "attempts",
                "extra", "errors", "discovery")})
         usage = [u for r in cases for u in r["usage"]]
-        print("requests", len(usage), "median seconds", statistics.median(r["seconds"] for r in cases),
+        times = [r["seconds"] for r in cases if r["seconds"] is not None]
+        print("requests", len(usage), "median seconds", statistics.median(times) if times else None,
               {k: sum(u[k] for u in usage) if all(u[k] is not None for u in usage) else None
                for k in ("input", "output", "cached")})
         print("misses", [r["key"] for r in cases if not r["correct"]])
     pairs = {}
     for r in rows:
         pairs.setdefault((r["key"], r["seed"]), {})[r["side"]] = r
-    both = [p for p in pairs.values() if len(p) == 2]
+    both = [p for p in pairs.values() if len(p) == 2 and
+            all(r["usage"][-1]["reason"] != "harness_error" for r in p.values())]
     print("paired", Counter("".join(s for s in "AB" if p[s]["correct"]) or "neither" for p in both))
     wins = [p for p in both if all(r["correct"] for r in p.values())]
     for side in "AB":
@@ -167,7 +175,23 @@ def summary(rows):
                       "calls", sum(p[side]["calls"] for p in wins))
 
 
-def run(host, number):
+def reconcile(base, schedule_rows):
+    rows = lines(base.with_suffix(".jsonl"))
+    reservations = base.with_suffix(".requests").read_text().splitlines()
+    expected = []
+    for row, (key, side, seed) in zip(rows, schedule_rows, strict=False):
+        if not 1 <= len(row["usage"]) <= 3:
+            raise ValueError("Invalid request count")
+        if (row["key"], row["side"], row["seed"]) != (key, side, seed):
+            raise ValueError("Out-of-order trial")
+        for _ in row["usage"]:
+            expected.append(f"{len(expected)+1} {key} {side}")
+    if reservations != expected or len(rows) > len(schedule_rows):
+        raise ValueError("Reconcile outstanding reservations before continuing")
+    return rows, len(reservations)
+
+
+def run(host, number, resume):
     if not ip_address(host).is_private or ip_address(host).is_unspecified:
         raise ValueError("Use an approved private Ollama address")
     binaries = {"A": ROOT/"omarpn-mcp", "B": ROOT/"omarpn-mcp-pilot"}
@@ -179,15 +203,22 @@ def run(host, number):
                   binaries={s: sha256(p.read_bytes()).hexdigest() for s, p in binaries.items()},
                   revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip())
     if number == 2:
-        previous = lines(ROOT/"round1.jsonl")
+        previous, _ = reconcile(ROOT/"round1", list(schedule(1)))
         if len(previous) != 40 or json.loads((ROOT/"round1.json").read_text()) != config:
             raise ValueError("Complete and review round one with identical inputs first")
     os.umask(0o077)
     base = ROOT/f"round{number}"
-    with base.with_suffix(".json").open("x") as out:
-        json.dump(config, out)
-    rows = []
-    with base.with_suffix(".requests").open("x") as ledger, base.with_suffix(".jsonl").open("x") as out:
+    plan = list(schedule(number))
+    if resume:
+        if json.loads(base.with_suffix(".json").read_text()) != config:
+            raise ValueError("Pilot inputs changed")
+        rows, used = reconcile(base, plan)
+    else:
+        with base.with_suffix(".json").open("x") as out:
+            json.dump(config, out)
+        rows, used = [], 0
+    mode = "a" if resume else "x"
+    with base.with_suffix(".requests").open(mode) as ledger, base.with_suffix(".jsonl").open(mode) as out:
         def chat(body):
             nonlocal used
             if used >= 120:
@@ -197,17 +228,20 @@ def run(host, number):
             os.fsync(ledger.fileno())
             return request(host, "chat", body)
 
-        used = 0
-        for key, side, seed in schedule(number):
+        for key, side, seed in plan[len(rows):]:
             row = trial(key, side, seed, binaries[side], chat)
             print(compact(row), file=out, flush=True)
             rows.append(row)
             print(len(rows), key, side, row["correct"], used, flush=True)
+            if (len(rows) >= 2 and len(row["usage"]) == 1 and
+                    all(r["usage"][-1]["reason"] == "http_500" for r in rows[-2:])):
+                raise RuntimeError("Consecutive provider errors. Review before resuming.")
     summary(rows)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--resume-reviewed", action="store_true")
     parser.add_argument("--host")
     parser.add_argument("--round", type=int, choices=[1, 2])
     parser.add_argument("--approve-zero-cost", action="store_true")
@@ -218,4 +252,6 @@ if __name__ == "__main__":
     elif not args.host or not args.approve_zero_cost or (args.round == 2 and not args.midpoint_reviewed):
         parser.error("Explicit local approval, host and midpoint review for round two required")
     else:
-        run(args.host, args.round)
+        with (ROOT/"pilot.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            run(args.host, args.round, args.resume_reviewed)

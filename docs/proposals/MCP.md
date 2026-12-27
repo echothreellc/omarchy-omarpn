@@ -1087,7 +1087,7 @@ evaluation. Use the same engine, precision, operation set and budgets.
   answers, first-attempt success, valid arguments, tool selection, precision,
   appropriate refusals, recovery, latency, retries and unnecessary calls.
   Track discovery, input and output tokens, cache usage and cost separately.
-- [ ] **4.8E** With explicit approval, run one model on 20 prompts with
+- [x] **4.8E** With explicit approval, run one model on 20 prompts with
   both interfaces. Review after 40 trials. Stop for a fundamental failure
   or exhausted budget. Otherwise repeat once for **80 trials maximum**.
   Set model-request and spending limits before starting, including retries
