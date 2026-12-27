@@ -402,7 +402,7 @@ the configured context is tight. The approval and validation rules are unchanged
 ## Session or preview
 
 Both clients share `llm_execution`. It controls [CLI review](cli.md#review-and-edit).
-The [TUI review](tui.md#ask-a-question) uses the same settings. Both clients use Enter to accept, E or e to edit and Esc to discard.
+The [TUI review](tui.md#ask-a-question) uses the same settings. Both clients use Enter to accept, E or e to edit and Esc or Ctrl+G to discard. Either cancellation key also works in setup, question editors and pending model requests.
 This setting does not change diagnostic commands.
 
 - **Session** is the default. After you explicitly accept a calculation,

@@ -1025,6 +1025,9 @@ EOF
     session=$(printf '0 wait\n\0073 4 +\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
+    session=$({ printf '0 wait\n\033'; sleep .3; printf '3 4 +\n/quit\n'; } |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'wait: Program cancelled'*'X 1  7'* ]]
     # A real window size enables inline LCD updates, including for --file.
     lcd_session() {
         printf '%s' "$1" | OMARPN_CLI="$cli" TERM="$2" LCD_COLS="$3" RPN_FILE="$XDG_STATE_HOME/lcd.rpn" \

@@ -418,7 +418,7 @@ reports the error and keeps the draft. Once the expression leaves exactly
 one result, **Enter Review** opens the review screen. With colours disabled,
 press Enter to check the expression and see the error or review the answer.
 Indexing can add more calls. Each call may incur a
-charge. Escape, Ctrl+C or Ctrl+D cancels the interaction. Use
+charge. Escape, Ctrl+G, Ctrl+C or Ctrl+D cancels the interaction. Use
 `/llm inspect on` before asking to inspect all calls together.
 
 ### Review and edit

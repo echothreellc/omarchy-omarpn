@@ -336,7 +336,7 @@ Incomplete programs continue onto another line. Use `/show` to review
 the draft, `/back` to revise the last line or `/cancel` to discard it.
 Try `/run docs/examples/echohunt.rpn` from the repository root. Press 0 to
 scan and Q to quit the game. Programs read keys directly while waiting.
-Ctrl+G cancels a wait or a prompt. A frozen LCD stays visible until the
+Esc or Ctrl+G cancels a key wait or a prompt. A frozen LCD stays visible until the
 next submission. Use `omarpn-cli` for automation.
 
 ## Returning to work

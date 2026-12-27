@@ -329,12 +329,12 @@ char CliEditor::reviewKey(bool accept) {
             }
             continue;
         }
+        if (c == 7 || (c == 27 && standaloneEscape())) {
+            choice = 'd';
+            break;
+        }
         if (c == 27) {
             pollfd input{STDIN_FILENO, POLLIN, 0};
-            if (poll(&input, 1, 50) <= 0) {
-                choice = 'd';
-                break;
-            }
             // Only a complete paste opener may enter paste mode. Other
             // escape sequences cannot contribute a confirmation key.
             QByteArray sequence;
@@ -384,6 +384,10 @@ int CliEditor::readKey(bool blocking) {
             break;
         }
         if (c == 27) {
+            if (standaloneEscape()) {
+                code = -1;
+                break;
+            }
             escape = true;
             sequence = false;
         } else if (escape && c >= 32) {
@@ -447,10 +451,7 @@ int privateCharacter(EditLine *line, wchar_t *ch) {
     while (!cancelled) {
         char c;
         if (::read(STDIN_FILENO, &c, 1) != 1 || c == 3 || c == 4 || c == 7) return 0;
-        if (c == 27) {
-            pollfd input{STDIN_FILENO, POLLIN, 0};
-            if (poll(&input, 1, 50) <= 0) return 0;
-        }
+        if (c == 27 && standaloneEscape()) return 0;
         const auto n = std::mbrtowc(ch, &c, 1, &state);
         if (n == size_t(-1) || !n) return 0;
         if (n != size_t(-2)) return 1;

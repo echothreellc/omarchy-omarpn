@@ -702,7 +702,7 @@ def check_ask(env, server, config):
         term.expect("end of exchange")
         assert len(solver_calls(server)) == 6
         assert server.calls[-1][3]["messages"][1]["content"] == draft
-        for key in ("\x1b", "\x04", "\x03"):
+        for key in ("\x1b", "\x07", "\x04", "\x03"):
             server.answers = [clarify]
             term.send("/ask another trip\r")
             term.expect("How many hours?")
@@ -727,7 +727,7 @@ def check_ask(env, server, config):
         term.expect("27")
         term.send("\x1b[A\r")
         assert b"private-denied" not in term.expect("27")
-    assert len(solver_calls(server)) == 12
+    assert len(solver_calls(server)) == 14
     assert solver_calls(server)[0][3]["messages"][1] == {"role": "user", "content": question}
     assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
     assert b"private-denied" not in (config.parent / "session").read_bytes()
@@ -901,7 +901,7 @@ def check_review(env, server, config, execution):
         assert b"retrieval = semantic  count = 1  references = [percent.discount]" in report
         assert b"validation = division by zero" in report and b"1 3 /" not in report and b"private-trace" not in report
         term.expect("omarpn>")
-        for key in ("\x1b", "\x04", "\x03"):
+        for key in ("\x1b", "\x07", "\x04", "\x03"):
             for editing in (False, True):
                 server.answers = [solved]
                 term.send("/ask private cancel\r")
@@ -911,7 +911,7 @@ def check_review(env, server, config, execution):
                     term.expect("100 20 100 / *")
                 term.send(key)
                 term.expect("omarpn>")
-        assert len(solver_calls(server)) == 7
+        assert len(solver_calls(server)) == 9
         # The search query is visible, but no question should be recalled.
         # On a failed search Ctrl+G first clears the query, then exits.
         term.send("\x12private\x07\x07\x01\x0b/history\r")

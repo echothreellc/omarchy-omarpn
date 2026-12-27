@@ -23,7 +23,7 @@ build/omarpn-cli --file docs/examples/blackjack.rpn
 ```
 
 Each file leaves saved sessions untouched. Game controls take a single
-keypress. Press **Enter** to confirm a typed bet. **Ctrl+G** cancels the
+keypress. Press **Enter** to confirm a typed bet. **Esc** or **Ctrl+G** cancels the
 running program during a key wait.
 
 For replay, start `build/omarpn-cli --fresh --no-config` and load a game

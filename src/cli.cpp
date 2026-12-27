@@ -47,7 +47,7 @@ void waitForModel(Terminal::Llm::Client &client) {
         if (client.busy() && poll(&terminal, 1, 20) != 0) {
             char key;
             if (terminal.revents != POLLIN || ::read(STDIN_FILENO, &key, 1) != 1 ||
-                key == 3 || key == 4 || key == 27) break;
+                key == 3 || key == 4 || key == 7 || key == 27) break;
         }
     }
     tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
@@ -718,7 +718,7 @@ int main(int argc, char **argv) {
             }
         }
         if (!sessions.finish([&](const QString &message, QString &answer) {
-                // Ctrl+D and Ctrl+G cancel a libedit response. A live
+                // Esc, Ctrl+D and Ctrl+G cancel a libedit response. A live
                 // terminal still needs an explicit discard decision.
                 pollfd input{STDIN_FILENO, POLLIN, 0};
                 do {
