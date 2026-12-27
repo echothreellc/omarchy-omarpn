@@ -78,8 +78,13 @@ git push origin "$branch"
 gh pr list --base main --head "$branch"
 ```
 
-- [ ] For changes to assistant behavior, complete the [required live evaluation](../proposals/LLM.md#required-live-release-evaluation)
-  on the candidate commit. Run `bin/llm-test --all` with the reference models.
+- [ ] Apply the [live evaluation policy](../proposals/LLM.md#required-live-release-evaluation)
+  to the changes since the previous release. Record the candidate commit and
+  decision in the PR. If model inputs, answer acceptance and calculation results
+  are unchanged, explain why and cite the relevant automated checks. Keep the
+  existing baseline. All mandatory safety and privacy checks still apply.
+- [ ] When required or uncertain, run `bin/llm-test --all` on the candidate
+  with the reference models after obtaining approval.
   Add `--compare PATH` for a compatible [reviewed baseline](llm-evaluation.md#compare-releases).
   Record the sanitized results and regression review in the release pull request.
   Stop if required runs are missing, safety checks fail or regressions remain unresolved.

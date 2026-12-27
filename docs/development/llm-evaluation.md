@@ -241,6 +241,10 @@ not establish a model ranking or cold-start times.
 
 ## Compare releases
 
+Before contacting a provider, apply the [live evaluation policy](../proposals/LLM.md#required-live-release-evaluation).
+When automated checks suffice, record the rationale and evidence in the
+release PR and leave the reviewed baseline in place.
+
 See the [v0.9.0 baseline and regression review](llm-14.md#llm-14c-live-evaluation).
 
 Review a complete, single-model run on the current dataset. Check the

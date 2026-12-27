@@ -1026,7 +1026,24 @@ Report numeric accuracy, unit and target accuracy, incorrect proposals that pass
 
 ### Required live release evaluation
 
-A maintainer runs `bin/llm-test --all` on the release candidate for the first assistant release and every release changing prompts, adapters, retrieval, classification, validation or calculation behavior used by the assistant. Repeat after relevant fixes. Record the candidate commit, sanitized summary and regression review in the release pull request. Ordinary contributors and calculator users need no local models.
+Review the changes since the previous release. Run `bin/llm-test --all` on
+the first assistant release and whenever a change could affect what the model
+receives, which answer the assistant accepts or what the calculator returns.
+This includes prompts, model defaults, request encoding, example or function
+selection, classification, response parsing, validation and calculation.
+If the impact is uncertain, require the full run. Repeat after relevant fixes.
+
+Changes limited to presentation, consent, connection security, diagnostics
+or prerequisite checks can qualify through automated tests when they leave
+the approved question, model inputs and result handling unchanged. For example,
+a new certificate prompt can qualify locally. A fallback that changes the
+model or omits examples requires a live run.
+
+Record the candidate commit and decision in the release pull request. For a
+live run, include sanitized results and a regression review. Otherwise explain
+why solver behavior is unchanged, cite the relevant test results and retain
+the reviewed baseline. Do not claim fresh accuracy measurements. Mandatory
+safety, privacy and calculator integrity checks apply in both cases.
 
 Promote a complete, reviewed report explicitly to establish the first baseline. Preserve prior reports separately from candidate output. Use `--compare PATH` for subsequent runs. Check case IDs, reference answers, model revisions, sampling settings and configuration compatibility. Highlight application and prompt changes under test. Flag incompatible comparisons and keep results from different hardware separate for performance review. If the suite or reference model changes, rerun the previous release under the new conditions where possible and document any baseline reset.
 
