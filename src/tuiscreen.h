@@ -110,7 +110,7 @@ public:
     bool confirmModel(const QString &message);
     bool freshInput();
     bool pendingInput() const;
-    enum class StoryMode { Normal, Waiting, Consent, Edit, Setup };
+    enum class StoryMode { Normal, Waiting, Diagnostic, Consent, Edit, Setup };
     struct Answer {
         QString message;
         bool valid = false;

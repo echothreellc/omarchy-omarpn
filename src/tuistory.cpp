@@ -54,6 +54,22 @@ std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prom
     }
 }
 
+void waitForReply(Screen &screen, Terminal::Llm::Client &client, const QString &body) {
+    const auto mode = client.diagnosticStep().isEmpty() ? Screen::StoryMode::Waiting : Screen::StoryMode::Diagnostic;
+    QElapsedTimer timer;
+    timer.start();
+    int scroll = 0;
+    while (client.busy()) {
+        QCoreApplication::processEvents();
+        if (!client.busy()) break;
+        const auto ms = timer.elapsed();
+        const auto elapsed = QString("%1  %2 s").arg(QString("|/-\\")[(ms / 125) % 4])
+            .arg(ms / 1000., 0, 'f', 1);
+        const QStringList footer{elapsed, "Esc  " + QObject::tr("Cancel")};
+        if (screen.storyEvent(body, footer, scroll, nullptr, mode).key == Key::Cancel) break;
+    }
+}
+
 void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQuestion) {
     using namespace Terminal::Llm;
     using Mode = Screen::StoryMode;
@@ -129,21 +145,8 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
         status = fallback + QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit);
     };
     commands.waitForModel = [&](Client &client) {
-        QElapsedTimer timer;
-        timer.start();
-        int scroll = 0;
         const auto label = QObject::tr("Evaluating: %1").arg(*question);
-        while (client.busy()) {
-            QCoreApplication::processEvents();
-            if (!client.busy()) break;
-            const auto ms = timer.elapsed();
-            const auto elapsed = QString("%1  %2 s").arg(QString("|/-\\")[(ms / 125) % 4])
-                .arg(ms / 1000., 0, 'f', 1);
-            const QStringList footer{elapsed, "Esc  " + QObject::tr("Cancel")};
-            const auto body = status.isEmpty() ? label : label + "\n\n" + status;
-            if (screen.storyEvent(body, footer, scroll, nullptr, Mode::Waiting).key == Key::Cancel)
-                break;
-        }
+        waitForReply(screen, client, status.isEmpty() ? label : label + "\n\n" + status);
     };
     commands.clarifyStory = [&](const QString &prompt, const QString &current) -> std::optional<QString> {
         if (!screen.freshInput()) return {};

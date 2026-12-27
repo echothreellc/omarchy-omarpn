@@ -511,7 +511,9 @@ Check the destination with `/llm status` before pressing Enter. Both tests
 start immediately and the provider may charge for requests. `/llm test`
 makes one solver request.
 With all three roles configured, `/llm capabilities test` makes up to seven
-requests for Ollama or four for an OpenAI-compatible provider. Esc or Ctrl+C cancels pending work.
+requests for Ollama or four for an OpenAI-compatible provider. Each step
+shows its position in the batch. The TUI also shows a spinner and elapsed
+time for the current request. Esc or Ctrl+C cancels pending work.
 After a timeout, cancellation or server failure, you can continue calculating
 or repeat the diagnostic. OmaRPN discards late replies. No diagnostic
 executes generated text or changes your stack, undo history, results or

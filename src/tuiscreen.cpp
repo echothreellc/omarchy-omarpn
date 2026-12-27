@@ -953,13 +953,17 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             scroll = qBound(0, scroll, last);
             atEnd = scroll == last;
             appHeader();
-            frame(1, 0, feedback ? 3 : panelBottom, COLS, "/ask");
-            const auto warning = printable(QObject::tr("EXPERIMENTAL - CHECK RESULTS") + " ");
-            // Leave one frame character between the padded title and warning.
-            const int warningColumn = 10 + cells(warning) <= COLS - 1 ? 10 : 8;
-            if (warningColumn == 10) put(1, 9, L" ", 1);
-            put(1, warningColumn, warning, COLS - warningColumn - 1, COLOR_PAIR(4));
-            int titleEnd = warningColumn + cells(warning);
+            const bool diagnostic = mode == StoryMode::Diagnostic;
+            frame(1, 0, feedback ? 3 : panelBottom, COLS, diagnostic ? "/llm" : "/ask");
+            int titleEnd = 8;
+            if (!diagnostic) {
+                const auto warning = printable(QObject::tr("EXPERIMENTAL - CHECK RESULTS") + " ");
+                // Leave one frame character between the padded title and warning.
+                const int warningColumn = 10 + cells(warning) <= COLS - 1 ? 10 : 8;
+                if (warningColumn == 10) put(1, 9, L" ", 1);
+                put(1, warningColumn, warning, COLS - warningColumn - 1, COLOR_PAIR(4));
+                titleEnd = warningColumn + cells(warning);
+            }
             if (feedback) {
                 const auto label = printable(QObject::tr("Answer:") + " ");
                 put(2, 2, label, width, A_BOLD);
@@ -996,7 +1000,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
         }
         if (refresh() == ERR) return {Key::Error};
     }
-    auto event = next(mode == StoryMode::Waiting ? 25 : 75);
+    auto event = next(mode == StoryMode::Waiting || mode == StoryMode::Diagnostic ? 25 : 75);
     // Wrapped private drafts use arrows for cursor movement and page keys for the panel.
     if (input && mode == StoryMode::Normal && (event.key == Key::Up || event.key == Key::Down))
         return small() ? Event{Key::Idle} : event;

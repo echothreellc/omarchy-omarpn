@@ -103,6 +103,7 @@ public:
     // A successful start delivers one completion, including on cancellation.
     Error start(const Request &request, const Confirm &confirm, Completion done);
     void cancel() { cancel(Error::Cancelled); }
+    const QString &diagnosticStep() const { return currentStep; }
     bool busy() const { return active != nullptr; }
     bool enabled() const { return base.isValid() && !settings.value("llm_model").isEmpty(); }
 
@@ -140,6 +141,7 @@ private:
                 qint64 elapsed, const QStringList &tokens = {});
     QString binding() const;
     Error send(const Request &request, const Confirm &confirm, Completion done, bool diagnostic);
+    QString currentStep;
     quint64 generation = 0;
     void cancel(Error reason);
     void finish(Response result);

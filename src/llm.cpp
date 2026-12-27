@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QElapsedTimer>
+#include <QScopedValueRollback>
 #include <utility>
 
 namespace Terminal::Llm {
@@ -339,12 +340,23 @@ QString Client::diagnostics(const QString &action, const Wait &wait) {
     const auto requested = generation;
     // Explicit diagnostics authorize this fixed plan only. They never grant question consent.
     const QDeadlineTimer deadline(settings.value("llm_timeout").toInt() * 1000);
+    QScopedValueRollback resetStep(currentStep);
+    int step = 0;
     for (auto &request : plan) {
         request.deadline = deadline;
         Response response;
         if (generation != requested) return failure(Error::Consent);
         const auto error = send(request, {}, [&](Response r) { response = std::move(r); }, true);
         if (error != Error::None) return prefix(request.role) + "model: " + failure(error);
+        if (!listing) {
+            const auto model = settings.value(prefix(request.role) + "model");
+            const auto label = request.operation == Operation::Models ? QObject::tr("Model listing")
+                : request.operation == Operation::Show ? QObject::tr("Reading model details for %1").arg(model)
+                : request.role == Role::Embedding ? QObject::tr("Embedding model: %1").arg(model)
+                : request.role == Role::Decision ? QObject::tr("Decision model: %1").arg(model)
+                : QObject::tr("Solver model: %1").arg(model);
+            currentStep = QString("/llm %1  [%2/%3]  %4").arg(action).arg(++step).arg(plan.size()).arg(label);
+        }
         QElapsedTimer timer;
         timer.start();
         wait(*this);

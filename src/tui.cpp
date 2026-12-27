@@ -53,6 +53,8 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
     workspace.confirmModel = [&](const QString &message) { return screen.confirmModel(message); };
     workspace.llm.progress = [&](const QString &message) { screen.program({}, message, nullptr, false); };
     workspace.waitForModel = [&](Terminal::Llm::Client &client) {
+        if (!client.diagnosticStep().isEmpty())
+            return Tui::waitForReply(screen, client, client.diagnosticStep());
         while (client.busy()) {
             QCoreApplication::processEvents();
             if (!client.busy()) break;

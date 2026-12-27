@@ -1470,6 +1470,8 @@ requests or consent prompts when blocked. See the [setup guide](../manual/models
 - [x] **15E** Start both public tests on explicit submission without a second
   prompt or a change to question consent. Verify the fixed payloads and
   ensure batch inputs cannot issue requests.
+- [x] **15F** Identify the current diagnostic request and reuse the TUI wait
+  screen. Verify cancellation stops the remaining requests.
 
 ### Initial targets and reproducibility
 

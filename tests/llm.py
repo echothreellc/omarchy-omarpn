@@ -1071,6 +1071,25 @@ llm_embedding_model = embed
 llm_retrieval_keywords = on
 highlight = {highlight}
 """)
+    if tui and native and highlight == "on":
+        # Hold the model list open. Escape must stop the entire diagnostic plan.
+        server.calls.clear()
+        server.mode = "cancel"
+        ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
+        with terminal(env, "--fresh") as term:
+            term.send("/llm capabilities test\r")
+            try:
+                assert ready.wait(3)
+                term.expect("[1/7]")
+                term.expect("Model listing")
+                term.expect("Cancel")
+                time.sleep(.2)
+                term.send("\x1b")
+                term.expect("Cancelled")
+            finally:
+                release.set()
+            assert finished.wait(2)
+            assert len(server.calls) == 1
     server.calls.clear()
     server.mode = "normal"
     with terminal(env, "--fresh") as term:
