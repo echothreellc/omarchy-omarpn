@@ -139,10 +139,56 @@ TypedTool quantityTool() {
          operation("*", "Distance from speed and time", "speed time", "quantity",
                    {speed, QJsonObject{{"value","12"},{"unit","s"}}, "*"})}, quantities);
 }
+
+const QString rationalPattern = R"(^[+-]?[0-9]{1,64}(?:/[1-9][0-9]{0,63})?$)";
+
+QJsonObject exact(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    static const QRegularExpression rational(rationalPattern.chopped(1) + "\\z");
+    const QStringList ops{"+", "-", "*", "/"};
+    const auto invalid = validate(tokens, ops, [](const QJsonValue &token) {
+        return rational.match(token.toString()).hasMatch();
+    });
+    if (!invalid.isEmpty()) return invalid;
+
+    // Retain only reduced labels between operations. Never parse a rounded
+    // decimal approximation back into a rational.
+    QStringList stack;
+    for (int i = 0; i < tokens.size(); ++i) {
+        if (stop.load() || deadline.hasExpired()) return timeoutResult();
+        const auto token = tokens.at(i).toString();
+        Decimal::Fraction result;
+        if (ops.contains(token)) {
+            const auto x = stack.takeLast();
+            result = Decimal::fractionOperation(token, x, stack.takeLast());
+        } else result = Decimal::parseFraction(token);
+        if (result.error == Decimal::Error::DivisionByZero)
+            return failure("DIVISION_BY_ZERO", "Division by zero.", i);
+        if (result.error != Decimal::Error::None || result.label.isEmpty())
+            return failure("MAGNITUDE_LIMIT", "Reduced component exceeds 256 digits.", i);
+        stack.append(result.label);
+    }
+    const auto &label = stack.first();
+    return success({{"type", "fraction"}, {"numerator", label.section('/', 0, 0)},
+                    {"denominator", label.contains('/') ? label.section('/', 1) : "1"}});
+}
+
+TypedTool exactTool() {
+    const QJsonObject literal{{"type","string"}, {"pattern", rationalPattern}};
+    const auto output = objectSchema({{"type", QJsonObject{{"const", "fraction"}}},
+        {"numerator", QJsonObject{{"type", "string"}, {"pattern", "^-?[0-9]{1,256}$"}}},
+        {"denominator", QJsonObject{{"type", "string"}, {"pattern", "^[1-9][0-9]{0,255}$"}}}});
+    return tool("calculate_exact",
+        "Exact RPN with integers or p/q, positive denominators and + - * /. At most 32 tokens. "
+        "64 digits per input component, 256 per reduced component.", 32, literal, output,
+        {operation("+", "Add fractions", "y x", "fraction", {"1/3","1/2","+"}),
+         operation("-", "Subtract x from y", "y x", "fraction", {"1","1/2","-"}),
+         operation("*", "Multiply fractions", "y x", "fraction", {"1/2","3","*"}),
+         operation("/", "Divide y by nonzero x", "y x", "fraction", {"2/3","4","/"})}, exact);
+}
 }
 
 const QList<TypedTool> &typedTools() {
-    static const QList<TypedTool> tools{quantityTool()};
+    static const QList<TypedTool> tools{quantityTool(), exactTool()};
     return tools;
 }
 }

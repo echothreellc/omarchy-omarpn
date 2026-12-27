@@ -45,6 +45,18 @@ CASES = {
 }
 
 
+# Typed RPN fixtures compare the complete result, including dimensions.
+TYPED = {
+    "distance": ("calculate_quantity",
+                 [{"value": "65", "unit": "mph"}, {"value": "1", "unit": "m/s"}, "convert",
+                  {"value": "12", "unit": "s"}, "*"],
+                 {"type": "quantity", "value": "348.6912", "unit": "m"}),
+    "fraction": ("calculate_exact", ["1/7", "2/13", "+", "5/17", "+"],
+                 {"type": "fraction", "numerator": "914", "denominator": "1547"}),
+}
+for name, (_, _, result) in TYPED.items():
+    CASES[name] = ("typed", None, json.dumps(result, sort_keys=True, separators=(",", ":")))
+
 # Independent base-ten references. Round each square root at the storage boundary.
 with localcontext() as context:
     context.prec = 64
@@ -262,6 +274,13 @@ def evaluate(client, serial, case):
         tools = invoke(client, serial, "tools/list")["tools"]
         check([tool["name"] for tool in tools] == TOOLS, "unexpected catalog")
         return tools[0]["name"]
+    if case in TYPED:
+        name, values, _ = TYPED[case]
+        reply = invoke(client, serial, "tools/call", name=name, arguments={"tokens": values})
+        data = reply["structuredContent"]
+        check(data["ok"] and not reply["isError"], "typed calculation failed")
+        check(json.loads(reply["content"][0]["text"]) == data, "content mismatch")
+        return json.dumps(data["result"], sort_keys=True, separators=(",", ":"))
     arguments = {"tokens": tokens.split()}
     if case == "mortgage":
         arguments["significantDigits"] = 6

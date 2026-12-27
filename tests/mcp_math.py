@@ -112,6 +112,27 @@ def verify(client):
     assert not quantity(*([q("1", "m")] * 33))["ok"]
     assert quantity(q("0", "K"))["ok"]
 
+    def exact(tokens, expected):
+        output = call("calculate_exact", tokens)
+        assert output["result"] == {"type": "fraction", "numerator": str(expected.numerator),
+                                    "denominator": str(expected.denominator)}, output
+
+    exact(["1/7", "2/13", "+", "5/17", "+"], Fraction(914, 1547))
+    exact(["-2/4", "5/10", "+"], Fraction(0))
+    exact(["-1/3", "1/4", "-"], Fraction(-7, 12))
+    exact(["3/5", "-6/7", "/"], Fraction(-7, 10))
+    large = "9" * 64
+    for operand in (large, "1/" + large):
+        limit = [operand] + [operand, "*"] * 3
+        exact(limit, Fraction(operand)**4)
+        assert call("calculate_exact", limit+[operand, "*"])["error"]["code"] == "MAGNITUDE_LIMIT"
+    for bad in ["1/0", "1/-2", "1.2", "π", "1/02", "9"*65, "1/"+"9"*65, "1\n", 1]:
+        assert call("calculate_exact", [bad])["error"]["code"] == "INVALID_TOKEN"
+    for op in "+-*/":
+        assert call("calculate_exact", ["1", op])["error"]["available"] == 1
+    assert call("calculate_exact", ["1", "0", "/"])["error"]["code"] == "DIVISION_BY_ZERO"
+    exact(["-2", "-3", "*"], Fraction(6))
+
 
 if __name__ == "__main__":
     references()

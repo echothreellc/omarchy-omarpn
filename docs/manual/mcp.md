@@ -156,3 +156,12 @@ in seconds. This request returns 348.6912 m without display rounding.
 Use `degC`, `degF` and `K` for absolute temperatures at or above absolute
 zero and `deltaC`, `deltaF`, `deltaK` for differences. Converting between
 these two groups is invalid. The tool schema lists all permitted units.
+
+## Exact fractions
+
+`calculate_exact` accepts integer and fraction strings with `+`, `-`, `*`
+and `/`. Write denominators as positive integers without leading zeros.
+For example, `{"tokens":["1/7","2/13","+","5/17","+"]}` returns numerator
+`"914"` and denominator `"1547"`. Integers return denominator `"1"`.
+Use up to 32 tokens, 64 digits per input component and 256 digits per
+reduced component, including intermediate results.
