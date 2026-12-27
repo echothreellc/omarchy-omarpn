@@ -11,18 +11,61 @@ calculator. **No desktop integration is planned.** The server never starts,
 attaches to, reads or controls another calculator. It needs no graphical
 session, model provider, credentials for a model or internet connection.
 
+## Transport choices
+
+**Implement at least one transport end to end for the first release.**
+Start with Streamable HTTP over TCP so the harness and an agent can both
+connect to an operator's running server. Stdio and Unix domain sockets
+remain independent options. A build can support any subset of the three.
+Reject a build with none enabled.
+
+**Every server invocation must select exactly one transport**, even if the
+build supports only one. The server has no default. With no selector, print
+usage to stderr and exit nonzero. Reject repeated, conflicting, unavailable
+or mismatched options before opening a listener, creating a token or reading
+MCP input. `--help` and `--version` exit without starting a server.
+
+| Transport | Proposed server command | Harness or client |
+| --- | --- | --- |
+| Streamable HTTP over TCP | `omarpn-mcp --http` | Attach with `bin/mcp-test --url http://127.0.0.1:4848/mcp` |
+| Stdio | `omarpn-mcp --stdio` | Launch a private child with `bin/mcp-test --spawn ./build/omarpn-mcp` |
+| Unix domain socket | `omarpn-mcp --unix demo` | Attach with `bin/mcp-test --unix demo`, or use the adapter `omarpn-mcp connect --unix demo` |
+
+**Only the harness may default to stdio, and only when it launches the
+server directly.** In `--spawn` mode it supplies `--stdio` to the child
+unless the operator selects `--transport http` or `--transport unix` on the
+harness. Those overrides launch the child with `--http --port 0` or
+`--unix NAME` using a fresh test name. The harness reads the bound endpoint
+from the child's readiness event. If stdio is unavailable, require an
+explicit supported choice. Never fall back to a
+listener. Third-party launchers can put `--stdio` in their child arguments.
+The server never infers a transport from its parent, environment, a pipe or
+the absence of a terminal.
+
+When attaching to a running server the harness requires exactly one of
+`--url URL` and `--unix NAME`. It never guesses a port or socket. Reject
+attach options combined with `--spawn`. Offline `--list` requires neither.
+Only `--http` permits `--bind`, `--port` and `--token-file` on the server.
+Address, port and token policy defaults apply only after HTTP selection.
+
+Every shipped transport must pass the same discovery, arithmetic, refusal
+and cancellation fixtures. An adapter is only needed when a host cannot
+speak the selected transport. The [client acceptance checks](#client-acceptance-criteria)
+identify which paths need a real host. Do not claim compatibility based on
+a harness run alone.
+
 ## First run
 
-The first release uses **MCP Streamable HTTP over TCP**. Localhost uses HTTP
-with a required token. For HTTPS on loopback, use a gateway. Clients on another
-machine must connect through an HTTPS gateway. No Unix socket, separate bridge or desktop app is needed.
+This walkthrough uses the planned HTTP build. Localhost needs a bearer token
+but no HTTPS certificate. Use a gateway for HTTPS. Never expose the plain
+HTTP listener to another machine.
 
 From the repository root, start the foreground server in terminal one.
 These two invocations are equivalent. Run just one.
 
 ```sh
-./build/omarpn-mcp
-./build/omarpn-mcp --bind 127.0.0.1 --port 4848
+./build/omarpn-mcp --http
+./build/omarpn-mcp --http --bind 127.0.0.1 --port 4848
 ```
 
 In terminal two, connect the independent harness. For the default loopback
@@ -55,7 +98,7 @@ OmaRPN MCP   http://127.0.0.1:4848/mcp   auth=local   profile=MCP
 Call numbers come from the server. Labels are sanitized self-reports. Hosts
 may cache discovery or answer without calling a tool. Show only observed
 activity. Ctrl+C stops accepting requests, cancels outstanding work and
-cleans up the local credential.
+removes only the ephemeral token it created.
 
 ## Requests worth testing
 
@@ -95,12 +138,14 @@ flowchart LR
     Server --> Console["Operator console on stderr"]
     Server --> Dispatch["Tool validation and dispatch"]
     Stdio["Optional stdio mode"] --> Dispatch
+    Local["Local client or stdio adapter"] <-->|Unix socket| Unix["Optional Unix mode"]
+    Unix --> Dispatch
     Dispatch --> Core["omarpn_core"]
 ```
 
 - **Headless executable.** Use C++ and Qt Network. Evaluate
   [Qt HTTP Server](https://doc.qt.io/qt-6/qthttpserver-index.html) as a
-  dependency only for the MCP build. Qt limits its intended use to trusted
+  dependency only for builds with the HTTP transport. Qt limits its intended use to trusted
   environments. Keep it behind a gateway for network deployments. Check body
   limits, timeouts and cancellation before committing to the library.
 - **Transport.** Implement the [Streamable HTTP binding](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
@@ -123,6 +168,14 @@ flowchart LR
   child with no listener. Share the dispatcher, schemas and limits. Follow
   [stdio framing and cancellation](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio).
   Reserve stdout for MCP messages. The launching process controls access.
+- **Optional Unix socket.** Use a [custom MCP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports)
+  with newline-delimited UTF-8 JSON-RPC and stdio cancellation semantics.
+  Resolve a validated short name to `$XDG_RUNTIME_DIR/omarpn-mcp/NAME.sock`.
+  Require an owner-only directory (0700), socket (0600) and matching peer
+  credentials at both ends. Refuse unsafe paths, symlinks and live collisions.
+  Remove only the socket this process created. Give each adapter one private
+  connection. The adapter forwards messages without starting another server
+  or opening TCP. Keep diagnostics off stdout.
 - **Engine boundary.** Keep transport, credentials and logging outside
   `omarpn_core`. Never start a shell, spawn the CLI, drive a GUI or call
   `Terminal::Workspace::submit()`. Do not load terminal profiles, startup
@@ -136,26 +189,40 @@ flowchart LR
 | Local harness or agent | `http://127.0.0.1:4848/mcp` | Required local bearer token. No HTTPS certificate needed. |
 | LAN agent | `https://calculator.example.org/mcp` | Gateway validates an OAuth access token for this resource. |
 | Remote agent | Same HTTPS endpoint through a managed gateway | Explicit deployment approval, scoped access and network limits. |
+| Unix socket client | Named local socket | Owner-only filesystem permissions and verified peer identity. No HTTP token. |
 | Optional stdio host | Private child process | OS process permissions and inherited pipes. No HTTP credential. |
 
-### Local development
+### Local HTTP credentials
 
-1. Bind only to `127.0.0.1` by default. Reject non-loopback and wildcard
-   addresses in local mode. Fail clearly on a busy port. For tests, allow
-   port 0 and report the actual port before clients connect.
-2. After binding, generate a fresh 256-bit random token with the OS random
-   source. Write it atomically to `$XDG_RUNTIME_DIR/omarpn-mcp/PORT.token`
-   using the actual port, directory mode 0700 and file mode 0600. Check
-   ownership, refuse symlinks and fail closed if private storage is unavailable.
-   Remove only this instance's file on shutdown. Restart invalidates old tokens.
-3. Require `Authorization: Bearer <token>` on every MCP request, including
-   discovery. Compare using a constant-time library function. Return 401 on
-   missing or invalid credentials before tool dispatch. Never accept secrets
-   in URLs, command arguments or tool inputs. Redact headers in every log.
-4. The harness may read the matching token file only for the exact local
-   endpoint. Disable credential forwarding on redirects. Hosts without a file
-   reader can load it into a secret store and refresh it after a restart.
-   Document a tested host configuration before release.
+Bind only to `127.0.0.1` by default. Reject wildcard and non-loopback binds.
+Fail clearly on a busy port. For tests, allow port 0 and publish the actual
+port after successful startup. Support two mutually exclusive token policies.
+
+| Policy | Source | Restart and rotation |
+| --- | --- | --- |
+| Ephemeral (default) | After binding, generate a fresh 256-bit token using OS randomness. Atomically create `$XDG_RUNTIME_DIR/omarpn-mcp/PORT.token` using the actual port. | Remove the owned file on shutdown. A restart issues a different token. |
+| Persistent (explicit) | `--token-file PATH` reads an operator-provisioned 256-bit random bearer token from a private file outside the repository. | Keep the file on shutdown and reuse it after restart. Replace it atomically and restart to rotate. Refresh clients when rotated. |
+
+Encode each token as 64 lowercase hexadecimal characters. Allow a single
+trailing newline in the file. Require an owner-only
+directory (0700) and a regular file (0600) owned by the operator. Reject
+symlinks, missing, empty, malformed or insecure credentials. Never overwrite a
+persistent file, copy it into runtime storage, fall back to ephemeral mode
+on a read error or start unauthenticated. Stop the listener to revoke access
+immediately if the token is compromised.
+
+Require `Authorization: Bearer <token>` on every HTTP MCP request, including
+discovery. Use a constant-time library comparison. Return 401 for missing or
+invalid credentials before dispatch. Keep secrets out of URLs, command
+arguments, configuration committed to source control, tool inputs, errors,
+logs and traces. A file path may be passed as an argument.
+
+For the exact loopback endpoint, the harness can read the ephemeral file or
+accept an explicit `--token-file PATH` for persistent mode. Never follow
+redirects with credentials or forward a local secret to another endpoint.
+Use a secret manager to supply the same token to hosts that read environment
+variables. With a persistent token, restarting the server alone requires no
+change to the host environment.
 
 This simple local credential is a deployment convention, not a full OAuth
 implementation. It protects against unauthenticated clients but cannot
@@ -180,6 +247,58 @@ token to the calculator. Authenticate the gateway to a dedicated backend
 instance with its own credential. Strip caller-supplied identity headers
 and accept verified caller context only from that gateway. Disable direct
 local-client access to that instance. Fail closed on missing policy or TLS.
+
+## Client acceptance criteria
+
+Run these checks manually with explicit approval, synthetic numbers and a
+bounded call budget. Keep real accounts, network exposure and provider
+charges out of CI. Record host version or test date, transport, protocol
+revision, authentication mode and redacted server events. Mark blocked
+checks pending. Require a successful observed call for each named client
+before claiming support for it.
+
+### Codex (Phase 3)
+
+Use the [Codex MCP configuration](https://developers.openai.com/codex/mcp/).
+For the HTTP build, start `./build/omarpn-mcp --http --token-file "$HOME/.config/omarpn-mcp/local.token"`
+with an operator-provisioned file. Supply the matching value in
+`OMARPN_MCP_TOKEN` to the Codex process. Example `~/.codex/config.toml` entry:
+
+```toml
+[mcp_servers.omarpn]
+url = "http://127.0.0.1:4848/mcp"
+bearer_token_env_var = "OMARPN_MCP_TOKEN"
+```
+
+- [ ] Confirm Codex discovers `calculate`. Ask “Use OmaRPN to find the
+  hypotenuse of a triangle with legs 3 and 4.” Match the observed tool call
+  and returned 5 to the answer in Codex.
+- [ ] Restart the server with the same file. Reconnect without changing the
+  Codex credential and repeat. Rotate the token, verify the old value fails
+  with 401, then refresh the client and confirm recovery.
+- [ ] When shipped, repeat the calculation with a directly launched stdio
+  child and with the stdio-to-Unix adapter. Record each path separately.
+
+### ChatGPT (Phase 5)
+
+Follow [OpenAI's connection and testing guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
+Use an authorized workspace and either a reachable HTTPS gateway with OAuth
+or an approved Secure MCP Tunnel targeting a supported HTTP or stdio server.
+The tunnel is a deployment option, not a fourth server transport. Do not
+give ChatGPT the developer's localhost URL or persistent local token.
+
+- [ ] Connect, complete authorization and scan tools. Verify that only
+  enabled tools appear. Check the actual protocol revision and schema.
+- [ ] In a new chat, ask the same triangle question. Match the ChatGPT tool
+  invocation and answer of 5 to an independent server event. Check that
+  a rejected calculation is reported as an error and a later valid call succeeds.
+- [ ] Revoke the test grant or disconnect the tunnel. Confirm new calls
+  through that route fail and an independently authorized client still works.
+  Remove temporary exposure and record which route was tested.
+
+If either client requires an older initialization flow, add a tested
+compatibility path before signing off. A local release may precede the
+ChatGPT check. Both checks are required for the combined interoperability claim.
 
 ## What the agent sees
 
@@ -302,7 +421,8 @@ the handle is an additional secret. Require both on every stateful call.
 Never infer ownership from a TCP connection, source IP, client label or
 JSON-RPC ID. HTTP requests can use different connections. Expire calculators
 on explicit close, inactivity, revocation or shutdown. Closing a stdio child
-also drops all its state.
+also drops all its state. In Unix mode, bind handles to the verified peer
+and connection and discard them on disconnect.
 
 1. Require a handle, expected revision and client-generated operation ID for
    each write. Serialize writes per calculator. Reject stale or foreign handles.
@@ -316,7 +436,8 @@ also drops all its state.
 4. Cache completed operation IDs with an argument fingerprint and response
    for a bounded period within the calculator. Replays return the same outcome.
    Reject reuse with different arguments. After an uncertain result, read the
-   revision before retrying. A reconnect may reuse a valid handle. Never recreate an expired one.
+   revision before retrying. An HTTP reconnect may reuse a valid handle.
+   Never recreate an expired one.
 
 [Restricted::Target](../../src/restricted.h) supports one reviewed result
 against an unchanged backend. It does not implement arbitrary stack transactions.
@@ -330,16 +451,30 @@ first usable local release.** Phases 4, 5 and 6 can start independently
 after Phase 3. Remote trials require Phase 5. The optional stateful and
 program tools do not block the stateless service.
 
+The milestones below follow the HTTP-first plan. For a stdio-only or
+Unix-only first build, bring the transport work in 3E or 3F forward to
+Phase 1. Substitute the selected transport's access and lifecycle checks
+for the HTTP checks in Phases 1–3. Leave unimplemented paths unchecked.
+The Unix adapter uses stdio framing without requiring a second server
+transport to be enabled.
+
 ### Phase 1 — TCP listener and operator console
 
-- [ ] **1A** Add an optional headless CMake target. Verify the HTTP dependency
-  on both supported architectures without changing existing frontend builds.
-- [ ] **1B** Implement loopback binding, port selection, local token creation,
-  permission checks, request authentication and orderly Ctrl+C shutdown.
-  Test collisions, restart, stale credentials and unavailable runtime storage.
-- [ ] **1C** Validate HTTP methods, Host, Origin and media types. Bound requests
+- [ ] **1A** Add a headless CMake target with selectable transports. Reject
+  an empty build selection. Test manual launches with missing, repeated,
+  mixed, unsupported and mismatched selectors, including piped stdin.
+  Verify no listener, token file or protocol output on failure.
+  Verify each enabled dependency on both supported
+  architectures without changing existing frontend builds.
+- [ ] **1B** Implement loopback binding, port selection, ephemeral tokens,
+  request authentication and orderly Ctrl+C shutdown. Test collisions,
+  invalid credentials, restart and unavailable runtime storage.
+- [ ] **1C** Add explicit persistent token files. Test owner and mode
+  checks, malformed files, restart continuity, rotation and rejection of
+  the old secret. Verify no leaks in normal, error or trace output.
+- [ ] **1D** Validate HTTP methods, Host, Origin and media types. Bound requests
   and timeouts before expensive work. Reject oversized or stalled input.
-- [ ] **1D** Add human and JSON console events, counters and redaction tests.
+- [ ] **1E** Add human and JSON console events, counters and redaction tests.
   Test a busy client alongside an idle one and verify clean shutdown.
 
 **Exit check.** A local probe reaches the authenticated endpoint without a
@@ -363,22 +498,31 @@ receives a structured division error and successfully calculates again.
 ### Phase 3 — Connecting harness and local release
 
 - [ ] **3A** Build `bin/mcp-test` with offline `--list`, `--case`, `--group`
-  and `--url`. Never stop an operator's server. In CI run a disposable
-  loopback listener with isolated runtime, config, cache and state directories.
+  and explicit attach or spawn modes. Verify that only a harness-launched
+  child defaults to stdio. Test unsupported defaults and explicit overrides.
+  Support both local HTTP token policies. Never stop an operator's server.
+  In CI explicitly select HTTP for a disposable loopback listener with
+  isolated runtime, config, cache and state directories.
 - [ ] **3B** Verify authentication, redirects, discovery, malformed requests,
   concurrent clients, disconnects, retries, log redaction and restart. Report
   per-case status, latency and totals with nonzero exit on failure.
 - [ ] **3C** Compare answers with independent numerical references. Use CLI
   parity only as an integration check. Score expected refusals separately.
-- [ ] **3D** Test an independent MCP host over HTTP. Publish setup instructions,
+- [ ] **3D** Pass the [Codex checks](#codex-phase-3) over HTTP. Publish setup instructions,
   supported revisions and headless installation checks on x86-64 and ARM64.
   Keep the existing Arch packages usable without the optional server.
 - [ ] **3E (optional)** Add stdio for hosts that need it. Verify schema and
   result parity, clean stdout, cancellation and child-process cleanup.
+- [ ] **3F (optional)** Add the Unix listener and stdio adapter. Test direct
+  harness and Codex access, malformed frames, wrong peers, unsafe paths,
+  duplicate names, reconnects and socket cleanup without opening a TCP port.
 
-**Exit check.** Reproduce the two-terminal walkthrough and exercise the
-same URL from a separate MCP host. Offline CI needs no model or external
-network. The release requires 3A–3D.
+**Exit check.** Reproduce the two-terminal walkthrough and pass the Codex
+acceptance criteria on the implemented transport. The planned HTTP release
+requires 3A–3D. Neither optional transport blocks it. If a different transport
+ships first, apply the same tool and host checks through its matching
+harness, and keep HTTP-specific milestones open. Offline CI needs no model
+or external network.
 
 ### Phase 4 — Reviewed mathematics
 
@@ -408,6 +552,8 @@ test and a rejection case. The Story and MCP catalogs remain independent.
 - [ ] **5D** Connect a second machine over a private LAN. Document credential
   rotation, emergency shutdown and rollback. Review remote exposure separately
   before permitting clients outside the trusted network.
+- [ ] **5E** Pass the [ChatGPT checks](#chatgpt-phase-5) via an approved
+  deployment. Verify discovery, actual tool use, recovery and revocation.
 
 **Exit check.** An authorized remote harness can run the arithmetic suite via
 HTTPS. Revoking it leaves another client working. Neither can bypass the gateway.

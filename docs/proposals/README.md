@@ -5,7 +5,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | Proposal | Scope |
 | --- | --- |
 | [Cross-platform support](CROSS_PLATFORM.md) | Share the calculator engine and interface across Omarchy, macOS, Windows, and iOS. |
-| [Standalone MCP server](MCP.md) | Serve agents over Streamable HTTP with a console, test harness and optional HTTPS gateway. |
+| [Standalone MCP server](MCP.md) | Plan HTTP, stdio and Unix socket access with a console, harness and Codex and ChatGPT acceptance tests. |
 | [Story problems in the CLI and TUI](LLM.md) | Use a local or hosted model to propose a calculation for isolated evaluation and review. |
 | [CLI session management](SESSION_MANAGEMENT.md) | Switch, inspect, copy, rename and delete sessions from the prompt. |
 | [Full-screen terminal calculator](TUI.md) | Omarchy terminal layouts, keyboard navigation, stack inspection, program editing and shared CLI sessions. |

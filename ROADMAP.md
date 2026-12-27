@@ -174,11 +174,11 @@ It runs in the foreground, logs tool activity to the console and owns its
 calculator state. It has no dependency on a running desktop or model provider.
 
 - [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
-- [ ] **Phase 1** — Start a loopback TCP listener with [local token authentication](docs/proposals/MCP.md#authentication-and-deployment) and console logging.
+- [ ] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
 - [ ] **Phase 2** — Serve MCP Streamable HTTP at `/mcp` with discovery and stateless `calculate`.
-- [ ] **Phase 3** — Connect the offline harness and an independent agent host. Release the localhost service with optional stdio compatibility.
+- [ ] **Phase 3** — Connect the offline harness and pass [Codex acceptance](docs/proposals/MCP.md#codex-phase-3). Keep Unix sockets and stdio optional. Only a harness spawning a child defaults to stdio.
 - [ ] **Phase 4** — Review scientific functions, quantities, fractions, matrices and precision limits.
-- [ ] **Phase 5** — Support LAN and remote clients through an HTTPS gateway with scoped authorization.
+- [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
 - [ ] **Phase 7** — Add private calculators, typed snapshots, step traces and atomic undo.
 - [ ] **Phase 8** — Explore bounded HP program analysis and tracing.
