@@ -1,4 +1,5 @@
 #include "http.h"
+#include "calculate.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -148,10 +149,14 @@ Response dispatch(const Request &request, const QJsonObject &rpc) {
         result.insert("capabilities", QJsonObject{{"tools", QJsonObject{}}});
     } else if (method == "tools/list") {
         if (params.contains("cursor")) return invalid();
-        result.insert("tools", QJsonArray{});
+        result.insert("tools", QJsonArray{toolDescription()});
     } else if (method == "tools/call") {
-        if (params.contains("arguments") && !params.value("arguments").isObject()) return invalid();
-        return error(-32602, "Unknown tool", id);
+        if (params.value("name") != "calculate") return error(-32602, "Unknown tool", id);
+        const auto content = calculate(params.value("arguments").toObject());
+        const auto text = QJsonDocument(content).toJson(QJsonDocument::Compact);
+        result.insert("isError", !content.value("ok").toBool());
+        result.insert("structuredContent", content);
+        result.insert("content", QJsonArray{QJsonObject{{"type", "text"}, {"text", QString::fromUtf8(text)}}});
     } else {
         return error(-32601, "Method not found", id);
     }

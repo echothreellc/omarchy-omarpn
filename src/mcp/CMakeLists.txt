@@ -44,3 +44,10 @@ target_link_libraries(omarpn-mcp PRIVATE PkgConfig::SIMDJSON)
 add_test(NAME mcp-protocol COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_protocol.py
          $<TARGET_FILE:omarpn-mcp>)
 set_tests_properties(mcp-protocol PROPERTIES TIMEOUT 45)
+
+target_sources(omarpn-mcp PRIVATE calculate.cpp)
+qt_add_resources(omarpn-mcp "mcp_tool" PREFIX "/mcp" FILES calculate.json)
+target_link_libraries(omarpn-mcp PRIVATE omarpn_core)
+add_test(NAME mcp-calculate COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_calculate.py
+         $<TARGET_FILE:omarpn-mcp>)
+set_tests_properties(mcp-calculate PROPERTIES TIMEOUT 45)

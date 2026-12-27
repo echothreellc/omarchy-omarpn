@@ -301,7 +301,12 @@ the bearer, JSON content type and Accept headers for JSON and event streams.
 ```
 
 For `tools/list`, change the method in both places and use a new ID.
-The result currently contains `"tools":[]`. Arithmetic arrives in 2C.
+The result lists only [calculate](../../src/mcp/calculate.json). For a
+calculation change both methods to `tools/call`, add `Mcp-Name: calculate`
+and add `"name":"calculate"` and `"arguments":{"tokens":["3","4","+"]}`
+to `params` alongside `_meta`. The stored value and display are both
+`"7"`. See [arithmetic fixtures](../../tests/mcp_calculate.py) for failures
+and precision options.
 
 Use a trusted local account and a private absolute `XDG_RUNTIME_DIR`.
 Ephemeral credentials require a filesystem supporting unnamed temporary

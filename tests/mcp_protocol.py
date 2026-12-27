@@ -39,7 +39,7 @@ def verify(port, secret):
         assert info["name"] == "omarpn-mcp" and info["version"]
         return result
 
-    assert post(message("tools/list"))["tools"] == []  # no prior discovery
+    assert [t["name"] for t in post(message("tools/list"))["tools"]] == ["calculate"]  # no prior discovery
     for id in ("", "λ" * 64, 0, 2**53 + 1, -(2**63), 2**63 - 1):
         discovery = post(message(id=id))
         assert discovery["supportedVersions"] == [VERSION]

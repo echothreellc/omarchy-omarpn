@@ -3,8 +3,8 @@
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
 and the [Phase 1 listener](../development/DEVELOPMENT.md#optional-mcp-listener)
-are implemented. The listener supports discovery and an empty tool list.
-Calculation and the connecting harness are planned.
+support discovery and the stateless `calculate` tool. The standalone
+connecting harness and host release checks are planned.
 Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
 
 Start it in a terminal, watch a client connect, and see which tools the agent
@@ -276,8 +276,8 @@ The [2A protocol tests](../../tests/mcp_protocol.py) cover
 [discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)
 and direct listing without a prior handshake. Include the
 [required per-request fields](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)
-in `params._meta` on each request. Until 2C the tools capability has
-an empty catalog. Unknown tools cannot enter the evaluator. The pinned
+in `params._meta` on each request. The only listed tool is
+`calculate`. Unknown tools cannot enter the evaluator. The pinned
 HTTP revision defines no core client notification. A well-formed
 `notifications/*` extension notification is acknowledged and ignored.
 It never cancels work or changes state.
@@ -714,7 +714,7 @@ No LAN listener, GUI or model provider is required.
 - [x] **2B** Add evaluator positions and precision-aware decimal formatting.
   Check repeated tokens, rounding and unchanged Story behavior. Run engine
   regressions and coverage before exposing the tool.
-- [ ] **2C** Expose only `calculate` through the MCP profile. Test schemas,
+- [x] **2C** Expose only `calculate` through the MCP profile. Test schemas,
   error codes, triangle, subtraction, division, square root and refusals.
 - [ ] **2D** Verify bounded parallel execution, deadlines, cancellation and
   recovery across independent clients. Complete the protocol matrix.
