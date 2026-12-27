@@ -8,7 +8,22 @@ The TUI’s **LLM Status** header shows the configured connection in red for
 HTTP and green for HTTPS. The label describes the URL without testing the
 connection. On narrow screens it appears below the title.
 
-See [live evaluation](../development/llm-evaluation.md) to benchmark models on curated questions.
+## What to expect from local models
+
+Start with a short question that gives the quantities, units and desired result.
+For example, try `/ask I drove 180 miles in 2 hours and 30 minutes. What was my average speed in mph?`
+
+**Check the proposed calculation and units before accepting.** A model can
+misread a ratio, skip a step or make an assumption when information is missing.
+For this trip, check that the calculation uses 2.5 hours for 2 hours and
+30 minutes. Dividing 180 miles by 2.5 hours gives 72 mph.
+
+Accuracy varies with the model, settings and complexity of the question.
+In our [v0.9.0 tests](../development/llm-14.md#llm-14c-live-evaluation)
+with a locally hosted Gemma 4 model, the solver got the right numerical
+answer for 8–9 of 10 basic problems (80–90%) and 34–41 of 49 supported
+problems overall (about 70–84%) across four modes. These scores exclude units.
+See [live evaluation](../development/llm-evaluation.md) to benchmark your own setup.
 
 ## Solver prerequisites and installation
 

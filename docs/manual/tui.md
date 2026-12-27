@@ -180,6 +180,8 @@ provider. Both help topics work offline.
 
 The `/ask` header displays `AI MAY MAKE MISTAKES - CHECK RESULTS`.
 Check the proposed calculation and units before accepting the result.
+See [what to expect from local models](models.md#what-to-expect-from-local-models)
+for a worked example, common mistakes and accuracy figures.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
 Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one diagnostic request.

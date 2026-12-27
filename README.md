@@ -40,10 +40,6 @@ Follow the [solver prerequisites and installation guide](docs/manual/models.md#s
 
 The model proposes an RPN calculation. OmaRPN runs it in isolation and previews the result. Here, `180 2.5 /` gives **72 mph**. You can edit the calculation, discard it or accept the result onto your stack.
 
-**What to expect from local models.** Start with short questions that state the quantities, units and desired result. In our [v0.9.0 tests](docs/development/llm-14.md#llm-14c-live-evaluation) with a locally hosted Gemma 4 model, the solver got the right numerical answer for 80–90% of basic problems and about 70–84% of supported problems overall. These scores exclude units. Accuracy varies with the model, settings and complexity of the question.
-
-The model can misread a ratio, skip a step or make an assumption when information is missing. **Check the proposed calculation and units before accepting.** For the example above, make sure the model used 2.5 hours for 2 hours and 30 minutes.
-
 ## Local MCP server
 
 OmaRPN includes `omarpn-mcp`, a Model Context Protocol (MCP) server. [Connect an AI agent](docs/manual/mcp.md) to let it find supported operations and run high-precision calculations locally. Each calculation starts with an empty stack and leaves your desktop and terminal sessions untouched.
