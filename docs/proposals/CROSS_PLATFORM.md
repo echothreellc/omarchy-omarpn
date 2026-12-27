@@ -137,7 +137,7 @@ for native builds. Reserve hands-on Mac testing for the installed experience.
 1. Make changes on Omarchy and run `bin/test` locally. Keep both Arch
    package jobs green. Run the additional numerical and coverage checks
    when changing arithmetic or backend behavior.
-2. Push the development branch for CI. Use `macos-15` for Apple
+2. Push the development branch for CI. Use `macos-26` for Apple
    silicon. Check runner
    availability before enabling each job and record `uname -m`, macOS,
    Apple Clang, Homebrew and dependency versions in the job log.

@@ -24,7 +24,7 @@ jobs:
         run: bash .github/ci/terminal-build
 
   macos:
-    runs-on: macos-15
+    runs-on: macos-26
     outputs:
       precision: ${{ steps.build.outputs.precision }}
     steps:
