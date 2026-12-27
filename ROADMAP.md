@@ -5,6 +5,133 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 Draw on HP 48G series conventions for command names, operand order and stack behavior where applicable.
 
+## How we plan releases
+
+Aim for small, independently useful releases. A user should be able to describe
+the main improvement in one sentence.
+
+- **Choose one headline capability.** Start with a task a user wants to
+  complete. Agree on the smallest useful version of that task and how to
+  verify it. Include a few related improvements when they fit.
+- **Keep scope stable.** Once implementation starts, put new ideas in the
+  topic lists below. Add work to the current release only when it fixes a
+  regression, removes a blocker or replaces an item we explicitly defer.
+- **Split early.** If a feature needs its own security review, extensive
+  numerical qualification or a separate interface design, consider giving it
+  a release of its own. Publish a useful subset once it meets its exit criteria.
+- **Improve delivery continuously.** Pick a small number of pipeline fixes
+  from the last retrospective. Keep the full release checks in place.
+  Larger automation projects can span releases.
+- **Finish the whole user experience.** Include tests, help and manual examples
+  with each milestone. Preserve existing sessions and document compatibility
+  changes. Follow the [release checklist](docs/development/releasing.md)
+  when the agreed scope is ready.
+- **Revisit the plan after shipping.** Before tagging, move shipped items to
+  [Completed](#completed) and leave unfinished work open. After verification,
+  link the retrospective, review feedback and confirm the next release scope.
+
+Reserve 1.0.0 for a calculator whose core workflows, saved data and public
+interfaces we are prepared to support long term. There is no target date.
+
+## Proposed release sequence
+
+Start with v0.10.0. Later versions describe a proposed order and can move
+as we learn. The topic lists below track individual tasks. Only the core
+scope agreed for a release determines when it is ready.
+
+### v0.10.0 — Refinement and reliability
+
+**Goal.** Resume everyday desktop calculations without retyping or losing
+precision.
+
+1. **Core scope.** Add searchable desktop history, recall the original
+   full-precision value, restore window dimensions and paste several numbers
+   onto the stack in order. Reject an invalid or oversized batch as a whole.
+2. **Release follow-up.** Prioritize [pipeline items 17 and 13](#next-up--release-pipeline)
+   after the [v0.9.0 retrospective](docs/development/releases/v0.9.0.md).
+   Detect skipped conversation tests and check GHCR readiness before tagging.
+   Start documentation checks with manual links and a worked example.
+3. **Candidates if capacity allows.** Choose at most one of named registers,
+   temperature differences or a focused solver accuracy fix. For solver work,
+   compare against the [approved baseline](docs/development/llm-14.md) and
+   retain every safety check. Leave the other candidates open.
+
+**Ready when** a user can paste a dataset, find and reuse a rounded result
+at full precision, undo the recall and reopen the desktop at a usable size.
+Verify the workflow at the minimum window size and with older saved sessions.
+
+### v0.11.0 — Algebraic mode
+
+**Goal.** Let users enter and edit conventional mathematical expressions
+and continue calculating with the result on the RPN stack.
+
+1. Keep RPN as the default. Make the active mode visible and let users
+   switch modes and save their preference in the desktop, CLI and TUI.
+2. Reuse the [algebraic expression engine](docs/manual/programs.md#algebraic-functions)
+   for operator precedence, parentheses and function calls. Support previous
+   answer recall and preserve full precision when placing results on the stack.
+3. Keep failed expressions editable without changing the stack or undo history.
+   Preserve existing RPN scripts and quoted expressions.
+
+**Ready when** users can evaluate `(3 + 4) * 5` in each frontend, switch to
+RPN and continue with the result. Verify that correcting an invalid expression
+works without losing the previous answer and that older sessions open in RPN.
+
+### v0.12.0 — Connected calculator
+
+**Goal.** Let an authorized remote client use a self-hosted calculator while
+keeping local use private by default.
+
+1. Follow [MCP phase 5](#local-mcp-server) for explicit network activation,
+   authenticated access and HTTPS or an approved tunnel. Keep local stdio
+   available independently.
+2. Document Docker Compose and Podman deployment, gateway isolation, health
+   checks and recovery. Test concurrent clients and failure handling.
+3. Qualify ChatGPT access and start phase 6 opt-in agent trials with repeatable
+   examples such as the Moon flight. Verify tool use, intermediate precision
+   and independent result checks.
+
+**Ready when** the deployment passes security review, rejects unauthorized
+requests, isolates clients and recovers from interruption. Verify the documented
+setup with a real client before claiming compatibility. Defer broader agent
+trials, persistent calculators and program tracing as needed.
+
+### v0.13.0 — Graphical calculator
+
+**Goal.** Explore a dataset and its fitted curve alongside the RPN stack.
+
+1. Implement [graphics phases 1–2](#graphics) with Stack, Graphics and Split
+   modes, axes, scaling, navigation and tracing.
+2. Deliver phase 3 with scatter plots and fitted regression curves. This
+   also completes statistics phase 11. Share plot data with the CLI report,
+   tabular export and interactive TUI view.
+3. Add phase 4 plotting of algebraic expressions and stored functions if it
+   fits. Ship statistical plotting first if function sampling needs more work.
+
+**Ready when** a user can plot observations, trace the fit and return to the
+unchanged stack. Check traced values against the engine and compare desktop,
+CLI and TUI results. Leave probability shading, curve analysis, polar and
+parametric plots for later.
+
+### v0.14.0 — Advanced mathematics
+
+**Goal.** Solve complex linear systems using the same stack conventions as
+real matrices.
+
+1. Implement [complex array phases 8A–8D](#vectors-and-matrices) in order,
+   from entry and storage through arithmetic, transpose and linear systems.
+2. Check compatibility and Matrix Writer support. Split advanced
+   decompositions and eigenpairs into a follow-up if they need more
+   numerical qualification.
+
+**Ready when** a user can enter, save, restore and solve a complex system,
+then verify the solution by multiplication. Check independent references,
+singular systems and recovery after errors.
+
+**Future release candidates.** Evaluate [advanced statistics](#statistics),
+[financial functions](#calculator-features) and the [desktop program editor](#user-defined-programs-and-functions)
+as separate releases. Revisit their order after the preceding retrospectives.
+
 ## Next up — release pipeline
 
 Use the [v0.9.0 timing reference](docs/development/releases/v0.9.0.md#ci-timings)
