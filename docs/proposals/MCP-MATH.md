@@ -103,3 +103,48 @@ of multiplicity at storage precision. The [factor adapter tests](../../tests/mcp
 inject engine failure results. The [transport suite](../../tests/mcp_math.py)
 checks unordered analytical roots, repeated roots, rounding collisions,
 unsupported shapes and recovery.
+
+## 4G Precision decision
+
+**Retain 64 significant storage digits.** The evaluated alternative would
+take up to 100 significant digits for both intermediates and the result,
+with nearest rounding after every token. A request for 100 places after
+the point in √2 would actually require 101 significant digits. Neither
+width is available through `significantDigits`, which controls display.
+
+The [independent tests](../../tests/mcp_math.py) compare Python Decimal
+with integer square root and an exact midpoint comparison at 64, 100 and
+101 digits. They check signed display ties separately. Padding the current
+stored result fails the higher-precision reference.
+
+For each width p, evaluate `1 1 10 p ^ / + 1 -`. Rounding after addition
+loses the increment and returns zero, whereas exact rationals give
+10⁻ᵖ. Reordering as `1 1 - 1 10 p ^ / +` preserves the small result.
+Increasing a fixed intermediate width moves the cancellation threshold.
+The separate experiment establishes references, not an end-to-end
+higher-precision evaluator. Before exposing one, define whether the
+guarantee covers each step or the expression, an error policy for
+ill-conditioned inputs, and bounds on adaptive precision, time and
+memory. Retest the entire operation set at the new width.
+
+### Bounded workload observations
+
+Sample stdio round trips in milliseconds from `tests/mcp_math.py` using
+the existing storage contract. Each row represents one synthetic request
+after warm-up. The architecture comparison uses an emulated ARM64 build.
+
+| Plan | x86-64 | ARM64 QEMU |
+| --- | ---: | ---: |
+| 63 powers of one at exponent 4096 | 0.37 | 6.14 |
+| 127 successive radian sines | 1.28 | 12.32 |
+| Exact intermediate of 256 digits, then subtraction | 0.19 | 3.65 |
+| 15 unit conversions | 0.26 | 4.14 |
+| Dot product of 32 pairs | 0.16 | 3.53 |
+| 4×4 product with 64-digit inputs | 0.24 | 3.85 |
+| Symmetric pair with mixed magnitudes | 0.16 | 2.14 |
+
+The samples include framing and scheduling. They do not establish a
+worst-case bound or native ARM64 performance. The engine checks computed
+exponents before powering and the typed adapters limit input sizes before
+native dispatch. The deadline remains cooperative. MPFR thread-local caches
+are released on the worker after every tool call, including failed calls.

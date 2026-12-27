@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 from mcp_lifecycle import running
+from mcp_approved import TOOLS
 
 
 def inventory(codex, home, port, token, config=None):
@@ -44,7 +45,7 @@ startup_timeout_sec = 5
             send("initialize", {"clientInfo": {"name": "omarpn-check", "version": "1"}}, 1)
             send("initialized", {})
             result = send("mcpServerStatus/list", {"serverName": "omarpn", "detail": "toolsAndAuthOnly"}, 2)
-            return any(entry["name"] == "omarpn" and "calculate" in entry["tools"]
+            return any(entry["name"] == "omarpn" and set(entry["tools"]) == set(TOOLS)
                        for entry in result.get("data", []))
         finally:
             proc.terminate()
@@ -76,5 +77,5 @@ if __name__ == "__main__":
                 if "http" in event:
                     print(event["event"], event.get("method", "-"), event["http"])
                     observed |= event.get("method") == "tools/list" and event["http"] == 200
-            print("calculate listed:", found)
+            print("all approved tools listed:", found)
             sys.exit(0 if found and observed else 1)

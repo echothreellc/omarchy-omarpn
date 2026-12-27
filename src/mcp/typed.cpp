@@ -35,6 +35,7 @@ TypedTool tool(QString name, QString description, int count, QJsonObject literal
     for (int i = 0; i < operations.size(); ++i) {
         auto op = operations[i].toObject();
         operators.append(op["token"]);
+        if (op["result"] != "fraction") op["storageDigits"] = 64;
         op["tool"] = name;
         op["limits"] = description;
         operations[i] = op;
@@ -133,11 +134,13 @@ TypedTool quantityTool() {
     const auto output = objectSchema({{"value", QJsonObject{{"type", "string"}}}, {"unit", unit},
                                       {"type", QJsonObject{{"const", "quantity"}}}});
     const QJsonObject speed{{"value", "1"}, {"unit", "m/s"}};
+    auto conversion = operation("convert", "Convert compatible units including speed, pressure and temperature",
+                                "source target", "quantity", {QJsonObject{{"value","65"},{"unit","mph"}}, speed, "convert"});
+    conversion["keywords"] = QJsonArray::fromStringList(units);
     return tool("calculate_quantity",
         "RPN quantities. For convert push source then target of value 1. Use deltaC/F/K for differences. "
         "Multiply m/s by s with *. Up to 32 tokens, 64 digits per number.", 32, input, output,
-        {operation("convert", "Convert compatible units including speed, pressure and temperature",
-                   "source target", "quantity", {QJsonObject{{"value","65"},{"unit","mph"}}, speed, "convert"}),
+        {conversion,
          operation("*", "Distance from speed and time", "speed time", "quantity",
                    {speed, QJsonObject{{"value","12"},{"unit","s"}}, "*"})}, quantities);
 }

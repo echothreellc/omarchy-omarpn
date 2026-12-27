@@ -21,13 +21,18 @@ def cases(port, token):
     body = json.dumps(rpc).encode()
     assert exchange(port, request(port, token, body, extra)) == 200
     assert exchange(port, request(port, b"canary", body, extra)) == 401
+    for name, args in (("list_operations", {"query": "canary"}),
+                       ("calculate_exact", {"tokens": ["932165/7"]})):
+        extra = headers("tools/call") + b"Mcp-Name: " + name.encode() + b"\r\n"
+        body = json.dumps(message("tools/call", name=name, arguments=args)).encode()
+        assert exchange(port, request(port, token, body, extra)) == 200
     assert not call(port, token, tokens=["canary", "\x1b[2J"])["ok"]
     assert not call(port, token, tokens=["345612"], trace=True)["ok"]
     assert not call(port, token, tokens=["567123", "0", "/"])["ok"]
 
 
 def redacted(logs, token):
-    for private in (token, b"canary", b"\x1b", b"345612", b"567123", b"Authorization"):
+    for private in (token, b"canary", b"\x1b", b"345612", b"567123", b"932165", b"Authorization"):
         assert private not in logs
     assert b"DIVISION_BY_ZERO" in logs and b"INVALID_TOKEN" in logs
     assert all(len(line) <= 1024 for line in logs.splitlines())
@@ -86,5 +91,5 @@ with tempfile.TemporaryDirectory() as tmp:
             assert b"831726" not in logs and b"1663452" not in logs
             if args:
                 summary = json.loads(logs.splitlines()[-1])
-                assert summary["ok"] == 1 and summary["failed"] == 3 and summary["rejected"] == 1
+                assert summary["ok"] == 3 and summary["failed"] == 3 and summary["rejected"] == 1
     terminal(root)

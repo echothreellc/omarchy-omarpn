@@ -5,7 +5,9 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QScopeGuard>
 #include <cmath>
+#include <mpfr.h>
 
 namespace Mcp {
 static QJsonObject toolDescription() {
@@ -90,11 +92,11 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
 const QJsonArray &tools() {
     static const auto descriptions = [] {
         QJsonArray result{toolDescription(), QJsonObject{
-        {"name", "list_operations"},
-        {"description", "Find enabled RPN operations by token or topic. Omit query to list all."},
-        {"annotations", QJsonObject{{"readOnlyHint", true}, {"openWorldHint", false}}},
-        {"inputSchema", QJsonObject{{"type", "object"}, {"additionalProperties", false},
-            {"properties", QJsonObject{{"query", QJsonObject{{"type", "string"}, {"maxLength", 64}}}}}}}
+            {"name", "list_operations"},
+            {"description", "Find enabled RPN operations by token or topic. Omit query to list all."},
+            {"annotations", QJsonObject{{"readOnlyHint", true}, {"openWorldHint", false}}},
+            {"inputSchema", QJsonObject{{"type", "object"}, {"additionalProperties", false},
+                {"properties", QJsonObject{{"query", QJsonObject{{"type", "string"}, {"maxLength", 64}}}}}}}
         }};
         for (const auto &tool : typedTools()) result.append(tool.schema);
         return result;
@@ -111,10 +113,13 @@ static QJsonArray operations() {
         if (op.token == "/") limit = "x != 0";
         if (op.token == "sqrt") limit = "x >= 0";
         if (op.angular) limit = "Set angleUnit to deg, rad or grad. Example uses deg. Exclude poles.";
+        auto keywords = op.aliases;
+        if (op.angular) keywords << "trigonometry" << "angle";
+        if (op.operands.isEmpty()) keywords << "constant";
         QJsonObject entry{{"tool", "calculate"}, {"token", op.token}, {"description", op.description},
                           {"inputs", op.inputs().trimmed()}, {"result", "real"}, {"limits", limit},
                           {"example", QJsonArray::fromStringList(op.example)},
-                          {"keywords", QJsonArray::fromStringList(op.aliases)}};
+                          {"storageDigits", 64}, {"keywords", QJsonArray::fromStringList(keywords)}};
         entries.append(entry);
     }
     for (const auto &tool : typedTools())
@@ -124,6 +129,9 @@ static QJsonArray operations() {
 
 QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
                         const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+    // Qt pool threads can retire independently. Release only this worker's
+    // MPFR caches, including after cancellation and domain errors.
+    const auto cleanup = qScopeGuard([] { mpfr_free_cache2(MPFR_FREE_LOCAL_CACHE); });
     if (name == "calculate") return calculate(arguments, cancelled, deadline);
     for (const auto &tool : typedTools()) {
         if (name != tool.schema["name"]) continue;
@@ -134,6 +142,7 @@ QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
         if (tokens.size() > limit) return failure("TOKEN_LIMIT", "Too many tokens.");
         return tool.evaluate(tokens, cancelled, deadline);
     }
+    if (name != "list_operations") return failure("INVALID_ARGUMENT", "Unknown tool.");
     const auto query = arguments.value("query");
     if (!arguments.isEmpty() && (arguments.size() != 1 || !query.isString() || query.toString().size() > 64))
         return failure("INVALID_ARGUMENT", "Expected optional query up to 64 characters.");
@@ -142,7 +151,8 @@ QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
     const auto term = query.toString().trimmed();
     for (const auto item : catalog) {
         const auto op = item.toObject();
-        const auto text = op["tool"].toString() + " " + op["description"].toString() + " " + op["keywords"].toVariant().toStringList().join(' ');
+        const auto text = op["tool"].toString() + " " + op["description"].toString() + " "
+                        + op["keywords"].toVariant().toStringList().join(' ');
         if (term == op["token"].toString() || text.contains(term, Qt::CaseInsensitive))
             matches.append(op);
     }

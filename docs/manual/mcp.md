@@ -16,6 +16,10 @@ and 4096. Trigonometry requires `angleUnit` set to `deg`, `rad` or `grad`.
 For example, `{"tokens":["30","sin"],"angleUnit":"deg"}` returns 0.5.
 Choose 1–64 `significantDigits` for display. Values are stored with up to
 64 significant digits after each step. Cancellation can reduce accuracy.
+For example, `1 1 10 100 ^ / + 1 -` loses the small increment when added
+to 1. Subtracting first in `1 1 - 1 10 100 ^ / +` retains `1e-100`.
+Requests for more than 64 display digits return `UNSUPPORTED_PRECISION`.
+Use `calculate_exact` for bounded rational work.
 
 Agents may send both inputs and answers to their provider.
 

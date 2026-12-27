@@ -238,6 +238,7 @@ def client_for(args):
                     child.kill()
                     child.wait()
                     raise Failure("child shutdown timeout")
+            check(child.returncode == 0, "child shutdown failed")
 
 
 def invoke(client, serial, method, **params):

@@ -155,7 +155,7 @@ there is a reproducible result for the relevant build and transport.
 | Findings | Owner milestone | Evidence required |
 | --- | --- | --- |
 | T001, T005 | 1A, 3D | Inspect linked targets and launch environment. Check a clean launcher with dummy environment and descriptor canaries. Exercise startup and a calculation with personal directories unavailable. |
-| T002, T013 | 2B–2C, each 4.x addition | Compare discovery and actual permissions to an independent five-token fixture. Reject aliases, quoted actions, units, profiles and provider or file actions. Verify a subsequent clean call. |
+| T002, T013 | 2B–2C, each 4.x addition | Compare discovery and actual permissions to the [independent approval fixture](../../tests/mcp_approved.py). Reject aliases, quoted actions, units outside the quantity tool, profiles and provider or file actions. Verify a subsequent clean call. |
 | T003 | 1C–1E, 3A–3D | With synthetic credentials check exact destination, proxy bypass, no redirects, busy port, restart and rotation. Record the operator trust assumption separately. These tests cannot establish server identity. |
 | T004, T010 | 1B, 2D, 3B, 6B | Measure peak memory, descriptors, queue depth and healthy-client latency under bounded concurrent, stalled and sequential loads. Verify overload responses, rate recovery and shutdown. Enforce the live host call budget independently. |
 | T006, T009, T017 | 1F, 2F, 3B | Place distinct canaries in labels, headers, IDs, invalid tokens and results. Capture all diagnostics on success, refusal and startup failure. Verify trace restrictions, bounded blocked stderr, drop counts and documented host dump settings. |
@@ -234,7 +234,7 @@ cross-phase risks remain open for the remaining verification matrix rows.
   identifiers, headers and credentials stay out of both logging formats.
   A terminal recorder could retain these traces. Use synthetic data only.
 - [Arithmetic fixtures](../../tests/mcp_calculate.py) cover T002, T013,
-  T015 and T016 with a separate five-operation fixture, schema checks,
+  T015 and T016 with a separate Phase 2 arithmetic fixture, schema checks,
   refusal codes, operand order, stored precision and recovery.
 - [Worker tests](../../tests/mcp_parallel.py) cover T004, T007 and T008.
   A disposable slow endpoint verifies overload, deadline and disconnect
@@ -367,3 +367,12 @@ No remote listener, session state or program authority is covered.
 
 Review [operation budgets](MCP-MATH.md#40d-approval-and-budgets) before
 adding an operator. A passing example alone cannot authorize expansion.
+
+[Phase 4 regression tests](../../tests/mcp_math.py) compare discovery and
+schema tokens against the approval fixture on all three transports and
+exercise every advertised example, refusal and recovery. [Trace tests](../../tests/mcp_trace.py)
+exclude discovery queries and exact operands even during scalar tracing.
+The [precision review](MCP-MATH.md#4g-precision-decision) records rounding
+evidence and bounded workload observations. Operations can still lose
+significant digits after cancellation. Continue the T008 review before
+raising limits, especially for iterative algorithms.

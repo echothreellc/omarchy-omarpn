@@ -1,13 +1,14 @@
-"""Independent Phase 4 references and bounded workload probes. No model."""
+"""MCP T008, T013, T015, T016. Independent references and bounded workload probes."""
 from decimal import Decimal, localcontext, ROUND_HALF_UP
 from fractions import Fraction
 from itertools import count
+from math import isqrt
 from statistics import median
 import sys
 from time import monotonic, sleep
 from types import SimpleNamespace
 
-from mcp_approved import SCALARS
+from mcp_approved import OPERATIONS, TOOLS
 from mcp_harness import client_for, invoke
 
 
@@ -50,13 +51,35 @@ def verify(client):
                       arguments=args)["structuredContent"]
 
     operations = search()["operations"]
-    assert [op["token"] for op in operations if op["tool"] == "calculate"] == SCALARS
+    tools = invoke(client, serial, "tools/list")["tools"]
+    assert [tool["name"] for tool in tools] == TOOLS
+    assert {op["tool"] for op in operations} == set(OPERATIONS)
+    for tool in tools:
+        name = tool["name"]
+        if name == "list_operations":
+            continue
+        assert [op["token"] for op in operations if op["tool"] == name] == OPERATIONS[name]
+        alternatives = tool["inputSchema"]["properties"]["tokens"]["items"]["oneOf"]
+        assert [a["enum"] for a in alternatives if "enum" in a] == [OPERATIONS[name]]
+        for forbidden in (["/save"], ["sto"], ["'+'"], ["fact"], ["dup"]):
+            assert not call(name, forbidden)["ok"]
+        assert not call(name, [], profile="Story")["ok"]
     assert [op["token"] for op in search(query="compound interest")["operations"]] == ["^"]
+    assert {op["token"] for op in search(query="trigonometry")["operations"]} == {"sin","cos","tan"}
+    assert [op["token"] for op in search(query="psi")["operations"]] == ["convert"]
     assert search(query=".*")["operations"] == []
     assert not search(query="x"*65)["ok"] and not search(profile="Story")["ok"]
     for op in operations:
+        assert op.get("storageDigits") == (None if op["result"] == "fraction" else 64)
         args = {"angleUnit": "deg"} if op["token"] in ("sin", "cos", "tan") else {}
         assert call(op["tool"], op["example"], **args)["ok"], op
+        # Remove an operand at each operation's arity boundary. Constants
+        # consume none, so exercise the extra-result boundary instead.
+        example = op["example"]
+        invalid = example[1:] if len(example) > 1 else ["1", *example]
+        failure = call(op["tool"], invalid, **args)["error"]
+        assert failure["code"] == ("STACK_UNDERFLOW" if len(example) > 1 else "RESULT_COUNT"), op
+        assert call(op["tool"], example, **args)["ok"]
 
     def scalar(text, **args):
         return call("calculate", text.split(), **args)
@@ -65,6 +88,9 @@ def verify(client):
     assert scalar("1 -4096 ^")["result"]["value"] == "1"
     assert scalar("1 4096 1 + ^")["error"]["code"] == "MAGNITUDE_LIMIT"
     assert scalar("2 -4097 ^")["error"]["tokenIndex"] == 2
+    for expression, answer in (("0 0 +", "0"), ("1 1 -", "0"), ("-1 0 *", "0"),
+                               ("0 1 /", "0"), ("0 sqrt", "0")):
+        assert scalar(expression)["result"]["value"] == answer
     assert scalar("1 ln")["result"]["value"] == "0"
     assert scalar("100 log")["result"]["value"] == "2"
     for text in ("0 ln", "-1 log", "-2 0.5 ^"):
@@ -193,6 +219,56 @@ def verify(client):
     assert matrix([["0", "-1"], ["1", "0"]], "egvl")["error"]["code"] == "DOMAIN_ERROR"
     assert matrix([["0"]*3]*3, "egvl")["error"]["code"] == "SHAPE_MISMATCH"
     assert roots([["1", "1"], ["1", "1"]]) == [0, 2]
+
+    # Higher-precision feasibility. Check square-root rounding using integers
+    # only. Compare to Decimal independently at 64, 100 and 101 significant digits.
+    for digits in (64, 100, 101):
+        scale = 10**(digits-1)
+        n = 2 * scale**2
+        floor = isqrt(n)
+        rounded = floor + (4*n > (2*floor+1)**2)
+        with localcontext() as ctx:
+            ctx.prec = digits
+            expected = Decimal(rounded).scaleb(1-digits)
+            assert Decimal(2).sqrt() == expected
+            if digits == 64:
+                stored = scalar("2 sqrt", significantDigits=digits)["result"]
+                assert Decimal(stored["value"]) == expected == Decimal(stored["display"])
+                assert scalar("2 sqrt", significantDigits=1)["result"]["value"] == stored["value"]
+                assert expected.as_tuple().exponent == -63
+            else:
+                assert expected != Decimal(stored["value"])
+                assert scalar("2 sqrt", significantDigits=digits)["error"]["code"] == "UNSUPPORTED_PRECISION"
+            # Form the small term from legal inputs even at 100 digits.
+            # A fixed-width intermediate loses it when added to 1.
+            small = Decimal(10) ** -digits
+            assert (1 + small) - 1 == 0
+            assert (1 + Fraction(small)) - 1 == Fraction(1, 10**digits)
+            text = f"1 10 {digits} ^ /"
+            assert Decimal(scalar(text)["result"]["value"]) == small
+            assert scalar("1 " + text + " + 1 -")["result"]["value"] == "0"
+            assert scalar("1 1 - " + text + " +")["result"]["value"] == f"1e-{digits}"
+    for sign in ("", "-"):
+        assert scalar(sign+"1 8 /", significantDigits=2)["result"]["display"] == sign+"0.13"
+    assert scalar("1 10 30 ^ inv + 10 30 ^ ^")["error"]["code"] == "INVALID_TOKEN"
+    assert scalar("1 1 10 30 ^ / + 10 30 ^ ^")["error"]["code"] == "MAGNITUDE_LIMIT"
+    assert scalar("1 1 +")["result"]["value"] == "2"
+
+    # Maximal representative plans. No brittle machine-specific timing assertion.
+    workloads = {
+        "power": ("calculate", ["1"] + ["4096", "^"]*63),
+        "trig": ("calculate", [large] + ["sin"]*127),
+        "fraction": ("calculate_exact", [large] + [large, "*"]*3 + ["1", "-"]*12),
+        "quantity": ("calculate_quantity", [q("1", "psi")] + [q("1", "kPa"), "convert"]*15),
+        "vector": ("calculate_vector", [[large]*32, [large]*32, "dot"]),
+        "matrix": ("calculate_matrix", [limit, limit, "*"]),
+        "spectrum": ("calculate_matrix", [[[large, "1"], ["1", "-1"]], "egvl"]),
+    }
+    for label, (name, tokens) in workloads.items():
+        start = monotonic()
+        result = call(name, tokens, **({"angleUnit": "rad"} if label == "trig" else {}))
+        assert result["ok"], (label, result)
+        print(f"{label} elapsed_ms={(monotonic()-start)*1000:.2f}")
 
 
 if __name__ == "__main__":

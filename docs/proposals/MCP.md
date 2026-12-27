@@ -3,7 +3,7 @@
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
 and the [Phase 1 listener](../development/DEVELOPMENT.md#optional-mcp-listener)
-support discovery and the stateless `calculate` tool. See the
+support read-only discovery and five stateless RPN calculation tools. See the
 [local setup and harness guide](../manual/mcp.md).
 Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
 
@@ -508,22 +508,19 @@ After release, plan compatibility and migration for changes. This flexibility
 applies only to MCP tools. Preserve negotiated protocol behavior and the
 desktop, CLI, TUI and Story interfaces.
 
-Phase 4 preparation will compare two encodings of the same calculation.
+The [Phase 4 comparison](MCP-MATH.md#40b-agent-interface) selected token arrays.
 
 | Encoding | Example arguments |
 | --- | --- |
 | Token array (implemented) | `{"tokens":["8","2","/"]}` |
-| Compact string (candidate) | `{"rpn":"8 2 /"}` |
+| Compact string (experiment only) | `{"rpn":"8 2 /"}` |
 
-Both must mean 8 divided by 2. For the candidate, define separators and
-literal grammar, bound input before splitting and retain zero-based token
-positions. Pass both forms through the same restricted validation and
-execution path. Never interpret a string as a terminal command or program.
-Choose one encoding unless evidence justifies maintaining both.
+Both represent 8 divided by 2. The server accepts only token arrays.
+Never interpret a token as a terminal command or program.
 
 Use read-only `list_operations` searches to find canonical tokens by task.
-For example, a search for “compound interest” could return `^` after its
-approval, with the order `y x ^`, an example and exponent limits. Search
+For example, a search for “compound interest” returns `^`
+with the order `y x ^`, an example and exponent limits. Search
 terms grant no execution rights. Require an explicit angle unit for
 trigonometry, independent of calculator settings. For stack underflow, report
 the failing token index and required and available stack depths so an
@@ -616,11 +613,18 @@ shapes in schema tests.
 Test timeout, cancellation and disconnect separately. Check the next valid
 call after every refusal.
 
-### Later tools
+### Additional tools
+
+The first five entries are available in Phase 4. The remaining entries
+require separate reviews for state or program access.
 
 | Tool | Contract |
 | --- | --- |
 | `list_operations` | Return only enabled operations, their operand and result types, examples and limits. Discovery grants no execution rights. |
+| `calculate_quantity` | Convert explicit quantities and multiply speed by time. |
+| `calculate_exact` | Return reduced rational components as strings. |
+| `calculate_vector` | Return a norm or dot product. |
+| `calculate_matrix` | Return a product, 2×2 determinant or symmetric 2×2 spectrum. |
 | `open_calculator`, `close_calculator` | Allocate or release a private calculator. Return a handle and initial revision on open. |
 | `get_display`, `get_stack` | Return formatted rows and modes or typed stored values, bottom to top with X last. Report entry separately. |
 | `run_steps` | Apply one bounded sequence of reviewed stack operations. Optionally return an indexed, size-limited trace. |
@@ -629,10 +633,9 @@ call after every refusal.
 | `get_memory`, `undo` | Inspect only this calculator's registers, or reverse its latest successful transaction. |
 | `trace_program` | Optionally inspect a validated, bounded in-memory subset. No general script runner. |
 
-The prototype returns one real result. Evaluate a small set of focused
-tools for conversions, exact arithmetic, vectors and matrices during
-Phase 4 preparation. Review each typed input and result schema separately. Use explicit precision
-limits in discovery. If an agent requests more precision than supported,
+The scalar tool returns one real result. The [typed tools](../../src/mcp/typed.cpp)
+have separate input and result schemas. Discovery reports the storage
+limit for decimal results. If an agent requests more precision than supported,
 return a capability error before evaluation.
 
 ## Console and privacy
@@ -856,9 +859,8 @@ See the [math review and evidence](MCP-MATH.md) for the preparation decisions.
 - [x] **4.0F** Review the evidence and freeze the initial 4A allowlist in
   an independent fixture. Record deferred operations and unresolved risks.
 
-**Exit check.** Document the chosen interface, approved operations and
-testable limits before enabling new mathematics. Preparation alone adds
-no server capabilities.
+**Exit check passed.** The [math review](MCP-MATH.md) records the interface,
+independent approval fixture and budgets.
 
 ### Phase 4 — Reviewed mathematics
 
@@ -874,12 +876,15 @@ no server capabilities.
   and output limits and independent numerical references.
 - [x] **4F** Review eigenvalues separately. Bound dimensions and iteration
   costs. Test convergence failures and independently verify unordered results.
-- [ ] **4G** Evaluate a separate higher-precision contract with independent
+- [x] **4G** Evaluate a separate higher-precision contract with independent
   rounding and cancellation tests. Keep current limits unless accuracy and
   resource bounds can be demonstrated.
 
-**Exit check.** Every advertised operation has a passing example, a boundary
-test and a rejection case. The Story and MCP catalogs remain independent.
+**Exit check passed.** The [math suite](../../tests/mcp_math.py) checks
+each advertised example, arity boundary, refusal and recovery. Story and MCP
+permissions remain independent. See the [precision decision](MCP-MATH.md#4g-precision-decision)
+for the retained 64-digit limit and the [manual](../manual/mcp.md) for
+supported shapes and unit rules.
 
 ### Phase 5 — Authenticated network deployment
 
