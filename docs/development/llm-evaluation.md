@@ -241,6 +241,8 @@ not establish a model ranking or cold-start times.
 
 ## Compare releases
 
+See the [v0.9.0 baseline and regression review](llm-14.md#llm-14c-live-evaluation).
+
 Review a complete, single-model run on the current dataset. Check the
 model revision, sampling settings, safety outcomes, pending human review
 and server hardware before selecting it. Record the rationale and any
