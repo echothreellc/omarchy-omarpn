@@ -79,3 +79,14 @@ followed by twenty 128-token calls summing 64 ones and taking the root.
 Observed stdio median / maximum round trip in ms on the Phase 3 binary
 was 0.34 / 0.79 on x86-64 and 3.93 / 46.94 on ARM64 under QEMU. These
 measurements include process scheduling and the cold worker.
+
+## 4.0F Readiness decision
+
+Proceed with [the independent scalar fixture](../../tests/mcp_approved.py).
+Reuse the existing canonical calculator spellings. Approve real power,
+natural and base-ten logs, pi, Euler's number and direct sine, cosine and
+tangent in addition to the five baseline operations. Keep aliases, factorial,
+inverse trig, generalized roots, percent and implicit mode selection outside
+the initial set. Require tests of each approved operation before shipping.
+Native cost and numerical checks remain per-milestone gates. The scoped
+HTTP decision covers these stateless tools. No live prompts are required.

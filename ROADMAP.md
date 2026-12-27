@@ -177,7 +177,7 @@ calculator state. It has no dependency on a running desktop or model provider.
 - [x] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
 - [x] **Phase 2** — Serve MCP Streamable HTTP at `/mcp` with discovery and stateless `calculate`.
 - [x] **Phase 3** — Connect the offline harness and pass [Codex acceptance](docs/proposals/MCP.md#codex-phase-3). Keep Unix sockets and stdio optional. Only a harness spawning a child defaults to stdio.
-- [ ] **Phase 4.0** — [Prepare the RPN interface for agents](docs/proposals/MCP.md#phase-40--preparation), compare encodings and review operation limits.
+- [x] **Phase 4.0** — [Prepare the RPN interface for agents](docs/proposals/MCP.md#phase-40--preparation), compare encodings and review operation limits.
 - [ ] **Phase 4** — Review scientific functions, quantities, fractions, matrices and precision limits.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.

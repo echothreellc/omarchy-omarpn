@@ -853,7 +853,7 @@ See the [math review and evidence](MCP-MATH.md) for the preparation decisions.
 - [x] **4.0E** Establish independent reference cases, refusal and recovery
   tests, and workload baselines on x86-64 and ARM64. Retain the 64-digit
   storage limit through 4F. Evaluate higher precision separately in 4G.
-- [ ] **4.0F** Review the evidence and freeze the initial 4A allowlist in
+- [x] **4.0F** Review the evidence and freeze the initial 4A allowlist in
   an independent fixture. Record deferred operations and unresolved risks.
 
 **Exit check.** Document the chosen interface, approved operations and
