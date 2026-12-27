@@ -51,6 +51,50 @@ use mean, positive variance and threshold in that order.
 
 Agents may send both inputs and answers to their provider.
 
+## Public tool contract
+
+The first packaged MCP release supports protocol revision `2026-07-28`
+by default and `2025-06-18` by explicit selection. Choose one at startup.
+A protocol revision controls framing and initialization independently of
+the application version. There is no automatic downgrade.
+
+| Tool | Input | Successful structured content |
+| --- | --- | --- |
+| `list_operations` | Optional string `query` | `ok` and an `operations` array with canonical tokens, tools, inputs, results, limits and examples |
+| `calculate` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
+| `calculate_quantity` | Quantities and operators | Quantity with `value` and `unit` |
+| `calculate_exact` | Integer or fraction tokens and operators | Reduced fraction with `numerator` and `denominator` |
+| `calculate_vector` | Vectors and an operator | Real or vector `value` |
+| `calculate_matrix` | Matrices and an operator | Real, vector or row-major matrix `value` |
+| `calculate_complex` | Two rectangular numbers and an operator | Complex `real` and `imaginary` components |
+| `calculate_statistics` | One decimal array and an operator | Real `value` |
+
+Calculation arguments use a `tokens` array in RPN order. Each call starts
+fresh. Read the input and output schemas from `tools/list`. Send numbers
+as decimal strings, including array cells. A calculation returns
+`{"ok":true,"result":{...}}` with a lowercase `type` in the result.
+Read `structuredContent` directly. The text content encodes the same JSON.
+
+A tool refusal sets `isError` and returns `ok: false` with `error.code`,
+`error.message` and, when applicable, a zero-based `error.tokenIndex`.
+Handle codes programmatically. Messages and discovery order may change.
+Malformed envelopes and unknown tools can fail at the JSON-RPC layer.
+A cancelled call may have no reply.
+
+| Codes | Recovery |
+| --- | --- |
+| `INVALID_ARGUMENT`, `INVALID_TOKEN`, `STACK_UNDERFLOW`, `RESULT_COUNT` | Check schema, spelling, operand order and count |
+| `DIVISION_BY_ZERO`, `DOMAIN_ERROR`, `INCOMPATIBLE_UNITS`, `SHAPE_MISMATCH`, `SINGULAR_MATRIX`, `UNRESOLVED_SPECTRUM` | Recheck the mathematical inputs |
+| `UNSUPPORTED_PRECISION`, `MAGNITUDE_LIMIT`, `TOKEN_LIMIT`, `STACK_LIMIT`, `WORK_LIMIT`, `OUTPUT_LIMIT` | Adjust precision, scale or workload |
+| `CANCELLED`, `TIMEOUT` | Check caller intent and available capacity before retrying |
+
+After first publication, preserve tool names, operand order, existing
+argument meanings, result shapes and error code meanings. Add operations
+and optional arguments compatibly. Version breaking changes explicitly and
+publish migration instructions. Resource limits can change with measured
+costs. Consult current discovery and handle unfamiliar codes as failures.
+
+
 ## Install and verify
 
 Follow the headless build instructions, then run these commands from the

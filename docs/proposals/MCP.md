@@ -561,9 +561,9 @@ order, stack effects and domains easy for agents to discover. Consider
 another language only if comparative tests show a compelling need that
 better examples, discovery and errors cannot address.
 
-The unreleased MCP tool contracts may change for correctness, security or
-agent usability. At the first public release, document the stable contracts.
-After release, plan compatibility and migration for changes. This flexibility
+The [public tool contract](../manual/mcp.md#public-tool-contract) covers
+all eight local tools and both protocol revisions.
+Version breaking changes and document migration. This policy
 applies only to MCP tools. Preserve negotiated protocol behavior and the
 desktop, CLI, TUI and Story interfaces.
 
@@ -998,7 +998,7 @@ both Arch architectures. Installation leaves activation to the user or
 an explicitly configured agent. This supersedes the Phase 3 packaging
 choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
 
-- [ ] **4.6A** Finalize the public contracts for seven stateless math tools
+- [x] **4.6A** Finalize the public contracts for seven stateless math tools
   and read-only discovery. Document supported protocol revisions, schemas,
   errors and compatibility expectations. Record the [local release review](MCP-THREAT-MODEL.md#review-and-release-decisions)
   including T003 and the trusted-loopback restriction.

@@ -1,5 +1,5 @@
 """MCP-T012. Explicit 2025-06-18 compatibility without implicit fallback."""
-from mcp_approved import TOOLS
+from mcp_approved import OPERATIONS, TOOLS
 from http.client import HTTPResponse
 import json
 from pathlib import Path
@@ -57,3 +57,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post(port, token, call)["structuredContent"]["error"]["code"] == "INVALID_TOKEN"
         call["params"]["arguments"]["tokens"] = ["8", "2", "/"]
         assert post(port, token, call)["structuredContent"]["result"]["value"] == "4"
+        # Both protocol revisions expose the same stateless tool contract.
+        call["params"] = {"name": "list_operations", "arguments": {}}
+        operations = post(port, token, call)["structuredContent"]["operations"]
+        for name, expected in OPERATIONS.items():
+            assert [op["token"] for op in operations if op["tool"] == name] == expected
+        call["params"] = {"name": "calculate_exact", "arguments": {"tokens": ["1/3", "1/6", "+"]}}
+        result = post(port, token, call)
+        assert not result["isError"]
+        assert result["structuredContent"]["result"] == {
+            "type": "fraction", "numerator": "1", "denominator": "2"}
+        assert json.loads(result["content"][0]["text"]) == result["structuredContent"]

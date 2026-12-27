@@ -1,9 +1,9 @@
 # OmaRPN MCP threat model
 
-**MCP.1.0 · Initial design review complete · Release review open**
+**Local contract reviewed · Package verification pending**
 Companion to the [server proposal](MCP.md). Covers the local stateless
-release in Phases 1–3. Later features have entry conditions below. The local
-listener and stateless arithmetic have regression tests. Release review
+release through Phase 4.6. Later features have entry conditions below. The local
+listener and stateless arithmetic have regression tests. Package verification
 remains open. [T003](#t003-local-http-server-identity) has a scoped acceptance extended in the [Phase 4 review](#phase-4-review).
 
 ## Decisions before implementation
@@ -465,3 +465,22 @@ supersede the Phase 4 resource samples for current local admission.
 T003 continues to cover the eight stateless math and discovery tools on
 trusted loopback. No new transport, state access or external authority.
 Native ARM64 performance and hostile multi-user deployment remain open.
+
+### Phase 4.6 local release review
+
+2026-12-26 · Implementation review by Codex of 1d98c0a plus the 4.6A
+contract fixtures. Scope is local, explicitly launched stateless tools.
+All 22 release MCP tests passed on x86-64, including the independent
+allowlist and the compatibility revision's discovery and fraction result.
+
+| Findings | Disposition and remaining exposure |
+| --- | --- |
+| T001–T002, T012–T015, T018–T019 | Verified by admission, protocol, lifecycle, legacy, option, peer and Unix tests. Trust the executable and same-account processes. Recheck on transport, authority or schema changes. |
+| T003 | Existing maintainer acceptance applies only to explicitly selected trusted loopback. Server substitution remains High. Prefer stdio or private Unix sockets. Reopen on any change of trust or permissions. |
+| T004, T007–T010, T016–T017 | Verified for the bounded workloads in Phase 4.5 and the current math, queue and console suites. Saturation, delayed native cancellation and numerical conditioning remain limitations. Recheck on budget or kernel changes. |
+| T005–T006 | Verified for the tested launch and redaction paths. The host controls inherited access and crash collection. Keep trace opt-in and exclude sensitive inputs. Review changes to launchers or logging. |
+| T011 | Verify dependency declarations and package contents for both architectures in 4.6C–D. Recheck on dependency or packaging changes. |
+| T020 onward | Deferred. Remote access, persistent calculator handles and arbitrary program execution remain unavailable. |
+
+This review supports packaging the inert executable. The release maintainer
+checks native package evidence and outstanding findings before publishing.
