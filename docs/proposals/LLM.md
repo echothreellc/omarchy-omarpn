@@ -1426,7 +1426,9 @@ Keep the CLI and TUI on one shared cache. Preserve incremental updates by hashin
 
 ### LLM-14 — Release qualification
 
-- [ ] **14A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
+See the [v0.9.0 qualification record](../development/llm-14.md).
+
+- [x] **14A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
 - [ ] **14B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
 - [ ] **14C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
 
