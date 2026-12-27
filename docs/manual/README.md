@@ -26,7 +26,7 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Local MCP calculator](mcp.md)**
 
-[Connect an agent](mcp.md#private-stdio-child) · [Verify with a Moon flight](mcp.md#verify-the-connection-with-a-moon-flight) · [Share a Unix socket](mcp.md#private-unix-socket) · [Tool contract](mcp.md#public-tool-contract)
+[Connect an agent](mcp.md#private-stdio-child) · [Verify with a Moon flight](mcp.md#verify-the-connection-with-a-moon-flight) · [Check interferometer precision](mcp.md#check-precision-with-a-nulling-interferometer) · [Share a Unix socket](mcp.md#private-unix-socket) · [Tool contract](mcp.md#public-tool-contract)
 
 ## Calculations
 
