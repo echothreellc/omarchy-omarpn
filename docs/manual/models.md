@@ -66,6 +66,11 @@ means it is configured. The provider connection remains untested.
 | Setup needed | Enter `/ask` to complete the model settings. |
 | Ready | Local requirements and model settings are in place. Status does not test the server or credentials. |
 
+On a fresh installation, **○ Provider** can appear above
+`llm_provider = openai` in **Model settings and diagnostics**. The latter
+is the default protocol. The checklist asks you to choose a provider because
+you haven't saved one or set a server URL yet.
+
 Interactive `/ask` requires a server URL, solver, decision model, embedding
 model and either `semantic` (the default) or `hybrid` retrieval. Install
 [sqlite-vec](#retrieval-diagnostics) for vector search. For a local Ollama
@@ -89,8 +94,9 @@ saved immediately. Esc returns to the calculator with those settings intact.
 Completing setup also returns to the calculator. Run `/ask` again to submit
 your question. Setup makes no requests and saves no question or command history.
 
-For an OpenAI-compatible endpoint, use `llm_provider openai`, its base URL
-including any `/v1` prefix, and models supported by that endpoint.
+For an OpenAI-compatible endpoint, enter `/config set llm_provider openai`.
+Set `llm_url` to the base URL including any `/v1` prefix, then choose models
+supported by that endpoint.
 For hosted services use HTTPS.
 For a server on your network, set `llm_url` to its full address, for
 example `http://192.168.1.20:11434`. Only loopback addresses skip confirmation for
@@ -416,7 +422,7 @@ Without discovery it uses the configured endpoint and model identity.
 When no revision is known, `/llm retrieval probe` asks before sending
 one embedding request for “OmaRPN. A square has four equal sides.” with
 the model's document prefix. Check the server, model and exact sample
-before pressing Enter. Enter alone declines. Approval covers one probe
+before answering `[y/N]?`. Enter alone declines. Approval covers one probe
 and leaves question consent unchanged. The first call saves a reference. A later
 dimension change or Euclidean distance above 0.01 between normalized
 vectors suggests a model change. The probe never discards catalog rows.
@@ -567,10 +573,19 @@ time for the current request. Esc or Ctrl+C cancels pending work.
 After a timeout, cancellation or server failure, you can continue calculating
 or repeat the diagnostic. OmaRPN discards late replies. No diagnostic
 executes generated text or changes your stack, undo history, results or
-command history in either execution mode. A valid example cannot establish schema enforcement.
-Each model has its own section. A ✓ marks a successful check, ○ means
-unknown and ✗ marks unsupported behavior. Advertised features come from
-provider metadata. A passing JSON schema example does not prove enforcement.
+command history in either execution mode.
+
+Read `/llm capabilities` by role. The solver and decision sections show
+JSON checks. The embedding section shows whether the model returned a vector.
+
+| Report entry | What it tells you |
+| --- | --- |
+| ✓ Verified | The model passed the check for this role. |
+| ✓ Example passed, enforcement unknown | The response matched the example schema. The server may still accept responses that violate it. |
+| Advertised | The provider listed the feature or limit in its metadata. |
+| ○ Unknown | OmaRPN has no evidence yet. |
+| ✗ Unsupported | The provider reports that the feature is unavailable. |
+
 Changing settings or reloading clears the evidence. A refreshed model list
 invalidates evidence when the revision changes or cannot be identified.
 

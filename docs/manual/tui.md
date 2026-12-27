@@ -42,6 +42,10 @@ appear alongside it. When space gets tight, the stack takes priority.
 
 <img src="../screenshots/tui-dark.png" width="850" alt="Dark TUI theme showing the stack and registers with a fraction, polar complex number, speeds, matrix, scientific notation and hexadecimal words above recent results and the editor">
 
+Long reports show [how many rows are hidden](#scrolling-long-reports).
+Try `/llm status` and press PgDn to move from the checklist to the settings.
+Press Esc to return.
+
 ## Finding an action
 
 Press F1 on a command such as `sqrt` to read its usage. Elsewhere F1
@@ -141,6 +145,7 @@ After these commands, type a space and pause for 500 ms or press Tab.
 | `/session` | Session commands. Only `help` is available with `--fresh`. |
 | `/session use`, `/session delete` | Existing session names, except with `--fresh`. Deletion still requires confirmation. |
 | `/full` | `regs`, `results`, `stack` and `vars`. Type a level number to inspect it directly. |
+| `/llm` | Model commands with descriptions. For example, `capabilities` shows local information and `test` sends a calculation to the solver. |
 | `/help` | Calculator operations and slash commands with short descriptions or usage syntax. Saved programs and functions are labeled. |
 
 Palette, shortcut and action searches ignore case. Exact names appear
@@ -197,12 +202,15 @@ provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
 Only loopback skips confirmation. For remote HTTP and HTTPS, check the
 provider, URL, connection and models. The prompt shows the API key variable
 name when configured. Remote HTTP exposes questions and any key in clear text.
-Scroll to the end, then enter `y` or `yes` in any letter case to approve. Enter alone declines.
+The `[y/N]?` input stays visible while you scroll. If the footer says
+**Scroll to answer**, use ↓ or PgDn until **Enter Submit** appears.
+Type `y` or `yes` in any letter case and press Enter to approve. Enter alone
+declines. Esc cancels at any point.
 Approval covers both `/ask` and `/llm retrieval test` until settings change,
 you reload the configuration, switch sessions or exit.
 
-A progress indicator shows the
-request number and elapsed time.
+While waiting for an answer, a spinner shows the request number and elapsed time.
+
 Type `/llm ` and pause or press Tab to see command descriptions. The
 [model tests](models.md#inspect-and-test-models) contact the provider as soon
 as you submit them. Esc cancels the current test and any remaining steps.

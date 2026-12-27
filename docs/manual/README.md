@@ -85,6 +85,15 @@ Hints usually show Esc. Press either key once for the current interaction and
 repeat to back out further. Neither key drops X, runs the draft or accepts a
 model answer. At an empty calculator prompt the stack stays unchanged.
 
+In the CLI and TUI, a yes/no question has its own input line. The capital
+`N` in `[y/N]?` means **No** is the default. Press Enter alone to decline,
+or type `y` or `yes` and press Enter to approve.
+
+```text
+Discard draft?
+[y/N]?
+```
+
 | Where you are | What one press does |
 | --- | --- |
 | Desktop keypad | Cancel a pending shift or mode first, then unfinished entry |

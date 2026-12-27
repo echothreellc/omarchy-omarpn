@@ -155,7 +155,7 @@ and `2 result` keep their RPN syntax. Shell help remains available with
 
 [Esc and Ctrl+G](README.md#cancelling-an-interaction) clear an unfinished
 line without executing it or adding it to history. On a continuation line,
-type `y` and press Enter to discard the whole draft. Press Enter alone to
+type `y` at `[y/N]?` and press Enter to discard the whole draft. Press Enter alone to
 keep editing. Esc waits briefly for a possible cursor or Alt key sequence.
 
 The CLI leaves function keys to your terminal and libedit configuration.
@@ -419,7 +419,9 @@ Press Enter to submit or Esc to cancel. Question and RPN editors both use `?`.
 Every `/ask` question, including conversion requests, uses the configured
 solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
 Check the destination with `/llm status`. Only loopback skips confirmation.
-Remote HTTP and HTTPS ask once per configuration and session.
+Remote HTTP and HTTPS ask once per configuration and session. Review the
+server URL, connection and models before answering `[y/N]?`. Enter alone
+declines. Approval also covers [retrieval tests](models.md#configure-ask).
 Remote HTTP sends questions and any API key unencrypted. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
