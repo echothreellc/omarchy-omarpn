@@ -745,7 +745,7 @@ Limit the question to 8 KiB, the entire HTTP response to 128 KiB after decompres
 
 ## Shared restricted calculation API
 
-Share a small in-memory evaluator with the [MCP calculate tool](MCP.md#shared-transactions-and-recovery). Either feature can ship independently. Keep networking, credentials, session access and user interaction outside `omarpn_core`.
+Share a small in-memory evaluator with the [MCP calculate tool](MCP.md#first-tool). Either feature can ship independently. Keep networking, credentials, session access and user interaction outside `omarpn_core`.
 
 1. Define a reviewed catalog with canonical token, operand and result types, stack effect, examples and allowed profiles. Derive the model reference and MCP calculation descriptions from it. New engine commands remain unavailable until explicitly reviewed.
 2. Start the story profile with an empty backend, decimal input and real literals, `+`, `-`, `*`, `/` and `sqrt`. Accept only complete signed decimal strings with an optional fractional part. Limit literals to 64 digits. Use engine precision throughout. Phase 10 adds reviewed scalar functions with explicit angle handling and operand limits. Phase 11 extends only the story profile with validated quantity literals and controlled conversion. Apply the same numeric limits to each magnitude. Keep fractions and statistics outside this profile.
@@ -753,7 +753,7 @@ Share a small in-memory evaluator with the [MCP calculate tool](MCP.md#shared-tr
 4. Evaluate on private state with a 250 ms calculation deadline. Require each nonzero intermediate and final magnitude to be at least 10⁻²⁵⁶ and less than 10²⁵⁷. Check cancellation between operations and bound individual operation costs before dispatch. A deadline alone cannot interrupt a running arithmetic call. Reject errors and nonfinite results. Return a typed `Backend::Value` and display information.
 5. On explicit acceptance push the complete value once through a shared backend operation. Preserve prior stack values, modes, registers and LAST X. Record one undo step. Never parse the rounded preview. Discard stale results if the session, entry or revision changed. Reject acceptance during entry or with all 100 stack levels occupied, preserving undo and redo.
 
-MCP may separately permit shared stack reads, keypresses and transactions. The story profile never inherits those permissions. Never pass generated text to `Terminal::Workspace::submit()`, script loading, external editors, filename completion, the shell or an MCP client. A proposal such as `["42","2","*","/save","/tmp/example"]` fails before the first operation.
+The standalone MCP server may separately permit stack reads, keypresses and transactions on a private agent calculator. The story profile never inherits those permissions. Never pass generated text to `Terminal::Workspace::submit()`, script loading, external editors, filename completion, the shell or an MCP client. A proposal such as `["42","2","*","/save","/tmp/example"]` fails before the first operation.
 
 ## Terminal and privacy boundaries
 

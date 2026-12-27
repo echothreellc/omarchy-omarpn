@@ -167,14 +167,17 @@ Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnosti
 
 See the [MCP design proposal](docs/proposals/MCP.md) for the architecture, tool interface, and transaction model.
 
-Let an AI assistant use the running calculator through the Model Context Protocol (MCP). In shared mode, users can follow the calculation on screen, undo it, or continue by hand.
+Build `omarpn-mcp` as a standalone calculator for agents alongside the CLI and TUI.
+It runs in the foreground, logs tool activity to the console and owns its
+calculator state. It has no dependency on a running desktop or model provider.
 
-- [ ] Add an opt-in setting, off by default. Connect a separate MCP stdio bridge to the running app through a local Unix socket restricted to the current user.
-- [ ] Expose tools to read the display, stack, and memory, send key sequences, evaluate RPN expressions, select the base and angle unit, and undo a calculation.
-- [ ] Use the [shared calculator engine](docs/development/DEVELOPMENT.md#building-another-frontend) and return stored values as full-precision strings alongside formatted display values and errors.
-- [ ] Show an activity indicator during shared calculations. Apply each sequence as one undoable action and restore the prior state if any step fails.
-- [ ] Offer an isolated mode with its own stack, registers, modes, and history so an assistant can calculate without touching the user's session.
-- [ ] Limit tools to calculator operations. Exclude arbitrary code execution and unrestricted clipboard access.
+- [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
+- [ ] **Phase 1** — Run the headless server, local stdio adapter and stateless `calculate` tool with privacy-safe console events.
+- [ ] **Phase 2** — Connect an offline harness, verify independent answers and publish the first standalone release.
+- [ ] **Phase 3** — Add private agent calculators, typed snapshots, step traces and atomic undo.
+- [ ] **Phase 4** — Review additional operations, quantities, exact fractions, matrices and precision limits.
+- [ ] **Phase 5** — Explore bounded HP program analysis and tracing.
+- [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
 
 ## Cross-platform support
 
