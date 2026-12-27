@@ -833,7 +833,9 @@ or external network.
 
 ### Phase 4.0 — Preparation
 
-- [ ] **4.0A** Inventory engine operations, existing restrictions, type
+See the [math review and evidence](MCP-MATH.md) for the preparation decisions.
+
+- [x] **4.0A** Inventory engine operations, existing restrictions, type
   support and reusable tests. Identify gaps without extending permissions.
 - [ ] **4.0B** Draft discovery, tool boundaries, typed results, angle units
   and recovery errors. Compare the [RPN encodings](#rpn-for-agents) with
