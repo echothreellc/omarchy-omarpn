@@ -35,3 +35,28 @@ no new refusal or precision regressions, and either net wins on at least
 three distinct prompts or at least 10% lower median input tokens on paired
 successes with no extra calls. Treat these as pilot decision thresholds,
 not statistical significance. Report B-only capabilities separately.
+
+## Prototype boundary
+
+Build both servers in a development directory. Only A is installed.
+B runs over stdio. HTTP, Unix and trace are unavailable on B.
+
+```sh
+cmake -S . -B build/mcp48 -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_MCP_PILOT=ON
+cmake --build build/mcp48 --target omarpn-mcp omarpn-mcp-pilot -j2
+```
+
+B exposes `calculate` and `list_operations`. Discovery includes a domain
+and runnable examples. Use decimal strings for real literals. Supply exact
+numbers as `{"fraction":"1/3"}` or `{"fraction":"2"}` for every operand.
+Quantities have value and unit, complex numbers real and imaginary parts.
+Nested arrays are matrices. A flat array followed by a statistics operator
+is a sample, otherwise it is a vector. Use the existing y x operator order
+and the original domain result shapes. Only scalar calls take display and
+angle options. Unit conversion requires the explicit convert token.
+
+Dispatch selects exactly one existing evaluator per request. This preserves
+its work budget, deadline, exact fractions and typed validation without
+allowing cross-domain coercion or reinterpreting a failed operation.
+Mixed tasks use separate calls on both sides. No new arithmetic, state
+or implicit conversion is part of this comparison.

@@ -1074,7 +1074,7 @@ evaluation. Use the same engine, precision, operation set and budgets.
   two each for exact fractions, quantities, complex numbers, vectors,
   matrices and statistics, three mixed-domain tasks, one refusal and one
   control requiring no calculator. Score capabilities unique to B separately.
-- [ ] **4.8B** Prototype B behind an explicit development option. Specify
+- [x] **4.8B** Prototype B behind an explicit development option. Specify
   typed literals, ambiguity handling, operand order, result types, exactness
   and permitted conversions. Preserve RPN and read-only discovery.
 - [ ] **4.8C** Verify numerical parity, lifecycle and refusal behavior
