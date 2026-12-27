@@ -390,6 +390,54 @@ distinguish programs running as the same OS user. Use separate instances
 and OS accounts for separate trust boundaries. A remote host's localhost
 refers to the host itself. Never send the local token to a different machine.
 
+### Deployment profiles
+
+Use the same calculator core and stateless tool contracts in all three
+profiles. The profile describes how the operator deploys the calculator.
+It does not add a CLI flag or change tool permissions.
+
+| Profile | Intended use | Lifecycle and connection |
+| --- | --- | --- |
+| **Local** | Omarchy desktop and local coding agents | Launch the native executable over stdio per agent, or explicitly start a private Unix listener for sharing. Loopback HTTP requires the T003 trust assumptions. |
+| **Isolated** | Agents with Docker or Podman on a host that can run Linux containers | Launch one disposable, network-disabled container per agent. Communicate over stdio. Keep calculator data in memory and remove the container on exit. |
+| **Service** | Multiple clients, self-hosted AI platforms and authorized remote agents | Run persistent stateless replicas behind an HTTPS gateway. Only the gateway accepts client traffic. Keep backend connectivity private and authenticated. |
+
+Prefer Local on Omarchy. Choose Isolated for a portable runtime or per-agent
+resource controls. Choose Service when clients need a shared endpoint and
+the operator can manage authorization, availability and revocation.
+
+**Proposed isolated launch.** After [Phase 4.7](#phase-47--container-distribution),
+pull the public image first. The following examples assume a published
+0.9.0 tag. Pin its verified digest for repeatable deployments. Configure
+the agent to launch one of these commands with stdin open and no TTY.
+
+```sh
+docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges ghcr.io/echothreellc/omarpn-mcp:0.9.0 --stdio
+podman run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges ghcr.io/echothreellc/omarpn-mcp:0.9.0 --stdio
+```
+
+The runtime pulls the image outside the calculator's network namespace.
+The calculator needs no host mounts, provider credentials or persistent
+storage. Apply CPU, memory and process limits per container. Keep protocol
+messages on stdout and diagnostics on stderr.
+
+**Proposed service topology.** [Phase 5](#phase-5--authenticated-network-deployment)
+adds a separate service configuration. The gateway terminates TLS, checks
+authorization and enforces caller quotas before forwarding requests.
+
+```mermaid
+flowchart LR
+    Agents[Authorized MCP clients] -->|HTTPS| Gateway[Gateway]
+    Gateway -->|Private authenticated connection| A[Calculator replica A]
+    Gateway -->|Private authenticated connection| B[Calculator replica B]
+```
+
+Start with one replica. Independent stateless calls can run on any healthy
+replica without synchronizing calculator state. All callers sharing a
+replica share its resource limits and failure domain. Keep application
+budgets and gateway controls in force as capacity changes. Publishing
+the calculator port directly is outside this design.
+
 ### LAN and remote access
 
 Keep remote access disabled by default. Require a separate threat-model
@@ -1042,8 +1090,8 @@ configuration. Confirm the container exits and is removed on disconnect.
   overload and replica loss. Verify that quotas, revocation and caller
   isolation hold across replicas and unrelated clients make progress.
 - [ ] **5J** Document self-hosted AI platform setup and operations. Explain
-  when to use the local executable, isolated stdio container or shared
-  service. Verify deployment from a clean host, agent registration, an
+  when to use each of the [three deployment profiles](#deployment-profiles).
+  Verify deployment from a clean host, agent registration, an
   authorized calculation, credential rotation, revocation and rollback.
 
 **Exit check.** An authorized remote harness can run the arithmetic suite via
