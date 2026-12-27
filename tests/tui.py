@@ -1373,6 +1373,14 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"undo\r/quit\r")
     assert (state / "sessions/edits/history").read_bytes().splitlines() == [b"2 3 +", b"129 2 *", b"undo"]
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"7\r'2+3\r")
+        t.expect(b"Invalid expression")
+        t.send(b"\x15'2+3' eval +\r\x0c")
+        t.expect(b"12")
+        t.send(b"/quit\r")
+
     with launch("--session", "multiline", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
         t.send(b"42\r7\033[200~8\n99\n\033[201~\x0c")

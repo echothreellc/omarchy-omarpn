@@ -90,7 +90,9 @@ to disable syntax colors alone, or use `--no-color` for monochrome output.
 
 Up and Down move between display rows, then recall commands at the edges. Ctrl+P and Ctrl+N browse history from any row.
 
-Use Shift+Enter to insert a newline. If your terminal sends plain Enter
+An unmatched single quote no longer continues a draft automatically.
+Use Shift+Enter to insert a newline before closing the quote. If your
+terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
 newlines for review and undoes in one step. Enter submits the draft as
 one command, joining physical lines with spaces. Soft wraps are visual only.

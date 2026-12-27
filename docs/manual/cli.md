@@ -336,8 +336,8 @@ protocol. See [the command-line examples](../development/DEVELOPMENT.md) for det
 
 ## Multiline editing
 
-At the interactive prompt, press **Enter** inside a program or an open
-single-quoted expression to continue at `...>`. Nested programs work with
+At the interactive prompt, press **Enter** inside an open program to
+continue at `...>`. Nested programs work with
 either `<< >>` or `« »`. Closing the outer program pushes a program object.
 To store it immediately, include its quoted name and `sto` on the closing line.
 
@@ -362,6 +362,17 @@ X 1  -2
 
 End any calculation line with a backslash (`\`) to keep writing. For
 example, enter `3 square \` and then `4 square + sqrt` to get 5.
+
+An unmatched single quote no longer starts a continuation. Close the quote
+before pressing Enter or use an explicit backslash to split an expression.
+As with other RPN errors, earlier tokens on the line can still run. For
+example, `3 'rate` pushes 3 before reporting the missing quote.
+
+```text
+omarpn> '2 + \
+...> 3' eval
+X 1  5
+```
 
 While the continuation prompt is visible, enter a command on its own line.
 

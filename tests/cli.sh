@@ -1195,6 +1195,9 @@ EOF
     session=$(printf '[3 4]\n/export vector ~/two words.csv\ny\n/import vector ~/two words.csv\n/quit\n' |
         HOME="$XDG_STATE_HOME" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
     [[ $(cat "$XDG_STATE_HOME/two words.csv") == '3,4' && $session == *'Imported '* ]]
+    session=$(printf "%s\n" 7 "'2+3" stack "'2+3' eval" /history /quit |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session != *'...> '* && $session == *'Invalid expression'*'X 1  7'*'X 1  5'*"2  '2+3"*"4  '2+3' eval"* ]]
     # A complete draft is evaluated and remembered once. Discarded lines never run.
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --no-color --fresh' /dev/null <<'EOF'
 << -> x
@@ -1205,7 +1208,7 @@ inv
 square »
 >> power2 sto
 3 power2
-'double(x) =
+'double(x) = \
 x * 2' define
 4 double
 clear 99 \
