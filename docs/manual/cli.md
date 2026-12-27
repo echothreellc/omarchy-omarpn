@@ -420,7 +420,7 @@ Every `/ask` question, including conversion requests, uses the configured
 solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
 Check the destination with `/llm status`. Loopback skips question approval.
 Remote HTTP and HTTPS ask once per configuration and session by default. Review the
-server URL, connection and models before answering `[y/N]?`. Enter alone
+server URL, connection and models before answering `[y/N/always]?`. Enter alone
 declines. Approval also covers [retrieval tests](models.md#provider-approvals).
 Remote HTTP sends questions and any API key unencrypted. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.

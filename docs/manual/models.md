@@ -114,7 +114,7 @@ itself is unchanged. Check the new destination before setting the name again.
 
 Before contacting a remote HTTP or HTTPS server, both terminals ask once
 per configuration and session for each kind of access. Review the server,
-models, credential variable and possible charges. At `[y/N]?`, press Enter
+models, credential variable and possible charges. At `[y/N/always]?`, press Enter
 to decline, type `y` or `yes` for this session, or type `always` to save
 that approval in the shared terminal configuration.
 

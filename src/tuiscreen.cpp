@@ -335,11 +335,11 @@ void appHeader(const QString &label = {}, bool shortcut = false) {
 void inputLine(int row, const Draft &draft, const std::wstring &marker) {
     const int col = cells(marker) + 2;
     const int width = COLS - col - 1;
-    if (marker == L"[y/N]?") {
+    if (marker == L"[y/N]?" || marker == L"[y/N/always]?") {
         put(row, 1, marker, col - 2);
         put(row, 2, L"y", 1, COLOR_PAIR(2));
         put(row, 4, L"N", 1, A_BOLD);
-        put(row, 6, L"?", 1, A_BOLD | COLOR_PAIR(3));
+        put(row, col - 2, L"?", 1, A_BOLD | COLOR_PAIR(3));
     } else put(row, 1, marker, col - 2, A_BOLD | COLOR_PAIR(3));
     size_t start = draft.cursor;
     int left = 0;
@@ -1144,7 +1144,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             if (destination && !atEnd)
                 drawHints({"↓  " + QObject::tr("Scroll to answer"), "Esc  " + QObject::tr("Cancel")});
             else drawHints(footer);
-            if (destination && input) inputLine(LINES - 3, *input, L"[y/N]?");
+            if (destination && input) inputLine(LINES - 3, *input, L"[y/N/always]?");
             else if (input) {
                 const bool color = (mode == StoryMode::Edit || mode == StoryMode::Setup) && engine && highlightInput;
                 const int top = LINES - lines - 2;

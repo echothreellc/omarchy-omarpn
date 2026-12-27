@@ -103,8 +103,8 @@ struct Palette {
         }
         return lines.join('\n');
     }
-    QString confirmationPrompt() const {
-        return "[" + style("y", "\033[32m") + "/" + bold("N") + "]" + label("?") + " ";
+    QString confirmationPrompt(bool remember = false) const {
+        return "[" + style("y", "\033[32m") + "/" + bold("N") + (remember ? "/always]" : "]") + label("?") + " ";
     }
     QString questionPrompt(const Terminal::Llm::QuestionDestination &target) const {
         using Terminal::Llm::ConsentStyle;
@@ -672,7 +672,8 @@ int main(int argc, char **argv) {
         attachProgramIO();
         sessions.persist();
         print(report, full);
-        CliEditor::setup(engine, fresh, colors.enabled && config.highlight, colors.confirmationPrompt().toUtf8());
+        CliEditor::setup(engine, fresh, colors.enabled && config.highlight,
+                         colors.confirmationPrompt().toUtf8(), colors.confirmationPrompt(true).toUtf8());
         sessions.onAppend = CliEditor::remember;
         sessions.onReset = [](const History &history) {
             CliEditor::resetHistory(history.limit, history.lines);

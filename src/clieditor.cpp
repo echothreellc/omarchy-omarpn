@@ -38,7 +38,7 @@ struct Editor {
     History *history = history_init();
     const Backend *engine = nullptr;
     bool fresh = false, continuing = false;
-    QByteArray confirmation;
+    QByteArray confirmation, providerConfirmation;
     bool highlight = false;
     QString question;
     bool allowDrop = false, dropped = false;
@@ -221,7 +221,8 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
 char *prompt(EditLine *) { return editor().prompt.data(); }
 }
 
-void CliEditor::setup(const Backend &engine, bool fresh, bool highlight, const QByteArray &confirmation) {
+void CliEditor::setup(const Backend &engine, bool fresh, bool highlight,
+                      const QByteArray &confirmation, const QByteArray &providerConfirmation) {
     auto &e = editor();
     e.engine = &engine;
     e.fresh = fresh;
@@ -240,6 +241,7 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight, const Q
     el_set(e.line, EL_BIND, "^G", "cancel-draft", nullptr);
     e.highlight = highlight;
     e.confirmation = confirmation;
+    e.providerConfirmation = providerConfirmation;
     el_wset(e.line, EL_GETCFN, nextCharacter);
 }
 
@@ -289,7 +291,8 @@ struct PromptMode {
 bool CliEditor::confirmModel(const QString &prompt, bool *remember) {
     PromptMode mode;
     if (!mode.active) return false;
-    fprintf(stdout, "%s\n%s", prompt.toUtf8().constData(), editor().confirmation.constData());
+    const auto &marker = remember ? editor().providerConfirmation : editor().confirmation;
+    fprintf(stdout, "%s\n%s", prompt.toUtf8().constData(), marker.constData());
     fflush(stdout);
     QByteArray answer;
     bool accepted = false;

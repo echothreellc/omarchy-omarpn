@@ -202,7 +202,7 @@ provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
 Loopback skips question approval. For remote HTTP and HTTPS, check the
 provider, URL, connection and models. The prompt shows the API key variable
 name when configured. Remote HTTP exposes questions and any key in clear text.
-The `[y/N]?` input stays visible while you scroll. If the footer says
+The `[y/N/always]?` input stays visible while you scroll. If the footer says
 **Scroll to answer**, use ↓ or PgDn until **Enter Submit** appears.
 Type `y` or `yes` in any letter case and press Enter to approve. Enter alone
 declines. Esc cancels at any point.

@@ -151,7 +151,7 @@ class Terminal:
 
     def confirmation(self):
         raw = b""
-        while b"[y/N]?" not in plain_text(raw):
+        while b"[y/N/always]?" not in plain_text(raw):
             raw += self.expect("?") + b"?"
         return raw
 
@@ -299,7 +299,7 @@ def check_security(env, server, config, native):
             def finish(token):
                 raw = term.expect(token)
                 before = plain_text(raw)
-                assert b"[y/N]?" not in before
+                assert b"[y/N" not in before
                 if tui:
                     term.close_report()
                 return raw
@@ -357,7 +357,7 @@ def check_security(env, server, config, native):
         with terminal(env, "--fresh") as term:
             for command in ("/llm test", "/llm retrieval test repeated"):
                 term.send(command + "\r")
-                assert b"[y/N]?" not in plain_text(term.expect("llm_api_key_env"))
+                assert b"[y/N" not in plain_text(term.expect("llm_api_key_env"))
                 if tui:
                     term.close_report()
         saved = config.read_text()
@@ -410,9 +410,9 @@ def check_security(env, server, config, native):
             term.send("Y\r" if native else "YeS\r")
             term.expect("llm_api_key_env")
             term.send("/ask repeated question\r")
-            assert b"[y/N]" not in plain_text(term.expect("llm_api_key_env"))
+            assert b"[y/N" not in plain_text(term.expect("llm_api_key_env"))
         else:
-            assert b"[y/N]" not in plain_text(term.expect("No question was sent"))
+            assert b"[y/N" not in plain_text(term.expect("No question was sent"))
             if tui:
                 term.close_report()
     assert not server.calls
@@ -435,7 +435,7 @@ def check_security(env, server, config, native):
         provider = "Ollama" if native else "OpenAI-compatible"
         if tui:
             term.expect("Available Models")
-        assert b"[y/N]" not in plain_text(term.expect("Provider: " + provider))
+        assert b"[y/N" not in plain_text(term.expect("Provider: " + provider))
         endpoint = f"http://127.0.0.1:{server.server_port}" + ("" if native else "/v1")
         term.expect("API endpoint: " + endpoint)
         term.expect("Solver model: demo")
@@ -450,7 +450,7 @@ def check_security(env, server, config, native):
         if tui:
             term.close_report()
         term.send("/llm test\r")
-        assert b"[y/N]" not in plain_text(term.expect("Test Result:"))
+        assert b"[y/N" not in plain_text(term.expect("Test Result:"))
         result_style = term.expect("2 + 2 = 4")
         assert (b"\x1b[32m" if tui else b"\x1b[1;32m") in result_style, result_style
         assert len(server.calls) == 1
@@ -508,7 +508,7 @@ def check_security(env, server, config, native):
         with terminal(env, "--fresh") as term:
             term.send("/llm models\r")
             output = term.expect(expected)
-            assert b"private-canary" not in output and b"[y/N]" not in plain_text(output)
+            assert b"private-canary" not in output and b"[y/N" not in plain_text(output)
         assert len(server.calls) == 1, (mode, [call[:2] for call in server.calls])
         server.calls.clear()
     server.mode = "normal"
@@ -551,7 +551,7 @@ def check_tls(root, env, config):
                     assert b"always" in prompt and b"fixture-only" not in prompt
                     assert len(tls.calls) == before
                     term.send(answer + "\r")
-                assert b"[y/N]?" not in plain_text(term.expect(expected))
+                assert b"[y/N" not in plain_text(term.expect(expected))
                 assert len(tls.calls) == before + int(expected == "2 + 2 = 4")
                 if tui:
                     term.close_report()
@@ -788,7 +788,7 @@ def check_tui_ask(env, server):
         term.expect("•")
         term.expect("Cancel")
         term.send("private trip\r")
-        assert b"[y/N]" not in plain_text(term.expect("How many hours?"))
+        assert b"[y/N" not in plain_text(term.expect("How many hours?"))
         term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("Scroll")
         term.send(" !! /quit\r")
@@ -989,7 +989,7 @@ def check_review(env, server, config, execution):
         term.send("/llm inspect on\r")
         term.expect("scrollback")
         term.send("/ask private price 20% off\r")
-        assert b"[y/N]" not in plain_text(term.expect("Question: private price 20% off"))
+        assert b"[y/N" not in plain_text(term.expect("Question: private price 20% off"))
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
         term.expect("RPN: 100 0 /")
@@ -1254,7 +1254,7 @@ highlight = {highlight}
         assert not server.calls
         term.send("/llm capabilities test\r")
         report = term.expect("Example passed, enforcement unknown")
-        assert b"[y/N]" not in plain_text(report) and b"Solver model" in report
+        assert b"[y/N" not in plain_text(report) and b"Solver model" in report
         assert b"\x1b[32m" in report and "✓".encode() in report
         term.expect("Decision model  ·  classifier")
         term.expect("Embedding model  ·  embed")
@@ -1332,7 +1332,7 @@ highlight = {highlight}
                 term.close_report()
             if vectors:
                 term.send("/llm retrieval probe\r")
-                assert b"[y/N]?" not in plain_text(term.expect("probe = recorded"))
+                assert b"[y/N" not in plain_text(term.expect("probe = recorded"))
                 assert len(server.calls) == 1
                 assert server.calls[0][3]["input"] == ["OmaRPN. A square has four equal sides."]
                 server.calls.clear()
@@ -1341,7 +1341,7 @@ highlight = {highlight}
                 term.expect("sqlite-vec unavailable")
                 assert not server.calls
             else:
-                assert b"[y/N]" not in plain_text(term.expect("Indexing batch 1 of "))
+                assert b"[y/N" not in plain_text(term.expect("Indexing batch 1 of "))
                 term.expect("function percent 1.0000")
                 term.expect("selected =")
                 assert server.calls[-1][3]["input"] == ["private discount !!"]
@@ -1469,7 +1469,7 @@ highlight = {highlight}
             term.expect("47123")
             term.send("/ask private-blocked-question\r")
             before = term.expect("No question was sent")
-            assert b"[y/N]" not in plain_text(before) and b"Setup complete" not in before
+            assert b"[y/N" not in plain_text(before) and b"Setup complete" not in before
             if tui:
                 term.close_report()
             term.send("1 +\r")
