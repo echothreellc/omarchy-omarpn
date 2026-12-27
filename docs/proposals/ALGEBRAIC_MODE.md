@@ -123,6 +123,10 @@ redo and return the original source range. Keep existing RPN eval semantics.
 
 ## MCP servers
 
+MCP algebraic support can ship as soon as the shared expression compiler
+and restricted MCP execution path are ready. It does not depend on
+single-tick entry, CLI or TUI mode switching, or changes to `/ask`.
+
 Add a stateless `calculate_expression` tool alongside [calculate](../manual/mcp.md)
 across stdio, Unix sockets and HTTP. Tool choice selects notation per call.
 Never switch a connection or share a terminal session.
@@ -178,7 +182,8 @@ generated infix and editable ALG proposals to separate review.
    translations, README examples and shell completions. Test ALG review,
    edits, rejection, stale replies and repeated acceptance with loopback
    providers in `tests/llm.py`. Run `bin/test`.
-4. **ALG.3.1 MCP** — Compare equivalent expression and token calls across
+4. **ALG.3.1 MCP** — Can ship before ALG.2.1 and ALG.2.2. Compare
+   equivalent expression and token calls across
    transports. Test missing angle units, forbidden calls, excessive depth,
    expanded budgets and interleaved clients. Update discovery, the manual
    and harness, then run the MCP-enabled CTest suite.
