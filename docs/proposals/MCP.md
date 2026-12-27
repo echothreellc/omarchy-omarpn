@@ -1093,7 +1093,7 @@ evaluation. Use the same engine, precision, operation set and budgets.
   Set model-request and spending limits before starting, including retries
   and follow-ups. A trial can require multiple requests. Keep live runs
   outside CI. No larger evaluation is required for this decision.
-- [ ] **4.8F** Report paired outcomes, failure examples, costs and
+- [x] **4.8F** Report paired outcomes, failure examples, costs and
   uncertainty. Require safety and mathematical parity. Recommend B only
   if comparable task success comes with a clear practical benefit. Retain
   A if evidence is inconclusive. A single model cannot establish performance
@@ -1103,6 +1103,10 @@ evaluation. Use the same engine, precision, operation set and budgets.
 trials. A recommendation alone does not change the published contract.
 Any replacement needs a separate decision on the Phase 5 compatibility
 criterion before changing the eight-tool baseline.
+
+**Decision.** [The 80-trial pilot](../development/mcp-pilot.md#phase-48f-decision)
+retains the eight-tool interface. B remains a development-only stdio
+prototype. The Phase 5 compatibility requirement stands.
 
 #### Offline schema measurements
 

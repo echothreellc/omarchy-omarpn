@@ -186,7 +186,7 @@ calculation. It has no dependency on a running desktop or model provider.
 - [ ] **Release verification** — Record passing installed-package jobs on native x86_64 and aarch64 before publishing v0.9.0.
 - [x] **Phase 4.7** — [Build and automate publication of a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Use isolated stdio on AMD64 and ARM64.
 - [ ] **Container release** — Verify both native runners, signed index, provenance, SBOMs and anonymous pulls from GHCR.
-- [ ] **Phase 4.8** — [Compare specialized and unified typed RPN tools](docs/proposals/MCP.md#phase-48--mcp-interface-evaluation) before Phase 5. Measure schema overhead offline and cap the optional pilot at 80 agent trials.
+- [x] **Phase 4.8** — [Compare specialized and unified typed RPN tools](docs/proposals/MCP.md#phase-48--mcp-interface-evaluation) before Phase 5. The [80-trial pilot](docs/development/mcp-pilot.md#phase-48f-decision) favored keeping the eight-tool contract pending stronger evidence.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.

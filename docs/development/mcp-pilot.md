@@ -160,3 +160,59 @@ interruption prevented a fair outcome. Eight B trials ended with HTTP 500.
 Five captured responses reported invalid tool arguments with incomplete
 JSON. The first three causes are unknown. No corresponding errors occurred
 on A. Provider failures are separate from calculator refusals.
+
+## Phase 4.8F decision
+
+**Keep A as the production interface.** Preserve the eight-tool contract
+for Phase 5. Retain B only as an opt-in research target. It missed the
+first-round success threshold. Neither design produced a verified answer
+on most tasks with this model and request budget.
+
+| Observed metric across both rounds | A, specialized | B, unified |
+| --- | ---: | ---: |
+| Verified passes in 39 comparable trials per side | 4 | 3 |
+| Math passes in 35 comparable math trials per side | 2 | 1 |
+| Correct precision refusals | 0/2 | 0/2 |
+| Correct no-tool controls | 2/2 | 2/2 |
+| Total model requests, including interruptions | 105 | 87 |
+| Median reported initial prompt tokens | 2,088.5 | 1,640 |
+| Known input tokens | 230,422 | 137,341 |
+| Known output tokens | 5,098 | 5,106 |
+| Requests with token counts | 105 | 78 |
+| Median measured trial seconds | 1.95 | 2.51 |
+| Executed discovery calls | 12 | 22 |
+| Executed calculation calls | 53 | 26 |
+| Calculation calls accepted by the evaluator | 6 | 6 |
+| Unexecuted proposals at the turn limit | 28 | 19 |
+
+The first four rows exclude the interrupted pair. Resource metrics include
+all observed work, even in failed trials. Missing usage is unknown, as is
+cache reuse. The initial prompt median fell about 21.5% with B. Fewer
+executed calls partly reflect aborted or skipped calculations. No math
+question passed on both sides in the same round, so there is no paired
+successful math cost comparison.
+
+Across 39 pairs, A alone passed twice, B alone once, both passed twice
+and neither passed 34 times. Dropping all eight provider-error pairs
+leaves the same three discordant outcomes among 31 pairs. The repetitions
+reuse prompts and are not independent evidence across model families.
+
+A selected the expected first calculation tool in 31 of the 33 non-control
+trials where it executed a calculation. B had only one calculation name.
+Of the rejected calculations, A produced 19 result-count errors, 17
+invalid tokens and 11 stack underflows. B produced 10, 7 and 3 respectively.
+All verified passes succeeded without a failed calculation first.
+Neither design recovered a verified answer after a rejected calculation.
+
+A verified the combination question twice. B verified the cube once.
+In its other attempt B raised 9 to the ninth power instead of cubing it.
+A once echoed 25 feet through the calculator and relabeled the result as
+metres. Neither model configuration requested 100 digits from the tool,
+so the offline precision refusal worked but the agent failed to communicate
+the limit. No mixed-domain task passed.
+
+Before spending more on model trials, test clearer operand examples and
+compact, targeted discovery in the offline harness. Keep evaluator limits
+and independent numerical checks intact. These findings apply to this
+Granite and Ollama setup with short turns. They cannot establish a general
+advantage for specialized tools or isolate the effect of the token cap.
