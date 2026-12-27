@@ -1104,8 +1104,11 @@ trials. A recommendation alone does not change the published contract.
 Any replacement needs a separate decision on the Phase 5 compatibility
 criterion before changing the eight-tool baseline.
 
-**Decision.** [The 80-trial pilot](../development/mcp-pilot.md#phase-48f-decision)
-retains the eight-tool interface. B remains a development-only stdio
+**Decision.** Retain the eight-tool interface after the
+[Granite pilot](../development/mcp-pilot.md#phase-48f-decision) and
+[Codex replication](../development/mcp-pilot.md#decision-after-codex-replication).
+Codex verified 40/40 sessions per interface. The unified version used
+more input tokens and one extra discovery call. B remains a development-only stdio
 prototype. The Phase 5 compatibility requirement stands.
 
 #### Offline schema measurements

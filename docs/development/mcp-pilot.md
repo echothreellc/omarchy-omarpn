@@ -296,3 +296,20 @@ B made one unfiltered `list_operations` call before the second vector norm.
 Medians include startup and concurrent sessions. Treat timing as descriptive.
 The host aggregates usage across the session. Internal request counts and
 account charges are unknown. No separate paid API was used.
+
+### Decision after Codex replication
+
+**Keep the eight-tool interface.** Codex tied on every prompt. The unified
+prototype had no unique wins and did not meet the prespecified threshold
+of 10% lower median input with no extra calls. Its median session input
+was higher in both rounds. Across both rounds B used 8.9% more total
+input and 42.8% more uncached input. Removing both repetitions of the
+vector norm, the only prompt with a discovery call, still leaves higher
+median input for B (40,644 versus 34,638.5).
+
+The smaller offline B schema did not predict Codex session costs. The
+trace also shows variation in host wrapper activity and caching. This
+pilot cannot identify a cause or establish a universal advantage for A.
+The corpus reached a ceiling on Codex. For future evaluation, prioritize
+harder mixed-domain tasks and measure what the host actually presents
+to the model. No change to the Phase 5 compatibility baseline is needed.
