@@ -75,6 +75,10 @@ jobs:
           chown -R tester build/ccache
           runuser -u tester -- ccache --zero-stats
 
+      - name: Verify cached objects, invalidation and instrumentation
+        if: inputs.task == 'test'
+        run: runuser -u tester -- python3 tests/compiler_cache.py
+
       - name: Build and test
         if: inputs.task == 'test'
         run: .github/ci/test-session bin/test

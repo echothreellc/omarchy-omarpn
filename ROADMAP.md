@@ -33,7 +33,7 @@ retaining the checks in the [release checklist](docs/development/releasing.md).
   tags the verified commit, monitors publication and verifies downloads.
   Support resuming after interruption without reusing a tag or replacing
   published assets.
-- [ ] **6. Cache compilation with ccache.** Separate caches by architecture,
+- [x] **6. Cache compilation with ccache.** Separate caches by architecture,
   toolchain and build configuration. Measure cache hits and elapsed time on
   clean and incremental builds. Keep untrusted PR caches out of release jobs.
 - [ ] **7. Prebuild CI images.** Include build and test dependencies in pinned

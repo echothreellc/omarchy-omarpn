@@ -362,6 +362,13 @@ plus preprocessed hits, misses, hit rate and storage use. Counters reset after
 restore. Compare the build phase with the job duration in **CI timings** to
 see how much time remains in setup, transfers and tests.
 
+Run `python3 tests/compiler_cache.py` with GCC and ccache installed to compare
+uncached and cached objects, change a header and check that warm builds restore
+coverage notes and sanitizer instrumentation. The probe uses a disposable
+cache under `build/` and runs in both native test jobs. To measure a full
+rebuild, run `cmake --build build --clean-first -j"$(nproc)"` twice with the
+same dedicated `CCACHE_DIR`. Use `ccache -s` to check the counters after each run.
+
 ## CI timing and retries
 
 After metadata validation, [Test](../../.github/workflows/test.yml) starts
