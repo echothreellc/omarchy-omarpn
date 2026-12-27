@@ -1060,6 +1060,80 @@ configuration. Confirm the container exits and is removed on disconnect.
   x86_64 Podman, Codex discovery and a local registry with synthetic
   platform manifests. Public signing and publication require a release tag.
 
+### Phase 4.8 — MCP interface evaluation
+
+Before Phase 5, decide whether one typed RPN calculator improves agent
+performance enough to justify changing the interface. Compare **A**, the
+seven Phase 4.7 calculation tools plus `list_operations`, with **B**, a
+unified `calculate` plus `list_operations`. Keep A as the default during
+evaluation. Use the same engine, precision, operation set and budgets.
+
+- [ ] **4.8A** Freeze a reusable offline corpus, independent answers,
+  tolerances, expected refusals and scoring rules before seeing model
+  results. Select 20 synthetic pilot prompts covering three scalar cases,
+  two each for exact fractions, quantities, complex numbers, vectors,
+  matrices and statistics, three mixed-domain tasks, one refusal and one
+  control requiring no calculator. Score capabilities unique to B separately.
+- [ ] **4.8B** Prototype B behind an explicit development option. Specify
+  typed literals, ambiguity handling, operand order, result types, exactness
+  and permitted conversions. Preserve RPN and read-only discovery.
+- [ ] **4.8C** Verify numerical parity, lifecycle and refusal behavior
+  offline. Review type confusion, intermediate growth and cumulative work
+  limits across domains. Keep arbitrary programs, state and filesystem
+  access unavailable. Remeasure both actual schemas before live trials.
+- [ ] **4.8D** Extend the evaluation harness to run paired prompts in fresh
+  contexts with identical instructions and randomized interface order.
+  Record model, host, protocol, revisions and settings. Score verified
+  answers, first-attempt success, valid arguments, tool selection, precision,
+  appropriate refusals, recovery, latency, retries and unnecessary calls.
+  Track discovery, input and output tokens, cache usage and cost separately.
+- [ ] **4.8E** With explicit approval, run one model on 20 prompts with
+  both interfaces. Review after 40 trials. Stop for a fundamental failure
+  or exhausted budget. Otherwise repeat once for **80 trials maximum**.
+  Set model-request and spending limits before starting, including retries
+  and follow-ups. A trial can require multiple requests. Keep live runs
+  outside CI. No larger evaluation is required for this decision.
+- [ ] **4.8F** Report paired outcomes, failure examples, costs and
+  uncertainty. Require safety and mathematical parity. Recommend B only
+  if comparable task success comes with a clear practical benefit. Retain
+  A if evidence is inconclusive. A single model cannot establish performance
+  across model families. Further trials belong to optional Phase 6.
+
+**Exit check.** Record the decision and evidence, including any skipped
+trials. A recommendation alone does not change the published contract.
+Any replacement needs a separate decision on the Phase 5 compatibility
+criterion before changing the eight-tool baseline.
+
+#### Offline schema measurements
+
+Measured at `361d047` using tiktoken 0.14.0 and `o200k_base`. Both supported
+stdio protocol revisions returned identical tool definitions. Counts cover
+compact UTF-8 JSON arrays with sorted keys, excluding JSON-RPC framing.
+The input projection retains names, descriptions and input schemas. The
+full array also includes annotations and declared output schemas.
+
+| Interface | Input bytes | Input tokens | Full bytes | Full tokens |
+| --- | ---: | ---: | ---: | ---: |
+| A, eight live tool definitions | 5,277 | 1,501 | 10,366 | 2,781 |
+| B, illustrative typed union | 3,928 | 1,140 | 8,591 | 2,318 |
+| Control, two tools with unmerged input alternatives | 4,935 | 1,440 | 9,598 | 2,618 |
+
+The typed draft shares operator names and array shapes, wraps exact literals
+and retains domain descriptions. It saves 361 input tokens (24.1%) versus
+61 (4.1%) for consolidation alone. Both alternatives are sizing examples
+without executable validation. Actual client formatting, deferred tool
+loading and caching affect billed usage. An unfiltered `list_operations`
+call adds 4,577 tokens for structured content or 9,744 for the full result
+including text. These are alternative counts of the same response.
+
+Reproduce with [the offline measurement script](../../tests/mcp_schema_cost.py)
+and a cached vocabulary. The script defaults to `build/encodings` or uses
+`TIKTOKEN_CACHE_DIR`. It requires no provider credentials.
+
+```sh
+python3 -B tests/mcp_schema_cost.py build/omarpn-mcp
+```
+
 ### Phase 5 — Authenticated network deployment
 
 **Required acceptance criterion — Phase 4.7 backward compatibility**
