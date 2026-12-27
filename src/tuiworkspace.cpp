@@ -661,6 +661,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         view.message = messages.simplified();
         if (messages.trimmed().contains('\n')) {
             view.report = messages.trimmed().split('\n');
+            if (reply.action == Terminal::Action::None && !reply.topic.isEmpty()) view.reportTitle = reply.topic;
             if (reply.action == Terminal::Action::LlmStatus) {
                 view.reportTitle = QObject::tr("LLM Status");
                 view.reportScheme = Terminal::Llm::endpoint(config.value("llm_url")).scheme();

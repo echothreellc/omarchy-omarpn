@@ -513,7 +513,8 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
     std::vector<PanelRow> rows;
     const bool modelHelp = title == QObject::tr("Help") &&
         (lines.value(0) == "/llm COMMAND" || lines.value(0) == "/ask QUESTION");
-    const bool checklist = title == "/ask" || title == QObject::tr("LLM Status");
+    const bool capabilities = title == QObject::tr("Model Capabilities");
+    const bool checklist = capabilities || title == "/ask" || title == QObject::tr("LLM Status");
     const int noticeStyle = A_BOLD | COLOR_PAIR(scheme == "https" ? 2 : 4);
     int noticeRows = 0;
     if (scheme == "http" || scheme == "https") {
@@ -559,6 +560,7 @@ void report(const QStringList &lines, int &scroll, int height, const QString &ti
             }
             rows.push_back({text.substr(start, end - start)});
             if (checklist) rows.back().decorate(style, start);
+            if (capabilities && !line.startsWith(' ')) rows.back().boldFrom = 0;
             if (modelHelp && !start && line.startsWith('/')) {
                 rows.back().boldFrom = 0;
                 rows.back().boldUntil = text.find(L"  ");

@@ -1118,7 +1118,12 @@ highlight = {highlight}
         term.expect("1928374")
         assert not server.calls
         term.send("/llm capabilities test\r")
-        assert b"[y/N]" not in term.expect("schema = example verified")
+        report = term.expect("Example passed, enforcement unknown")
+        assert b"[y/N]" not in report and b"Solver model" in report
+        assert b"\x1b[32m" in report and "✓".encode() in report
+        term.expect("Decision model  ·  classifier")
+        term.expect("Embedding model  ·  embed")
+        term.expect("Verified")
         if tui:
             term.close_report()
         term.send("/llm usa\t\r")

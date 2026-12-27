@@ -566,7 +566,9 @@ After a timeout, cancellation or server failure, you can continue calculating
 or repeat the diagnostic. OmaRPN discards late replies. No diagnostic
 executes generated text or changes your stack, undo history, results or
 command history in either execution mode. A valid example cannot establish schema enforcement.
-Reports distinguish advertised capabilities from observed response shapes.
+Each model has its own section. A ✓ marks a successful check, ○ means
+unknown and ✗ marks unsupported behavior. Advertised features come from
+provider metadata. A passing JSON schema example does not prove enforcement.
 Changing settings or reloading clears the evidence. A refreshed model list
 invalidates evidence when the revision changes or cannot be identified.
 

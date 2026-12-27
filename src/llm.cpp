@@ -122,24 +122,38 @@ bool Client::authorize(const Confirm &confirm, bool embedding) {
 }
 
 QString Client::capabilities() const {
-    QStringList lines{base.toString(QUrl::FullyEncoded)};
+    QStringList lines{QObject::tr("Server URL") + "  " + base.toString(QUrl::FullyEncoded)};
+    const auto unknown = QObject::tr("Unknown");
+    const auto verified = QObject::tr("Verified");
+    const auto advertised = QObject::tr("Advertised");
+    auto row = [&](const QString &label, const QString &value, const QString &mark = {}) {
+        const auto symbol = value == unknown ? QString("○") : mark;
+        lines << "  " + symbol.leftJustified(1) + " " + label.leftJustified(20) + "  " + value;
+    };
     for (auto role : {Role::Solver, Role::Decision, Role::Embedding}) {
         const auto name = settings.value(prefix(role) + "model");
         if (name.isEmpty()) continue;
         const auto info = evidence.value(role);
-        lines << prefix(role) + "model = " + name
-              << "revision = " + (info.revision.isEmpty() ? "unknown" : info.revision)
-              << QString("json = ") + (info.json ? "verified" : "unknown")
-              << QString("schema = ") + (info.schemaExample ? "example verified, enforcement unknown" : "unknown")
-              << QString("embeddings = ") + (info.embedding ? "verified" : "unknown")
-              << QString("tools = ") + (info.tools ? "advertised" : "unknown")
-              << QString("context_max = ") + (info.context > 0 ? "advertised " + QString::number(info.context) : "unknown")
-              << "context_allocated = unknown";
-        QString thinking = info.advertisedThinking ? "advertised" : "unknown";
-        if (info.levels == QJsonArray{false}) thinking = "unsupported";
+        const auto title = role == Role::Solver ? QObject::tr("Solver model") :
+                           role == Role::Decision ? QObject::tr("Decision model") : QObject::tr("Embedding model");
+        lines << "" << title + "  ·  " + name;
+        if (role == Role::Embedding) {
+            row(QObject::tr("Embeddings"), info.embedding ? verified : unknown, "✓");
+        } else {
+            row("JSON", info.json ? verified : unknown, "✓");
+            row(QObject::tr("JSON schema"), info.schemaExample ?
+                QObject::tr("Example passed, enforcement unknown") : unknown, "✓");
+        }
+        row(QObject::tr("Tools"), info.tools ? advertised : unknown);
+        row(QObject::tr("Max context"), info.context > 0 ? advertised + " " + QString::number(info.context) : unknown);
+        row(QObject::tr("Allocated context"), unknown);
+        QString thinking = info.advertisedThinking ? advertised : unknown;
+        const bool unsupported = info.levels == QJsonArray{false};
+        if (unsupported) thinking = QObject::tr("Unsupported");
         else if (!info.levels.isEmpty())
-            thinking = "advertised " + QString::fromUtf8(QJsonDocument(info.levels).toJson(QJsonDocument::Compact));
-        lines << "thinking = " + thinking;
+            thinking = advertised + " " + QString::fromUtf8(QJsonDocument(info.levels).toJson(QJsonDocument::Compact));
+        row(QObject::tr("Thinking"), thinking, unsupported ? "✗" : "");
+        row(QObject::tr("Revision"), info.revision.isEmpty() ? unknown : info.revision);
     }
     if (lines.size() == 1) return "llm = off";
     return lines.join('\n');

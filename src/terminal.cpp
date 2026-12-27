@@ -370,6 +370,11 @@ Reply Workspace::submit(QString line) {
             output << (formatAskStatus ? formatAskStatus(status) : status) << '\n';
         }
         const auto result = llm.diagnostics(argument, waitForModel);
+        if (argument == "capabilities" || argument == "capabilities test") {
+            reply.topic = QObject::tr("Model Capabilities");
+            output << (formatAskStatus ? formatAskStatus(result) : result) << Qt::endl;
+            return reply;
+        }
         if (argument == "test") output << QObject::tr("Test Result:") << ' ';
         output << (argument == "test" && formatTestResult ? formatTestResult(result) : result) << Qt::endl;
     } else if (command == "/config") {

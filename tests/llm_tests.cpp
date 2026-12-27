@@ -265,14 +265,14 @@ int main(int argc, char **argv) {
     show.operation = Operation::Show;
     CHECK(run(show, R"({"capabilities":["tools"],"thinking":{"values":["low","medium","high"]},"model_info":{"general.architecture":"test","test.context_length":8192}})").error == Error::None);
     CHECK(wire.startsWith("POST /prefix/api/show "));
-    CHECK(client.capabilities().contains("context_max = advertised 8192"));
+    CHECK(client.capabilities().simplified().contains("Max context Advertised 8192"));
     CHECK(run(chat, native).error == Error::None);
     CHECK(body()["think"] == "medium" && body()["keep_alive"] == "5m");
     CHECK(client.status().contains("llm_thinking_sent = think=medium"));
     CHECK(client.status().contains("llm_thinking_effective = unknown"));
     CHECK(!client.status().contains("hidden") && !client.capabilities().contains("hidden"));
     CHECK(run(models, QByteArray(tags).replace(QByteArray(64, 'a'), QByteArray(64, 'b'))).error == Error::None);
-    CHECK(!client.capabilities().contains("advertised 8192"));
+    CHECK(!client.capabilities().contains("Advertised 8192"));
     CHECK(run(chat, native).error == Error::None && body()["think"] == true);
     auto decision = chat;
     decision.role = Role::Decision;
@@ -492,7 +492,8 @@ int main(int argc, char **argv) {
     workspace.submit("/llm capabilities");
     CHECK(requests == count);
     workspace.submit("/llm capabilities test");
-    CHECK(requests == count + 4 && text.contains("schema = example verified") && text.contains("embeddings = verified"));
+    CHECK(requests == count + 4 && text.simplified().contains("✓ JSON schema Example passed, enforcement unknown") &&
+          text.simplified().contains("✓ Embeddings Verified"));
     const auto report = workspace.llm.diagnostics("usage", {}).simplified();
     CHECK(report.contains("Total 4 ? ?") && report.contains("embed 1 ? ?"));
     CHECK(!report.contains("fixture-only") && requests == count + 4);
