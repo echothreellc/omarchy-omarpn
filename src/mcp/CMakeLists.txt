@@ -108,3 +108,6 @@ add_test(NAME mcp-harness-http COMMAND ${PROJECT_SOURCE_DIR}/bin/mcp-test
          --spawn $<TARGET_FILE:omarpn-mcp> --transport http --group all)
 add_test(NAME mcp-harness-options COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_harness_test.py
          $<TARGET_FILE:omarpn-mcp> ${OMARPN_MCP_STDIO})
+
+add_executable(omarpn-mcp-benchmark EXCLUDE_FROM_ALL ${PROJECT_SOURCE_DIR}/tests/mcp_bench.cpp)
+target_link_libraries(omarpn-mcp-benchmark PRIVATE omarpn_core)

@@ -205,3 +205,30 @@ gaps. The frozen test inventory covers both discovery and execution.
 | Separate authority | Registers, history, configuration, clocks, randomness, UI, variables, equations, programs, control flow and evaluation | Keep outside stateless deterministic math. Require a new threat review before any state or interpreter access |
 
 Aliases and search terms grant no execution rights. Story permissions are independent.
+
+### 4.5B — Scaling evidence
+
+Release core at 66dd7e0, Intel Core 5 320, one thread. Build the optional
+omarpn-mcp-benchmark target and run src/mcp/omarpn-mcp-benchmark in the
+build directory. Three calls per shape in one process, 64-digit storage.
+Times in ms are first / slower repeat. The second column of timings is
+Linux ARM64 under QEMU on this host. Native ARM hardware remains untested.
+
+| Kernel | x86-64 | ARM64 emulated |
+| --- | --- | --- |
+| 4096 wide dot | 3.92 / 3.85 | 44.58 / 44.02 |
+| 1024 norm | .46 / .47 | 5.85 / 5.75 |
+| 4096 sums | 8.41 / 6.52 | 83.98 / 84.18 |
+| 32 square product | 17.05 / 17.11 | 320 / 320 |
+| 32 determinant | 5.44 / 5.48 | 43.6 / 43.1 |
+| 32 inverse | 33.1 / 32.83 | 203 / 203 |
+| 32 solve | 5.50 / 5.51 | 43.5 / 43.8 |
+| 16 symmetric spectrum | 53.63 / 53.78 | 519 / 553 |
+
+Peak process RSS 13312 / 23304 KiB. Dense small integers favor elimination.
+The nearly singular fixture returned the exact expected determinant 1e-40
+on both. tests/mcp_math.py stdio at Phase 4 limits passed independent
+references, 20 complete 128-token calls median/max .31/.76 and 5.14/45.63 ms.
+A compact pair of 4096 single-digit arrays costs 32773 bytes before operator
+and envelope. Wide vectors are kernel probes only. Recheck end-to-end wire
+costs and concurrent pressure after expansion. Samples give no worst-case bound.

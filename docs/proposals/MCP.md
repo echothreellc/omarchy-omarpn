@@ -905,7 +905,7 @@ The Phase 4 limits remain in effect until each change passes review.
 - [x] **4.5A** Compare the full engine catalog with MCP discovery and
   execution. Record missing operations, current restrictions, reasons
   and reconsideration criteria. Prioritize useful agent tasks.
-- [ ] **4.5B** Benchmark scaling, memory use and numerical stability.
+- [x] **4.5B** Benchmark scaling, memory use and numerical stability.
   Measure individual native calls and complete requests on x86-64 and
   ARM64. Label emulated results separately.
 - [ ] **4.5C** Design operation-specific budgets. Estimate work before
