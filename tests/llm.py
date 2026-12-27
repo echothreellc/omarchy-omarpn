@@ -153,7 +153,8 @@ class Terminal:
         token = token.encode()
         deadline = time.monotonic() + 5
         while token not in self.buffer:
-            if not select.select([self.fd], [], [], max(0, deadline - time.monotonic()))[0]:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([self.fd], [], [], remaining)[0]:
                 raise AssertionError((token, self.buffer[-120:]))
             self.buffer += os.read(self.fd, 65536)
         before, _, self.buffer = self.buffer.partition(token)
@@ -172,7 +173,12 @@ def terminal(env, *args, client=binary):
             term.expect("OmaRPN" if client.name.endswith("-tui") else "omarpn>")
             yield term
             term.send("/quit\r")
-            assert proc.wait(5) == 0
+            deadline = time.monotonic() + 5
+            if client.name.endswith("-tui"):
+                # A wide redraw can fill the PTY before the child reads /quit.
+                # Drain through the switch back to the normal screen.
+                term.expect("\x1b[?1049l")
+            assert proc.wait(max(0, deadline - time.monotonic())) == 0
             assert termios.tcgetattr(slave) == saved
         finally:
             if proc.poll() is None:

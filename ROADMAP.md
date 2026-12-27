@@ -39,7 +39,7 @@ retaining the checks in the [release checklist](docs/development/releasing.md).
 - [ ] **7. Prebuild CI images.** Include build and test dependencies in pinned
   Arch images for both architectures. Share them with local CI and measure
   image download time against the current dependency setup.
-- [ ] **8. Run independent CTest suites in parallel.** Start with isolated
+- [x] **8. Run independent CTest suites in parallel.** Start with isolated
   suites. Limit concurrency and check for timing failures or shared resources
   before running terminal and desktop tests together.
 - [ ] **9. Avoid duplicate compilation.** Share identical CLI and TUI object

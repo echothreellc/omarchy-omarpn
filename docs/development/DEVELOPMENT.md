@@ -38,18 +38,34 @@ See the [roadmap](../../ROADMAP.md) for planned work. When [reporting a calculat
 
 ### Measuring CTest parallelism
 
-`bin/test` defaults to two workers. Use `CTEST_PARALLEL_LEVEL=1 bin/test`
-for a serial run or `bin/test -j3` for three workers. CTest starts the longest
-suites early. Each suite uses one slot. Test concurrency is independent of
-the number of compiler processes.
+Local test, coverage, sanitizer and Arch package runs default to two workers.
+CI uses three for the standard suite on both architectures and two for the
+other workloads. Each suite uses one slot. CTest gives longer suites a head
+start using the `COST` settings in CMakeLists.txt. Compiler parallelism is
+separate. Keep a single worker for investigating timing or memory failures.
 
-Build once with `bin/build`. On Linux, run `python3 tests/ctest_timing.py 1`
-and then `python3 tests/ctest_timing.py 2` on the same machine. Each invocation
-writes a separate JUnit XML file with suite names, durations and results under
-`build/`. The 200 ms process-tree RSS samples can miss short peaks and count
-shared pages more than once. Compare runs under similar load. Run only one
-CTest invocation per build tree at a time, since CTest shares logs and
-scheduling history and GCC coverage writes counters alongside objects.
+```sh
+CTEST_PARALLEL_LEVEL=1 bin/test
+bin/test -j3
+bin/test -j3 --repeat until-fail:2 -R '^llm-(conversation-)?(cli|tui)$'
+```
+
+To compare schedules on Linux, run `CTEST_PARALLEL_LEVEL=3 bin/test --measure`
+as the standard CI jobs do. This builds first, then times the full suite.
+For repeated comparisons without rebuilding, run these commands on the same
+machine under similar load.
+
+```sh
+python3 tests/ctest_timing.py 1
+python3 tests/ctest_timing.py 2
+python3 tests/ctest_timing.py 3
+```
+
+Compare suite names, results and skips in the separate JUnit XML reports
+under `build/` before comparing elapsed times. The 200 ms process-tree RSS
+samples can miss short peaks and count shared pages more than once.
+Run only one CTest invocation per build tree at a time, since CTest shares
+logs and scheduling history and GCC coverage writes counters alongside objects.
 
 Keep CLI and TUI sessions, caches, history and pseudo-terminals private to
 each suite. Use ephemeral ports for loopback servers and temporary directories

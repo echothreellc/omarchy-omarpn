@@ -83,7 +83,7 @@ jobs:
         if: inputs.task == 'test'
         env:
           CTEST_PARALLEL_LEVEL: "3"
-        run: .github/ci/test-session bin/test
+        run: .github/ci/test-session bin/test --measure
 
       - name: Package and test the archived sources
         if: inputs.task == 'package'

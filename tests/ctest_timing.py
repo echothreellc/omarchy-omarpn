@@ -34,9 +34,11 @@ def main():
         while run.poll() is None:
             peak = max(peak, rss_kib(run.pid))
             time.sleep(0.2)
-    print(f"{args.workers} workers, {time.monotonic() - start:.1f}s, sampled peak RSS {peak / 1024:.1f} MiB")
+    elapsed = time.monotonic() - start
+    print(f"{args.workers} workers, {elapsed:.1f}s, sampled peak RSS {peak / 1024:.1f} MiB")
     if report.exists():
-        print(f"{len(ET.parse(report).findall('testcase'))} suites in {report}")
+        results = ET.parse(report).getroot()
+        print(f"{results.attrib['tests']} suites, {results.attrib['skipped']} skipped in {report}")
     raise SystemExit(run.returncode)
 
 
