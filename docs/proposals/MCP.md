@@ -20,7 +20,7 @@ Streamable HTTP. The harness supports all three.
 
 Prefer stdio for a private agent and Unix sockets for independent clients
 sharing a calculator under one account. Explicit loopback HTTP remains
-available for interoperability within the [accepted T003 scope](MCP-THREAT-MODEL.md#t003-local-http-server-identity).
+available for interoperability within the [accepted T003 scope](MCP-THREAT-MODEL.md#phase-4-review).
 
 **Every server invocation must select exactly one transport**, even if the
 build supports only one. The server has no default. With no selector, print
@@ -844,8 +844,8 @@ See the [math review and evidence](MCP-MATH.md) for the preparation decisions.
   and request size, token cost with a named tokenizer, and validation
   complexity. Record the choice and evidence. Offline fixtures cannot
   establish agent success rates. Live comparisons require separate opt-in.
-- [ ] **4.0C** Update the threat model for parsing, permissions, typed
-  values and resource exhaustion. Reopen [T003](MCP-THREAT-MODEL.md#t003-local-http-server-identity)
+- [x] **4.0C** Update the threat model for parsing, permissions, typed
+  values and resource exhaustion. Reopen [T003](MCP-THREAT-MODEL.md#phase-4-review)
   before expanding the accepted HTTP scope.
 - [ ] **4.0D** Define operation approval criteria and per-operation limits
   on inputs, intermediate work and output. Bound expensive native calls

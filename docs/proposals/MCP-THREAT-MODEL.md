@@ -4,7 +4,7 @@
 Companion to the [server proposal](MCP.md). Covers the local stateless
 release in Phases 1–3. Later features have entry conditions below. The local
 listener and stateless arithmetic have regression tests. Release review
-remains open. [T003](#t003-local-http-server-identity) has a scoped acceptance.
+remains open. [T003](#t003-local-http-server-identity) has a scoped acceptance extended in the [Phase 4 review](#phase-4-review).
 
 ## Decisions before implementation
 
@@ -331,7 +331,7 @@ IDs stable so prior release decisions remain traceable.
 during Phase 3 review of `6f086fb` · Inherent risk remains High.**
 
 - **Scope.** Explicit `--http` on `127.0.0.1` for stateless `calculate`
-  only, with ephemeral or persistent credentials, where the operator trusts
+  only at Phase 3, with ephemeral or persistent credentials, where the operator trusts
   every local process that could claim the port. Exclude untrusted local
   users and workloads, remote clients and network exposure.
 - **Rationale.** Keep local HTTP interoperability without requiring certificate
@@ -346,3 +346,24 @@ during Phase 3 review of `6f086fb` · Inherent risk remains High.**
   changing local trust assumptions or enabling remote access in Phase 5.
   Require HTTPS with verified server identity for higher-assurance HTTP
   and remote HTTP endpoints. This decision does not authorize release.
+
+### Phase 4 review
+
+**T003 reopened and accepted with restricted scope, 2026-12-26.** The
+maintainer extended the Phase 3 decision during review of 1f6df1f. Explicit
+HTTP on trusted loopback may expose the full stateless math catalog and
+read-only discovery. The rationale and residual High risk above still apply
+to all operands, bearer credentials and returned results. Require the same
+fixtures on each transport. Reopen for any privilege beyond this set.
+No remote listener, session state or program authority is covered.
+
+| Finding | Added exposure | Required check |
+| --- | --- | --- |
+| T002, T013 | Catalog drift or search interpreted as code | Independent allowlist, literal search only, reject Story and terminal operations |
+| T004, T008 | Computed powers, fraction growth and native matrix work | Cap each operand and intermediate, validate shapes before allocation, meter work, check cancellation and rerun bounds per architecture |
+| T006, T009 | Structured inputs in logs or reflected errors | Fixed tool labels and errors. Keep typed values and queries out of traces. |
+| T007, T015 | Mixed types, ambiguous units or implicit modes | Closed schemas, validated token plans, explicit angles, absolute and difference scales separated |
+| T016 | Precision loss, nonconvergence and false exactness | Independent references, exact rational components, bounded spectra and explicit refusal when unsupported |
+
+Review [operation budgets](MCP-MATH.md#40d-approval-and-budgets) before
+adding an operator. A passing example alone cannot authorize expansion.
