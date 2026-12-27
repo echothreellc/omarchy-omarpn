@@ -1042,7 +1042,7 @@ Network-facing containers require the Phase 5 deployment review.
   revision as the Arch packages. Enable only the stdio transport. Use
   `omarpn-mcp` as the entrypoint and `--stdio` as the default argument.
   Exclude build tools, test probes, desktop assets and credentials.
-- [ ] **4.7C** Run as a non-root user. Verify a read-only root filesystem,
+- [x] **4.7C** Run as a non-root user. Verify a read-only root filesystem,
   disabled networking, no host mounts, dropped capabilities and no privilege
   escalation. Exercise configurable CPU, memory and process limits. Check
   termination, cleanup and recovery after resource exhaustion.
