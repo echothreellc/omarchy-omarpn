@@ -248,3 +248,20 @@ a full simple plan while bounding chains of transcendental calls to about
 half a plan. These relative weights are conservative scheduling estimates.
 Retain computed operand and exponent checks. Recalibrate on larger observed
 legitimate workloads and hardware tail measurements. Story remains unchanged.
+
+### 4.5D — Worker boundary
+
+Keep cooperative execution for reviewed bounded kernels. The HTTP queue
+probe observed replacement within 50 ms of disconnect, held capacity through
+cleanup and skipped expired jobs. A native call can outlive a 2 s response.
+There is no production hard CPU or per-call memory limit.
+
+Run python3 tests/mcp_isolation.py separately on Linux. Four disposable
+single-process trials killed and reaped busy children in 102–104 ms for a
+100 ms watchdog. A 64 MiB address-space ceiling refused a 128 MiB allocation
+each time. Fresh children completed in 8–18 ms with stable parent descriptor
+counts. The synthetic probe has empty environment, closed inherited FDs,
+null standard streams and no result IPC. It establishes enforcement mechanics
+only. Before enabling long iterative work, require a least-authority executable,
+bounded framed IPC, late-result and descendant handling, and real engine
+memory and startup measurements. A subprocess alone still has user authority.
