@@ -6,9 +6,43 @@ import sys
 from mcp_agent import CASES, grade, schedule, trial, compact, reconcile
 from tempfile import TemporaryDirectory
 from mcp_pilot import typed
+from mcp_codex_pilot import score
+
+
+def codex_trace():
+    """Only a completed, verified MCP result can support a numerical pass."""
+    with TemporaryDirectory(dir=Path.cwd()) as tmp:
+        path = Path(tmp)/"01.jsonl"
+        path.with_suffix(".time").write_text("1.25")
+        message = dict(type="item.completed", item=dict(type="agent_message",
+                       phase="final_answer", text="15"))
+        end = dict(type="turn.completed", usage=dict(input_tokens=50, cached_input_tokens=20))
+        item = dict(type="mcp_tool_call", server="omarpn", tool="calculate",
+                    arguments={"tokens":["9","9","*","12","12","*","+","sqrt"]},
+                    result={"structured_content":{"ok":True, "result":{"type":"real","value":"15"}}})
+
+        def replay(*events):
+            path.write_text("".join(compact(e) + "\n" for e in events))
+            return score(path, "triangle", "A")
+
+        assert not replay(message, end)["correct"]
+        started = dict(type="item.started", item=item)
+        completed = dict(type="item.completed", item=item)
+        passed = replay(started, completed, message, end)
+        assert passed["correct"] and passed["calls"] == 1 and passed["usage"] == end["usage"]
+        item["result"] = None
+        assert not replay(completed, message, end)["correct"]
+        for broken in ((message,), (dict(type="item.completed", item=dict(item, server="other")), end)):
+            try:
+                replay(*broken)
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("Invalid Codex trace accepted")
 
 
 def check(a, b):
+    codex_trace()
     first = list(schedule(1))
     second = list(schedule(2))
     assert len(first) == 40 and Counter(s for _, s, _ in first) == {"A": 20, "B": 20}

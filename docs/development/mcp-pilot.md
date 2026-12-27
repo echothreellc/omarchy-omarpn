@@ -216,3 +216,47 @@ compact, targeted discovery in the offline harness. Keep evaluator limits
 and independent numerical checks intact. These findings apply to this
 Granite and Ollama setup with short turns. They cannot establish a general
 advantage for specialized tools or isolate the effect of the token cap.
+
+## Codex replication
+
+The [Codex runner](../../tests/mcp_codex_pilot.py) uses the same frozen
+corpus, paired schedule, two executables and grader. Each trial starts a
+fresh ephemeral Codex CLI process in an empty directory with read-only
+sandboxing, memories, shell, apps, plugins, web search and subagents
+disabled. It uses account authentication and ignores user configuration.
+Only one OmaRPN server is registered. Codex receives the frozen instruction
+and question together as a user message. The MCP compatibility revision
+is `2025-06-18`. Codex manages the system instructions, model requests,
+tool presentation and caching. Numeric seeds from the Ollama run only
+identify prompt pairs here. Codex controls its own sampling.
+
+Live execution requires separate account approval. A slot covers one
+Codex session including any internal model requests. It can consume
+account quota. There is no separate API key or automatic provider
+fallback. Up to two isolated sessions run concurrently, one per side.
+The second round reverses the scheduled order within each pair. Do not
+infer execution order from slot numbers. The first trial may be inspected
+separately with `--approve-through 1`. Reservations are written before launch
+under `build/mcp48/codex/`. Rerunning skips reserved slots and fails on
+missing or incomplete results. Preserve the ledger and review any failure
+before proceeding. Never check in raw session traces.
+
+After explicit approval, use the following commands in separate steps.
+Review the first report and the underlying traces before the second round.
+
+```sh
+python3 -B tests/mcp_codex_pilot.py --approve-through 40
+python3 -B tests/mcp_codex_report.py >build/mcp48/codex/midpoint.csv
+python3 -B tests/mcp_codex_pilot.py --approve-through 80 --midpoint-reviewed
+python3 -B tests/mcp_codex_report.py >build/mcp48/codex/results.csv
+```
+
+Without approval flags the runner only reads local traces. The report
+counts completed MCP calls and grades structured results independently
+of the final text. It lists completed Codex `exec` wrapper events separately
+from MCP calls. These events do not reveal their internal work. The
+usage fields belong to the complete Codex turn. Cached tokens are a
+subset of input tokens. Reasoning tokens are a subset of output tokens.
+Neither the per-request tool schema size nor billing can be inferred
+directly from these totals. Compare A and B within each host. The
+Ollama and Codex protocols, model budgets and token accounting differ.
