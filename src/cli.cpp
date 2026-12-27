@@ -4,6 +4,8 @@
 #include "backend.h"
 #include "terminal.h"
 #include "askstyle.h"
+#include "modelprompt.h"
+#include <QScopedValueRollback>
 #include "terminalinput.h"
 #include "clieditor.h"
 #include "hp48.h"
@@ -101,6 +103,27 @@ struct Palette {
             line = "  " + style(row.mark, code) + (saved ? dim(line.mid(3)) : line.mid(3));
         }
         return lines.join('\n');
+    }
+    QString questionPrompt(const Terminal::Llm::QuestionDestination &target) const {
+        using Terminal::Llm::ConsentStyle;
+        auto paint = [&](const QString &text, ConsentStyle kind) {
+            switch (kind) {
+            case ConsentStyle::Heading: return bold(text);
+            case ConsentStyle::Secure: return result(text);
+            case ConsentStyle::Warning: return error(text);
+            case ConsentStyle::Cost: return style(text, "\033[33m");
+            default: return text;
+            }
+        };
+        QStringList lines;
+        Terminal::Llm::questionPrompt(target,
+            [&](const QString &text, ConsentStyle kind = ConsentStyle::Plain) {
+                lines << paint(text, kind);
+            },
+            [&](const QString &key, const QString &value, ConsentStyle kind = ConsentStyle::Plain) {
+                lines << label(key.leftJustified(qMax(18, int(key.size()) + 2))) + paint(value, kind);
+            });
+        return lines.join('\n') + "\n" + label("?");
     }
     QString hidden(qsizetype count) const {
         return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
@@ -689,6 +712,10 @@ int main(int argc, char **argv) {
             bool ask = false;
             if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask)) break;
             if (ask) {
+                QScopedValueRollback consent(workspace.confirmModel);
+                workspace.confirmModel = [&](const QString &) {
+                    return CliEditor::confirmModel(colors.questionPrompt(workspace.llm.questionDestination()));
+                };
                 if (line.trimmed().startsWith("/llm")) {
                     workspace.submit(line);
                     continue;

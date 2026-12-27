@@ -2,7 +2,7 @@
 #include "terminalinput.h"
 #include "terminal.h"
 #include "askstyle.h"
-#include "llm.h"
+#include "modelprompt.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QObject>
@@ -1023,27 +1023,23 @@ static std::vector<PanelRow> consentRows(const Terminal::Llm::QuestionDestinatio
         }
     };
 
-    line(QObject::tr("Allow sending questions to this provider?"), A_BOLD);
-    if (target.keyVariable.isEmpty()) line({});
-    field(QObject::tr("Provider"), target.provider == "ollama" ? "Ollama" : "OpenAI-compatible");
-    field(QObject::tr("Server URL"), target.url.toString(QUrl::FullyEncoded));
-    const bool tls = target.url.scheme() == "https";
-    field(QObject::tr("Connection"), tls ? QObject::tr("Encrypted (HTTPS)") : QObject::tr("Unencrypted (HTTP)"),
-          COLOR_PAIR(tls ? 2 : 4));
-    if (!target.keyVariable.isEmpty()) field(QObject::tr("API key variable"), target.keyVariable);
-    line({});
-    if (!target.solver.isEmpty()) field(QObject::tr("Solver model"), target.solver);
-    if (!target.decision.isEmpty()) field(QObject::tr("Decision model"), target.decision);
-    if (!target.embedding.isEmpty()) field(QObject::tr("Embedding model"), target.embedding);
-    line({});
-    line(QObject::tr("The provider receives your question and any revisions you submit."));
-    line(QObject::tr("Permission covers /ask and /llm retrieval test."));
-    line(QObject::tr("Access lasts until settings change or the session ends."));
-    line({});
-    if (!tls) line(QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text."), COLOR_PAIR(4));
-    line(QObject::tr("Charges may apply."), COLOR_PAIR(5));
-    line({});
-    line(QObject::tr("Allow sending questions? [y/N]"), A_BOLD);
+    using Terminal::Llm::ConsentStyle;
+    auto attributes = [](ConsentStyle style) -> int {
+        switch (style) {
+        case ConsentStyle::Heading: return A_BOLD;
+        case ConsentStyle::Secure: return COLOR_PAIR(2);
+        case ConsentStyle::Warning: return COLOR_PAIR(4);
+        case ConsentStyle::Cost: return COLOR_PAIR(5);
+        default: return A_NORMAL;
+        }
+    };
+    Terminal::Llm::questionPrompt(target,
+        [&](const QString &text, ConsentStyle style = ConsentStyle::Plain) {
+            line(text, attributes(style));
+        },
+        [&](const QString &name, const QString &value, ConsentStyle style = ConsentStyle::Plain) {
+            field(name, value, attributes(style));
+        });
     return rows;
 }
 
