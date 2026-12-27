@@ -3,6 +3,7 @@
 #include "launchoptions.h"
 #include "backend.h"
 #include "terminal.h"
+#include "askstyle.h"
 #include "terminalinput.h"
 #include "clieditor.h"
 #include "hp48.h"
@@ -87,6 +88,20 @@ struct Palette {
     QString bold(const QString &text) const { return style(text, "\033[1m"); }
     QString dim(const QString &text) const { return style(text, "\033[2m"); }
     QString label(const QString &text) const { return style(text, "\033[36m"); }
+    QString checklist(const QString &text, const QStringList &completed = {}) const {
+        if (!enabled) return text;
+        auto lines = text.split('\n');
+        for (auto &line : lines) {
+            const Terminal::AskRowStyle row(line);
+            const auto code = row.mark == u'✓' ? "\033[32m" : row.mark == u'✗' ? "\033[31m" :
+                              row.mark == u'○' ? "\033[33m" : nullptr;
+            if (!code) continue;
+            const bool saved = completed.contains(line);
+            if (row.command >= 0) line = line.left(row.command) + bold(line.mid(row.command));
+            line = "  " + style(row.mark, code) + (saved ? dim(line.mid(3)) : line.mid(3));
+        }
+        return lines.join('\n');
+    }
     QString hidden(qsizetype count) const {
         return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
     }
@@ -645,6 +660,7 @@ int main(int argc, char **argv) {
         };
         workspace.confirmModel = CliEditor::confirmModel;
         workspace.waitForModel = waitForModel;
+        workspace.formatAskStatus = [&](const QString &text) { return colors.checklist(text); };
         workspace.llm.progress = [&](const QString &message) { output << message << Qt::endl; };
         workspace.storyProgress = [&](int call, int limit) {
             output << QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit) << Qt::endl;
@@ -673,15 +689,14 @@ int main(int argc, char **argv) {
                 }
                 output << colors.error(QObject::tr("EXPERIMENTAL - CHECK RESULTS")) << Qt::endl;
                 if (const auto blocker = workspace.askBlocker(); !blocker.isEmpty()) {
-                    errors << blocker << Qt::endl;
+                    errors << diagnostics.checklist(blocker) << Qt::endl;
                     continue;
                 }
                 if (!workspace.askConfigured()) {
                     while (!workspace.askConfigured()) {
                         QStringList completed;
                         const auto setup = workspace.askSetup(&completed);
-                        for (const auto &line : setup.split('\n'))
-                            output << (completed.contains(line) ? colors.dim(line) : line) << '\n';
+                        output << colors.checklist(setup, completed) << '\n';
                         output << "Esc " << QObject::tr("Cancel") << Qt::endl;
                         QString command;
                         if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Setup)) break;

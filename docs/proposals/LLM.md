@@ -1461,6 +1461,10 @@ requests or consent prompts when blocked. See the [setup guide](../manual/models
   Put installation and configuration examples beside missing items. Keep
   setup feedback visible in short terminals.
 
+- [x] **15C** Color the checklist symbols in both terminals and emphasize
+  example commands in setup and status. Keep the plain text readable with
+  color disabled and preserve emphasis when TUI commands wrap.
+
 ### Initial targets and reproducibility
 
 Treat the performance and quality numbers as starting targets to review after LLM-6. Security and disabled-mode guarantees remain mandatory.

@@ -95,6 +95,7 @@ public:
     bool askConfigured() const;
     QString askBlocker() const;
     QString askStatus() const;
+    std::function<QString(const QString &)> formatAskStatus;
     QString askSetup(QStringList *completed = nullptr) const;
     QString configureAsk(const QString &command);
     CliSessions sessions;

@@ -16,9 +16,11 @@ Run `/llm status` to check local readiness without contacting a provider.
 Both terminals also check SQLite and sqlite-vec when you enter `/ask`,
 before setup, consent or a request to any model.
 
-The checklist marks available requirements and configured values with ✓,
-missing settings with ○ and problems to fix with ✗. A check next to a
-model name means it is configured. The provider connection remains untested.
+The checklist uses a green ✓ for available requirements and configured
+values, a yellow ○ for missing settings and a red ✗ for problems to fix.
+The symbols still identify each state when color is disabled. Example
+commands appear in bold in styled terminals. A check next to a model name
+means it is configured. The provider connection remains untested.
 
 | Local readiness | What to do |
 | --- | --- |

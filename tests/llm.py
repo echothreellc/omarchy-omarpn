@@ -962,14 +962,30 @@ def check_review(env, server, config, execution):
     server.mode = "normal"
 
 
+def plain_checklist(raw):
+    return re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", raw)
+
+
 def check_setup(root, env, server):
     home = root / "setup"
     settings = home / "omarpn-cli/config"
     server.calls.clear()
-    with terminal(dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))) as term:
+    profile = dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))
+    with terminal(profile, "--no-color") as term:
+        term.send("/llm status\r")
+        raw = term.expect("Local readiness")
+        assert not re.search(rb"\x1b\[[0-9;]*3[123]m", raw)
+        assert "○ Provider".encode() in plain_checklist(raw)
+        if tui:
+            term.close_report()
+    with terminal(profile) as term:
         term.send("/ask\r")
         if not vectors:
-            before = term.expect("No question was sent")
+            raw = term.expect("No question was sent")
+            assert "\x1b[31m✗".encode() in raw
+            if b"yay -S" in raw:
+                assert re.search(rb"\x1b\[(?:0;)?1myay -S", raw)
+            before = plain_checklist(raw)
             assert b"Use your own server" not in before
             for label in ("Story Problem Solver — Setup", "Local requirements", "sqlite-vec",
                           "Model configuration", "○ Solver model", "/config set llm_model"):
@@ -991,16 +1007,17 @@ def check_setup(root, env, server):
             term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
         term.expect("Story Problem Solver — Setup")
         term.expect("Local requirements")
-        term.expect("✓ SQLite")
-        term.expect("✓ sqlite-vec")
-        term.expect("Model configuration")
+        local = term.expect("Model configuration")
+        assert local.count("\x1b[32m✓".encode()) == 2
+        assert "✓ sqlite-vec".encode() in plain_checklist(local)
         for label, example in (("Provider", "llm_provider ollama"),
                                ("Server URL", "llm_url http://localhost:11434"),
                                ("Solver model", "llm_model gemma4:26b-mlx"),
                                ("Decision model", "llm_decision_model nimble:latest"),
                                ("Embedding model", "llm_embedding_model nomic-embed-text:v1.5")):
-            term.expect("○ " + label)
-            term.expect("/config set " + example)
+            row = term.expect("/config set " + example)
+            assert "\x1b[33m○".encode() in row and ("○ " + label).encode() in plain_checklist(row), row
+            assert re.search(rb"\x1b\[(?:0;)?1m$", row), row
         term.expect("Use your own server")
         term.send("clear\r")
         term.expect("Invalid setting")
@@ -1011,7 +1028,7 @@ def check_setup(root, env, server):
         term.send("/ask /config set llm_model private-question\r")
         term.expect("Model configuration")
         reopened = term.expect("/config set llm_url http://localhost:11434")
-        assert "✓ Provider".encode() in reopened and b"ollama" in reopened, reopened
+        assert "✓ Provider".encode() in plain_checklist(reopened) and b"ollama" in reopened, reopened
         assert b"/config set llm_provider" not in reopened
         assert b"\x1b[2m" in reopened or b"\x1b[0;2m" in reopened, reopened
         assert "private-question" not in settings.read_text()
@@ -1251,16 +1268,15 @@ highlight = {highlight}
     with terminal(env, "--fresh") as term:
         term.send("/llm status\r")
         term.expect("Story Problem Solver")
-        local = term.expect("Model configuration")
+        raw = term.expect("Model configuration")
+        assert ("\x1b[32m✓" if vectors else "\x1b[31m✗").encode() in raw
+        local = plain_checklist(raw)
         marker = "✓" if vectors else "○" if "✗ SQLite".encode() in local else "✗"
         assert (marker + " sqlite-vec").encode() in local, local
-        term.expect("✓ Solver model")
-        term.expect("demo")
-        term.expect("✓ Decision model")
-        term.expect("classifier")
-        term.expect("✓ Embedding model")
-        term.expect("embed")
-        term.expect("Local readiness")
+        models = term.expect("Local readiness")
+        assert models.count("\x1b[32m✓".encode()) >= 5
+        for label in ("✓ Solver model", "demo", "✓ Decision model", "classifier", "✓ Embedding model", "embed"):
+            assert label.encode() in plain_checklist(models), models
         term.expect("Ready" if vectors else "Blocked")
         term.expect("Provider connection")
         term.expect("Not tested")

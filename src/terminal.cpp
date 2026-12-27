@@ -286,7 +286,8 @@ Reply Workspace::submit(QString line) {
             return fail("/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT");
         if (argument == "status") {
             reply.action = Action::LlmStatus;
-            output << askStatus() << '\n';
+            const auto status = askStatus();
+            output << (formatAskStatus ? formatAskStatus(status) : status) << '\n';
         }
         output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
     } else if (command == "/config") {
