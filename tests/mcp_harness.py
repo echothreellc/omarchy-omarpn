@@ -152,8 +152,8 @@ class Http:
                 if expected == 401:
                     return str(reply.status)
                 check(reply.headers.get_content_type() == "application/json", "wrong media type")
-                data = reply.read(131073)
-                check(len(data) <= 131072, "oversized response")
+                data = reply.read(163841)
+                check(len(data) <= 163840, "oversized response")
                 return json.loads(data)
 
 
@@ -171,7 +171,7 @@ class Stream:
             remaining = deadline - time.monotonic()
             check(remaining > 0 and select.select([self.reader], [], [], remaining)[0], "reply timeout")
             block = os.read(self.reader, 4096)
-            check(block and len(line) + len(block) <= 131073, "invalid frame")
+            check(block and len(line) + len(block) <= 163841, "invalid frame")
             line.extend(block)
         return json.loads(line)
 

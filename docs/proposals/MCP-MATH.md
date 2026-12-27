@@ -66,7 +66,7 @@ cancellation. Limits below are ceilings. Narrow them if measurements fail.
 | Matrices | Two operands at most, dimensions 1–4, 16 output cells and 64 product terms. |
 | Spectrum | Real symmetric 2 by 2 only. No iterative sweep or unbounded convergence loop. Reject unsupported shapes and unresolved spectra. |
 
-Check native costs on x86-64 and emulated ARM64. Measurements include
+Check native costs on x86-64 and compatibility on emulated ARM64. Measurements include
 transport overhead and cannot prove worst-case native latency. Revisit
 before raising any bound. Preserve calculator isolation on every failure.
 
@@ -235,11 +235,12 @@ costs and concurrent pressure after expansion. Samples give no worst-case bound.
 
 ### 4.5C — Admission
 
-Allow 64 KiB of JSON per request and 128 KiB per serialized reply, including
+Allow 64 KiB of JSON per request and 160 KiB per serialized reply, including
 escaped text and structured data. With 32 streams the pending output ceiling
 is 8 MiB plus transport overhead. Reject oversized tool results in full.
-HTTP headers retain their separate 16 KiB limit. Charge queue wait against
-2 seconds for the measured slower kernels. Keep existing pool and queue caps.
+HTTP headers retain their separate 16 KiB limit. Charge queue wait and
+native execution against
+the 2-second response budget. Keep existing pool and queue caps.
 Check shapes before native dispatch and check the actual output after encoding.
 
 Scalar plans allow 1024 tokens and 100 levels. Weight literals and basic
@@ -289,7 +290,7 @@ between rows. A 64×1 by 1×64 outer product of wide decimals fits the
 work limit but exceeds the encoded reply limit and returns OUTPUT_LIMIT.
 
 Exact rational elimination supports order 32 for up to eight digits per
-cell. Bound order times scaled width to 256 as a proxy for minor growth,
+cell. Bound order times maximum per-cell width to 256 as a proxy for minor growth,
 including RHS. This permits full-width order four. Revisit with dense
 mixed-scale timings and interruptible elimination. Independent Fraction
 tests enforce absolute residual below 1e-60 for a nonterminating solution
@@ -298,8 +299,7 @@ still lose accuracy on other ill-conditioned systems.
 
 Upper and lower triangular real spectra through order 16 need no sweeps.
 The symmetric 2×2 path checks multiplicity. General real Schur calls may
-exhaust their sweep budget or encounter complex pairs. Even a converging
-symmetric 16×16 sample took 553 ms under emulation. Require interruptible
+exhaust their sweep budget or encounter complex pairs. Require interruptible
 iterations, scaled backward-error checks and multiplicity handling before
 enabling dense spectra. Complex spectra also need a typed conjugate-pair
 contract. Defer LU until pivot/permutation and singularity reporting is
@@ -360,10 +360,8 @@ This single convergence result leaves general spectra deferred.
 The 32×32 mixed inverse probe needed 557–636 ms locally and 1376–2060 ms
 under emulation during builds. Each coefficient fit eight digits, but
 clearing seven fractional places alongside eight-digit integers requires
-15 positions. Charge order times the sum of maximum integer digits and
-maximum decimal places across all inputs, including RHS. This case costs
-480 against 256 and now fails before elimination. Revisit with per-row
-scaling or an interruptible solver. A 32×32 identity still passes.
+15 positions. The original 4.5H rule charged 480 against 256 and refused
+the case. The native review below supersedes that rule.
 
 The current encoding probe uses the expanded schema and 101-level and
 1025-token refusal cases. Array schema 570 bytes / 183 o200k_base tokens,
@@ -376,3 +374,35 @@ comparisons and 22 MCP tests in both release and sanitizer builds. ARM64
 under QEMU passed 22 MCP tests before the mixed-scale adjustment and
 the updated math suite over all three transports afterward. Offline Codex
 discovery listed all eight tools on each transport. No model calls.
+
+### 4.5I — Native performance review
+
+Use native hardware to set performance budgets. QEMU checks compatibility
+and numerical behavior and can flag workloads for investigation. Emulator
+overhead and competing builds confound timing and RSS. Require native
+ARM64 measurements before making ARM64 performance claims or tuning.
+Record the processor, build, load, parallelism, memory and repeated latency
+for both individual kernels and complete requests.
+
+At 8afcd10 on the Intel Core 5 320, three sequential runs of the Release
+benchmark without competing builds gave nine mixed-inverse samples of
+264.5–270.4 ms. Peak process RSS was 13744 KiB. The ordinary 32×32
+inverse took 32.4–32.8 ms. Mixed scales warrant a growth budget, but the
+native measurements support admitting this workload.
+
+Restore the order-32 limit with order times the largest single input digit
+count at most 256, including the RHS. For width w, clearing decimal scales
+can require up to 2w digits per coefficient. The resulting product term
+therefore has at most 512 digits before summation. This bounds one source
+of growth. It does not bound all solver temporaries or guarantee latency.
+The 2 s deadline still includes queue wait and cancellation remains
+cooperative. Keep the scalar, array and concurrency budgets. Their bounds
+on plan length, copying, product count and simultaneous work apply across
+architectures. Dense spectra remain deferred for convergence and accuracy.
+
+Run `python3 -B tests/mcp_scaling.py build/mcp/omarpn-mcp --mixed` to
+repeat the wire check and verify first-row residuals. A 12908-byte request
+produced a 149680-byte reply including framing. The original 128 KiB cap
+refused it. At 160 KiB three complete calls took 272–295 ms. Keep request
+size at 64 KiB and stream buffering at 256 KiB per channel. Test larger
+responses for explicit OUTPUT_LIMIT and subsequent recovery.

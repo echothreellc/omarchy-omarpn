@@ -68,7 +68,7 @@ class Channel final : public QObject {
 
     void reply(const Response &response) {
         if (closed || response.body.isEmpty()) return;
-        if (response.body.size() > responseBytes || output.size() + response.body.size() >= 2 * responseBytes)
+        if (response.body.size() > responseBytes || output.size() + response.body.size() >= 256 * 1024)
             return finish();
         output += response.body + '\n';
         flush();

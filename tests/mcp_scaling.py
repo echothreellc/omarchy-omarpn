@@ -1,4 +1,5 @@
 """Offline single-client wire costs. Run with the path to omarpn-mcp."""
+from fractions import Fraction
 from itertools import count
 import json
 from pathlib import Path
@@ -9,6 +10,32 @@ import tempfile
 from time import monotonic
 
 from mcp_stdio import frame
+
+
+def mixed_inverse(child):
+    # Match the native mixed-inv fixture in mcp_bench.cpp.
+    cells = []
+    for i in range(1024):
+        digits = str(10000000 + i * 7919)
+        cells.append("90000000" if i % 33 == 0 else digits if i % 3 else "0." + digits[1:])
+    matrix = [cells[i:i+32] for i in range(0, 1024, 32)]
+    for number in range(3):
+        request = frame("tools/call", number, name="calculate_matrix", arguments={"tokens": [matrix, "inv"]})
+        start = monotonic()
+        child.stdin.write(request)
+        child.stdin.flush()
+        line = child.stdout.readline(163842)
+        elapsed = 1000*(monotonic()-start)
+        reply = json.loads(line)
+        assert reply["id"] == number
+        result = reply["result"]["structuredContent"]
+        assert result["ok"], result
+        inverse = result["result"]["value"]
+        assert len(inverse) == 32 and all(len(row) == 32 for row in inverse)
+        for j, col in enumerate(zip(*inverse)):
+            product = sum(Fraction(a)*Fraction(b) for a, b in zip(matrix[0], col))
+            assert abs(product - int(j == 0)) < Fraction(1, 10**60)
+        print(f"mixed-inv bytes={len(request)}/{len(line)} elapsed_ms={elapsed:.2f}")
 
 
 def probe(child):
@@ -26,7 +53,7 @@ def probe(child):
             start = monotonic()
             child.stdin.write(request)
             child.stdin.flush()
-            line = child.stdout.readline(131074)
+            line = child.stdout.readline(163842)
             times.append(1000*(monotonic()-start))
             reply = json.loads(line)
             assert reply["id"] == number
@@ -41,6 +68,9 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp, subprocess.Popen(
             [sys.argv[1], "--stdio"], env={"HOME": tmp}, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
-        probe(child)
+        if sys.argv[2:] == ["--mixed"]:
+            mixed_inverse(child)
+        else:
+            probe(child)
         child.stdin.close()
         assert child.wait(timeout=5) == 0

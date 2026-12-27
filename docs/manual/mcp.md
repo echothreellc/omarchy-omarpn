@@ -24,7 +24,7 @@ Use `calculate_exact` for bounded rational work.
 The scalar stack allows 100 levels and 1024 tokens. Each literal or basic
 arithmetic operation costs 1, sqrt costs 2 and other operations cost 8,
 up to 4096 per plan. The two-second response budget includes queue wait.
-All transports allow 64 KiB requests and 128 KiB replies. Use smaller
+All transports allow 64 KiB requests and 160 KiB replies. Use smaller
 arrays on `OUTPUT_LIMIT`. Results are returned in both text and structured form.
 
 Additional scalar operations include `square`, `abs`, `neg`, `inv` (nonzero),
@@ -220,7 +220,11 @@ For a square matrix use `inv` for the inverse. To solve A x = b push the
 right-hand column first, then A, then `/`. For example
 `{"tokens":[[["5"],["11"]],[["1","2"],["3","4"]],"/"]}` gives `[["1"],["2"]]`.
 Solves, inverses and determinants allow order up to 32 with order times
-(maximum integer digits + maximum decimal places) at most 256. Singular solves and inverses fail.
+the largest digit count in any single cell at most 256. Count digits on
+both sides of the decimal point, including leading zeros and any cells
+in the right-hand column. For example, `90000000` and `0.1234567` each
+use eight digits and can appear together at order 32. Singular solves
+and inverses fail.
 Exact elimination rounds at output. Check residuals for sensitive systems.
 
 For eigenvalues, use `{"tokens":[[["2","1"],["1","2"]],"egvl"]}`.

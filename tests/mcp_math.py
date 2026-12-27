@@ -243,7 +243,21 @@ def verify(client):
     assert matrix(identity, "inv")["result"]["value"] == identity
     mixed = [row.copy() for row in identity]
     mixed[0][:2] = ["90000000", "0.1234567"]
+    inverse = matrix(mixed, "inv")["result"]["value"]
+    for col in range(32):
+        residual = sum(Fraction(mixed[0][i])*Fraction(inverse[i][col]) for i in range(2))
+        assert abs(residual - int(col == 0)) < Fraction(1, 10**60)
+    mixed[0][0] = "900000000"
     assert matrix(mixed, "inv")["error"]["code"] == "WORK_LIMIT"
+    # (3I + J)^-1 = I/3 - J/105. Both reply forms together exceed 128 KiB.
+    dense = [["4" if i == j else "1" for j in range(32)] for i in range(32)]
+    inverse = matrix(dense, "inv")["result"]["value"]
+    assert len(inverse) == 32
+    for i, row in enumerate(inverse):
+        assert len(row) == 32
+        for j, value in enumerate(row):
+            expected = Fraction(int(i == j), 3) - Fraction(1, 105)
+            assert abs(Fraction(value) - expected) < Fraction(1, 10**64)
     assert matrix(identity, "inv")["result"]["value"] == identity
     assert matrix([["3"]]*32, identity, "/")["result"]["value"] == [["3"]]*32
     for op in ("inv", "det"):

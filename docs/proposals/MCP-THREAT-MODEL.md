@@ -417,8 +417,10 @@ supersede the Phase 4 resource samples for current local admission.
   and abuse controls before any network deployment.
 - **T002, T013, T015.** Validate against the independent tool inventory.
   Reject excess cumulative scalar work, computed magnitudes, mismatched
-  arrays and excessive scaled elimination width before expensive arithmetic.
-  Request and response limits are 64 and 128 KiB. The result-size check
+  arrays and excessive per-cell elimination width before expensive arithmetic.
+  Request and response limits are 64 and 160 KiB. The per-stream output queue
+  remains capped at 256 KiB. The [native review](MCP-MATH.md#45i--native-performance-review)
+  covers mixed-scale growth and the larger reply. The result-size check
   follows serialization, so transient worker memory can exceed wire bytes.
   Shapes limit the maximum intermediate allocation.
 - **T006, T009, T016.** Traces remain opt-in for validated scalar calls.

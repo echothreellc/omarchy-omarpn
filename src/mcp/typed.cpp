@@ -350,20 +350,15 @@ QJsonObject eliminate(const Matrix &a, const Matrix &rhs, const QString &key) {
     if (a.first().size() != n || (!rhs.isEmpty() && (rhs.size() != n || rhs.first().size() != 1)))
         return failure("SHAPE_MISMATCH", "Expected square coefficients and one RHS column.");
     QStringList cells, values;
-    int whole = 0, places = 0;
+    int width = 0;
     for (const auto &row : a) cells += row;
     for (const auto &row : rhs) values += row;
-    // Limit rational intermediate growth before the non-interruptible solve.
-    // A row mixing large integers and small fractions can need more
-    // digits after clearing denominators than any individual input.
-    for (const auto &v : cells + values) {
-        const int point = v.indexOf('.');
-        const int end = point < 0 ? int(v.size()) : point;
-        whole = qMax(whole, end - int(v.startsWith('-')));
-        if (point >= 0) places = qMax(places, int(v.size()) - point - 1);
-    }
-    if (n > 32 || n * (whole + places) > 256)
-        return failure("WORK_LIMIT", "Order <= 32 and order times (max integer digits + max decimal places) <= 256.");
+    // With at most w digits per cell, clearing decimal denominators
+    // needs at most 2w places per coefficient, even across mixed scales.
+    for (const auto &v : cells + values)
+        width = qMax(width, int(v.size() - v.startsWith('-') - v.contains('.')));
+    if (n > 32 || n * width > 256)
+        return failure("WORK_LIMIT", "Order <= 32 and order times maximum digits per cell <= 256.");
     const auto result = Decimal::linearSystem(key, cells, n, values);
     if (result.isEmpty()) return failure("SINGULAR_MATRIX", "No unique solution.");
     if (key == "det") return real(result.first().decimal);
@@ -460,7 +455,7 @@ TypedTool matrixTool() {
     return tool("calculate_matrix",
         "Decimal matrices up to 64x64. Equal shapes for + and -. Product * up to 32768 terms. "
         "Square det, inv or RHS column then coefficients then / for solve, order <=32 and "
-        "order times (max integer digits + max decimal places) <=256. egvl for symmetric 2x2 or triangular order <=16.", 3, input, results,
+        "order times maximum digits per cell <=256. egvl for symmetric 2x2 or triangular order <=16.", 3, input, results,
         {operation("egvl", "Unordered eigenvalues of a triangular or symmetric 2x2 matrix", "matrix", "vector",
                    {QJsonArray{QJsonArray{"2","1"}, QJsonArray{"1","2"}}, "egvl"}),
          operation("det", "Square determinant", "matrix", "real", {m, "det"}),

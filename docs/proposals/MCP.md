@@ -197,9 +197,12 @@ flowchart LR
 
 ### HTTP admission and resource limits
 
-Use these Phase 4.5 budgets for local HTTP. Record measured
-peak memory, rejection latency and fairness on both architectures before
-freezing the values. Apply limits before allocating or buffering unbounded
+Use these Phase 4.5 budgets for local HTTP. Base performance decisions on
+native hardware. Record peak memory, rejection latency, host contention
+and fairness. Use QEMU for compatibility and correctness checks and to
+identify cases for native investigation. Require native ARM64 measurements
+before drawing ARM64 performance conclusions or tuning for that platform.
+Apply limits before allocating or buffering unbounded
 input, including for unauthenticated clients.
 
 | Resource | Local ceiling |
@@ -213,7 +216,7 @@ input, including for unauthenticated clients.
 | Running / queued calculations per instance | 4 / 16 |
 | Receive deadline from first byte, including headers | 5 s |
 | Evaluation including queue wait | 2 s |
-| Serialized response including both result forms | 128 KiB |
+| Serialized response including both result forms | 160 KiB |
 | Idle connection / blocked response write | 15 s / 5 s |
 
 **1B selection.** Use Qt Network with llhttp 9 for incremental HTTP/1.1
@@ -929,6 +932,9 @@ See the [current limits](../manual/mcp.md) and the [measured decisions](MCP-MATH
 - [x] **4.5H** Run adversarial resource, cancellation and recovery tests.
   Update the [threat model](MCP-THREAT-MODEL.md#phase-45-resource-review)
   and record supported limits, remaining risks and deferred capabilities.
+- [x] **4.5I** [Reassess admission on native hardware](MCP-MATH.md#45i--native-performance-review).
+  Check mixed-scale elimination, complete replies and unrelated resource
+  limits before Phase 5.
 
 **Exit check.** Every investigated target has a measured decision or a
 documented reason for deferral and a condition for reconsideration.
