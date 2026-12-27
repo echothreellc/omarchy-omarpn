@@ -85,6 +85,7 @@ Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &quest
 struct QuestionDestination {
     QUrl url;
     QString provider, solver, decision, embedding, keyVariable;
+    QString probeText = {};
 };
 
 class Client : public QObject {
@@ -98,6 +99,7 @@ public:
     QString status() const;
     QString capabilities() const;
     using Wait = std::function<void(Client &)>;
+    std::function<bool(const QuestionDestination &)> confirmProbe;
     std::function<void(const QString &)> progress;
     std::function<bool()> reserveEmbedding;
     std::function<void(bool, qint64, const Response &)> embeddingAttempt;

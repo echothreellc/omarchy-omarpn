@@ -51,6 +51,9 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
     failure = QObject::tr("Terminal I/O failed.");
     workspace.confirm = [&](const QString &message) { return screen.confirm(message); };
     workspace.confirmModel = [&](const QString &message) { return screen.confirmModel(message); };
+    workspace.llm.confirmProbe = [&](const Terminal::Llm::QuestionDestination &target) {
+        return Tui::confirmProvider(screen, target);
+    };
     workspace.llm.progress = [&](const QString &message) { screen.program({}, message, nullptr, false); };
     workspace.waitForModel = [&](Terminal::Llm::Client &client) {
         if (!client.diagnosticStep().isEmpty())

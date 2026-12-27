@@ -226,12 +226,15 @@ QString Client::retrieval(const QString &action, const QString &question, const 
         const auto requested = generation;
         const auto model = settings.value("llm_embedding_model");
         const auto prompt = QObject::tr("Send one public embedding request to %1 (%2)? Charges may apply. [y/N]");
-        if (!confirm || !confirm(prompt.arg(base.toString(), model)) || generation != requested)
+        auto target = questionDestination();
+        target.probeText = prefixFor(model, false) + "OmaRPN. A square has four equal sides.";
+        const bool allowed = confirmProbe ? confirmProbe(target) : confirm && confirm(prompt.arg(base.toString(), model));
+        if (!allowed || generation != requested)
             return failure(Error::Consent);
         Request req;
         req.role = Role::Embedding;
         req.operation = Operation::Embed;
-        req.batch = {prefixFor(model, false) + "OmaRPN. A square has four equal sides."};
+        req.batch = {target.probeText};
         req.deadline = QDeadlineTimer(settings.value("llm_timeout").toInt() * 1000);
         const QMap<QString,QByteArray> hashes{{"probe", Cache::digest(req.batch.first())}};
         Cache::Lease probe;

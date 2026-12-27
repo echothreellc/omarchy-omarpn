@@ -415,7 +415,9 @@ includes the reported digest, revision or compatible creation timestamp.
 Without discovery it uses the configured endpoint and model identity.
 When no revision is known, `/llm retrieval probe` asks before sending
 one embedding request for “OmaRPN. A square has four equal sides.” with
-the model's document prefix. The first call saves a reference. A later
+the model's document prefix. Check the server, model and exact sample
+before pressing Enter. Enter alone declines. Approval covers one probe
+and leaves question consent unchanged. The first call saves a reference. A later
 dimension change or Euclidean distance above 0.01 between normalized
 vectors suggests a model change. The probe never discards catalog rows.
 Clear the namespace to reset the sample. Use `/llm retrieval rebuild` when a

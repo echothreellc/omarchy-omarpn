@@ -682,6 +682,9 @@ int main(int argc, char **argv) {
             return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
         };
         workspace.confirmModel = CliEditor::confirmModel;
+        workspace.llm.confirmProbe = [&](const Terminal::Llm::QuestionDestination &target) {
+            return CliEditor::confirmModel(colors.questionPrompt(target));
+        };
         workspace.waitForModel = [&](Terminal::Llm::Client &client) {
             if (!client.diagnosticStep().isEmpty()) output << client.diagnosticStep() << Qt::endl;
             waitForModel(client);

@@ -1086,7 +1086,8 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             const int last = qMax(0, int(rows.size()) - height);
             scroll = qBound(0, scroll, last);
             atEnd = scroll == last;
-            const bool diagnostic = mode == StoryMode::Diagnostic;
+            const bool diagnostic = mode == StoryMode::Diagnostic ||
+                                    (destination && !destination->probeText.isEmpty());
             const auto warning = diagnostic ? std::wstring{} :
                 printable(QObject::tr("AI MAY MAKE MISTAKES - CHECK RESULTS"));
             // Move /ask to the app header when the warning needs the full border.

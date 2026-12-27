@@ -1196,6 +1196,21 @@ highlight = {highlight}
             assert not server.calls
             if tui:
                 term.close_report()
+            if vectors:
+                for answer in ("", "YES"):
+                    term.send("/llm retrieval probe\r")
+                    term.expect("Check the embedding model?")
+                    prompt = term.expect("Send this sample? [y/N]")
+                    assert b"Embedding model" in prompt and b"FIXTURE_KEY" in prompt
+                    assert b"fixture-only" not in prompt and b"Decision model" not in prompt
+                    assert b"OmaRPN. A square has four equal sides." in prompt
+                    assert b"Charges may apply." in prompt and b"does not authorize questions" in prompt
+                    assert not server.calls
+                    term.send(answer + "\r")
+                    term.expect("probe = recorded" if answer else "Cancelled")
+                assert len(server.calls) == 1
+                assert server.calls[0][3]["input"] == ["OmaRPN. A square has four equal sides."]
+                server.calls.clear()
             term.send("/llm retrieval test private discount !!\r")
             if not vectors:
                 term.expect("sqlite-vec unavailable")

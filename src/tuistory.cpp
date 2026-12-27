@@ -6,9 +6,8 @@
 #include <limits>
 
 namespace Tui {
-static bool confirmQuestions(Screen &screen, const Terminal::Llm::Client &client) {
+bool confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &destination) {
     if (!screen.freshInput()) return false;
-    const auto destination = client.questionDestination();
     Draft answer;
     int scroll = 0;
     const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
@@ -45,7 +44,7 @@ void Workspace::privateInput(Screen &screen) {
             view.reportTitle = QObject::tr("Retrieval Test");
             view.reportScheme.clear();
             view.report = commands.llm.retrieval("test", *question,
-                [&](const QString &) { return confirmQuestions(screen, commands.llm); }, commands.waitForModel).trimmed().split('\n');
+                [&](const QString &) { return confirmProvider(screen, commands.llm.questionDestination()); }, commands.waitForModel).trimmed().split('\n');
         }
     } else askStory(screen, line.mid(end), true);
 }
@@ -136,7 +135,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
     // Limit these callbacks to the conversation. Diagnostics retain their own UI.
     QScopedValueRollback consent(commands.confirmModel);
     commands.confirmModel = [&](const QString &) {
-        return confirmQuestions(screen, commands.llm);
+        return confirmProvider(screen, commands.llm.questionDestination());
     };
     QScopedValueRollback wait(commands.waitForModel);
     QScopedValueRollback progress(commands.storyProgress);
