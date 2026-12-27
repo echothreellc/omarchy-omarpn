@@ -150,6 +150,30 @@ def verify(client):
     assert not vector(["1"], "cross")["ok"]
     assert vector(["0.1", "0.2"], ["2", "3"], "dot")["result"]["value"] == "0.8"
 
+    def matrix(*tokens):
+        return call("calculate_matrix", list(tokens))
+
+    left = [["1", "2", "3"], ["-4", "5", "6"]]
+    right = [["2", "0"], ["0", "3"], ["1", "1"]]
+    for a, b in ((left, right), (right, left)):
+        expected = [[str(sum(int(x)*int(y) for x, y in zip(row, col, strict=True)))
+                     for col in zip(*b)] for row in a]
+        assert matrix(a, b, "*")["result"] == {"type": "matrix", "value": expected}
+    limit = [[large]*4]*4
+    with localcontext() as ctx:
+        ctx.prec = 64
+        reference = +Decimal(4 * int(large)**2)
+        product = matrix(limit, limit, "*")["result"]["value"]
+        assert [[Decimal(v) for v in row] for row in product] == [[reference]*4]*4
+    assert matrix([["0.1", "0.2"], ["0.3", "0.4"]], "det")["result"]["value"] == "-0.02"
+    assert matrix(left, "det")["error"]["code"] == "SHAPE_MISMATCH"
+    assert matrix(left, left, "*")["error"]["code"] == "SHAPE_MISMATCH"
+    for bad in ([], [[]], [["1"], ["1", "2"]], [["1"]]*5, [["1"]*5], [["NaN"]], [[1]]):
+        assert not matrix(bad, "det")["ok"]
+        assert not matrix(right, bad, "*")["ok"]
+    assert not matrix(left, "trn")["ok"]
+    assert matrix([["1"]], [["2"]], "*")["result"]["value"] == [["2"]]
+
 
 if __name__ == "__main__":
     references()

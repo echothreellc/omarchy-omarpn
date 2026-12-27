@@ -870,7 +870,7 @@ no server capabilities.
 - [x] **4C** Add exact fractions. Bound numerator and denominator sizes and
   verify the reduced fraction independently.
 - [x] **4D** Add typed vectors with length, work and output bounds.
-- [ ] **4E** Add typed matrices with shape checks, per-operation workload
+- [x] **4E** Add typed matrices with shape checks, per-operation workload
   and output limits and independent numerical references.
 - [ ] **4F** Review eigenvalues separately. Bound dimensions and iteration
   costs. Test convergence failures and independently verify unordered results.

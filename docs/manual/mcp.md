@@ -172,3 +172,11 @@ reduced component, including intermediate results.
 Use `{"tokens":[["3","4"],"abs"]}` for length 5 or
 `{"tokens":[["3","4"],["1","2"],"dot"]}` for dot product 11. Vectors
 contain 1–32 cells of up to 64 digits. Dot requires equal lengths.
+
+## Matrices
+
+`calculate_matrix` accepts rectangular row arrays of decimal strings,
+with 1–4 rows and 1–4 columns per matrix and at most 64 digits per cell.
+Use `{"tokens":[[["1","2"],["3","4"]],"det"]}` for determinant −2.
+For a matrix product use `{"tokens":[[["1","2"]],[["3"],["4"]],"*"]}`
+to obtain `[["11"]]`. Left columns must equal right rows.

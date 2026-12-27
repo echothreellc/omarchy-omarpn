@@ -2,6 +2,7 @@
 #include "decimal.h"
 
 #include <QRegularExpression>
+#include <utility>
 
 namespace Mcp {
 namespace {
@@ -254,10 +255,71 @@ TypedTool vectorTool() {
                        operation("dot", "Vector dot product", "vector vector", "real",
                                  {v, QJsonArray{"1","2"}, "dot"})}, vectors);
 }
+
+using Matrix = QList<QStringList>;
+
+bool matrix(const QJsonValue &token, Matrix &out) {
+    const auto rows = token.toArray();
+    if (rows.isEmpty() || rows.size() > 4) return false;
+    for (const auto item : rows) {
+        QStringList cells;
+        if (!row(item, 4, cells) || (!out.isEmpty() && cells.size() != out.first().size())) return false;
+        out.append(cells);
+    }
+    return true;
+}
+
+QJsonObject matrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const auto invalid = instruction(tokens, {"det"}, "*");
+    if (!invalid.isEmpty()) return invalid;
+    Matrix y, x;
+    if (!matrix(tokens[0], y)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 4x4.", 0);
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (tokens.last() == "det") {
+        if (y.size() != 2 || y.first().size() != 2)
+            return failure("SHAPE_MISMATCH", "Expected a 2x2 matrix.", 1);
+        return real(Decimal::determinant2(y[0][0], y[0][1], y[1][0], y[1][1]).decimal);
+    }
+    if (!matrix(tokens[1], x)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 4x4.", 1);
+    if (y.first().size() != x.size())
+        return failure("SHAPE_MISMATCH", "Left columns must equal right rows.", 2);
+
+    // Each dimension is in [1,4]. At most 16 cells and 64 products.
+    // Compute each row-column product exactly before rounding its sum.
+    QJsonArray rows;
+    for (const auto &left : std::as_const(y)) {
+        QJsonArray cells;
+        for (int j = 0; j < x.first().size(); ++j) {
+            if (stop.load() || deadline.hasExpired()) return timeoutResult();
+            QStringList column;
+            for (const auto &right : std::as_const(x)) column.append(right[j]);
+            const auto product = Decimal::dotProduct(left, column);
+            if (product.error != Decimal::Error::None)
+                return failure("MAGNITUDE_LIMIT", "Matrix element out of range.", 2);
+            cells.append(product.decimal);
+        }
+        rows.append(cells);
+    }
+    return success({{"type", "matrix"}, {"value", rows}});
+}
+
+TypedTool matrixTool() {
+    const auto input = arraySchema(arraySchema(numberSchema(), 4), 4);
+    const auto output = objectSchema({{"type", QJsonObject{{"const", "matrix"}}},
+        {"value", arraySchema(arraySchema(QJsonObject{{"type", "string"}}, 4), 4)}});
+    const QJsonObject results{{"oneOf", QJsonArray{realSchema(), output}}};
+    const QJsonArray m{QJsonArray{"1","2"}, QJsonArray{"3","4"}};
+    return tool("calculate_matrix",
+        "RPN rectangular matrices with 1-4 rows and columns of decimal strings (64 digits each). "
+        "Push left then right then * for matrix product, or one 2x2 then det.", 3, input, results,
+        {operation("det", "Determinant of a 2x2 matrix", "matrix", "real", {m, "det"}),
+         operation("*", "Matrix product with matching inner dimensions", "left right", "matrix",
+                   {m, m, "*"})}, matrices);
+}
 }
 
 const QList<TypedTool> &typedTools() {
-    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool()};
+    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool()};
     return tools;
 }
 }

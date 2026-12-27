@@ -47,6 +47,7 @@ CASES = {
 
 # Typed RPN fixtures compare the complete result, including dimensions.
 TYPED = {
+    "matrix": ("calculate_matrix", [[["1","2"],["3","4"]], "det"], {"type": "real", "value": "-2"}),
     "vector": ("calculate_vector", [["3", "4"], "abs"], {"type": "real", "value": "5"}),
     "distance": ("calculate_quantity",
                  [{"value": "65", "unit": "mph"}, {"value": "1", "unit": "m/s"}, "convert",
