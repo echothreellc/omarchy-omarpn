@@ -248,11 +248,11 @@ gh release view "$tag" --repo "$repo"
 - [ ] For container releases, verify anonymous pulls of
   `ghcr.io/echothreellc/omarpn-mcp`, both platform manifests, the signed
   index digest, provenance, release aliases and offline stdio smoke tests.
-  Verify the [signature, provenance and platform SBOMs](../manual/mcp.md#verify-and-pull).
-  Record the signed index digest alongside the release revision. After
-  publication, update the version and all three digest references in the
-  manual together on the next development branch. Keep the previous
-  verified example until the new digest is available.
+  Verify the [signature, provenance and platform SBOMs](../manual/mcp.md#advanced-deployment-image-verification-and-pinning).
+  Record the signed index digest alongside the release revision. Run the
+  manual’s discovery example and check that the tag, commit and index
+  digest match the published release. For a release other than the latest,
+  select its tag explicitly.
 
 - [ ] Download the four published assets and both CI artifacts into a fresh
   directory. Verify each package against the release and compare every
