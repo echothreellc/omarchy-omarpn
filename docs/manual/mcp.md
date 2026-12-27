@@ -1,0 +1,65 @@
+# Local MCP calculator
+
+[Manual](README.md) · [Build instructions](../development/DEVELOPMENT.md#optional-mcp-listener)
+
+`omarpn-mcp` is an optional Linux executable. It runs independently of the
+desktop and terminal sessions. The only tool, `calculate`, accepts decimal
+strings and the operators `+`, `-`, `*`, `/` and `sqrt`. Each call starts
+empty and returns one real value as a string. For example,
+`{"tokens":["3","3","*","4","4","*","+","sqrt"]}` returns 5.
+Agents may send both inputs and answers to their provider.
+
+## Install and verify
+
+Follow the headless build instructions, then run these commands from the
+source tree. The separate install component leaves both Arch packages alone.
+
+```sh
+cmake --install build/mcp --component mcp --prefix "$HOME/.local"
+bin/mcp-test --list
+bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --transport http --group all
+```
+
+The harness uses synthetic inputs without a model. The HTTP build uses
+`127.0.0.1` exclusively. A bearer authenticates the client. Another process
+can claim a stopped server's port and receive the bearer or return false
+results. Use HTTP only on a trusted machine. Do not expose the listener to
+a network or share a token between trust domains.
+
+## Attach over HTTP
+
+Start `omarpn-mcp --http` in a terminal. In a second terminal run
+`bin/mcp-test --url http://127.0.0.1:4848/mcp --case triangle`.
+The harness reads the private ephemeral token from the login runtime
+directory. It leaves the server running. Ctrl+C stops the server and removes
+its token. Use `--port 0` to select a free port and copy the exact ready URL.
+
+Use `--group arithmetic` for numerical references or `--group refusal` for
+expected errors. A failing check exits nonzero. The harness targets revision
+2026-07-28. Choose one revision per server instance.
+
+## Codex over HTTP
+
+Codex CLI 0.180.0 uses revision 2025-06-18. Provision a private directory
+(mode 0700) outside the repository. Use a secret manager to create a random
+32-byte token encoded as 64 lowercase hex characters, store it in a regular
+0600 file and inject the same value into the Codex process as
+`OMARPN_MCP_TOKEN`. Keep the value out of configuration and command lines.
+
+```sh
+omarpn-mcp --http --protocol 2025-06-18 --token-file "$HOME/.config/omarpn-mcp/local.token"
+```
+
+Add this entry to `~/.codex/config.toml` and reconnect Codex.
+
+```toml
+[mcp_servers.omarpn]
+url = "http://127.0.0.1:4848/mcp"
+bearer_token_env_var = "OMARPN_MCP_TOKEN"
+```
+
+Ask Codex to use OmaRPN to find the hypotenuse for legs 3 and 4. Check for
+a successful `tools/call` in the console and an answer of 5. Restarting with
+the same file preserves access. To rotate, stop the server, atomically replace
+the file, restart and refresh the client environment. Use `--token-file` on
+the harness for an operator-provisioned token on a 2026-07-28 instance.

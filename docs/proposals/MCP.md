@@ -3,8 +3,8 @@
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
 and the [Phase 1 listener](../development/DEVELOPMENT.md#optional-mcp-listener)
-support discovery and the stateless `calculate` tool. The standalone
-connecting harness and host release checks are planned.
+support discovery and the stateless `calculate` tool. See the
+[local setup and harness guide](../manual/mcp.md).
 Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
 
 Start it in a terminal, watch a client connect, and see which tools the agent
@@ -443,14 +443,23 @@ url = "http://127.0.0.1:4848/mcp"
 bearer_token_env_var = "OMARPN_MCP_TOKEN"
 ```
 
-- [ ] Confirm Codex discovers `calculate`. Ask “Use OmaRPN to find the
+- [x] Confirm Codex discovers `calculate`. Ask “Use OmaRPN to find the
   hypotenuse of a triangle with legs 3 and 4.” Match the observed tool call
   and returned 5 to the answer in Codex.
-- [ ] Restart the server with the same file. Reconnect without changing the
+- [x] Restart the server with the same file. Reconnect without changing the
   Codex credential and repeat. Rotate the token, verify the old value fails
   with 401, then refresh the client and confirm recovery.
 - [ ] When shipped, repeat the calculation with a directly launched stdio
   child and with the stdio-to-Unix adapter. Record each path separately.
+
+**3D evidence.** Codex CLI 0.180.0 completed two approved synthetic
+HTTP turns on 2025-06-18 with a persistent local bearer. Each run showed
+`initialize 200`, notification 202, `tools/list 200`, one successful
+`tools/call 200` and the answer 5. The second run reused the port and
+credential after restart. After atomic replacement and restart the old
+credential received 401. A refreshed Codex inventory listed `calculate`.
+The installed x86-64 and QEMU ARM64 binaries passed the default revision
+HTTP harness. Publishing remains subject to the threat-model release review.
 
 ### ChatGPT (Phase 5)
 
@@ -770,7 +779,7 @@ receives a structured division error and successfully calculates again.
   Cover cancellation of nearly equal values, small nonzero results,
   intermediate rounding, powers of ten, magnitude boundaries, negative
   zero, repeated roots, recurring decimals and positive and negative ties.
-- [ ] **3D** Pass the [Codex checks](#codex-phase-3) over HTTP. Publish setup instructions,
+- [x] **3D** Pass the [Codex checks](#codex-phase-3) over HTTP. Publish setup instructions,
   supported revisions and headless installation checks on x86-64 and ARM64.
   Keep the existing Arch packages usable without the optional server.
 - [ ] **3E (recommended, optional)** Add stdio for hosts that need it. Verify schema and
@@ -779,7 +788,7 @@ receives a structured division error and successfully calculates again.
   harness and Codex access, malformed frames, wrong peers, unsafe paths,
   duplicate names, reconnects and socket cleanup without opening a TCP port.
 
-**Exit check.** Reproduce the two-terminal walkthrough and pass the Codex
+**HTTP exit check passed.** Reproduce the two-terminal walkthrough and pass the Codex
 acceptance criteria on the implemented transport. The planned HTTP release
 requires 3A–3D. Neither optional transport blocks it. If a different transport
 ships first, apply the same tool and host checks through its matching

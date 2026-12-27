@@ -24,6 +24,8 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Model settings in the CLI and TUI](models.md)**
 
+**[Local MCP calculator](mcp.md)**
+
 ## Calculations
 
 **[Fractions, units and precision](numbers.md)**
