@@ -908,7 +908,7 @@ The Phase 4 limits remain in effect until each change passes review.
 - [x] **4.5B** Benchmark scaling, memory use and numerical stability.
   Measure individual native calls and complete requests on x86-64 and
   ARM64. Label emulated results separately.
-- [ ] **4.5C** Design operation-specific budgets. Estimate work before
+- [x] **4.5C** Design operation-specific budgets. Estimate work before
   dispatch, charge cumulative RPN work and recheck computed operands.
   Account for concurrency, queue time and serialized output.
 - [ ] **4.5D** Compare cooperative cancellation with isolated worker

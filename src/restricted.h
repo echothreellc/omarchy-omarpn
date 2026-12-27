@@ -31,7 +31,7 @@ const QList<Operation> &catalog(Profile profile);
 const QList<Operation> &functions();
 
 enum class Error { None, InvalidProfile, TokenLimit, InvalidToken, DepthLimit, Underflow,
-                   ResultCount, Arithmetic, Magnitude, Cancelled, Timeout };
+                   ResultCount, Arithmetic, Magnitude, WorkLimit, Cancelled, Timeout };
 
 class Calculation {
 public:

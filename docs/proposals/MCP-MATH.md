@@ -232,3 +232,19 @@ references, 20 complete 128-token calls median/max .31/.76 and 5.14/45.63 ms.
 A compact pair of 4096 single-digit arrays costs 32773 bytes before operator
 and envelope. Wide vectors are kernel probes only. Recheck end-to-end wire
 costs and concurrent pressure after expansion. Samples give no worst-case bound.
+
+### 4.5C — Admission
+
+Allow 64 KiB of JSON per request and 128 KiB per serialized reply, including
+escaped text and structured data. With 32 streams the pending output ceiling
+is 8 MiB plus transport overhead. Reject oversized tool results in full.
+HTTP headers retain their separate 16 KiB limit. Charge queue wait against
+2 seconds for the measured slower kernels. Keep existing pool and queue caps.
+Check shapes before native dispatch and check the actual output after encoding.
+
+Scalar plans allow 1024 tokens and 100 levels. Weight literals and basic
+operators 1, sqrt 2 and remaining operations 8, total 4096. This allows
+a full simple plan while bounding chains of transcendental calls to about
+half a plan. These relative weights are conservative scheduling estimates.
+Retain computed operand and exponent checks. Recalibrate on larger observed
+legitimate workloads and hardware tail measurements. Story remains unchanged.

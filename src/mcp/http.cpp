@@ -1,3 +1,4 @@
+#include "budgets.h"
 #include "http.h"
 
 #include <QNetworkProxy>
@@ -10,7 +11,7 @@
 
 namespace Mcp {
 namespace {
-constexpr int headerLimit = 16384, bodyLimit = 16384;
+constexpr int headerLimit = 16384, bodyLimit = requestBytes;
 constexpr int idleMs = 15000, receiveMs = 5000, writeMs = 5000;
 
 const char *reason(int status) {
@@ -129,7 +130,7 @@ public:
     void reply(int status) { reply(Response{status}); }
 
     void reply(const Response &result) {
-        if (result.body.size() > 32768) return reply(500);
+        if (result.body.size() > responseBytes) return reply(500);
         const auto status = result.status;
         writing = true;
         if (cancelled) cancelled->store(true);
@@ -147,7 +148,7 @@ public:
 
 private:
     void dispatch() {
-        const QDeadlineTimer deadline(250, Qt::PreciseTimer);
+        const QDeadlineTimer deadline(evaluationMs, Qt::PreciseTimer);
         auto result = server.complete(request);
         request = {}; // No credentials or HTTP buffers in the worker.
         if (auto *response = std::get_if<Response>(&result)) return reply(*response);

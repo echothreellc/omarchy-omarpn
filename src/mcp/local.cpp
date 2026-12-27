@@ -1,3 +1,4 @@
+#include "budgets.h"
 #include "local.h"
 #include "peer.h"
 #include "channel.h"
@@ -62,7 +63,7 @@ struct Relay {
 };
 
 int forward(int fd) {
-    Relay requests(16384), replies(32768);
+    Relay requests(requestBytes), replies(responseBytes);
     if (!isatty(STDOUT_FILENO) &&
         fcntl(STDOUT_FILENO, F_SETFL, fcntl(STDOUT_FILENO, F_GETFL) | O_NONBLOCK)) return 1;
     for (;;) {

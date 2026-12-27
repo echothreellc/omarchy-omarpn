@@ -36,7 +36,7 @@ def exercise_queue(port):
         time.sleep(.05)
         assert counts() == [4, 1]  # cancellation frees a worker for the queue
         assert all(status(client) == 408 for client in sockets[1:])
-        assert .23 <= time.monotonic() - before < 1.2
+        assert 1.95 <= time.monotonic() - before < 3.2
         time.sleep(.05)
         assert counts() == [0, 5]  # expired queued requests never start
         assert exchange(port, work) == 408

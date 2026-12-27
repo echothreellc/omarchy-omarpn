@@ -27,9 +27,9 @@ def probe(proc):
     start = b"POST /mcp HTTP/1.1\r\n"
     empty = start + b"\r\n"
     size = start + b"Content-Length: "
-    assert exchange(port, size + b"16384\r\n\r\n" + b"x" * 16384) == 204
+    assert exchange(port, size + b"65536\r\n\r\n" + b"x" * 65536) == 204
     before = time.monotonic()
-    assert exchange(port, size + b"16385\r\n\r\n") == 413
+    assert exchange(port, size + b"65537\r\n\r\n") == 413
     rejected = time.monotonic() - before
     assert exchange(port, start + b"X: " + b"x" * 4096) == 431
     assert exchange(port, start + b"".join(b"X%d: v\r\n" % i for i in range(65)) + b"\r\n") == 431
@@ -37,13 +37,13 @@ def probe(proc):
     assert exchange(port, b"GET /" + b"x" * 1024 + b" HTTP/1.1\r\n\r\n") == 414
     chunks = start + b"Transfer-Encoding: chunked\r\n\r\n"
     assert exchange(port, chunks + b"1\r\na\r\n0\r\n\r\n") == 204
-    assert exchange(port, chunks + b"4000\r\n" + b"x" * 16384 + b"\r\n1\r\ny\r\n0\r\n\r\n") == 413
+    assert exchange(port, chunks + b"10000\r\n" + b"x" * 65536 + b"\r\n1\r\ny\r\n0\r\n\r\n") == 413
     with ExitStack() as stack:
         idle = stack.enter_context(connect(port))
         clients = [stack.enter_context(connect(port)) for _ in range(30)]
         start_time = time.monotonic()
         for client in clients:
-            client.sendall(size + b"16384\r\n\r\n" + b"x" * 16000)
+            client.sendall(size + b"65536\r\n\r\n" + b"x" * 16000)
         before = time.monotonic()
         assert exchange(port, empty) == 204
         latency = time.monotonic() - before

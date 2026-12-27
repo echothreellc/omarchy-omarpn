@@ -43,7 +43,7 @@ def verify(port, secret):
     schema = tool["inputSchema"]
     assert schema["required"] == ["tokens"] and not schema["additionalProperties"]
     props = schema["properties"]
-    assert props["tokens"]["maxItems"] == 128
+    assert props["tokens"]["maxItems"] == 1024
     assert props["tokens"]["items"]["oneOf"][0]["enum"] == SCALARS
     assert props["significantDigits"] == {"type": "integer", "minimum": 1, "maximum": 64, "default": 10}
     success, refusal = tool["outputSchema"]["oneOf"]
@@ -77,8 +77,10 @@ def verify(port, secret):
     bad("STACK_UNDERFLOW", 0, tokens=["+"])
     bad("RESULT_COUNT", tokens=["1", "2"])
     bad("RESULT_COUNT", tokens=[])
-    bad("TOKEN_LIMIT", tokens=["1"]*129)
-    bad("STACK_LIMIT", 32, tokens=["1"]*33)
+    bad("TOKEN_LIMIT", tokens=["1"]*1025)
+    bad("WORK_LIMIT", 512, tokens=["1"] + ["sin"]*512, angleUnit="rad")
+    good(" ".join(["1"]*100 + ["+"]*99), "100")
+    bad("STACK_LIMIT", 100, tokens=["1"]*101)
     bad("MAGNITUDE_LIMIT", 8, tokens=["9"*64] + ["9"*64, "*"]*4)
     for token in ("square", "asin", "fact", "power", "1e2", "1_m", "'+'", "add", "canary", "9"*65):
         bad("INVALID_TOKEN", 0, tokens=[token])

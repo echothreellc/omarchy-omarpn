@@ -17,7 +17,7 @@ int main(int argc, char **argv) {
         if (request.target != "/work") return Mcp::Response{204};
         return Mcp::Work{[](const std::atomic_bool &cancelled, QDeadlineTimer) {
             ++active;
-            for (int i = 0; i < 1000 && !cancelled.load(); ++i) QThread::msleep(1);
+            for (int i = 0; i < 4000 && !cancelled.load(); ++i) QThread::msleep(1);
             if (cancelled.load()) {
                 ++stopped;
                 // Simulate delayed worker cleanup after the timeout.

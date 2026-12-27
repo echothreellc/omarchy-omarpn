@@ -154,7 +154,7 @@ static QString editDiagnostic(const Restricted::Calculation &calculation) {
     case Error::ResultCount: return QObject::tr("Expected 1 result, got %1").arg(calculation.resultCount());
     case Error::Arithmetic: return Backend::mathMessage(calculation.arithmeticError());
     case Error::DepthLimit: return QObject::tr("Stack full");
-    case Error::Magnitude: case Error::TokenLimit: return QObject::tr("Program limit exceeded");
+    case Error::WorkLimit: case Error::Magnitude: case Error::TokenLimit: return QObject::tr("Program limit exceeded");
     default: return QObject::tr("Invalid expression");
     }
 }

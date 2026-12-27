@@ -45,7 +45,7 @@ if __name__ == "__main__":
     assert [t["name"] for t in replies[0]["result"]["tools"]] == TOOLS
     assert replies[0]["result"]["tools"][0] == json.loads(schema.read_text())
     assert replies[1]["result"]["structuredContent"]["result"]["value"] == "5"
-    assert not run(b"x" * 16385 + b"\n" + calculate(2))
+    assert not run(b"x" * 65537 + b"\n" + calculate(2))
     assert not run(calculate(3)[:-1])
     bad, recovered = run(b"{\xff}\n" + frame("server/discover", 9))
     assert "error" in bad and recovered["id"] == 9

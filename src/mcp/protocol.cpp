@@ -1,3 +1,4 @@
+#include "budgets.h"
 #include "protocol.h"
 #include "calculate.h"
 
@@ -72,7 +73,7 @@ QJsonValue readValue(value item, unsigned depth, bool id) {
 QJsonObject parse(const QByteArray &body) {
     // Copy once into padded storage. No parser views escape this scope.
     parser reader;
-    if (body.size() > 16384 || reader.allocate(16384, maxDepth + 2)) throw InvalidRequest{};
+    if (body.size() > requestBytes || reader.allocate(requestBytes, maxDepth + 2)) throw InvalidRequest{};
     const simdjson::padded_string bytes(body.constData(), body.size());
     auto doc = reader.iterate(bytes).value();
     if (doc.type().value() != json_type::object) throw InvalidRequest{};
@@ -127,11 +128,16 @@ Response toolResult(const QString &name, const QJsonValue &id, QJsonObject resul
         activity.trace += "= " + content.value("result").toObject().value("value").toString().toLatin1();
     }
     const auto text = QJsonDocument(content).toJson(QJsonDocument::Compact);
+    // Retain the original metadata for a bounded error if both forms overflow.
+    const auto metadata = result;
     result.insert("isError", !content.value("ok").toBool());
     result.insert("structuredContent", content);
     result.insert("content", QJsonArray{QJsonObject{{"type", "text"}, {"text", QString::fromUtf8(text)}}});
     const QJsonObject envelope{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}};
-    return {200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), activity};
+    auto body = QJsonDocument(envelope).toJson(QJsonDocument::Compact);
+    if (body.size() > responseBytes && content.value("ok").toBool())
+        return toolResult(name, id, metadata, failure("OUTPUT_LIMIT", "Reduce result size."), arguments, false);
+    return {200, body, activity};
 }
 
 Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy, bool trace, Frame *frame) {

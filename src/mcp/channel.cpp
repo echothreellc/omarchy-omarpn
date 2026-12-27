@@ -1,3 +1,4 @@
+#include "budgets.h"
 #include "channel.h"
 #include "protocol.h"
 #include "console.h"
@@ -67,7 +68,7 @@ class Channel final : public QObject {
 
     void reply(const Response &response) {
         if (closed || response.body.isEmpty()) return;
-        if (response.body.size() > 32768 || output.size() + response.body.size() >= 131072)
+        if (response.body.size() > responseBytes || output.size() + response.body.size() >= 2 * responseBytes)
             return finish();
         output += response.body + '\n';
         flush();
@@ -102,8 +103,8 @@ class Channel final : public QObject {
             if (flag->load()) return;
             complete(id, &timeout);
         });
-        timer->start(250);
-        const QDeadlineTimer deadline(250, Qt::PreciseTimer);
+        timer->start(evaluationMs);
+        const QDeadlineTimer deadline(evaluationMs, Qt::PreciseTimer);
         // Keep the worker slot until completion, even after cancellation or disconnect.
         server.pool.start([owner = &server, channel = QPointer(this), id, flag, deadline,
                            job = std::move(job)] {
@@ -129,7 +130,7 @@ class Channel final : public QObject {
         input.append(buffer, n);
         while (!closed) {
             const auto end = input.indexOf('\n');
-            if ((end < 0 ? input.size() : end) > 16384) return finish();
+            if ((end < 0 ? input.size() : end) > requestBytes) return finish();
             if (end < 0) {
                 if (!input.isEmpty() && !partial.isActive()) partial.start(5000);
                 break;

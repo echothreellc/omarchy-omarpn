@@ -59,7 +59,8 @@ const QList<Restricted::Operation> &Restricted::catalog(Profile profile) {
 Restricted::Calculation Restricted::Calculation::evaluate(
         Profile profile, QStringList tokens, const std::function<bool()> &cancelled,
         QDeadlineTimer deadline, const QStringList &advertised, unsigned long turn, bool quantities) {
-    deadline = std::min(deadline, QDeadlineTimer(250, Qt::PreciseTimer));
+    const bool mcp = profile == Profile::MCP;
+    deadline = std::min(deadline, QDeadlineTimer(mcp ? 2000 : 250, Qt::PreciseTimer));
     auto operations = catalog(profile);
     // The request may narrow this independent allowlist. It cannot add tokens.
     if (profile == Profile::Story && !advertised.isEmpty()) {
@@ -71,12 +72,12 @@ Restricted::Calculation Restricted::Calculation::evaluate(
         tokens.at(tokens.size()-2).startsWith("1_") && tokens.count("convert") == 1)
         operations << Operation{"convert", {Type::Real, Type::Real}, Type::Real, {}, {}, {}, {}, {}};
     if (operations.isEmpty()) return Error::InvalidProfile;
-    if (tokens.size() > 128) return Error::TokenLimit;
+    if (tokens.size() > (mcp ? 1024 : 128)) return Error::TokenLimit;
 
     // Resolve every token before even parsing the first number with MPFR.
     static const QRegularExpression literal(R"(\A[+-]?[0-9]+(?:\.[0-9]+)?\z)");
     QList<const Operation *> plan;
-    int depth = 0;
+    int depth = 0, work = 0;
     for (int i = 0; i < tokens.size(); ++i) {
         const auto &token = tokens.at(i);
         if (token.size() > 66) return Calculation(Error::InvalidToken, token).at(i);
@@ -94,7 +95,11 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             depth -= op->operands.size() - int(op->keepsY);
             plan.append(&*op);
         }
-        if (++depth > 32) return Calculation(Error::DepthLimit).at(i);
+        // Charge the whole plan before evaluating even the first operand.
+        work += !plan.last() || token == "+" || token == "-" || token == "*" || token == "/" ? 1
+              : token == "sqrt" ? 2 : 8;
+        if (mcp && work > 4096) return Calculation(Error::WorkLimit).at(i);
+        if (++depth > (mcp ? 100 : 32)) return Calculation(Error::DepthLimit).at(i);
     }
     if (depth != 1) return {Error::ResultCount, QString(), depth};
 

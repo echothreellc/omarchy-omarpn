@@ -57,7 +57,7 @@ args = ["--stdio", "--protocol", "2025-06-18"]
 ```
 
 For current clients omit the revision override. Send one UTF-8 JSON-RPC
-object per line (at most 16 KiB before the newline). Only replies go to
+object per line (at most 64 KiB before the newline). Only replies go to
 stdout. Use `notifications/cancelled` with the pending request ID to cancel
 work. Closing stdin drains complete requests and exits.
 

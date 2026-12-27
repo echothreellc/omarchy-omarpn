@@ -47,7 +47,7 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
         return failure("UNSUPPORTED_PRECISION", "Choose 1 to 64 significant digits.");
 
     const auto input = arguments.value("tokens").toArray();
-    if (input.size() > 128) return failure("TOKEN_LIMIT", "At most 128 tokens are supported.");
+    if (input.size() > 1024) return failure("TOKEN_LIMIT", "At most 1024 tokens are supported.");
     QStringList tokens;
     for (const auto &item : input) {
         if (!item.isString()) return failure("INVALID_ARGUMENT", "Expected a string token.", tokens.size());
@@ -66,7 +66,8 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
                                        {"display", result.display(int(digits))}}}};
     case Error::InvalidToken: return failure("INVALID_TOKEN", "Unsupported token.", index);
     case Error::TokenLimit: return failure("TOKEN_LIMIT", "Too many tokens.");
-    case Error::DepthLimit: return failure("STACK_LIMIT", "Maximum stack depth is 32.", index);
+    case Error::WorkLimit: return failure("WORK_LIMIT", "Cumulative work exceeds 4096.", index);
+    case Error::DepthLimit: return failure("STACK_LIMIT", "Maximum stack depth is 100.", index);
     case Error::Underflow: {
         auto out = failure("STACK_UNDERFLOW", "Missing operand.", index);
         auto detail = out["error"].toObject();

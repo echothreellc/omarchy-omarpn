@@ -286,7 +286,9 @@ private slots:
         QVERIFY(failure.display(3).isEmpty());
         QCOMPARE(calculate({"1","2","+","+"}).errorIndex(), 3);
         QCOMPARE(calculate({"3","4","bad"}).errorIndex(), 2);
-        QCOMPARE(calculate(QStringList(33, "1")).errorIndex(), 32);
+        QCOMPARE(calculate(QStringList(101, "1")).errorIndex(), 100);
+        QCOMPARE(calculate(QStringList{"1"} + QStringList(512, "sin")).error(), Error::WorkLimit);
+        QCOMPARE(calculate(QStringList{"1"} + QStringList(1023, "sqrt")).fullText(), "1");
         QCOMPARE(calculate({"1","2"}).errorIndex(), -1);
         const auto third = calculate({"1","3","/"});
         QCOMPARE(third.errorIndex(), -1);

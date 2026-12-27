@@ -71,12 +71,12 @@ with tempfile.TemporaryDirectory() as tmp:
         path.chmod(0o600)
         assert b"PASS triangle" in invoke([harness, "--unix", "demo"])
         assert server.poll() is None
-        invoke(adapter, b"x" * 16385 + b"\n", success=False)
+        invoke(adapter, b"x" * 65537 + b"\n", success=False)
         invoke(adapter, b"truncated", success=False)
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(5)
             client.connect(str(path))
-            client.sendall(b"x" * 16385)
+            client.sendall(b"x" * 65537)
             assert not client.recv(1)
         with socket.socket(socket.AF_UNIX) as partial:
             partial.settimeout(8)

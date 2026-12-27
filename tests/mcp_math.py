@@ -27,7 +27,7 @@ def references():
 
 def baseline(call):
     tokens = ["1"] + ["1", "+"] * 63 + ["sqrt"]
-    assert call("calculate", tokens + ["sqrt"])["error"]["code"] == "TOKEN_LIMIT"
+    assert call("calculate", tokens + ["sqrt"]*897)["error"]["code"] == "TOKEN_LIMIT"
     times = []
     for _ in range(20):
         start = monotonic()
