@@ -248,6 +248,26 @@ The listener links the calculator core without a model dependency. Limit deploym
 trusted local environments. Review server identity, launcher environment,
 dump policy and optional OS containment at the existing release gates.
 
+## Phase 3 evidence
+
+- The [local harness](../../tests/mcp_harness.py) covers discovery, independent
+  numerical references and refusals across three transports. The [Codex
+  checks](MCP.md#codex-phase-3) record the approved synthetic calls.
+- For T019 the [stdio tests](../../tests/mcp_stdio.py) exercise cancellation,
+  malformed and oversized frames, clean output and child exit. The [Unix
+  suite](../../tests/mcp_unix.py) checks directory and socket permissions,
+  collisions, replacement, reconnect and adapter shutdown. The
+  [peer test](../../tests/mcp_peer.cpp) compares real socket credentials to
+  matching and deliberately different expected UIDs. It runs under one
+  account. Both ends enforce the same check before exchanging frames.
+  On x86-64 a check of the installed processes after a synthetic call
+  matched all three open socket descriptors (listener, accepted connection
+  and adapter) to Unix sockets. The private stdio child held no sockets.
+- Trust the launcher and other processes under the same UID. An account
+  compromise can replace executables or endpoints. Socket checks do not
+  identify a particular executable. T003 remains a maintainer decision
+  before publishing the HTTP server.
+
 ## Implementation evidence and open decisions
 
 - [Restricted evaluation](../../src/restricted.cpp) already validates a plan
@@ -261,11 +281,19 @@ dump policy and optional OS containment at the existing release gates.
 - Phase 1 limits connection admission before authentication. Recheck the
   chosen rates with discovery and calculation workloads in Phase 2. Keep synthetic trials independent of
   live billing limits. Document the shared-token fairness limitation.
-- In 3D document a minimal foreground launch and assess an optional hardened
-  Linux service. Evaluate filesystem and network restrictions, no privilege
-  escalation, descriptor and process limits, memory limits and crash dump
-  policy. Verify required runtime storage and loopback still work. Do not
-  claim containment from an operation allowlist alone.
+- Keep deployment in the [foreground](../manual/mcp.md). The installed
+  x86-64 binary passed all three harness runs under `setpriv --no-new-privs`
+  and `prlimit --core=0:0 --nofile=128:128 --as=1073741824:1073741824`
+  with private runtime storage. This checks ordinary startup and evaluation
+  within those limits. Review the host crash collector separately because a
+  piped core handler may still receive a dump.
+- Defer service installation. A future supervised service should restrict
+  writable paths to its private runtime directory, allow only the selected
+  address family and restrict HTTP to loopback. Keep the listener in the
+  client's network namespace for local HTTP. Limit tasks per service
+  accounting for workers, avoid a per-user process cap shared with desktop
+  clients, and retest token rotation and runtime cleanup under the actual
+  supervisor. These service restrictions have not been tested here.
 - Before Phase 5 compare each proposed route with the [MCP security guidance](https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices).
   Before Phase 7 demonstrate a host mechanism that keeps secrets outside
   model-visible tool arguments and results, or revise the trust model and

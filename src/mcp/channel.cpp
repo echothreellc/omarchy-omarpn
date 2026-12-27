@@ -1,12 +1,12 @@
 #include "channel.h"
 #include "protocol.h"
-#include <QHash>
+#include "console.h"
 
 #include <QCoreApplication>
 #include <QPointer>
 #include <QSocketNotifier>
 #include <QTimer>
-#include <fcntl.h>
+#include <QHash>
 #include <mpfr.h>
 #include <unistd.h>
 
@@ -15,19 +15,26 @@ class Channel final : public QObject {
     Channels &server;
     QSocketNotifier reader, writer;
     QByteArray input, output;
+    QTimer partial, blocked;
+    const qint64 connection = ++server.sequence;
+    QElapsedTimer age;
     using Flag = std::shared_ptr<std::atomic_bool>;
     struct Pending {
         Flag cancelled;
         QTimer *timer;
+        qint64 request, started;
     };
     QHash<QByteArray, Pending> pending;
     bool closed = false;
 
-    void cancel(const QByteArray &id) {
+    void complete(const QByteArray &id, const Response *response = nullptr) {
         if (!pending.contains(id)) return;
         auto job = pending.take(id);
         job.timer->deleteLater();
         *job.cancelled = true;
+        server.console.connection(job.request, response ? response->status : -2,
+                                  age.elapsed() - job.started, response ? response->activity : Activity{});
+        if (response) reply(*response);
     }
 
     void finish() {
@@ -35,9 +42,8 @@ class Channel final : public QObject {
         closed = true;
         reader.setEnabled(false);
         writer.setEnabled(false);
-        for (const auto &job : pending) *job.cancelled = true;
-        pending.clear();
-        if (reader.socket() == STDIN_FILENO) QCoreApplication::quit();
+        while (!pending.isEmpty()) complete(pending.constBegin().key());
+        if (reader.socket() != writer.socket()) QCoreApplication::quit();
         deleteLater();
     }
 
@@ -46,12 +52,14 @@ class Channel final : public QObject {
             auto n = write(writer.socket(), output.constData(), output.size());
             if (n < 0 && errno == EINTR) continue;
             if (n < 0 && errno == EAGAIN) {
+                if (!blocked.isActive()) blocked.start(5000);
                 writer.setEnabled(true);
                 return;
             }
             if (n <= 0) return finish();
             output.remove(0, n);
         }
+        blocked.stop();
         writer.setEnabled(false);
         if (!reader.isEnabled() && pending.isEmpty()) finish();
     }
@@ -65,25 +73,33 @@ class Channel final : public QObject {
     }
 
     void receive(const QByteArray &line) {
+        const auto request = ++server.sequence;
+        const auto started = age.elapsed();
         Frame frame;
         auto result = protocol({{}, {}, {}, line}, server.legacy, false, &frame);
-        if (!frame.cancel.isEmpty()) cancel(frame.cancel);
+        if (!frame.cancel.isEmpty()) complete(frame.cancel);
         if (pending.contains(frame.id)) return finish();
-        if (auto *response = std::get_if<Response>(&result)) return reply(*response);
+        if (auto *response = std::get_if<Response>(&result)) {
+            server.console.connection(request, response->status, age.elapsed() - started, response->activity);
+            return reply(*response);
+        }
 
         auto job = std::get<Work>(std::move(result));
-        if (server.outstanding >= 16) return reply(job.timeout);
+        server.console.connection(request, 100, 0, {});
+        if (server.outstanding >= 16) {
+            server.console.connection(request, job.timeout.status, age.elapsed() - started, job.timeout.activity);
+            return reply(job.timeout);
+        }
         ++server.outstanding;
         const auto id = frame.id;
         auto flag = std::make_shared<std::atomic_bool>(false);
         auto *timer = new QTimer(this);
-        pending.insert(id, {flag, timer});
+        pending.insert(id, {flag, timer, request, started});
         timer->setSingleShot(true);
         timer->setTimerType(Qt::PreciseTimer);
         connect(timer, &QTimer::timeout, this, [this, id, flag, timeout = job.timeout] {
             if (flag->load()) return;
-            cancel(id);
-            reply(timeout);
+            complete(id, &timeout);
         });
         timer->start(250);
         const QDeadlineTimer deadline(250, Qt::PreciseTimer);
@@ -95,8 +111,7 @@ class Channel final : public QObject {
                                                timeout = job.timeout] {
                 --owner->outstanding;
                 if (!channel || flag->load()) return;
-                channel->cancel(id);
-                channel->reply(deadline.hasExpired() ? timeout : response);
+                channel->complete(id, deadline.hasExpired() ? &timeout : &response);
             }, Qt::QueuedConnection);
         });
     }
@@ -114,7 +129,11 @@ class Channel final : public QObject {
         while (!closed) {
             const auto end = input.indexOf('\n');
             if ((end < 0 ? input.size() : end) > 16384) return finish();
-            if (end < 0) break;
+            if (end < 0) {
+                if (!input.isEmpty() && !partial.isActive()) partial.start(5000);
+                break;
+            }
+            partial.stop();
             receive(input.left(end));
             input.remove(0, end + 1);
         }
@@ -125,23 +144,32 @@ public:
         : QObject(&owner), server(owner), reader(in, QSocketNotifier::Read),
           writer(out, QSocketNotifier::Write) {
         writer.setEnabled(false);
+        age.start();
+        server.console.connection(connection, 0, 0, {});
+        for (auto timer : {&partial, &blocked}) {
+            timer->setSingleShot(true);
+            connect(timer, &QTimer::timeout, this, [this] { finish(); });
+        }
         connect(&reader, &QSocketNotifier::activated, this, [this] { readFrames(); });
         connect(&writer, &QSocketNotifier::activated, this, [this] { flush(); });
     }
     ~Channel() override {
-        for (const auto &job : pending) *job.cancelled = true;
+        while (!pending.isEmpty()) complete(pending.constBegin().key());
+        server.console.connection(connection, -1, age.elapsed(), {});
         reader.setEnabled(false);
         writer.setEnabled(false);
         if (reader.socket() == writer.socket()) close(reader.socket());
     }
 };
 
-Channels::Channels(bool legacy) : legacy(legacy) {
+Channels::Channels(bool legacy, Console &console) : console(console), legacy(legacy) {
     pool.setMaxThreadCount(mpfr_buildopt_tls_p() ? 4 : 1);
 }
 
-Channels::~Channels() {
-    qDeleteAll(children());
+Channels::~Channels() { shutdown(); }
+
+void Channels::shutdown() {
+    while (!children().isEmpty()) delete children().first();
     pool.waitForDone();
 }
 

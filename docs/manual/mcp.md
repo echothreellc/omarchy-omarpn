@@ -83,3 +83,39 @@ For current clients omit the revision override. Send one UTF-8 JSON-RPC
 object per line (at most 16 KiB before the newline). Only replies go to
 stdout. Use `notifications/cancelled` with the pending request ID to cancel
 work. Closing stdin drains complete requests and exits.
+
+## Private Unix socket
+
+Choose this transport to share a foreground calculator between clients
+running under the same Linux account. In one terminal start the listener.
+In another run the harness from the source tree.
+
+```sh
+omarpn-mcp --unix demo
+# In the second terminal
+bin/mcp-test --unix demo
+```
+
+For a disposable instance use `bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --transport unix`.
+Names are 1–32 ASCII letters or digits with hyphens and underscores allowed
+after the first character. Both processes must use the same private
+`XDG_RUNTIME_DIR`. The listener creates `omarpn-mcp/NAME.sock` (0600)
+under that directory. Both directories must have mode 0700. Both endpoints
+check the peer UID. Every process running as that user is trusted.
+A name collision stops startup. After a crash check for a running listener
+before removing a stale socket you own.
+
+For Codex CLI 0.180.0 start `omarpn-mcp --unix demo --protocol 2025-06-18`
+and choose this entry in place of the other configurations.
+
+```toml
+[mcp_servers.omarpn]
+command = "/absolute/path/to/omarpn-mcp"
+args = ["connect", "--unix", "demo"]
+env_vars = ["XDG_RUNTIME_DIR"]
+```
+
+Each adapter opens one connection to the existing listener. It forwards
+newline-delimited frames, requires no bearer and opens no TCP port.
+Stopping the listener disconnects adapters. Restart the listener and
+reconnect the host to resume.

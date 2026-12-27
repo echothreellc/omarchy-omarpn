@@ -266,20 +266,22 @@ The [keypad](../../src/keypad.cpp) handles A–F, `second`, `left`, `right`, `ca
 The Linux listener supports discovery and stateless arithmetic. The normal application
 and both Arch packages leave it disabled. In addition to the headless build
 dependencies, install Arch packages `llhttp` (version 9 or newer) and
-`libsodium`, plus `simdjson` (version 5 or newer). Qt Network handles sockets. The dedicated probe is a test
-binary and is never installed.
+`libsodium`, plus `simdjson` (version 5 or newer). Qt Network handles
+HTTP sockets. The HTTP probe and Unix peer test are never installed.
 
 ```sh
 cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
-cmake --build build/mcp --target omarpn-mcp omarpn-mcp-probe
+cmake --build build/mcp --target omarpn-mcp omarpn-mcp-probe omarpn-mcp-peer-test
 ctest --test-dir build/mcp -R mcp --output-on-failure
 ./build/mcp/omarpn-mcp --http --port 0 --json
 ```
 
-Select HTTP and stdio independently with `OMARPN_MCP_HTTP` and
-`OMARPN_MCP_STDIO`. Both default on in an enabled server build. Keep at
-least one transport enabled. The HTTP probe, libllhttp and libsodium are
-only required for HTTP. Omit `--json` for human-readable events
+Select transports independently with `OMARPN_MCP_HTTP`, `OMARPN_MCP_STDIO`
+and `OMARPN_MCP_UNIX`. All default on in an enabled server build. Keep at
+least one enabled. Omit the HTTP probe, llhttp and libsodium when HTTP is
+disabled. Omit the peer test target when Unix sockets are disabled.
+The [local setup guide](../manual/mcp.md) covers all three transports.
+For HTTP, omit `--json` for human-readable events
 on stderr. The ready event reports the actual loopback URL. Omit `--port`
 for 4848. Use `ctest --test-dir build/mcp -R mcp-protocol -V` for a
 disposable authenticated test with no secret on the command line.

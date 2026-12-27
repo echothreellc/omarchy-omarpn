@@ -5,13 +5,13 @@
 #include <sodium.h>
 #endif
 #include "channel.h"
+#include "local.h"
 
 #include <QCoreApplication>
 #include <QSocketNotifier>
 #include <mpfr.h>
 #include <fcntl.h>
 #include <signal.h>
-
 #include <sys/signalfd.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -22,7 +22,8 @@
 
 namespace {
 struct Options {
-    bool stdio = false;
+    QByteArray name;
+    bool stdio = false, adapter = false;
     unsigned port = 4848;
     const char *tokenFile = nullptr;
     bool json = false, legacy = false, trace = false;
@@ -30,6 +31,12 @@ struct Options {
 
 bool parse(int argc, char **argv, Options &options) {
     std::set<std::string_view> seen;
+    if (MCP_UNIX && argc == 4 && std::string_view(argv[1]) == "connect" &&
+        std::string_view(argv[2]) == "--unix") {
+        options.adapter = true;
+        options.name = argv[3];
+        return Mcp::validName(options.name);
+    }
     for (int i = 1; i < argc; ++i) {
         const std::string_view key(argv[i]);
         if (!seen.insert(key).second) return false;
@@ -48,7 +55,10 @@ bool parse(int argc, char **argv, Options &options) {
         }
         if (++i == argc) return false;
         const std::string_view value(argv[i]);
-        if (key == "--port") {
+        if (MCP_UNIX && key == "--unix") {
+            options.name = argv[i];
+            if (!Mcp::validName(options.name)) return false;
+        } else if (key == "--port") {
             const auto end = value.data() + value.size();
             const auto result = std::from_chars(value.data(), end, options.port);
             if (result.ec != std::errc() || result.ptr != end || options.port > 65535) return false;
@@ -63,7 +73,8 @@ bool parse(int argc, char **argv, Options &options) {
         } else return false;
     }
     if (options.trace && (options.json || options.tokenFile || !isatty(STDERR_FILENO))) return false;
-    if (options.stdio)
+    if (options.stdio && !options.name.isEmpty()) return false;
+    if (options.stdio || !options.name.isEmpty())
         return !seen.count("--http") && !seen.count("--port") && !seen.count("--bind") &&
                !options.tokenFile && !options.trace;
     return seen.count("--http");
@@ -71,15 +82,19 @@ bool parse(int argc, char **argv, Options &options) {
 }
 
 int main(int argc, char **argv) {
-    constexpr auto usage = "Usage: omarpn-mcp "
-#if MCP_STDIO
-                           "--stdio "
-#endif
+    constexpr auto usage = "Usage: omarpn-mcp TRANSPORT [--protocol 2026-07-28|2025-06-18] [--json]\n"
+                           "Choose one transport\n"
 #if MCP_HTTP
-                           "--http [--bind 127.0.0.1] [--port 0..65535] "
-                           "[--token-file /absolute/path] [--trace] "
+                           "  --http [--bind 127.0.0.1] [--port 0..65535] [--token-file /absolute/path] [--trace]\n"
 #endif
-                           "(choose one transport) [--protocol 2026-07-28|2025-06-18] [--json]\n";
+#if MCP_STDIO
+                           "  --stdio\n"
+#endif
+#if MCP_UNIX
+                           "  --unix NAME\n"
+                           "Adapter: omarpn-mcp connect --unix NAME\n"
+#endif
+                           ;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--version" || arg == "-v") {
@@ -93,11 +108,17 @@ int main(int argc, char **argv) {
     }
     Options options;
     if (!parse(argc, argv, options)) {
-        std::fputs(usage, stderr);
+        std::fputs("Usage: omarpn-mcp TRANSPORT [options] (see --help)\n", stderr);
         return 2;
     }
+    // A missing pipe must never alias a subsequently opened socket.
+    if ((options.stdio || options.adapter) &&
+        (fcntl(STDIN_FILENO, F_GETFD) < 0 || fcntl(STDOUT_FILENO, F_GETFD) < 0)) return 1;
     signal(SIGPIPE, SIG_IGN);
     umask(0077);
+#if MCP_UNIX
+    if (options.adapter) return Mcp::adapt(options.name);
+#endif
     sigset_t signalsToBlock;
     sigemptyset(&signalsToBlock);
     sigaddset(&signalsToBlock, SIGINT);
@@ -110,14 +131,27 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     Mcp::Console console(options.json);
     QSocketNotifier notifier(stop, QSocketNotifier::Read);
-#if MCP_STDIO
-    if (options.stdio) {
+#if MCP_STDIO || MCP_UNIX
+    if (options.stdio || !options.name.isEmpty()) {
         QObject::connect(&notifier, &QSocketNotifier::activated, &app, &QCoreApplication::quit);
-        Mcp::Channels channels(options.legacy);
-        if (!isatty(STDOUT_FILENO) && fcntl(STDOUT_FILENO, F_SETFL, fcntl(STDOUT_FILENO, F_GETFL) | O_NONBLOCK)) return 1;
-        channels.attach(STDIN_FILENO, STDOUT_FILENO);
-        console.ready(QStringLiteral("stdio"));
+        Mcp::Channels channels(options.legacy, console);
+#if MCP_UNIX
+        Mcp::Local local;
+        if (!options.name.isEmpty()) {
+            if (!local.listen(options.name, channels)) {
+                console.failure("socket_unavailable");
+                return 1;
+            }
+            console.ready(QStringLiteral("unix"), QString::fromLatin1(options.name));
+        } else
+#endif
+        {
+            if (!isatty(STDOUT_FILENO) && fcntl(STDOUT_FILENO, F_SETFL, fcntl(STDOUT_FILENO, F_GETFL) | O_NONBLOCK)) return 1;
+            console.ready(QStringLiteral("stdio"));
+            channels.attach(STDIN_FILENO, STDOUT_FILENO);
+        }
         const int result = app.exec();
+        channels.shutdown();
         console.shutdown();
         close(stop);
         return result;

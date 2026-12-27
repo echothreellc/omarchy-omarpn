@@ -451,7 +451,9 @@ bearer_token_env_var = "OMARPN_MCP_TOKEN"
   with 401, then refresh the client and confirm recovery.
 - [x] Codex CLI 0.180.0 discovered the private stdio child using 2025-06-18.
   One approved triangle prompt called `calculate` once and returned 5.
-- [ ] Repeat with the stdio-to-Unix adapter.
+- [x] Codex CLI 0.180.0 discovered the stdio-to-Unix adapter with a
+  2025-06-18 listener. One approved triangle prompt called `calculate`
+  once and returned 5.
 
 **3D evidence.** Codex CLI 0.180.0 completed two approved synthetic
 HTTP turns on 2025-06-18 with a persistent local bearer. Each run showed
@@ -459,8 +461,9 @@ HTTP turns on 2025-06-18 with a persistent local bearer. Each run showed
 `tools/call 200` and the answer 5. The second run reused the port and
 credential after restart. After atomic replacement and restart the old
 credential received 401. A refreshed Codex inventory listed `calculate`.
-The installed x86-64 and QEMU ARM64 binaries passed the default revision
-HTTP harness. Publishing remains subject to the threat-model release review.
+The installed x86-64 and QEMU ARM64 binaries passed 23 HTTP harness
+cases and 19 shared cases each over stdio and Unix sockets on the default
+revision. Publishing remains subject to the threat-model release review.
 
 ### ChatGPT (Phase 5)
 
@@ -785,15 +788,14 @@ receives a structured division error and successfully calculates again.
   Keep the existing Arch packages usable without the optional server.
 - [x] **3E (recommended, optional)** Add stdio for hosts that need it. Verify schema and
   result parity, clean stdout, cancellation and child-process cleanup.
-- [ ] **3F (optional)** Add the Unix listener and stdio adapter. Test direct
+- [x] **3F (optional)** Add the Unix listener and stdio adapter. Test direct
   harness and Codex access, malformed frames, wrong peers, unsafe paths,
   duplicate names, reconnects and socket cleanup without opening a TCP port.
 
-**HTTP exit check passed.** Reproduce the two-terminal walkthrough and pass the Codex
-acceptance criteria on the implemented transport. The planned HTTP release
-requires 3A–3D. Neither optional transport blocks it. If a different transport
-ships first, apply the same tool and host checks through its matching
-harness, and keep HTTP-specific milestones open. Offline CI needs no model
+**Phase 3 exit check passed.** HTTP, stdio and Unix sockets passed the
+shared harness cases and the [Codex checks](#codex-phase-3). The
+[setup guide](../manual/mcp.md) includes the HTTP and Unix two-terminal
+walkthroughs. Stdio and Unix sockets remain optional at build time. Offline CI needs no model
 or external network.
 
 ### Phase 4 — Reviewed mathematics

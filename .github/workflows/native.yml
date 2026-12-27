@@ -90,9 +90,11 @@ jobs:
         run: |
           pacman -S --noconfirm --needed llhttp libsodium simdjson
           runuser -u tester -- cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
-          runuser -u tester -- cmake --build build/mcp -j2 --target omarpn-mcp omarpn-mcp-probe
+          runuser -u tester -- cmake --build build/mcp -j2 --target omarpn-mcp omarpn-mcp-probe omarpn-mcp-peer-test
           runuser -u tester -- cmake --install build/mcp --prefix "$PWD/build/mcp-stage" --component mcp
           runuser -u tester -- bin/mcp-test --spawn ./build/mcp-stage/bin/omarpn-mcp --transport http --group all
+          runuser -u tester -- bin/mcp-test --spawn ./build/mcp-stage/bin/omarpn-mcp --transport stdio --group all
+          runuser -u tester -- bin/mcp-test --spawn ./build/mcp-stage/bin/omarpn-mcp --transport unix --group all
           runuser -u tester -- ctest --test-dir build/mcp -R mcp --no-tests=error --output-on-failure
 
       - name: Package and test the archived sources

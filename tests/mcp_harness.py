@@ -11,6 +11,9 @@ import os
 from pathlib import Path
 import re
 import select
+import secrets
+import socket
+import struct
 import stat
 import subprocess
 import tempfile
@@ -157,17 +160,38 @@ class Stream:
 
 
 @contextmanager
+def local(runtime, name):
+    check(runtime and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", name), "invalid Unix endpoint")
+    with directory(runtime + "/omarpn-mcp", runtime=True) as fd, socket.socket(socket.AF_UNIX) as sock:
+        leaf = name + ".sock"
+        info = os.stat(leaf, dir_fd=fd, follow_symlinks=False)
+        check(stat.S_ISSOCK(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600 and
+              info.st_uid == os.geteuid() and info.st_nlink == 1, "unsafe Unix socket")
+        sock.settimeout(5)
+        sock.connect(f"/proc/self/fd/{fd}/{leaf}")
+        _, uid, _ = struct.unpack("iII", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        check(uid == os.geteuid(), "wrong Unix peer")
+        yield Stream(sock.fileno(), sock.fileno())
+
+
+@contextmanager
 def client_for(args):
     if args.url is not None:
         yield Http(args.url, os.environ.get("XDG_RUNTIME_DIR", ""), args.token_file)
         return
-    check(args.unix is None, "Unix transport unavailable")
+    if args.unix is not None:
+        with local(os.environ.get("XDG_RUNTIME_DIR"), args.unix) as client:
+            yield client
+        return
     mode = args.transport or "stdio"
     with tempfile.TemporaryDirectory() as root:
         env = {key: root for key in ("HOME", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME",
                                     "XDG_STATE_HOME", "XDG_CACHE_HOME")}
         env["PATH"] = "/usr/bin:/bin"
         command = [str(Path(args.spawn).resolve(strict=True)), "--" + mode, "--json"]
+        if mode == "unix":
+            name = "test-" + secrets.token_hex(8)
+            command.insert(2, name)
         if mode == "http":
             command.extend(["--port", "0"])
             if args.token_file is not None:
@@ -183,6 +207,10 @@ def client_for(args):
                 if mode == "stdio":
                     check(ready["transport"] == mode, "unexpected transport")
                     yield Stream(child.stdout.fileno(), child.stdin.fileno())
+                elif mode == "unix":
+                    check(ready["transport"] == mode and ready["name"] == name, "unexpected endpoint")
+                    with local(root, name) as client:
+                        yield client
                 else:
                     yield Http(ready["url"], root, args.token_file)
             finally:

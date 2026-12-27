@@ -28,6 +28,11 @@ def run(data):
         assert not list(Path(tmp).iterdir())
         assert json.loads(result.stderr.splitlines()[0])["transport"] == "stdio"
         assert b"canary" not in result.stderr
+        events = [json.loads(line) for line in result.stderr.splitlines()]
+        assert events[-1]["event"] == "shutdown"
+        assert all("http" not in event for event in events)
+        if b"notifications/cancelled" in data:
+            assert events[-1]["cancelled"] == 1 and events[-1]["ok"] == 1
         return [json.loads(line) for line in result.stdout.splitlines()]
 
 

@@ -21,7 +21,7 @@ public:
 private:
     void event(const QString &name, QJsonObject fields, bool priority = false);
     void flush();
-    bool json, socket = false;
+    bool json, socket = false, stream = false;
     int fd = -1;
     QQueue<QByteArray> pending;
     QTimer retry;

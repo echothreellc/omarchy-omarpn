@@ -1,6 +1,7 @@
 option(OMARPN_MCP_HTTP "Enable MCP over loopback HTTP" ON)
 option(OMARPN_MCP_STDIO "Enable MCP over standard streams" ON)
-if(NOT OMARPN_MCP_HTTP AND NOT OMARPN_MCP_STDIO)
+option(OMARPN_MCP_UNIX "Enable MCP over private Unix sockets" ON)
+if(NOT OMARPN_MCP_HTTP AND NOT OMARPN_MCP_STDIO AND NOT OMARPN_MCP_UNIX)
   message(FATAL_ERROR "Enable at least one MCP transport")
 endif()
 
@@ -9,13 +10,14 @@ set_target_properties(omarpn-mcp PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BI
 target_link_libraries(omarpn-mcp PRIVATE Qt6::Core)
 target_compile_options(omarpn-mcp PRIVATE -Wall -Wextra)
 target_compile_definitions(omarpn-mcp PRIVATE
+    MCP_UNIX=$<BOOL:${OMARPN_MCP_UNIX}>
     MCP_HTTP=$<BOOL:${OMARPN_MCP_HTTP}> MCP_STDIO=$<BOOL:${OMARPN_MCP_STDIO}>
     OMARPN_VERSION="${PROJECT_VERSION}")
 install(TARGETS omarpn-mcp RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT mcp)
 add_test(NAME version-omarpn-mcp COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/version.py
          $<TARGET_FILE:omarpn-mcp> ${PROJECT_VERSION})
 add_test(NAME mcp-options COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/mcp_options.py
-         $<TARGET_FILE:omarpn-mcp> ${OMARPN_MCP_HTTP} ${OMARPN_MCP_STDIO})
+         $<TARGET_FILE:omarpn-mcp> ${OMARPN_MCP_HTTP} ${OMARPN_MCP_STDIO} ${OMARPN_MCP_UNIX})
 
 target_sources(omarpn-mcp PRIVATE console.cpp)
 pkg_check_modules(SIMDJSON REQUIRED IMPORTED_TARGET simdjson>=5)
@@ -24,8 +26,24 @@ target_link_libraries(omarpn-mcp PRIVATE PkgConfig::SIMDJSON)
 target_sources(omarpn-mcp PRIVATE calculate.cpp)
 qt_add_resources(omarpn-mcp "mcp_tool" PREFIX "/mcp" FILES calculate.json)
 target_link_libraries(omarpn-mcp PRIVATE omarpn_core)
-if(OMARPN_MCP_STDIO)
+if(OMARPN_MCP_HTTP OR OMARPN_MCP_UNIX)
+  target_sources(omarpn-mcp PRIVATE runtime.cpp)
+endif()
+if(OMARPN_MCP_STDIO OR OMARPN_MCP_UNIX)
   target_sources(omarpn-mcp PRIVATE channel.cpp)
+endif()
+if(OMARPN_MCP_UNIX)
+  target_sources(omarpn-mcp PRIVATE local.cpp)
+  add_executable(omarpn-mcp-peer-test ${PROJECT_SOURCE_DIR}/tests/mcp_peer.cpp)
+  set_target_properties(omarpn-mcp-peer-test PROPERTIES AUTOMOC OFF)
+  add_test(NAME mcp-peer COMMAND omarpn-mcp-peer-test)
+  add_test(NAME mcp-harness-unix COMMAND ${PROJECT_SOURCE_DIR}/bin/mcp-test
+           --spawn $<TARGET_FILE:omarpn-mcp> --transport unix --group all)
+  add_test(NAME mcp-unix COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_unix.py
+           $<TARGET_FILE:omarpn-mcp>)
+  set_tests_properties(mcp-unix PROPERTIES TIMEOUT 45)
+endif()
+if(OMARPN_MCP_STDIO)
   add_test(NAME mcp-harness-stdio COMMAND ${PROJECT_SOURCE_DIR}/bin/mcp-test
            --spawn $<TARGET_FILE:omarpn-mcp> --group all)
   add_test(NAME mcp-stdio COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_stdio.py

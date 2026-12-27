@@ -84,6 +84,7 @@ void Console::ready(unsigned port, bool persistent) {
 }
 
 void Console::ready(const QString &transport, const QString &name) {
+    stream = true;
     QJsonObject fields{{"transport", transport}};
     if (!name.isEmpty()) fields.insert("name", name);
     event("ready", fields, true);
@@ -106,7 +107,7 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const Activity &
     } else if (status == -1) {
         event("disconnected", fields);
     } else {
-        fields.insert("http", status);
+        if (!stream) fields.insert("http", status);
         if (status == 200 || status == 202) {
             ++admitted;
             if (!method.isEmpty()) fields.insert("method", QString::fromLatin1(method));
@@ -134,7 +135,7 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const Activity &
 }
 
 void Console::shutdown() {
-    event("shutdown", {{"connections", connections}, {"authenticated", admitted},
+    event("shutdown", {{"connections", connections}, {stream ? "accepted" : "authenticated", admitted},
                        {"ok", succeeded}, {"failed", failed}, {"cancelled", cancelled}, {"rejected", rejected}, {"dropped", dropped}}, true);
 }
 }
