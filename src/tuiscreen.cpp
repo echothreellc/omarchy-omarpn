@@ -1016,6 +1016,29 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
     return small() ? Event{Key::Idle} : event;
 }
 
+static QString modelCommandLabel(const QString &command) {
+    if (command == "/llm status") return QObject::tr("Show local readiness and settings");
+    if (command == "/llm usage") return QObject::tr("Show session requests and tokens");
+    if (command == "/llm models") return QObject::tr("Fetch models from the provider");
+    if (command == "/llm test") return QObject::tr("Send 2 + 2 to the solver and check its answer");
+    if (command == "/llm capabilities") return QObject::tr("Show known model capabilities locally");
+    if (command == "/llm inspect") return QObject::tr("Review the last captured request");
+    if (command == "/llm retrieval") return QObject::tr("Manage search indexes and test queries");
+    if (command == "/llm capabilities test") return QObject::tr("Contact the provider to test all configured roles");
+    if (command == "/llm inspect on") return QObject::tr("Capture the next request for inspection");
+    if (command == "/llm inspect off") return QObject::tr("Stop inspection and discard the report");
+    if (command == "/llm retrieval status") return QObject::tr("Show local index and cache status");
+    if (command == "/llm retrieval build") return QObject::tr("Index missing examples and functions");
+    if (command == "/llm retrieval rebuild") return QObject::tr("Regenerate all vectors for this index");
+    if (command == "/llm retrieval clear") return QObject::tr("Remove cached vectors");
+    if (command == "/llm retrieval probe") return QObject::tr("Check the embedding model with a sample request");
+    if (command == "/llm retrieval verify") return QObject::tr("Check the local cache without changing it");
+    if (command == "/llm retrieval repair") return QObject::tr("Restore missing or damaged cache entries");
+    if (command == "/llm retrieval prune") return QObject::tr("Apply cache age and size limits");
+    if (command == "/llm retrieval test") return QObject::tr("Search examples and functions with your text");
+    return {};
+}
+
 static QString commandLabel(const QString &command) {
     if (command == "/") return QObject::tr("Division");
     if (command == "/ask") return askHelp().note;
@@ -1263,8 +1286,13 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
         else footer[0] = "Enter  " + QObject::tr("Duplicate X");
     } else if (view.review && !choices) footer[0] = QObject::tr("Enter  Submit");
     drawHints(footer);
+    // Resolve repeated names such as "test" against the active submenu.
+    const auto modelMenu = view.palette == View::ModelCommands
+        ? QString::fromWCharArray(draft.text.data(), draft.cursor).section(' ', 0, -2).simplified()
+        : QString{};
     if (boxed) {
         const auto title = view.palette >= View::ConfigCommands ? QObject::tr("Settings")
+                         : !modelMenu.isEmpty() ? modelMenu
                          : view.palette == View::Sessions ? QObject::tr("Sessions")
                          : view.palette == View::SessionCommands ? QObject::tr("Session commands")
                          : view.palette == View::FullTargets ? QObject::tr("Full precision")
@@ -1286,11 +1314,14 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
             const auto name = printable(candidate);
             const bool help = view.palette == View::HelpTopics;
             const bool setting = view.palette == View::ConfigKeys || view.palette == View::ConfigSet;
-            const bool describe = setting || help || view.palette == View::Commands;
+            const bool describe = setting || help || !modelMenu.isEmpty() || view.palette == View::Commands;
             const int column = qMax(15, 6 + cells(name));
             put(row, 4, name, width - 4, style);
             if (describe && column < width - 1) {
-                const auto summary = setting ? Terminal::Config::registry().value(candidate).range : help ? topicSummary(engine, candidate) : commandLabel(candidate);
+                const auto summary = setting ? Terminal::Config::registry().value(candidate).range
+                                   : help ? topicSummary(engine, candidate)
+                                   : !modelMenu.isEmpty() ? modelCommandLabel(modelMenu + " " + candidate)
+                                   : commandLabel(candidate);
                 put(row, column, printable(summary), width - column - 1, selected ? style : A_DIM);
             }
         }

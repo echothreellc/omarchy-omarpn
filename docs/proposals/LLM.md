@@ -1465,6 +1465,9 @@ requests or consent prompts when blocked. See the [setup guide](../manual/models
   example commands in setup and status. Keep the plain text readable with
   color disabled and preserve emphasis when TUI commands wrap.
 
+- [x] **15D** Describe each `/llm` submenu in the TUI. Verify the descriptions
+  through local completion without submitting commands.
+
 ### Initial targets and reproducibility
 
 Treat the performance and quality numbers as starting targets to review after LLM-6. Security and disabled-mode guarantees remain mandatory.

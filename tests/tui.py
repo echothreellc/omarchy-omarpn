@@ -146,6 +146,25 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         time.sleep(0.1)
         t.send(b"\x04")
 
+    # Completion describes each diagnostic without submitting it.
+    for menu, descriptions in [
+        (b"/llm ", [b"Show local readiness", b"Show session requests", b"Fetch models",
+                    b"Send 2 + 2 to the solver", b"Show known model capabilities",
+                    b"Review the last captured", b"Manage search indexes"]),
+        (b"/llm capabilities ", [b"Contact the provider to test all configured roles"]),
+        (b"/llm inspect ", [b"Capture the next request", b"Stop inspection"]),
+        (b"/llm retrieval ", [b"Show local index", b"Index missing examples", b"Regenerate all",
+                              b"Remove cached", b"Check the embedding", b"Check the local cache",
+                              b"Restore missing", b"Apply cache age", b"Search examples and functions"]),
+    ]:
+        with launch("--fresh", "--no-config", "--no-color") as t:
+            t.expect(b"OmaRPN")
+            # Tab inserts a single match immediately. Pause to inspect that popup.
+            t.send(menu if len(descriptions) == 1 else menu + b"\t")
+            for description in descriptions:
+                t.expect(description)
+            t.send(b"\033\x15\x04")
+
     # Phase 4B
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
