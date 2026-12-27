@@ -20,6 +20,11 @@ the intended version and branch for later releases.
   review native AMD64 and ARM64 test results, vulnerability findings, SBOMs
   and publishing permissions before tagging.
 
+- [ ] For releases shipping the [network service](../proposals/MCP.md#phase-5--authenticated-network-deployment),
+  record Docker Compose and Podman checks for gateway isolation, revocation,
+  multi-client load, restart recovery and rollback. Verify the stdio image
+  still works with networking disabled.
+
 - [ ] For the first assistant release and changes to assistant behavior, run the
   [live evaluation](llm-evaluation.md#compare-releases) on the candidate.
   Record the commit, sanitized summary and regression review. Block sign-off

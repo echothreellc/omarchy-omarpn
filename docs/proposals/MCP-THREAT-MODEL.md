@@ -320,6 +320,7 @@ still apply.
 | Phase 4.6 exit | Review local release contracts, T003 and native package evidence for explicit activation, unchanged agent settings and transport isolation |
 | Phase 4.7 exit | Verify image provenance, registry permissions, runtime isolation and native test evidence for both architectures |
 | Phase 5 entry | Update the remote diagram, gateway trust and revocation model before deployment |
+| Phase 5 service deployment | Review container connectivity before 5F and verify isolation, recovery and cross-replica controls before service release |
 | Phase 6 entry | Verify synthetic inputs, host data sharing and independent call budgets |
 | Phase 7 entry | Review isolation, handle custody, replay and retention before stateful calls |
 | Phase 8 entry | Review program authority and resource bounds before any execution |
@@ -341,6 +342,21 @@ limits apply to the entire instance. Verify a failed instance cannot disrupt
 a separate calculator. T003 covers trusted host loopback only. Reopen the
 network review before enabling container HTTP, port forwarding or shared
 network namespaces.
+
+### Phase 5 service deployment review
+
+For [5F–5J](MCP.md#phase-5--authenticated-network-deployment), document
+which processes share each network namespace, who can reach the backend
+and how both endpoints authenticate. Reopen T003 for this topology.
+Keep TLS and external authorization at the gateway. Use a dedicated backend
+credential and strip caller-supplied identity headers. Test access denial
+from the host and unrelated containers, including during startup and restart.
+
+Verify that health checks expose no inputs or credentials and readiness
+fails closed when policy or backend authentication is unavailable. Exercise
+restart limits, resource exhaustion and replica loss. Confirm that adding
+replicas cannot multiply caller quotas or restore revoked grants. Record
+the tested configurations, residual risks and rollback procedure.
 
 ### T003 local HTTP server identity
 

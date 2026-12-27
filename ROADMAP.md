@@ -183,6 +183,7 @@ calculator state. It has no dependency on a running desktop or model provider.
 - [ ] **Phase 4.6** — [Ship MCP in the default Linux build and main Arch package](docs/proposals/MCP.md#phase-46--default-build-and-packaging) for v0.9.0. Keep activation and agent registration explicit.
 - [ ] **Phase 4.7** — [Publish a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Start with isolated stdio on AMD64 and ARM64.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
+- [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
 - [ ] **Phase 7** — Add private calculators, typed snapshots, step traces and atomic undo.
 - [ ] **Phase 8** — Explore bounded HP program analysis and tracing.

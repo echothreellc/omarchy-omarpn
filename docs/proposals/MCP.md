@@ -1025,9 +1025,32 @@ configuration. Confirm the container exits and is removed on disconnect.
   before permitting clients outside the trusted network.
 - [ ] **5E** Pass the [ChatGPT checks](#chatgpt-phase-5) via an approved
   deployment. Verify discovery, actual tool use, recovery and revocation.
+- [ ] **5F** Define an opt-in service container configuration. Complete the
+  [service deployment review](MCP-THREAT-MODEL.md#phase-5-service-deployment-review)
+  before enabling connectivity. Keep the Phase 4.7 image stdio-only.
+  Expose only the HTTPS gateway. Verify private, authenticated gateway
+  access to the calculator and reject direct host and peer connections.
+- [ ] **5G** Provide tested Docker Compose and Podman examples for the
+  gateway and calculator. Pin image digests, supply secrets at runtime,
+  publish no calculator ports and verify isolation from unrelated workloads.
+- [ ] **5H** Add private liveness and readiness checks, graceful shutdown,
+  bounded restart policies and configurable CPU, memory and process limits.
+  Test draining in-flight requests, startup failures and recovery after
+  resource exhaustion. Keep credentials and calculation data out of probes.
+- [ ] **5I** Load-test concurrent clients on one and multiple stateless
+  replicas. Measure throughput, tail latency, memory and recovery during
+  overload and replica loss. Verify that quotas, revocation and caller
+  isolation hold across replicas and unrelated clients make progress.
+- [ ] **5J** Document self-hosted AI platform setup and operations. Explain
+  when to use the local executable, isolated stdio container or shared
+  service. Verify deployment from a clean host, agent registration, an
+  authorized calculation, credential rotation, revocation and rollback.
 
 **Exit check.** An authorized remote harness can run the arithmetic suite via
 HTTPS. Revoking it leaves another client working. Neither can bypass the gateway.
+Both documented container deployments pass the same access checks and
+recover from a backend restart. The isolated stdio image remains usable
+with networking disabled.
 
 ### Phase 6 — Optional live agent evaluation
 
