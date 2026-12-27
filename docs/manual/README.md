@@ -86,7 +86,8 @@ model answer. At an empty calculator prompt the stack stays unchanged.
 | Desktop keypad | Cancel a pending shift or mode first, then unfinished entry |
 | Terminal prompt | Clear a single line immediately. Confirm before discarding a multiline draft |
 | TUI selection, completion or search | Release the selection, dismiss suggestions or restore the original draft |
-| TUI filtered help or actions menu | Clear the filter before closing the menu |
+| Desktop help search or filtered TUI menu | Clear the filter before closing the menu |
+| Matrix or statistics grid | Revert the active cell edit first, then discard the grid draft |
 | Inspector or panel | Back out of the current view |
 | Confirmation | Decline the proposed action |
 | Program input or key wait | Cancel the program and roll back its calculation |

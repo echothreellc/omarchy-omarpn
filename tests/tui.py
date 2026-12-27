@@ -1657,6 +1657,15 @@ else:
         assert clipboard.read_bytes() == b"0." + b"3" * 64
         t.send(b"\033\x04")
 
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\r\033r\x0c")
+        t.expect(b"Results [1]")
+        t.send(b"\x07")
+        t.expect(b"Copied")
+        assert clipboard.read_bytes() == b"49 sqrt"
+        t.send(b"\033\x04")
+
     def mouse(x, y=22, button=0, release=False):
         t.send(f"\033[<{button};{x};{y}".encode() + (b"m" if release else b"M"))
         # Separate terminal reports so ncurses does not coalesce a burst.

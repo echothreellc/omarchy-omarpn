@@ -122,7 +122,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
     common.append({Action::None, "R", "roll", inspector});
     common.append({Action::None, "Y", QObject::tr("Copy value"), inspector});
     common.append({Action::None, "D", QObject::tr("Delete"), inspector});
-    const Binding cancel{Action::None, "Ctrl+G", QObject::tr("Cancel"), QObject::tr("Program")};
+    const Binding cancel{Action::None, "Esc / Ctrl+G", QObject::tr("Cancel"), QObject::tr("Program")};
     return common + (report ? navigation + input : input + navigation) + QList<Binding>{cancel};
 }
 

@@ -537,7 +537,7 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
             put(y++, 2, text.substr(0, n), width, A_BOLD);
             text.erase(0, n);
         }
-        drawHints({QObject::tr("Ctrl+G  Cancel")});
+        drawHints({QObject::tr("Esc / Ctrl+G  Cancel")});
         if (boxed) frame(input - 1, 0, input + 1, COLS);
         if (answer) inputLine(input, *answer, overwrite ? L"_" : L">");
     }
