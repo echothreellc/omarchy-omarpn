@@ -220,7 +220,7 @@ For a square matrix use `inv` for the inverse. To solve A x = b push the
 right-hand column first, then A, then `/`. For example
 `{"tokens":[[["5"],["11"]],[["1","2"],["3","4"]],"/"]}` gives `[["1"],["2"]]`.
 Solves, inverses and determinants allow order up to 32 with order times
-maximum input digit count at most 256. Singular solves and inverses fail.
+(maximum integer digits + maximum decimal places) at most 256. Singular solves and inverses fail.
 Exact elimination rounds at output. Check residuals for sensitive systems.
 
 For eigenvalues, use `{"tokens":[[["2","1"],["1","2"]],"egvl"]}`.

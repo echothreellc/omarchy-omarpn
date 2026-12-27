@@ -241,6 +241,10 @@ def verify(client):
     identity = [[str(int(i == j)) for i in range(32)] for j in range(32)]
     assert matrix(identity, "det")["result"]["value"] == "1"
     assert matrix(identity, "inv")["result"]["value"] == identity
+    mixed = [row.copy() for row in identity]
+    mixed[0][:2] = ["90000000", "0.1234567"]
+    assert matrix(mixed, "inv")["error"]["code"] == "WORK_LIMIT"
+    assert matrix(identity, "inv")["result"]["value"] == identity
     assert matrix([["3"]]*32, identity, "/")["result"]["value"] == [["3"]]*32
     for op in ("inv", "det"):
         assert matrix([["1"]*33]*33, op)["error"]["code"] == "WORK_LIMIT"

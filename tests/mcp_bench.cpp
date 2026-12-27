@@ -72,6 +72,23 @@ int main() {
             measure(key, n, [&]{return Decimal::linearSystem(key,a,n,b);});
         if (n <= 16) measure("eig", n, [&]{return Decimal::factor("egvl",a,n);});
     }
+    // Numerical probes at admission boundaries.
+    // Companion matrix of (x-1)(x-2)(x-3). Exercise general real
+    // convergence independently of the MCP triangular shortcut.
+    const auto roots = Decimal::factor("egvl", {"0","1","0","0","0","1","6","-11","6"}, 3);
+    QStringList values;
+    if (roots.size() == 1)
+        for (const auto &v : roots.first()) values << v.decimal;
+    values.sort();
+    printf("companion roots %s\n", qPrintable(values.join(',')));
+    if (values != QStringList{"1","2","3"}) return 1;
+    // Mixed scales at the widest admitted order-32 elimination boundary.
+    QStringList mixed;
+    for (int i = 0; i < 1024; ++i) {
+        const auto digits = QString::number(10000000 + i * 7919);
+        mixed << (i % 33 == 0 ? "90000000" : i % 3 ? digits : "0." + digits.mid(1));
+    }
+    measure("mixed-inv", 32, [&]{return Decimal::linearSystem("inv",mixed,32,{});});
     QStringList near{"1","1","1","1.0000000000000000000000000000000000000001"};
     printf("near determinant %s\n", qPrintable(Decimal::linearSystem("det",near,2,{}).first().decimal));
 }

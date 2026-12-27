@@ -1,7 +1,7 @@
 """Optional offline comparison. Requires tiktoken with o200k_base cached."""
 import itertools
 import json
-import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 import sys
 import tiktoken
@@ -10,12 +10,12 @@ from mcp_harness import client_for, invoke
 
 encoding = tiktoken.get_encoding("o200k_base")
 cases = ["8 2 /", "2 8 /", "3 3 * 4 4 * + sqrt", "3 2 -", "3 +", "1 0 /",
-         "1 invalid", "9"*65, " ".join(["1"]*33), " ".join(["1"]*129)]
-array = json.loads(subprocess.check_output(["git", "show", "fa762aa:src/mcp/calculate.json"]))["inputSchema"]
+         "1 invalid", "9"*65, " ".join(["1"]*101), " ".join(["1"]*1025)]
+array = json.loads((Path(__file__).resolve().parents[1] / "src/mcp/calculate.json").read_text())["inputSchema"]
 compact = json.loads(json.dumps(array))
 compact["required"] = ["rpn"]
 del compact["properties"]["tokens"]
-compact["properties"]["rpn"] = {"type": "string", "maxLength": 8575,
+compact["properties"]["rpn"] = {"type": "string", "maxLength": 65536,
                                 "description": "Separate tokens with one ASCII space."}
 
 
@@ -32,12 +32,12 @@ with client_for(SimpleNamespace(url=None, unix=None, spawn=sys.argv[1], transpor
 
     for case, expected in zip(cases, ["4", "0.25", "5", "1", ("STACK_UNDERFLOW", 1),
                                      ("DIVISION_BY_ZERO", 2), ("INVALID_TOKEN", 1),
-                                     ("INVALID_TOKEN", 0), ("STACK_LIMIT", 32),
+                                     ("INVALID_TOKEN", 0), ("STACK_LIMIT", 100),
                                      ("TOKEN_LIMIT", None)], strict=True):
         # Compare equivalent token sequences after the experimental split.
         array_args = json.loads(json.dumps({"tokens": case.split()}))
         text = json.loads(json.dumps({"rpn": case}))["rpn"]
-        assert len(text) <= 8575 and all(text.split(" "))
+        assert len(text) <= 65536 and all(text.split(" "))
         result = run(array_args["tokens"])
         assert result == run(text.split(" "))
         if result["ok"]:

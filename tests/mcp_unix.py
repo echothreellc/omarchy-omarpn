@@ -1,5 +1,5 @@
 """T019. Named sockets, attached clients and one private adapter per connection."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 import json
 import os
 from pathlib import Path
@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 from mcp_lifecycle import environment
 from mcp_stdio import calculate, frame
@@ -91,6 +92,49 @@ with tempfile.TemporaryDirectory() as tmp:
         cancel = frame("notifications/cancelled", requestId=1, reason="canary")
         reply = invoke(adapter, calculate(1) + cancel + frame("tools/list", 2))
         assert json.loads(reply)["id"] == 2
+        # T004/T008/T010. A non-reading peer, four substantial products,
+        # cancellation and an unrelated request sharing the same numeric ID.
+        def peer():
+            sock = socket.socket(socket.AF_UNIX)
+            sock.settimeout(5)
+            sock.connect(str(path))
+            return sock
+
+        dense = [["12345"]*32]*32
+        work = frame("tools/call", 1, name="calculate_matrix", arguments={"tokens":[dense,dense,"*"]})
+        with ExitStack() as stack:
+            blocked = stack.enter_context(peer())
+            blocked.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+            blocked.sendall(b"".join(frame("tools/list", i) for i in range(48)))
+            workers = [stack.enter_context(peer()) for _ in range(4)]
+            healthy = stack.enter_context(peer())
+            start = time.monotonic()
+            for client in workers:
+                client.sendall(work)
+            workers[0].sendall(cancel + calculate(2))
+            healthy.sendall(calculate(1))
+            with healthy.makefile("rb") as stream:
+                reply = json.loads(stream.readline())
+                assert reply["result"]["structuredContent"]["result"]["value"] == "5"
+            elapsed = time.monotonic() - start
+            assert elapsed < 2
+            for i, client in enumerate(workers):
+                with client.makefile("rb") as stream:
+                    line = stream.readline()
+                    reply = json.loads(line)
+                    if not i:
+                        # A completed job may win the cancellation race.
+                        if reply["id"] == 1:
+                            reply = json.loads(stream.readline())
+                        assert reply["id"] == 2
+                        assert reply["result"]["structuredContent"]["result"]["value"] == "5"
+                    else:
+                        assert reply["id"] == 1
+                        assert reply["result"]["structuredContent"]["result"]["value"] == [[str(32*12345**2)]*32]*32
+            peak = next(s for s in Path(f"/proc/{server.pid}/status").read_text().splitlines()
+                        if s.startswith("VmHWM:"))
+            print(f"request={len(work)} reply={len(line)} small_ms={elapsed*1000:.2f} {peak}")
+        assert json.loads(invoke(adapter, calculate(1)))["id"] == 1
         # Shut down with multiple active channels and an attached adapter.
         attached = subprocess.Popen(adapter, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         attached.stdin.write(calculate(10))

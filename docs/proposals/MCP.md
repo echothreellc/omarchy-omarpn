@@ -197,14 +197,14 @@ flowchart LR
 
 ### HTTP admission and resource limits
 
-Use these initial budgets for the HTTP feasibility tests. Record measured
+Use these Phase 4.5 budgets for local HTTP. Record measured
 peak memory, rejection latency and fairness on both architectures before
 freezing the values. Apply limits before allocating or buffering unbounded
 input, including for unauthenticated clients.
 
-| Resource | Initial ceiling |
+| Resource | Local ceiling |
 | --- | ---: |
-| Body, including JSON whitespace | 16 KiB |
+| Body, including JSON whitespace | 64 KiB |
 | Headers, combined / each | 16 KiB / 4 KiB |
 | Header count | 64 |
 | Request target | 1 KiB |
@@ -212,15 +212,15 @@ input, including for unauthenticated clients.
 | Connections per instance | 32 |
 | Running / queued calculations per instance | 4 / 16 |
 | Receive deadline from first byte, including headers | 5 s |
-| Evaluation including queue wait | 250 ms |
-| Serialized response including both result forms | 32 KiB |
+| Evaluation including queue wait | 2 s |
+| Serialized response including both result forms | 128 KiB |
 | Idle connection / blocked response write | 15 s / 5 s |
 
 **1B selection.** Use Qt Network with llhttp 9 for incremental HTTP/1.1
 parsing. This lets us cap wire bytes and enforce absolute deadlines before
 routing, independent of [Qt HTTP Server version-specific controls](https://doc.qt.io/qt-6/qhttpserverconfiguration.html).
 Accept one request per connection, close after the response and cap chunked
-wire data at 32 KiB in addition to the decoded body limit. Reject trailers,
+wire data at 128 KiB in addition to the decoded body limit. Reject trailers,
 folded headers, repeated field names, upgrades and Expect. Use a global
 bucket of 64 connections replenished at 32 per second, including failed
 authentication. This allows two waves of 32 clients. Return 429 on rate
@@ -560,8 +560,8 @@ The [MCP profile](../../src/restricted.cpp) already accepts signed decimal
 strings with a point separator and the canonical tokens `+`, `-`, `*`, `/`,
 `sqrt`. Push a literal once. Binary operators consume y then x, with x on
 the right. Validate the entire array before arithmetic. Existing limits are
-128 tokens, 66 characters per token, 64 digits per literal, depth 32, one
-final real and a 250 ms evaluation deadline. Preserve the engine's magnitude
+1024 tokens, 66 characters per token, 64 digits per literal, depth 100, one
+final real and a 2 s response deadline. Preserve the engine's magnitude
 checks. Bound request bytes, queued work, simultaneous clients and response
 size separately. Check cancellation between operations and bound individual
 operation costs.
@@ -900,7 +900,7 @@ supported shapes and unit rules.
 
 Use the [benchmark targets](MCP-MATH.md#phase-45-benchmark-targets) to
 investigate how much more of the scientific calculator agents can use.
-The Phase 4 limits remain in effect until each change passes review.
+See the [current limits](../manual/mcp.md) and the [measured decisions](MCP-MATH.md#45c--admission).
 
 - [x] **4.5A** Compare the full engine catalog with MCP discovery and
   execution. Record missing operations, current restrictions, reasons
@@ -926,7 +926,7 @@ The Phase 4 limits remain in effect until each change passes review.
   [4G findings](MCP-MATH.md#4g-precision-decision). Specify intermediate
   rounding, accuracy guarantees and precision-dependent work and memory
   costs. Keep display precision independent of stored precision.
-- [ ] **4.5H** Run adversarial resource, cancellation and recovery tests.
+- [x] **4.5H** Run adversarial resource, cancellation and recovery tests.
   Update the [threat model](MCP-THREAT-MODEL.md#phase-45-resource-review)
   and record supported limits, remaining risks and deferred capabilities.
 

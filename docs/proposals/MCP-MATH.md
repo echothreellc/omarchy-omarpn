@@ -23,7 +23,7 @@ providers outside the tool path.
 ## 4.0B Agent interface
 
 Keep one RPN token array per call. The [encoding experiment](../../tests/mcp_encoding.py)
-uses the Phase 3 schema at fa762aa and ten fixed arithmetic, operand order,
+initially used the Phase 3 schema at fa762aa and ten fixed arithmetic, operand order,
 malformed token and limit cases. Run `uv run --with tiktoken python -B tests/mcp_encoding.py build/mcp/omarpn-mcp`
 with the vocabulary cached. Both decoders supplied equivalent plans to
 the restricted evaluator, including the same refusal codes and indexes.
@@ -289,7 +289,7 @@ between rows. A 64×1 by 1×64 outer product of wide decimals fits the
 work limit but exceeds the encoded reply limit and returns OUTPUT_LIMIT.
 
 Exact rational elimination supports order 32 for up to eight digits per
-cell. Bound order times widest input to 256 as a proxy for minor growth,
+cell. Bound order times scaled width to 256 as a proxy for minor growth,
 including RHS. This permits full-width order four. Revisit with dense
 mixed-scale timings and interruptible elimination. Independent Fraction
 tests enforce absolute residual below 1e-60 for a nonterminating solution
@@ -335,3 +335,44 @@ temporary storage. A 100-level stack at 512 digits would need at least
 kernel can certify rounding or refuse within a finite retry budget. Charge
 each retry separately, scale operation costs by measured width and include
 both response forms. Fixed guard bits alone cannot certify midpoint cases.
+
+### 4.5H — End-to-end verification
+
+At 6d0f32b run python3 -B tests/mcp_scaling.py build/mcp/omarpn-mcp.
+Single stdio client under concurrent build load. First call then median
+and maximum of five repeats in ms. Only the first scalar request includes
+cold server initialization. Byte counts include newlines.
+
+| Case | Request / reply bytes | x86-64 | QEMU ARM64 |
+| --- | --- | --- | --- |
+| 1024 tokens | 8419 / 402 | 13.67 / 2.36 / 2.38 | 202 / 33 / 45 |
+| 4096 dot | 41209 / 337 | 7.05 / 6.86 / 6.91 | 93 / 106 / 134 |
+| 64 square sum | 41463 / 41545 | 13.63 / 13.37 / 13.81 | 175 / 173 / 181 |
+| 32 square product | 10615 / 12745 | 27.54 / 27.82 / 30.00 | 451 / 520 / 559 |
+
+Process high-water RSS was 22924 / 37292 KiB. Retain the shared engine's
+256-digit reduced fraction ceiling. Four 64-digit factors succeed exactly
+in either component and a fifth is refused. Widen only after a separate
+core review of growth across repeated operations and serialization.
+The general companion-matrix probe returned the expected roots 1, 2, 3.
+This single convergence result leaves general spectra deferred.
+
+The 32×32 mixed inverse probe needed 557–636 ms locally and 1376–2060 ms
+under emulation during builds. Each coefficient fit eight digits, but
+clearing seven fractional places alongside eight-digit integers requires
+15 positions. Charge order times the sum of maximum integer digits and
+maximum decimal places across all inputs, including RHS. This case costs
+480 against 256 and now fails before elimination. Revisit with per-row
+scaling or an interruptible solver. A 32×32 identity still passes.
+
+The current encoding probe uses the expanded schema and 101-level and
+1025-token refusal cases. Array schema 570 bytes / 183 o200k_base tokens,
+compact candidate 295 / 74. Requests 4797 / 2361 versus 2465 / 2353.
+The eight-token difference still supports keeping typed RPN arrays.
+
+Verification on x86-64 passed 24 default tests, 24 coverage tests with
+100% line coverage across the six required engine files, 10000 numerical
+comparisons and 22 MCP tests in both release and sanitizer builds. ARM64
+under QEMU passed 22 MCP tests before the mixed-scale adjustment and
+the updated math suite over all three transports afterward. Offline Codex
+discovery listed all eight tools on each transport. No model calls.

@@ -241,7 +241,7 @@ cross-phase risks remain open for the remaining verification matrix rows.
   handling. Concurrent real requests reuse ID 1 with distinct expected
   outcomes. Revisit native operation costs with every catalog change.
 - The server checks MPFR thread-local support before choosing pool size.
-  The 250 ms budget limits reply delivery. It cannot interrupt an active
+  The Phase 4 budget of 250 ms limits reply delivery. It cannot interrupt an active
   native operation. Capacity remains charged until work returns.
 
 The listener links the calculator core without a model dependency. Limit deployment to
@@ -396,3 +396,38 @@ sessions inaccessible through math tools. Preserve explicit permissions,
 bounded work, cancellation and recovery across all transports. The T003
 acceptance remains limited to stateless math and read-only discovery on
 trusted loopback. Reopen it for any change in authority or trust assumptions.
+
+#### Phase 4.5 findings
+
+The [expanded measurements](MCP-MATH.md#45h--end-to-end-verification)
+supersede the Phase 4 resource samples for current local admission.
+
+- **T004, T008, T010.** With one Unix peer leaving 48 discovery replies
+  unread, four clients submitting 32×32 products and one cancelling, a
+  separate client reusing ID 1 received 5 in 8.67 ms. Process high-water
+  RSS was 22492 KiB. Product request/reply sizes were 18806/29128 bytes.
+  The cancelling connection and a fresh adapter recovered. HTTP queue
+  tests still reject overflow and skip expired work. These samples show
+  progress under load. Full saturation can still deny admission. There
+  is no per-principal fairness guarantee.
+- **T001, T005, T007.** The [isolation experiment](MCP-MATH.md#45d--worker-boundary)
+  is offline. Production deadlines suppress late replies and retain the
+  slot until native work stops. A stuck kernel can still delay shutdown.
+  Keep long iterative kernels deferred. Reassess hard resource containment
+  and abuse controls before any network deployment.
+- **T002, T013, T015.** Validate against the independent tool inventory.
+  Reject excess cumulative scalar work, computed magnitudes, mismatched
+  arrays and excessive scaled elimination width before expensive arithmetic.
+  Request and response limits are 64 and 128 KiB. The result-size check
+  follows serialization, so transient worker memory can exceed wire bytes.
+  Shapes limit the maximum intermediate allocation.
+- **T006, T009, T016.** Traces remain opt-in for validated scalar calls.
+  Other types stay redacted. Verify inverse and solve residuals, singular
+  refusal, triangular multiplicity and collapsed distinct roots.
+  Storage remains 64 significant digits for real values. Exact rational
+  components remain bounded at 256 digits. No expression-wide accuracy
+  guarantee follows from storage width.
+
+T003 continues to cover the eight stateless math and discovery tools on
+trusted loopback. No new transport, state access or external authority.
+Native ARM64 performance and hostile multi-user deployment remain open.
