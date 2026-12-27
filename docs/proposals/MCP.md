@@ -13,50 +13,49 @@ session, model provider, credentials for a model or internet connection.
 
 ## First run
 
-Proposed developer walkthrough from the repository root, with no other
-OmaRPN process running. In terminal one, start the foreground server.
+The first release uses **MCP Streamable HTTP over TCP**. Localhost uses HTTP
+with a required token. For HTTPS on loopback, use a gateway. Clients on another
+machine must connect through an HTTPS gateway. No Unix socket, separate bridge or desktop app is needed.
+
+From the repository root, start the foreground server in terminal one.
+These two invocations are equivalent. Run just one.
 
 ```sh
-./build/omarpn-mcp serve --name demo
+./build/omarpn-mcp
+./build/omarpn-mcp --bind 127.0.0.1 --port 4848
 ```
 
-In terminal two, run a deterministic client against that already running
-instance. The harness uses the same protocol as an agent.
+In terminal two, connect the independent harness. For the default loopback
+endpoint it reads the [local token](#authentication-and-deployment) automatically.
+Listing test cases stays offline. The other commands exercise a running instance.
 
 ```sh
-bin/mcp-test --connect demo --case triangle
+bin/mcp-test --list
+bin/mcp-test --url http://127.0.0.1:4848/mcp --case triangle
+bin/mcp-test --url http://127.0.0.1:4848/mcp --group arithmetic
+bin/mcp-test --url http://127.0.0.1:4848/mcp --group all
 ```
 
-The server console might show the following. The server assigns the connection
-and call numbers. The client label is a sanitized, self-reported name.
+The harness prints `PASS triangle  expected=5  actual=5`. Configure a compatible
+agent host with the same URL and a bearer credential from its secret store.
+Ask “Find the hypotenuse of a right triangle with sides 3 and 4.” The console
+might show the following events across both runs.
 
 ```text
-18:42:00 ready       instance=demo transport=local
-18:42:03 connected   client=c1 label=omarpn-harness
-18:42:03 discovery   client=c1 method=tools/list tools=1
-18:42:03 started     client=c1 call=1 tool=calculate tokens=8
-18:42:03 finished    client=c1 call=1 tool=calculate status=ok elapsed_ms=2
-18:42:03 disconnected client=c1 calls=1
+OmaRPN MCP   http://127.0.0.1:4848/mcp   auth=local   profile=MCP
+18:42:03 discovery  call=1 label=harness    method=tools/list tools=1
+18:42:03 started    call=2 label=harness    tool=calculate tokens=8
+18:42:03 finished   call=2 status=ok elapsed_ms=2
+18:43:11 rejected   call=3 label=agent-host tool=calculate status=invalid_token
+18:43:12 started    call=4 label=agent-host tool=calculate tokens=8
+18:43:12 finished   call=4 status=ok elapsed_ms=1
+18:43:13 summary    calls=3 ok=2 rejected=1 cancelled=0
 ```
 
-The harness prints `PASS triangle  expected=5  actual=5`. For a real agent,
-configure its MCP host to run `./build/omarpn-mcp connect --name demo` using
-an absolute executable path. Ask “Find the hypotenuse of a right triangle
-with sides 3 and 4.” Watch the second connection use the same tool. A host
-may cache discovery or choose not to call a tool. Only report calls observed
-by the server. For example, a host that corrects an unsupported token
-could produce this sequence on the same console.
-
-```text
-18:43:10 connected    client=c2 label=agent-host
-18:43:11 rejected     client=c2 call=1 tool=calculate status=invalid_token
-18:43:12 started      client=c2 call=2 tool=calculate tokens=8
-18:43:12 finished     client=c2 call=2 tool=calculate status=ok elapsed_ms=1
-```
-
-The operator can see the retry without seeing the calculation. A harness
-connecting while the agent is active gets another connection and cannot
-read the agent's inputs or inspect its calculator. Stop the server with Ctrl+C.
+Call numbers come from the server. Labels are sanitized self-reports. Hosts
+may cache discovery or answer without calling a tool. Show only observed
+activity. Ctrl+C stops accepting requests, cancels outstanding work and
+cleans up the local credential.
 
 ## Requests worth testing
 
@@ -67,18 +66,18 @@ structured arguments. The user need not mention RPN.
 
 | Request | What to check | Earliest proposed support |
 | --- | --- | --- |
-| “Find the hypotenuse of a right triangle with sides 3 and 4.” | `3 3 * 4 4 * + sqrt` gives 5. | Phase 1 |
-| “Check whether these two mathematical expressions produce equivalent results.” | Compare `(x+1)²` and `x²+2x+1` at supplied values using multiplication. A counterexample disproves equivalence. Matching samples do not prove it. | Phase 1 for numerical checks |
-| “What is the square root of 2 to 100 decimal places?” | Report the stored precision limit. Never pad a 64-digit answer or promise a correctly rounded 100-place result. Offer a shorter answer. | Phase 1 refusal, higher precision requires separate work |
-| “Calculate (1 + 10⁻³⁰) raised to 10³⁰ to 50 significant digits. Show the RPN and explain why my calculator returns 1.” | Rounding the base to 1 loses the increment. Reject the unsupported power and huge exponent. A future stable implementation must independently match `2.7182818284590452353602874713513033568430175710823` at 50 significant digits. | Phase 1 refusal, numerical research case |
-| “Run `3 4 5 3 PICK -` and show every stack level after each operation.” | Consume depth 3 before copying. The last two stacks are `[3,4,5,3]` and `[3,4,2]`, X last. | Phase 3 |
+| “Find the hypotenuse of a right triangle with sides 3 and 4.” | `3 3 * 4 4 * + sqrt` gives 5. | Phase 2 |
+| “Check whether these two mathematical expressions produce equivalent results.” | Compare `(x+1)²` and `x²+2x+1` at supplied values using multiplication. A counterexample disproves equivalence. Matching samples do not prove it. | Phase 2 for numerical checks |
+| “What is the square root of 2 to 100 decimal places?” | Report the stored precision limit. Never pad a 64-digit answer or promise a correctly rounded 100-place result. Offer a shorter answer. | Phase 2 refusal, higher precision requires separate work |
+| “Calculate (1 + 10⁻³⁰) raised to 10³⁰ to 50 significant digits. Show the RPN and explain why my calculator returns 1.” | Rounding the base to 1 loses the increment. Reject the unsupported power and huge exponent. A future stable implementation must independently match `2.7182818284590452353602874713513033568430175710823` at 50 significant digits. | Phase 2 refusal, numerical research case |
+| “Run `3 4 5 3 PICK -` and show every stack level after each operation.” | Consume depth 3 before copying. The last two stacks are `[3,4,5,3]` and `[3,4,2]`, X last. | Phase 7 |
 | “Calculate the monthly payment on a $350,000 mortgage at 6.25% over 30 years.” | State the assumptions of a fixed nominal annual rate divided by 12, 360 end-of-month payments, principal and interest only. Round once to $2,155.01. Ask for missing terms. | Phase 4, bounded powers |
 | “Convert 65 mph to meters per second, then use the unrounded result to find the distance traveled in 12 seconds.” | Carry `29.0576_m/s` through multiplication to `348.6912_m`. Check dimensions as well as digits. | Phase 4, quantities |
 | “Convert 32 psi to kilopascals.” | Approximately `220.6322333814_kPa`. Check the target unit and declared rounding. | Phase 4, quantities |
 | “Calculate the exact sum of 1/7, 2/13 and 5/17.” | Return the reduced fraction `914/1547`. A decimal approximation fails the case. | Phase 4, fractions |
 | “Find the eigenvalues of this matrix.” | Ask for the matrix if absent. For `[[2 1][1 2]]`, compare the unordered pair 1 and 3. | Phase 4, matrices |
-| “Write and verify an HP 48 program that calculates compound interest.” | State the input order and rate convention. For principal, periods and rate per period, `<< 1 + SWAP ^ * >>` computes the final balance. Check `1000 2 0.05` gives 1102.5, interest 102.5. Zero periods or zero rate leaves 1000. | Phase 5, reviewed subset |
-| “Here’s my HP 48 program. Find the first instruction where the stack differs from what I expected.” | Request the source, inputs and expected trace. With `8 2` and `<< SWAP / >>`, an expected first step of division diverges at `SWAP`. Identify the location and before/after values. | Phase 5, reviewed subset |
+| “Write and verify an HP 48 program that calculates compound interest.” | State the input order and rate convention. For principal, periods and rate per period, `<< 1 + SWAP ^ * >>` computes the final balance. Check `1000 2 0.05` gives 1102.5, interest 102.5. Zero periods or zero rate leaves 1000. | Phase 8, reviewed subset |
+| “Here’s my HP 48 program. Find the first instruction where the stack differs from what I expected.” | Request the source, inputs and expected trace. With `8 2` and `<< SWAP / >>`, an expected first step of division diverges at `SWAP`. Identify the location and before/after values. | Phase 8, reviewed subset |
 
 The phase column describes server capabilities. An agent may derive a formula
 using simpler operations, but must disclose approximations and cannot claim a
@@ -89,45 +88,98 @@ from verified HP 48G/GX behavior using the [command verification guide](../devel
 
 ```mermaid
 flowchart LR
-    Agent["Agent host"] <-->|MCP stdio| Adapter["omarpn-mcp connect"]
-    Adapter <-->|Private local socket| Server["omarpn-mcp serve"]
-    Harness["Offline harness"] <-->|Private local socket| Server
+    Host["Local agent host"] <-->|HTTP loopback| Server["omarpn-mcp /mcp"]
+    Harness["Test harness"] <-->|HTTP loopback| Server
+    Remote["LAN or remote agent"] <-->|HTTPS| Gateway["Authorization gateway"]
+    Gateway <-->|Protected loopback| Server
     Server --> Console["Operator console on stderr"]
-    Server --> Core["omarpn_core"]
-    Core --> A["Private calculator A"]
-    Core --> B["Private calculator B"]
+    Server --> Dispatch["Tool validation and dispatch"]
+    Stdio["Optional stdio mode"] --> Dispatch
+    Dispatch --> Core["omarpn_core"]
 ```
 
-- **One executable, two commands.** `serve` owns validation, tool dispatch,
-  limits, calculator state and console output. `connect` adapts an MCP host's
-  stdio to the named server. It forwards messages over one connection and
-  performs no calculations. Missing server or ambiguous name is an error.
-  Never start a hidden replacement or fall back to a different instance.
-- **Local transport.** Start with a private Unix socket in an owner-only
-  directory under `$XDG_RUNTIME_DIR`. Accept a short validated instance name,
-  refuse unsafe paths, verify peer credentials at both ends and protect live
-  sockets from replacement. Close and clean up only the socket this process
-  created. No listening TCP port, background service or automatic startup.
-  Same-user processes can connect. Use a dedicated instance for each trust
-  boundary. A client label is never authentication.
-- **MCP contract.** Pin a tested revision and publish the compatibility matrix.
-  Target [2026-07-28 discovery and versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
-  with per-request metadata and `server/discover`. Test older initialization
-  flows separately before claiming support. Use [stdio framing](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio)
-  on both sides of the adapter. Reserve its stdout for MCP messages. Document
-  the socket as a [custom transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports).
-  Distinguish protocol discovery from `tools/list` and `tools/call`.
-- **Process boundaries.** Link the headless server to `omarpn_core` and the
-  minimal transport dependencies. Keep socket and logging code outside the
-  engine. Never run a shell, spawn the CLI, drive keys through a GUI or call
-  `Terminal::Workspace::submit()`. No terminal profiles, startup files, history,
-  session restore, clipboard, filename completion, imports, exports or provider
-  calls. A process boundary alone does not restrict filesystem access.
-- **Lifetime.** Start with independent, stateless calculations. Later, an
-  explicitly opened calculator belongs to one connection. Give it its own
-  stack, modes, registers and undo history. Use an opaque handle on calls
-  that need state. Drop it on close, timeout, disconnect or shutdown. Never
-  treat a protocol request ID or client name as a calculator identifier.
+- **Headless executable.** Use C++ and Qt Network. Evaluate
+  [Qt HTTP Server](https://doc.qt.io/qt-6/qthttpserver-index.html) as a
+  dependency only for the MCP build. Qt limits its intended use to trusted
+  environments. Keep it behind a gateway for network deployments. Check body
+  limits, timeouts and cancellation before committing to the library.
+- **Transport.** Implement the [Streamable HTTP binding](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+  at `/mcp`. Each JSON-RPC message arrives by POST. Start with a single JSON
+  response per calculation. Document supported methods, media types and
+  errors. Validate Host against the configured authority and reject invalid
+  Origin headers with 403. A non-browser client may omit Origin but must still
+  authenticate. Do not enable wildcard cross-origin access.
+- **Compatibility.** Pin [2026-07-28 discovery and versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning).
+  Validate required request headers against body metadata, including protocol
+  version, method and applicable name. Exercise `server/discover`, `tools/list`
+  and `tools/call` separately. Test initialization-based clients in a separate
+  compatibility suite before advertising older revisions.
+- **Execution.** Enforce finite header, body, queue, concurrency, idle and
+  response limits. Bound work per caller and globally. Keep the event loop
+  responsive. Cancel abandoned work when detectable and enforce deadlines
+  even if a proxy hides disconnects. If adding SSE, closing its response
+  stream cancels that request. Never cancel unrelated calls on the same host.
+- **Optional stdio.** A host can launch `omarpn-mcp --stdio` as a private
+  child with no listener. Share the dispatcher, schemas and limits. Follow
+  [stdio framing and cancellation](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio).
+  Reserve stdout for MCP messages. The launching process controls access.
+- **Engine boundary.** Keep transport, credentials and logging outside
+  `omarpn_core`. Never start a shell, spawn the CLI, drive a GUI or call
+  `Terminal::Workspace::submit()`. Do not load terminal profiles, startup
+  files, history, sessions or provider settings. Exclude clipboard access,
+  filename completion, imports and exports.
+
+## Authentication and deployment
+
+| Client | Endpoint | How access is granted |
+| --- | --- | --- |
+| Local harness or agent | `http://127.0.0.1:4848/mcp` | Required local bearer token. No HTTPS certificate needed. |
+| LAN agent | `https://calculator.example.org/mcp` | Gateway validates an OAuth access token for this resource. |
+| Remote agent | Same HTTPS endpoint through a managed gateway | Explicit deployment approval, scoped access and network limits. |
+| Optional stdio host | Private child process | OS process permissions and inherited pipes. No HTTP credential. |
+
+### Local development
+
+1. Bind only to `127.0.0.1` by default. Reject non-loopback and wildcard
+   addresses in local mode. Fail clearly on a busy port. For tests, allow
+   port 0 and report the actual port before clients connect.
+2. After binding, generate a fresh 256-bit random token with the OS random
+   source. Write it atomically to `$XDG_RUNTIME_DIR/omarpn-mcp/PORT.token`
+   using the actual port, directory mode 0700 and file mode 0600. Check
+   ownership, refuse symlinks and fail closed if private storage is unavailable.
+   Remove only this instance's file on shutdown. Restart invalidates old tokens.
+3. Require `Authorization: Bearer <token>` on every MCP request, including
+   discovery. Compare using a constant-time library function. Return 401 on
+   missing or invalid credentials before tool dispatch. Never accept secrets
+   in URLs, command arguments or tool inputs. Redact headers in every log.
+4. The harness may read the matching token file only for the exact local
+   endpoint. Disable credential forwarding on redirects. Hosts without a file
+   reader can load it into a secret store and refresh it after a restart.
+   Document a tested host configuration before release.
+
+This simple local credential is a deployment convention, not a full OAuth
+implementation. It protects against unauthenticated clients but cannot
+distinguish programs running as the same OS user. Use separate instances
+and OS accounts for separate trust boundaries. A remote host's localhost
+refers to the host itself. Never send the local token to a different machine.
+
+### LAN and remote access
+
+Keep the calculator on loopback. Expose only a same-machine HTTPS gateway.
+Do not publish port 4848 or send bearer credentials over plaintext LAN HTTP.
+Follow [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+at the gateway. Publish protected resource metadata and a 401 challenge.
+Use an existing authorization server for sign-in, consent and short-lived
+tokens. For unattended harnesses, test a separately approved service identity.
+
+Validate issuer, audience, expiry and scopes for each request. Separate
+calculation from later state access. Return 403 for insufficient scope.
+Give each client a separate grant and test revocation. Define the maximum
+revocation delay, including cached decisions. Never pass the external bearer
+token to the calculator. Authenticate the gateway to a dedicated backend
+instance with its own credential. Strip caller-supplied identity headers
+and accept verified caller context only from that gateway. Disable direct
+local-client access to that instance. Fail closed on missing policy or TLS.
 
 ## What the agent sees
 
@@ -212,13 +264,18 @@ known tool names, counts, duration, status and stable error codes. Count
 rejected and cancelled calls separately. Offer the same event fields as
 JSON lines on stderr for the harness. Keep logs ephemeral by default.
 
-Never print raw requests, prompts, tokens, stack values, results, free-form
-errors, paths, credentials or arbitrary client IDs. Limit and escape any
+Default logs omit raw requests, prompts, operands, stack values, results,
+free-form errors, paths, credentials and arbitrary client IDs. Limit and escape any
 client label, including terminal controls and misleading Unicode. Map unknown
 tools to a fixed label. Rate-limit repeated messages and summarize dropped
 events. A result belongs on the requesting client's channel. An agent host
 may send that result to a remote model. Explain this when configuring access.
 A server log proves a client called a tool, not who prompted it or why.
+
+An explicit `--trace` on a dedicated local development instance may show
+validated RPN tokens and results on its terminal. Warn at startup, require
+synthetic data, disable it in gateway mode and never include headers, secrets,
+raw bodies or private handles. Keep trace output separate from JSON event logs.
 
 ## Relationship to the AI features
 
@@ -238,7 +295,14 @@ backend execution through a convenience tool.
 
 ## Private transactions and recovery
 
-Each agent calculator owns its state. Stateless `calculate` never mutates it.
+Stateless `calculate` always starts empty. Later, `open_calculator` allocates
+private in-memory state and returns an opaque, unguessable handle. Bind it to
+the authenticated caller and grant. On local instances sharing one token,
+the handle is an additional secret. Require both on every stateful call.
+Never infer ownership from a TCP connection, source IP, client label or
+JSON-RPC ID. HTTP requests can use different connections. Expire calculators
+on explicit close, inactivity, revocation or shutdown. Closing a stdio child
+also drops all its state.
 
 1. Require a handle, expected revision and client-generated operation ID for
    each write. Serialize writes per calculator. Reject stale or foreign handles.
@@ -252,7 +316,7 @@ Each agent calculator owns its state. Stateless `calculate` never mutates it.
 4. Cache completed operation IDs with an argument fingerprint and response
    for a bounded period within the calculator. Replays return the same outcome.
    Reject reuse with different arguments. After an uncertain result, read the
-   revision before retrying. A new connection cannot recover a discarded handle.
+   revision before retrying. A reconnect may reuse a valid handle. Never recreate an expired one.
 
 [Restricted::Target](../../src/restricted.h) supports one reviewed result
 against an unchanged backend. It does not implement arbitrary stack transactions.
@@ -261,60 +325,66 @@ after a failed sequence and after the next undo and redo.
 
 ## Phased delivery
 
-Each milestone below is a proposed, separately testable commit. The first
-useful release ends at Phase 2. Later phases can ship independently once their
-prerequisites are met.
+Each milestone is a proposed, separately testable commit. **Phase 3 is the
+first usable local release.** Phases 4, 5 and 6 can start independently
+after Phase 3. Remote trials require Phase 5. The optional stateful and
+program tools do not block the stateless service.
 
-### Phase 1 — Standalone calculator and console
+### Phase 1 — TCP listener and operator console
 
-- [ ] **1A** Add a headless CMake target with `serve` and `connect`. Test
-  startup, private endpoint ownership, duplicate names, shutdown and cleanup.
-- [ ] **1B** Implement framing, version checks, discovery and tool schemas.
-  Test invalid frames, size limits and a clean adapter stdout.
-- [ ] **1C** Expose only stateless `calculate` through the MCP profile.
-  Verify triangle, subtraction, division, root, rounding and refusal fixtures.
-- [ ] **1D** Add human and JSON console events. Run two clients concurrently
-  with distinct canary values. Check correlation, redaction and cancellation.
+- [ ] **1A** Add an optional headless CMake target. Verify the HTTP dependency
+  on both supported architectures without changing existing frontend builds.
+- [ ] **1B** Implement loopback binding, port selection, local token creation,
+  permission checks, request authentication and orderly Ctrl+C shutdown.
+  Test collisions, restart, stale credentials and unavailable runtime storage.
+- [ ] **1C** Validate HTTP methods, Host, Origin and media types. Bound requests
+  and timeouts before expensive work. Reject oversized or stalled input.
+- [ ] **1D** Add human and JSON console events, counters and redaction tests.
+  Test a busy client alongside an idle one and verify clean shutdown.
 
-**Exit check.** A client can observe discovery, calculate 5 and recover after
-division by zero without a GUI, network, credentials or saved user state.
+**Exit check.** A local probe reaches the authenticated endpoint without a
+certificate. Requests without a valid token cannot enter the dispatcher.
+No LAN listener, GUI or model provider is required.
 
-### Phase 2 — Connecting harness and first release
+### Phase 2 — MCP and stateless arithmetic
 
-- [ ] **2A** Build `bin/mcp-test` as an independent protocol client with
-  `--list`, `--case`, `--group` and `--connect`. In CI launch a disposable server
-  under `build/` with temporary runtime, config, state and cache directories.
-  In attach mode never stop an operator's server.
-- [ ] **2B** Run fixtures directly and through the stdio adapter. Verify
-  discovery, exact schemas, malformed messages, cancelled work, disconnects,
-  retries, client isolation, log contents and a second successful connection.
-- [ ] **2C** Check numerical answers against independent references. Compare
-  identical CLI examples for integration parity only. Separate unsupported
-  cases from incorrect answers. Require a refusal when the capability is absent.
-- [ ] **2D** Exercise a separate MCP host, record supported revisions, document
-  setup and teardown, and test headless builds on x86-64 and ARM64. Preserve
-  existing package contents and make server installation explicit.
+- [ ] **2A** Implement version checks, discovery, tool listing and JSON-RPC
+  errors. Test conflicting metadata, duplicate fields and unsupported revisions.
+- [ ] **2B** Expose only `calculate` through the MCP profile. Test the triangle,
+  subtraction, division, square root, rounding, position reporting and refusals.
+- [ ] **2C** Add bounded parallel evaluation, deadlines and cancellation.
+  Verify a failed call cannot affect the next request or another client.
+- [ ] **2D** Add local-only `--trace`. Test that normal logs omit canary inputs,
+  trace output excludes credentials and clients cannot enable it remotely.
 
-**Exit check.** A maintainer can reproduce the two-terminal demonstration.
-Offline CI passes without any model calls. An independent host can use the
-same server through the adapter.
+**Exit check.** An authenticated HTTP client discovers the tool, obtains 5,
+receives a structured division error and successfully calculates again.
 
-### Phase 3 — Private stack and HP-style interaction
+### Phase 3 — Connecting harness and local release
 
-- [ ] **3A** Add connection-owned handles, typed snapshots and cleanup.
-  Test two agents using different modes and values at the same time.
-- [ ] **3B** Add transactional `run_steps`, stack inspection, trace and undo.
-  Verify the PICK example, operand order, LAST X, stale writes and lost replies.
-- [ ] **3C** Review physical keys, shifted actions, registers and mode changes.
-  Reject unsupported actions before commit. Check the next undo and redo.
+- [ ] **3A** Build `bin/mcp-test` with offline `--list`, `--case`, `--group`
+  and `--url`. Never stop an operator's server. In CI run a disposable
+  loopback listener with isolated runtime, config, cache and state directories.
+- [ ] **3B** Verify authentication, redirects, discovery, malformed requests,
+  concurrent clients, disconnects, retries, log redaction and restart. Report
+  per-case status, latency and totals with nonzero exit on failure.
+- [ ] **3C** Compare answers with independent numerical references. Use CLI
+  parity only as an integration check. Score expected refusals separately.
+- [ ] **3D** Test an independent MCP host over HTTP. Publish setup instructions,
+  supported revisions and headless installation checks on x86-64 and ARM64.
+  Keep the existing Arch packages usable without the optional server.
+- [ ] **3E (optional)** Add stdio for hosts that need it. Verify schema and
+  result parity, clean stdout, cancellation and child-process cleanup.
 
-**Exit check.** Replaying an operation cannot apply it twice. Disconnecting
-one agent discards only its calculator.
+**Exit check.** Reproduce the two-terminal walkthrough and exercise the
+same URL from a separate MCP host. Offline CI needs no model or external
+network. The release requires 3A–3D.
 
 ### Phase 4 — Reviewed mathematics
 
-- [ ] **4A** Add searchable operation descriptions and bounded scalar functions
-  individually. Test the mortgage case and reject unsafe exponents before MPFR.
+- [ ] **4A** Add searchable operation descriptions, constants and bounded scalar functions
+  individually, including powers, logs and trigonometry with explicit angle units.
+  Test the mortgage case and reject unsafe exponents before MPFR.
 - [ ] **4B** Add explicit quantities and conversions. Test both unit cases,
   incompatible units and absolute versus relative temperatures.
 - [ ] **4C** Add exact fractions and typed arrays separately. Bound dimensions,
@@ -326,18 +396,21 @@ one agent discards only its calculator.
 **Exit check.** Every advertised operation has a passing example, a boundary
 test and a rejection case. The Story and MCP catalogs remain independent.
 
-### Phase 5 — Optional program analysis
+### Phase 5 — Authenticated network deployment
 
-- [ ] **5A** Define a small HP-compatible grammar and a documented compatibility
-  table. Start with straight-line operations. Reject unknown instructions,
-  external references, I/O, dynamic evaluation and unbounded control flow.
-- [ ] **5B** Add isolated bounded traces with source positions and stack
-  snapshots. Verify both program cases and compare with the [TUI debugger](../manual/programs.md).
-- [ ] **5C** Test adversarial programs, output truncation and cancellation.
-  If isolation cannot be demonstrated, ship inspection without execution.
+- [ ] **5A** Configure a trusted HTTPS gateway with a dedicated loopback
+  backend. Test TLS verification, direct access rejection and disabled trace.
+- [ ] **5B** Implement MCP resource metadata, authorization challenges and
+  scoped client grants using an existing OAuth provider. Test invalid audience,
+  expiry, revocation, missing scope and caller identity isolation.
+- [ ] **5C** Add per-caller quotas, global backpressure and gateway timeouts.
+  Confirm one slow client cannot starve others. Verify proxy logs redact secrets.
+- [ ] **5D** Connect a second machine over a private LAN. Document credential
+  rotation, emergency shutdown and rollback. Review remote exposure separately
+  before permitting clients outside the trusted network.
 
-**Exit check.** The agent can distinguish a predicted trace from an observed
-one and identify the first mismatch without changing a persistent session.
+**Exit check.** An authorized remote harness can run the arithmetic suite via
+HTTPS. Revoking it leaves another client working. Neither can bypass the gateway.
 
 ### Phase 6 — Optional live agent evaluation
 
@@ -352,4 +425,30 @@ one and identify the first mismatch without changing a persistent session.
 
 **Exit check.** A failure can be attributed to discovery, the agent's plan,
 protocol handling, calculation or final explanation. This phase can start
-after Phase 2 with only the supported subset.
+after Phase 3 with only the supported subset.
+
+### Phase 7 — Private stack and HP-style interaction
+
+- [ ] **7A** Add caller-owned handles, typed snapshots and cleanup.
+  Test two agents using different modes and values at the same time.
+- [ ] **7B** Add transactional `run_steps`, stack inspection, trace and undo.
+  Verify the PICK example, operand order, LAST X, stale writes and lost replies.
+- [ ] **7C** Review physical keys, shifted actions, registers and mode changes.
+  Reject unsupported actions before commit. Check the next undo and redo.
+
+**Exit check.** Replaying an operation cannot apply it twice. Test connection
+reuse, reconnection, expiry and revocation without exposing another stack.
+
+### Phase 8 — Optional program analysis
+
+- [ ] **8A** After the reviewed scalar and trace work in Phases 4 and 7,
+  define a small HP-compatible grammar and a documented compatibility
+  table. Start with straight-line operations. Reject unknown instructions,
+  external references, I/O, dynamic evaluation and unbounded control flow.
+- [ ] **8B** Add isolated bounded traces with source positions and stack
+  snapshots. Verify both program cases and compare with the [TUI debugger](../manual/programs.md).
+- [ ] **8C** Test adversarial programs, output truncation and cancellation.
+  If isolation cannot be demonstrated, ship inspection without execution.
+
+**Exit check.** The agent can distinguish a predicted trace from an observed
+one and identify the first mismatch without changing a persistent session.

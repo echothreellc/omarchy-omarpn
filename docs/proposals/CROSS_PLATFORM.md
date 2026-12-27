@@ -84,4 +84,4 @@ Keep QML for the initial port. If device testing reveals usability or accessibil
 4. Build the iOS prototype, test it on physical devices, and decide on distribution after the licensing and lifecycle checks.
 5. Consider Android as a follow-up using the mobile layout and engine work.
 
-The [MCP proposal](MCP.md) is independent of these ports. Its local transport and access controls would need a separate platform review before being offered outside Linux.
+The [MCP proposal](MCP.md) is independent of these ports. Its TCP listener, credential storage and access controls would need a separate platform review before being offered outside Linux.

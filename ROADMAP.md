@@ -174,12 +174,14 @@ It runs in the foreground, logs tool activity to the console and owns its
 calculator state. It has no dependency on a running desktop or model provider.
 
 - [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
-- [ ] **Phase 1** — Run the headless server, local stdio adapter and stateless `calculate` tool with privacy-safe console events.
-- [ ] **Phase 2** — Connect an offline harness, verify independent answers and publish the first standalone release.
-- [ ] **Phase 3** — Add private agent calculators, typed snapshots, step traces and atomic undo.
-- [ ] **Phase 4** — Review additional operations, quantities, exact fractions, matrices and precision limits.
-- [ ] **Phase 5** — Explore bounded HP program analysis and tracing.
+- [ ] **Phase 1** — Start a loopback TCP listener with [local token authentication](docs/proposals/MCP.md#authentication-and-deployment) and console logging.
+- [ ] **Phase 2** — Serve MCP Streamable HTTP at `/mcp` with discovery and stateless `calculate`.
+- [ ] **Phase 3** — Connect the offline harness and an independent agent host. Release the localhost service with optional stdio compatibility.
+- [ ] **Phase 4** — Review scientific functions, quantities, fractions, matrices and precision limits.
+- [ ] **Phase 5** — Support LAN and remote clients through an HTTPS gateway with scoped authorization.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
+- [ ] **Phase 7** — Add private calculators, typed snapshots, step traces and atomic undo.
+- [ ] **Phase 8** — Explore bounded HP program analysis and tracing.
 
 ## Cross-platform support
 
