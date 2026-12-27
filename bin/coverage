@@ -8,6 +8,7 @@ bin/cmake-build build/coverage -j"$(nproc)"
 cd build/coverage
 find CMakeFiles -name '*.gcda' -delete
 status=0
+export CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-2}"
 ctest --output-on-failure --no-tests=error || status=$?
 gcov -b CMakeFiles/omarpn_core.dir/src/{backend,decimal,keypad,program,algebra,restricted}.cpp.gcno \
         CMakeFiles/omarpn_terminal.dir/src/*.cpp.gcno \

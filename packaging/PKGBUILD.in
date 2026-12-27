@@ -26,7 +26,7 @@ build() {
 check() {
   cd "$srcdir/$pkgname-$pkgver"
   desktop-file-validate share/omarpn.desktop
-  ctest --test-dir build --output-on-failure --no-tests=error
+  CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-2}" ctest --test-dir build --output-on-failure --no-tests=error
 }
 
 package() {

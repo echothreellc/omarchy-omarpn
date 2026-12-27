@@ -81,10 +81,14 @@ jobs:
 
       - name: Build and test
         if: inputs.task == 'test'
+        env:
+          CTEST_PARALLEL_LEVEL: "3"
         run: .github/ci/test-session bin/test
 
       - name: Package and test the archived sources
         if: inputs.task == 'package'
+        env:
+          CTEST_PARALLEL_LEVEL: "2"
         run: |
           pacman -S --noconfirm --needed hicolor-icon-theme qt6-wayland xdg-desktop-portal ttf-liberation
           .github/ci/test-session bin/package "v$(bin/dist --version)"
@@ -135,6 +139,8 @@ jobs:
 
       - name: Check calculator coverage
         if: inputs.task == 'coverage'
+        env:
+          CTEST_PARALLEL_LEVEL: "2"
         run: .github/ci/test-session bin/coverage
 
       - name: Save line and branch coverage
@@ -146,6 +152,8 @@ jobs:
 
       - name: Check for memory leaks, address errors and undefined behavior
         if: inputs.task == 'sanitize'
+        env:
+          CTEST_PARALLEL_LEVEL: "2"
         run: .github/ci/test-session bin/sanitize
 
       - name: Evict old objects before saving
