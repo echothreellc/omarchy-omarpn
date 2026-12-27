@@ -133,6 +133,23 @@ def verify(client):
     assert call("calculate_exact", ["1", "0", "/"])["error"]["code"] == "DIVISION_BY_ZERO"
     exact(["-2", "-3", "*"], Fraction(6))
 
+    def vector(*tokens):
+        return call("calculate_vector", list(tokens))
+
+    full = [str(i) for i in range(32)]
+    assert vector(full, full, "dot")["result"]["value"] == str(sum(i*i for i in range(32)))
+    assert vector(["0"]*32, "abs")["result"]["value"] == "0"
+    assert vector(["-3", "+4"], "abs")["result"]["value"] == "5"
+    assert vector([large, "1", large], [large, "1", "-"+large], "dot")["result"]["value"] == "1"
+    for bad in ([], ["1"]*33, ["9"*65], [1], ["1e2"], [["1"]]):
+        assert vector(bad, "abs")["error"]["tokenIndex"] == 0
+    assert vector(["1"], full, "dot")["error"]["code"] == "SHAPE_MISMATCH"
+    assert not vector(["1"], [], "dot")["ok"]
+    assert not vector(["1"], "dot")["ok"]
+    assert not vector(["1"], ["1"], "abs")["ok"]
+    assert not vector(["1"], "cross")["ok"]
+    assert vector(["0.1", "0.2"], ["2", "3"], "dot")["result"]["value"] == "0.8"
+
 
 if __name__ == "__main__":
     references()

@@ -869,7 +869,7 @@ no server capabilities.
   incompatible units and absolute versus relative temperatures.
 - [x] **4C** Add exact fractions. Bound numerator and denominator sizes and
   verify the reduced fraction independently.
-- [ ] **4D** Add typed vectors with length, work and output bounds.
+- [x] **4D** Add typed vectors with length, work and output bounds.
 - [ ] **4E** Add typed matrices with shape checks, per-operation workload
   and output limits and independent numerical references.
 - [ ] **4F** Review eigenvalues separately. Bound dimensions and iteration

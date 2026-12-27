@@ -185,10 +185,79 @@ TypedTool exactTool() {
          operation("*", "Multiply fractions", "y x", "fraction", {"1/2","3","*"}),
          operation("/", "Divide y by nonzero x", "y x", "fraction", {"2/3","4","/"})}, exact);
 }
+
+QJsonObject arraySchema(const QJsonObject &items, int max) {
+    return {{"type", "array"}, {"minItems", 1}, {"maxItems", max}, {"items", items}};
+}
+
+QJsonObject realSchema() {
+    return objectSchema({{"type", QJsonObject{{"const", "real"}}},
+                         {"value", QJsonObject{{"type", "string"}}}});
+}
+
+QJsonObject real(const QString &value) {
+    if (value.isEmpty()) return failure("MAGNITUDE_LIMIT", "Result out of range.");
+    return success({{"type", "real"}, {"value", value}});
+}
+
+// Array operations accept a single postfix instruction. Resolve its arity
+// before parsing the bounded cell arrays.
+QJsonObject instruction(const QJsonArray &tokens, const QStringList &unary, const QString &binary) {
+    if (tokens.isEmpty()) return failure("RESULT_COUNT", "Expected operands followed by an operation.");
+    const auto key = tokens.last().toString();
+    const int arity = key == binary ? 2 : unary.contains(key) ? 1 : 0;
+    const int index = tokens.size() - 1;
+    if (!arity) return failure("INVALID_TOKEN", "Expected a supported final operation.", index);
+    if (index < arity) {
+        auto out = failure("STACK_UNDERFLOW", "Missing array operand.", index);
+        auto detail = out["error"].toObject();
+        detail["available"] = index;
+        detail["required"] = arity;
+        out["error"] = detail;
+        return out;
+    }
+    if (index != arity) return failure("RESULT_COUNT", "Unexpected extra operand.");
+    return {};
+}
+
+bool row(const QJsonValue &input, int max, QStringList &values) {
+    const auto cells = input.toArray();
+    if (cells.isEmpty() || cells.size() > max) return false;
+    for (const auto cell : cells) {
+        auto text = cell.toString();
+        if (!decimal(text)) return false;
+        // The exact product path accepts base-ten strings without a leading plus.
+        if (text.startsWith('+')) text.remove(0, 1);
+        values.append(text);
+    }
+    return true;
+}
+
+QJsonObject vectors(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const auto invalid = instruction(tokens, {"abs"}, "dot");
+    if (!invalid.isEmpty()) return invalid;
+    QStringList y, x;
+    if (!row(tokens[0], 32, y)) return failure("INVALID_TOKEN", "Expected 1 to 32 decimal strings.", 0);
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (tokens.last() == "abs") return real(Decimal::vectorNorm(y).value);
+    if (!row(tokens[1], 32, x)) return failure("INVALID_TOKEN", "Expected 1 to 32 decimal strings.", 1);
+    if (x.size() != y.size()) return failure("SHAPE_MISMATCH", "Dot requires equal lengths.", 2);
+    return real(Decimal::dotProduct(y, x).decimal);
+}
+
+TypedTool vectorTool() {
+    const QJsonArray v{"3", "4"};
+    return tool("calculate_vector",
+        "RPN vectors of 1 to 32 decimal strings (64 digits each). One vector then abs for length, "
+        "or two of equal length then dot. Returns one real string.", 3, arraySchema(numberSchema(), 32),
+        realSchema(), {operation("abs", "Euclidean vector norm", "vector", "real", {v, "abs"}),
+                       operation("dot", "Vector dot product", "vector vector", "real",
+                                 {v, QJsonArray{"1","2"}, "dot"})}, vectors);
+}
 }
 
 const QList<TypedTool> &typedTools() {
-    static const QList<TypedTool> tools{quantityTool(), exactTool()};
+    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool()};
     return tools;
 }
 }

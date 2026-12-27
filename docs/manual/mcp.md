@@ -165,3 +165,10 @@ For example, `{"tokens":["1/7","2/13","+","5/17","+"]}` returns numerator
 `"914"` and denominator `"1547"`. Integers return denominator `"1"`.
 Use up to 32 tokens, 64 digits per input component and 256 digits per
 reduced component, including intermediate results.
+
+## Vectors
+
+`calculate_vector` accepts one postfix operation on decimal string arrays.
+Use `{"tokens":[["3","4"],"abs"]}` for length 5 or
+`{"tokens":[["3","4"],["1","2"],"dot"]}` for dot product 11. Vectors
+contain 1–32 cells of up to 64 digits. Dot requires equal lengths.
