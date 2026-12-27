@@ -166,12 +166,13 @@ renders cells or delivers keyboard and mouse events.
 
 ### Phase 1 — Native macOS CLI and TUI
 
-- [ ] **1A. Build on Apple silicon.** Set up the [macOS CI workflow](#develop-on-omarchy-and-build-on-macos) and a clean
+- [x] **1A. Build on Apple silicon.** The [macOS CI workflow](../../.github/workflows/macos.yml) runs a clean
   terminal-only build with `OMARPN_BUILD_GUI=OFF`, `OMARPN_BUILD_TUI=ON`
-  and `OMARPN_BUILD_MCP=OFF`. Use Apple Clang and discover dependencies
-  using the [Homebrew setup](#homebrew-dependencies-and-developer-setup). Check the actual
-  linked libraries and avoid hardcoded Cellar paths. Compare numerical
-  results and stored precision with Linux on the same revision.
+  and `OMARPN_BUILD_MCP=OFF`. Apple Clang built both arm64 clients with
+  Homebrew libraries on macOS 26. The [verified run at ce9a8d9](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52186467689/attempts/2)
+  passed 10,000 numerical cases on each platform. All five stored results
+  matched Arch Linux byte for byte. See the [build script](../../.github/ci/terminal-build)
+  for dependency discovery, linked library checks and comparison inputs.
 - [ ] **1B. Qualify the CLI.** Port file operations and terminal handling.
   Test zsh arguments, pipes, JSON, keypad streams, Ctrl+D, multiline
   input, completion and color controls. Check imports and exports on
