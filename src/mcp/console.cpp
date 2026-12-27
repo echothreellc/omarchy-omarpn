@@ -80,7 +80,8 @@ void Console::traceWarning() {
 
 void Console::ready(unsigned port, bool persistent) {
     event("ready", {{"url", QString("http://127.0.0.1:%1/mcp").arg(port)},
-                    {"auth", persistent ? "persistent" : "ephemeral"}}, true);
+                    {"auth", persistent ? "persistent" : "ephemeral"},
+                    {"warning", "Plain HTTP does not verify server identity. Trust all local port owners or use stdio or Unix sockets."}}, true);
 }
 
 void Console::ready(const QString &transport, const QString &name) {

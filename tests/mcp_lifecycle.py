@@ -1,6 +1,7 @@
 """MCP-T003/T014. Isolate credentials and clients from the login session."""
 from contextlib import contextmanager
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
@@ -31,6 +32,13 @@ def running(root, *args, port=0):
                           env=environment(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
         try:
             ready = proc.stderr.readline()
+            if "--json" in args:
+                event = json.loads(ready)
+                assert event["event"] == "ready"
+                warning = event["warning"]
+            else:
+                warning = ready.decode().split("warning=", 1)[-1]
+            assert warning.startswith("Plain HTTP does not verify server identity.")
             match = re.search(rb"127\.0\.0\.1:(\d+)/mcp", ready)
             assert match, ready
             yield proc, int(match[1])

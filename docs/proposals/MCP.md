@@ -15,17 +15,12 @@ session, model provider, credentials for a model or internet connection.
 
 ## Transport choices
 
-**Implement at least one transport end to end for the first release.**
-Start with Streamable HTTP over TCP so the harness and an agent can both
-connect to an operator's running server. Stdio and Unix domain sockets
-remain independent options. A build can support any subset of the three.
-Reject a build with none enabled.
+A build can support any nonempty subset of stdio, Unix sockets and
+Streamable HTTP. The harness supports all three.
 
-HTTP comes first because an operator can watch several independent clients
-and later put the same endpoint behind a gateway. Prioritize stdio as the
-first optional follow-up for private agents. It avoids a listening port and
-credential provisioning. Unix sockets support independent local clients
-with OS peer checks, at the cost of an adapter for some hosts.
+Prefer stdio for a private agent and Unix sockets for independent clients
+sharing a calculator under one account. Explicit loopback HTTP remains
+available for interoperability within the [accepted T003 scope](MCP-THREAT-MODEL.md#t003-local-http-server-identity).
 
 **Every server invocation must select exactly one transport**, even if the
 build supports only one. The server has no default. With no selector, print
@@ -64,7 +59,8 @@ a harness run alone.
 
 ## First run
 
-This walkthrough uses the [headless HTTP build](../development/DEVELOPMENT.md#optional-mcp-listener). Use a trusted local machine
+For the recommended stdio and Unix setups see the [local setup guide](../manual/mcp.md).
+This interoperability walkthrough uses the [headless HTTP build](../development/DEVELOPMENT.md#optional-mcp-listener). Use a trusted local machine
 and a bearer token. Read the [local trust assumptions](#local-http-credentials)
 before configuring a persistent client. Use a gateway for HTTPS. Never expose the plain
 HTTP listener to another machine.
@@ -326,8 +322,8 @@ only where local processes with access to the port are trusted. Rotate any
 potentially disclosed token. See [bearer disclosure risks](https://www.rfc-editor.org/rfc/rfc6750#section-5).
 
 For stronger isolation use a trusted stdio child or a Unix socket with
-verified peers when available. For higher-assurance HTTP, evaluate local
-TLS with verified server identity before supporting that environment.
+verified peers when available. Require HTTPS with verified server identity for
+higher-assurance HTTP deployments and remote HTTP endpoints in Phase 5.
 
 Bind only to `127.0.0.1` by default. Reject wildcard and non-loopback binds.
 Fail clearly on a busy port. For tests, allow port 0 and publish the actual

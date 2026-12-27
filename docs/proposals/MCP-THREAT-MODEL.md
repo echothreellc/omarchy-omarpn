@@ -4,14 +4,14 @@
 Companion to the [server proposal](MCP.md). Covers the local stateless
 release in Phases 1–3. Later features have entry conditions below. The local
 listener and stateless arithmetic have regression tests. Release review
-remains open. No residual risk has been accepted.
+remains open. [T003](#t003-local-http-server-identity) has a scoped acceptance.
 
 ## Decisions before implementation
 
 1. **Limit the local HTTP trust claim.** A bearer proves possession to the
    listener. It gives the host no assurance about who returned a result.
    Restrict this configuration to machines where local port owners are
-   trusted. Require an explicit release decision on T003.
+   trusted. See the [T003 decision](#t003-local-http-server-identity).
 2. **Remove client labels from default events.** A sanitized label can still
    contain a secret or misleading identity. Correlate calls with server IDs.
 3. **Bind work to the originating request.** Two clients may choose the same
@@ -206,7 +206,7 @@ emulated ARM64. Keep the standalone parser probe distinct from those tests. See 
 for HTTP budgets.
 
 **Decision on scope.** Proceed with isolated development under the local
-trust assumptions. Keep T003 open for the release maintainer. No listener
+trust assumptions. The parser review left T003 open for the release maintainer. No listener
 or persistent client is authorized by the parser result.
 
 ## Phase 1 evidence
@@ -265,8 +265,7 @@ dump policy and optional OS containment at the existing release gates.
   and adapter) to Unix sockets. The private stdio child held no sockets.
 - Trust the launcher and other processes under the same UID. An account
   compromise can replace executables or endpoints. Socket checks do not
-  identify a particular executable. T003 remains a maintainer decision
-  before publishing the HTTP server.
+  identify a particular executable. The [T003 decision](#t003-local-http-server-identity) covers local HTTP only.
 
 ## Implementation evidence and open decisions
 
@@ -325,3 +324,25 @@ still apply.
 Revisit affected rows when dependencies, protocol revisions, transports,
 privileges, logging destinations or tool permissions change. Keep retired
 IDs stable so prior release decisions remain traceable.
+
+### T003 local HTTP server identity
+
+**Accepted with restricted scope · 2026-12-26 · Project maintainer approval
+during Phase 3 review of `6f086fb` · Inherent risk remains High.**
+
+- **Scope.** Explicit `--http` on `127.0.0.1` for stateless `calculate`
+  only, with ephemeral or persistent credentials, where the operator trusts
+  every local process that could claim the port. Exclude untrusted local
+  users and workloads, remote clients and network exposure.
+- **Rationale.** Keep local HTTP interoperability without requiring certificate
+  provisioning on trusted machines. Recommend a trusted stdio child for one
+  agent and a private Unix socket for multiple same-account clients.
+- **Evidence and exposure.** Phase 3 passed exact destination, proxy bypass,
+  redirect refusal, busy port, restart and rotation checks. A replacement
+  listener can still receive the bearer and inputs, forge results and reuse
+  a persistent token. The HTTP readiness warning communicates that risk.
+  Rotate potentially disclosed credentials before reconnecting.
+- **Reassessment.** Reopen before adding state, broader tool permissions,
+  changing local trust assumptions or enabling remote access in Phase 5.
+  Require HTTPS with verified server identity for higher-assurance HTTP
+  and remote HTTP endpoints. This decision does not authorize release.

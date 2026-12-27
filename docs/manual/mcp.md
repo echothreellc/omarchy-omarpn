@@ -17,61 +17,24 @@ source tree. The separate install component leaves both Arch packages alone.
 ```sh
 cmake --install build/mcp --component mcp --prefix "$HOME/.local"
 bin/mcp-test --list
-bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --transport http --group all
+bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --group all
 ```
 
-The harness uses synthetic inputs without a model. The HTTP build uses
-`127.0.0.1` exclusively. A bearer authenticates the client. Another process
-can claim a stopped server's port and receive the bearer or return false
-results. Use HTTP only on a trusted machine. Do not expose the listener to
-a network or share a token between trust domains.
-
-## Attach over HTTP
-
-Start `omarpn-mcp --http` in a terminal. In a second terminal run
-`bin/mcp-test --url http://127.0.0.1:4848/mcp --case triangle`.
-The harness reads the private ephemeral token from the login runtime
-directory. It leaves the server running. Ctrl+C stops the server and removes
-its token. Use `--port 0` to select a free port and copy the exact ready URL.
+The harness uses synthetic inputs without a model. Prefer **stdio** for a
+single agent and a **Unix socket** for clients sharing a local calculator.
+Use **HTTP** only when you trust every process that could bind the port.
+Choose one of the following entries for `~/.codex/config.toml`.
 
 Use `--group arithmetic` for numerical references or `--group refusal` for
 expected errors. A failing check exits nonzero. The harness targets revision
 2026-07-28. Choose one revision per server instance.
-
-## Codex over HTTP
-
-Codex CLI 0.180.0 uses revision 2025-06-18. Provision a private directory
-(mode 0700) outside the repository. Use a secret manager to create a random
-32-byte token encoded as 64 lowercase hex characters, store it in a regular
-0600 file and inject the same value into the Codex process as
-`OMARPN_MCP_TOKEN`. Keep the value out of configuration and command lines.
-
-```sh
-omarpn-mcp --http --protocol 2025-06-18 --token-file "$HOME/.config/omarpn-mcp/local.token"
-```
-
-Add this entry to `~/.codex/config.toml` and reconnect Codex.
-
-```toml
-[mcp_servers.omarpn]
-url = "http://127.0.0.1:4848/mcp"
-bearer_token_env_var = "OMARPN_MCP_TOKEN"
-```
-
-Ask Codex to use OmaRPN to find the hypotenuse for legs 3 and 4. Check for
-a successful `tools/call` in the console and an answer of 5. Restarting with
-the same file preserves access. To rotate, stop the server, atomically replace
-the file, restart and refresh the client environment. Use `--token-file` on
-the harness for an operator-provisioned token on a 2026-07-28 instance.
 
 ## Private stdio child
 
 Use an absolute path to a trusted executable. The host starts a private
 child with inherited pipes and no listening port or bearer. The harness
 selects stdio by default only when spawning a child. It fails if the
-build lacks stdio. Run `bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp"`
-for the shared checks. Choose this configuration for Codex CLI 0.180.0
-in place of the HTTP entry.
+build lacks stdio. Use this entry for Codex CLI 0.180.0.
 
 ```toml
 [mcp_servers.omarpn]
@@ -119,3 +82,53 @@ Each adapter opens one connection to the existing listener. It forwards
 newline-delimited frames, requires no bearer and opens no TCP port.
 Stopping the listener disconnects adapters. Restart the listener and
 reconnect the host to resume.
+
+## Attach over HTTP
+
+HTTP binds only to `127.0.0.1`. A bearer authenticates the client. Another process
+can claim a stopped server's port and receive the bearer or return false
+results. Use HTTP only on a trusted machine. Do not expose the listener to
+a network or share a token between trust domains.
+
+For a disposable check, run
+`bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --transport http --group all`.
+
+To attach, start `omarpn-mcp --http` in a terminal. In a second terminal run
+`bin/mcp-test --url http://127.0.0.1:4848/mcp --case triangle`.
+The harness reads the private ephemeral token from the login runtime
+directory. It leaves the server running. Ctrl+C stops the server and removes
+its token. Use `--port 0` to select a free port and copy the exact ready URL.
+
+## Codex over HTTP
+
+> **Persistent token warning**
+>
+> Codex can send the saved bearer to a different process if it reconnects
+> while OmaRPN is stopped. That process could read requests, return false
+> results and reuse the token after restart. If you suspect exposure,
+> disconnect the client, verify the listener and rotate the token before
+> reconnecting. Prefer stdio or Unix sockets on shared machines.
+
+Codex CLI 0.180.0 uses revision 2025-06-18. Provision a private directory
+(mode 0700) outside the repository. Use a secret manager to create a random
+32-byte token encoded as 64 lowercase hex characters, store it in a regular
+0600 file and inject the same value into the Codex process as
+`OMARPN_MCP_TOKEN`. Keep the value out of configuration and command lines.
+
+```sh
+omarpn-mcp --http --protocol 2025-06-18 --token-file "$HOME/.config/omarpn-mcp/local.token"
+```
+
+Add this entry to `~/.codex/config.toml` and reconnect Codex.
+
+```toml
+[mcp_servers.omarpn]
+url = "http://127.0.0.1:4848/mcp"
+bearer_token_env_var = "OMARPN_MCP_TOKEN"
+```
+
+Ask Codex to use OmaRPN to find the hypotenuse for legs 3 and 4. Check for
+a successful `tools/call` in the console and an answer of 5. Restarting with
+the same file preserves access. To rotate, stop the server, atomically replace
+the file, restart and refresh the client environment. Use `--token-file` on
+the harness for an operator-provisioned token on a 2026-07-28 instance.
