@@ -73,3 +73,26 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 [Command spellings](transfer.md#command-spellings) · [Transfer limits](transfer.md#transfer-limits)
 
 See the [example programs](../examples/README.md) for runnable scripts and games.
+
+## Cancelling an interaction
+
+**Esc and Ctrl+G do the same thing** in the desktop, TUI and interactive CLI.
+Hints usually show Esc. Press either key once for the current interaction and
+repeat to back out further. Neither key drops X, runs the draft or accepts a
+model answer. At an empty calculator prompt the stack stays unchanged.
+
+| Where you are | What one press does |
+| --- | --- |
+| Desktop keypad | Cancel a pending shift or mode first, then unfinished entry |
+| Terminal prompt | Clear a single line immediately. Confirm before discarding a multiline draft |
+| TUI selection, completion or search | Release the selection, dismiss suggestions or restore the original draft |
+| TUI filtered help or actions menu | Clear the filter before closing the menu |
+| Inspector or panel | Back out of the current view |
+| Confirmation | Decline the proposed action |
+| Program input or key wait | Cancel the program and roll back its calculation |
+| Model setup or review | Leave setup with saved settings intact or discard the proposal |
+| Model request | Stop waiting for the response |
+
+The terminal clients distinguish a standalone Esc from the start of a key
+sequence. Ctrl+G needs no such delay. In the TUI, use **Ctrl+X then Ctrl+E**
+for the external editor and **Alt+Y** to copy a Results expression.
