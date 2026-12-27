@@ -86,6 +86,12 @@ In the TUI or interactive CLI, type `3 4 + 5 *` and press **Enter**. From a shel
 
 [Calculations](docs/manual/README.md#calculations) · [Programming](docs/manual/README.md#programming) · [Examples](docs/examples/README.md) · [Sessions](docs/manual/sessions.md) · [Assistant setup and privacy](docs/manual/models.md)
 
+## AI-assisted development
+
+OmaRPN is developed with the assistance of OpenAI Codex for implementation, testing, documentation, and code review.
+
+The project includes automated regression tests and [comparisons with independent mathematical reference calculations](docs/development/DEVELOPMENT.md#numerical-differential-testing).
+
 ## Credits
 
 HP’s RPN calculators inspired the stack display and paired shift keys.
