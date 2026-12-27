@@ -239,26 +239,40 @@ bool row(const QJsonValue &input, int max, QStringList &values) {
     return true;
 }
 
+QJsonArray combine(const QStringList &y, const QStringList &x, const QString &key) {
+    QJsonArray values;
+    for (int i = 0; i < y.size(); ++i)
+        values.append(Decimal::calculate(key, x[i], y[i], 0).value);
+    return values;
+}
+
 QJsonObject vectors(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
-    const auto invalid = instruction(tokens, {"abs"}, {"dot"});
+    const auto invalid = instruction(tokens, {"abs"}, {"dot","+","-"});
     if (!invalid.isEmpty()) return invalid;
+    const auto key = tokens.last().toString();
+    const int limit = key == "dot" ? 4096 : 1024;
     QStringList y, x;
-    if (!row(tokens[0], 32, y)) return failure("INVALID_TOKEN", "Expected 1 to 32 decimal strings.", 0);
+    if (!row(tokens[0], limit, y)) return failure("INVALID_TOKEN", "Invalid vector or length.", 0);
     if (stop.load() || deadline.hasExpired()) return timeoutResult();
-    if (tokens.last() == "abs") return real(Decimal::vectorNorm(y).value);
-    if (!row(tokens[1], 32, x)) return failure("INVALID_TOKEN", "Expected 1 to 32 decimal strings.", 1);
-    if (x.size() != y.size()) return failure("SHAPE_MISMATCH", "Dot requires equal lengths.", 2);
-    return real(Decimal::dotProduct(y, x).decimal);
+    if (key == "abs") return real(Decimal::vectorNorm(y).value);
+    if (!row(tokens[1], limit, x)) return failure("INVALID_TOKEN", "Invalid vector or length.", 1);
+    if (x.size() != y.size()) return failure("SHAPE_MISMATCH", "Expected equal lengths.", 2);
+    if (key == "dot") return real(Decimal::dotProduct(y, x).decimal);
+    return success({{"type","vector"},{"value",combine(y,x,key)}});
 }
 
 TypedTool vectorTool() {
     const QJsonArray v{"3", "4"};
+    const auto output = objectSchema({{"type", QJsonObject{{"const","vector"}}},
+        {"value", arraySchema(QJsonObject{{"type","string"}},1024)}});
     return tool("calculate_vector",
-        "RPN vectors of 1 to 32 decimal strings (64 digits each). One vector then abs for length, "
-        "or two of equal length then dot. Returns one real string.", 3, arraySchema(numberSchema(), 32),
-        realSchema(), {operation("abs", "Euclidean vector norm", "vector", "real", {v, "abs"}),
-                       operation("dot", "Vector dot product", "vector vector", "real",
-                                 {v, QJsonArray{"1","2"}, "dot"})}, vectors);
+        "One vector then abs for length, or two equal vectors then + - or dot. "
+        "1–1024 decimal strings, up to 4096 for dot. 64 KiB request limit.", 3,
+        arraySchema(numberSchema(),4096), {{"oneOf",QJsonArray{realSchema(),output}}},
+        {operation("abs", "Euclidean vector norm", "vector", "real", {v, "abs"}),
+         operation("dot", "Vector dot product", "vector vector", "real", {v, QJsonArray{"1","2"}, "dot"}),
+         operation("+", "Vector addition", "left right", "vector", {v,v,"+"}),
+         operation("-", "Vector subtraction", "left right", "vector", {v,v,"-"})}, vectors);
 }
 
 using Matrix = QList<QStringList>;
@@ -322,43 +336,95 @@ TypedTool statisticsTool() {
 
 bool matrix(const QJsonValue &token, Matrix &out) {
     const auto rows = token.toArray();
-    if (rows.isEmpty() || rows.size() > 4) return false;
+    if (rows.isEmpty() || rows.size() > 64) return false;
     for (const auto item : rows) {
         QStringList cells;
-        if (!row(item, 4, cells) || (!out.isEmpty() && cells.size() != out.first().size())) return false;
+        if (!row(item, 64, cells) || (!out.isEmpty() && cells.size() != out.first().size())) return false;
         out.append(cells);
     }
     return true;
 }
 
+QJsonObject eliminate(const Matrix &a, const Matrix &rhs, const QString &key) {
+    const int n = a.size();
+    if (a.first().size() != n || (!rhs.isEmpty() && (rhs.size() != n || rhs.first().size() != 1)))
+        return failure("SHAPE_MISMATCH", "Expected square coefficients and one RHS column.");
+    QStringList cells, values;
+    int width = 0;
+    for (const auto &row : a) cells += row;
+    for (const auto &row : rhs) values += row;
+    // Limit rational intermediate growth before the non-interruptible solve.
+    for (const auto &v : cells + values)
+        width = qMax(width, int(v.size() - v.startsWith('-') - v.contains('.')));
+    if (n > 32 || n * width > 256)
+        return failure("WORK_LIMIT", "Order <= 32 and order times widest digit count <= 256.");
+    const auto result = Decimal::linearSystem(key, cells, n, values);
+    if (result.isEmpty()) return failure("SINGULAR_MATRIX", "No unique solution.");
+    if (key == "det") return real(result.first().decimal);
+    QJsonArray rows, row;
+    for (const auto &v : result) {
+        if (v.error != Decimal::Error::None || v.decimal.isEmpty())
+            return failure("MAGNITUDE_LIMIT", "Matrix result out of range.");
+        row.append(v.decimal);
+        if (row.size() == (key == "inv" ? n : 1)) {
+            rows.append(row);
+            row = {};
+        }
+    }
+    return success({{"type","matrix"},{"value",rows}});
+}
+
 QJsonObject matrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
-    const auto invalid = instruction(tokens, {"det", "egvl"}, {"*"});
+    const auto invalid = instruction(tokens, {"det", "egvl", "inv"}, {"*","+","-","/"});
     if (!invalid.isEmpty()) return invalid;
     Matrix y, x;
-    if (!matrix(tokens[0], y)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 4x4.", 0);
+    if (!matrix(tokens[0], y)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 64x64.", 0);
     if (stop.load() || deadline.hasExpired()) return timeoutResult();
-    if (tokens.last() != "*") {
-        if (y.size() != 2 || y.first().size() != 2)
-            return failure("SHAPE_MISMATCH", "Expected a 2x2 matrix.", 1);
-        if (tokens.last() == "egvl") {
-            if (!Decimal::compare("==", y[0][1], y[1][0]))
-                return failure("DOMAIN_ERROR", "Expected a real symmetric matrix.", 1);
-            // For a real symmetric pair, only a scalar multiple of I has
-            // repeated roots. No iterative Schur sweep is reachable at n=2.
-            const bool repeated = Decimal::compare("==", y[0][0], y[1][1]) &&
-                                  Decimal::compare("==", y[0][1], "0");
-            const auto values = spectrum(Decimal::factor("egvl", y[0] + y[1], 2), repeated);
-            if (values.isEmpty())
-                return failure("UNRESOLVED_SPECTRUM", "Could not resolve both eigenvalues.", 1);
-            return success({{"type", "vector"}, {"value", values}});
+    const auto key = tokens.last().toString();
+    if (key == "det" || key == "inv") return eliminate(y, {}, key);
+    if (key == "egvl") {
+        if (y.size() != y.first().size() || y.size() > 16)
+            return failure("SHAPE_MISMATCH", "Expected square order up to 16.", 1);
+        bool upper = true, lower = true;
+        QJsonArray diagonal;
+        for (int i = 0; i < y.size(); ++i) {
+            diagonal.append(Decimal::parse(y[i][i]).value);
+            for (int j = 0; j < y.size(); ++j) {
+                if (i > j && !Decimal::compare("==",y[i][j],"0")) upper = false;
+                if (i < j && !Decimal::compare("==",y[i][j],"0")) lower = false;
+            }
         }
-        return real(Decimal::determinant2(y[0][0], y[0][1], y[1][0], y[1][1]).decimal);
+        if (upper || lower) return success({{"type","vector"},{"value",diagonal}});
+        if (y.size() != 2) return failure("DOMAIN_ERROR", "Expected triangular or symmetric 2x2.", 1);
+        if (!Decimal::compare("==", y[0][1], y[1][0]))
+            return failure("DOMAIN_ERROR", "Expected a real symmetric matrix.", 1);
+        // For a real symmetric pair, only a scalar multiple of I has
+        // repeated roots. No iterative Schur sweep is reachable at n=2.
+        const bool repeated = Decimal::compare("==", y[0][0], y[1][1]) &&
+                              Decimal::compare("==", y[0][1], "0");
+        const auto values = spectrum(Decimal::factor("egvl", y[0] + y[1], 2), repeated);
+        if (values.isEmpty())
+            return failure("UNRESOLVED_SPECTRUM", "Could not resolve both eigenvalues.", 1);
+        return success({{"type", "vector"}, {"value", values}});
+
     }
-    if (!matrix(tokens[1], x)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 4x4.", 1);
+    if (!matrix(tokens[1], x)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 64x64.", 1);
+    if (key == "/") return eliminate(x, y, key);
+    if (key == "+" || key == "-") {
+        if (x.size() != y.size() || x.first().size() != y.first().size())
+            return failure("SHAPE_MISMATCH", "Expected equal shapes.", 2);
+        QJsonArray rows;
+        for (int i = 0; i < y.size(); ++i) {
+            if (stop.load() || deadline.hasExpired()) return timeoutResult();
+            rows.append(combine(y[i],x[i],key));
+        }
+        return success({{"type","matrix"},{"value",rows}});
+    }
     if (y.first().size() != x.size())
         return failure("SHAPE_MISMATCH", "Left columns must equal right rows.", 2);
 
-    // Each dimension is in [1,4]. At most 16 cells and 64 products.
+    if (y.size() * x.size() * x.first().size() > 32768)
+        return failure("WORK_LIMIT", "Product exceeds 32768 terms.", 2);
     // Compute each row-column product exactly before rounding its sum.
     QJsonArray rows;
     for (const auto &left : std::as_const(y)) {
@@ -378,23 +444,27 @@ QJsonObject matrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDe
 }
 
 TypedTool matrixTool() {
-    const auto input = arraySchema(arraySchema(numberSchema(), 4), 4);
+    const auto input = arraySchema(arraySchema(numberSchema(), 64), 64);
     const auto output = objectSchema({{"type", QJsonObject{{"const", "matrix"}}},
-        {"value", arraySchema(arraySchema(QJsonObject{{"type", "string"}}, 4), 4)}});
-    auto pair = arraySchema(QJsonObject{{"type", "string"}}, 2);
-    pair["minItems"] = 2;
-    const auto roots = objectSchema({{"type", QJsonObject{{"const", "vector"}}}, {"value", pair}});
+        {"value", arraySchema(arraySchema(QJsonObject{{"type", "string"}}, 64), 64)}});
+    const auto eigenvalues = arraySchema(QJsonObject{{"type", "string"}}, 16);
+    const auto roots = objectSchema({{"type", QJsonObject{{"const", "vector"}}}, {"value", eigenvalues}});
     const QJsonObject results{{"oneOf", QJsonArray{realSchema(), output, roots}}};
     const QJsonArray m{QJsonArray{"1","2"}, QJsonArray{"3","4"}};
     return tool("calculate_matrix",
-        "RPN rectangular matrices with 1-4 rows and columns of decimal strings (64 digits each). "
-        "Push left then right then * for matrix product, or one 2x2 then det. "
-        "Use egvl only on symmetric 2x2 inputs for two unordered eigenvalues.", 3, input, results,
-        {operation("egvl", "Unordered eigenvalues of a symmetric 2x2 matrix", "matrix", "vector",
+        "Decimal matrices up to 64x64. Equal shapes for + and -. Product * up to 32768 terms. "
+        "Square det, inv or RHS column then coefficients then / for solve, order <=32 and "
+        "order times max digits <=256. egvl for symmetric 2x2 or triangular order <=16.", 3, input, results,
+        {operation("egvl", "Unordered eigenvalues of a triangular or symmetric 2x2 matrix", "matrix", "vector",
                    {QJsonArray{QJsonArray{"2","1"}, QJsonArray{"1","2"}}, "egvl"}),
-         operation("det", "Determinant of a 2x2 matrix", "matrix", "real", {m, "det"}),
+         operation("det", "Square determinant", "matrix", "real", {m, "det"}),
          operation("*", "Matrix product with matching inner dimensions", "left right", "matrix",
-                   {m, m, "*"})}, matrices);
+                   {m, m, "*"}),
+         operation("+","Matrix addition","left right","matrix",{m,m,"+"}),
+         operation("-","Matrix subtraction","left right","matrix",{m,m,"-"}),
+         operation("inv","Matrix inverse","matrix","matrix",{m,"inv"}),
+         operation("/","Solve A x = b","b A","matrix",
+                   {QJsonArray{QJsonArray{"5"},QJsonArray{"11"}},m,"/"})}, matrices);
 }
 }
 

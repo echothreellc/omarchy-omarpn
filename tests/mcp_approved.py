@@ -7,6 +7,6 @@ OPERATIONS = {
     "calculate": SCALARS,
     "calculate_quantity": ["convert", "*"],
     "calculate_exact": ["+", "-", "*", "/"],
-    "calculate_vector": ["abs", "dot"],
-    "calculate_matrix": ["egvl", "det", "*"],
+    "calculate_vector": ["abs", "dot", "+", "-"],
+    "calculate_matrix": ["egvl", "det", "*", "+", "-", "inv", "/"],
 }

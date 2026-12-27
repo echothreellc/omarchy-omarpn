@@ -196,7 +196,7 @@ def verify(client):
     assert vector(["0"]*32, "abs")["result"]["value"] == "0"
     assert vector(["-3", "+4"], "abs")["result"]["value"] == "5"
     assert vector([large, "1", large], [large, "1", "-"+large], "dot")["result"]["value"] == "1"
-    for bad in ([], ["1"]*33, ["9"*65], [1], ["1e2"], [["1"]]):
+    for bad in ([], ["1"]*1025, ["9"*65], [1], ["1e2"], [["1"]]):
         assert vector(bad, "abs")["error"]["tokenIndex"] == 0
     assert vector(["1"], full, "dot")["error"]["code"] == "SHAPE_MISMATCH"
     assert not vector(["1"], [], "dot")["ok"]
@@ -223,10 +223,45 @@ def verify(client):
     assert matrix([["0.1", "0.2"], ["0.3", "0.4"]], "det")["result"]["value"] == "-0.02"
     assert matrix(left, "det")["error"]["code"] == "SHAPE_MISMATCH"
     assert matrix(left, left, "*")["error"]["code"] == "SHAPE_MISMATCH"
-    for bad in ([], [[]], [["1"], ["1", "2"]], [["1"]]*5, [["1"]*5], [["NaN"]], [[1]]):
+    for bad in ([], [[]], [["1"], ["1", "2"]], [["1"]]*65, [["1"]*65], [["NaN"]], [[1]]):
         assert not matrix(bad, "det")["ok"]
         assert not matrix(right, bad, "*")["ok"]
     assert not matrix(left, "trn")["ok"]
+    assert vector(["1"]*4096, ["2"]*4096, "dot")["result"]["value"] == "8192"
+    assert not vector(["1"]*4097, ["1"], "dot")["ok"]
+    assert vector(["1"]*1024, "abs")["result"]["value"] == "32"
+    for key, value in [("+","3"), ("-","-1")]:
+        assert vector(["1"]*1024, ["2"]*1024, key)["result"]["value"] == [value]*1024
+        assert not vector(["1"], ["2","3"], key)["ok"]
+        assert matrix([["1"]*64]*64, [["2"]*64]*64, key)["result"]["value"] == [[value]*64]*64
+        assert not matrix(left, right, key)["ok"]
+    assert matrix([["1"]*32]*32, [["2"]*32]*32, "*")["result"]["value"] == [["64"]*32]*32
+    assert matrix([["1"]*32]*33, [["2"]*32]*32, "*")["error"]["code"] == "WORK_LIMIT"
+    assert matrix([["9"*64]]*64, [["8"*64]*64], "*")["error"]["code"] == "OUTPUT_LIMIT"
+    identity = [[str(int(i == j)) for i in range(32)] for j in range(32)]
+    assert matrix(identity, "det")["result"]["value"] == "1"
+    assert matrix(identity, "inv")["result"]["value"] == identity
+    assert matrix([["3"]]*32, identity, "/")["result"]["value"] == [["3"]]*32
+    for op in ("inv", "det"):
+        assert matrix([["1"]*33]*33, op)["error"]["code"] == "WORK_LIMIT"
+        assert matrix([[large]*5]*5, op)["error"]["code"] == "WORK_LIMIT"
+    singular = [["1","1"],["2","2"]]
+    assert matrix(singular, "inv")["error"]["code"] == "SINGULAR_MATRIX"
+    assert matrix([["1"],["2"]], singular, "/")["error"]["code"] == "SINGULAR_MATRIX"
+    assert not matrix([["1"]], singular, "/")["ok"]
+    # Verify the inverse and solution with independent rational residuals.
+    near = [["1","1"],["1","1."+"0"*39+"1"]]
+    assert Decimal(matrix(near, "det")["result"]["value"]) == Decimal("1e-40")
+    for a in (near, [["3","2"],["1","3"]]):
+        for rhs, args in [([[1,0],[0,1]], [a,"inv"]), ([[5],[7]], [[["5"],["7"]],a,"/"])]:
+            solution = matrix(*args)["result"]["value"]
+            for row, targets in zip(a, rhs, strict=True):
+                for col, target in zip(zip(*solution), targets, strict=True):
+                    residual = sum(Fraction(x)*Fraction(y) for x,y in zip(row,col)) - target
+                    assert abs(residual) < Fraction(1,10**60)
+    triangle = [[str(i+1) if j >= i else "0" for j in range(16)] for i in range(16)]
+    assert matrix(triangle, "egvl")["result"]["value"] == [str(i+1) for i in range(16)]
+    assert not matrix([["1"]*3]*3, "egvl")["ok"]
     assert matrix([["1"]], [["2"]], "*")["result"]["value"] == [["2"]]
 
     def roots(values):
@@ -246,7 +281,7 @@ def verify(client):
     tiny = "0."+"0"*62+"1"
     assert matrix([[large, tiny], [tiny, large]], "egvl")["error"]["code"] == "UNRESOLVED_SPECTRUM"
     assert matrix([["0", "-1"], ["1", "0"]], "egvl")["error"]["code"] == "DOMAIN_ERROR"
-    assert matrix([["0"]*3]*3, "egvl")["error"]["code"] == "SHAPE_MISMATCH"
+    assert matrix([["0"]*17]*17, "egvl")["error"]["code"] == "SHAPE_MISMATCH"
     assert roots([["1", "1"], ["1", "1"]]) == [0, 2]
 
     # Higher-precision feasibility. Check square-root rounding using integers

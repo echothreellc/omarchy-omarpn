@@ -918,7 +918,7 @@ The Phase 4 limits remain in effect until each change passes review.
   inverse and hyperbolic functions, factorials, permutations, combinations,
   complex arithmetic, statistics and probability distributions in the
   review. Publish canonical RPN examples, domains and refusal cases.
-- [ ] **4.5F** Expand vector and matrix operations within measured budgets.
+- [x] **4.5F** Expand vector and matrix operations within measured budgets.
   Review inverses, linear systems and decompositions individually. Evaluate
   general real eigenvalues before complex spectra. Check conditioning,
   convergence and residuals against independent references.

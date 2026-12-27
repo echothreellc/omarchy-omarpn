@@ -385,7 +385,10 @@ private slots:
             }
             QStringList expected{"+", "-", "*", "/", "sqrt"};
             if (profile == Profile::MCP)
-                expected << "^" << "ln" << "log" << "pi" << "euler" << "sin" << "cos" << "tan";
+                expected << "^" << "square" << "root" << "ln" << "log" << "logx" << "exp" << "ten"
+                         << "abs" << "neg" << "inv" << "fact" << "pi" << "euler" << "sin" << "cos" << "tan"
+                         << "asin" << "acos" << "atan" << "sinh" << "cosh" << "tanh" << "asinh" << "acosh"
+                         << "atanh" << "comb" << "perm";
             QCOMPARE(tokens, expected);
         }
         QVERIFY(catalog(static_cast<Profile>(99)).isEmpty());

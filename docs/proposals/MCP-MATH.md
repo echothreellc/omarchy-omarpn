@@ -280,3 +280,29 @@ volume, energy and pressure conversions. Retain the narrow product rule
 until compound dimensions have a closed result schema. Defer % until a
 two-output stack contract is available. Sign, tau and phi remain candidates
 when independently tested examples are available.
+
+### 4.5F — Arrays and conditioning
+
+The manual records enabled sizes. Cap products by actual terms including
+rectangular shapes, with cancellation at cell boundaries. Addition checks
+between rows. A 64×1 by 1×64 outer product of wide decimals fits the
+work limit but exceeds the encoded reply limit and returns OUTPUT_LIMIT.
+
+Exact rational elimination supports order 32 for up to eight digits per
+cell. Bound order times widest input to 256 as a proxy for minor growth,
+including RHS. This permits full-width order four. Revisit with dense
+mixed-scale timings and interruptible elimination. Independent Fraction
+tests enforce absolute residual below 1e-60 for a nonterminating solution
+and a nearly singular system with determinant 1e-40. Rounded results can
+still lose accuracy on other ill-conditioned systems.
+
+Upper and lower triangular real spectra through order 16 need no sweeps.
+The symmetric 2×2 path checks multiplicity. General real Schur calls may
+exhaust their sweep budget or encounter complex pairs. Even a converging
+symmetric 16×16 sample took 553 ms under emulation. Require interruptible
+iterations, scaled backward-error checks and multiplicity handling before
+enabling dense spectra. Complex spectra also need a typed conjugate-pair
+contract. Defer LU until pivot/permutation and singularity reporting is
+explicit, QR and LQ until orthogonality and reconstruction tests pass,
+SVD until singular-value residuals and convergence are checked, and
+Schur factors and eigenvectors until block and repeated-root tests pass.

@@ -203,18 +203,28 @@ reduced component, including intermediate results.
 `calculate_vector` accepts one postfix operation on decimal string arrays.
 Use `{"tokens":[["3","4"],"abs"]}` for length 5 or
 `{"tokens":[["3","4"],["1","2"],"dot"]}` for dot product 11. Vectors
-contain 1–32 cells of up to 64 digits. Dot requires equal lengths.
+contain 1–1024 cells of up to 64 digits. Dot allows up to 4096. Use
+`+` and `-` for elementwise operations. Binary operands need equal lengths.
 
 ## Matrices
 
 `calculate_matrix` accepts rectangular row arrays of decimal strings,
-with 1–4 rows and 1–4 columns per matrix and at most 64 digits per cell.
+with 1–64 rows and 1–64 columns per matrix and at most 64 digits per cell.
 Use `{"tokens":[[["1","2"],["3","4"]],"det"]}` for determinant −2.
 For a matrix product use `{"tokens":[[["1","2"]],[["3"],["4"]],"*"]}`
-to obtain `[["11"]]`. Left columns must equal right rows.
+to obtain `[["11"]]`. Left columns must equal right rows. The product
+of rows, inner dimension and output columns cannot exceed 32768. Use
+`+` and `-` for equal shapes.
+
+For a square matrix use `inv` for the inverse. To solve A x = b push the
+right-hand column first, then A, then `/`. For example
+`{"tokens":[[["5"],["11"]],[["1","2"],["3","4"]],"/"]}` gives `[["1"],["2"]]`.
+Solves, inverses and determinants allow order up to 32 with order times
+maximum input digit count at most 256. Singular solves and inverses fail.
+Exact elimination rounds at output. Check residuals for sensitive systems.
 
 For eigenvalues, use `{"tokens":[[["2","1"],["1","2"]],"egvl"]}`.
-The result is a vector containing 1 and 3 in either order. Only real
-symmetric 2×2 matrices qualify. Repeated values retain their multiplicity.
+The result is a vector containing 1 and 3 in either order. Supported inputs include real
+symmetric 2×2 matrices and upper or lower triangular matrices up to 16×16. Repeated values retain their multiplicity.
 `UNRESOLVED_SPECTRUM` means the engine could not return both values
 reliably, including when distinct roots round to the same stored value.
