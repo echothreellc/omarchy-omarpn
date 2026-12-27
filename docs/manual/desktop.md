@@ -83,7 +83,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
 | Ctrl+C, Ctrl+V | Copy top, paste a single number |
-| ?, Esc or Ctrl+G, Q | Help, [cancel](README.md#cancelling-an-interaction) a mode or unfinished entry or close a dialog, quit |
+| ?, Esc or Ctrl+G, Ctrl+Q | Help, [cancel](README.md#cancelling-an-interaction) a mode or unfinished entry or close a dialog, quit |
 
 ## Stack and memory
 

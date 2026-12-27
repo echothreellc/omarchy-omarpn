@@ -7614,8 +7614,16 @@ private slots:
         QVERIFY(help);
         backend.press("4");
         const auto beforeHelp = backend.save();
+        // Observe Qt.quit() without terminating the test application.
+        disconnect(&engine, &QQmlEngine::quit, qApp, nullptr);
+        QSignalSpy quitRequested(&engine, &QQmlEngine::quit);
+        QTest::keyClick(window, Qt::Key_Q);
+        QCOMPARE(quitRequested.count(), 0);
+        QCOMPARE(backend.save(), beforeHelp);
         QTest::keyClick(window, Qt::Key_F1);
         QTRY_VERIFY(help->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Q, Qt::ControlModifier);
+        QCOMPARE(quitRequested.count(), 0);
         QTest::keyClick(window, Qt::Key_F1);
         QTRY_VERIFY(!help->property("visible").toBool());
         QCOMPARE(backend.save(), beforeHelp);
@@ -7678,6 +7686,8 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
+        QTest::keyClick(window, Qt::Key_Q, Qt::ControlModifier);
+        QCOMPARE(quitRequested.count(), 1);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
