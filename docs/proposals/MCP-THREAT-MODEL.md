@@ -519,5 +519,8 @@ After rebuilding against simdjson 5.4, the package loaded `libsimdjson.so.39`
 and passed all 88 cases in a second clean installation.
 
 The same transport cases passed on an emulated ARM64 headless install.
-Native aarch64 package verification remains open. Emulation establishes
-neither native performance nor package compatibility.
+The [v0.9.0 tag jobs](../development/releases/v0.9.0.md#native-packages)
+subsequently verified native x86_64 and aarch64 packages. Both installations
+preserved agent settings, left no background server and passed all 88
+transport cases. This closes the packaging check. Native performance and
+hostile multi-user deployment remain separate questions.

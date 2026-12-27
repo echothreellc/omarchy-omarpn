@@ -38,6 +38,7 @@ struct Editor {
     History *history = history_init();
     const Backend *engine = nullptr;
     bool fresh = false, continuing = false;
+    QByteArray confirmation, providerConfirmation;
     bool highlight = false;
     QString question;
     bool allowDrop = false, dropped = false;
@@ -92,7 +93,8 @@ unsigned char completeWord(EditLine *el, int) {
     for (const auto &match : matches)
         while (!match.startsWith(common)) common.chop(1);
     if (matches.size() == 1) {
-        if (!files) common += ' ';
+        if (!files && info->cursor == info->lastchar && Terminal::completionNeedsSpace(left.left(start) + common))
+            common += ' ';
     } else editor().pendingCompletion = common.startsWith(left.mid(start)) ? left.left(start) + common : left;
     if (slash && matches.size() == 1 && length > 0) {
         el_deletestr(el, int(left.mid(start).toUcs4().size()));
@@ -154,7 +156,7 @@ unsigned char cancelDraft(EditLine *line, int) {
     auto &e = editor();
     if (!e.allowDrop && !e.continuing) return CC_EOF; // Decline a confirmation.
     if (e.continuing) {
-        printf("\n%s ", QObject::tr("Discard draft? [y/N]").toUtf8().constData());
+        printf("\n%s\n%s", QObject::tr("Discard draft?").toUtf8().constData(), e.confirmation.constData());
         fflush(stdout);
         wchar_t ch;
         QString answer;
@@ -219,7 +221,8 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
 char *prompt(EditLine *) { return editor().prompt.data(); }
 }
 
-void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
+void CliEditor::setup(const Backend &engine, bool fresh, bool highlight,
+                      const QByteArray &confirmation, const QByteArray &providerConfirmation) {
     auto &e = editor();
     e.engine = &engine;
     e.fresh = fresh;
@@ -237,6 +240,8 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
     el_set(e.line, EL_ADDFN, "cancel-draft", "Cancel draft", cancelDraft);
     el_set(e.line, EL_BIND, "^G", "cancel-draft", nullptr);
     e.highlight = highlight;
+    e.confirmation = confirmation;
+    e.providerConfirmation = providerConfirmation;
     el_wset(e.line, EL_GETCFN, nextCharacter);
 }
 
@@ -283,20 +288,22 @@ struct PromptMode {
 
 // Keep consent out of libedit macros, history and completion. Discard typeahead
 // and reject bracketed paste or any escape sequence at this prompt.
-bool CliEditor::confirmModel(const QString &prompt) {
+bool CliEditor::confirmModel(const QString &prompt, bool *remember) {
     PromptMode mode;
     if (!mode.active) return false;
-    fprintf(stdout, "%s ", prompt.toUtf8().constData());
+    const auto &marker = remember ? editor().providerConfirmation : editor().confirmation;
+    fprintf(stdout, "%s\n%s", prompt.toUtf8().constData(), marker.constData());
     fflush(stdout);
     QByteArray answer;
     bool accepted = false;
     char c;
     while (!cancelled && ::read(STDIN_FILENO, &c, 1) == 1) {
         if (c == '\n' || c == '\r') {
-            accepted = answer.toLower() == "y" || answer.toLower() == "yes";
+            if (remember) *remember = answer.toLower() == "always";
+            accepted = answer.toLower() == "y" || answer.toLower() == "yes" || (remember && *remember);
             break;
         }
-        if (c < 32 || c > 126 || answer.size() == 3) break;
+        if (c < 32 || c > 126 || answer.size() == (remember ? 6 : 3)) break;
         answer += c;
         putchar(c);
         fflush(stdout);

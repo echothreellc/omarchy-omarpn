@@ -10,6 +10,8 @@ struct Formats {
         return functionCatalog ? QString("functions%1").arg(functions) : QString("format%1").arg(examples);
     }
 };
+enum class VectorStatus { Ready, NoSQLite, Missing, Unsafe, LoadFailed, TestFailed };
+VectorStatus probeVector();
 bool vectorAvailable();
 QList<Candidate> rank(const Index &index, const QList<float> &query);
 struct Snapshot {

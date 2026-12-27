@@ -63,7 +63,7 @@ QString writeFile(const QString &path, const QByteArray &data, Workspace &worksp
     if (::fstat(dir, &original)) return failure;
     const bool exists = ::fstatat(dir, target, &before, AT_SYMLINK_NOFOLLOW) == 0;
     if (exists ? !S_ISREG(before.st_mode) : errno != ENOENT) return failure;
-    if (exists && (!workspace.confirm || !workspace.confirm(QObject::tr("Replace %1? [y/N]").arg(path))))
+    if (exists && (!workspace.confirm || !workspace.confirm(QObject::tr("Replace %1?").arg(path))))
         return {};
     // Pin staging and publication to the directory chosen before confirmation.
 #ifdef Q_OS_LINUX

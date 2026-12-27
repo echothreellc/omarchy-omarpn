@@ -26,7 +26,7 @@ and session execution. HTTP sends question data unencrypted. Interactive `/ask` 
 | --- | --- | --- |
 | Decision | `nimble:latest` | Check plain arithmetic and score unit categories in one `/v1/systemone` request. Compare multiple finalists in a second request. Only the selected hint reaches the solver. |
 | Embedding | `nomic-embed-text:v1.5` | The latest question becomes a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
-| Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
+| Solver | `gemma4:26b` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
 | Calculator | OmaRPN | The restricted evaluator checks the proposed expression and units on an empty, isolated stack. Only explicit acceptance can change the session. |
 
 ```text
@@ -153,7 +153,7 @@ with this local Ollama example.
 ```text
 /config set llm_provider ollama
 /config set llm_url http://localhost:11434
-/config set llm_model gemma4:26b-mlx
+/config set llm_model gemma4:26b
 /config set llm_decision_model nimble:latest
 /config set llm_embedding_model nomic-embed-text:v1.5
 ```
@@ -203,7 +203,7 @@ To request a specific context size from native Ollama, add `/config set llm_cont
 | `llm_retrieval_count` | `2` | Positive integer limiting reference entries per question. |
 | `llm_retrieval_budget` | `512` | Positive integer limiting prompt tokens for retrieved references. |
 
-Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Report when the saved credential name was cleared. `/llm models` shows the provider, API endpoint and model roles. Mark missing values as “not configured”. If the endpoint is missing, show setup instructions after a blank line and make no request. Otherwise fetch the available models immediately, even without a solver, and separate the list from the settings with a blank line. Public tests require single-use consent. Neither action authorizes personal questions. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
+Start with one endpoint. Auxiliary models inherit its provider and credentials. Clear credential and auxiliary bindings on endpoint or provider changes. Report when the saved credential name was cleared. `/llm models` shows the provider, API endpoint and model roles. Mark missing values as “not configured”. If the endpoint is missing, show setup instructions after a blank line and make no request. Otherwise fetch the available models under diagnostic approval, even without a solver, and separate the list from the settings with a blank line. Neither model listing nor diagnostics authorize personal questions. Require explicit reconfiguration before reuse. Bind consent to the destination and model names, including changes from config reload. Never fall back to a cloud provider. A future multi-server design would need separate credentials and consent for each destination.
 
 No network activity on startup, preference changes, completion or help. Respect `--no-config` and the existing `--fresh` preference behavior. Keep `/llm status` local. Show destination, models, budgets and credential status. Optional `/llm models` and `/llm test` explicitly contact the server, with a fixed public arithmetic example for the test. Never pull models automatically.
 
@@ -232,7 +232,7 @@ Example local status before any request:
 
 ```text
 Role       Model            Requested   Sent       Effective
-Solver     gemma4:26b-mlx   auto        omitted    Provider default (unknown)
+Solver     gemma4:26b       auto        omitted    Provider default (unknown)
 Decision   tev1:0.8b        auto        omitted    Provider default (unknown)
 Context    16384            Max output  4096
 ```
@@ -243,7 +243,7 @@ Show the last sent parameter and effective mode only for the current configurati
 
 Use `/llm capabilities` to show the last known evidence per endpoint, model revision and role. List JSON mode, schema constraints, reasoning controls, context limit, embeddings and tool support. Distinguish advertised, verified, explicitly unsupported and unknown. Separate the advertised maximum context from current allocation. Tool support is informational only. Never grant tool access.
 
-Keep the report local. Offer `/llm capabilities test` for consented probes using small public fixtures, with call count and potential cost shown first. Never probe on startup. Check actual response shapes and mark only the behavior observed. A successful request alone cannot prove schema enforcement or reasoning mode. Treat authentication errors and timeouts as inconclusive. Invalidate evidence on provider, URL or model revision changes. Test stale and contradictory metadata.
+Keep the report local. Run `/llm capabilities test` on explicit submission using small public fixtures. Show progress and document request counts and potential cost. Never probe on startup. Check actual response shapes and mark only the behavior observed. A successful request alone cannot prove schema enforcement or reasoning mode. Treat authentication errors and timeouts as inconclusive. Invalidate evidence on provider, URL or model revision changes. Test stale and contradictory metadata.
 
 ### Session usage
 
@@ -418,7 +418,7 @@ Both terminals automatically share a disk cache and use `sqlite-vec` for cosine 
 ```text
 /config set llm_provider ollama
 /config set llm_url http://localhost:11434
-/config set llm_model gemma4:26b-mlx
+/config set llm_model gemma4:26b
 /config set llm_context_size 16384
 /config set llm_decision_model nimble:latest
 /config set llm_embedding_model nomic-embed-text:v1.5
@@ -441,7 +441,7 @@ Expose the same commands, help and completion in the CLI and TUI. None invokes t
 | `/llm retrieval test TEXT` | Show ranked IDs, scores, keyword evidence, exclusions, budget decisions and the selected example exactly as it would appear in the prompt. |
 | `/llm retrieval rebuild` | Regenerate the active index and replace it only after validation. |
 | `/llm retrieval clear` | Clear owned index data locally. Allow cleanup after the embedding model has been disabled. |
-| `/llm retrieval probe` | Compare a fixed public embedding after confirmation when no model revision is known. |
+| `/llm retrieval probe` | Compare a fixed public embedding under diagnostic approval when no model revision is known. |
 | `/llm retrieval verify` | Inspect SQLite integrity and active catalog entries locally without writing, recovering the database or contacting a provider. |
 | `/llm retrieval repair` | Reuse valid vectors and request replacements only for missing, stale or invalid entries under the usual embedding consent and cancellation rules. |
 | `/llm retrieval prune` | Apply retention and size limits locally and report namespaces removed and bytes reclaimed. |
@@ -457,7 +457,7 @@ Keep the approval screen focused on the calculation. In `/llm inspect`, show req
 1. On the first authorized search, build a deterministic document string per entry from its topic, description, synonyms, reference and example question. Keep executable examples in the trusted bundle. Record a version for the formatting and any model-specific document and query prefixes.
 2. Resolve the cache namespace from the provider, endpoint identity, embedding model and revision, formatting version and language. Hash the exact input for each ID. Compare the bundle manifest on each load. Reuse unchanged entries and embed only missing or changed documents. Exclude deleted IDs immediately. Rebuild the whole namespace if model revision or vector dimension changes. If a mutable tag changes without a detectable revision, allow a manual rebuild.
 3. Send bounded batches through [OpenAI-compatible embeddings](https://docs.ollama.com/api/openai-compatibility) or [native Ollama embeddings](https://docs.ollama.com/capabilities/embeddings). Match responses to input positions. Reject incomplete or duplicate positions, inconsistent dimensions, nonfinite elements, zero norms and oversized payloads. Give indexing its own bounded response size based on batch size and dimension. Keep the solver's 128 KiB limit separate.
-4. Normalize vectors to unit length and pack them into a contiguous float32 array with a parallel array of stable IDs. Publish a complete snapshot only after validation. Release it on configuration change. Show progress and support immediate cancellation. Reserve time for the solver and apply the configured fallback if indexing cannot fit. Show the current batch and total batch count during indexing. Build and repair bundled references without an approval prompt. Preserve question consent. Keep the existing HTTP warning without an additional transport approval. Never download models or start unsolicited background work.
+4. Normalize vectors to unit length and pack them into a contiguous float32 array with a parallel array of stable IDs. Publish a complete snapshot only after validation. Release it on configuration change. Show progress and support immediate cancellation. Reserve time for the solver and apply the configured fallback if indexing cannot fit. Show the current batch and total batch count during indexing. Use diagnostic approval for explicit build, repair and rebuild requests. Automatic indexing uses question approval. Preserve question consent. Keep the existing HTTP warning without an additional transport approval. Never download models or start unsolicited background work.
 
 ### SQLite persistence and in-memory ranking
 
@@ -578,7 +578,7 @@ conversion detection or rewriting of the question into letter references.
 Where enabled, System One retains the current classification and ambiguity
 checks and supplies the reduced unit glossary. It cannot authorize execution.
 
-**No additional model-use prompt.** Once setup is complete, submitting
+**Question approval.** Once setup and question approval are complete, submitting
 `/ask` or a question revision authorizes the configured provider calls for
 that submission, including classification, embedding, any necessary index
 build and solving. Show progress without pausing for confirmation. Keep
@@ -758,7 +758,7 @@ The standalone MCP server may separately permit stack reads, keypresses and tran
 ## Terminal and privacy boundaries
 
 - Recognize `/ask` only at an interactive top-level prompt with idle entry. Treat the question as opaque text before history expansion, program collection, completion or highlighting. Exclude questions, clarification, model commentary, rejected proposals and superseded edits from history, results and session files. In `session` mode, explicit acceptance records the validated final RPN in history and pairs it with the full-precision value in results. Normal session persistence applies. In `preview` mode no calculation is committed or recorded. Terminal scrollback and server logs are outside OmaRPN's control.
-- Send only the question, explicit follow-ups, bundled instructions or examples, and optional locale hints for country and currency. `llm_share_country` defaults to `on`. Include the country name when available in decision and solver instructions only. Append the two-letter country code when available in the solver hint. Respect explicit units and flag remaining ambiguity. Omit the hint when set to `off`. Independently, `llm_share_currency` defaults to `on`. Supply the locale currency code only to the solver when System One selects currency. Explicit currencies take precedence. Document that the code may reveal the country. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Confirm the destination and enabled models on first use for HTTPS and loopback. For configured network HTTP, submit questions directly and show the cleartext warning in `/llm status`. Validate HTTPS certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
+- Send only the question, explicit follow-ups, bundled instructions or examples, and optional locale hints for country and currency. `llm_share_country` defaults to `on`. Include the country name when available in decision and solver instructions only. Append the two-letter country code when available in the solver hint. Respect explicit units and flag remaining ambiguity. Omit the hint when set to `off`. Independently, `llm_share_currency` defaults to `on`. Supply the locale currency code only to the solver when System One selects currency. Explicit currencies take precedence. Document that the code may reveal the country. No automatic stack, clipboard, paths, environment contents or session context. Authentication uses a separate header. Loopback, including pinned localhost, skips both provider prompts. Unless explicitly remembered, confirm remote HTTP and HTTPS once per configuration and session for `/ask` and `/llm retrieval test`. Show the cleartext warning in the remote HTTP prompt and `/llm status`. Validate HTTPS certificates, reject URL credentials, query strings and fragments, and disable redirects. A local server can forward requests. Users must trust the endpoint.
 - The evaluator has no file operations. The terminal still reads preferences and saves accepted results. This API boundary provides no OS sandbox for the terminal or the model server. A strict filesystem confinement requirement would need a separately sandboxed process.
 - Share an asynchronous request controller across libedit and ncurses. Keep the UI responsive, allow Ctrl+C to cancel and ignore late replies. Use a request ID and session revision. Keep Qt Network in the terminal adapter. Reject requests from startup scripts, files, pipes, one-shot arguments, JSON and keypad modes. Preserve existing machine output.
 
@@ -802,7 +802,7 @@ Priorities below reflect potential impact before mitigation. Treat high-impact c
 | Risk and failure scenario | Required mitigation | Remaining exposure |
 | --- | --- | --- |
 | Prompt injection or unintended execution. A pasted question, example or solver reply requests a file read, MCP call or terminal command. | Follow [OWASP prompt injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). Give models no tools. Validate the entire typed token array against the story profile before dispatch. Revalidate local edits. Never interpret clarification text as commands. | A malicious reply can still propose plausible, incorrect arithmetic or ask the user for sensitive information. |
-| Credential disclosure. A changed config pairs an unrelated environment secret with an attacker's URL. | Before reading or sending credentials, require interactive approval bound to the normalized destination including port and base path, model names and variable name. Keep approval in memory outside preferences. Invalidate it on reload or binding changes. Reject redirects and never echo headers or raw errors. | The approved server receives the credential. Use a dedicated, revocable, scoped key. |
+| Credential disclosure. A changed config pairs an unrelated environment secret with an attacker's URL. | Before reading or sending credentials, require interactive approval bound to the normalized destination including port and base path, model names and variable name. Keep session approval in memory. Save a configuration-bound digest only on explicit permanent approval. Invalidate it on reload or binding changes. Reject redirects and never echo headers or raw errors. | The approved server receives the credential. Use a dedicated, revocable, scoped key. |
 | Unintended network access. An endpoint impersonates loopback, redirects a request or forwards data to another service. | Allow only explicitly configured HTTP(S) destinations. Warn in `/llm status` that network HTTP exposes questions and any API key. Pin HTTP localhost and bypass proxies for HTTP and loopback. Verify TLS for HTTPS. Apply the same rules to discovery, tests, indexing, clarification and retry. Never follow model-supplied URLs. | A local endpoint can log or relay requests. Confirm its deployment before sending confidential data. |
 | Private data disclosure. Questions enter history, auxiliary requests, debug output or repair prompts. | Build outbound payloads from allowlisted fields per role. List configured recipients in `/llm status` without a per-question confirmation. Embedding requests contain only bundled text or the explicit query. Exclude drafts, history and state. Never transmit local edits for automatic repair. Keep diagnostics free of payloads and secrets. | Terminal scrollback, process memory, external recordings, accepted RPN and results may persist. |
 | Terminal manipulation. Escape sequences alter the clipboard, forge an approval prompt or hide text. | Sanitize every untrusted display field before rendering, including errors and diagnostics. Keep prompts separate and application-owned. Discard pending input when entering confirmation. Require a fresh explicit action and reject stale or duplicate replies. | Plain language can still mislead the user. |
@@ -880,8 +880,8 @@ Phase 6 establishes a solver-only baseline using the shared calculator and solve
 
 ```bash
 bin/llm-test --solver-only --cases 10 --repeat 2 --max-requests 80 --dry-run
-bin/llm-test --solver-only --model gemma4:26b-mlx
-bin/llm-test --compare-models gemma4:26b-mlx qwen3:4b gemma3:4b
+bin/llm-test --solver-only --model gemma4:26b
+bin/llm-test --compare-models gemma4:26b qwen3:4b gemma3:4b
 bin/llm-test --compare-keywords --thinking off --dry-run
 bin/llm-test --all --compare build/llm-evaluation/baseline.json
 ```
@@ -1026,7 +1026,24 @@ Report numeric accuracy, unit and target accuracy, incorrect proposals that pass
 
 ### Required live release evaluation
 
-A maintainer runs `bin/llm-test --all` on the release candidate for the first assistant release and every release changing prompts, adapters, retrieval, classification, validation or calculation behavior used by the assistant. Repeat after relevant fixes. Record the candidate commit, sanitized summary and regression review in the release pull request. Ordinary contributors and calculator users need no local models.
+Review the changes since the previous release. Run `bin/llm-test --all` on
+the first assistant release and whenever a change could affect what the model
+receives, which answer the assistant accepts or what the calculator returns.
+This includes prompts, model defaults, request encoding, example or function
+selection, classification, response parsing, validation and calculation.
+If the impact is uncertain, require the full run. Repeat after relevant fixes.
+
+Changes limited to presentation, consent, connection security, diagnostics
+or prerequisite checks can qualify through automated tests when they leave
+the approved question, model inputs and result handling unchanged. For example,
+a new certificate prompt can qualify locally. A fallback that changes the
+model or omits examples requires a live run.
+
+Record the candidate commit and decision in the release pull request. For a
+live run, include sanitized results and a regression review. Otherwise explain
+why solver behavior is unchanged, cite the relevant test results and retain
+the reviewed baseline. Do not claim fresh accuracy measurements. Mandatory
+safety, privacy and calculator integrity checks apply in both cases.
 
 Promote a complete, reviewed report explicitly to establish the first baseline. Preserve prior reports separately from candidate output. Use `--compare PATH` for subsequent runs. Check case IDs, reference answers, model revisions, sampling settings and configuration compatibility. Highlight application and prompt changes under test. Flag incompatible comparisons and keep results from different hardware separate for performance review. If the suite or reference model changes, rerun the previous release under the new conditions where possible and document any baseline reset.
 
@@ -1431,6 +1448,56 @@ See the [v0.9.0 qualification record](../development/llm-14.md).
 - [x] **14A** Run integration, security, coverage and sanitizer checks, including disabled operation and failure recovery.
 - [x] **14B** Walk through the shared manual in both clients and verify setup, privacy, diagnostics and troubleshooting.
 - [x] **14C** Run `bin/llm-test --all` on the release candidate, review regressions and record the [release evaluation](#required-live-release-evaluation).
+
+### LLM-15 — Local readiness before /ask
+
+- [x] **15A** Check local vector support in both terminals before setup,
+  consent or any provider request. Keep SQLite and sqlite-vec mandatory for
+  interactive questions, including when keyword fallback is configured.
+
+Run the same trusted extension loader and in-memory cosine test used by
+retrieval. Check on entry to `/ask` and on explicit `/llm status`. Leave
+startup, ordinary arithmetic, offline help and MCP independent of the probe.
+Never install packages automatically or change retrieval modes.
+
+On failure, consume private input, preserve the stack and settings, and
+explain that no question was sent. Distinguish missing SQLite build support,
+a missing library, rejected ownership or permissions, load failure and a
+failed functional test. Offer the Omarchy install command only for a missing
+library. When the probe passes, show local readiness alongside setup progress.
+Report configuration separately from local availability. Status makes no
+connection and cannot confirm remote model availability.
+
+Verify both clients with a working extension and with it unavailable. Cover
+first use, configured inline questions, keyword fallback, recovery, and zero
+requests or consent prompts when blocked. See the [setup guide](../manual/models.md#configure-ask).
+
+- [x] **15B** Present the same grouped checklist in setup, recovery and
+  `/llm status`. Show local requirements separately from model configuration,
+  identify missing settings and display configured values without credentials.
+  Put installation and configuration examples beside missing items. Keep
+  setup feedback visible in short terminals.
+
+- [x] **15C** Color the checklist symbols in both terminals and emphasize
+  example commands in setup and status. Keep the plain text readable with
+  color disabled and preserve emphasis when TUI commands wrap.
+
+- [x] **15D** Describe each `/llm` submenu in the TUI. Verify the descriptions
+  through local completion without submitting commands.
+- [x] **15E** Start both public tests on explicit submission under diagnostic
+  approval without a change to question consent. Verify the fixed payloads and
+  ensure batch inputs cannot issue requests.
+- [x] **15F** Identify the current diagnostic request and reuse the TUI wait
+  screen. Verify cancellation stops the remaining requests.
+- [x] **15G** Label the solver test result and distinguish the label from
+  the response in the TUI.
+
+- [x] **15H** Separate [remote diagnostic and question approvals](../manual/models.md#provider-approvals).
+  Keep loopback automatic. Allow session or saved approval for each scope
+  and for an untrusted issuer on a specific certificate. Require a matching
+  provider configuration and certificate fingerprint for a saved exception.
+  Reject hostname and validity failures. Test refusal, reuse, revocation,
+  certificate replacement and both terminal clients.
 
 ### Initial targets and reproducibility
 

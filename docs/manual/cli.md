@@ -155,7 +155,7 @@ and `2 result` keep their RPN syntax. Shell help remains available with
 
 [Esc and Ctrl+G](README.md#cancelling-an-interaction) clear an unfinished
 line without executing it or adding it to history. On a continuation line,
-type `y` and press Enter to discard the whole draft. Press Enter alone to
+type `y` at `[y/N]?` and press Enter to discard the whole draft. Press Enter alone to
 keep editing. Esc waits briefly for a possible cursor or Alt key sequence.
 
 The CLI leaves function keys to your terminal and libedit configuration.
@@ -183,7 +183,8 @@ For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
 `60_mp` and press **Tab** to complete `60_mph`. Matching in RPN input is case-sensitive.
 If several choices share a prefix, press **Tab** again to list them.
 
-Slash command completion ignores case. Tab prefers names starting with
+Slash command completion ignores case. A single match adds a space if another
+argument can follow, as in `/config set llm_model `. Tab prefers names starting with
 what you typed, then looks for the text anywhere in a name. For paths,
 it searches the filename in the directory you entered and preserves the
 file's spelling. For `/help`, it also searches descriptions, usage and
@@ -394,15 +395,23 @@ line per submission.
 
 ## Ask a question
 
-The CLI prints `EXPERIMENTAL - CHECK RESULTS` after you submit `/ask`.
+Use `/help /ask` for setup, a sample question and how to review the result.
+Use `/help /llm` to see which commands work locally and which contact a
+provider. Both help topics work offline.
+
+The CLI prints `AI MAY MAKE MISTAKES - CHECK RESULTS` after you submit `/ask`.
 Check the proposed calculation and units before accepting the result.
+See [what to expect from local models](models.md#what-to-expect-from-local-models)
+for a worked example, common mistakes and accuracy figures.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
-Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one approved request.
+Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one diagnostic request.
 
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
 
+Run `/llm status` to check local readiness. If sqlite-vec is unavailable,
+`/ask` shows recovery instructions before sending anything to a model.
 Enter `/ask` to [configure the three models and vector retrieval](models.md#configure-ask)
 if setup is incomplete. Enter each command while the instructions are visible.
 Esc returns to the calculator and keeps settings already saved. When setup
@@ -411,11 +420,19 @@ an idle interactive prompt. Keep typing on the same line after `/ask `.
 Press Enter to submit or Esc to cancel. Question and RPN editors both use `?`.
 Every `/ask` question, including conversion requests, uses the configured
 solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
-Check the destination with `/llm status`. Network HTTP sends questions
-immediately. HTTPS and loopback ask for confirmation once per configuration
-in each process. Provider logs and terminal scrollback can
+Check the destination with `/llm status`. Loopback skips question approval.
+Remote HTTP and HTTPS ask once per configuration and session by default. Review the
+server URL, connection and models before answering `[y/N/always]?`. Enter alone
+declines. Approval also covers [retrieval tests](models.md#provider-approvals).
+Remote HTTP sends questions and any API key unencrypted. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
+
+The [model tests](models.md#inspect-and-test-models) share a separate
+diagnostic approval. Check the provider with `/llm status` first.
+At a provider prompt, type `always` to save that approval. See
+[provider approvals](models.md#provider-approvals) for certificate checks
+and how to revoke each permission.
 
 Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit

@@ -900,7 +900,7 @@ if command -v script >/dev/null; then
     [[ $(cat "$XDG_STATE_HOME/ask/omarpn-cli/history") == '3 4 +' ]]
     llm=$(printf '/config set llm_url http://localhost:11434/v1\n/config set llm_model demo\n/llm sta\t\n/llm us\t\n/llm insp\t on\n/llm inspect off\n/llm invalid\n/quit\n' |
         XDG_CONFIG_HOME="$XDG_STATE_HOME/llm" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
-    [[ $llm == *'llm = on'*'llm_consent = no'*'127.0.0.1:11434/v1'*'No requests yet.'*'scrollback'*'No inspection data'*'/llm status'* ]]
+    [[ $llm == *'llm = on'*'llm_consent = auto'*'127.0.0.1:11434/v1'*'No requests yet.'*'scrollback'*'No inspection data'*'/llm status'* ]]
     llm=$(printf '/llm status\n/llm usage\n/llm usage invalid\n/llm retr\tsta\t\n/llm retrieval pro\t\n/llm retrieval ver\t\n/llm retrieval rep\t\n/llm retrieval pru\t\n/llm retrieval prune bad\n/llm retrieval verify bad\n/llm retrieval probe bad\n/llm retrieval test private !! <<\n/llm retrieval test\n/llm inspect on\n/llm inspect invalid\n/llm inspect off\n3 4 +\n/llm invalid\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/llm-history" NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $llm == *$'\033[36m/llm\033[0m'*'llm = off'*'No requests yet.'*'/llm status | usage'* ]]
@@ -1191,7 +1191,7 @@ EOF
     # Transfer completions, paths with spaces and explicit replacement approval.
     session=$(printf '[1 2]\n/exp\tvec\t~/two words.csv\n[3 4]\n/export vector ~/two words.csv\nn\n/imp\tvect\t~/two w\t\nstack\n/quit\n' |
         HOME="$XDG_STATE_HOME" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $(cat "$XDG_STATE_HOME/two words.csv") == '1,2' && $session == *'Replace '*'[y/N]'*'X 1  [1 2]'* ]]
+    [[ $(cat "$XDG_STATE_HOME/two words.csv") == '1,2' && $session == *'Replace '*'[y/N]? '*'X 1  [1 2]'* ]]
     session=$(printf '[3 4]\n/export vector ~/two words.csv\ny\n/import vector ~/two words.csv\n/quit\n' |
         HOME="$XDG_STATE_HOME" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
     [[ $(cat "$XDG_STATE_HOME/two words.csv") == '3,4' && $session == *'Imported '* ]]

@@ -8,9 +8,83 @@ The TUI’s **LLM Status** header shows the configured connection in red for
 HTTP and green for HTTPS. The label describes the URL without testing the
 connection. On narrow screens it appears below the title.
 
-See [live evaluation](../development/llm-evaluation.md) to benchmark models on curated questions.
+## What to expect from local models
+
+Start with a short question that gives the quantities, units and desired result.
+For example, try `/ask I drove 180 miles in 2 hours and 30 minutes. What was my average speed in mph?`
+
+**Check the proposed calculation and units before accepting.** A model can
+misread a ratio, skip a step or make an assumption when information is missing.
+For this trip, check that the calculation uses 2.5 hours for 2 hours and
+30 minutes. Dividing 180 miles by 2.5 hours gives 72 mph.
+
+Accuracy varies with the model, settings and complexity of the question.
+In our [v0.9.0 tests](../development/llm-14.md#llm-14c-live-evaluation)
+with a locally hosted Gemma 4 model, the solver got the right numerical
+answer for 8–9 of 10 basic problems (80–90%) and 34–41 of 49 supported
+problems overall (about 70–84%) across four modes. These scores exclude units.
+See [live evaluation](../development/llm-evaluation.md) to benchmark your own setup.
+
+## Solver prerequisites and installation
+
+Run `/llm status` in the interactive CLI or TUI to see what’s missing.
+This check stays local. Only the story problem solver needs this setup.
+
+**On the computer running OmaRPN**, you need SQLite and the
+[sqlite-vec extension](https://aur.archlinux.org/packages/sqlite-vec),
+even if your models run elsewhere. On Omarchy, run this in a shell
+for any missing packages.
+
+```sh
+yay -S --needed sqlite sqlite-vec
+```
+
+Restart the CLI or TUI and run `/llm status` again. Look for a ✓ beside
+both local requirements. If either check fails, see
+[retrieval diagnostics](#retrieval-diagnostics).
+
+**On the model server**, you need a solver model, a decision model
+to classify questions and an embedding model to find relevant examples.
+If you already have an Ollama or OpenAI-compatible server with these
+models, go straight to [configuration](#configure-ask).
+
+To run Ollama locally, follow the [Linux installation guide](https://docs.ollama.com/linux).
+If the server isn’t already running, start it with `ollama serve`.
+In another shell, use [`ollama pull`](https://docs.ollama.com/cli) for
+each model you choose. For example, download the embedding model and
+list installed models with these commands.
+
+```sh
+ollama pull nomic-embed-text:v1.5
+ollama list
+```
+
+Use the names from `ollama list` for all three roles in the settings below.
+The example names are specific to one server. Choose models that run on
+your hardware.
 
 ## Configure /ask
+
+Run `/llm status` to check local readiness without contacting a provider.
+Both terminals also check SQLite and sqlite-vec when you enter `/ask`,
+before setup, consent or a request to any model.
+
+The checklist uses a green ✓ for available requirements and configured
+values, a yellow ○ for missing settings and a red ✗ for problems to fix.
+The symbols still identify each state when color is disabled. Example
+commands appear in bold in styled terminals. A check next to a model name
+means it is configured. The provider connection remains untested.
+
+| Local readiness | What to do |
+| --- | --- |
+| Blocked | Follow the [local recovery instructions](#retrieval-diagnostics). Your question was not sent. |
+| Setup needed | Enter `/ask` to complete the model settings. |
+| Ready | Local requirements and model settings are in place. Status does not test the server or credentials. |
+
+On a fresh installation, **○ Provider** can appear above
+`llm_provider = openai` in **Model settings and diagnostics**. The latter
+is the default protocol. The checklist asks you to choose a provider because
+you haven't saved one or set a server URL yet.
 
 Interactive `/ask` requires a server URL, solver, decision model, embedding
 model and either `semantic` (the default) or `hybrid` retrieval. Install
@@ -20,47 +94,79 @@ server with these three models installed, enter one command per line.
 ```text
 /config set llm_provider ollama
 /config set llm_url http://localhost:11434
-/config set llm_model gemma4:26b-mlx
+/config set llm_model gemma4:26b
 /config set llm_decision_model nimble:latest
 /config set llm_embedding_model nomic-embed-text:v1.5
 ```
 
-If settings are missing, `/ask` shows these examples and accepts
-`/config set llm_…` commands or `/config reload`. Commands for saved settings appear dimmed in terminals that support it.
+Each missing setting shows an example command in place of its value.
+Enter the command with your own values in `/ask`, or use `/config reload`.
+Saved rows show the current value and appear dimmed where supported.
+If sqlite-vec is missing, run the command beside it in an Omarchy shell.
 Enter only the settings you need. Set the provider and URL first because changing either clears
 the auxiliary models and credential binding. Each successful command is
 saved immediately. Esc returns to the calculator with those settings intact.
 Completing setup also returns to the calculator. Run `/ask` again to submit
 your question. Setup makes no requests and saves no question or command history.
 
-For an OpenAI-compatible endpoint, use `llm_provider openai`, its base URL
-including any `/v1` prefix, and models supported by that endpoint.
+For an OpenAI-compatible endpoint, enter `/config set llm_provider openai`.
+Set `llm_url` to the base URL including any `/v1` prefix, then choose models
+supported by that endpoint.
 For hosted services use HTTPS.
 For a server on your network, set `llm_url` to its full address, for
-example `http://192.168.1.20:11434`. For HTTP outside loopback, submitting
-`/ask` sends the question immediately. `/llm status` shows
-`llm_consent = auto` and a cleartext warning. Anyone on the network
-path could read or alter the exchange, including any configured API key.
-Use HTTPS for sensitive questions or credentials. The client pins HTTP
-`localhost` to `127.0.0.1` and never follows redirects. Never include a
-key, query or fragment in the URL.
+example `http://192.168.1.20:11434`. Use HTTPS for sensitive questions or
+credentials. **Remote HTTP exposes requests and any API key in clear text.**
+OmaRPN never follows redirects. Keep keys, queries and fragments out of the URL.
 
 Set `llm_api_key_env` to the **name** of a dedicated environment variable,
-such as `OPENAI_API_KEY`. Never paste a secret into the calculator. Check
-the destination, model names and variable name before granting access.
-The server can log or forward requests. Consent lasts only in memory and
-is cleared by configuration changes or reload. Changing `llm_provider` or
-`llm_url` clears the saved credential variable name and auxiliary models.
-Both clients report when they clear `llm_api_key_env`, including when
-`/config reload` detects a changed destination. The environment variable
+such as `OPENAI_API_KEY`. Never paste a secret into the calculator. Changing
+`llm_provider` or `llm_url` clears the saved credential variable name and
+auxiliary models. Both clients report when they clear `llm_api_key_env`,
+including when `/config reload` detects a changed destination. The variable
 itself is unchanged. Check the new destination before setting the name again.
 
-`/llm models` immediately requests the model list from the configured API
-endpoint, using the configured credential if present. Missing settings appear as “not configured”.
-You can list models before choosing a solver. Without a configured API
-endpoint the report shows setup instructions and makes no request. Public tests still require approval. Neither action
-authorizes sending personal questions. The `llm_consent` field in
-`/llm status` refers to question consent only.
+## Provider approvals
+
+Before contacting a remote HTTP or HTTPS server, both terminals ask once
+per configuration and session for each kind of access. Review the server,
+models, credential variable and possible charges. At `[y/N/always]?`, press Enter
+to decline, type `y` or `yes` for this session, or type `always` to save
+that approval in the shared terminal configuration.
+
+| Approval | What it covers | How to revoke a saved approval |
+| --- | --- | --- |
+| Questions | `/ask`, revisions and `/llm retrieval test TEXT`, including any indexing needed for the question | `/config unset llm_trust_questions` |
+| Public diagnostics | `/llm models`, `/llm test`, `/llm capabilities test` and `/llm retrieval build`, `repair`, `rebuild` and `probe` | `/config unset llm_trust_diagnostics` |
+| Untrusted certificate | The specific certificate for this provider configuration | `/config unset llm_trust_certificate` |
+
+The approvals are independent. **Retrieval test sends your text** to the
+embedding provider. Diagnostic approval alone cannot send your questions.
+The first diagnostic prompt shows the planned request count. For index
+maintenance it shows the cost in requests of a full build. Cached entries
+can reduce that count. A healthy repair needs no network request or prompt.
+
+Loopback addresses such as `127.0.0.1` and `[::1]` and the exact hostname
+`localhost` skip question and diagnostic prompts. Both HTTP and HTTPS pin
+`localhost` to `127.0.0.1`. HTTPS checks the name `localhost` on the
+certificate. Other names still prompt even when they resolve to loopback.
+A local server can log or forward requests.
+
+**Certificate checks apply to every HTTPS server, including loopback.**
+If the issuer is untrusted, compare the SHA-256 fingerprint with one
+obtained independently from the server owner. Decline if you cannot verify
+it. An impostor could receive your API key and questions. A different
+untrusted certificate requires a fresh decision. Expired certificates and
+hostname mismatches still fail. Approval leaves the system trust store unchanged.
+
+`/llm status` shows `llm_consent` and `llm_diagnostic_consent` as `auto`
+for loopback, `no` before approval or `yes` after approval. For certificates,
+`llm_certificate_consent = saved` means a saved exception exists. OmaRPN
+checks it against the actual certificate during the handshake.
+
+Session approvals clear on configuration changes, reload, session switch or
+exit. Saved approvals use configuration fingerprints. A change to the model
+settings makes a previous fingerprint inapplicable. Use the commands above
+to remove saved approvals and run `/config reload` in other open clients.
 
 To disable provider requests, run `/config unset llm_url`. Check
 `/llm status` in the same client. If the other client is already open,
@@ -201,10 +307,18 @@ the advisory JSON chat classifier with a 64-token output limit.
 Semantic and hybrid retrieval require SQLite and the Arch
 [`sqlite-vec` package](https://aur.archlinux.org/packages/sqlite-vec)
 providing `/usr/lib/vec0.so`. On Omarchy, run `yay -S --needed sqlite-vec`
-in a shell. Restart the CLI or TUI and check with `/llm retrieval status`.
-If the library is missing, `/ask` stops at retrieval even with
-`llm_retrieval_fallback` set to `keywords`. Check availability before
-asking a question because the decision model can receive it before retrieval.
+in a shell if the library is missing. Restart the CLI or TUI, check
+`/llm status` and enter `/ask` again. A blocked question is never retried
+automatically. Keyword fallback handles embedding failures only. It cannot
+replace sqlite-vec.
+
+If the library is present, follow the reported cause. Use a build with
+SQLite enabled if support is missing. For ownership or permission errors,
+verify the package files and the permissions on `/usr/lib` and `vec0.so`.
+For load or vector test failures, check the installed versions of SQLite
+and sqlite-vec and repair the affected package. The check runs in memory
+and does not require rebuilding the index.
+
 Offline help and the local MCP calculator work without `sqlite-vec`.
 The retired `llm_retrieval_backend` setting is ignored. Existing caches still work.
 
@@ -235,7 +349,8 @@ documents and drops obsolete rows. A healthy cache needs no provider
 calls. If dimensions disagree without a majority, the affected catalog
 needs a full build. Structural corruption may require rebuilding all
 namespaces. Build sends missing bundled documents in batches
-of up to eight. Rebuild replaces the entire index after validation. Test builds
+of up to eight. Build, repair and rebuild can send bundled references
+under [diagnostic approval](#provider-approvals) and may incur charges. Rebuild replaces the entire index after validation. Test builds
 on demand and sends the inline query to the embedding provider. The query
 stays out of calculator history. Esc cancels. Inspect the ranked IDs, scores
 and example before trying the solver separately. No diagnostic invokes the solver.
@@ -337,9 +452,10 @@ Queries, matches, credentials and calculator state stay out of this file.
 Changed documents are embedded again. After `/llm models`, the cache key
 includes the reported digest, revision or compatible creation timestamp.
 Without discovery it uses the configured endpoint and model identity.
-When no revision is known, `/llm retrieval probe` asks before sending
-one embedding request for “OmaRPN. A square has four equal sides.” with
-the model's document prefix. The first call saves a reference. A later
+When no revision is known, `/llm retrieval probe` uses diagnostic approval
+to send one embedding request for “OmaRPN. A square has four equal sides.”
+with the model's document prefix. If the probe triggers the approval prompt,
+it shows the exact sample. The first call saves a reference. A later
 dimension change or Euclidean distance above 0.01 between normalized
 vectors suggests a model change. The probe never discards catalog rows.
 Clear the namespace to reset the sample. Use `/llm retrieval rebuild` when a
@@ -475,18 +591,37 @@ shell. The calculator never prints the header or server error body.
 | `/llm status` | Show local settings, consent, last sent reasoning controls and available token counts. |
 | `/llm usage` | Show [current session usage](#session-usage) by model. This command makes no requests. |
 | `/llm capabilities` | Show local evidence for each configured model and role. |
-| `/llm models` | Show the provider, API endpoint and configured models above the available models. One request, no confirmation or downloads. |
+| `/llm models` | Show the provider, API endpoint and configured models above the available models. One request, no downloads. Works without a solver. |
 | `/llm test` | Ask the solver for a JSON answer to `2 + 2` and check it locally. |
 | `/llm capabilities test` | List models, read native Ollama metadata and probe each configured role with the public arithmetic fixture. |
 
-`/llm test` and `/llm capabilities test` show a call limit and ask for approval,
-even on loopback. The provider may charge for these requests. Type `y`
-and press Enter after checking the prompt. Ctrl+C cancels pending work.
+You can run `/llm models` before choosing a solver. Without a server URL,
+the command shows setup instructions locally. With a URL, it uses the
+configured credential, if present, to fetch the model list.
+
+Check the destination with `/llm status` before pressing Enter. Both tests
+use [diagnostic approval](#provider-approvals) and may incur charges. `/llm test`
+makes one solver request and labels the response **Test Result:**.
+With all three roles configured, `/llm capabilities test` makes up to seven
+requests for Ollama or four for an OpenAI-compatible provider. Each step
+shows its position in the batch. The TUI also shows a spinner and elapsed
+time for the current request. Esc or Ctrl+C cancels pending work.
 After a timeout, cancellation or server failure, you can continue calculating
 or repeat the diagnostic. OmaRPN discards late replies. No diagnostic
 executes generated text or changes your stack, undo history, results or
-command history in either execution mode. A valid example cannot establish schema enforcement.
-Reports distinguish advertised capabilities from observed response shapes.
+command history in either execution mode.
+
+Read `/llm capabilities` by role. The solver and decision sections show
+JSON checks. The embedding section shows whether the model returned a vector.
+
+| Report entry | What it tells you |
+| --- | --- |
+| ✓ Verified | The model passed the check for this role. |
+| ✓ Example passed, enforcement unknown | The response matched the example schema. The server may still accept responses that violate it. |
+| Advertised | The provider listed the feature or limit in its metadata. |
+| ○ Unknown | OmaRPN has no evidence yet. |
+| ✗ Unsupported | The provider reports that the feature is unavailable. |
+
 Changing settings or reloading clears the evidence. A refreshed model list
 invalidates evidence when the revision changes or cannot be identified.
 
@@ -513,7 +648,7 @@ LLM Usage — Current Session
 
 Model                  Requests  Input tokens  Output tokens
 Model listing                 1             —              —
-gemma4:26b-mlx                2          1480             75
+gemma4:26b                    2          1480             75
 nimble:latest                 2           640              0
 nomic-embed-text:v1.5         3           812              ?
 
@@ -541,7 +676,7 @@ Use `/llm inspect` for details of an individual interaction.
 
 ## Inspect one request
 
-Run these commands in order and approve the public example when prompted.
+Run these commands in order. The test uses diagnostic approval to send the fixed example.
 
 ```text
 /llm inspect on

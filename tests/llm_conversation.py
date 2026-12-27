@@ -79,7 +79,7 @@ llm_execution = {execution}
             submitted.append(draft)
             out = term.expect(f"Solver request {number} of up to 5")
             server.progress_seen.release()
-            assert b"[y/N]" not in out and b"Allow sending" not in out
+            assert b"[y/N" not in out and b"Allow sending" not in out
 
         def back():
             term.expect("Stack [1]" if tui else "omarpn>")

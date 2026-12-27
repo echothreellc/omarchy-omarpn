@@ -146,6 +146,33 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         time.sleep(0.1)
         t.send(b"\x04")
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/llm retr\tsta\tX\x0c")
+        t.expect(b"/llm retrieval statusX")
+        t.send(b"\x15/llm insp\ton\x0c")
+        t.expect(b"/llm inspect on")
+        t.send(b"\x15\x04")
+
+    # Completion describes each diagnostic without submitting it.
+    for menu, descriptions in [
+        (b"/llm ", [b"Show local readiness", b"Show session requests", b"Fetch models",
+                    b"Send 2 + 2 to the solver", b"Show known model capabilities",
+                    b"Review the last captured", b"Manage search indexes"]),
+        (b"/llm capabilities ", [b"Contact the provider to test all configured roles"]),
+        (b"/llm inspect ", [b"Capture the next request", b"Stop inspection"]),
+        (b"/llm retrieval ", [b"Show local index", b"Index missing examples", b"Regenerate all",
+                              b"Remove cached", b"Check the embedding", b"Check the local cache",
+                              b"Restore missing", b"Apply cache age", b"Search examples and functions"]),
+    ]:
+        with launch("--fresh", "--no-config", "--no-color") as t:
+            t.expect(b"OmaRPN")
+            # Tab inserts a single match immediately. Pause to inspect that popup.
+            t.send(menu if len(descriptions) == 1 else menu + b"\t")
+            for description in descriptions:
+                t.expect(description)
+            t.send(b"\033\x15\x04")
+
     # Phase 4B
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -1094,6 +1121,53 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     assert lines[6:9] == [b"[[1 2] [3 4]] det", b"clear", b"<< 3 * >> triple sto"]
     assert len(lines) == 13
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/help /llm\r")
+        t.expect(b"Local checks")
+        t.expect(b"Public diagnostics")
+        t.expect(b"/llm capabilities test")
+        t.resize(40, 10)
+        t.expect(b"Local checks")
+        t.send(b"\033OB\x0c")
+        t.expect(b"Show local readiness and settings")
+        t.send(b"\033OF\x0c")
+        t.expect(b"Remote HTTP sends text and any API")
+        t.expect(b"key without encryption")
+        t.expect(b"/help /ask")
+        t.send(b"\033[5~\x0c")
+        t.expect(b"Retrieval test sends TEXT")
+        t.send(b"\r/help /ask\r\x0c")
+        t.expect(b"/ask QUESTION")
+        t.expect(b"/llm status.")
+        t.send(b"\033OF\x0c")
+        t.expect(b"Accept to put the result on the")
+        t.expect(b"180 miles")
+        t.send(b"\r\x04")
+
+    # The frame counts rendered rows and leaves the full viewport available.
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"1 " * 30 + b"\rstack\r\x0c")
+        t.expect("1–19 of 30".encode())
+        t.expect("↓ 11 more".encode())
+        t.resize(40, 10)
+        t.expect("1–6/30".encode())
+        t.send(b"\033[6~\x0c")
+        t.expect("↑ 6 more".encode())
+        t.expect("7–12/30".encode())
+        t.expect("↓ 18 more".encode())
+        t.send(b"\033OF\x0c")
+        t.expect("↑ 24 more".encode())
+        t.expect("25–30/30".encode())
+        t.send(b"\033OH\x0c")
+        t.expect("1–6/30".encode())
+        t.resize(80, 40)
+        t.expect(b"Stack")
+        screen = t.expect(b"X 1")
+        assert b"more" not in screen and b"of 30" not in screen
+        t.send(b"\r\x04")
+
     examples = Path(__file__).resolve().parents[1] / "docs/examples"
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
@@ -1660,6 +1734,8 @@ else:
         t.expect(b"1/3_m")
         t.send(f11 + b"d")
         t.expect(b"Delete level 1?")
+        marker = re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", t.expect(b"?"))
+        assert marker.endswith(b"[y/N]"), marker
         t.send(b"n\r\x0c")
         t.expect(b"Stack Inspector")
         t.send(b"dy\r\x0c")
@@ -1717,6 +1793,15 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"\033[?1002h")
+        t.send(b"1 " * 30 + b"\rstack\r")
+        t.expect("↓ 11 more".encode())
+        mouse(5, 5, button=65)
+        t.send(b"\x0c")
+        t.expect("2–20 of 30".encode())
+        mouse(5, 5, button=64)
+        t.send(b"\x0c")
+        t.expect("1–19 of 30".encode())
+        t.send(b"\rclear\r")
         matrix = b"[[1.234567890123456789 1/3][4 5]]"
         t.send(matrix + b"\r" + f11 + b" \033OCy")
         copied(b"1/3")

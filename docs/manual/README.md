@@ -26,7 +26,7 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Local MCP calculator](mcp.md)**
 
-[Connect an agent](mcp.md#private-stdio-child) · [Share a Unix socket](mcp.md#private-unix-socket) · [Tool contract](mcp.md#public-tool-contract)
+[Connect an agent](mcp.md#private-stdio-child) · [Verify with a Moon flight](mcp.md#verify-the-connection-with-a-moon-flight) · [Check interferometer precision](mcp.md#check-precision-with-a-nulling-interferometer) · [Share a Unix socket](mcp.md#private-unix-socket) · [Tool contract](mcp.md#public-tool-contract)
 
 ## Calculations
 
@@ -84,6 +84,15 @@ See the [example programs](../examples/README.md) for runnable scripts and games
 Hints usually show Esc. Press either key once for the current interaction and
 repeat to back out further. Neither key drops X, runs the draft or accepts a
 model answer. At an empty calculator prompt the stack stays unchanged.
+
+In the CLI and TUI, a yes/no question has its own input line. The capital
+`N` in `[y/N]?` means **No** is the default. Press Enter alone to decline,
+or type `y` or `yes` and press Enter to approve.
+
+```text
+Discard draft?
+[y/N]?
+```
 
 | Where you are | What one press does |
 | --- | --- |

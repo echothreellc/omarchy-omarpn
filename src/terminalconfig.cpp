@@ -1,5 +1,6 @@
 #include "terminal.h"
 #include "terminalfiles.h"
+#include "vectorcache.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
@@ -7,6 +8,9 @@
 namespace Terminal {
 const QMap<QString, Setting> &Config::registry() {
     static const QMap<QString, Setting> keys{
+        {"llm_trust_questions", {{}, "SHA256"}},
+        {"llm_trust_diagnostics", {{}, "SHA256"}},
+        {"llm_trust_certificate", {{}, "SHA256"}},
         {"llm_share_country", {"on", "on|off"}},
         {"llm_share_currency", {"on", "on|off"}},
         {"llm_execution", {"session", "session|preview"}},
@@ -49,7 +53,10 @@ bool Config::assign(const QString &key, const QString &text) {
     if (!registry().contains(key) || text.isEmpty() || text != text.trimmed() || text.contains('#')) return false;
     const auto spec = registry().value(key);
     const int n = text.toInt();
-    if (key == "llm_url" || key == "llm_api_key_env" || key == "llm_context_size" ||
+    if (key.startsWith("llm_trust_")) {
+        static const QRegularExpression digest(R"(\A[0-9a-f]{64}\z)");
+        if (!digest.match(text).hasMatch()) return false;
+    } else if (key == "llm_url" || key == "llm_api_key_env" || key == "llm_context_size" ||
         key == "llm_temperature" || key.endsWith("_model") || key.endsWith("_keep_alive")) {
         if (!Llm::validSetting(key, text)) return false;
     } else if (key == "default_session") {
@@ -172,6 +179,10 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors,
     QTextStream ignored(&diagnostics);
     const auto disk = parse(old, ignored);
     const QStringList bindings{"llm_api_key_env", "llm_decision_model", "llm_embedding_model"};
+    if (key.startsWith("llm_trust_") && !text.isNull() && disk.saved != saved) {
+        errors << QObject::tr("File changed. Try again.") << "  /config reload" << Qt::endl;
+        return false;
+    }
     // Do not attach a new credential to a destination changed by another client.
     if (changedDestination(disk) && bindings.contains(key) && !text.isNull()) {
         errors << QObject::tr("File changed. Try again.") << "  /config reload" << Qt::endl;
@@ -200,7 +211,8 @@ bool Config::write(const QString &key, const QString &text, QTextStream &errors,
             else line = comment;
             continue;
         }
-        const bool clear = name == "llm_retrieval_backend" || (rebind && bindings.contains(name));
+        const bool clear = name == "llm_retrieval_backend" ||
+            (rebind && (bindings.contains(name) || name.startsWith("llm_trust_")));
         if (!clear && (reload || (key.isEmpty() ? !registry().contains(name) : key != name))) continue;
         if (clear || text.isNull()) {
             if (line.contains('#')) line = line.mid(body.size());
@@ -260,9 +272,83 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
     return scope;
 }
 
+static QString vectorIssue(Llm::Cache::VectorStatus status) {
+    using Status = Llm::Cache::VectorStatus;
+    switch (status) {
+    case Status::Ready: return {};
+    case Status::NoSQLite: return QObject::tr("Use an OmaRPN build with SQLite support.");
+    case Status::Missing: return "yay -S --needed sqlite-vec";
+    case Status::Unsafe: return QObject::tr("Check ownership and permissions on /usr/lib and /usr/lib/vec0.so.");
+    case Status::LoadFailed: return QObject::tr("Cannot load /usr/lib/vec0.so. Check SQLite and sqlite-vec compatibility.");
+    case Status::TestFailed: return QObject::tr("The vector search test failed. Check the sqlite-vec installation.");
+    }
+    Q_UNREACHABLE();
+}
+
+static QString askChecklist(const Config &config, Llm::Cache::VectorStatus status,
+                            const QString &title, QStringList *completed = nullptr) {
+    using Status = Llm::Cache::VectorStatus;
+    QStringList lines{title, {}, "  " + QObject::tr("Local requirements")};
+    const auto row = [&](const QString &mark, const QString &label, const QString &detail = {}) {
+        QString line = "  " + mark + " " + label;
+        if (!detail.isEmpty()) line = line.leftJustified(21) + " " + detail;
+        lines << line;
+    };
+    if (status == Status::NoSQLite) {
+        row("✗", "SQLite", vectorIssue(status));
+        row("○", "sqlite-vec");
+    } else {
+        row("✓", "SQLite");
+        row(status == Status::Ready ? "✓" : "✗", "sqlite-vec", vectorIssue(status));
+    }
+    lines << "" << "  " + QObject::tr("Model configuration");
+    const auto model = [&](const QString &label, const QString &key, const QString &example) {
+        auto value = config.value(key);
+        // Without a URL or explicit provider, show the first setup command.
+        if (key == "llm_provider" && config.value("llm_url").isEmpty()) value = config.saved.value(key);
+        if (value.isEmpty()) {
+            row("○", label, "/config set " + key + " " + example);
+        } else {
+            row("✓", label, value);
+            if (completed) *completed << lines.last();
+        }
+    };
+    model(QObject::tr("Provider"), "llm_provider", "ollama");
+    model(QObject::tr("Server URL"), "llm_url", "http://localhost:11434");
+    model(QObject::tr("Solver model"), "llm_model", "gemma4:26b");
+    model(QObject::tr("Decision model"), "llm_decision_model", "nimble:latest");
+    model(QObject::tr("Embedding model"), "llm_embedding_model", "nomic-embed-text:v1.5");
+    const auto mode = config.value("llm_retrieval_mode");
+    if (mode == "keywords") row("✗", QObject::tr("Retrieval"), "/config unset llm_retrieval_mode");
+    else row("✓", QObject::tr("Retrieval"), mode);
+    if (status == Status::Missing)
+        lines << "" << QObject::tr("Run yay in an Omarchy shell, then restart OmaRPN and run /ask again.");
+    return lines.join('\n');
+}
+
+QString Workspace::askBlocker() const {
+    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
+    const auto status = Llm::Cache::probeVector();
+    if (status == Llm::Cache::VectorStatus::Ready) return {};
+    return askChecklist(preferences, status, QObject::tr("Story Problem Solver — Setup")) +
+           "\n\n" + QObject::tr("No question was sent.");
+}
+
+QString Workspace::askStatus() const {
+    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
+    const auto status = Llm::Cache::probeVector();
+    const auto readiness = status != Llm::Cache::VectorStatus::Ready ? QObject::tr("Blocked") :
+                           askConfigured() ? QObject::tr("Ready") : QObject::tr("Setup needed");
+    QStringList lines{askChecklist(preferences, status, QObject::tr("Story Problem Solver")), {},
+                      "  " + QObject::tr("Local readiness").leftJustified(24) + readiness,
+                      "  " + QObject::tr("Provider connection").leftJustified(24) + QObject::tr("Not tested"),
+                      {}, QObject::tr("Model settings and diagnostics")};
+    return lines.join('\n');
+}
+
 // Interactive /ask requires all three roles. Diagnostics and benchmark arms
 // can still exercise individual models without a complete configuration.
-bool Workspace::askReady() const {
+bool Workspace::askConfigured() const {
     const auto mode = preferences.value("llm_retrieval_mode");
     return llm.enabled() && llm.canEmbed() && !preferences.value("llm_decision_model").isEmpty() &&
            (mode == "semantic" || mode == "hybrid");
@@ -270,20 +356,9 @@ bool Workspace::askReady() const {
 
 QString Workspace::askSetup(QStringList *completed) const {
     if (completed) completed->clear();
-    if (!preferences.enabled) return QObject::tr("Restart without --no-config to configure /ask.");
-    QStringList lines{QObject::tr("Complete the following configuration to use /ask."), {}};
-    const auto example = [&](const QString &key, const QString &value) {
-        lines << "/config set " + key + " " + value;
-        if (completed && !preferences.saved.value(key).isEmpty()) *completed << lines.last();
-    };
-    example("llm_provider", "ollama");
-    example("llm_url", "http://localhost:11434");
-    example("llm_model", "gemma4:26b-mlx");
-    example("llm_decision_model", "nimble:latest");
-    example("llm_embedding_model", "nomic-embed-text:v1.5");
-    lines << "" << QObject::tr("Use your own server and models. Enter one command at a time.");
-    if (preferences.value("llm_retrieval_mode") == "keywords") lines << "/config unset llm_retrieval_mode";
-    return lines.join('\n');
+    return askChecklist(preferences, Llm::Cache::VectorStatus::Ready,
+                        QObject::tr("Story Problem Solver — Setup"), completed) +
+           "\n\n" + QObject::tr("Use your own server and models. Enter one command at a time.");
 }
 
 QString Workspace::configureAsk(const QString &command) {
@@ -327,7 +402,7 @@ bool Workspace::configure(const QString &args, QTextStream &output, QTextStream 
     const bool single = Config::registry().contains(key);
     if ((op == "set" && single && !value.isEmpty()) || (op == "unset" && single && value.isEmpty()) ||
         args == "reset" || args == "reload") {
-        if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences? [y/N]")))) return false;
+        if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences?")))) return false;
         const auto previous = preferences;
         bool cleared = false;
         if (!preferences.write(key, value, errors, op == "reload", &cleared)) return false;

@@ -42,6 +42,10 @@ appear alongside it. When space gets tight, the stack takes priority.
 
 <img src="../screenshots/tui-dark.png" width="850" alt="Dark TUI theme showing the stack and registers with a fraction, polar complex number, speeds, matrix, scientific notation and hexadecimal words above recent results and the editor">
 
+Long reports show [how many rows are hidden](#scrolling-long-reports).
+Try `/llm status` and press PgDn to move from the checklist to the settings.
+Press Esc to return.
+
 ## Finding an action
 
 Press F1 on a command such as `sqrt` to read its usage. Elsewhere F1
@@ -127,6 +131,10 @@ Type `/run ` and pause for 500 ms to browse files, or press Tab immediately.
 Choose a directory to continue inside it. Choose a file to review the
 path, then press Enter to run it. Paths can contain spaces.
 
+Selecting a command that can take another argument adds a space.
+For example, completing `/llm retr` leaves you ready to type `test`.
+A complete command such as `/llm status` ends at the last letter.
+
 After these commands, type a space and pause for 500 ms or press Tab.
 
 | Command | Suggestions |
@@ -137,6 +145,7 @@ After these commands, type a space and pause for 500 ms or press Tab.
 | `/session` | Session commands. Only `help` is available with `--fresh`. |
 | `/session use`, `/session delete` | Existing session names, except with `--fresh`. Deletion still requires confirmation. |
 | `/full` | `regs`, `results`, `stack` and `vars`. Type a level number to inspect it directly. |
+| `/llm` | Model commands with descriptions. For example, `capabilities` shows local information and `test` sends a calculation to the solver. |
 | `/help` | Calculator operations and slash commands with short descriptions or usage syntax. Saved programs and functions are labeled. |
 
 Palette, shortcut and action searches ignore case. Exact names appear
@@ -165,15 +174,23 @@ the CLI and TUI, with examples.
 
 ## Ask a question
 
-The `/ask` header displays `EXPERIMENTAL - CHECK RESULTS`.
+Use `/help /ask` for setup, a sample question and how to review the result.
+Use `/help /llm` to see which commands work locally and which contact a
+provider. Both help topics work offline.
+
+The `/ask` header displays `AI MAY MAKE MISTAKES - CHECK RESULTS`.
 Check the proposed calculation and units before accepting the result.
+See [what to expect from local models](models.md#what-to-expect-from-local-models)
+for a worked example, common mistakes and accuracy figures.
 
 Use `/llm retrieval status` for [local index diagnostics](models.md#retrieval-diagnostics).
-Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one approved request.
+Check cached vectors with `/llm retrieval verify` and restore missing or damaged entries with `/llm retrieval repair`. Run `/llm retrieval prune` to apply cache limits locally. Use `/llm retrieval probe` to check an unversioned model with one diagnostic request.
 
 Try `/help percent.discount` for an offline example. See
 [keyword examples](models.md#keyword-examples) to enable or adjust solver hints.
 
+Run `/llm status` to check local readiness. If sqlite-vec is unavailable,
+`/ask` shows recovery instructions before sending anything to a model.
 Enter `/ask` to [configure the three models and vector retrieval](models.md#configure-ask)
 if setup is incomplete. Enter each command while the instructions are visible.
 Esc returns to the calculator and keeps settings already saved. When setup
@@ -182,9 +199,26 @@ and press Enter. The question stays in the calculator input box.
 Tab completes the command. After the space, ↑ and ↓ move through wrapped
 question text without recalling history. Question and RPN editors both use a `?` prompt.
 Check `/llm status` before asking. Conversion questions also go to the
-provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Network HTTP sends them immediately.
-HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
-request number and elapsed time.
+provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
+
+Loopback skips question approval. For remote HTTP and HTTPS, check the
+provider, URL, connection and models. The prompt shows the API key variable
+name when configured. Remote HTTP exposes questions and any key in clear text.
+The `[y/N/always]?` input stays visible while you scroll. If the footer says
+**Scroll to answer**, use ↓ or PgDn until **Enter Submit** appears.
+Type `y` or `yes` in any letter case and press Enter to approve. Enter alone
+declines. Esc cancels at any point.
+Session approval covers both `/ask` and `/llm retrieval test` until settings change,
+you reload the configuration, switch sessions or exit.
+
+While waiting for an answer, a spinner shows the request number and elapsed time.
+
+Type `/llm ` and pause or press Tab to see command descriptions. The
+[model tests](models.md#inspect-and-test-models) share a separate diagnostic approval. Esc cancels the current test and any remaining steps.
+At a provider prompt, type `always` to save that approval. See
+[provider approvals](models.md#provider-approvals) for certificate checks
+and how to revoke each permission.
+
 Use `/llm usage` to see [session requests and token totals by model](models.md#session-usage).
 For [clarification](models.md#clarifying-a-question-or-correcting-rpn), edit
 the prefilled question and press Enter to submit it. The panel counts only
@@ -291,6 +325,20 @@ text to copy what you see. Double-click a number or triple-click a line.
 Esc cancels a drag. **Ctrl+O → Native selection** returns mouse selection
 to the terminal for the rest of the session. SSH, missing clipboard support
 and failed writes use native selection automatically.
+
+## Scrolling long reports
+
+Look for **↓ 12 more** along the bottom border or **↑ 6 more** at the top.
+These counts include wrapped rows. The right border marks your position,
+and **7–12 of 24** shows which rows you can see. On narrow screens the
+range shortens to **7–12/24** or disappears to leave room for the title
+and warnings. Both arrows can share the bottom border. The indicators
+disappear when the text fits.
+
+In a report, use Up and Down for one row, PgUp and PgDn for a page,
+Home and End for either end, and Esc to return. The mouse wheel works
+when TUI mouse tracking is active. While editing a question, use PgUp
+and PgDn to scroll the report without moving the cursor.
 
 ## History and results
 

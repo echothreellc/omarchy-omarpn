@@ -25,10 +25,90 @@ bool Config::colorsEnabled(bool noColor) const {
         && (!term.isEmpty() || color == "always");
 }
 
+QString modelCommandLabel(const QString &command) {
+    if (command == "/llm status") return QObject::tr("Show local readiness and settings");
+    if (command == "/llm usage") return QObject::tr("Show session requests and tokens");
+    if (command == "/llm models") return QObject::tr("Fetch models from the provider");
+    if (command == "/llm test") return QObject::tr("Send 2 + 2 to the solver and check its answer");
+    if (command == "/llm capabilities") return QObject::tr("Show known model capabilities locally");
+    if (command == "/llm inspect") return QObject::tr("Review the last captured request");
+    if (command == "/llm retrieval") return QObject::tr("Manage search indexes and test queries");
+    if (command == "/llm capabilities test") return QObject::tr("Contact the provider to test all configured roles");
+    if (command == "/llm inspect on") return QObject::tr("Capture the next request for inspection");
+    if (command == "/llm inspect off") return QObject::tr("Stop inspection and discard the report");
+    if (command == "/llm retrieval status") return QObject::tr("Show local index and cache status");
+    if (command == "/llm retrieval build") return QObject::tr("Index missing examples and functions");
+    if (command == "/llm retrieval rebuild") return QObject::tr("Regenerate all vectors for this index");
+    if (command == "/llm retrieval clear") return QObject::tr("Remove cached vectors");
+    if (command == "/llm retrieval probe") return QObject::tr("Check the embedding model with a sample request");
+    if (command == "/llm retrieval verify") return QObject::tr("Check the local cache without changing it");
+    if (command == "/llm retrieval repair") return QObject::tr("Restore missing or damaged cache entries");
+    if (command == "/llm retrieval prune") return QObject::tr("Apply cache age and size limits");
+    if (command == "/llm retrieval test") return QObject::tr("Search examples and functions with your text");
+    return {};
+}
+
+static QStringList questionConsentHelp() {
+    return {QObject::tr("Only loopback skips confirmation. Other servers ask once per configuration and session."),
+            QObject::tr("Remote HTTP sends text and any API key without encryption.")};
+}
+
+static QString modelHelp() {
+    QStringList lines;
+    auto group = [&](const QString &heading, const QStringList &commands, bool billable = false) {
+        lines << "" << heading;
+        if (billable)
+            lines << QObject::tr("Charges may apply.");
+        for (const auto &name : commands) {
+            const auto command = "/llm " + name;
+            const auto usage = name == "retrieval test" ? command + " TEXT" : command;
+            lines << usage.leftJustified(26) + modelCommandLabel(command);
+        }
+    };
+    group(QObject::tr("Local checks"), {"status", "usage", "capabilities"});
+    group(QObject::tr("Public diagnostics"),
+          {"models", "test", "capabilities test"}, true);
+    lines << QObject::tr("Remote servers ask once per configuration and session. These commands do not authorize /ask.")
+          << QObject::tr("The tests use 2 + 2. The capabilities test can make several requests.");
+    group(QObject::tr("Inspection (local)"), {"inspect on", "inspect", "inspect off"});
+    lines << QObject::tr("Next request only. Questions may appear on screen and in scrollback.");
+    group(QObject::tr("Local search index"),
+          {"retrieval status", "retrieval verify", "retrieval prune", "retrieval clear"});
+    group(QObject::tr("Embedding provider"),
+          {"retrieval build", "retrieval repair", "retrieval rebuild", "retrieval probe", "retrieval test"}, true);
+    lines << QObject::tr("Build, repair and rebuild may send bundled examples and functions.")
+          << QObject::tr("Probe sends a public sample. Index maintenance and probes share diagnostic consent.")
+          << QObject::tr("Retrieval test sends TEXT to the embedding provider and shares consent with /ask.")
+          << questionConsentHelp();
+    lines << "" << "/help /ask";
+    return lines.join('\n');
+}
+
+static QString askSteps() {
+    QStringList lines{
+        "", QObject::tr("Check setup and destination with /llm status."),
+        QObject::tr("Install sqlite-vec if missing. Enter /ask to finish setup."),
+        QObject::tr("Choose a solver, a decision model and an embedding model."),
+        QObject::tr("Use semantic or hybrid retrieval."),
+        "", QObject::tr("Include quantities, units and the desired result."),
+        QObject::tr("Setup is local. A question can trigger several requests."),
+        QObject::tr("Charges may apply."),
+        QObject::tr("The provider receives your question and any revisions you submit."),
+    };
+    lines << questionConsentHelp() << QStringList{
+        QObject::tr("Questions stay out of command history."),
+        "", QObject::tr("Check the calculation and units. Edit or discard mistakes."),
+        QObject::tr("Accept to put the result on the stack."), ""
+    };
+    return lines.join('\n');
+}
+
 CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     const auto source = engine.program(topic);
     if (!source.isEmpty()) return {topic + " = " + source, {}};
-    const auto entry = commandHelp(topic);
+    auto entry = commandHelp(topic);
+    if (topic == "/llm") entry.note += '\n' + modelHelp();
+    if (topic == "/ask") entry.note += '\n' + askSteps();
     return entry.usage.isEmpty() ? Knowledge::help(topic) : entry;
 }
 
@@ -168,6 +248,9 @@ Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QText
     : preferences(config), launch(config), llm(config), output(output), errors(errors),
       sessions(engine, config.defaults, config.historySize, config.session, output, errors),
       engine(engine), enableStartup(enableStartup), full(full) {
+    llm.saveApproval = [this](const QString &key, const QString &id) {
+        return preferences.enabled && preferences.write(key, id, this->errors);
+    };
     sessions.onRemoved = [this](const QString &name) { inactiveUsage.remove(name); };
 }
 
@@ -278,17 +361,37 @@ Reply Workspace::submit(QString line) {
             static const QRegularExpression testPrefix(R"(^/llm\s+retrieval\s+test\s+)");
             const auto end = testPrefix.match(line).capturedEnd();
             const auto query = end < 0 ? QString() : line.mid(end);
+            if (sub == "test") reply.topic = QObject::tr("Retrieval Test");
+            else if (sub == "status") reply.topic = QObject::tr("Retrieval Status");
+            else if (sub == "verify") reply.topic = QObject::tr("Index Verification");
+            else reply.topic = QObject::tr("Index Maintenance");
             output << llm.retrieval(sub, query, confirmModel, waitForModel) << Qt::endl;
             return reply;
         }
         if (!QStringList{"status", "usage", "models", "test", "capabilities", "capabilities test",
                          "inspect", "inspect on", "inspect off"}.contains(argument))
             return fail("/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT");
-        if (argument == "status") reply.action = Action::LlmStatus;
-        output << llm.diagnostics(argument, confirmModel, waitForModel) << Qt::endl;
+        if (argument == "status") {
+            reply.action = Action::LlmStatus;
+            const auto status = askStatus();
+            output << (formatAskStatus ? formatAskStatus(status) : status) << '\n';
+        }
+        if (argument == "models") reply.topic = QObject::tr("Available Models");
+        if (argument == "usage") reply.topic = QObject::tr("LLM Usage");
+        if (argument == "inspect") reply.topic = QObject::tr("Request Inspection");
+        const auto result = llm.diagnostics(argument, waitForModel);
+        if (argument == "capabilities" || argument == "capabilities test") {
+            reply.topic = QObject::tr("Model Capabilities");
+            output << (formatAskStatus ? formatAskStatus(result) : result) << Qt::endl;
+            return reply;
+        }
+        if (argument == "test") output << QObject::tr("Test Result:") << ' ';
+        output << (argument == "test" && formatTestResult ? formatTestResult(result) : result) << Qt::endl;
     } else if (command == "/config") {
+        reply.topic = QObject::tr("Settings");
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {
+        reply.topic = QObject::tr("Sessions");
         discardStory();
         llm.clearInspection();
         const auto previous = sessions.name();
@@ -297,6 +400,7 @@ Reply Workspace::submit(QString line) {
             return reply.evaluation.ok();
         });
         if (changed) {
+            llm.resetApprovals();
             if (!llm.usage.isEmpty()) inactiveUsage.insert(previous, std::move(llm.usage));
             llm.usage = inactiveUsage.take(sessions.name());
             reply.action = Action::Display;

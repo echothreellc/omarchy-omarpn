@@ -149,6 +149,12 @@ class Terminal:
         self.send("\x1b\x0c")
         self.expect("Stack [")
 
+    def confirmation(self):
+        raw = b""
+        while b"[y/N/always]?" not in plain_text(raw):
+            raw += self.expect("?") + b"?"
+        return raw
+
     def expect(self, token):
         token = token.encode()
         deadline = time.monotonic() + 5
@@ -208,8 +214,6 @@ def check_recovery(env, server, config, native, execution):
                 term.send("/llm inspect on\r")
                 term.expect("scrollback")
             term.send("/llm test\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             if mode in ("cancel", "timeout"):
                 assert ready.wait(3)
                 if mode == "cancel":
@@ -251,8 +255,6 @@ def check_inspection_lifetime(env, server):
             term.send("/llm inspect on\r")
             term.expect("scrollback")
             term.send("/llm test\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             term.expect("2 + 2 = 4")
             if change:
                 term.send(change + "\r")
@@ -266,9 +268,11 @@ def check_inspection_lifetime(env, server):
 
 
 def check_security(env, server, config, native):
+    env = env.copy()
+    env.pop("MISSING_FIXTURE_KEY", None)
     server.calls.clear()
     original = config.read_text()
-    # HTTP status is local. Public tests retain their separate approval.
+    # HTTP status is local. A missing credential blocks even explicit diagnostics.
     config.write_text("llm_url = http://192.0.2.1:11434\nllm_model = demo\n"
                       "llm_decision_model = classifier\nllm_embedding_model = embed\n"
                       "llm_api_key_env = MISSING_FIXTURE_KEY\n")
@@ -277,20 +281,141 @@ def check_security(env, server, config, native):
         if tui:
             term.expect("LLM Status")
             assert b"\x1b[31m" in term.expect("Using unencrypted communications to API")
-        term.expect("llm_consent = auto")
+        term.expect("llm_consent = no")
+        term.expect("llm_diagnostic_consent = no")
         if not tui:
             term.expect("Unencrypted HTTP")
         if tui:
             term.close_report()
-        term.send("/llm test\r")
-        term.expect("Test a public example")
-        term.expect("192.0.2.1")
-        term.expect("[y/N]")
-        term.send("n\r")
-        term.expect("Cancelled")
-        # The missing key stops the request before any socket opens.
+    # Stop at credential lookup before opening a socket. Both public and
+    # private prompts must work even if the other grant is already active.
+    remote = config.read_text()
+    actions = ["models", "test", "capabilities test"]
+    if vectors:
+        actions += ["retrieval build", "retrieval repair", "retrieval rebuild", "retrieval probe"]
+    for scheme in ("http", "https"):
+        config.write_text(remote.replace("http://", scheme + "://"))
+        with terminal(env, "--fresh") as term:
+            def finish(token):
+                raw = term.expect(token)
+                before = plain_text(raw)
+                assert b"[y/N" not in before
+                if tui:
+                    term.close_report()
+                return raw
+
+            def approve_question(command):
+                term.send(command + "\r")
+                prompt = term.confirmation()
+                assert b"Allow sending questions?" in prompt
+                assert (b"Unencrypted HTTP" in prompt) == (scheme == "http")
+                term.send("y\r")
+                finish("llm_api_key_env")
+
+            if vectors and scheme == "https":
+                approve_question("/llm retrieval test private query")
+            for action in actions:
+                term.send("/llm " + action + "\r")
+                prompt = plain_text(term.confirmation())
+                assert b"Allow public diagnostics?" in prompt and b"Charges may apply." in prompt
+                assert b"does not authorize questions" in prompt and b"MISSING_FIXTURE_KEY" in prompt
+                assert (b"Unencrypted HTTP" in prompt) == (scheme == "http")
+                assert ("/llm " + action).encode() in prompt
+                if action == "retrieval probe":
+                    assert b"OmaRPN. A square has four equal sides." in prompt
+                if action in ("retrieval build", "retrieval repair", "retrieval rebuild"):
+                    assert b"Full build requests" in prompt
+                else:
+                    assert b"Planned requests" in prompt
+                term.send("\r")
+                finish("Cancelled")
+            term.send("/llm test\r")
+            term.confirmation()
+            term.send("YeS\r")
+            term.expect("Test Result:")
+            assert b"\x1b[31m" in finish("llm_api_key_env")
+            for action in actions:
+                term.send("/llm " + action + "\r")
+                finish("llm_api_key_env")
+            term.send("/llm status\r")
+            status = finish("llm_diagnostic_consent = yes")
+            assert b"llm_consent = " + (b"yes" if vectors and scheme == "https" else b"no") in status
+            if vectors:
+                if scheme == "http":
+                    approve_question("/ask private question")
+                term.send(("/ask repeated" if scheme == "https" else "/llm retrieval test repeated") + "\r")
+                finish("llm_api_key_env")
+    if vectors:
+        config.write_text(remote)
+        for command, key in (("/llm models", "diagnostics"), ("/ask private", "questions")):
+            with terminal(env, "--fresh") as term:
+                term.send(command + "\r")
+                assert b"always" in term.confirmation()
+                term.send("always\r")
+                term.expect("llm_api_key_env")
+            assert "llm_trust_" + key + " = " in config.read_text()
+        with terminal(env, "--fresh") as term:
+            for command in ("/llm test", "/llm retrieval test repeated"):
+                term.send(command + "\r")
+                assert b"[y/N" not in plain_text(term.expect("llm_api_key_env"))
+                if tui:
+                    term.close_report()
+        saved = config.read_text()
+        with terminal(env, "--fresh") as term:
+            term.send("/config unset llm_trust_diagnostics\r")
+            term.expect("llm_trust_diagnostics = —")
+        assert "llm_trust_diagnostics =" not in config.read_text()
+        with terminal(env, "--fresh") as term:
+            term.send("/llm status\r")
+            term.expect("llm_consent = yes")
+            term.expect("llm_diagnostic_consent = no")
+            if tui:
+                term.close_report()
+        config.write_text(saved.replace("llm_model = demo", "llm_model = changed"))
+        with terminal(env, "--fresh") as term:
+            term.send("/llm status\r")
+            term.expect("llm_consent = no")
+            term.expect("llm_diagnostic_consent = no")
+            if tui:
+                term.close_report()
+    config.write_text(remote)
+    if vectors and not tui:
+        with terminal(env, "--fresh") as term:
+            for key in ("\x03", "\x04", "\x1b"):
+                term.send("/ask private-consent\r")
+                term.confirmation()
+                term.send(key)
+                term.expect("Cancelled")
+                term.expect("omarpn>")
+            term.send("/ask killed-secret\x01\x0bprivate-denied\r")
+            term.expect("Allow sending questions to this provider?")
+            term.confirmation()
+            term.send("n\r")
+            term.expect("Cancelled")
+            assert not server.calls
+            term.expect("omarpn>")
+    with terminal(env, "--fresh") as term:
+        # Missing credentials stop the request before any socket opens.
         term.send("/ask fixture question\r")
-        assert b"[y/N]" not in term.expect("llm_api_key_env")
+        if vectors:
+            prompt = term.confirmation()
+            assert b"Unencrypted HTTP" in prompt and b"Charges may apply." in prompt
+            assert b"MISSING_FIXTURE_KEY" in prompt and b"192.0.2.1:11434" in prompt
+            assert b"llm_provider=" not in prompt and b"Embedding model" in prompt
+            assert b"\x1b[31m" in prompt and b"\x1b[33m" in prompt
+            term.send("\r")
+            term.expect("Cancelled")
+            term.send("/ask fixture question\r")
+            term.confirmation()
+            term.send("Y\r" if native else "YeS\r")
+            term.expect("llm_api_key_env")
+            term.send("/ask repeated question\r")
+            assert b"[y/N" not in plain_text(term.expect("llm_api_key_env"))
+        else:
+            assert b"[y/N" not in plain_text(term.expect("No question was sent"))
+            if tui:
+                term.close_report()
+    assert not server.calls
     if tui:
         config.write_text("llm_url = https://example.org/v1\nllm_model = demo\n")
         with terminal(env, "--fresh") as term:
@@ -308,7 +433,9 @@ def check_security(env, server, config, native):
     with terminal(env, "--fresh") as term:
         term.send("/llm models\r")
         provider = "Ollama" if native else "OpenAI-compatible"
-        assert b"[y/N]" not in term.expect("Provider: " + provider)
+        if tui:
+            term.expect("Available Models")
+        assert b"[y/N" not in plain_text(term.expect("Provider: " + provider))
         endpoint = f"http://127.0.0.1:{server.server_port}" + ("" if native else "/v1")
         term.expect("API endpoint: " + endpoint)
         term.expect("Solver model: demo")
@@ -323,10 +450,16 @@ def check_security(env, server, config, native):
         if tui:
             term.close_report()
         term.send("/llm test\r")
-        term.expect("Test a public example")
-        term.expect("[y/N]")
-        term.send("\x1b[200~y\x1b[201~\r")
-        term.expect("Cancelled")
+        assert b"[y/N" not in plain_text(term.expect("Test Result:"))
+        result_style = term.expect("2 + 2 = 4")
+        assert (b"\x1b[32m" if tui else b"\x1b[1;32m") in result_style, result_style
+        assert len(server.calls) == 1
+        assert server.calls[0][3]["messages"][-1] == {"role": "user", "content": "2 + 2"}
+        server.calls.clear()
+        term.send("/llm status\r")
+        term.expect("llm_consent = auto")
+        if tui:
+            term.close_report()
     assert not server.calls
 
     with terminal(env, "--fresh") as term:
@@ -343,12 +476,10 @@ def check_security(env, server, config, native):
     assert not server.calls
 
     if not tui:
-        for args, data in [(["/llm test"], ""), ([], "/llm test\n"),
-                           (["--json"], "/llm test\n"), (["--keys"], "/llm test\n")]:
-            subprocess.run([binary, *args], input=data, text=True, capture_output=True, env=env, timeout=5)
-        for args, data in [(["/ask test"], ""), ([], "/ask test\n"),
-                           (["--json"], "/ask test\n"), (["--keys"], "/ask test\n")]:
-            subprocess.run([binary, *args], input=data, text=True, capture_output=True, env=env, timeout=5)
+        for command in ("/llm test", "/llm capabilities test", "/ask test"):
+            for args in ([command], [], ["--json"], ["--keys"]):
+                subprocess.run([binary, *args], input="" if args == [command] else command + "\n",
+                               text=True, capture_output=True, env=env, timeout=5)
         assert not server.calls
     for configured in (False, True):
         config.write_text("".join(line for line in original.splitlines(keepends=True)
@@ -377,7 +508,7 @@ def check_security(env, server, config, native):
         with terminal(env, "--fresh") as term:
             term.send("/llm models\r")
             output = term.expect(expected)
-            assert b"private-canary" not in output and b"[y/N]" not in output
+            assert b"private-canary" not in output and b"[y/N" not in plain_text(output)
         assert len(server.calls) == 1, (mode, [call[:2] for call in server.calls])
         server.calls.clear()
     server.mode = "normal"
@@ -386,11 +517,18 @@ def check_security(env, server, config, native):
 def check_tls(root, env, config):
     # Generate a disposable, untrusted certificate. Nothing enters the system trust store.
     key, cert = root / "key.pem", root / "cert.pem"
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                    "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
-                    "-keyout", key, "-out", cert], check=True, capture_output=True, timeout=15)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.load_cert_chain(cert, key)
+
+    def issue(names):
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                        "-subj", "/CN=fixture.invalid", "-addext", "subjectAltName=" + names,
+                        "-keyout", key, "-out", cert], check=True, capture_output=True, timeout=15)
+        ctx.load_cert_chain(cert, key)
+        return subprocess.check_output(["openssl", "x509", "-in", cert, "-noout", "-fingerprint",
+                                        "-sha256"]).strip().split(b"=")[1]
+
+    names = "IP:127.0.0.1,DNS:localhost"
+    fingerprint = issue(names)
     hello = threading.Event()
     ctx.set_servername_callback(lambda *args: hello.set())
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as tls:
@@ -400,14 +538,44 @@ def check_tls(root, env, config):
         thread = threading.Thread(target=tls.serve_forever, daemon=True)
         thread.start()
         try:
-            config.write_text(f"llm_model = demo\nllm_url = https://127.0.0.1:{tls.server_port}/v1\n"
-                              "llm_api_key_env = FIXTURE_KEY\n")
-            with terminal(env, "--fresh") as term:
+            def request(term, answer=None, expected="2 + 2 = 4"):
+                before = len(tls.calls)
                 term.send("/llm test\r")
-                term.expect("[y/N]")
-                term.send("y\r")
-                term.expect("Provider request failed")
-            assert hello.is_set() and not tls.calls
+                if answer is not None:
+                    prompt = plain_text(term.confirmation())
+                    assert b"Untrusted certificate" in prompt
+                    if tui:
+                        assert fingerprint[:47] in prompt and fingerprint[48:] in prompt, prompt
+                    else:
+                        assert fingerprint in prompt
+                    assert b"always" in prompt and b"fixture-only" not in prompt
+                    assert len(tls.calls) == before
+                    term.send(answer + "\r")
+                assert b"[y/N" not in plain_text(term.expect(expected))
+                assert len(tls.calls) == before + int(expected == "2 + 2 = 4")
+                if tui:
+                    term.close_report()
+
+            for host in ("127.0.0.1", "localhost"):
+                hello.clear()
+                config.write_text(f"llm_model = demo\nllm_url = https://{host}:{tls.server_port}/v1\n"
+                                  "llm_api_key_env = FIXTURE_KEY\n")
+                with terminal(env, "--fresh") as term:
+                    request(term, "", "Provider request failed")
+                    assert hello.is_set()
+                    request(term, "y")
+                    request(term)
+                assert "llm_trust_certificate" not in config.read_text()
+                with terminal(env, "--fresh") as term:
+                    request(term, "always")
+                assert "llm_trust_certificate = " in config.read_text()
+                with terminal(env, "--fresh") as term:
+                    request(term)
+                    fingerprint = issue(names)
+                    request(term, "n", "Provider request failed")
+            issue("DNS:wrong.example")
+            with terminal(env, "--fresh") as term:
+                request(term, expected="Provider request failed")
         finally:
             tls.shutdown()
             thread.join()
@@ -435,9 +603,6 @@ def check_tui_recovery(env, server, config):
             server.mode = mode
             ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
             term.send("/ask private slow\r")
-            if mode == "cancel":
-                term.expect("[y/N]")
-                term.send("y\r")
             try:
                 assert ready.wait(3)
                 waiting = term.expect("Solver request")
@@ -474,7 +639,7 @@ def check_tui_recovery(env, server, config):
         term.send("/ask private resize\r")
         term.expect("Discard")
         resize(40, 10)
-        term.expect("EXPERIMENTAL - CHECK RESULTS")
+        term.expect("AI MAY MAKE MISTAKES - CHECK RESULTS")
         term.expect("Answer:")
         term.expect("✓ 450")
         term.expect("Evaluation Result")
@@ -540,8 +705,6 @@ def check_unit_decision(env, server, share=False, currency=False):
     server.answers = [dict(rpn="18 27 +"), dict(rpn="12 7 +")]
     with terminal(env, "--fresh") as term:
         term.send("/ask 18 plus 27?\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("Answer:")
         term.expect("45")
         term.expect("Discard")
@@ -591,8 +754,6 @@ def check_parity(env, server):
     for client in (binary.with_name("omarpn-cli"), binary):
         with terminal(env, "--fresh", client=client) as term:
             term.send("/ask Convert 5 feet 8 inches to centimeters.\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             if client != binary:
                 term.expect("Suggested unit (unverified)")
             term.expect("Answer:")
@@ -626,17 +787,8 @@ def check_tui_ask(env, server):
         term.expect("Submit")
         term.expect("•")
         term.expect("Cancel")
-        term.send("private denied\r")
-        term.expect("[y/N]")
-        term.expect("•")
-        term.expect("Scroll")
-        term.send("n\r")
-        term.expect("Cancelled")
-        assert not server.calls
-        term.send("/ask private trip\r")
-        term.expect("[y/N]")
-        term.send("y\r")
-        term.expect("How many hours?")
+        term.send("private trip\r")
+        assert b"[y/N" not in plain_text(term.expect("How many hours?"))
         term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("Scroll")
         term.send(" !! /quit\r")
@@ -656,20 +808,29 @@ def check_ask(env, server, config):
     server.answers = [{"status": "unsupported", "reason": "fixture unsupported"}]
     question = "!! /quit << café 2 + \\"
     with terminal(env) as term:
+        term.send("/help /llm\r")
+        term.expect("Local checks")
+        term.expect("Public diagnostics")
+        term.expect("Charges may apply.")
+        term.expect("/llm capabilities test")
+        term.expect("These commands do not authorize /ask")
+        term.expect("Embedding provider")
+        term.expect("Charges may apply.")
+        term.expect("/llm retrieval test TEXT")
+        term.expect("Probe sends a public sample.")
+        term.expect("shares consent with /ask")
+        term.expect("Only loopback skips confirmation")
+        term.expect("omarpn>")
+        term.send("/help /ask\r")
+        term.expect("Check setup and destination with /llm status.")
+        term.expect("Setup is local.")
+        term.expect("any API key without encryption")
+        term.expect("Questions stay out of command history.")
+        term.expect("Accept to put the result on the stack.")
+        term.expect("omarpn>")
+        assert not server.calls
         term.send("/ask\r")
         term.expect("/ask QUESTION")
-        for key in ("\x03", "\x04", "\x1b"):
-            term.send("/ask private-consent\r")
-            term.expect("[y/N]")
-            term.send(key)
-            term.expect("Cancelled")
-            term.expect("omarpn>")
-        term.send("/ask killed-secret\x01\x0bprivate-denied\r")
-        term.expect("Allow sending your questions")
-        term.expect("[y/N]")
-        term.send("n\r")
-        term.expect("Cancelled")
-        assert not server.calls
         term.expect("omarpn>")
         term.send("/ask private draft")
         assert b"\n" not in term.expect("private draft")
@@ -679,8 +840,6 @@ def check_ask(env, server, config):
         prefix = "\x1b[36m/ask\x1b[0m " if "highlight = on" in config.read_text() else "/ask "
         assert b"\n" not in term.expect(prefix)
         term.send("\x19" + question + "\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("fixture unsupported")
         term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("? ")
@@ -690,7 +849,7 @@ def check_ask(env, server, config):
         stop = {"status": "unsupported", "reason": "end of exchange"}
         server.answers = [clarify] * 4 + [stop]
         term.send("/ask private trip\r")
-        term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
+        term.expect("\x1b[31mAI MAY MAKE MISTAKES - CHECK RESULTS\x1b[0m\r\n")
         draft = "private trip"
         for number, answer in enumerate([" !! /quit", " 2.5 hours", " by car", " in miles"], 1):
             term.expect("How many hours?")
@@ -729,7 +888,7 @@ def check_ask(env, server, config):
         assert b"private-denied" not in term.expect("27")
     assert len(solver_calls(server)) == 14
     assert solver_calls(server)[0][3]["messages"][1] == {"role": "user", "content": question}
-    assert (config.parent / "history").read_bytes().splitlines() == [b"23 4 +"]
+    assert (config.parent / "history").read_bytes().splitlines() == [b"/help /llm", b"/help /ask", b"23 4 +"]
     assert b"private-denied" not in (config.parent / "session").read_bytes()
     assert b"fixture unsupported" not in (config.parent / "session").read_bytes()
     server.mode = "normal"
@@ -749,8 +908,6 @@ def check_tui_review(env, server, config, execution):
         before = history.read_bytes(), state.read_bytes()
         server.answers = [dict(rpn="100 0 /")]
         term.send("/ask private invalid\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("Answer:")
         term.expect("✗ Change the rejected RPN")
         term.expect("Evaluation Result")
@@ -832,9 +989,7 @@ def check_review(env, server, config, execution):
         term.send("/llm inspect on\r")
         term.expect("scrollback")
         term.send("/ask private price 20% off\r")
-        term.expect("[y/N]")
-        term.send("y\r\r")
-        term.expect("Question: private price 20% off")
+        assert b"[y/N" not in plain_text(term.expect("Question: private price 20% off"))
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
         term.expect("RPN: 100 0 /")
@@ -931,8 +1086,6 @@ def check_review(env, server, config, execution):
         if session:
             server.answers = [solved]
             term.send("/ask fail save\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             term.expect("Esc Discard")
             lock = config.parent / "history.lock"
             lock.mkdir()
@@ -948,8 +1101,6 @@ def check_review(env, server, config, execution):
     with terminal(env, "--no-color") as term:
         server.answers = [broken]
         term.send("/ask plain review\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("? 100 0 /")
         term.send("\x01\x0b2 bogus\r")
         output = term.expect("Invalid or unsupported token: bogus")
@@ -960,43 +1111,77 @@ def check_review(env, server, config, execution):
     server.mode = "normal"
 
 
+def plain_text(raw):
+    return re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", raw)
+
+
 def check_setup(root, env, server):
     home = root / "setup"
     settings = home / "omarpn-cli/config"
     server.calls.clear()
-    with terminal(dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))) as term:
+    profile = dict(env, XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home))
+    with terminal(profile, "--no-color") as term:
+        term.send("/llm status\r")
+        raw = term.expect("Local readiness")
+        assert not re.search(rb"\x1b\[[0-9;]*3[123]m", raw)
+        assert "○ Provider".encode() in plain_text(raw)
+        if tui:
+            term.close_report()
+    with terminal(profile) as term:
         term.send("/ask\r")
+        if not vectors:
+            raw = term.expect("No question was sent")
+            assert "\x1b[31m✗".encode() in raw
+            if b"yay -S" in raw:
+                assert re.search(rb"\x1b\[(?:0;)?1myay -S", raw)
+            before = plain_text(raw)
+            assert b"Use your own server" not in before
+            for label in ("Story Problem Solver — Setup", "Local requirements", "sqlite-vec",
+                          "Model configuration", "○ Solver model", "/config set llm_model"):
+                assert label.encode() in before, before
+            if b"yay -S" in before:
+                install = before.split(b"Model configuration")[0]
+                assert b"yay -S --needed sqlite-vec" in install.split("✗ sqlite-vec".encode())[1]
+                assert before.count(b"yay -S") == 1
+            if tui:
+                term.close_report()
+            assert not server.calls and not settings.exists()
+            return
         if tui:
             term.expect("/ask")
-            separator = term.expect("EXPERIMENTAL - CHECK RESULTS").rsplit(b"/ask", 1)[-1]
+            separator = term.expect("AI MAY MAKE MISTAKES - CHECK RESULTS").rsplit(b"/ask", 1)[-1]
             assert b"\x1b[31m" in separator
             assert re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", separator) == " ─ ".encode()
         else:
-            term.expect("\x1b[31mEXPERIMENTAL - CHECK RESULTS\x1b[0m\r\n")
-        term.expect("Complete the following configuration")
-        dim = (b"\x1b[2m/config set ", b"\x1b[0;2m/config set ")
-        initial = term.expect("llm_provider ollama")
-        assert not any(code in initial for code in dim)
-        term.expect("llm_url http://localhost:11434")
-        term.expect("llm_model gemma4:26b-mlx")
-        term.expect("llm_decision_model nimble:latest")
-        term.expect("llm_embedding_model nomic-embed-text:v1.5")
+            term.expect("\x1b[31mAI MAY MAKE MISTAKES - CHECK RESULTS\x1b[0m\r\n")
+        term.expect("Story Problem Solver — Setup")
+        term.expect("Local requirements")
+        local = term.expect("Model configuration")
+        assert local.count("\x1b[32m✓".encode()) == 2
+        assert "✓ sqlite-vec".encode() in plain_text(local)
+        for label, example in (("Provider", "llm_provider ollama"),
+                               ("Server URL", "llm_url http://localhost:11434"),
+                               ("Solver model", "llm_model gemma4:26b"),
+                               ("Decision model", "llm_decision_model nimble:latest"),
+                               ("Embedding model", "llm_embedding_model nomic-embed-text:v1.5")):
+            row = term.expect("/config set " + example)
+            assert "\x1b[33m○".encode() in row and ("○ " + label).encode() in plain_text(row), row
+            assert re.search(rb"\x1b\[(?:0;)?1m$", row), row
+        term.expect("Use your own server")
         term.send("clear\r")
         term.expect("Invalid setting")
         term.send("/config set llm_provider ollama\r")
-        redraw = term.expect("llm_provider = ollama")
-        if tui:
-            assert any(code + b"llm_provider ollama" in redraw for code in dim), redraw[-400:]
-        else:
-            term.expect("\x1b[2m/config set llm_provider ollama\x1b[0m")
+        term.expect("llm_provider = ollama")
         term.send("\x1b")
         time.sleep(.15)
         term.send("/ask /config set llm_model private-question\r")
-        term.expect("Complete the following configuration")
-        reopened = term.expect("llm_url http://localhost:11434")
-        assert any(code + b"llm_provider ollama" in reopened for code in dim), reopened
+        term.expect("Model configuration")
+        reopened = term.expect("/config set llm_url http://localhost:11434")
+        assert "✓ Provider".encode() in plain_text(reopened) and b"ollama" in reopened, reopened
+        assert b"/config set llm_provider" not in reopened
+        assert b"\x1b[2m" in reopened or b"\x1b[0;2m" in reopened, reopened
         assert "private-question" not in settings.read_text()
-        for key, value in [("llm_url", f"http://127.0.0.1:{server.server_port}"),
+        for key, value in [("llm_url", "https://models.example.org/v1"),
                            ("llm_model", "demo"), ("llm_decision_model", "classifier"),
                            ("llm_retrieval_mode", "keywords"), ("llm_embedding_model", "embed")]:
             term.send(f"/config set {key} {value}\r")
@@ -1009,7 +1194,7 @@ def check_setup(root, env, server):
         term.expect("Setup complete")
         assert not server.calls
         term.send("/ask fresh question\r")
-        term.expect("[y/N]")
+        term.confirmation()
         term.send("n\r")
         term.expect("Cancelled")
     assert not server.calls
@@ -1042,20 +1227,44 @@ llm_embedding_model = embed
 llm_retrieval_keywords = on
 highlight = {highlight}
 """)
+    if tui and native and highlight == "on":
+        # Hold the model list open. Escape must stop the entire diagnostic plan.
+        server.calls.clear()
+        server.mode = "cancel"
+        ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
+        with terminal(env, "--fresh") as term:
+            term.send("/llm capabilities test\r")
+            try:
+                assert ready.wait(3)
+                term.expect("[1/7]")
+                term.expect("Model listing")
+                term.expect("Cancel")
+                time.sleep(.2)
+                term.send("\x1b")
+                term.expect("Cancelled")
+            finally:
+                release.set()
+            assert finished.wait(2)
+            assert len(server.calls) == 1
     server.calls.clear()
     server.mode = "normal"
     with terminal(env, "--fresh") as term:
         term.send("7349821 stoA 1928374\r")
         term.expect("1928374")
-        term.send("/llm capabilities test\r")
-        term.expect("[y/N]")
         assert not server.calls
-        term.send("y\r")
-        term.expect("schema = example verified")
+        term.send("/llm capabilities test\r")
+        report = term.expect("Example passed, enforcement unknown")
+        assert b"[y/N" not in plain_text(report) and b"Solver model" in report
+        assert b"\x1b[32m" in report and "✓".encode() in report
+        term.expect("Decision model  ·  classifier")
+        term.expect("Embedding model  ·  embed")
+        term.expect("Verified")
         if tui:
             term.close_report()
         term.send("/llm usa\t\r")
-        term.expect("LLM Usage")
+        if tui:
+            term.expect("LLM Usage")
+        term.expect("LLM Usage — Current Session")
         term.expect("Input tokens")
         term.expect("Output tokens")
         term.expect("Model listing")
@@ -1115,19 +1324,24 @@ highlight = {highlight}
                            XDG_CACHE_HOME=str(retrieval / "cache"))
         with terminal(private_env) as term:
             term.send("/llm retrieval status\r")
+            if tui:
+                term.expect("Retrieval Status")
             term.expect("not initialized")
             assert not server.calls
             if tui:
                 term.close_report()
+            if vectors:
+                term.send("/llm retrieval probe\r")
+                assert b"[y/N" not in plain_text(term.expect("probe = recorded"))
+                assert len(server.calls) == 1
+                assert server.calls[0][3]["input"] == ["OmaRPN. A square has four equal sides."]
+                server.calls.clear()
             term.send("/llm retrieval test private discount !!\r")
             if not vectors:
                 term.expect("sqlite-vec unavailable")
                 assert not server.calls
             else:
-                term.expect("[y/N]")
-                assert not server.calls
-                term.send("y\r")
-                term.expect("Indexing batch 1 of ")
+                assert b"[y/N" not in plain_text(term.expect("Indexing batch 1 of "))
                 term.expect("function percent 1.0000")
                 term.expect("selected =")
                 assert server.calls[-1][3]["input"] == ["private discount !!"]
@@ -1228,12 +1442,41 @@ highlight = {highlight}
         assert all(b"private discount" not in f.read_bytes() for f in settings.parent.iterdir() if f.is_file())
     if native and highlight == "on":
         check_setup(root, env, server)
+    server.calls.clear()
+    with terminal(env, "--fresh") as term:
+        term.send("/llm status\r")
+        term.expect("Story Problem Solver")
+        raw = term.expect("Model configuration")
+        assert ("\x1b[32m✓" if vectors else "\x1b[31m✗").encode() in raw
+        local = plain_text(raw)
+        marker = "✓" if vectors else "○" if "✗ SQLite".encode() in local else "✗"
+        assert (marker + " sqlite-vec").encode() in local, local
+        models = term.expect("Local readiness")
+        assert models.count("\x1b[32m✓".encode()) >= 5
+        for label in ("✓ Solver model", "demo", "✓ Decision model", "classifier", "✓ Embedding model", "embed"):
+            assert label.encode() in plain_text(models), models
+        term.expect("Ready" if vectors else "Blocked")
+        term.expect("Provider connection")
+        term.expect("Not tested")
+        if tui:
+            term.close_report()
+        assert not server.calls
     if not vectors:
+        original = config.read_text()
+        config.write_text(original + "llm_retrieval_fallback = keywords\n")
         with terminal(env, "--fresh") as term:
-            term.send("/ask test\r")
-            term.expect("[y/N]")
-            term.send("y\r")
-            term.expect("sqlite-vec unavailable")
+            term.send("47123\r")
+            term.expect("47123")
+            term.send("/ask private-blocked-question\r")
+            before = term.expect("No question was sent")
+            assert b"[y/N" not in plain_text(before) and b"Setup complete" not in before
+            if tui:
+                term.close_report()
+            term.send("1 +\r")
+            term.expect("47124")
+        assert not server.calls
+        assert config.read_text() == original + "llm_retrieval_fallback = keywords\n"
+        config.write_text(original)
     elif tui:
         check_tui_ask(env, server)
     else:

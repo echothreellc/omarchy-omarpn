@@ -79,10 +79,12 @@ def isolation(runtime, image):
 
 def agent(runtime, image):
     manual = Path(__file__).resolve().parents[1] / "docs/manual/mcp.md"
-    blocks = re.findall(r"```toml\n\[mcp_servers.omarpn_isolated\]\n(.*?)\n```", manual.read_text(), re.S)
+    text = manual.read_text()
+    (digest,) = re.findall(r'^image="\$repo@(sha256:[0-9a-f]{64})"$', text, re.M)
+    pinned = "ghcr.io/echothreellc/omarpn-mcp@" + digest
+    blocks = re.findall(r"```toml\n\[mcp_servers.omarpn_isolated\]\n(.*?)\n```", text, re.S)
     (entry,) = [v for v in map(tomllib.loads, blocks) if v["command"] == runtime]
-    placeholder = "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST"
-    args = [runtime, *(image if a == placeholder else a for a in entry["args"])]
+    args = [runtime, *(image if a == pinned else a for a in entry["args"])]
     assert args == [*command(runtime, image), "--stdio", "--protocol", "2025-06-18"]
     requests = [
         {"method": "initialize", "id": 1, "params": {"protocolVersion": "2025-06-18",

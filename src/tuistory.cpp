@@ -1,9 +1,30 @@
 #include "tuiworkspace.h"
+#include "modelprompt.h"
 #include <QCoreApplication>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
+#include <limits>
 
 namespace Tui {
+Terminal::Llm::Approval confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &destination) {
+    using Terminal::Llm::Approval;
+    if (!screen.freshInput()) return Approval::Decline;
+    Draft answer;
+    int scroll = 0;
+    const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
+                             "↑↓  " + QObject::tr("Scroll")};
+    while (true) {
+        const auto event = screen.storyEvent({}, footer, scroll, &answer, Screen::StoryMode::Consent,
+                                             nullptr, {}, nullptr, &destination);
+        if (event.key == Key::Cancel || event.key == Key::Paste) return Approval::Decline;
+        if (event.key == Key::Enter) {
+            if (QString::fromStdWString(answer.text).toLower() == "always") return Approval::Always;
+            return Terminal::Llm::acceptsPrompt(answer.text) ? Approval::Session : Approval::Decline;
+        }
+        if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
+    }
+}
+
 // Hand off at the first separator, before recall, history expansion or
 // multiline parsing can see question text. This also handles bracketed paste.
 void Workspace::privateInput(Screen &screen) {
@@ -24,10 +45,10 @@ void Workspace::privateInput(Screen &screen) {
     if (line.trimmed().startsWith("/llm")) {
         const auto question = readAnswer(screen, {}, line.mid(end), true);
         if (question && !question->isEmpty()) {
-            view.reportTitle = "LLM";
+            view.reportTitle = QObject::tr("Retrieval Test");
             view.reportScheme.clear();
-            view.report = commands.llm.retrieval("test", *question, commands.confirmModel,
-                                                 commands.waitForModel).trimmed().split('\n');
+            view.report = commands.llm.retrieval("test", *question,
+                commands.confirmModel, commands.waitForModel).trimmed().split('\n');
         }
     } else askStory(screen, line.mid(end), true);
 }
@@ -53,16 +74,35 @@ std::optional<QString> Workspace::readAnswer(Screen &screen, const QString &prom
     }
 }
 
+void waitForReply(Screen &screen, Terminal::Llm::Client &client, const QString &body) {
+    const auto mode = client.diagnosticStep().isEmpty() ? Screen::StoryMode::Waiting : Screen::StoryMode::Diagnostic;
+    QElapsedTimer timer;
+    timer.start();
+    int scroll = 0;
+    while (client.busy()) {
+        QCoreApplication::processEvents();
+        if (!client.busy()) break;
+        const auto ms = timer.elapsed();
+        const auto elapsed = QString("%1  %2 s").arg(QString("|/-\\")[(ms / 125) % 4])
+            .arg(ms / 1000., 0, 'f', 1);
+        const QStringList footer{elapsed, "Esc  " + QObject::tr("Cancel")};
+        if (screen.storyEvent(body, footer, scroll, nullptr, mode).key == Key::Cancel) break;
+    }
+}
+
 void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQuestion) {
     using namespace Terminal::Llm;
     using Mode = Screen::StoryMode;
     view.message.clear();
     // Inline input is a private question, never a setup command. Consume it
     // before opening the config editor, including when entered by paste.
-    if (!commands.askReady()) {
+    const auto blocker = commands.askBlocker();
+    if (!blocker.isEmpty() || !commands.askConfigured()) {
         if (inlineQuestion && !readAnswer(screen, {}, initial)) return;
-        if (!config.enabled) {
-            view.message = commands.askSetup();
+        if (!blocker.isEmpty()) {
+            view.reportTitle = "/ask";
+            view.reportScheme.clear();
+            view.report = blocker.split('\n');
             return;
         }
         Draft input;
@@ -70,7 +110,7 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
         QString feedback;
         const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
                                  "↑↓  " + QObject::tr("Scroll")};
-        while (!commands.askReady()) {
+        while (!commands.askConfigured()) {
             QStringList completed;
             const auto setup = commands.askSetup(&completed);
             const auto event = screen.storyEvent(setup + feedback, footer, scroll,
@@ -80,8 +120,9 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
                 const auto result = commands.configureAsk(QString::fromStdWString(input.text));
                 feedback = "\n\n" + result;
                 input = {};
-                scroll = 0;
-                if (commands.askReady()) {
+                // The next frame clamps to the last page, keeping feedback visible.
+                scroll = std::numeric_limits<int>::max();
+                if (commands.askConfigured()) {
                     view.message = result.simplified() + "  " + QObject::tr("Setup complete. Run /ask again.");
                     return;
                 }
@@ -96,20 +137,6 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
     if (!question || question->isEmpty()) return;
 
     // Limit these callbacks to the conversation. Diagnostics retain their own UI.
-    QScopedValueRollback consent(commands.confirmModel);
-    commands.confirmModel = [&](const QString &prompt) {
-        if (!screen.freshInput()) return false;
-        Draft answer;
-        int scroll = 0;
-        const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
-                                 "↑↓  " + QObject::tr("Scroll")};
-        while (true) {
-            const auto event = screen.storyEvent(prompt, footer, scroll, &answer, Mode::Consent);
-            if (event.key == Key::Cancel || event.key == Key::Paste) return false;
-            if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
-            if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
-        }
-    };
     QScopedValueRollback wait(commands.waitForModel);
     QScopedValueRollback progress(commands.storyProgress);
     QScopedValueRollback clarify(commands.clarifyStory);
@@ -124,21 +151,8 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
         status = fallback + QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit);
     };
     commands.waitForModel = [&](Client &client) {
-        QElapsedTimer timer;
-        timer.start();
-        int scroll = 0;
         const auto label = QObject::tr("Evaluating: %1").arg(*question);
-        while (client.busy()) {
-            QCoreApplication::processEvents();
-            if (!client.busy()) break;
-            const auto ms = timer.elapsed();
-            const auto elapsed = QString("%1  %2 s").arg(QString("|/-\\")[(ms / 125) % 4])
-                .arg(ms / 1000., 0, 'f', 1);
-            const QStringList footer{elapsed, "Esc  " + QObject::tr("Cancel")};
-            const auto body = status.isEmpty() ? label : label + "\n\n" + status;
-            if (screen.storyEvent(body, footer, scroll, nullptr, Mode::Waiting).key == Key::Cancel)
-                break;
-        }
+        waitForReply(screen, client, status.isEmpty() ? label : label + "\n\n" + status);
     };
     commands.clarifyStory = [&](const QString &prompt, const QString &current) -> std::optional<QString> {
         if (!screen.freshInput()) return {};

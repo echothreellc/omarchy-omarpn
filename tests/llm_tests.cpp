@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
     CHECK(config.assign("llm_api_key_env", "OMARPN_FIXTURE_KEY"));
     qunsetenv("OMARPN_FIXTURE_KEY");
     client.configure(config);
-    CHECK(client.start(chat, {}, [](Response) {}) == Error::Consent);
+    CHECK(client.start(chat, {}, [](Response) {}) == Error::Credential);
     CHECK(client.start(chat, yes, [](Response) {}) == Error::Credential);
     qputenv("OMARPN_FIXTURE_KEY", "fixture-only");
     CHECK(config.assign("llm_context_size", "4096"));
@@ -214,7 +214,7 @@ int main(int argc, char **argv) {
     };
     auto body = [&] { return QJsonDocument::fromJson(wire.mid(wire.indexOf("\r\n\r\n") + 4)).object(); };
     const auto openai = R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{}","reasoning":"hidden"}}],"usage":{"completion_tokens":5}})";
-    auto usage = [&] { return client.diagnostics("usage", {}, {}).simplified(); };
+    auto usage = [&] { return client.diagnostics("usage", {}).simplified(); };
     CHECK(usage().contains("No requests yet."));
     auto answer = run(chat, openai);
     CHECK(usage().contains("test 1 ? 5") && usage().contains("Total 1 ? 5"));
@@ -265,14 +265,14 @@ int main(int argc, char **argv) {
     show.operation = Operation::Show;
     CHECK(run(show, R"({"capabilities":["tools"],"thinking":{"values":["low","medium","high"]},"model_info":{"general.architecture":"test","test.context_length":8192}})").error == Error::None);
     CHECK(wire.startsWith("POST /prefix/api/show "));
-    CHECK(client.capabilities().contains("context_max = advertised 8192"));
+    CHECK(client.capabilities().simplified().contains("Max context Advertised 8192"));
     CHECK(run(chat, native).error == Error::None);
     CHECK(body()["think"] == "medium" && body()["keep_alive"] == "5m");
     CHECK(client.status().contains("llm_thinking_sent = think=medium"));
     CHECK(client.status().contains("llm_thinking_effective = unknown"));
     CHECK(!client.status().contains("hidden") && !client.capabilities().contains("hidden"));
     CHECK(run(models, QByteArray(tags).replace(QByteArray(64, 'a'), QByteArray(64, 'b'))).error == Error::None);
-    CHECK(!client.capabilities().contains("advertised 8192"));
+    CHECK(!client.capabilities().contains("Advertised 8192"));
     CHECK(run(chat, native).error == Error::None && body()["think"] == true);
     auto decision = chat;
     decision.role = Role::Decision;
@@ -471,10 +471,7 @@ int main(int argc, char **argv) {
     Terminal::Workspace workspace(engine, config, output, output, false);
     const auto original = engine.saveWithHistory();
     const auto count = requests;
-    workspace.confirmModel = [](const QString &prompt) {
-        CHECK(prompt.contains("4 requests") && prompt.contains("classifier") && prompt.contains("embed"));
-        return true;
-    };
+    workspace.confirmModel = [](const QString &) { CHECK(false); return false; };
     workspace.waitForModel = [&](Client &pending) {
         wire.clear();
         const auto index = requests - count;
@@ -485,15 +482,25 @@ int main(int argc, char **argv) {
         while (pending.busy() && !limit.hasExpired()) QCoreApplication::processEvents();
         if (index == 1 || index == 2) CHECK(body()["response_format"].toObject()["type"] == "json_schema");
     };
+    const auto blocker = workspace.askBlocker();
+    CHECK(blocker.isEmpty() == vectors);
+    CHECK(blocker.contains("yay -S --needed sqlite-vec") == (Cache::probeVector() == Cache::VectorStatus::Missing));
+    CHECK(workspace.askConfigured());
     workspace.submit("/llm status");
+    CHECK(text.contains(vectors ? "Local readiness         Ready" : "Local readiness         Blocked"));
+    CHECK(engine.saveWithHistory() == original);
     workspace.submit("/llm capabilities");
     CHECK(requests == count);
     workspace.submit("/llm capabilities test");
-    CHECK(requests == count + 4 && text.contains("schema = example verified") && text.contains("embeddings = verified"));
-    const auto report = workspace.llm.diagnostics("usage", {}, {}).simplified();
+    CHECK(requests == count + 4 && text.simplified().contains("✓ JSON schema Example passed, enforcement unknown") &&
+          text.simplified().contains("✓ Embeddings Verified"));
+    const auto report = workspace.llm.diagnostics("usage", {}).simplified();
     CHECK(report.contains("Total 4 ? ?") && report.contains("embed 1 ? ?"));
     CHECK(!report.contains("fixture-only") && requests == count + 4);
     // The public batch grants neither personal-question nor model-list consent.
+    auto remote = config;
+    CHECK(remote.assign("llm_url", "https://models.example.org/v1"));
+    workspace.llm.configure(remote);
     auto question = chat;
     question.input = "private-question";
     CHECK(workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
@@ -501,10 +508,11 @@ int main(int argc, char **argv) {
     CHECK(workspace.llm.start(models, {}, [](Response) {}) == Error::Consent);
     CHECK(workspace.llm.authorize([](const QString &prompt) { return prompt.contains("your questions"); }));
     CHECK(workspace.llm.start(models, {}, [](Response) {}) == Error::Consent);
-    CHECK(workspace.llm.start(question, {}, [](Response r) { CHECK(r.error == Error::Cancelled); }) == Error::None);
     workspace.llm.configure(config);
+    CHECK(workspace.llm.start(question, {}, [](Response r) { CHECK(r.error == Error::Cancelled); }) == Error::None);
+    workspace.llm.configure(remote);
     CHECK(!workspace.llm.busy() && workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
-    CHECK(workspace.llm.diagnostics("usage", {}, {}).simplified().contains("Total 5 ? ?"));
+    CHECK(workspace.llm.diagnostics("usage", {}).simplified().contains("Total 5 ? ?"));
     CHECK(!workspace.llm.authorize([&](const QString &) { workspace.llm.configure(config); return true; }));
     CHECK(engine.saveWithHistory() == original && workspace.sessions.history().lines.isEmpty() && engine.results().isEmpty());
 
@@ -859,7 +867,7 @@ int main(int argc, char **argv) {
                   "Check whether the calculation answers your question.");
             solver.discardStory();
             CHECK(solver.acceptStory(discount.id) == Status::Stale);
-            auto inspect = [&] { return solver.llm.diagnostics("inspect", {}, {}); };
+            auto inspect = [&] { return solver.llm.diagnostics("inspect", {}); };
             CHECK(inspect() == "No inspection data");
             const QString clarify = R"({"status":"clarification","question":"Which price?"})";
             int followups = 0;
@@ -959,7 +967,7 @@ int main(int argc, char **argv) {
                 calc.press("redo");
                 CHECK(calc.rows().last() == "115.872768_km/hr");
             } else CHECK(!calc.hasX());
-            auto sessionUsage = [&] { return solver.llm.diagnostics("usage", {}, {}).simplified(); };
+            auto sessionUsage = [&] { return solver.llm.diagnostics("usage", {}).simplified(); };
             const auto previousUsage = sessionUsage();
             CHECK(previousUsage.contains("Total") && !previousUsage.contains(tripQuestion));
             solver.submit("/session new usage-" + mode);
@@ -982,7 +990,7 @@ int main(int argc, char **argv) {
         Backend restored;
         Workspace reader(restored, config, output, output, false);
         CHECK(reader.sessions.open(mode));
-        CHECK(reader.llm.diagnostics("usage", {}, {}).contains("No requests yet."));
+        CHECK(reader.llm.diagnostics("usage", {}).contains("No requests yet."));
         if (mode == "session") {
             CHECK((reader.sessions.history().lines == QList<QByteArray>{"1 3 /","180_mi 2_hr 30_min + / 1_km/hr convert"}));
             CHECK(restored.rows().last() == "115.872768_km/hr");

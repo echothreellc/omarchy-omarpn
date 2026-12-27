@@ -43,7 +43,14 @@ jobs:
             *) exit 1 ;;
           esac
           test "$(uname -m)" = "$PACKAGE_ARCH"
-          pacman -Syu --noconfirm --needed git
+          # Build release binaries against Omarchy stable. Other x86_64 jobs
+          # still exercise rolling Arch. The base image may be newer than stable.
+          if [[ $PACKAGE_ARCH == x86_64 && $TASK == package ]]; then
+            echo 'Server = https://stable-mirror.omarchy.org/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+            pacman -Syyuu --noconfirm --needed git
+          else
+            pacman -Syu --noconfirm --needed git
+          fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

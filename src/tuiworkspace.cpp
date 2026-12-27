@@ -318,20 +318,18 @@ void Workspace::complete() {
 
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
-    const bool takesArgument = (view.palette == View::Commands &&
-        (word == L"/ask" || word == L"/import" || word == L"/export" || word == L"/llm" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
-         word == L"/results" || word == L"/history")) ||
-        view.palette == View::Transfer || view.palette == View::ConfigSet ||
-        (view.palette == View::ConfigCommands && (word == L"set" || word == L"get" || word == L"unset")) ||
-        (view.palette == View::SessionCommands && word != L"list" && word != L"-" && word != L"help");
-    if ((takesArgument || !view.palette) && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))
+    const auto before = QString::fromStdWString(draft.text.substr(0, prefixStart)).section('\n', -1);
+    const bool takesArgument = view.palette != View::Files &&
+        Terminal::completionNeedsSpace(before + view.candidates[view.candidate]);
+    if (takesArgument && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))
         word += L' ';
     const bool nextDirectory = view.palette == View::Files && word.back() == L'/';
     if (view.palette == View::Files && nextDirectory && prefixEnd < draft.text.size() && draft.text[prefixEnd] == L'/')
         ++prefixEnd;
     draft.replace(prefixStart, prefixEnd, word);
+    const bool follow = nextDirectory || (view.palette && takesArgument);
     view.palette = View::NoPalette;
-    if (nextDirectory || takesArgument) updatePalette(false);
+    if (follow) updatePalette(false);
     view.candidates.clear();
 }
 
@@ -411,6 +409,15 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    if (event.key == Key::WheelUp || event.key == Key::WheelDown) {
+        if (view.grid || (view.source && view.source->test.isEmpty()) ||
+            (!view.source && !view.inspector && view.menu.page == Page::None &&
+             view.panel.id.isEmpty() && view.report.isEmpty())) return true;
+        const bool up = event.key == Key::WheelUp;
+        if (view.inspector && !view.inspector->array.isEmpty())
+            event.key = up ? Key::PageUp : Key::PageDown;
+        else event.key = up ? Key::Up : Key::Down;
+    }
     const bool filtering = view.palette && (view.palette == View::Files || view.palette == View::HelpTopics ||
                                             event.key != Key::Text || event.character != L' ');
     const bool pending = paletteDelay.isValid();
@@ -493,7 +500,8 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             return true;
         }
         if ((!selection.plain.isEmpty() || selection.expanded) &&
-            (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown)) {
+            (key == Key::Home || key == Key::End || key == Key::Up || key == Key::Down ||
+             key == Key::PageUp || key == Key::PageDown)) {
             scroll(selection.scroll);
             return true;
         }
@@ -512,7 +520,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             return true;
         }
         if (key == Key::Enter || ch == L'r' || ch == L'd') {
-            if (ch == L'd' && !screen.confirm(QObject::tr("Delete level %1? [y/N]").arg(selection.level)))
+            if (ch == L'd' && !screen.confirm(QObject::tr("Delete level %1?").arg(selection.level)))
                 return true;
             using Action = Backend::StackAction;
             const auto action = ch == L'd' ? Action::Delete : ch == L'r' ? Action::Roll : Action::Pick;
@@ -580,7 +588,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             break;
         case Action::Clear:
         case Action::Back: key = Key::Escape; break;
-        case Action::Quit: return editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"));
+        case Action::Quit: return editing && !screen.confirm(QObject::tr("Discard draft?"));
         case Action::Command: line = item.command; key = Key::Enter; break;
         default: return true;
         }
@@ -619,7 +627,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (key == Key::Escape) {
         if (draft.first() != draft.last()) { draft.moveTo(draft.cursor); return true; }
         if (draft.text.find(L'\n') != std::wstring::npos &&
-            !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;
+            !screen.confirm(QObject::tr("Discard draft?"))) return true;
         key = Key::Cancel;
     }
     if (key == Key::Up || key == Key::Down) {
@@ -653,6 +661,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         view.message = messages.simplified();
         if (messages.trimmed().contains('\n')) {
             view.report = messages.trimmed().split('\n');
+            if (reply.action == Terminal::Action::None && !reply.topic.isEmpty()) view.reportTitle = reply.topic;
             if (reply.action == Terminal::Action::LlmStatus) {
                 view.reportTitle = QObject::tr("LLM Status");
                 view.reportScheme = Terminal::Llm::endpoint(config.value("llm_url")).scheme();

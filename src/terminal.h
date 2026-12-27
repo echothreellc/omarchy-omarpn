@@ -64,6 +64,7 @@ using Breakpoint = std::function<bool(const Backend::DebugFrame &)>;
 Backend::Observer debugger(Pause pause, Breakpoint breakpoint = {});
 Evaluation runScript(Backend &engine, const QString &path, bool record = false);
 CommandHelp paletteHelp(const Backend &engine, const QString &topic);
+QString modelCommandLabel(const QString &command);
 CommandHelp lookupHelp(const Backend &engine, const QString &topic);
 
 enum class Action { None, Display, Results, History, Help, LlmStatus, Quit };
@@ -92,7 +93,10 @@ public:
     std::function<bool(const QString &)> confirm;
     QString settingDetails(const QString &name, bool changesOnly = false) const;
     bool configure(const QString &args);
-    bool askReady() const;
+    bool askConfigured() const;
+    QString askBlocker() const;
+    QString askStatus() const;
+    std::function<QString(const QString &)> formatAskStatus, formatTestResult;
     QString askSetup(QStringList *completed = nullptr) const;
     QString configureAsk(const QString &command);
     CliSessions sessions;

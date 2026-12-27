@@ -13,7 +13,7 @@ For additional verification before installing, use the
 optional check fails, stop.
 
 ```sh
-gh release verify-asset v0.9.0 "omarpn-0.9.0-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
+gh release verify-asset v0.9.1 "omarpn-0.9.1-1-$(uname -m).pkg.tar.zst" --repo echothreellc/omarchy-omarpn
 ```
 
 After this check, return to the [checksum and installation instructions](../../README.md#install-on-omarchy).

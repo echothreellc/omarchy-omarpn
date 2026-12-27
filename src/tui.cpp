@@ -51,8 +51,13 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
     failure = QObject::tr("Terminal I/O failed.");
     workspace.confirm = [&](const QString &message) { return screen.confirm(message); };
     workspace.confirmModel = [&](const QString &message) { return screen.confirmModel(message); };
+    workspace.llm.confirmProvider = [&](const Terminal::Llm::QuestionDestination &target) {
+        return Tui::confirmProvider(screen, target);
+    };
     workspace.llm.progress = [&](const QString &message) { screen.program({}, message, nullptr, false); };
     workspace.waitForModel = [&](Terminal::Llm::Client &client) {
+        if (!client.diagnosticStep().isEmpty())
+            return Tui::waitForReply(screen, client, client.diagnosticStep());
         while (client.busy()) {
             QCoreApplication::processEvents();
             if (!client.busy()) break;
@@ -62,7 +67,7 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
         }
     };
     sessions.confirmDelete = [&](const QString &name) {
-        return screen.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
+        return screen.confirm(QObject::tr("Delete session '%1' and all its history?").arg(name));
     };
     const auto result = workspace.startup(engine);
     if (!result.ok()) output << diagnostic(result);

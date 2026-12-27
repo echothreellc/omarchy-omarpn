@@ -12,6 +12,21 @@ const QStringList &slashCommands(bool continuing) {
     return continuing ? draft : commands;
 }
 
+bool completionNeedsSpace(const QString &completed) {
+    const auto line = completed.simplified();
+    if (!line.startsWith('/')) return true; // Separate successive RPN tokens.
+    if (!line.contains(' ')) return slashCommands(false).contains(line) && line != "/quit";
+    const auto parent = line.section(' ', 0, -2);
+    if (parent == "/config set" || parent == "/import" || parent == "/export" ||
+        parent == "/export object" || parent == "/session copy") return true;
+    static const QStringList branches{
+        "/config set", "/config get", "/config unset", "/session new", "/session use",
+        "/session copy", "/session rename", "/session delete", "/llm inspect",
+        "/llm capabilities", "/llm retrieval", "/llm retrieval test"
+    };
+    return branches.contains(line);
+}
+
 bool isSlashCommand(const QString &line) {
     return line.startsWith('/') && line.size() > 1 && line[1].isLetter();
 }

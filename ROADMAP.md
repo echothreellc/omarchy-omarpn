@@ -5,12 +5,139 @@ features and ports. Keep the compact keypad layout and visible stack depth as fe
 
 Draw on HP 48G series conventions for command names, operand order and stack behavior where applicable.
 
+## How we plan releases
+
+Aim for small, independently useful releases. A user should be able to describe
+the main improvement in one sentence.
+
+- **Choose one headline capability.** Start with a task a user wants to
+  complete. Agree on the smallest useful version of that task and how to
+  verify it. Include a few related improvements when they fit.
+- **Keep scope stable.** Once implementation starts, put new ideas in the
+  topic lists below. Add work to the current release only when it fixes a
+  regression, removes a blocker or replaces an item we explicitly defer.
+- **Split early.** If a feature needs its own security review, extensive
+  numerical qualification or a separate interface design, consider giving it
+  a release of its own. Publish a useful subset once it meets its exit criteria.
+- **Improve delivery continuously.** Pick a small number of pipeline fixes
+  from the last retrospective. Keep the full release checks in place.
+  Larger automation projects can span releases.
+- **Finish the whole user experience.** Include tests, help and manual examples
+  with each milestone. Preserve existing sessions and document compatibility
+  changes. Follow the [release checklist](docs/development/releasing.md)
+  when the agreed scope is ready.
+- **Revisit the plan after shipping.** Before tagging, move shipped items to
+  [Completed](#completed) and leave unfinished work open. After verification,
+  link the retrospective, review feedback and confirm the next release scope.
+
+Reserve 1.0.0 for a calculator whose core workflows, saved data and public
+interfaces we are prepared to support long term. There is no target date.
+
+## Proposed release sequence
+
+Start with v0.10.0. Later versions describe a proposed order and can move
+as we learn. The topic lists below track individual tasks. Only the core
+scope agreed for a release determines when it is ready.
+
+### v0.10.0 — Refinement and reliability
+
+**Goal.** Resume everyday desktop calculations without retyping or losing
+precision.
+
+1. **Core scope.** Add searchable desktop history, recall the original
+   full-precision value, restore window dimensions and paste several numbers
+   onto the stack in order. Reject an invalid or oversized batch as a whole.
+2. **Release follow-up.** Prioritize [pipeline items 17 and 13](#next-up--release-pipeline)
+   after the [v0.9.0 retrospective](docs/development/releases/v0.9.0.md).
+   Detect skipped conversation tests and check GHCR readiness before tagging.
+   Start documentation checks with manual links and a worked example.
+3. **Candidates if capacity allows.** Choose at most one of named registers,
+   temperature differences or a focused solver accuracy fix. For solver work,
+   compare against the [approved baseline](docs/development/llm-14.md) and
+   retain every safety check. Leave the other candidates open.
+
+**Ready when** a user can paste a dataset, find and reuse a rounded result
+at full precision, undo the recall and reopen the desktop at a usable size.
+Verify the workflow at the minimum window size and with older saved sessions.
+
+### v0.11.0 — Algebraic mode
+
+**Goal.** Let users enter and edit conventional mathematical expressions
+and continue calculating with the result on the RPN stack.
+
+1. Keep RPN as the default. Make the active mode visible and let users
+   switch modes and save their preference in the desktop, CLI and TUI.
+2. Reuse the [algebraic expression engine](docs/manual/programs.md#algebraic-functions)
+   for operator precedence, parentheses and function calls. Support previous
+   answer recall and preserve full precision when placing results on the stack.
+3. Keep failed expressions editable without changing the stack or undo history.
+   Preserve existing RPN scripts and quoted expressions.
+
+**Ready when** users can evaluate `(3 + 4) * 5` in each frontend, switch to
+RPN and continue with the result. Verify that correcting an invalid expression
+works without losing the previous answer and that older sessions open in RPN.
+
+### v0.12.0 — Connected calculator
+
+**Goal.** Let an authorized remote client use a self-hosted calculator while
+keeping local use private by default.
+
+1. Follow [MCP phase 5](#local-mcp-server) for explicit network activation,
+   authenticated access and HTTPS or an approved tunnel. Keep local stdio
+   available independently.
+2. Document Docker Compose and Podman deployment, gateway isolation, health
+   checks and recovery. Test concurrent clients and failure handling.
+3. Qualify ChatGPT access and start phase 6 opt-in agent trials with repeatable
+   examples such as the Moon flight. Verify tool use, intermediate precision
+   and independent result checks.
+
+**Ready when** the deployment passes security review, rejects unauthorized
+requests, isolates clients and recovers from interruption. Verify the documented
+setup with a real client before claiming compatibility. Defer broader agent
+trials, persistent calculators and program tracing as needed.
+
+### v0.13.0 — Graphical calculator
+
+**Goal.** Explore a dataset and its fitted curve alongside the RPN stack.
+
+1. Implement [graphics phases 1–2](#graphics) with Stack, Graphics and Split
+   modes, axes, scaling, navigation and tracing.
+2. Deliver phase 3 with scatter plots and fitted regression curves. This
+   also completes statistics phase 11. Share plot data with the CLI report,
+   tabular export and interactive TUI view.
+3. Add phase 4 plotting of algebraic expressions and stored functions if it
+   fits. Ship statistical plotting first if function sampling needs more work.
+
+**Ready when** a user can plot observations, trace the fit and return to the
+unchanged stack. Check traced values against the engine and compare desktop,
+CLI and TUI results. Leave probability shading, curve analysis, polar and
+parametric plots for later.
+
+### v0.14.0 — Advanced mathematics
+
+**Goal.** Solve complex linear systems using the same stack conventions as
+real matrices.
+
+1. Implement [complex array phases 8A–8D](#vectors-and-matrices) in order,
+   from entry and storage through arithmetic, transpose and linear systems.
+2. Check compatibility and Matrix Writer support. Split advanced
+   decompositions and eigenpairs into a follow-up if they need more
+   numerical qualification.
+
+**Ready when** a user can enter, save, restore and solve a complex system,
+then verify the solution by multiplication. Check independent references,
+singular systems and recovery after errors.
+
+**Future release candidates.** Evaluate [advanced statistics](#statistics),
+[financial functions](#calculator-features) and the [desktop program editor](#user-defined-programs-and-functions)
+as separate releases. Revisit their order after the preceding retrospectives.
+
 ## Next up — release pipeline
 
-During v0.8.0, the x86_64 runner skipped the packaged manual. The final
-install check caught the omission. The pull request, merge and tag also repeated full builds.
-Track time to first failure and total release time against v0.8.0 while
-retaining the checks in the [release checklist](docs/development/releasing.md).
+Use the [v0.9.0 timing reference](docs/development/releases/v0.9.0.md#ci-timings)
+to track elapsed time, runner minutes and time to first failure. Keep the
+[v0.8.0 baseline](docs/development/DEVELOPMENT.md#ci-timing-and-retries)
+and the checks in the [release checklist](docs/development/releasing.md).
 
 - [ ] **1. Reproduce CI locally.** Share pinned Arch image digests, dependency
   setup and test commands between local containers and GitHub Actions.
@@ -40,6 +167,21 @@ retaining the checks in the [release checklist](docs/development/releasing.md).
 - [ ] **12. Streamline documentation-only PRs.** Run focused checks for links,
   examples and packaged documentation on eligible changes. Keep the release
   gate intact and run the full suite when the impact is uncertain.
+- [ ] **13. Check GHCR readiness before tagging.** Verify publishing rights,
+  environment protection and public visibility. Flag missing API access
+  separately from a missing package.
+- [ ] **14. Record the signed image digest.** After verification, update the
+  release record and manual examples with the version, commit and index digest.
+- [ ] **15. Retain dependency evidence.** Archive matching sources, patches,
+  recipes, notices, license declarations and both SBOMs outside `build/`.
+- [ ] **16. Automate post-publication checks.** Verify attestations, hashes,
+  README links and byte equality with tag artifacts. Exercise the install
+  block with a harmless substitute and reject missing or altered checksums.
+- [ ] **17. Detect skipped assistant tests.** Require both conversation suites
+  in native test, coverage and sanitizer jobs. Keep package tests for
+  installations without sqlite-vec.
+- [ ] **18. Correct retry accounting.** Exclude jobs carried over from earlier
+  attempts in `bin/ci-timings`. Test the v0.9.0 public image retry.
 
 ## Calculator features
 
@@ -136,8 +278,6 @@ An agent or operator must explicitly launch it and select a transport.
 It runs in the foreground, logs tool activity to the console and isolates each
 calculation. It has no dependency on a running desktop or model provider.
 
-- [ ] **Release verification** — Record passing installed-package jobs on native x86_64 and aarch64 before publishing v0.9.0.
-- [ ] **Container release** — Verify both native runners, signed index, provenance, SBOMs and anonymous pulls from GHCR.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
@@ -170,6 +310,16 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
   dependency boundaries in `docs/development/architecture.md`.
 
 ## Completed
+
+### [v0.9.1](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.1)
+
+- [x] Run `/llm status` to check solver prerequisites locally. Missing dependencies and settings now show installation or configuration commands beside each item.
+- [x] Approve remote questions and public diagnostics separately in the CLI and TUI. Choose `y` for this session or `always` to save an approval for the matching configuration.
+- [x] Review the SHA-256 fingerprint before trusting a certificate from an unknown issuer. A replacement untrusted certificate requires fresh approval, even on localhost.
+- [x] See what each model role supports, track diagnostic progress and cancel remaining requests. Updated `/help /llm` and `/help /ask` explain which commands contact the provider.
+- [x] Spot hidden rows in long TUI reports, lists and program views. Scroll indicators show your position and confirmation choices stay visible while you read.
+- [x] Browse model command descriptions in the TUI palette. Completing a command that takes another argument adds a space for the next value.
+- [x] Try the new Moon flight and interferometer examples in the MCP manual to check tool calls and numerical precision.
 
 ### [v0.9.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.0)
 
@@ -204,6 +354,8 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 
 #### MCP implementation
 
+- [x] Verify [native package installation](docs/development/releases/v0.9.0.md#native-packages) on x86_64 and aarch64.
+- [x] Verify the [signed container index](docs/development/releases/v0.9.0.md#container), provenance, SBOMs and anonymous Docker and Podman pulls on both architectures.
 - [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
 - [x] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
 - [x] **Phase 2** — Serve MCP Streamable HTTP at `/mcp` with discovery and stateless `calculate`.

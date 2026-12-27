@@ -182,8 +182,8 @@ void Panel::statistics(const Backend &engine) {
             const auto n = engine.display(true).value(key == "xcol" ? "xColumn" : "yColumn").toString();
             choices.append({key, label, key, n});
         } else {
-            const auto confirm = key == "clsig" ? QObject::tr("Delete %1? [y/N]").arg("ΣDAT") :
-                                 key == "stosig" ? QObject::tr("Replace %1? [y/N]").arg("ΣDAT") : QString();
+            const auto confirm = key == "clsig" ? QObject::tr("Delete %1?").arg("ΣDAT") :
+                                 key == "stosig" ? QObject::tr("Replace %1?").arg("ΣDAT") : QString();
             choices.append({key, label, key, {}, confirm});
         }
     }
@@ -201,14 +201,14 @@ void Panel::memory(const Backend &engine) {
         for (int i = 0; i < regs.size(); ++i) {
             const auto name = QString("ABCDEF").mid(i, 1);
             choices.append({name, "A–F  ·  " + regs[i], tab ? "sto" + name : name, {},
-                            tab ? QObject::tr("Replace %1? [y/N]").arg(name) : QString()});
+                            tab ? QObject::tr("Replace %1?").arg(name) : QString()});
         }
     }
     for (auto it = vars.cbegin(); it != vars.cend(); ++it) {
         const auto name = it.key();
         choices.append({name, QObject::tr("Variables") + "  ·  " + it.value().toString(),
-                        action.toLower(), name, tab == 1 ? QObject::tr("Replace %1? [y/N]").arg(name) :
-                        tab == 2 ? QObject::tr("Delete %1? [y/N]").arg(name) : QString()});
+                        action.toLower(), name, tab == 1 ? QObject::tr("Replace %1?").arg(name) :
+                        tab == 2 ? QObject::tr("Delete %1?").arg(name) : QString()});
     }
 }
 
@@ -496,7 +496,7 @@ void Workspace::sessionInput(Event event, Screen &screen, QTextStream &output, Q
     const QString op = actions ? p.current().key : "use";
     if (op == "use" && target == active) { p = {}; return; }
     const bool switching = op == "use" || op == "new" || op == "-";
-    if (switching && !draft.text.empty() && !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return;
+    if (switching && !draft.text.empty() && !screen.confirm(QObject::tr("Discard draft?"))) return;
     if (op == "use" || op == "delete" || op == "default") {
         const auto now = commands.sessions.preview(target);
         if (now.identity.isEmpty() || now.identity != p.identity || !now.error.isEmpty()) {
@@ -613,7 +613,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         const auto name = p.current().key;
         QString value;
         if (key == Key::Delete) {
-            if (!screen.confirm(QObject::tr("Restore %1? [y/N]").arg(name))) return;
+            if (!screen.confirm(QObject::tr("Restore %1?").arg(name))) return;
         } else {
             if (!screen.ask(name + "  " + p.preview, value) || value.isEmpty()) return;
             if (!Terminal::Config().assign(name, value)) {

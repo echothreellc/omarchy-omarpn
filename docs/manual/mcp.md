@@ -97,6 +97,9 @@ costs. Consult current discovery and handle unfamiliar codes as failures.
 
 ## Install and verify
 
+Once connected, try the [Moon flight example](#verify-the-connection-with-a-moon-flight)
+to check that your agent can carry results between tool calls.
+
 Both v0.9.0 Arch packages include `/usr/bin/omarpn-mcp`. Installation starts no
 listener and makes no changes to agent settings.
 
@@ -160,12 +163,13 @@ to configure. A Linux container runtime on Apple silicon should select
 Use the signed **index digest** recorded for the release. The public package
 supports anonymous pulls. With Cosign 3, verify the workflow identity for
 the exact release tag and check the source commit in the provenance against
-the tag. Replace the digest below. Stop if any verification fails.
+the tag. The example pins [v0.9.0](../development/releases/v0.9.0.md).
+When upgrading, change the version and digest together. Stop if any verification fails.
 
 ```bash
 repo=ghcr.io/echothreellc/omarpn-mcp
 version=0.9.0
-image="$repo@sha256:REPLACE_WITH_INDEX_DIGEST"
+image="$repo@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466"
 identity="https://github.com/echothreellc/omarchy-omarpn/.github/workflows/test.yml@refs/tags/v$version"
 verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
 cosign verify "${verify[@]}" "$image" &&
@@ -183,8 +187,8 @@ in the agent configuration so moving release aliases cannot change it.
 
 ### Codex launch
 
-Choose one entry for your Codex configuration. Replace the placeholder with
-the same index digest as above. The command uses the compatibility protocol.
+Choose one entry for your Codex configuration. Keep the image digest
+in sync with the verified index above. The command uses the compatibility protocol.
 The default image command speaks the current protocol for other clients.
 
 ```toml
@@ -194,7 +198,7 @@ args = [
   "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```
@@ -207,7 +211,7 @@ args = [
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
   "--read-only-tmpfs=false", "--http-proxy=false",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```
@@ -306,6 +310,175 @@ a successful `tools/call` in the console and an answer of 5. Restarting with
 the same file preserves access. To rotate, stop the server, atomically replace
 the file, restart and refresh the client environment. Use `--token-file` on
 the harness for an operator-provisioned token on a 2026-07-28 instance.
+
+## Verify the connection with a Moon flight
+
+Paste this prompt into your connected agent. It works with any of the
+transports above.
+
+```text
+Use the OmaRPN MCP server for all calculations. A spacecraft travels
+384,400 km from Earth to the Moon. It starts from rest, accelerates at
+1.5 m/s² for the first half of the journey, then decelerates at the same
+rate for the second half, arriving at rest. Ignore gravity.
+
+Calculate:
+1. Total travel time in hours, minutes and seconds.
+2. Maximum velocity in km/h and mph.
+3. Maximum velocity as a percentage of the speed of light.
+4. Kinetic energy at maximum velocity for a spacecraft of constant mass
+   12,500 kg, expressed in gigajoules.
+5. How travel time and kinetic energy change if acceleration doubles.
+
+Use calculate_quantity for the speed conversions. Show the RPN expressions
+you used, preserve full intermediate precision, and independently verify
+the distance using the calculated velocity and travel time.
+```
+
+### Expected results
+
+The spacecraft reaches peak speed halfway through the flight. Doubling
+the acceleration saves **2 h 36 min 17.463 s** (29.2893%) and doubles
+the peak kinetic energy. Only the displayed results below are rounded.
+
+| Measurement | 1.5 m/s² | 3.0 m/s² |
+| --- | ---: | ---: |
+| Travel time | 8 h 53 min 36.662 s | 6 h 17 min 19.199 s |
+| Peak speed in km/h | 86,444.988 | 122,251.675 |
+| Peak speed in mph | 53,714.425 | 75,963.669 |
+| Percentage of light speed | 0.008009707% | 0.011327436% |
+| Peak kinetic energy | 3,603.75 GJ | 7,207.50 GJ |
+| Recovered distance | 384,400 km | 384,400 km |
+
+### Check the tool calls
+
+Look for successful `calculate` and [`calculate_quantity`](#quantities)
+calls in the agent's tool history or server log. Matching numbers alone
+cannot confirm that the agent used OmaRPN.
+
+For the first flight, these are example RPN inputs to `calculate`.
+Use `3` in place of `1.5` for the second flight.
+
+| Calculation | RPN |
+| --- | --- |
+| Distance in meters | `384400 1000 *` |
+| Total time T in seconds | `384400000 1.5 / sqrt 2 *` |
+| Peak speed V in m/s | `384400000 1.5 * sqrt` |
+| Percentage of light speed | `V 299792458 / 100 *` |
+| Peak energy in GJ, using V² = distance × acceleration | `12500 384400000 * 1.5 * 2 / 1000000000 /` |
+| Distance check in km | `V T * 2 / 1000 /` |
+
+`V` and `T` stand for the full decimal strings from `result.value` in the
+earlier replies. Substitute those strings before sending the tokens.
+For each speed conversion, send V with unit `m/s`, then a quantity of
+`1` with unit `km/hr` or `mph`, then `convert`.
+
+The velocity–time graph is a triangle with base T and height V. Its area
+is the distance traveled. Check that both flights return `384400` km
+without using the original distance as an input to the final call.
+If the result is slightly off, check whether the agent reused a rounded
+display value or converted the speed before multiplying.
+
+## Check precision with a nulling interferometer
+
+Paste this prompt into your connected agent to see how much accuracy a
+calculation can lose when large terms nearly cancel.
+
+```text
+Use OmaRPN MCP for all numerical calculations. Nine equally spaced
+receivers combine coherent signals with amplitude weights
+[1, -8, 28, -56, 70, -56, 28, -8, 1]. Receiver k (0 through 8) has
+phase kφ, where φ = 0.01 radians. The center weight is 70(1 + ε).
+Normalize power by the fixed ideal peak power of 256².
+
+1. Find leakage power P and suppression −10 log₁₀(P) in dB for
+   ε = 0, +10⁻¹⁸ and −10⁻¹⁸. Explain why the sign matters.
+2. Double φ and repeat. How much does ideal leakage increase?
+3. At the original phase, find the largest symmetric calibration
+   tolerance that guarantees P < 10⁻³⁶. Test both sides of the boundary.
+4. Independently evaluate the ideal power at both phases using an
+   expanded cosine sum and a stable half-angle formula. Compare the
+   stored values and estimate how many digits cancellation costs.
+
+Show the derivations, tool calls and intermediate results. Use radians
+and 64 significant digits. Explain how many digits the comparison supports.
+```
+
+### Expected results
+
+At 0.01 radians the negative error partially cancels the residual signal.
+The positive error reinforces it and nearly triples the leakage power.
+Doubling the phase increment increases ideal leakage by **65,522.89 times**.
+
+| Relative error ε | Power at 0.01 rad | Suppression | Power at 0.02 rad | Suppression |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.525777184296e-37 | 368.165089 dB | 9.997333679971e-33 | 320.001158 dB |
+| +10⁻¹⁸ | 4.409617110553e-37 | 363.555991 dB | 1.005208865683e-32 | 319.977437 dB |
+| −10⁻¹⁸ | 1.372985861629e-38 | 378.623339 dB | 9.942728239242e-33 | 320.024944 dB |
+
+At 0.01 radians, **|ε| ≤ 2.228619046865 × 10⁻¹⁸** is a safe rounded
+tolerance. Increasing the last digit to 6 fails for a positive error.
+At 0.02 radians even the ideal array exceeds the leakage limit.
+
+### Check the tool calls
+
+Look for `calculate` calls with `"angleUnit":"rad"` and
+`"significantDigits":64`. The weights are the coefficients of
+`(1 − z)⁸`. Setting `z = exp(iφ)` gives the ideal response
+`256 exp(4iφ) sin⁸(φ/2)`. The center receiver contributes an extra
+`70ε exp(4iφ)`. Removing the common phase and dividing by 256 leaves
+the real amplitude `sin⁸(φ/2) + 70ε/256`.
+
+In the RPN below, substitute the **tokens** for each letter before sending
+the call. Use `0.02` in place of `0.01` for the second phase. Inlining keeps
+small results such as `3.906119793728278e-19` out of the input, since
+`calculate` accepts decimal literals without exponents.
+
+| Calculation | RPN |
+| --- | --- |
+| Ideal amplitude A | `0.01 2 / sin 8 ^` |
+| Perturbation magnitude B | `70 256 / -18 ten *` |
+| Ideal power P | `A square` |
+| Positive and negative error powers | `A B + square` and `A B - square` |
+| Suppression for any power P | `P log -10 *` |
+| Ideal power ratio | `0.02 2 / sin 8 ^ 0.01 2 / sin 8 ^ / square` |
+| Tolerance boundary at 0.01 rad | `-18 ten A - 256 * 70 /` |
+| Positive error just below the boundary | `A 2.228619046865 -18 ten * 70 * 256 / + square` |
+
+For either sign to pass, the worst-case amplitude `A + 70|ε|/256` must
+stay strictly below 10⁻¹⁸. The exact boundary gives equality, so round
+down when specifying an inclusive tolerance.
+
+For an independent check, multiply the ideal response by its complex
+conjugate and group receiver pairs by their separation. The expanded
+power D uses these tokens in order in a single call.
+
+```text
+12870
+22880 0.01 1 * cos * -
+16016 0.01 2 * cos * +
+8736  0.01 3 * cos * -
+3640  0.01 4 * cos * +
+1120  0.01 5 * cos * -
+240   0.01 6 * cos * +
+32    0.01 7 * cos * -
+2     0.01 8 * cos * +
+65536 /
+```
+
+Compare the two `result.value` strings at 0.01 radians.
+
+| Method | Stored power |
+| --- | --- |
+| Expanded D | `1.5257771842955844627549278695831298828125e-37` |
+| Stable P | `1.525777184295584462754927869724780196351667160977054961881326136e-37` |
+
+Use `D P / 1 - abs log neg` to measure agreement in decimal digits.
+Expect about **28 digits** at 0.01 radians and **32 digits** at 0.02.
+At the smaller phase, terms in the tens of thousands cancel to leave
+about 10⁻³² before normalization. That costs roughly 36 of the 64 stored
+digits. The comparison cannot verify the remaining digits of the stable
+result.
 
 ## Quantities
 

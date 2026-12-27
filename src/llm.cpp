@@ -1,15 +1,23 @@
+#include "askstyle.h"
 #include "llm.h"
 #include "terminal.h"
 #include <QHostAddress>
+#include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QElapsedTimer>
+#include <QScopedValueRollback>
 #include <utility>
 
 namespace Terminal::Llm {
+static bool loopback(const QUrl &url) {
+    // Both transports pin the exact localhost name to loopback.
+    return url.host() == "localhost" || QHostAddress(url.host()).isLoopback();
+}
+
 bool networkHttp(const QUrl &url) {
-    return url.scheme() == "http" && !QHostAddress(url.host()).isLoopback();
+    return url.scheme() == "http" && !loopback(url);
 }
 
 QUrl endpoint(const QString &text) {
@@ -54,19 +62,23 @@ void Client::configure(const Config &config) {
     ++generation;
     index = functionIndex = {};
     databaseBytes = -1;
-    approved = false;
     evidence.clear();
     settings.clear();
     for (auto it = Config::registry().cbegin(); it != Config::registry().cend(); ++it)
         if (it.key().startsWith("llm_")) settings.insert(it.key(), config.value(it.key()));
     base = config.enabled ? endpoint(settings.value("llm_url")) : QUrl{};
+    resetApprovals();
     providerConfigured = config.enabled && (config.saved.contains("llm_provider") || base.isValid());
     cancel();
 }
 
 QString Client::status() const {
     QStringList lines{"llm = " + QString(enabled() ? "on" : "off"),
-                      "llm_consent = " + QString(enabled() && networkHttp(base) ? "auto" : approved ? "yes" : "no")};
+                      "llm_consent = " + QString((enabled() || canEmbed()) && loopback(base) ? "auto" : approved ? "yes" : "no")};
+    lines << "llm_diagnostic_consent = " + QString(base.isValid() && loopback(base) ? "auto" :
+                                                 diagnosticsApproved ? "yes" : "no");
+    lines << "llm_certificate_consent = " + QString(!trustedFingerprint.isEmpty() ? "yes" :
+        !settings.value("llm_trust_certificate").isEmpty() ? "saved" : "no");
     if (networkHttp(base))
         lines << QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text.");
     for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
@@ -87,6 +99,12 @@ QString Client::status() const {
     return lines.join('\n');
 }
 
+QuestionDestination Client::questionDestination() const {
+    return {base, settings.value("llm_provider"), settings.value("llm_model"),
+            settings.value("llm_decision_model"), settings.value("llm_embedding_model"),
+            settings.value("llm_api_key_env")};
+}
+
 QString Client::binding() const {
     QStringList binding{base.toString(QUrl::FullyEncoded)};
     for (const auto &key : {"llm_provider", "llm_model", "llm_decision_model", "llm_embedding_model", "llm_api_key_env"})
@@ -94,34 +112,113 @@ QString Client::binding() const {
     return binding.join("  ");
 }
 
+QString Client::approvalId(const QString &key, const QString &fingerprint) const {
+    // Bind each grant to its purpose and every effective model setting.
+    QJsonObject scope{{"purpose", key}, {"certificate", fingerprint}};
+    for (auto it = settings.cbegin(); it != settings.cend(); ++it)
+        if (!it.key().startsWith("llm_trust_")) scope.insert(it.key(), it.value());
+    const auto bytes = QJsonDocument(scope).toJson(QJsonDocument::Compact);
+    return QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+}
+
+void Client::resetApprovals() {
+    approved = settings.value("llm_trust_questions") == approvalId("llm_trust_questions");
+    diagnosticsApproved = settings.value("llm_trust_diagnostics") == approvalId("llm_trust_diagnostics");
+    trustedFingerprint.clear();
+}
+
+bool Client::askApproval(const QString &key, const QuestionDestination &target) {
+    if (!confirmProvider) return false;
+    const auto requested = generation;
+    const auto choice = confirmProvider(target);
+    if (requested != generation || choice == Approval::Decline) return false;
+    if (choice == Approval::Always) {
+        const auto id = approvalId(key, target.fingerprint);
+        if (!saveApproval || !saveApproval(key, id)) return false;
+        settings[key] = id;
+    }
+    return true;
+}
+
+bool Client::trustCertificate(const QString &fingerprint) {
+    if (fingerprint.isEmpty()) return false;
+    if (trustedFingerprint == fingerprint) return true;
+    auto target = questionDestination();
+    target.fingerprint = fingerprint;
+    const QString key = "llm_trust_certificate";
+    if (settings.value(key) != approvalId(key, fingerprint) && !askApproval(key, target)) return false;
+    trustedFingerprint = fingerprint;
+    return true;
+}
+
 bool Client::authorize(const Confirm &confirm, bool embedding) {
     if (!(embedding ? canEmbed() : enabled())) return false;
-    if (networkHttp(base) || approved) return true;
+    if (loopback(base) || approved) return true;
+    if (confirmProvider) {
+        approved = askApproval("llm_trust_questions", questionDestination());
+        return approved;
+    }
     const auto requested = generation;
-    approved = confirm && confirm(QObject::tr("Allow sending your questions to %1? [y/N]").arg(binding())) &&
-               requested == generation;
+    QStringList prompt{QObject::tr("Permission covers /ask and /llm retrieval test."),
+                       QObject::tr("Access lasts until settings change or the session ends."), ""};
+    if (networkHttp(base))
+        prompt << QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text.");
+    prompt << QObject::tr("Charges may apply.") << ""
+           << QObject::tr("Allow sending your questions to %1?").arg(binding());
+    approved = confirm && confirm(prompt.join('\n')) && requested == generation;
     return approved;
 }
 
+bool Client::needsDiagnosticConsent() const {
+    return !loopback(base) && !diagnosticsApproved;
+}
+
+bool Client::authorizeDiagnostics(const QString &action, int requests, const QString &sample, bool fullBuild) {
+    if (!base.isValid()) return false;
+    if (!needsDiagnosticConsent()) return true;
+    auto target = questionDestination();
+    target.diagnosticCommand = "/llm " + action;
+    target.requests = requests;
+    target.probeText = sample;
+    target.fullBuild = fullBuild;
+    if (!askApproval("llm_trust_diagnostics", target)) return false;
+    diagnosticsApproved = true;
+    return true;
+}
+
 QString Client::capabilities() const {
-    QStringList lines{base.toString(QUrl::FullyEncoded)};
+    QStringList lines{QObject::tr("Server URL") + "  " + base.toString(QUrl::FullyEncoded)};
+    const auto unknown = QObject::tr("Unknown");
+    const auto verified = QObject::tr("Verified");
+    const auto advertised = QObject::tr("Advertised");
+    auto row = [&](const QString &label, const QString &value, const QString &mark = {}) {
+        const auto symbol = value == unknown ? QString("○") : mark;
+        lines << "  " + symbol.leftJustified(1) + " " + label.leftJustified(20) + "  " + value;
+    };
     for (auto role : {Role::Solver, Role::Decision, Role::Embedding}) {
         const auto name = settings.value(prefix(role) + "model");
         if (name.isEmpty()) continue;
         const auto info = evidence.value(role);
-        lines << prefix(role) + "model = " + name
-              << "revision = " + (info.revision.isEmpty() ? "unknown" : info.revision)
-              << QString("json = ") + (info.json ? "verified" : "unknown")
-              << QString("schema = ") + (info.schemaExample ? "example verified, enforcement unknown" : "unknown")
-              << QString("embeddings = ") + (info.embedding ? "verified" : "unknown")
-              << QString("tools = ") + (info.tools ? "advertised" : "unknown")
-              << QString("context_max = ") + (info.context > 0 ? "advertised " + QString::number(info.context) : "unknown")
-              << "context_allocated = unknown";
-        QString thinking = info.advertisedThinking ? "advertised" : "unknown";
-        if (info.levels == QJsonArray{false}) thinking = "unsupported";
+        const auto title = role == Role::Solver ? QObject::tr("Solver model") :
+                           role == Role::Decision ? QObject::tr("Decision model") : QObject::tr("Embedding model");
+        lines << "" << title + "  ·  " + name;
+        if (role == Role::Embedding) {
+            row(QObject::tr("Embeddings"), info.embedding ? verified : unknown, "✓");
+        } else {
+            row("JSON", info.json ? verified : unknown, "✓");
+            row(QObject::tr("JSON schema"), info.schemaExample ?
+                QObject::tr("Example passed, enforcement unknown") : unknown, "✓");
+        }
+        row(QObject::tr("Tools"), info.tools ? advertised : unknown);
+        row(QObject::tr("Max context"), info.context > 0 ? advertised + " " + QString::number(info.context) : unknown);
+        row(QObject::tr("Allocated context"), unknown);
+        QString thinking = info.advertisedThinking ? advertised : unknown;
+        const bool unsupported = info.levels == QJsonArray{false};
+        if (unsupported) thinking = QObject::tr("Unsupported");
         else if (!info.levels.isEmpty())
-            thinking = "advertised " + QString::fromUtf8(QJsonDocument(info.levels).toJson(QJsonDocument::Compact));
-        lines << "thinking = " + thinking;
+            thinking = advertised + " " + QString::fromUtf8(QJsonDocument(info.levels).toJson(QJsonDocument::Compact));
+        row(QObject::tr("Thinking"), thinking, unsupported ? "✗" : "");
+        row(QObject::tr("Revision"), info.revision.isEmpty() ? unknown : info.revision);
     }
     if (lines.size() == 1) return "llm = off";
     return lines.join('\n');
@@ -137,7 +234,7 @@ QString failure(Error error) {
     case Error::AmbiguousUnits: return QObject::tr("Unit classification is unclear. Please specify the units and try again.");
     case Error::ClarificationLimit: return QObject::tr("Revision limit reached. Please restate the problem.");
     case Error::CacheUnavailable: return "Catalog cache unavailable. Check disk space and permissions or retry when unlocked.";
-    case Error::BackendUnavailable: return "sqlite-vec unavailable: install sqlite-vec";
+    case Error::BackendUnavailable: return "sqlite-vec unavailable. " + QObject::tr("Check sqlite-vec with /llm status.");
     case Error::Unsupported: return QObject::tr("Unsupported reasoning mode. Try auto.");
     case Error::Redirect: return "HTTP 3xx";
     case Error::TooLarge: return "HTTP > 128 KiB";
@@ -282,7 +379,7 @@ QString Client::usageReport() const {
     return lines.join('\n');
 }
 
-QString Client::diagnostics(const QString &action, const Confirm &confirm, const Wait &wait) {
+QString Client::diagnostics(const QString &action, const Wait &wait) {
     if (action == "status") return status();
     if (action == "usage") return usageReport();
     if (action == "capabilities") return capabilities();
@@ -337,20 +434,25 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
     }
     if (plan.isEmpty()) return failure(Error::Invalid);
     const auto requested = generation;
-    if (!listing) {
-        const auto cost = QObject::tr("Up to %1 requests. Charges may apply.").arg(plan.size());
-        const auto purpose = probe ? QObject::tr("List models and test public examples at %1? [y/N]")
-                                   : QObject::tr("Test a public example at %1? [y/N]");
-        if (!confirm || !confirm(cost + " " + purpose.arg(binding())) || generation != requested)
-            return failure(Error::Consent);
-    }
+    if (!authorizeDiagnostics(action, plan.size())) return failure(Error::Consent);
     const QDeadlineTimer deadline(settings.value("llm_timeout").toInt() * 1000);
+    QScopedValueRollback resetStep(currentStep);
+    int step = 0;
     for (auto &request : plan) {
         request.deadline = deadline;
         Response response;
         if (generation != requested) return failure(Error::Consent);
         const auto error = send(request, {}, [&](Response r) { response = std::move(r); }, true);
         if (error != Error::None) return prefix(request.role) + "model: " + failure(error);
+        if (!listing) {
+            const auto model = settings.value(prefix(request.role) + "model");
+            const auto label = request.operation == Operation::Models ? QObject::tr("Model listing")
+                : request.operation == Operation::Show ? QObject::tr("Reading model details for %1").arg(model)
+                : request.role == Role::Embedding ? QObject::tr("Embedding model: %1").arg(model)
+                : request.role == Role::Decision ? QObject::tr("Decision model: %1").arg(model)
+                : QObject::tr("Solver model: %1").arg(model);
+            currentStep = QString("/llm %1  [%2/%3]  %4").arg(action).arg(++step).arg(plan.size()).arg(label);
+        }
         QElapsedTimer timer;
         timer.start();
         wait(*this);
@@ -370,6 +472,6 @@ QString Client::diagnostics(const QString &action, const Confirm &confirm, const
             return summary.join('\n');
         }
     }
-    return probe ? capabilities() : "2 + 2 = 4";
+    return probe ? capabilities() : solverTestAnswer;
 }
 }

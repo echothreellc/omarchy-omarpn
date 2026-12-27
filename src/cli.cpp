@@ -3,6 +3,8 @@
 #include "launchoptions.h"
 #include "backend.h"
 #include "terminal.h"
+#include "askstyle.h"
+#include "modelprompt.h"
 #include "terminalinput.h"
 #include "clieditor.h"
 #include "hp48.h"
@@ -87,6 +89,44 @@ struct Palette {
     QString bold(const QString &text) const { return style(text, "\033[1m"); }
     QString dim(const QString &text) const { return style(text, "\033[2m"); }
     QString label(const QString &text) const { return style(text, "\033[36m"); }
+    QString checklist(const QString &text, const QStringList &completed = {}) const {
+        if (!enabled) return text;
+        auto lines = text.split('\n');
+        for (auto &line : lines) {
+            const Terminal::AskRowStyle row(line);
+            const auto code = row.mark == u'✓' ? "\033[32m" : row.mark == u'✗' ? "\033[31m" :
+                              row.mark == u'○' ? "\033[33m" : nullptr;
+            if (!code) continue;
+            const bool saved = completed.contains(line);
+            if (row.command >= 0) line = line.left(row.command) + bold(line.mid(row.command));
+            line = "  " + style(row.mark, code) + (saved ? dim(line.mid(3)) : line.mid(3));
+        }
+        return lines.join('\n');
+    }
+    QString confirmationPrompt(bool remember = false) const {
+        return "[" + style("y", "\033[32m") + "/" + bold("N") + (remember ? "/always]" : "]") + label("?") + " ";
+    }
+    QString questionPrompt(const Terminal::Llm::QuestionDestination &target) const {
+        using Terminal::Llm::ConsentStyle;
+        auto paint = [&](const QString &text, ConsentStyle kind) {
+            switch (kind) {
+            case ConsentStyle::Heading: return bold(text);
+            case ConsentStyle::Secure: return result(text);
+            case ConsentStyle::Warning: return error(text);
+            case ConsentStyle::Cost: return style(text, "\033[33m");
+            default: return text;
+            }
+        };
+        QStringList lines;
+        Terminal::Llm::questionPrompt(target,
+            [&](const QString &text, ConsentStyle kind = ConsentStyle::Plain) {
+                lines << paint(text, kind);
+            },
+            [&](const QString &key, const QString &value, ConsentStyle kind = ConsentStyle::Plain) {
+                lines << label(key.leftJustified(qMax(18, int(key.size()) + 2))) + paint(value, kind);
+            });
+        return lines.join('\n');
+    }
     QString hidden(qsizetype count) const {
         return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
     }
@@ -632,19 +672,33 @@ int main(int argc, char **argv) {
         attachProgramIO();
         sessions.persist();
         print(report, full);
-        CliEditor::setup(engine, fresh, colors.enabled && config.highlight);
+        CliEditor::setup(engine, fresh, colors.enabled && config.highlight,
+                         colors.confirmationPrompt().toUtf8(), colors.confirmationPrompt(true).toUtf8());
         sessions.onAppend = CliEditor::remember;
         sessions.onReset = [](const History &history) {
             CliEditor::resetHistory(history.limit, history.lines);
         };
         sessions.onReset(commands);
         workspace.confirm = [&](const QString &message) {
-            output << message << ' ' << Qt::flush;
+            output << message << '\n' << colors.confirmationPrompt() << Qt::flush;
             QString answer;
             return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
         };
-        workspace.confirmModel = CliEditor::confirmModel;
-        workspace.waitForModel = waitForModel;
+        workspace.confirmModel = [](const QString &message) { return CliEditor::confirmModel(message); };
+        workspace.llm.confirmProvider = [&](const Terminal::Llm::QuestionDestination &target) {
+            using Terminal::Llm::Approval;
+            bool remember = false;
+            if (!CliEditor::confirmModel(colors.questionPrompt(target), &remember)) return Approval::Decline;
+            return remember ? Approval::Always : Approval::Session;
+        };
+        workspace.waitForModel = [&](Terminal::Llm::Client &client) {
+            if (!client.diagnosticStep().isEmpty()) output << client.diagnosticStep() << Qt::endl;
+            waitForModel(client);
+        };
+        workspace.formatTestResult = [&](const QString &text) {
+            return text == Terminal::solverTestAnswer ? colors.result(text) : colors.error(text);
+        };
+        workspace.formatAskStatus = [&](const QString &text) { return colors.checklist(text); };
         workspace.llm.progress = [&](const QString &message) { output << message << Qt::endl; };
         workspace.storyProgress = [&](int call, int limit) {
             output << QObject::tr("Solver request %1 of up to %2. Ctrl+C or Esc cancels.").arg(call).arg(limit) << Qt::endl;
@@ -656,7 +710,7 @@ int main(int argc, char **argv) {
             return answer;
         };
         sessions.confirmDelete = [&](const QString &name) {
-            return workspace.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
+            return workspace.confirm(QObject::tr("Delete session '%1' and all its history?").arg(name));
         };
         workspace.onExpansion = [&](const QString &line) { output << line << Qt::endl; };
         QString line;
@@ -671,23 +725,22 @@ int main(int argc, char **argv) {
                     workspace.submit(line);
                     continue;
                 }
-                output << colors.error(QObject::tr("EXPERIMENTAL - CHECK RESULTS")) << Qt::endl;
-                if (!workspace.askReady()) {
-                    if (!workspace.preferences.enabled) {
-                        errors << workspace.askSetup() << Qt::endl;
-                        continue;
-                    }
-                    while (!workspace.askReady()) {
+                output << colors.error(QObject::tr("AI MAY MAKE MISTAKES - CHECK RESULTS")) << Qt::endl;
+                if (const auto blocker = workspace.askBlocker(); !blocker.isEmpty()) {
+                    errors << diagnostics.checklist(blocker) << Qt::endl;
+                    continue;
+                }
+                if (!workspace.askConfigured()) {
+                    while (!workspace.askConfigured()) {
                         QStringList completed;
                         const auto setup = workspace.askSetup(&completed);
-                        for (const auto &line : setup.split('\n'))
-                            output << (completed.contains(line) ? colors.dim(line) : line) << '\n';
+                        output << colors.checklist(setup, completed) << '\n';
                         output << "Esc " << QObject::tr("Cancel") << Qt::endl;
                         QString command;
                         if (!CliEditor::readPrivate(command, CliEditor::PrivatePrompt::Setup)) break;
                         output << workspace.configureAsk(command) << Qt::endl;
                     }
-                    if (workspace.askReady()) output << QObject::tr("Setup complete. Run /ask again.") << Qt::endl;
+                    if (workspace.askConfigured()) output << QObject::tr("Setup complete. Run /ask again.") << Qt::endl;
                     continue;
                 }
                 const auto question = line.trimmed().mid(4).trimmed();

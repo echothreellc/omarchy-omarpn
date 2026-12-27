@@ -163,7 +163,7 @@ QStringList helpText(const Backend &engine, const QString &topic) {
     const auto entry = Terminal::lookupHelp(engine, topic);
     if (entry.usage.isEmpty()) return {QObject::tr("Unknown help topic: %1").arg(topic)};
     QStringList lines{entry.usage};
-    if (!entry.note.isEmpty()) lines << entry.note;
+    if (!entry.note.isEmpty()) lines << entry.note.split('\n');
     if (!entry.example.isEmpty()) lines << QObject::tr("Example") + "  " + entry.example;
     return lines;
 }

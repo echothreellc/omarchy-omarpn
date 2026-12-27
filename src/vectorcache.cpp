@@ -120,25 +120,34 @@ struct Statement {
 };
 
 // Keep extension code separate from the on-disk cache and its schema.
+VectorStatus loadVector(Database &db) {
+    constexpr auto extension = "/usr/lib/vec0.so";
+    struct stat library{}, directory{};
+    if (::lstat("/usr/lib", &directory) || !S_ISDIR(directory.st_mode)) return VectorStatus::Unsafe;
+    if (::lstat(extension, &library))
+        return errno == ENOENT ? VectorStatus::Missing : VectorStatus::Unsafe;
+    if (!S_ISREG(library.st_mode) || library.st_uid != directory.st_uid ||
+        ((library.st_mode | directory.st_mode) & 0022) ||
+        (geteuid() != 0 && (::access(extension, W_OK) == 0 || ::access("/usr/lib", W_OK) == 0)))
+        return VectorStatus::Unsafe;
+    Database candidate;
+    if (sqlite3_open(":memory:", &candidate.db) != SQLITE_OK ||
+        sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 1, nullptr) != SQLITE_OK)
+        return VectorStatus::LoadFailed;
+    const int rc = sqlite3_load_extension(candidate.db, extension, "sqlite3_vec_init", nullptr);
+    if (sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 0, nullptr) != SQLITE_OK ||
+        rc != SQLITE_OK) return VectorStatus::LoadFailed;
+    Statement test;
+    if (!test.prepare(candidate, "SELECT vec_distance_cosine('[1,0]', '[1,0]')") ||
+        sqlite3_step(test.s) != SQLITE_ROW || sqlite3_column_type(test.s, 0) != SQLITE_FLOAT ||
+        sqlite3_column_double(test.s, 0) != 0.0) return VectorStatus::TestFailed;
+    std::swap(db.db, candidate.db);
+    return VectorStatus::Ready;
+}
+
 Database &vectorDatabase() {
     static thread_local Database db;
-    if (!db.db) {
-        constexpr auto extension = "/usr/lib/vec0.so";
-        struct stat library{}, directory{};
-        if (::lstat("/usr/lib", &directory) || !S_ISDIR(directory.st_mode) ||
-            ::lstat(extension, &library) || !S_ISREG(library.st_mode) ||
-            library.st_uid != directory.st_uid || ((library.st_mode | directory.st_mode) & 0022) ||
-            (geteuid() != 0 && (::access(extension, W_OK) == 0 || ::access("/usr/lib", W_OK) == 0)))
-            return db;
-        Database candidate;
-        if (sqlite3_open(":memory:", &candidate.db) != SQLITE_OK ||
-            sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 1, nullptr) != SQLITE_OK)
-            return db;
-        const int rc = sqlite3_load_extension(candidate.db, extension, "sqlite3_vec_init", nullptr);
-        if (sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 0, nullptr) == SQLITE_OK &&
-            rc == SQLITE_OK && candidate.exec("SELECT vec_distance_cosine('[1,0]', '[1,0]')"))
-            std::swap(db.db, candidate.db);
-    }
+    if (!db.db) loadVector(db);
     return db;
 }
 
@@ -204,6 +213,11 @@ qint64 fileSize() {
     return file.isFile() && !file.isSymLink() ? file.size() : -1;
 }
 
+// A worker may need to load the library even if this thread has a cached connection.
+VectorStatus probeVector() {
+    Database db;
+    return loadVector(db);
+}
 bool vectorAvailable() { return vectorDatabase().db != nullptr; }
 
 QList<Candidate> rank(const Index &index, const QList<float> &query) {
@@ -429,6 +443,7 @@ bool clear(const QByteArray &key) {
 }
 #else
 qint64 fileSize() { return -1; }
+VectorStatus probeVector() { return VectorStatus::NoSQLite; }
 bool vectorAvailable() { return false; }
 QList<Candidate> rank(const Index &, const QList<float> &) { return {}; }
 Health verify(const QByteArray &, const QMap<QString,QByteArray> &, Snapshot &) { return Health::Unavailable; }

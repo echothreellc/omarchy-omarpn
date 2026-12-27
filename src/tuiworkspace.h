@@ -5,6 +5,8 @@
 
 namespace Tui {
 class Program;
+Terminal::Llm::Approval confirmProvider(Screen &screen, const Terminal::Llm::QuestionDestination &destination);
+void waitForReply(Screen &screen, Terminal::Llm::Client &client, const QString &body);
 class Workspace {
 public:
     Workspace(Backend &engine, Terminal::Workspace &commands, bool full, bool fresh, const Terminal::Config &config, Program &program);

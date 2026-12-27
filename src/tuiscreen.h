@@ -9,6 +9,7 @@
 #include <optional>
 
 struct screen;
+namespace Terminal::Llm { struct QuestionDestination; }
 
 namespace Tui {
 struct Search {
@@ -92,7 +93,7 @@ public:
     bool open(bool color, bool highlight);
     Event next(int timeout = 75);
     bool program(const Backend::ProgramDisplay &lcd, const QString &prompt,
-                 const Draft *answer, bool overwrite);
+                 const Draft *answer, bool overwrite, bool confirming = false);
     void nativeSelection();
     bool copyText(const QString &text);
     bool small() const;
@@ -105,12 +106,12 @@ public:
     int sourceWidth() const;
     void repaint();
     bool runEditor(const QString &executable, const QStringList &arguments);
-    bool ask(const QString &message, QString &answer, bool cancellable = true);
+    bool ask(const QString &message, QString &answer, bool cancellable = true, bool confirming = false);
     bool confirm(const QString &message);
     bool confirmModel(const QString &message);
     bool freshInput();
     bool pendingInput() const;
-    enum class StoryMode { Normal, Waiting, Consent, Edit, Setup };
+    enum class StoryMode { Normal, Waiting, Diagnostic, Consent, Edit, Setup };
     struct Answer {
         QString message;
         bool valid = false;
@@ -119,7 +120,8 @@ public:
     Event storyEvent(const QString &body, const QStringList &footer, int &scroll,
                      const Draft *input = nullptr, StoryMode mode = StoryMode::Normal,
                      const Backend *engine = nullptr, const QStringList &dimmed = {},
-                     const Answer *feedback = nullptr);
+                     const Answer *feedback = nullptr,
+                     const Terminal::Llm::QuestionDestination *destination = nullptr);
 
 private:
     struct Pointer {
@@ -128,9 +130,9 @@ private:
         bool down = false;
         QElapsedTimer lastClick;
     } pointer;
-    bool native = false, tracking = false;
+    bool native = false, tracking = false, wheelOnly = false;
     bool copyFailed = false;
-    void track(bool enable);
+    void track(bool enable, bool onlyWheel = false);
     Event mouseEvent();
     QString selectedText(bool highlight);
     bool finish();
