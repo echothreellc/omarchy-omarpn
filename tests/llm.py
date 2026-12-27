@@ -144,6 +144,11 @@ class Terminal:
     def send(self, text):
         os.write(self.fd, text.encode())
 
+    def close_report(self):
+        # Ctrl+L forces a complete frame even if ncurses can reuse the header.
+        self.send("\x1b\x0c")
+        self.expect("Stack [")
+
     def expect(self, token):
         token = token.encode()
         deadline = time.monotonic() + 5
@@ -216,8 +221,7 @@ def check_recovery(env, server, config, native, execution):
                     assert b"input = 2 + 2" in report
                     assert not any(k in report for k in (b"private-error-canary", b"private-trace", b"fixture-only"))
                     if tui:
-                        term.send("\x1b")
-                        time.sleep(0.1)
+                        term.close_report()
                     if mode == "normal":
                         term.send("/llm inspect off\r")
                         term.expect("No inspection data")
@@ -271,8 +275,7 @@ def check_security(env, server, config, native):
         if not tui:
             term.expect("Unencrypted HTTP")
         if tui:
-            term.send("\x1b")
-            time.sleep(.1)
+            term.close_report()
         term.send("/llm test\r")
         term.expect("Test a public example")
         term.expect("192.0.2.1")
@@ -312,8 +315,7 @@ def check_security(env, server, config, native):
         assert server.calls == [("GET", "/api/tags" if native else "/v1/models", "Bearer fixture-only", None)]
         server.calls.clear()
         if tui:
-            term.send("\x1b")
-            time.sleep(.1)
+            term.close_report()
         term.send("/llm test\r")
         term.expect("Test a public example")
         term.expect("[y/N]")
@@ -325,8 +327,7 @@ def check_security(env, server, config, native):
         term.send("/config set llm_provider " + ("openai" if native else "ollama") + "\r")
         term.expect("Cleared llm_api_key_env")
         if tui:
-            term.send("\x1b")
-            time.sleep(0.1)
+            term.close_report()
     assert "FIXTURE_KEY" not in config.read_text()
     assert "llm_embedding_model" not in config.read_text()
     config.write_text(original)
@@ -371,7 +372,7 @@ def check_security(env, server, config, native):
             term.send("/llm models\r")
             output = term.expect(expected)
             assert b"private-canary" not in output and b"[y/N]" not in output
-        assert len(server.calls) == 1
+        assert len(server.calls) == 1, (mode, [call[:2] for call in server.calls])
         server.calls.clear()
     server.mode = "normal"
 
@@ -483,9 +484,13 @@ def check_tui_recovery(env, server, config):
         term.expect("Check whether")
         resize(30, 8)
         term.expect("40 x 10")
-        term.send("\r")
-        time.sleep(.1)
+        # Wait for Enter to be ignored while undersized, then for a complete
+        # review frame before sending an isolated edit key.
+        term.send("\r\x0c")
+        term.expect("40 x 10")
         resize(90, 24)
+        term.expect("Discard")
+        term.send("\x0c")
         term.expect("Discard")
         term.send("E")
         term.expect("RPN ")
@@ -1042,8 +1047,7 @@ highlight = {highlight}
         term.send("y\r")
         term.expect("schema = example verified")
         if tui:
-            term.send("\x1b")
-            time.sleep(0.1)
+            term.close_report()
         term.send("/llm usa\t\r")
         term.expect("LLM Usage")
         term.expect("Input tokens")
@@ -1055,8 +1059,7 @@ highlight = {highlight}
         term.expect("Total")
         term.expect("partial count")
         if tui:
-            term.send("\x1b")
-            time.sleep(.1)
+            term.close_report()
     expected = [("GET", "/api/tags" if native else "/v1/models", None)]
     for model in ["demo", "classifier", "embed"]:
         if native:
@@ -1109,8 +1112,7 @@ highlight = {highlight}
             term.expect("not initialized")
             assert not server.calls
             if tui:
-                term.send("\x1b")
-                time.sleep(.1)
+                term.close_report()
             term.send("/llm retrieval test private discount !!\r")
             if not vectors:
                 term.expect("sqlite-vec unavailable")
@@ -1127,8 +1129,7 @@ highlight = {highlight}
                 assert all(call[1].endswith(("embed", "embeddings")) for call in server.calls)
                 assert all(1 <= len(call[3]["input"]) <= 8 for call in server.calls)
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
         cache = retrieval / "cache/omarpn/catalog.sqlite"
         assert cache.exists() == vectors
         if cache.exists():
@@ -1142,8 +1143,7 @@ highlight = {highlight}
                 term.send("/llm retrieval build\r")
                 term.expect("Catalog cache unavailable")
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
                 assert cache.read_bytes() == newer and len(server.calls) == count
                 db = sqlite3.connect(cache)
                 db.execute("DROP TABLE cache_usage")
@@ -1156,25 +1156,21 @@ highlight = {highlight}
                 assert db.execute("PRAGMA user_version").fetchone() == (2,)
                 db.close()
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
             with terminal(private_env) as term:
                 term.send("/llm retrieval verify\r")
                 term.expect("examples = healthy")
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
                 term.send("/llm retrieval repair\r")
                 term.expect("ready")
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
                 term.send("/llm retrieval prune\r")
                 term.expect("namespaces_removed = 0")
                 term.expect("bytes_reclaimed = ")
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
                 assert len(server.calls) == count
             db = sqlite3.connect(cache)
             db.execute("UPDATE vectors_v1 SET data=zeroblob(length(data)) WHERE id='percent.discount'")
@@ -1186,13 +1182,11 @@ highlight = {highlight}
                 term.expect("repair needed")
                 assert cache.read_bytes() == damaged and len(server.calls) == count
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
                 term.send("/llm retrieval repair\r")
                 term.expect("ready")
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
                 assert len(server.calls) == count + 1 and len(server.calls[-1][3]["input"]) == 1
             count = len(server.calls)
             if tui and native:
@@ -1224,8 +1218,7 @@ highlight = {highlight}
                 term.expect("ready")
                 assert len(server.calls) > count and cache.read_bytes().startswith(b"SQLite format 3")
                 if tui:
-                    term.send("\x1b")
-                    time.sleep(.1)
+                    term.close_report()
         assert all(b"private discount" not in f.read_bytes() for f in settings.parent.iterdir() if f.is_file())
     if native and highlight == "on":
         check_setup(root, env, server)

@@ -27,8 +27,8 @@ class Fixture(Provider):
             self.wfile.write(data)
             return
         if self.path == "/api/chat":
-            # Keep the request pending long enough to observe progress in curses.
-            time.sleep(.12)
+            # Keep each reply pending until the terminal shows that request.
+            assert self.server.progress_seen.acquire(timeout=5)
         super().handle_call(body)
 
 
@@ -58,6 +58,7 @@ llm_execution = {execution}
         return history.read_bytes(), state.read_bytes()
 
     server.calls, server.decisions = [], []
+    server.progress_seen = threading.Semaphore(0)
     clarify = dict(status="clarification", question="What width?")
     solved = dict(quantities=["6_m", "4_m"], rpn="A B + 2 *", target="cm")
     server.answers = [clarify, solved]
@@ -77,6 +78,7 @@ llm_execution = {execution}
         def progress(number, draft):
             submitted.append(draft)
             out = term.expect(f"Solver request {number} of up to 5")
+            server.progress_seen.release()
             assert b"[y/N]" not in out and b"Allow sending" not in out
 
         def back():
@@ -169,8 +171,7 @@ llm_execution = {execution}
         term.send("/full\r")
         term.expect("98275" if session else "873410")
         if tui:
-            term.send("\x1b")
-            time.sleep(.15)
+            term.close_report()
 
 
 class IPv6Server(ThreadingHTTPServer):
