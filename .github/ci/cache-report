@@ -1,0 +1,19 @@
+#!/bin/bash
+# Emit only build statistics. The cache directory never contains test logs.
+set -euo pipefail
+ccache --print-stats | awk -v timefile="$OMARPN_BUILD_TIME_FILE" '
+  { stats[$1] = $2 }
+  END {
+    if ((getline ms < timefile) != 1 || ms !~ /^[0-9]+$/) exit 1
+    hits = stats["direct_cache_hit"] + stats["preprocessed_cache_hit"]
+    misses = stats["cache_miss"] + 0
+    calls = hits + misses
+    rate = calls ? sprintf("%.1f%%", 100 * hits / calls) : "n/a"
+    print "### C++ compiler cache"
+    print ""
+    print "| Build and link | Hits | Misses | Hit rate | Cache size | Budget |"
+    print "| ---: | ---: | ---: | ---: | ---: | ---: |"
+    printf "| %.2fs | %d | %d | %s | %.1f MiB | %.0f MiB |\n", ms / 1000, hits, misses, rate, \
+      stats["cache_size_kibibyte"] / 1024, stats["max_cache_size_kibibyte"] / 1024
+  }
+' >> "$GITHUB_STEP_SUMMARY"

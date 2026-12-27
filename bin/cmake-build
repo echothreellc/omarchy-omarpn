@@ -1,0 +1,11 @@
+#!/bin/bash
+# Measure the build phase separately from configuration and tests in CI.
+set -euo pipefail
+if [[ -z ${OMARPN_BUILD_TIME_FILE:-} ]]; then
+  exec cmake --build "$@"
+fi
+start=$(date +%s%3N)
+status=0
+cmake --build "$@" || status=$?
+echo "$(($(date +%s%3N) - start))" > "$OMARPN_BUILD_TIME_FILE"
+exit "$status"

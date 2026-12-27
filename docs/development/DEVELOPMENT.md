@@ -357,6 +357,11 @@ jobs per daily generation. ccache evicts older objects before upload.
 GitHub manages eviction of whole snapshots. Toolchain changes can create
 extra generations, so check `gh cache list` when investigating cache churn.
 
+Each cached job in **Test** writes a summary with build and link time, direct
+plus preprocessed hits, misses, hit rate and storage use. Counters reset after
+restore. Compare the build phase with the job duration in **CI timings** to
+see how much time remains in setup, transfers and tests.
+
 ## CI timing and retries
 
 After metadata validation, [Test](../../.github/workflows/test.yml) starts

@@ -69,9 +69,11 @@ jobs:
           key: ${{ steps.compiler.outputs.key }}
           restore-keys: ${{ steps.compiler.outputs.prefix }}
 
-      - name: Give the build user access to restored objects
+      - name: Reset compiler statistics for this job
         if: inputs.task != 'package'
-        run: chown -R tester build/ccache
+        run: |
+          chown -R tester build/ccache
+          runuser -u tester -- ccache --zero-stats
 
       - name: Build and test
         if: inputs.task == 'test'
@@ -148,6 +150,10 @@ jobs:
           success() && inputs.task != 'package' && github.event_name == 'push' &&
           github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
         run: runuser -u tester -- ccache --cleanup
+
+      - name: Report build time and compiler cache statistics
+        if: always() && inputs.task != 'package' && hashFiles('build/compile-ms') != ''
+        run: .github/ci/cache-report
 
       - name: Save compiled objects from successful main builds
         if: steps.cleanup.outcome == 'success'
