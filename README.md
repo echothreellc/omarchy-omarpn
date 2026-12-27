@@ -4,8 +4,8 @@ OmaRPN is a scientific calculator for [Omarchy](https://omarchy.org/) that uses 
 
 - Work with exact fractions, convert units, and calculate with complex numbers, vectors and matrices.
 - Solve linear systems, fit curves to data, and perform bit operations in different number bases.
-- Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional assistant that turns questions into RPN you can review before running.
-- Give an AI agent access to [stateless local calculations](docs/manual/mcp.md) with `omarpn-mcp`. The v0.9.0 development build includes this server. Agents connect only when configured.
+- Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional [experimental story problem solver](#experimental-story-problem-solver) that turns questions into RPN you can review before running.
+- Give an AI agent access to [stateless local calculations](docs/manual/mcp.md) with `omarpn-mcp`. Agents connect only when configured.
 
 ## Desktop calculator
 
@@ -27,6 +27,30 @@ Run `omarpn-tui` to keep the stack, registers and recent results in view while y
 Run `omarpn-cli` for an interactive prompt with Tab completion and built-in help. You can also pass a calculation directly from the shell, pipe in data or use `--json` in scripts.
 
 <img src="docs/screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
+
+## Experimental story problem solver
+
+In the interactive CLI or TUI, use `/ask` to describe a problem in plain language. The solver can run with [local models served by Ollama](docs/manual/models.md). It’s off by default.
+
+After setup, try this at the prompt.
+
+```text
+/ask I drove 180 miles in 2 hours and 30 minutes. What was my average speed in mph?
+```
+
+The model proposes an RPN calculation and OmaRPN previews the result. Here, `180 2.5 /` gives **72 mph**. Check the calculation and units before accepting the result onto your stack.
+
+## Local MCP server
+
+The development build includes `omarpn-mcp`, a Model Context Protocol (MCP) server. [Connect an AI agent](docs/manual/mcp.md) to let it find supported operations and run high-precision calculations locally. Each calculation starts with an empty stack and leaves your desktop and terminal sessions untouched.
+
+Try asking your connected agent to “Use OmaRPN to calculate the square root of 2 to 30 significant digits.” The agent can call `calculate` with these arguments.
+
+```json
+{"tokens":["2","sqrt"],"significantDigits":30}
+```
+
+The result rounded to 30 significant digits is `1.41421356237309504880168872421`.
 
 ## Install on Omarchy
 
