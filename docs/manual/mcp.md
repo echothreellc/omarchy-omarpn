@@ -142,3 +142,17 @@ a successful `tools/call` in the console and an answer of 5. Restarting with
 the same file preserves access. To rotate, stop the server, atomically replace
 the file, restart and refresh the client environment. Use `--token-file` on
 the harness for an operator-provisioned token on a 2026-07-28 instance.
+
+## Quantities
+
+`calculate_quantity` accepts up to 32 RPN tokens. Push the source and a
+target of value 1 before `convert`. Use `*` for speed in m/s times duration
+in seconds. This request returns 348.6912 m without display rounding.
+
+```json
+{"tokens":[{"value":"65","unit":"mph"},{"value":"1","unit":"m/s"},"convert",{"value":"12","unit":"s"},"*"]}
+```
+
+Use `degC`, `degF` and `K` for absolute temperatures at or above absolute
+zero and `deltaC`, `deltaF`, `deltaK` for differences. Converting between
+these two groups is invalid. The tool schema lists all permitted units.

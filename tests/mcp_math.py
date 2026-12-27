@@ -4,7 +4,7 @@ from fractions import Fraction
 from itertools import count
 from statistics import median
 import sys
-from time import monotonic
+from time import monotonic, sleep
 from types import SimpleNamespace
 
 from mcp_approved import SCALARS
@@ -86,9 +86,43 @@ def verify(client):
     loan = "350000 0.0625 12 / * 1 1 0.0625 12 / + -360 ^ - /"
     assert scalar(loan, significantDigits=6)["result"]["display"] == "2155.01"
 
+    def quantity(*tokens):
+        return call("calculate_quantity", list(tokens))
+
+    def q(number, unit):
+        return {"value": number, "unit": unit}
+
+    speed = [q("65", "mph"), q("1", "m/s"), "convert"]
+    assert quantity(*speed)["result"] == dict(type="quantity", **q("29.0576", "m/s"))
+    distance = quantity(*speed, q("12", "s"), "*")["result"]
+    assert distance == dict(type="quantity", **q("348.6912", "m"))
+    assert quantity(q("1", "s"), q("2", "m/s"), "*")["result"]["value"] == "2"
+    pressure = quantity(q("32", "psi"), q("1", "kPa"), "convert")["result"]
+    assert pressure["unit"] == "kPa" and Decimal(pressure["value"]).quantize(Decimal("1e-10")) == Decimal("220.6322333814")
+    for value, source, dest, expected in [("32", "degF", "degC", "0"), ("18", "deltaF", "deltaC", "10"),
+                                          ("-273.15", "degC", "K", "0"), ("-10", "deltaK", "deltaF", "-18")]:
+        assert quantity(q(value, source), q("1", dest), "convert")["result"]["value"] == expected
+    for source, dest in [("s", "m"), ("deltaC", "K"), ("degF", "deltaF")]:
+        assert quantity(q("1", source), q("1", dest), "convert")["error"]["code"] == "INCOMPATIBLE_UNITS"
+    assert not quantity(q("1", "degC"), q("1", "s"), "*")["ok"]
+    assert not quantity(q("1", "m"), q("2", "cm"), "convert")["ok"]
+    assert not quantity(q("-0.1", "K"))["ok"]
+    assert not quantity(q("1", "m/degC"))["ok"]
+    assert not quantity(q("1"*65, "s"))["ok"]
+    assert not quantity(*([q("1", "m")] * 33))["ok"]
+    assert quantity(q("0", "K"))["ok"]
+
 
 if __name__ == "__main__":
     references()
     opts = SimpleNamespace(url=None, unix=None, spawn=sys.argv[1], transport=sys.argv[2], token_file=None)
     with client_for(opts) as client:
-        verify(client)
+        # Preserve the HTTP listener's burst and 32 connections/s refill limits.
+        requests = count()
+
+        def paced(request):
+            if opts.transport == "http" and next(requests) >= 40:
+                sleep(0.04)
+            return client(request)
+
+        verify(paced)

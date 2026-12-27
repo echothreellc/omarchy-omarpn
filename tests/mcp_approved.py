@@ -1,3 +1,3 @@
 """Reviewed independently of the executable catalog and schemas."""
 SCALARS = ["+", "-", "*", "/", "sqrt", "^", "ln", "log", "pi", "euler", "sin", "cos", "tan"]
-TOOLS = ["calculate", "list_operations"]
+TOOLS = ["calculate", "list_operations", "calculate_quantity"]

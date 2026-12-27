@@ -1,5 +1,6 @@
 #include "calculate.h"
 #include "restricted.h"
+#include "typed.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -87,13 +88,17 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
 }
 
 const QJsonArray &tools() {
-    static const QJsonArray descriptions{toolDescription(), QJsonObject{
+    static const auto descriptions = [] {
+        QJsonArray result{toolDescription(), QJsonObject{
         {"name", "list_operations"},
         {"description", "Find enabled RPN operations by token or topic. Omit query to list all."},
         {"annotations", QJsonObject{{"readOnlyHint", true}, {"openWorldHint", false}}},
         {"inputSchema", QJsonObject{{"type", "object"}, {"additionalProperties", false},
             {"properties", QJsonObject{{"query", QJsonObject{{"type", "string"}, {"maxLength", 64}}}}}}}
-    }};
+        }};
+        for (const auto &tool : typedTools()) result.append(tool.schema);
+        return result;
+    }();
     return descriptions;
 }
 
@@ -112,12 +117,23 @@ static QJsonArray operations() {
                           {"keywords", QJsonArray::fromStringList(op.aliases)}};
         entries.append(entry);
     }
+    for (const auto &tool : typedTools())
+        for (const auto op : tool.operations) entries.append(op);
     return entries;
 }
 
 QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
                         const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
     if (name == "calculate") return calculate(arguments, cancelled, deadline);
+    for (const auto &tool : typedTools()) {
+        if (name != tool.schema["name"]) continue;
+        if (arguments.size() != 1 || !arguments["tokens"].isArray())
+            return failure("INVALID_ARGUMENT", "Expected only a tokens array.");
+        const auto tokens = arguments["tokens"].toArray();
+        const auto limit = tool.schema["inputSchema"]["properties"]["tokens"]["maxItems"].toInt();
+        if (tokens.size() > limit) return failure("TOKEN_LIMIT", "Too many tokens.");
+        return tool.evaluate(tokens, cancelled, deadline);
+    }
     const auto query = arguments.value("query");
     if (!arguments.isEmpty() && (arguments.size() != 1 || !query.isString() || query.toString().size() > 64))
         return failure("INVALID_ARGUMENT", "Expected optional query up to 64 characters.");
@@ -126,7 +142,7 @@ QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
     const auto term = query.toString().trimmed();
     for (const auto item : catalog) {
         const auto op = item.toObject();
-        const auto text = op["description"].toString() + " " + op["keywords"].toVariant().toStringList().join(' ');
+        const auto text = op["tool"].toString() + " " + op["description"].toString() + " " + op["keywords"].toVariant().toStringList().join(' ');
         if (term == op["token"].toString() || text.contains(term, Qt::CaseInsensitive))
             matches.append(op);
     }

@@ -865,7 +865,7 @@ no server capabilities.
 - [x] **4A** Add searchable operation descriptions, constants and bounded scalar functions
   individually, including powers, logs and trigonometry with explicit angle units.
   Test the mortgage case and reject unsafe exponents before MPFR.
-- [ ] **4B** Add explicit quantities and conversions. Test both unit cases,
+- [x] **4B** Add explicit quantities and conversions. Test both unit cases,
   incompatible units and absolute versus relative temperatures.
 - [ ] **4C** Add exact fractions. Bound numerator and denominator sizes and
   verify the reduced fraction independently.
