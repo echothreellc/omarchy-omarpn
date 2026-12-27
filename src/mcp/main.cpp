@@ -19,7 +19,7 @@ namespace {
 struct Options {
     unsigned port = 4848;
     const char *tokenFile = nullptr;
-    bool json = false;
+    bool json = false, legacy = false;
 };
 
 bool parse(int argc, char **argv, Options &options) {
@@ -38,6 +38,9 @@ bool parse(int argc, char **argv, Options &options) {
             const auto end = value.data() + value.size();
             const auto result = std::from_chars(value.data(), end, options.port);
             if (result.ec != std::errc() || result.ptr != end || options.port > 65535) return false;
+        } else if (key == "--protocol") {
+            if (value != "2026-07-28" && value != "2025-06-18") return false;
+            options.legacy = value == "2025-06-18";
         } else if (key == "--bind") {
             if (value != "127.0.0.1") return false;
         } else if (key == "--token-file") {
@@ -51,7 +54,7 @@ bool parse(int argc, char **argv, Options &options) {
 
 int main(int argc, char **argv) {
     constexpr auto usage = "Usage: omarpn-mcp --http [--bind 127.0.0.1] [--port 0..65535] "
-                           "[--token-file /absolute/path] [--json]\n";
+                           "[--protocol 2026-07-28|2025-06-18] [--token-file /absolute/path] [--json]\n";
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--version" || arg == "-v") {
@@ -98,7 +101,7 @@ int main(int argc, char **argv) {
         console.connection(id, status, elapsed, method);
     };
     server.admit = [&](const auto &request) { return Mcp::admission(request, server.serverPort(), credential); };
-    server.complete = Mcp::protocol;
+    server.complete = [&](const auto &request) { return Mcp::protocol(request, options.legacy); };
     QObject::connect(&notifier, &QSocketNotifier::activated, &app, [&] {
         notifier.setEnabled(false);
         server.shutdown();

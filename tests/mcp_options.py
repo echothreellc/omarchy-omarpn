@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as root:
                  "--http --port -1", "--http --bind 0.0.0.0", "--http --bind ::1",
                  "--http --bind localhost", "--http --token-file", "--http --token-file relative",
                  "--http --token-file /a --token-file /b", "--http --json --json",
+                 "--http --protocol other", "--http --protocol 2025-06-18 --protocol 2026-07-28",
                  "--http --trace", "--http --unknown canary"):
         with subprocess.Popen([sys.argv[1], *args.split()], env=env, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:

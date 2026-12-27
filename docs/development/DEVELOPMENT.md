@@ -300,7 +300,12 @@ the bearer, JSON content type and Accept headers for JSON and event streams.
 }
 ```
 
-For `tools/list`, change the method in both places and use a new ID.
+The default revision is 2026-07-28. Older initialization-based clients
+can select a dedicated listener with `--http --protocol 2025-06-18`.
+See the [Codex inventory check](../proposals/MCP.md#codex-phase-3).
+The two modes never switch revisions automatically.
+
+For `tools/list` on the default listener, change the method in both places and use a new ID.
 The result lists only [calculate](../../src/mcp/calculate.json). For a
 calculation change both methods to `tools/call`, add `Mcp-Name: calculate`
 and add `"name":"calculate"` and `"arguments":{"tokens":["3","4","+"]}`

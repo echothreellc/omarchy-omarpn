@@ -114,46 +114,66 @@ Response toolResult(const QJsonValue &id, QJsonObject result, const QJsonObject 
     return {200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), "tools/call"};
 }
 
-Dispatch dispatch(const Request &request, const QJsonObject &rpc) {
+Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy) {
     const auto id = rpc.value("id");
     const auto method = rpc.value("method").toString();
     if (rpc.value("jsonrpc") != "2.0" || method.isEmpty() || rpc.contains("result") ||
         rpc.contains("error")) return error(-32600, "Invalid request", id);
-    // HTTP has no client notifications in the pinned core. Ignore extension
-    // notifications without running request handlers or sending a JSON reply.
-    if (id.isUndefined()) {
-        if (method.startsWith("notifications/") &&
-            (!rpc.contains("params") || rpc.value("params").isObject())) return Response{202};
-        return error(-32600, "Invalid request");
-    }
     const auto params = rpc.value("params").toObject();
     const auto meta = params.value("_meta").toObject();
     const auto revision = meta.value(protocolKey).toString();
     const auto invalid = [&] { return error(-32602, "Invalid params", id); };
     const auto mismatch = [&] { return error(-32020, "Header mismatch", id); };
-    if (revision.isEmpty()) return invalid();
     const auto &headers = request.headers;
     const auto versionHeader = headers.value("mcp-protocol-version");
     const auto methodHeader = headers.value("mcp-method");
-    if (!plain(versionHeader) || versionHeader != revision.toUtf8() ||
-        !plain(methodHeader) || methodHeader != method.toUtf8()) return mismatch();
-    if (method == "tools/call" || method == "prompts/get" || method == "resources/read") {
-        const auto name = params.value(method == "resources/read" ? "uri" : "name");
-        if (!matchesName(headers.value("mcp-name"), name)) return mismatch();
-    } else if (headers.contains("mcp-name")) return mismatch();
-    if (revision != version)
-        return error(-32022, "Unsupported protocol version", id,
-                     {{"requested", revision}, {"supported", QJsonArray{version}}});
-    if (!meta.value(capabilitiesKey).isObject()) return invalid();
-    if (meta.contains(clientKey)) {
-        const auto info = meta.value(clientKey).toObject();
-        if (!info.value("name").isString() || !info.value("version").isString()) return invalid();
+    constexpr auto older = "2025-06-18";
+    if (legacy) {
+        // An operator selects this revision for the whole instance. Never
+        // interpret a malformed modern request as a legacy one.
+        if (headers.contains("mcp-method") || headers.contains("mcp-name") ||
+            meta.contains(protocolKey) || meta.contains(capabilitiesKey) ||
+            (rpc.contains("params") && !rpc.value("params").isObject())) return invalid();
+        if (method == "initialize") {
+            const auto client = params.value("clientInfo").toObject();
+            if (id.isUndefined() || params.value("protocolVersion") != older ||
+                !params.value("capabilities").isObject() ||
+                !client.value("name").isString() || !client.value("version").isString() ||
+                (headers.contains("mcp-protocol-version") && versionHeader != older)) return invalid();
+        } else if (versionHeader != older) return invalid();
     }
-
+    // Acknowledge legacy initialization and extension notifications without
+    // invoking any request handler or sending a JSON reply.
+    if (id.isUndefined()) {
+        if (method.startsWith("notifications/") &&
+            (!rpc.contains("params") || rpc.value("params").isObject())) return Response{202};
+        return error(-32600, "Invalid request");
+    }
+    if (!legacy) {
+        if (revision.isEmpty()) return invalid();
+        if (!plain(versionHeader) || versionHeader != revision.toUtf8() ||
+            !plain(methodHeader) || methodHeader != method.toUtf8()) return mismatch();
+        if (method == "tools/call" || method == "prompts/get" || method == "resources/read") {
+            const auto name = params.value(method == "resources/read" ? "uri" : "name");
+            if (!matchesName(headers.value("mcp-name"), name)) return mismatch();
+        } else if (headers.contains("mcp-name")) return mismatch();
+        if (revision != version)
+            return error(-32022, "Unsupported protocol version", id,
+                         {{"requested", revision}, {"supported", QJsonArray{version}}});
+        if (!meta.value(capabilitiesKey).isObject()) return invalid();
+        if (meta.contains(clientKey)) {
+            const auto info = meta.value(clientKey).toObject();
+            if (!info.value("name").isString() || !info.value("version").isString()) return invalid();
+        }
+    }
     const QJsonObject info{{"name", "omarpn-mcp"}, {"version", OMARPN_VERSION}};
     QJsonObject result{{"resultType", "complete"},
                        {"_meta", QJsonObject{{"io.modelcontextprotocol/serverInfo", info}}}};
-    if (method == "server/discover") {
+    if (legacy) result = {};
+    if (legacy && method == "initialize") {
+        result = {{"protocolVersion", older}, {"serverInfo", info},
+                  {"capabilities", QJsonObject{{"tools", QJsonObject{}}}}};
+    } else if (!legacy && method == "server/discover") {
         result.insert("supportedVersions", QJsonArray{version});
         result.insert("capabilities", QJsonObject{{"tools", QJsonObject{}}});
     } else if (method == "tools/list") {
@@ -173,9 +193,9 @@ Dispatch dispatch(const Request &request, const QJsonObject &rpc) {
 }
 }
 
-Dispatch protocol(const Request &request) {
+Dispatch protocol(const Request &request, bool legacy) {
     try {
-        return dispatch(request, parse(request.body));
+        return dispatch(request, parse(request.body), legacy);
     } catch (const simdjson::simdjson_error &) {
         return error(-32700, "Parse error");
     } catch (const InvalidRequest &) {

@@ -418,7 +418,22 @@ before claiming support for it.
 ### Codex (Phase 3)
 
 Use the [Codex MCP configuration](https://developers.openai.com/codex/mcp/).
-For the HTTP build, start `./build/omarpn-mcp --http --token-file "$HOME/.config/omarpn-mcp/local.token"`
+**Phase 2E inventory verified.** Codex CLI 0.180.0 requested the
+[2025-06-18 initialization flow](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle).
+The default 2026-07-28 instance rejected it with 400. With an explicit
+`--protocol 2025-06-18` loopback instance and an ephemeral bearer, the
+isolated Codex app-server inventory returned `calculate`. Redacted events
+were `initialize 200`, notification 202 and `tools/list 200`. No account,
+model turn or tool invocation was involved. Reproduce manually with
+`python3 -B tests/mcp_codex.py build/mcp/omarpn-mcp /usr/bin/codex`.
+
+The [compatibility suite](../../tests/mcp_legacy.py) runs separately from
+the real host check. Require the selected protocol header after initialization.
+Each instance accepts only its configured revision. Never downgrade on a
+malformed request. Both modes share authentication, parser, calculator
+permissions and limits. No HTTP session or private state is created.
+
+For this client version, start `./build/mcp/omarpn-mcp --http --protocol 2025-06-18 --token-file "$HOME/.config/omarpn-mcp/local.token"`
 with an operator-provisioned file. Supply the matching value in
 `OMARPN_MCP_TOKEN` to the Codex process. Example `~/.codex/config.toml` entry:
 
@@ -726,7 +741,7 @@ No LAN listener, GUI or model provider is required.
   error codes, triangle, subtraction, division, square root and refusals.
 - [x] **2D** Verify bounded parallel execution, deadlines, cancellation and
   recovery across independent clients. Complete the protocol matrix.
-- [ ] **2E** With approval, check real Codex connection, discovery and listing
+- [x] **2E** With approval, check real Codex connection, discovery and listing
   early. Record the negotiated revision and scope any legacy initialization
   work. Keep pending if unavailable. Full acceptance remains in 3D.
 - [ ] **2F** Add local development `--trace`. Test canary redaction in normal

@@ -25,7 +25,7 @@ struct Work {
     Response timeout;
 };
 using Dispatch = std::variant<Response, Work>;
-Dispatch protocol(const Request &request);
+Dispatch protocol(const Request &request, bool legacy);
 
 class Credential;
 int admission(const Request &request, unsigned port, const Credential &credential);

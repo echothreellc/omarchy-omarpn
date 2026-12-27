@@ -1,0 +1,78 @@
+"""Opt-in Codex app-server inventory check. No thread, model turn or saved account."""
+import json
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+
+from mcp_lifecycle import running
+
+
+def inventory(codex, home, port, token):
+    env = dict(HOME=str(home), CODEX_HOME=str(home), PATH="/usr/bin:/bin",
+               XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home), XDG_CACHE_HOME=str(home),
+               OMARPN_MCP_TOKEN=token, OPENAI_BASE_URL="http://127.0.0.1:1/v1",
+               HTTPS_PROXY="http://127.0.0.1:1", HTTP_PROXY="http://127.0.0.1:1",
+               NO_PROXY="127.0.0.1")
+    (home / "config.toml").write_text(f"""
+check_for_update_on_startup = false
+[analytics]
+enabled = false
+[mcp_servers.omarpn]
+url = "http://127.0.0.1:{port}/mcp"
+bearer_token_env_var = "OMARPN_MCP_TOKEN"
+startup_timeout_sec = 5
+""")
+    with subprocess.Popen([codex, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, env=env, cwd=home, text=True) as proc:
+        def send(method, params, number=None):
+            request = {"method": method, "params": params}
+            if number is not None:
+                request["id"] = number
+            print(json.dumps(request), file=proc.stdin, flush=True)
+            if number is not None:
+                for line in proc.stdout:
+                    reply = json.loads(line)
+                    if reply.get("id") == number:
+                        return reply.get("result", {})
+                raise RuntimeError("Codex closed the app-server channel")
+
+        try:
+            send("initialize", {"clientInfo": {"name": "omarpn-check", "version": "1"}}, 1)
+            send("initialized", {})
+            result = send("mcpServerStatus/list", {"serverName": "omarpn", "detail": "toolsAndAuthOnly"}, 2)
+            return any(entry["name"] == "omarpn" and "calculate" in entry["tools"]
+                       for entry in result.get("data", []))
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    def timeout(*_):
+        raise TimeoutError("Codex inventory timed out")
+
+    signal.signal(signal.SIGALRM, timeout)
+    signal.alarm(25)
+    codex = str(Path(sys.argv[2]).resolve(strict=True))
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        home = root / "codex"
+        home.mkdir(mode=0o700)
+        with running(root, "--json", "--protocol", "2025-06-18") as (server, port):
+            token = (root / "omarpn-mcp" / f"{port}.token").read_text()
+            found = inventory(codex, home, port, token)
+            server.terminate()
+            server.wait(timeout=5)
+            events = [json.loads(line) for line in server.stderr]
+            observed = False
+            for event in events:
+                if "http" in event:
+                    print(event["event"], event.get("method", "-"), event["http"])
+                    observed |= event.get("method") == "tools/list" and event["http"] == 200
+            print("calculate listed:", found)
+            sys.exit(0 if found and observed else 1)
