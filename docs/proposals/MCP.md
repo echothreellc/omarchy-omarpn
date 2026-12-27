@@ -1062,6 +1062,24 @@ configuration. Confirm the container exits and is removed on disconnect.
 
 ### Phase 5 — Authenticated network deployment
 
+**Required acceptance criterion — Phase 4.7 backward compatibility**
+
+- [ ] Before 5A, capture the Phase 4.7 tool schemas, protocol fixtures,
+  Codex configurations and representative saved sessions. Run automated
+  regression tests against that baseline for every Phase 5 release.
+- [ ] Verify desktop, CLI and TUI behavior, including existing RPN programs,
+  saved session restoration and CLI machine output. Upgrades must require
+  no configuration changes or manual migration.
+- [ ] Exercise native stdio, private Unix sockets and trusted loopback HTTP
+  with the existing launch commands, credentials and Codex entries. Verify
+  discovery of all eight tools, schema compatibility, calculation results,
+  refusals, recovery and shutdown on both supported protocol revisions.
+- [ ] Run the isolated stdio profile under Docker and Podman with networking
+  disabled. Repeat the local and isolated checks with the service disabled
+  and with a separately configured service running. Neither profile may
+  require a gateway, OAuth, remote quotas or new network access. Installation
+  must leave remote access disabled and agent settings unchanged.
+
 - [ ] **5A** Complete the [deployment review](#lan-and-remote-access) before
   enabling remote access. Configure a trusted HTTPS gateway with a dedicated
   loopback backend. Test TLS verification, direct access rejection and disabled trace.
@@ -1096,7 +1114,8 @@ configuration. Confirm the container exits and is removed on disconnect.
   Verify deployment from a clean host, agent registration, an
   authorized calculation, credential rotation, revocation and rollback.
 
-**Exit check.** An authorized remote harness can run the arithmetic suite via
+**Exit check.** All Phase 4.7 compatibility checks pass.
+An authorized remote harness can run the arithmetic suite via
 HTTPS. Revoking it leaves another client working. Neither can bypass the gateway.
 Both documented container deployments pass the same access checks and
 recover from a backend restart. The isolated stdio image remains usable

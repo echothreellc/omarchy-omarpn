@@ -42,7 +42,9 @@ the intended version and branch for later releases.
   push publishes an image.
 
 - [ ] For releases shipping the [network service](../proposals/MCP.md#phase-5--authenticated-network-deployment),
-  record Docker Compose and Podman checks for gateway isolation, revocation,
+  require passing Phase 4.7 compatibility regressions with the service
+  disabled and enabled. Record the baseline revision and test results.
+  Record Docker Compose and Podman checks for gateway isolation, revocation,
   multi-client load, restart recovery and rollback. Verify the stdio image
   still works with networking disabled.
 
