@@ -56,6 +56,7 @@ retaining the checks in the [release checklist](docs/development/releasing.md).
 
 ## Calculator features
 
+- [x] **CLI and TUI compatibility change** — An unmatched single quote no longer continues input automatically. To split a quoted expression across lines, end the line with a backslash (`\`) or use Shift+Enter in the TUI.
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
 - [ ] Support temperature differences in the shared engine, desktop, CLI and TUI.

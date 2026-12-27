@@ -52,9 +52,20 @@ and nesting.
 
 Use `/alg` and `/rpn` as idempotent interactive switches. Show the active
 notation in the CLI prompt and TUI status line, including at 40 × 10.
-Leave the existing [bare alg action](../manual/interactive.md) and names
-alone. Check both slash spellings and abbreviations against the command
-registry and HP conventions before implementation.
+
+### Existing names and compatibility
+
+Neither `alg` nor `rpn` is currently a standalone command. The existing
+[`alg` option](../manual/interactive.md) in `"Enter expression" { alg } input`
+applies only to that prompt. Preserve its handling in `Backend::inputFlags`
+and HP 48 transfers. There is no existing mode command to repurpose.
+
+Both names can already identify stored variables and programs. Before
+adding bare `alg` and `rpn` switches, decide how users will access existing
+bindings with those names. Test recall and invocation after restoring an
+older session. Slash commands avoid this ambiguity.
+
+### Switching example
 
 | Submission | Active mode | Stack after submission |
 | --- | --- | --- |
