@@ -48,7 +48,7 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::Panel, "Alt+M", QObject::tr("Memory"), prompt},
         {Action::Run, "Enter", QObject::tr("Run"), prompt},
         {Action::Newline, "Shift+Enter", QObject::tr("Insert newline"), prompt},
-        {Action::External, "Ctrl+G", QObject::tr("External editor"), prompt},
+        {Action::External, "Alt+E", QObject::tr("External editor"), prompt},
         {Action::Complete, "Tab", QObject::tr("Complete word"), prompt},
         {Action::Search, "Ctrl+R", QObject::tr("Search history backward"), prompt},
         {Action::Previous, "Ctrl+P / ↑", QObject::tr("Previous command"), prompt},

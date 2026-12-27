@@ -57,7 +57,7 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
             QCoreApplication::processEvents();
             if (!client.busy()) break;
             const auto key = screen.next(25).key;
-            if (key == Tui::Key::Interrupt || key == Tui::Key::Escape || key == Tui::Key::External ||
+            if (key == Tui::Key::Interrupt || key == Tui::Key::Escape ||
                 key == Tui::Key::Close || key == Tui::Key::Error || key == Tui::Key::Quit) break;
         }
     };

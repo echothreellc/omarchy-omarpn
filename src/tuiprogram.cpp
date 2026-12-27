@@ -30,7 +30,7 @@ Event Program::read(int timeout) {
 }
 
 bool Program::cancelled(Key key) const {
-    return closed != Key::Idle || key == Key::Quit || key == Key::Escape || key == Key::Interrupt || key == Key::External;
+    return closed != Key::Idle || key == Key::Quit || key == Key::Escape || key == Key::Interrupt;
 }
 
 int Program::wait(Backend &target, int timeout) {

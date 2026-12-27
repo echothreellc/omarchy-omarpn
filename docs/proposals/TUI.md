@@ -234,7 +234,7 @@ terminal background transparent and the cursor visible without color.
       sqrt
     >> ▏
   ─────────────────────────────────────────────────
-  Enter Submit   Shift+Enter Newline   Ctrl+G Edit
+  Enter Submit   Shift+Enter Newline   Alt+E Edit
 ```
 
 Start with one row. Grow for explicit newlines and soft wraps, then
@@ -249,7 +249,7 @@ copying](#highlight-to-copy) in the draft from phase 3.
 | Enter | Duplicate X at an empty prompt, submit a complete draft or continue incomplete input |
 | Backspace | Remove X at an empty prompt or erase a character in the draft. Repeats after editing are ignored until a 750 ms pause |
 | Shift+Enter | Insert a newline even when the draft is complete |
-| Ctrl+G | Open the external editor at the ordinary prompt. During reverse search or a program input request, retain CLI cancellation behavior |
+| Alt+E | Open the external editor at the ordinary prompt |
 | ↑ / ↓ | Move by display row. Browse older or newer history at the top or bottom |
 | Ctrl+P / Ctrl+N | Recall the previous or next history entry from any draft row |
 | Ctrl+R | Search history backward and preview matches without executing them |
@@ -262,7 +262,7 @@ copying](#highlight-to-copy) in the draft from phase 3.
 | Ctrl+Y | Yank the last cut into the draft |
 | Tab | Complete the token at the cursor or show candidates |
 | Ctrl+L | Redraw the screen |
-| Esc | Dismiss suggestions, cancel a search or offer to discard a nonempty draft |
+| Esc or Ctrl+G | Dismiss suggestions, cancel a search, clear one line or confirm discarding a multiline draft |
 
 When the terminal sends the same sequence for Shift+Enter and Enter,
 show **Insert newline** in Ctrl+O and advertise that fallback in the
@@ -278,7 +278,7 @@ paste as one edit, including any trailing newline. Never submit on paste.
 
 #### External editor
 
-On Ctrl+G, write the draft to a private temporary file and launch
+On Alt+E, write the draft to a private temporary file and launch
 `$VISUAL`, falling back to `$EDITOR`. If neither is set, keep the draft
 and explain how to configure one. Release mouse capture and restore normal
 terminal modes before handing over the terminal. On return, restore TUI

@@ -86,6 +86,7 @@ bool Screen::open(bool color, bool highlight) {
     }
     // Reserve Alt shortcuts without interpreting their Escape prefix as a
     // request to discard the draft. Do not override terminfo function keys.
+    define_key("\033e", KEY_MAX + 13);
     define_key("\033y", KEY_MAX + 12);
     define_key("\033r", KEY_MAX + 9);
     define_key("\033h", KEY_MAX + 8);
@@ -204,6 +205,7 @@ Event Screen::next(int timeout) {
         }
         if (pasting) return {Key::Idle};
         switch (c) {
+        case KEY_MAX + 13: return {Key::External};
         case KEY_MAX + 12: return {Key::CopyExpression};
         case KEY_MAX + 11: return {Key::Panel, 'P'};
         case KEY_MAX + 10: return {Key::Panel, 'S'};
@@ -259,8 +261,7 @@ Event Screen::next(int timeout) {
         case 18: return {Key::Search};
         case 16: return {Key::Previous};
         case 14: return {Key::Next};
-        case 27: return {Key::Escape};
-        case 7: return {Key::External};
+        case 7: case 27: return {Key::Escape};
         case 21: return {small() ? Key::Cancel : Key::CutStart};
         case 11: return {Key::CutEnd};
         case 23: return {Key::CutWord};
@@ -599,7 +600,7 @@ bool Screen::ask(const QString &message, QString &answer, bool cancellable) {
             stopping = 1;
             return false;
         }
-        if (event.key == Key::Escape || event.key == Key::Interrupt || event.key == Key::External || event.key == Key::Quit) {
+        if (event.key == Key::Escape || event.key == Key::Interrupt || event.key == Key::Quit) {
             if (cancellable) return false;
             response = {};
             continue;
@@ -975,7 +976,7 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
         return small() ? Event{Key::Idle} : event;
     switch (event.key) {
     case Key::Error: case Key::Close: stopping = 1; return {Key::Cancel};
-    case Key::Interrupt: case Key::Quit: case Key::Escape: case Key::External: return {Key::Cancel};
+    case Key::Interrupt: case Key::Quit: case Key::Escape: return {Key::Cancel};
     case Key::Up: case Key::PageUp:
         scroll = qMax(0, scroll - (event.key == Key::Up ? 1 : panelHeight()));
         break;
@@ -1075,7 +1076,7 @@ Event Screen::questionEvent(View &view, Draft &input, const Backend &engine, boo
     auto event = next();
     switch (event.key) {
     case Key::Error: case Key::Close: stopping = 1; return {Key::Cancel};
-    case Key::Interrupt: case Key::Quit: case Key::Escape: case Key::External: return {Key::Cancel};
+    case Key::Interrupt: case Key::Quit: case Key::Escape: return {Key::Cancel};
     case Key::Up: case Key::Down:
         if (!small() && display.vertical(draftWidth(), event.key == Key::Up ? -1 : 1))
             input.moveTo(std::max(display.cursor, prefix.size()) - prefix.size());

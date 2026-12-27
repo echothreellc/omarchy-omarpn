@@ -1412,7 +1412,9 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"OmaRPN")
         t.send(b"99\03349 sqrt\r\x0c")
         t.expect("49 sqrt  →  7".encode())
-        t.send(b"1\033[13;2u2 +\033")
+        t.send(b"88\x0781 sqrt\r\x0c")
+        t.expect("81 sqrt  →  9".encode())
+        t.send(b"1\033[13;2u2 +\x07")
         t.expect(b"Discard draft?")
         t.send(b"\x07\x0c")
         t.expect(b"2 +")
@@ -1423,7 +1425,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\x07\x0c")
         t.expect(b"X 1")
         t.send(b"\x04")
-    assert (state / "sessions/cancel/history").read_bytes().splitlines() == [b"49 sqrt"]
+    assert (state / "sessions/cancel/history").read_bytes().splitlines() == [b"49 sqrt", b"81 sqrt"]
 
     with launch("--session", "search", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
@@ -1483,7 +1485,7 @@ else:
     os.environ.update(VISUAL=tool + " program", EDITOR=tool + " fail")
     with launch("--session", "external", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
-        t.send(b"<<\r2 *\r>> twice sto\x07")
+        t.send(b"<<\r2 *\r>> twice sto\033e")
         t.expect(b"\033[?2004l")
         t.expect(b"\033[?1049l")
         t.expect(b"\033[?1049h")
@@ -1513,7 +1515,7 @@ else:
             del os.environ["EDITOR"]
         with launch("--fresh", "--no-config", "--no-color") as t:
             t.expect(b"OmaRPN")
-            t.send(b"13\033OD\x07")
+            t.send(b"13\033OD\033e")
             if mode == "ok":
                 t.expect(b"1234")
                 t.send(b"\x1f")

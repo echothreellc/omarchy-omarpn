@@ -177,7 +177,7 @@ Binding Workspace::browse(Event event, int height) {
 void Workspace::search(Event event) {
     // The editor remains untouched until the user explicitly accepts a match.
     const auto key = event.key;
-    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Interrupt || key == Key::External) {
+    if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Interrupt) {
         view.search.reset();
         return;
     }
@@ -411,12 +411,6 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
-    // Ctrl+G opens the editor only at the main prompt. Overlays receive the same event as standalone Esc.
-    if (event.key == Key::External &&
-        (view.grid || view.source || view.inspector || view.search || !view.candidates.isEmpty() ||
-         view.menu.page != Page::None || !view.report.isEmpty() ||
-         !view.panel.id.isEmpty()))
-        event.key = Key::Escape;
     const bool filtering = view.palette && (view.palette == View::Files || view.palette == View::HelpTopics ||
                                             event.key != Key::Text || event.character != L' ');
     const bool pending = paletteDelay.isValid();

@@ -83,9 +83,8 @@ Ctrl+W cuts a word, Ctrl+U and Ctrl+K cut to the start or end of the line,
 and Ctrl+Y pastes the last cut. Ctrl+_ undoes an edit. Ctrl+O offers
 **Undo edit** and **Redo edit** separately from calculator undo and redo.
 [Esc or Ctrl+G](README.md#cancelling-an-interaction) backs out of an open
-view. At the main prompt use **Esc** to release a selection, clear one line
-immediately or confirm discarding multiple lines. Ctrl+G opens the editor
-here. Ctrl+L repaints.
+view. At the main prompt either key releases a selection, clears one line
+immediately or asks before discarding multiple lines. Ctrl+L repaints.
 The prompt uses the CLI token colors. Set `highlight = off` in the CLI config
 to disable syntax colors alone, or use `--no-color` for monochrome output.
 
@@ -103,7 +102,7 @@ the list. A single match is inserted immediately.
 
 ### External editor
 
-Press **Ctrl+G** at the prompt to edit the whole draft in `$VISUAL`, or
+Press **Alt+E** at the prompt to edit the whole draft in `$VISUAL`, or
 `$EDITOR` if `$VISUAL` is unset or empty. For example, try
 `VISUAL=nvim ./build/omarpn-tui --fresh --no-config`. Choose an editor
 that waits for the file to close. Arguments are supported, with double
