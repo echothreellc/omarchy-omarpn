@@ -91,7 +91,8 @@ def main():
     with fixture() as server, tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         root = Path(temp)
         bench.OUTPUT = root / "reports"
-        os.environ.update(XDG_CONFIG_HOME=temp, XDG_STATE_HOME=temp, HOME=temp, TEST_KEY="private-key")
+        os.environ.update(XDG_CONFIG_HOME=temp, XDG_STATE_HOME=temp, XDG_CACHE_HOME=temp,
+                          HOME=temp, TEST_KEY="private-key")
         state = root / "omarpn-cli"
         state.mkdir()
         (state / "config").write_text(f"llm_url = http://127.0.0.1:{server.server_port}\n"

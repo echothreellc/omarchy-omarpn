@@ -36,6 +36,22 @@ The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and 
 
 See the [roadmap](../../ROADMAP.md) for planned work. When [reporting a calculation issue](https://github.com/echothreellc/omarchy-omarpn/issues/new?template=01-calculation.yml), include the starting stack, exact key sequence, angle mode, display settings, expected result, and actual result.
 
+### Measuring CTest parallelism
+
+Build once with `bin/build`. On Linux, run `python3 tests/ctest_timing.py 1`
+and then `python3 tests/ctest_timing.py 2` on the same machine. Each invocation
+writes a separate JUnit XML file with suite names, durations and results under
+`build/`. The 200 ms process-tree RSS samples can miss short peaks and count
+shared pages more than once. Compare runs under similar load. Run only one
+CTest invocation per build tree at a time, since CTest shares logs and
+scheduling history and GCC coverage writes counters alongside objects.
+
+Keep CLI and TUI sessions, caches, history and pseudo-terminals private to
+each suite. Use ephemeral ports for loopback servers and temporary directories
+for Hyprland sockets. Keep the Qt desktop test offscreen with its own clipboard.
+Watch for races around resize, redraw, cancellation and partial HTTP replies
+when increasing concurrency.
+
 ## Contributing terminal changes
 
 Start with the [CLI](../manual/cli.md) and [TUI](../manual/tui.md)

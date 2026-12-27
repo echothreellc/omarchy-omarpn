@@ -10,7 +10,8 @@ tui = client.name == "omarpn-tui"
 tmp = tempfile.TemporaryDirectory(dir=Path.cwd())
 home = Path(tmp.name)
 state = home / "state"
-env = dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(state), XDG_CONFIG_HOME=str(home / "config"))
+env = dict(os.environ, HOME=str(home), XDG_STATE_HOME=str(state),
+           XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"))
 
 
 def query(index, data, valid=True, version="--complete-v1"):

@@ -7,7 +7,7 @@ import tempfile
 
 binary = Path(sys.argv[1])
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as home:
-    env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=home, XDG_STATE_HOME=home,
+    env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=home, XDG_STATE_HOME=home, XDG_CACHE_HOME=home,
                QT_QPA_PLATFORM="offscreen", TERM="dumb")
     for key in ("DISPLAY", "WAYLAND_DISPLAY", "OMARCHY_LOOK_SCREENSHOT"):
         env.pop(key, None)

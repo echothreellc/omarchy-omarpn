@@ -19,6 +19,7 @@ int main(int argc, char **argv) try {
     CHECK(root.isValid());
     qputenv("XDG_STATE_HOME", root.path().toUtf8());
     qputenv("XDG_CONFIG_HOME", root.path().toUtf8());
+    qputenv("XDG_CACHE_HOME", root.path().toUtf8());
     {
         Terminal::ArrayGrid grid;
         grid.values = {{"1/3", "2"}, {"3", "4"}};

@@ -68,7 +68,7 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
 
 
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
-    os.environ.update(HOME=root, XDG_STATE_HOME=root, XDG_CONFIG_HOME=root, LC_ALL="C.UTF-8")
+    os.environ.update(HOME=root, XDG_STATE_HOME=root, XDG_CONFIG_HOME=root, XDG_CACHE_HOME=root, LC_ALL="C.UTF-8")
     os.environ.pop("NO_COLOR", None)
     os.environ.pop("WAYLAND_DISPLAY", None)
     state = Path(root, "omarpn-cli")
