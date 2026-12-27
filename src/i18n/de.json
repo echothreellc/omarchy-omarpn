@@ -195,6 +195,7 @@
   "Requests": "Anfragen",
   "Input tokens": "Eingabetokens",
   "Output tokens": "Ausgabetokens",
+  "Test Result:": "Testergebnis:",
   "Reading model details for %1": "Modelldetails für %1 werden geladen",
   "Model listing": "Modellliste",
   "? unavailable   + partial count": "? unbekannt   + Teilmenge",

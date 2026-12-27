@@ -195,6 +195,7 @@
   "Requests": "Solicitudes",
   "Input tokens": "Tokens de entrada",
   "Output tokens": "Tokens de salida",
+  "Test Result:": "Resultado de la prueba:",
   "Reading model details for %1": "Consultando detalles del modelo %1",
   "Model listing": "Lista de modelos",
   "? unavailable   + partial count": "? sin datos   + recuento parcial",

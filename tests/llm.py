@@ -318,7 +318,10 @@ def check_security(env, server, config, native):
         if tui:
             term.close_report()
         term.send("/llm test\r")
-        assert b"[y/N]" not in term.expect("2 + 2 = 4")
+        assert b"[y/N]" not in term.expect("Test Result:")
+        result_style = term.expect("2 + 2 = 4")
+        if tui:
+            assert b"\x1b[31m" in result_style, result_style
         assert len(server.calls) == 1
         assert server.calls[0][3]["messages"][-1] == {"role": "user", "content": "2 + 2"}
         server.calls.clear()

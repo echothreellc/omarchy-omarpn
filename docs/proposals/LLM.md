@@ -1472,6 +1472,8 @@ requests or consent prompts when blocked. See the [setup guide](../manual/models
   ensure batch inputs cannot issue requests.
 - [x] **15F** Identify the current diagnostic request and reuse the TUI wait
   screen. Verify cancellation stops the remaining requests.
+- [x] **15G** Label the solver test result and distinguish the label from
+  the response in the TUI.
 
 ### Initial targets and reproducibility
 

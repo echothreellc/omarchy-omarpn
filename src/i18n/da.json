@@ -195,6 +195,7 @@
   "Requests": "Forespørgsler",
   "Input tokens": "Inputtokens",
   "Output tokens": "Outputtokens",
+  "Test Result:": "Testresultat:",
   "Reading model details for %1": "Læser modeloplysninger for %1",
   "Model listing": "Modelliste",
   "? unavailable   + partial count": "? ukendt   + delvis optælling",

@@ -509,7 +509,7 @@ shell. The calculator never prints the header or server error body.
 
 Check the destination with `/llm status` before pressing Enter. Both tests
 start immediately and the provider may charge for requests. `/llm test`
-makes one solver request.
+makes one solver request and labels the response **Test Result:**.
 With all three roles configured, `/llm capabilities test` makes up to seven
 requests for Ollama or four for an OpenAI-compatible provider. Each step
 shows its position in the batch. The TUI also shows a spinner and elapsed

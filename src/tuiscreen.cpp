@@ -1333,7 +1333,13 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
         if (view.palette && boxed) right(top - choices - 1, width - 11, 11, " " + count + " ");
         else right(top - 1, width - 9, 9, count);
     } else if (!view.message.isEmpty()) {
-        put(top - 1, 2, printable(" " + view.message + " "), width - 2, COLOR_PAIR(4));
+        const auto label = QObject::tr("Test Result:") + " ";
+        if (view.message.startsWith(label)) {
+            const auto prefix = printable(" " + label);
+            put(top - 1, 2, prefix, width - 2, A_BOLD);
+            put(top - 1, 2 + cells(prefix), printable(view.message.mid(label.size()) + " "),
+                width - 2 - cells(prefix), COLOR_PAIR(4));
+        } else put(top - 1, 2, printable(" " + view.message + " "), width - 2, COLOR_PAIR(4));
     }
     if (!choices && layout.rows.back().line > 1 && view.message.isEmpty())
         right(top - 1, 2, width - 2, " " + QObject::tr("Line %1").arg(layout.rows[layout.current].line) + " ");
