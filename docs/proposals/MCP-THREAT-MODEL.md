@@ -1,0 +1,222 @@
+# OmaRPN MCP threat model
+
+**MCP.1.0 · Design review · Open**
+Companion to the [server proposal](MCP.md). Covers the local stateless
+release in Phases 1–3. Later features have entry conditions below. No
+transport has been verified and no residual risk has been accepted.
+
+## Decisions before implementation
+
+1. **Limit the local HTTP trust claim.** A bearer proves possession to the
+   listener. It gives the host no assurance about who returned a result.
+   Restrict this configuration to machines where local port owners are
+   trusted. Require an explicit release decision on T003.
+2. **Remove client labels from default events.** A sanitized label can still
+   contain a secret or misleading identity. Correlate calls with server IDs.
+3. **Bind work to the originating request.** Two clients may choose the same
+   JSON-RPC ID. Scope replies, deadlines and cancellation to a server-owned
+   request record. Never let a late completion find a new recipient by ID.
+4. **Bound the entire calculation lifecycle.** A cancelled worker still
+   occupies capacity until it exits. Include validation, formatting, queued
+   output and shutdown in resource tests.
+5. **Keep future state out of a shared trust domain.** A handle visible to a
+   model can be copied. Agents sharing a token share a principal. Require
+   separate grants or isolated instances for mutually distrustful users.
+
+## Scope, assets and actors
+
+The security objective is one bounded calculation for the requesting
+client, with no access to other clients, user sessions or host services.
+Preserve the integrity of results and the operator's ability to stop the
+server even when a credential holder misbehaves.
+
+| Asset | Sensitivity | Permitted flow |
+| --- | --- | --- |
+| Local bearer, gateway credential, private handles | Secret | Credential owner and intended verifier only. Keep out of logs and model context. |
+| Operands, results, traces, future stack and history | Private | Requesting client only, apart from explicit synthetic development traces |
+| CLI and desktop sessions, provider keys, clipboard, files | Outside service authority | No access through tools, startup or recovery |
+| Catalog, schemas, numeric semantics and response routing | Integrity critical | Reviewed build to client through a trusted endpoint |
+| Event counts, timing, errors and readiness | Operator metadata | Bounded local stderr, subject to retention by the launcher |
+| CPU, memory, descriptors, queue slots and console | Shared availability | Finite budgets and fair scheduling |
+
+Assume a browser, unauthenticated local process, faulty harness, malicious
+credential holder or agent following hostile external instructions can
+supply arbitrary input. A legitimate client can also retry, disconnect or
+stall. Later deployments add remote users, intermediaries and administrators
+of the gateway and identity service.
+
+Trust the OS, installed executable, approved dependencies and operator to
+enforce local policy. A compromised account or administrator can read or
+replace resources within its authority. Filesystem modes cannot isolate
+programs under one UID. The server cannot control what an authorized host
+sends to a model or prove that a user intended a calculation. Use synthetic
+inputs for trials. Keep the server off machines outside these assumptions.
+
+## Data flows and trust boundaries
+
+```mermaid
+flowchart LR
+    Model["External model or content"] <-->|B1 plan and answer| Host["Agent host"]
+    Host <-->|B2 loopback HTTP| Admission["Admission and authentication"]
+    Harness["Harness"] <-->|B2| Admission
+    Files["Private runtime or credential files"] -->|B3| Admission
+    Files -->|B3| Harness
+    Admission <-->|B4 bounded messages| Dispatch["MCP and tool validation"]
+    Dispatch <-->|B5 request record| Worker["Isolated calculation"]
+    Worker <-->|B6 bounded operands| Math["Decimal and MPFR"]
+    Admission -->|B7 events| Console["Operator stderr"]
+    Dispatch -->|B7 events| Console
+```
+
+B1 includes the return path. An agent can misinterpret an accurate result.
+B2 includes unauthenticated bytes before routing. Optional stdio substitutes
+a trusted launch and private pipes. Unix mode substitutes verified peers
+and adds a socket path at B3. B4 separates protocol metadata from arguments.
+B5 owns cancellation and result delivery. B6 crosses into native libraries.
+B7 includes system logs, crash collection and any harness capturing stderr.
+
+```mermaid
+flowchart LR
+    Remote["Remote host"] <-->|B8 TLS and grant| Gateway["Gateway or approved tunnel"]
+    Gateway <-->|B9 dedicated authenticated route| Server["Calculator"]
+    Server <-->|B10 owner and revision| State["Private state and replay records"]
+    Server -->|B11 reviewed instructions| Trace["Bounded program trace"]
+```
+
+B8–B11 are future boundaries. Review each deployment route independently.
+A tunnel must document where identity is established and which component
+enforces policy. These diagrams grant no additional tools or connectivity.
+
+## Threat register
+
+Use the [OWASP threat modeling questions](https://owasp.org/www-community/Threat_Modeling)
+and [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats).
+S means spoofing, T tampering, R repudiation, I information disclosure,
+D denial of service and E elevation of privilege. Each row identifies
+the boundary, affected asset, required control and remaining exposure.
+IDs use the prefix `MCP-` in issue and test references.
+
+Ratings are design judgments before proposed controls. L/M/H mean low,
+medium and high. Likelihood ranges from an exceptional prerequisite through
+a plausible deployment mistake to routine untrusted input. Impact ranges
+from one recoverable request through degraded service to secret disclosure,
+cross-client access, silent result corruption or loss of the service.
+High impact with at least medium likelihood, or high likelihood with medium
+impact, rates High. Other material risks rate Medium. Reassess with evidence.
+
+### Local release
+
+All entries are **open**. The verification matrix assigns work and defines
+what evidence would close each finding.
+
+| ID | Boundary · STRIDE | Threat and affected asset | Likelihood / impact → risk | Control and residual exposure |
+| --- | --- | --- | --- | --- |
+| T001 | B5 · E | A service defect exposes the operator's account | M/H → High | Run without elevation, link core only and minimize inherited authority. Native process compromise still reaches OS-granted resources. |
+| T002 | B1/B4 · E | A valid agent requests an unapproved action | H/H → High | Enforce the MCP allowlist on every request. A valid but unintended calculation can still run. |
+| T003 | B2 · S/T/I | Wrong listener receives a bearer or substitutes a result | M/H → High | Restrict plain HTTP to trusted local port owners. Exact URLs and proxy bypass cannot authenticate a listener. |
+| T004 | B2/B5 · D | Slow input, connections or output exhaust server capacity | H/H → High | Enforce admission and write budgets before buffering. Shared credentials still allow contention. |
+| T005 | B3 · I | Inherited secrets or open descriptors expose unrelated services | M/H → High | Minimize launcher environment and inherited descriptors. Parent processes retain their own secrets. |
+| T006 | B7 · I | Logs, traces or dumps retain calculations and tokens | M/H → High | Fixed fields, synthetic trace only and reviewed dump policy. Operator capture persists outside the process. |
+| T007 | B5/B6 · T/I | Shared worker state or reused IDs misroute results | M/H → High | Isolate backend and request lifetime, verify library thread safety. Shared process faults remain possible. |
+| T008 | B6 · D | A native operation exceeds the cooperative deadline | M/H → High | Bound each operation and measure worst cases. A timer cannot interrupt an active native call. |
+| T009 | B1/B7 · S/R | Labels or reflected errors mislead the operator or model | H/M → High | Fixed descriptions, codes and server IDs. Events establish observed activity only. |
+| T010 | B1/B5 · D | An authorized model repeatedly invokes tools | H/M → High | Bound concurrency and admission rate, budget live trials at the host. The server cannot cap provider charges. |
+| T011 | B6 · T/E | A compromised dependency changes execution | L/H → Medium | Review provenance, versions and updates on both architectures. Unknown defects remain possible. |
+| T012 | B2/B4 · T/E | Compatibility handling skips newer validation | M/H → High | Explicit revision dispatch with common security checks. Legacy semantics require separate review. |
+| T013 | B4/B5 · E | Catalog changes accidentally expose Story or terminal operations | M/H → High | Freeze the approved set in independent tests. Each addition requires review. |
+| T014 | B3 · S/I | Unsafe file lifecycle discloses or replaces credentials | M/H → High | Descriptor checks, private storage, exclusive creation and owned cleanup. Same-UID interference remains in scope of operator trust. |
+| T015 | B4 · T | Ambiguous JSON or inconsistent metadata changes dispatch | H/H → High | Strict single parse, duplicate detection and schema checks. Client implementations may disagree on invalid input. |
+| T016 | B1/B6 · T | Rounded or ill-conditioned results are treated as exact | H/M → High | Separate stored and displayed values and disclose limits. An agent can still select the wrong formula. |
+| T017 | B7 · R/D | Dropped or blocked events obscure failures or stall shutdown | M/M → Medium | Bound queues and count drops. Local diagnostics cannot provide a complete audit trail. |
+| T018 | B2 · S/E | Browser or unrelated client reaches a privileged route | M/H → High | Validate origin, authority, path and credential independently. Non-browser callers can omit Origin. |
+
+### Conditional features
+
+These findings are **deferred with the feature**. Reopen before enabling it.
+
+| ID | Boundary · STRIDE | Threat | Likelihood / impact → risk | Control and residual exposure |
+| --- | --- | --- | --- | --- |
+| T019 | B2/B3 · S/I | Adapter connects to a wrong peer or leaks protocol data | M/H → High | Verify both peers or private child pipes. Trust the launching account. |
+| T020 | B8/B9 · S/E | Gateway and backend disagree on caller or scope | M/H → High | Dedicated backend, verified context and direct-access denial. Gateway compromise remains privileged. |
+| T021 | B8 · I/E | Expired or revoked grant retains access | M/H → High | Audience, expiry and revocation enforcement. Bound and publish cache delay. |
+| T022 | B10 · I/E | A handle escapes through model context | M/H → High | Prefer host-held secrets and caller-scoped references. A shared principal cannot isolate hostile clients. |
+| T023 | B10 · T/R | Retry, cancellation or close commits a write twice | M/H → High | Atomic revision and replay rules. After expiry the client may need reconciliation. |
+| T024 | B10 · D | History and retry records exhaust memory | H/M → High | Reserve bounded capacity before writes. New operations may be refused. |
+| T025 | B11 · E/D | Program input reaches general execution or unbounded work | M/H → High | Dedicated grammar and work budgets. Keep execution disabled if isolation is uncertain. |
+
+## Verification matrix
+
+Use disposable instances, isolated XDG roots, synthetic secrets and
+loopback fixtures. Keep real hosts and provider calls opt-in. Record
+the threat ID in test names or comments. A planned test is open until
+there is a reproducible result for the relevant build and transport.
+
+| Findings | Owner milestone | Evidence required |
+| --- | --- | --- |
+| T001, T005 | 1A, 3D | Inspect linked targets and launch environment. Check a clean launcher with dummy environment and descriptor canaries. Exercise startup and a calculation with personal directories unavailable. |
+| T002, T013 | 2B–2C, each 4.x addition | Compare discovery and actual permissions to an independent five-token fixture. Reject aliases, quoted actions, units, profiles and provider or file actions. Verify a subsequent clean call. |
+| T003 | 1C–1E, 3A–3D | With synthetic credentials check exact destination, proxy bypass, no redirects, busy port, restart and rotation. Record the operator trust assumption separately. These tests cannot establish server identity. |
+| T004, T010 | 1B, 2D, 3B, 6B | Measure peak memory, descriptors, queue depth and healthy-client latency under bounded concurrent, stalled and sequential loads. Verify overload responses, rate recovery and shutdown. Enforce the live host call budget independently. |
+| T006, T009, T017 | 1F, 2F, 3B | Place distinct canaries in labels, headers, IDs, invalid tokens and results. Capture all diagnostics on success, refusal and startup failure. Verify trace restrictions, bounded blocked stderr, drop counts and documented host dump settings. |
+| T007 | 2D, 3B | Reuse an ID across clients with distinct results. Disconnect one, reuse a worker, cancel and reconnect. Verify exact ownership, one terminal outcome per request and no stale delivery. Compare parallel and serial results. |
+| T008 | 2D, 3C, Phase 4 | Measure largest allowed intermediates, time spent inside each operation and cancellation latency on both architectures. Verify capacity is released only on worker exit. Restrict operations or isolate workers if bounds fail. |
+| T011 | 1B, 3D, upgrades | Record build sources, package versions and relevant advisories. Retest supported Qt and arithmetic library configurations after updates. |
+| T012, T015 | 1.0, 2A, 2E, 3B | Demonstrate nested duplicate rejection before object construction. Run the protocol matrix for each supported revision. Reject ambiguous version selection and malformed metadata before dispatch. |
+| T014 | 1C–1D, 3A | Exercise insecure paths, replacement, interruption and stale files on both reader and writer. Verify unrelated files survive shutdown and old tokens fail after rotation. |
+| T016 | 2B, 3C, 4G | Check independent references, ties, cancellation, magnitude limits and insufficient precision. Verify changing display digits preserves the stored value. |
+| T018 | 1E, 3B | Test absent and invalid Origin, duplicate headers, wrong authority and path, missing credential and forged identity headers. Confirm zero unauthorized dispatches. |
+| T019 | 3E–3F | Check child cleanup, clean stdout, wrong peer refusal, socket replacement and adapter disconnect. |
+| T020, T021 | 5A–5E | Test direct access denial, caller separation, wrong audience, scope, expiry, credential stripping and measured revocation delay on each approved route. |
+| T022–T024 | 7A–7C | Inspect model-visible context for handle leakage. Verify cross-grant denial, retry races, stale revisions, both history branches, expiry, capacity and close during commit. |
+| T025 | 8A–8C | Check every instruction against an independent grammar fixture. Reject external effects, enforce work and trace limits and preserve the original calculator on all failures. |
+
+## Implementation evidence and open decisions
+
+- [Restricted evaluation](../../src/restricted.cpp) already validates a plan
+  and uses an isolated backend. [Engine examples](../../tests/omarpn_tests.cpp)
+  exercise the catalog. Iterating over that catalog alone cannot detect
+  unintended additions. Keep a separate approved list for T013.
+- The evaluator checks time between operations. [Decimal](../../src/decimal.cpp)
+  varies working precision with exponent. Verify the linked library's
+  thread-safety configuration using [MPFR build information](https://www.mpfr.org/mpfr-current/mpfr.html)
+  before parallel operation. Serialize execution if that guarantee is absent.
+- In 1B choose sustained request and burst limits after measuring discovery
+  and normal calculator workloads. Include failed authentication and cheap
+  methods in global admission control. Keep synthetic trials independent of
+  live billing limits. Document the shared-token fairness limitation.
+- In 3D document a minimal foreground launch and assess an optional hardened
+  Linux service. Evaluate filesystem and network restrictions, no privilege
+  escalation, descriptor and process limits, memory limits and crash dump
+  policy. Verify required runtime storage and loopback still work. Do not
+  claim containment from an operation allowlist alone.
+- Before Phase 5 compare each proposed route with the [MCP security guidance](https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices).
+  Before Phase 7 demonstrate a host mechanism that keeps secrets outside
+  model-visible tool arguments and results, or revise the trust model and
+  review it before exposing state.
+
+## Review and release decisions
+
+The milestone implementer records evidence. The release maintainer reviews
+the residual risk. Keep a decision record with ID, affected revision and
+deployment, date, reviewer, test results, remaining exposure, disposition
+and reassessment trigger. Use **open**, **verified**, **accepted** or
+**deferred**. Acceptance needs an explicit rationale and scope. A deferred
+feature stays disabled. No unresolved High finding may ship without verified
+mitigation or explicit acceptance. Mandatory protocol and access controls
+still apply.
+
+| Checkpoint | Decision |
+| --- | --- |
+| MCP.1.0 | Review assumptions, register and parser evidence before building the listener |
+| 1B | Select a transport stack only after demonstrating bounded reception |
+| Phase 2 exit | Confirm isolation, cancellation, numerical contract and protocol enforcement |
+| Phase 3 exit | Review every applicable finding, especially T003, and document supported local environments |
+| Phase 4 changes | Repeat permission, numerical and workload checks for each operation |
+| Phase 5 entry | Update the remote diagram, gateway trust and revocation model before deployment |
+| Phase 6 entry | Verify synthetic inputs, host data sharing and independent call budgets |
+| Phase 7 entry | Review isolation, handle custody, replay and retention before stateful calls |
+| Phase 8 entry | Review program authority and resource bounds before any execution |
+
+Revisit affected rows when dependencies, protocol revisions, transports,
+privileges, logging destinations or tool permissions change. Keep retired
+IDs stable so prior release decisions remain traceable.

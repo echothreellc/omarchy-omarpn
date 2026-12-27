@@ -3,7 +3,7 @@
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
 exists today. The executable, tools, harness and commands below are proposed.
-See the [roadmap](../../ROADMAP.md#optional-mcp-server).
+Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
 
 Start it in a terminal, watch a client connect, and see which tools the agent
 uses, how long they take and whether they succeed. The agent gets its own
@@ -93,17 +93,17 @@ might show the following events across both runs.
 
 ```text
 OmaRPN MCP   http://127.0.0.1:4848/mcp   auth=local   profile=MCP
-18:42:03 discovery  request=1 label=harness    method=tools/list tools=1
-18:42:03 started    call=1 label=harness    tool=calculate tokens=8
+18:42:03 discovery  request=1 method=tools/list tools=1
+18:42:03 started    call=1 tool=calculate tokens=8
 18:42:03 finished   call=1 status=ok elapsed_ms=2
 18:43:11 rejected   request=3 status=unauthorized
-18:43:12 started    call=2 label=agent-host tool=calculate tokens=8
+18:43:12 started    call=2 tool=calculate tokens=8
 18:43:12 finished   call=2 status=ok elapsed_ms=1
 18:43:13 summary    calls=2 ok=2 rejected=1 cancelled=0
 ```
 
 Request and call numbers use separate server counters. Only dispatched
-tools count as calls. Labels are sanitized self-reports. Hosts may cache discovery or answer without calling a tool. Show only observed
+tools count as calls. Hosts may cache discovery or answer without calling a tool. Show only observed
 activity. Ctrl+C stops accepting requests, cancels outstanding work and
 removes only the ephemeral token it created.
 
@@ -238,8 +238,12 @@ implementation before building the listener. Keep dependencies optional.
 5. Validate the envelope, metadata, tool schema and complete token plan.
    Queue bounded work fairly. Pass the remaining deadline to the evaluator.
    Bound queued output and discard late results after cancellation.
+   Bind replies and cancellation to a server-owned request record. Clients
+   may reuse JSON-RPC IDs. Keep cancelled workers charged against capacity
+   until they exit. Verify library thread safety before enabling parallelism.
 
-Limit work globally, per connection and per credential. Start with one
+Measure and set sustained and burst rate limits in 1B, including discovery
+and authentication failures. Limit work globally, per connection and per credential. Start with one
 outstanding evaluation per connection. A shared local token represents
 one principal, so its quota covers all local clients. Neither loopback IP
 nor a self-reported label distinguishes callers. Test a healthy client
@@ -544,8 +548,8 @@ rejected and cancelled calls separately. Offer the same event fields as
 JSON lines on stderr for the harness. Keep logs ephemeral by default.
 
 Default logs omit raw requests, prompts, operands, stack values, results,
-free-form errors, paths, credentials and arbitrary client IDs. Limit and escape any
-client label, including terminal controls and misleading Unicode. Map unknown
+free-form errors, paths, credentials, client IDs and client labels. Even
+escaped labels can disclose secrets or suggest an unverified identity. Map unknown
 tools to a fixed label. Rate-limit repeated messages and summarize dropped
 events. A result belongs on the requesting client's channel. An agent host
 may send that result to a remote model. Explain this when configuring access.
@@ -581,7 +585,10 @@ backend execution through a convenience tool.
 ## Private transactions and recovery
 
 Stateless `calculate` always starts empty. Later, `open_calculator` allocates
-private in-memory state and returns an opaque, unguessable handle. Bind it to
+private in-memory state and returns an opaque, unguessable handle to a
+trusted host component. Keep secret handles outside model context. Resolve
+model-visible references within the caller’s grant. Require isolated
+instances or distinct grants for mutually distrustful clients. Bind it to
 the authenticated caller and grant. On local instances sharing one token,
 the handle is an additional secret. Require both on every stateful call.
 Never infer ownership from a TCP connection, source IP, client label or
@@ -626,7 +633,10 @@ after a failed sequence and after the next undo and redo.
 
 ## Phased delivery
 
-Each milestone is a proposed, separately testable commit. **Phase 3 is the
+Use the [verification matrix](MCP-THREAT-MODEL.md#verification-matrix)
+at each milestone and record [release decisions](MCP-THREAT-MODEL.md#review-and-release-decisions)
+before enabling the affected capability. Each milestone is a proposed,
+separately testable commit. **Phase 3 is the
 first usable local release.** Phases 4, 5 and 6 can start independently
 after Phase 3. Remote trials require Phase 5. The optional stateful and
 program tools do not block the stateless service.
@@ -640,7 +650,7 @@ transport to be enabled.
 
 ### Phase 1 — TCP listener and operator console
 
-- [ ] **0** Before listener implementation, record the local threat model,
+- [ ] **0** Before listener implementation, review the [local threat model](MCP-THREAT-MODEL.md),
   budgets, authentication assumptions and protocol contracts. Select a
   duplicate-aware JSON parser and demonstrate rejection on nested fixtures.
   Use commit prefix `MCP.1.0`, then `MCP.1.1A`, `MCP.1.1B` and so on.
