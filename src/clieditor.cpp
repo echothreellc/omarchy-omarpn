@@ -130,6 +130,57 @@ QByteArray paint(const QString &line) {
     return result;
 }
 
+// A lone Esc is Cancel. Leave CSI, SS3 and Meta sequences to libedit.
+bool standaloneEscape() {
+    pollfd input{STDIN_FILENO, POLLIN, 0};
+    return poll(&input, 1, 50) == 0;
+}
+
+int readCharacter(EditLine *line, wchar_t *ch, el_rfunc_t reader) {
+    el_wset(line, EL_GETCFN, EL_BUILTIN_GETCFN);
+    const int n = el_wgetc(line, ch);
+    el_wset(line, EL_GETCFN, reader);
+    if (n == 1 && *ch == 27 && standaloneEscape()) *ch = 7;
+    return n;
+}
+
+int responseCharacter(EditLine *line, wchar_t *ch) {
+    return readCharacter(line, ch, responseCharacter);
+}
+
+int nextCharacter(EditLine *, wchar_t *);
+
+unsigned char cancelDraft(EditLine *line, int) {
+    auto &e = editor();
+    if (!e.allowDrop && !e.continuing) return CC_EOF; // Decline a confirmation.
+    if (e.continuing) {
+        printf("\n%s ", QObject::tr("Discard draft? [y/N]").toUtf8().constData());
+        fflush(stdout);
+        wchar_t ch;
+        QString answer;
+        while (readCharacter(line, &ch, nextCharacter) == 1) {
+            if (ch == '\r' || ch == '\n') {
+                if (answer == "y" || answer == "yes") {
+                    if (el_wreplacestr(line, L"/cancel") != 0) return CC_ERROR;
+                    putchar('\n');
+                    return CC_NEWLINE;
+                }
+                break;
+            }
+            if (ch < 32 || ch > 126) break;
+            answer += QChar(char(ch)).toLower();
+            putchar(ch);
+            fflush(stdout);
+        }
+        return CC_REDISPLAY;
+    }
+    const auto *info = el_wline(line);
+    el_cursor(line, int(info->lastchar - info->cursor));
+    el_deletestr(line, int(info->lastchar - info->buffer));
+    e.pendingCompletion.clear();
+    return CC_REFRESH;
+}
+
 // Paint only the display. libedit keeps ownership of the unstyled line,
 // cursor, completion and incremental search buffers.
 int nextCharacter(EditLine *el, wchar_t *ch) {
@@ -162,10 +213,7 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
         }
     }
     // Delegate decoding, key sequences and signals to libedit's own reader.
-    el_wset(el, EL_GETCFN, EL_BUILTIN_GETCFN);
-    const int n = el_wgetc(el, ch);
-    el_wset(el, EL_GETCFN, nextCharacter);
-    return n;
+    return readCharacter(el, ch, nextCharacter);
 }
 
 char *prompt(EditLine *) { return editor().prompt.data(); }
@@ -186,6 +234,8 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
     el_set(e.line, EL_ADDFN, "backspace", "Erase a character or drop X", backspaceKey);
     el_set(e.line, EL_BIND, "^?", "backspace", nullptr);
     el_set(e.line, EL_BIND, "^H", "backspace", nullptr);
+    el_set(e.line, EL_ADDFN, "cancel-draft", "Cancel draft", cancelDraft);
+    el_set(e.line, EL_BIND, "^G", "cancel-draft", nullptr);
     e.highlight = highlight;
     el_wset(e.line, EL_GETCFN, nextCharacter);
 }
@@ -416,6 +466,7 @@ Line responseEditor(bool privateInput) {
     if (!line) return owner;
     el_set(line, EL_EDITOR, "emacs");
     el_set(line, EL_SIGNAL, privateInput ? 0 : 1);
+    if (!privateInput) el_wset(line, EL_GETCFN, responseCharacter);
     if (privateInput) {
         el_set(line, EL_SETTY, "-d", "-isig", nullptr);
         el_wset(line, EL_GETCFN, privateCharacter);

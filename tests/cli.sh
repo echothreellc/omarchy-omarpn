@@ -1330,6 +1330,10 @@ EOF
     session=$(printf '2 idn lu\tsize\n[[3 4]] lq\tsize\n[[1 2 3]] qr\tsize\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  { 2 2 }'*'X 1  { 1 1 }'*'X 1  { 3 3 }'* ]]
+    # Standalone Esc needs a gap before the next key. Ctrl+G does not.
+    session=$({ printf '99\033'; sleep .3; printf '49 sqrt\n88\001\007100 sqrt\n<<\n2\007n\n * >> twice sto\n3 twice\n<<\n3\007y\n12 3 /\n/quit\n'; } |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'X 1  7'*'X 1  10'*'Discard draft?'*'X 1  6'*'Discard draft?'*'X 1  4'* ]]
     # Tab inserts text, with a trailing space for a unique match.
     session=$(printf "49 sqr\t\neul\tln\n60_mp\t1_m/s conv\t\n2 radi_us sto\nradi_\trcl\n'rad\trcl +\nsq\t\trt\n/quit\n" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)

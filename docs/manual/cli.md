@@ -153,6 +153,11 @@ and `2 result` keep their RPN syntax. Shell help remains available with
 
 ## Editing and completion
 
+[Esc and Ctrl+G](README.md#cancelling-an-interaction) clear an unfinished
+line without executing it or adding it to history. On a continuation line,
+type `y` and press Enter to discard the whole draft. Press Enter alone to
+keep editing. Esc waits briefly for a possible cursor or Alt key sequence.
+
 The CLI leaves function keys to your terminal and libedit configuration.
 Type `/help` for commands, `status` for calculator modes or `stack` to inspect
 levels. The [desktop shortcuts](desktop.md#keyboard) apply to `omarpn`.
@@ -161,7 +166,7 @@ Use **↑** and **↓** to recall commands across launches. Use **←** and
 **→** to move the cursor, edit the line, then press **Enter** to run it.
 Press **Ctrl+R** and type part of a command to search backward through
 history. Press **Ctrl+R** again for an older match, **Enter** to run the
-match, or **Ctrl+G** to cancel. Search includes saved commands unless you
+match, or **Esc** or **Ctrl+G** to cancel. Search includes saved commands unless you
 started with `--fresh`.
 
 Commands and control words are lowercase and case-sensitive. The register
