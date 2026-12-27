@@ -102,8 +102,9 @@ int main(int argc, char **argv) {
             CHECK(value.error() == Restricted::Error::None);
             CHECK(value.display() == (op.keepsY ? "170" : op.expected));
             CHECK(Calculation::evaluate(Profile::Story, tokens).error() == Restricted::Error::InvalidToken);
+            const QStringList approved{"^","ln","log","pi","euler","sin","cos","tan"};
             CHECK(Calculation::evaluate(Profile::MCP, tokens, {}, QDeadlineTimer::Forever, allowed).error() ==
-                  Restricted::Error::InvalidToken);
+                  (approved.contains(op.token) ? Restricted::Error::None : Restricted::Error::InvalidToken));
         }
         auto run = [&](QStringList tokens, unsigned long turn = 360) {
             return Calculation::evaluate(Profile::Story, tokens, {}, QDeadlineTimer::Forever, allowed, turn);

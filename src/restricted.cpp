@@ -41,7 +41,13 @@ const QList<Restricted::Operation> &Restricted::catalog(Profile profile) {
 
     // Review additions independently for each caller.
     static const QList<Operation> story{add, subtract, multiply, divide, root};
-    static const QList<Operation> mcp{add, subtract, multiply, divide, root};
+    static const auto mcp = [] {
+        QList<Operation> reviewed{add, subtract, multiply, divide, root};
+        const QStringList tokens{"^", "ln", "log", "pi", "euler", "sin", "cos", "tan"};
+        for (const auto &op : functions())
+            if (tokens.contains(op.token)) reviewed.append(op);
+        return reviewed;
+    }();
     static const QList<Operation> none;
     switch (profile) {
     case Profile::Story: return story;
@@ -84,7 +90,7 @@ Restricted::Calculation Restricted::Calculation::evaluate(
             if (digits > 64 || !literal.match(number).hasMatch()) return Calculation(Error::InvalidToken, token).at(i);
             plan.append(nullptr);
         } else {
-            if (depth < op->operands.size()) return Calculation(Error::Underflow, token).at(i);
+            if (depth < op->operands.size()) return Calculation(Error::Underflow, token, depth).at(i);
             depth -= op->operands.size() - int(op->keepsY);
             plan.append(&*op);
         }

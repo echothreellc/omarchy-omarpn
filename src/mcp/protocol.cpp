@@ -105,14 +105,15 @@ bool matchesName(const QByteArray &header, const QJsonValue &source) {
     return header == expected;
 }
 
-Response toolResult(const QJsonValue &id, QJsonObject result, const QJsonObject &content,
+Response toolResult(const QString &name, const QJsonValue &id, QJsonObject result, const QJsonObject &content,
                     const QJsonObject &arguments, bool trace) {
     const auto tokens = arguments.value("tokens").toArray();
     Activity activity{"tools/call"};
+    activity.tool = name.toLatin1();
     activity.tokens = tokens.size();
     if (!content.value("ok").toBool()) {
         activity.code = content.value("error").toObject().value("code").toString().toLatin1();
-    } else if (trace) {
+    } else if (trace && name == "calculate") {
         // Only the reviewed decimal grammar can reach this branch. Never
         // include an unvalidated prefix, rejected token or extra argument.
         for (const auto &token : tokens) {
@@ -207,13 +208,18 @@ Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy, b
         result.insert("capabilities", QJsonObject{{"tools", QJsonObject{}}});
     } else if (method == "tools/list") {
         if (params.contains("cursor")) return invalid();
-        result.insert("tools", QJsonArray{toolDescription()});
+        result.insert("tools", tools());
     } else if (method == "tools/call") {
-        if (params.value("name") != "calculate") return error(-32602, "Unknown tool", id);
+        const auto name = params.value("name").toString();
+        bool known = false;
+        for (const auto tool : tools())
+            if (tool.toObject()["name"] == name) known = true;
+        if (!known || name.isEmpty()) return error(-32602, "Unknown tool", id);
+        if (params.contains("arguments") && !params.value("arguments").isObject()) return invalid();
         const auto arguments = params.value("arguments").toObject();
-        return Work{[id, result, arguments, trace](const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
-            return toolResult(id, result, calculate(arguments, cancelled, deadline), arguments, trace);
-        }, toolResult(id, result, timeoutResult(), arguments, false)};
+        return Work{[name, id, result, arguments, trace](const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+            return toolResult(name, id, result, executeTool(name, arguments, cancelled, deadline), arguments, trace);
+        }, toolResult(name, id, result, timeoutResult(), arguments, false)};
     } else {
         return error(-32601, "Method not found", id);
     }

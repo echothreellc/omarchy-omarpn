@@ -1,4 +1,5 @@
 """MCP-T002, T013, T015, T016. Independent permission and result fixtures."""
+from mcp_approved import TOOLS, SCALARS
 from http.client import HTTPResponse
 import json
 from pathlib import Path
@@ -35,13 +36,15 @@ def call(port, secret, **arguments):
 
 
 def verify(port, secret):
-    tool, = rpc(port, secret, "tools/list")["tools"]
+    tools = rpc(port, secret, "tools/list")["tools"]
+    assert [t["name"] for t in tools] == TOOLS
+    tool = tools[0]
     assert tool["name"] == "calculate" and tool["annotations"]["readOnlyHint"]
     schema = tool["inputSchema"]
     assert schema["required"] == ["tokens"] and not schema["additionalProperties"]
     props = schema["properties"]
     assert props["tokens"]["maxItems"] == 128
-    assert props["tokens"]["items"]["oneOf"][0]["enum"] == ["+", "-", "*", "/", "sqrt"]
+    assert props["tokens"]["items"]["oneOf"][0]["enum"] == SCALARS
     assert props["significantDigits"] == {"type": "integer", "minimum": 1, "maximum": 64, "default": 10}
     success, refusal = tool["outputSchema"]["oneOf"]
     assert set(success["required"]) == {"ok", "storageDigits", "result"}
@@ -77,7 +80,7 @@ def verify(port, secret):
     bad("TOKEN_LIMIT", tokens=["1"]*129)
     bad("STACK_LIMIT", 32, tokens=["1"]*33)
     bad("MAGNITUDE_LIMIT", 8, tokens=["9"*64] + ["9"*64, "*"]*4)
-    for token in ("pi", "sin", "fact", "^", "1e2", "1_m", "'+'", "add", "canary", "9"*65):
+    for token in ("square", "asin", "fact", "power", "1e2", "1_m", "'+'", "add", "canary", "9"*65):
         bad("INVALID_TOKEN", 0, tokens=[token])
     bad("INVALID_ARGUMENT", 0, tokens=[1])
     bad("INVALID_ARGUMENT", 0, tokens=[{"canary": "1"}])

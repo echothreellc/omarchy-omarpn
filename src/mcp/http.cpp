@@ -163,7 +163,7 @@ private:
             socket->reply(deadline.hasExpired() ? socket->timeout : response);
         };
         if (!server.submit(std::move(run), std::move(done))) return reply(503);
-        if (server.observe) server.observe(id, 100, elapsed.elapsed(), {"tools/call"});
+        if (server.observe) server.observe(id, 100, elapsed.elapsed(), timeout.activity);
         timer.start(int(deadline.remainingTime()));
     }
 
@@ -208,7 +208,7 @@ public:
         connect(this, &QTcpSocket::disconnected, this, [this] {
             timer.stop();
             if (cancelled && !cancelled->exchange(true) && server.observe)
-                server.observe(id, -2, elapsed.elapsed(), {"tools/call"});
+                server.observe(id, -2, elapsed.elapsed(), timeout.activity);
             if (server.observe) server.observe(id, -1, elapsed.elapsed(), {});
         });
         static const auto settings = callbacks();

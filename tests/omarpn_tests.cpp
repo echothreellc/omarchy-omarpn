@@ -276,6 +276,11 @@ private slots:
     void restrictedMcpPresentation() {
         using namespace Restricted;
         auto calculate = [](QStringList tokens) { return Calculation::evaluate(Profile::MCP, tokens); };
+        QCOMPARE(calculate({"1", "+"}).resultCount(), 1);
+        QCOMPARE(calculate({"2", "4096", "1", "+", "^"}).error(), Error::Magnitude);
+        QCOMPARE(calculate({"2", "10", "^"}).fullText(), "1024");
+        QCOMPARE(calculate({"pi"}).fullText(), Decimal::pi());
+        QCOMPARE(calculate({"euler"}).fullText(), Decimal::calculate("exp","1","0",0).value);
         const auto failure = calculate({"8","2","/","0","/"});
         QCOMPARE(failure.errorIndex(), 4);
         QVERIFY(failure.display(3).isEmpty());
@@ -305,7 +310,7 @@ private slots:
             for (const auto &op : catalog(profile)) {
                 const auto result = Calculation::evaluate(profile, op.example);
                 QCOMPARE(result.error(), Error::None);
-                QCOMPARE(result.fullText(), op.expected);
+                if (!op.operands.isEmpty()) QCOMPARE(result.fullText(), op.expected);
                 QCOMPARE(result.display(), op.expected);
             }
         }
@@ -373,7 +378,10 @@ private slots:
                 QCOMPARE(op.result, Type::Real);
                 for (auto type : op.operands) QCOMPARE(type, Type::Real);
             }
-            QCOMPARE(tokens, QStringList({"+", "-", "*", "/", "sqrt"}));
+            QStringList expected{"+", "-", "*", "/", "sqrt"};
+            if (profile == Profile::MCP)
+                expected << "^" << "ln" << "log" << "pi" << "euler" << "sin" << "cos" << "tan";
+            QCOMPARE(tokens, expected);
         }
         QVERIFY(catalog(static_cast<Profile>(99)).isEmpty());
     }

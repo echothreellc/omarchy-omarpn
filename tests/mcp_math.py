@@ -7,6 +7,7 @@ import sys
 from time import monotonic
 from types import SimpleNamespace
 
+from mcp_approved import SCALARS
 from mcp_harness import client_for, invoke
 
 
@@ -44,6 +45,46 @@ def verify(client):
         return data
 
     baseline(call)
+    def search(**args):
+        return invoke(client, serial, "tools/call", name="list_operations",
+                      arguments=args)["structuredContent"]
+
+    operations = search()["operations"]
+    assert [op["token"] for op in operations if op["tool"] == "calculate"] == SCALARS
+    assert [op["token"] for op in search(query="compound interest")["operations"]] == ["^"]
+    assert search(query=".*")["operations"] == []
+    assert not search(query="x"*65)["ok"] and not search(profile="Story")["ok"]
+    for op in operations:
+        args = {"angleUnit": "deg"} if op["token"] in ("sin", "cos", "tan") else {}
+        assert call(op["tool"], op["example"], **args)["ok"], op
+
+    def scalar(text, **args):
+        return call("calculate", text.split(), **args)
+
+    assert scalar("2 10 ^")["result"]["value"] == "1024"
+    assert scalar("1 -4096 ^")["result"]["value"] == "1"
+    assert scalar("1 4096 1 + ^")["error"]["code"] == "MAGNITUDE_LIMIT"
+    assert scalar("2 -4097 ^")["error"]["tokenIndex"] == 2
+    assert scalar("1 ln")["result"]["value"] == "0"
+    assert scalar("100 log")["result"]["value"] == "2"
+    for text in ("0 ln", "-1 log", "-2 0.5 ^"):
+        assert scalar(text)["error"]["code"] == "DOMAIN_ERROR"
+    assert scalar("pi")["result"]["value"].startswith("3.141592653589793238462643383279502884")
+    assert scalar("euler")["result"]["value"].startswith("2.71828182845904523536028747135266249")
+    for token in ("pi", "euler"):
+        assert scalar("1 " + token)["error"]["code"] == "RESULT_COUNT"
+    for token in ("sin", "cos", "tan"):
+        assert scalar("0 " + token)["error"]["code"] == "INVALID_ARGUMENT"
+    assert scalar("30 sin", angleUnit="deg")["result"]["value"] == "0.5"
+    assert scalar("200 cos", angleUnit="grad")["result"]["value"] == "-1"
+    assert scalar("pi cos", angleUnit="rad")["result"]["value"] == "-1"
+    assert scalar("90 tan", angleUnit="deg")["error"]["code"] == "DOMAIN_ERROR"
+    assert scalar("45 tan", angleUnit="deg")["result"]["value"] == "1"
+    assert not scalar("0 sin", angleUnit="degrees")["ok"]
+    error = scalar("1 +")["error"]
+    assert (error["tokenIndex"], error["required"], error["available"]) == (1, 2, 1)
+    loan = "350000 0.0625 12 / * 1 1 0.0625 12 / + -360 ^ - /"
+    assert scalar(loan, significantDigits=6)["result"]["display"] == "2155.01"
 
 
 if __name__ == "__main__":

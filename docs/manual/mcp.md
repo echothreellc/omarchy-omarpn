@@ -3,10 +3,20 @@
 [Manual](README.md) · [Build instructions](../development/DEVELOPMENT.md#optional-mcp-listener)
 
 `omarpn-mcp` is an optional Linux executable. It runs independently of the
-desktop and terminal sessions. The only tool, `calculate`, accepts decimal
-strings and the operators `+`, `-`, `*`, `/` and `sqrt`. Each call starts
-empty and returns one real value as a string. For example,
+desktop and terminal sessions. All tools are stateless. Use
+`list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
+Only canonical tokens execute. Search terms are for discovery.
+
+`calculate` accepts decimal strings and `+`, `-`, `*`, `/`, `sqrt`, `^`,
+`ln`, `log` (base ten), `pi`, `euler`, `sin`, `cos` and `tan`.
+Each calculation starts empty and returns one real value as a string. For example,
 `{"tokens":["3","3","*","4","4","*","+","sqrt"]}` returns 5.
+For powers use base then exponent. The exponent must be between −4096
+and 4096. Trigonometry requires `angleUnit` set to `deg`, `rad` or `grad`.
+For example, `{"tokens":["30","sin"],"angleUnit":"deg"}` returns 0.5.
+Choose 1–64 `significantDigits` for display. Values are stored with up to
+64 significant digits after each step. Cancellation can reduce accuracy.
+
 Agents may send both inputs and answers to their provider.
 
 ## Install and verify

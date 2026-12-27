@@ -1,4 +1,5 @@
 """MCP-T012/T015. Pinned 2026-07-28 discovery, listing and HTTP metadata."""
+from mcp_approved import TOOLS
 from http.client import HTTPResponse
 import json
 from pathlib import Path
@@ -39,7 +40,7 @@ def verify(port, secret):
         assert info["name"] == "omarpn-mcp" and info["version"]
         return result
 
-    assert [t["name"] for t in post(message("tools/list"))["tools"]] == ["calculate"]  # no prior discovery
+    assert [t["name"] for t in post(message("tools/list"))["tools"]] == TOOLS  # no prior discovery
     for id in ("", "λ" * 64, 0, 2**53 + 1, -(2**63), 2**63 - 1):
         discovery = post(message(id=id))
         assert discovery["supportedVersions"] == [VERSION]

@@ -7,7 +7,7 @@
 #include <cmath>
 
 namespace Mcp {
-QJsonObject toolDescription() {
+static QJsonObject toolDescription() {
     static const auto description = [] {
         QFile schema(":/mcp/calculate.json");
         if (!schema.open(QIODevice::ReadOnly)) return QJsonObject{};
@@ -16,12 +16,10 @@ QJsonObject toolDescription() {
     return description;
 }
 
-namespace {
-QJsonObject failure(const char *code, const char *message, int index = -1) {
+QJsonObject failure(const char *code, const char *message, int index) {
     QJsonObject error{{"code", code}, {"message", message}};
     if (index >= 0) error.insert("tokenIndex", index);
     return {{"ok", false}, {"error", error}};
-}
 }
 
 QJsonObject timeoutResult() {
@@ -32,9 +30,13 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
                       QDeadlineTimer deadline) {
     using namespace Restricted;
     const auto precision = arguments.value("significantDigits");
+    const auto angle = arguments.value("angleUnit");
+    static const QMap<QString, unsigned long> turns{{"deg", 360}, {"rad", 0}, {"grad", 400}};
+    if (!angle.isUndefined() && !turns.contains(angle.toString()))
+        return failure("INVALID_ARGUMENT", "Choose deg, rad or grad.");
     if (!arguments.value("tokens").isArray() ||
-        arguments.size() != (precision.isUndefined() ? 1 : 2))
-        return failure("INVALID_ARGUMENT", "Expected tokens and optional significantDigits.");
+        arguments.size() != 1 + int(!precision.isUndefined()) + int(!angle.isUndefined()))
+        return failure("INVALID_ARGUMENT", "Expected tokens and optional significantDigits or angleUnit.");
     const double digits = precision.isUndefined() ? 10 : precision.toDouble();
     if (!precision.isUndefined() && (!precision.isDouble() || digits != std::trunc(digits)))
         return failure("INVALID_ARGUMENT", "significantDigits must be an integer.");
@@ -46,10 +48,13 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
     QStringList tokens;
     for (const auto &item : input) {
         if (!item.isString()) return failure("INVALID_ARGUMENT", "Expected a string token.", tokens.size());
-        tokens.append(item.toString());
+        const auto text = item.toString();
+        if (angle.isUndefined() && (text == "sin" || text == "cos" || text == "tan"))
+            return failure("INVALID_ARGUMENT", "Trigonometry requires angleUnit.", tokens.size());
+        tokens.append(text);
     }
     const auto result = Calculation::evaluate(Profile::MCP, tokens,
-                                              [&] { return cancelled.load(); }, deadline);
+                                              [&] { return cancelled.load(); }, deadline, {}, turns.value(angle.toString(), 360));
     const auto index = result.errorIndex();
     switch (result.error()) {
     case Error::None:
@@ -59,7 +64,15 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
     case Error::InvalidToken: return failure("INVALID_TOKEN", "Unsupported token.", index);
     case Error::TokenLimit: return failure("TOKEN_LIMIT", "Too many tokens.");
     case Error::DepthLimit: return failure("STACK_LIMIT", "Maximum stack depth is 32.", index);
-    case Error::Underflow: return failure("STACK_UNDERFLOW", "Missing operand.", index);
+    case Error::Underflow: {
+        auto out = failure("STACK_UNDERFLOW", "Missing operand.", index);
+        auto detail = out["error"].toObject();
+        for (const auto &op : catalog(Profile::MCP))
+            if (op.token == result.errorToken()) detail["required"] = int(op.operands.size());
+        detail["available"] = result.resultCount();
+        out["error"] = detail;
+        return out;
+    }
     case Error::ResultCount: return failure("RESULT_COUNT", "Expected one final result.");
     case Error::Magnitude: return failure("MAGNITUDE_LIMIT", "Magnitude exceeds the limit.", index);
     case Error::Cancelled: return failure("CANCELLED", "Calculation cancelled.");
@@ -71,5 +84,52 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
     case Error::InvalidProfile: break;
     }
     return failure("INVALID_ARGUMENT", "Calculation unavailable.");
+}
+
+const QJsonArray &tools() {
+    static const QJsonArray descriptions{toolDescription(), QJsonObject{
+        {"name", "list_operations"},
+        {"description", "Find enabled RPN operations by token or topic. Omit query to list all."},
+        {"annotations", QJsonObject{{"readOnlyHint", true}, {"openWorldHint", false}}},
+        {"inputSchema", QJsonObject{{"type", "object"}, {"additionalProperties", false},
+            {"properties", QJsonObject{{"query", QJsonObject{{"type", "string"}, {"maxLength", 64}}}}}}}
+    }};
+    return descriptions;
+}
+
+static QJsonArray operations() {
+    QJsonArray entries;
+    for (const auto &op : Restricted::catalog(Restricted::Profile::MCP)) {
+        QString limit = "Real operands and result. Stored exponent magnitude <= 256.";
+        if (op.token == "^") limit = "Absolute exponent <= 4096. Real results only.";
+        if (op.token == "ln" || op.token == "log") limit = "x > 0";
+        if (op.token == "/") limit = "x != 0";
+        if (op.token == "sqrt") limit = "x >= 0";
+        if (op.angular) limit = "Set angleUnit to deg, rad or grad. Example uses deg. Exclude poles.";
+        QJsonObject entry{{"tool", "calculate"}, {"token", op.token}, {"description", op.description},
+                          {"inputs", op.inputs().trimmed()}, {"result", "real"}, {"limits", limit},
+                          {"example", QJsonArray::fromStringList(op.example)},
+                          {"keywords", QJsonArray::fromStringList(op.aliases)}};
+        entries.append(entry);
+    }
+    return entries;
+}
+
+QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
+                        const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+    if (name == "calculate") return calculate(arguments, cancelled, deadline);
+    const auto query = arguments.value("query");
+    if (!arguments.isEmpty() && (arguments.size() != 1 || !query.isString() || query.toString().size() > 64))
+        return failure("INVALID_ARGUMENT", "Expected optional query up to 64 characters.");
+    static const auto catalog = operations();
+    QJsonArray matches;
+    const auto term = query.toString().trimmed();
+    for (const auto item : catalog) {
+        const auto op = item.toObject();
+        const auto text = op["description"].toString() + " " + op["keywords"].toVariant().toStringList().join(' ');
+        if (term == op["token"].toString() || text.contains(term, Qt::CaseInsensitive))
+            matches.append(op);
+    }
+    return {{"ok", true}, {"operations", matches}};
 }
 }

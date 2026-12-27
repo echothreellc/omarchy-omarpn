@@ -862,7 +862,7 @@ no server capabilities.
 
 ### Phase 4 — Reviewed mathematics
 
-- [ ] **4A** Add searchable operation descriptions, constants and bounded scalar functions
+- [x] **4A** Add searchable operation descriptions, constants and bounded scalar functions
   individually, including powers, logs and trigonometry with explicit angle units.
   Test the mortgage case and reject unsafe exponents before MPFR.
 - [ ] **4B** Add explicit quantities and conversions. Test both unit cases,

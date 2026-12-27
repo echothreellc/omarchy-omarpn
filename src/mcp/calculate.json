@@ -1,6 +1,6 @@
 {
   "name": "calculate",
-  "description": "Evaluate decimal arithmetic on an empty RPN stack. Supply signed decimal strings without exponents (up to 64 digits) and +, -, *, / or sqrt. Operands precede operators, numerator first for division. For example [\"3\",\"4\",\"+\"] gives 7. Maximum depth 32, one real result, 250 ms budget. Storage is limited to 64 significant digits, which does not guarantee accuracy after cancellation. significantDigits changes only the rounded display. No persistent effects.",
+  "description": "Evaluate decimal arithmetic on an empty RPN stack. Supply signed decimal strings without exponents (up to 64 digits) and +, -, *, /, sqrt, ^ (y raised to x, |x| <= 4096), ln, log (base 10), pi, euler, sin, cos, tan. Set angleUnit explicitly for trigonometry. Operands precede operators, numerator first for division. For example [\"3\",\"4\",\"+\"] gives 7. Maximum depth 32, one real result, 250 ms budget. Storage is limited to 64 significant digits, which does not guarantee accuracy after cancellation. significantDigits changes only the rounded display. No persistent effects.",
   "annotations": {"readOnlyHint": true, "openWorldHint": false},
   "inputSchema": {
     "type": "object",
@@ -12,11 +12,12 @@
         "items": {
           "type": "string", "maxLength": 66,
           "oneOf": [
-            {"enum": ["+", "-", "*", "/", "sqrt"]},
+            {"enum": ["+", "-", "*", "/", "sqrt", "^", "ln", "log", "pi", "euler", "sin", "cos", "tan"]},
             {"pattern": "^[+-]?[0-9]+(?:[.][0-9]+)?$"}
           ]
         }
       },
+      "angleUnit": {"enum": ["deg", "rad", "grad"]},
       "significantDigits": {"type": "integer", "minimum": 1, "maximum": 64, "default": 10}
     }
   },
@@ -51,6 +52,7 @@
                                 "STACK_LIMIT", "RESULT_COUNT", "DIVISION_BY_ZERO", "DOMAIN_ERROR",
                                 "MAGNITUDE_LIMIT", "UNSUPPORTED_PRECISION", "TIMEOUT", "CANCELLED"]},
               "message": {"type": "string"},
+              "required": {"type": "integer"}, "available": {"type": "integer"},
               "tokenIndex": {"type": "integer", "minimum": 0, "maximum": 127}
             }
           }

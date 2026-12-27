@@ -1,4 +1,5 @@
 """MCP-T012. Explicit 2025-06-18 compatibility without implicit fallback."""
+from mcp_approved import TOOLS
 from http.client import HTTPResponse
 import json
 from pathlib import Path
@@ -45,10 +46,12 @@ with tempfile.TemporaryDirectory() as tmp:
         post(port, token, listing, b"", 400)
         post(port, token, listing, header + b"Mcp-Method: tools/list\r\n", 400)
         assert exchange(port, discover(port, token)) == 400
-        tool, = post(port, token, listing)["tools"]
+        tools = post(port, token, listing)["tools"]
+        assert [t["name"] for t in tools] == TOOLS
+        tool = tools[0]
         assert tool["name"] == "calculate"
         call = {"jsonrpc": "2.0", "method": "tools/call", "id": 3, "params": {
-            "name": "calculate", "arguments": {"tokens": ["pi"]}}}
+            "name": "calculate", "arguments": {"tokens": ["fact"]}}}
         post(port, None, call, status=401)
         post(port, token, call, header + b"Origin: null\r\n", 403)
         assert post(port, token, call)["structuredContent"]["error"]["code"] == "INVALID_TOKEN"

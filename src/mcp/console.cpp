@@ -102,7 +102,7 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const Activity &
         ++connections;
         event("connected", fields);
     } else if (status == 100 || status == -2) {
-        fields.insert("tool", "calculate");
+        fields.insert("tool", QString::fromLatin1(activity.tool));
         if (status == -2) ++cancelled;
         event(status == 100 ? "started" : "cancelled", fields);
     } else if (status == -1) {
@@ -113,7 +113,7 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const Activity &
             ++admitted;
             if (!method.isEmpty()) fields.insert("method", QString::fromLatin1(method));
             if (method == "tools/call") {
-                fields.insert("tool", "calculate");
+                fields.insert("tool", QString::fromLatin1(activity.tool));
                 fields.insert("tokens", activity.tokens);
                 if (activity.code.isEmpty()) {
                     ++succeeded;

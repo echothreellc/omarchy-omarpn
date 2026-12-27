@@ -1,4 +1,5 @@
 """Stream framing, cancellation and private child lifecycle."""
+from mcp_approved import TOOLS
 import json
 import subprocess
 import sys
@@ -41,7 +42,8 @@ if __name__ == "__main__":
     replies = run(calculate(1) + cancel + frame("tools/list", "canary") + calculate("1"))
     assert [reply["id"] for reply in replies] == ["canary", "1"]
     schema = Path(__file__).resolve().parents[1] / "src/mcp/calculate.json"
-    assert replies[0]["result"]["tools"] == [json.loads(schema.read_text())]
+    assert [t["name"] for t in replies[0]["result"]["tools"]] == TOOLS
+    assert replies[0]["result"]["tools"][0] == json.loads(schema.read_text())
     assert replies[1]["result"]["structuredContent"]["result"]["value"] == "5"
     assert not run(b"x" * 16385 + b"\n" + calculate(2))
     assert not run(calculate(3)[:-1])

@@ -19,6 +19,7 @@ struct Request {
 struct Activity {
     QByteArray method{}, code{}, trace{};
     int tokens = -1;
+    QByteArray tool{};
 };
 
 struct Response {

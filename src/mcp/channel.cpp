@@ -23,6 +23,7 @@ class Channel final : public QObject {
         Flag cancelled;
         QTimer *timer;
         qint64 request, started;
+        Activity activity;
     };
     QHash<QByteArray, Pending> pending;
     bool closed = false;
@@ -33,7 +34,7 @@ class Channel final : public QObject {
         job.timer->deleteLater();
         *job.cancelled = true;
         server.console.connection(job.request, response ? response->status : -2,
-                                  age.elapsed() - job.started, response ? response->activity : Activity{});
+                                  age.elapsed() - job.started, response ? response->activity : job.activity);
         if (response) reply(*response);
     }
 
@@ -85,7 +86,7 @@ class Channel final : public QObject {
         }
 
         auto job = std::get<Work>(std::move(result));
-        server.console.connection(request, 100, 0, {});
+        server.console.connection(request, 100, 0, job.timeout.activity);
         if (server.outstanding >= 16) {
             server.console.connection(request, job.timeout.status, age.elapsed() - started, job.timeout.activity);
             return reply(job.timeout);
@@ -94,7 +95,7 @@ class Channel final : public QObject {
         const auto id = frame.id;
         auto flag = std::make_shared<std::atomic_bool>(false);
         auto *timer = new QTimer(this);
-        pending.insert(id, {flag, timer, request, started});
+        pending.insert(id, {flag, timer, request, started, job.timeout.activity});
         timer->setSingleShot(true);
         timer->setTimerType(Qt::PreciseTimer);
         connect(timer, &QTimer::timeout, this, [this, id, flag, timeout = job.timeout] {

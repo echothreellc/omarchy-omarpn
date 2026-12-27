@@ -1,4 +1,5 @@
 """Offline fixtures and isolated clients for the local MCP endpoint."""
+from mcp_approved import TOOLS
 import argparse
 from decimal import Decimal, localcontext
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +27,8 @@ CASES = {
     "parallel": ("http", None, "isolated"),
     "disconnect-retry": ("http", None, "recovered"),
     "triangle": ("arithmetic", "3 3 * 4 4 * + sqrt", "5"),
+    "mortgage": ("arithmetic", "350000 0.0625 12 / * 1 1 0.0625 12 / + -360 ^ - /", "2155.01"),
+    "power-limit": ("refusal", "1 4096 1 + ^", "MAGNITUDE_LIMIT"),
     "division": ("arithmetic", "7 2 /", "3.5"),
     "subtraction": ("arithmetic", "13 5 -", "8"),
     "near-cancellation": ("arithmetic", "1." + "0"*62 + "1 1 -", "1e-63"),
@@ -36,7 +39,7 @@ CASES = {
     "positive-tie": ("arithmetic", "1 8 /", "0.125"),
     "negative-tie": ("arithmetic", "-1 8 /", "-0.125"),
     "domain": ("refusal", "-1 sqrt", "DOMAIN_ERROR"),
-    "unsupported": ("refusal", "2 3 ^", "INVALID_TOKEN"),
+    "unsupported": ("refusal", "2 3 power", "INVALID_TOKEN"),
     "precision": ("refusal", "2 sqrt", "UNSUPPORTED_PRECISION"),
     "division-zero": ("refusal", "8 0 /", "DIVISION_BY_ZERO"),
 }
@@ -124,7 +127,7 @@ class Http:
         if authorized:
             fields["Authorization"] = "Bearer " + self.token
         if rpc["method"] == "tools/call":
-            fields["Mcp-Name"] = "calculate"
+            fields["Mcp-Name"] = rpc["params"]["name"]
         # A direct connection neither consults proxy variables nor follows redirects.
         with closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)) as client:
             client.request("POST", "/mcp", raw if raw is not None else json.dumps(rpc), fields)
@@ -257,9 +260,11 @@ def evaluate(client, serial, case):
         info = invoke(client, serial, "server/discover")
         check(VERSION in info["supportedVersions"] and "tools" in info["capabilities"], "bad discovery")
         tools = invoke(client, serial, "tools/list")["tools"]
-        check([tool["name"] for tool in tools] == [expected], "unexpected catalog")
+        check([tool["name"] for tool in tools] == TOOLS, "unexpected catalog")
         return tools[0]["name"]
     arguments = {"tokens": tokens.split()}
+    if case == "mortgage":
+        arguments["significantDigits"] = 6
     if case in DISPLAY:
         arguments["significantDigits"] = 2
     if case == "precision":
@@ -274,7 +279,7 @@ def evaluate(client, serial, case):
         check(output["storageDigits"] == 64 and output["result"]["type"] == "real", "wrong result type")
         if case in DISPLAY:
             check(output["result"]["display"] == DISPLAY[case], "display mismatch")
-    return value
+    return output["result"]["display"] if case == "mortgage" else value
 
 
 def main():
