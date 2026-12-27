@@ -1191,7 +1191,7 @@ EOF
     # Transfer completions, paths with spaces and explicit replacement approval.
     session=$(printf '[1 2]\n/exp\tvec\t~/two words.csv\n[3 4]\n/export vector ~/two words.csv\nn\n/imp\tvect\t~/two w\t\nstack\n/quit\n' |
         HOME="$XDG_STATE_HOME" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $(cat "$XDG_STATE_HOME/two words.csv") == '1,2' && $session == *'Replace '*'[y/N]'*'X 1  [1 2]'* ]]
+    [[ $(cat "$XDG_STATE_HOME/two words.csv") == '1,2' && $session == *'Replace '*'[y/N]? '*'X 1  [1 2]'* ]]
     session=$(printf '[3 4]\n/export vector ~/two words.csv\ny\n/import vector ~/two words.csv\n/quit\n' |
         HOME="$XDG_STATE_HOME" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
     [[ $(cat "$XDG_STATE_HOME/two words.csv") == '3,4' && $session == *'Imported '* ]]

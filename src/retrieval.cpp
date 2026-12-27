@@ -225,7 +225,7 @@ QString Client::retrieval(const QString &action, const QString &question, const 
         if (!evidence.value(Role::Embedding).revision.isEmpty()) return "probe = revision available";
         const auto requested = generation;
         const auto model = settings.value("llm_embedding_model");
-        const auto prompt = QObject::tr("Send one public embedding request to %1 (%2)? Charges may apply. [y/N]");
+        const auto prompt = QObject::tr("Send one public embedding request to %1 (%2)? Charges may apply.");
         auto target = questionDestination();
         target.probeText = prefixFor(model, false) + "OmaRPN. A square has four equal sides.";
         const bool allowed = confirmProbe ? confirmProbe(target) : confirm && confirm(prompt.arg(base.toString(), model));
@@ -270,7 +270,7 @@ QString Client::retrieval(const QString &action, const QString &question, const 
     }
     if (action == "clear") {
         const auto key = cacheKey();
-        if (key.isEmpty() && (!confirm || !confirm(QObject::tr("Clear all cached catalog vectors? [y/N]"))))
+        if (key.isEmpty() && (!confirm || !confirm(QObject::tr("Clear all cached catalog vectors?"))))
             return statusLocal();
         index = functionIndex = {};
         databaseBytes = -1;

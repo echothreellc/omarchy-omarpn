@@ -43,7 +43,7 @@ void questionPrompt(const QuestionDestination &target, Line line, Field field) {
     }
     line(QObject::tr("Charges may apply."), ConsentStyle::Cost);
     line({});
-    line(probe ? QObject::tr("Send this sample? [y/N]") :
-                 QObject::tr("Allow sending questions? [y/N]"), ConsentStyle::Heading);
+    line(probe ? QObject::tr("Send this sample?") :
+                 QObject::tr("Allow sending questions?"), ConsentStyle::Heading);
 }
 }

@@ -391,7 +391,7 @@ bool Workspace::configure(const QString &args, QTextStream &output, QTextStream 
     const bool single = Config::registry().contains(key);
     if ((op == "set" && single && !value.isEmpty()) || (op == "unset" && single && value.isEmpty()) ||
         args == "reset" || args == "reload") {
-        if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences? [y/N]")))) return false;
+        if (op == "reset" && (!confirm || !confirm(QObject::tr("Reset all preferences?")))) return false;
         const auto previous = preferences;
         bool cleared = false;
         if (!preferences.write(key, value, errors, op == "reload", &cleared)) return false;

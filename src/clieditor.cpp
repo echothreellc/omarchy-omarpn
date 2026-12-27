@@ -38,6 +38,7 @@ struct Editor {
     History *history = history_init();
     const Backend *engine = nullptr;
     bool fresh = false, continuing = false;
+    QByteArray confirmation;
     bool highlight = false;
     QString question;
     bool allowDrop = false, dropped = false;
@@ -155,7 +156,7 @@ unsigned char cancelDraft(EditLine *line, int) {
     auto &e = editor();
     if (!e.allowDrop && !e.continuing) return CC_EOF; // Decline a confirmation.
     if (e.continuing) {
-        printf("\n%s ", QObject::tr("Discard draft? [y/N]").toUtf8().constData());
+        printf("\n%s\n%s", QObject::tr("Discard draft?").toUtf8().constData(), e.confirmation.constData());
         fflush(stdout);
         wchar_t ch;
         QString answer;
@@ -220,7 +221,7 @@ int nextCharacter(EditLine *el, wchar_t *ch) {
 char *prompt(EditLine *) { return editor().prompt.data(); }
 }
 
-void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
+void CliEditor::setup(const Backend &engine, bool fresh, bool highlight, const QByteArray &confirmation) {
     auto &e = editor();
     e.engine = &engine;
     e.fresh = fresh;
@@ -238,6 +239,7 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight) {
     el_set(e.line, EL_ADDFN, "cancel-draft", "Cancel draft", cancelDraft);
     el_set(e.line, EL_BIND, "^G", "cancel-draft", nullptr);
     e.highlight = highlight;
+    e.confirmation = confirmation;
     el_wset(e.line, EL_GETCFN, nextCharacter);
 }
 
@@ -287,7 +289,7 @@ struct PromptMode {
 bool CliEditor::confirmModel(const QString &prompt) {
     PromptMode mode;
     if (!mode.active) return false;
-    fprintf(stdout, "%s ", prompt.toUtf8().constData());
+    fprintf(stdout, "%s\n%s", prompt.toUtf8().constData(), editor().confirmation.constData());
     fflush(stdout);
     QByteArray answer;
     bool accepted = false;

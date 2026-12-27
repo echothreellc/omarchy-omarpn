@@ -93,7 +93,7 @@ public:
     bool open(bool color, bool highlight);
     Event next(int timeout = 75);
     bool program(const Backend::ProgramDisplay &lcd, const QString &prompt,
-                 const Draft *answer, bool overwrite);
+                 const Draft *answer, bool overwrite, bool confirming = false);
     void nativeSelection();
     bool copyText(const QString &text);
     bool small() const;
@@ -106,7 +106,7 @@ public:
     int sourceWidth() const;
     void repaint();
     bool runEditor(const QString &executable, const QStringList &arguments);
-    bool ask(const QString &message, QString &answer, bool cancellable = true);
+    bool ask(const QString &message, QString &answer, bool cancellable = true, bool confirming = false);
     bool confirm(const QString &message);
     bool confirmModel(const QString &message);
     bool freshInput();

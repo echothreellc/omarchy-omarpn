@@ -116,7 +116,7 @@ bool Client::authorize(const Confirm &confirm, bool embedding) {
     if (networkHttp(base))
         prompt << QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text.");
     prompt << QObject::tr("Charges may apply.") << ""
-           << QObject::tr("Allow sending your questions to %1? [y/N]").arg(binding());
+           << QObject::tr("Allow sending your questions to %1?").arg(binding());
     approved = confirm && confirm(prompt.join('\n')) && requested == generation;
     return approved;
 }

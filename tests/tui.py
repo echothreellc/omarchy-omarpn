@@ -1733,8 +1733,9 @@ else:
         t.expect(b"X 1")
         t.expect(b"1/3_m")
         t.send(f11 + b"d")
-        t.expect(b"Delete level 1? [y/N]")
-        t.expect(b"?")
+        t.expect(b"Delete level 1?")
+        marker = re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", t.expect(b"?"))
+        assert marker.endswith(b"[y/N]"), marker
         t.send(b"n\r\x0c")
         t.expect(b"Stack Inspector")
         t.send(b"dy\r\x0c")

@@ -135,7 +135,7 @@ void Workspace::programActions(Event event, Screen &screen) {
     const auto session = commands.sessions.name();
     QString target;
     if (remove) {
-        if (!screen.confirm(QObject::tr("Delete %1? [y/N]").arg(item.key))) return;
+        if (!screen.confirm(QObject::tr("Delete %1?").arg(item.key))) return;
     } else {
         if (!screen.ask(QObject::tr("New name"), target)) return;
         if (!Backend::definitionName(target) || engine.variables().contains(target)) {
@@ -152,7 +152,7 @@ void Workspace::programActions(Event event, Screen &screen) {
             source.status = "<< … >>    '" + target + "(x)=…'";
             return;
         }
-        if (c == 'r' && !screen.confirm(QObject::tr("Rename %1? References stay unchanged. [y/N]").arg(item.key))) return;
+        if (c == 'r' && !screen.confirm(QObject::tr("Rename %1? References stay unchanged.").arg(item.key))) return;
     }
     const auto result = commands.editDefinition(session, {remove ? Edit::Remove : c == 'c' ? Edit::Duplicate : Edit::Rename,
                                                            item.key, item.payload, target, {}});

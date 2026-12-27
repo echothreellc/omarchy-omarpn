@@ -5,7 +5,7 @@
 class Backend;
 
 namespace CliEditor {
-void setup(const Backend &engine, bool fresh, bool highlight);
+void setup(const Backend &engine, bool fresh, bool highlight, const QByteArray &confirmation);
 void resetHistory(int limit, const QList<QByteArray> &lines);
 void remember(const QByteArray &command);
 bool isQuestion(const QString &line);

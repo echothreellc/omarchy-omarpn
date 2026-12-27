@@ -67,7 +67,7 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
         }
     };
     sessions.confirmDelete = [&](const QString &name) {
-        return screen.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
+        return screen.confirm(QObject::tr("Delete session '%1' and all its history?").arg(name));
     };
     const auto result = workspace.startup(engine);
     if (!result.ok()) output << diagnostic(result);

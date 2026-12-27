@@ -149,6 +149,12 @@ class Terminal:
         self.send("\x1b\x0c")
         self.expect("Stack [")
 
+    def confirmation(self):
+        raw = b""
+        while b"[y/N]?" not in plain_text(raw):
+            raw += self.expect("?") + b"?"
+        return raw
+
     def expect(self, token):
         token = token.encode()
         deadline = time.monotonic() + 5
@@ -281,19 +287,19 @@ def check_security(env, server, config, native):
         term.send("/llm test\r")
         term.expect("Test Result:")
         failure = term.expect("llm_api_key_env")
-        assert b"[y/N]" not in failure
+        assert b"[y/N]" not in plain_text(failure)
         assert b"\x1b[31m" in failure, failure
     if vectors and not tui:
         with terminal(env, "--fresh") as term:
             for key in ("\x03", "\x04", "\x1b"):
                 term.send("/ask private-consent\r")
-                term.expect("[y/N]")
+                term.confirmation()
                 term.send(key)
                 term.expect("Cancelled")
                 term.expect("omarpn>")
             term.send("/ask killed-secret\x01\x0bprivate-denied\r")
             term.expect("Allow sending questions to this provider?")
-            term.expect("[y/N]")
+            term.confirmation()
             term.send("n\r")
             term.expect("Cancelled")
             assert not server.calls
@@ -302,22 +308,21 @@ def check_security(env, server, config, native):
         # Missing credentials stop the request before any socket opens.
         term.send("/ask fixture question\r")
         if vectors:
-            prompt = term.expect("[y/N]")
+            prompt = term.confirmation()
             assert b"Unencrypted HTTP" in prompt and b"Charges may apply." in prompt
             assert b"MISSING_FIXTURE_KEY" in prompt and b"192.0.2.1:11434" in prompt
-            term.expect("?")  # Input marker after [y/N].
             assert b"llm_provider=" not in prompt and b"Embedding model" in prompt
             assert b"\x1b[31m" in prompt and b"\x1b[33m" in prompt
             term.send("\r")
             term.expect("Cancelled")
             term.send("/ask fixture question\r")
-            term.expect("[y/N]")
+            term.confirmation()
             term.send("Y\r" if native else "YeS\r")
             term.expect("llm_api_key_env")
             term.send("/ask repeated question\r")
-            assert b"[y/N]" not in term.expect("llm_api_key_env")
+            assert b"[y/N]" not in plain_text(term.expect("llm_api_key_env"))
         else:
-            assert b"[y/N]" not in term.expect("No question was sent")
+            assert b"[y/N]" not in plain_text(term.expect("No question was sent"))
             if tui:
                 term.close_report()
     assert not server.calls
@@ -340,7 +345,7 @@ def check_security(env, server, config, native):
         provider = "Ollama" if native else "OpenAI-compatible"
         if tui:
             term.expect("Available Models")
-        assert b"[y/N]" not in term.expect("Provider: " + provider)
+        assert b"[y/N]" not in plain_text(term.expect("Provider: " + provider))
         endpoint = f"http://127.0.0.1:{server.server_port}" + ("" if native else "/v1")
         term.expect("API endpoint: " + endpoint)
         term.expect("Solver model: demo")
@@ -355,7 +360,7 @@ def check_security(env, server, config, native):
         if tui:
             term.close_report()
         term.send("/llm test\r")
-        assert b"[y/N]" not in term.expect("Test Result:")
+        assert b"[y/N]" not in plain_text(term.expect("Test Result:"))
         result_style = term.expect("2 + 2 = 4")
         assert (b"\x1b[32m" if tui else b"\x1b[1;32m") in result_style, result_style
         assert len(server.calls) == 1
@@ -413,7 +418,7 @@ def check_security(env, server, config, native):
         with terminal(env, "--fresh") as term:
             term.send("/llm models\r")
             output = term.expect(expected)
-            assert b"private-canary" not in output and b"[y/N]" not in output
+            assert b"private-canary" not in output and b"[y/N]" not in plain_text(output)
         assert len(server.calls) == 1, (mode, [call[:2] for call in server.calls])
         server.calls.clear()
     server.mode = "normal"
@@ -654,7 +659,7 @@ def check_tui_ask(env, server):
         term.expect("•")
         term.expect("Cancel")
         term.send("private trip\r")
-        assert b"[y/N]" not in term.expect("How many hours?")
+        assert b"[y/N]" not in plain_text(term.expect("How many hours?"))
         term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("Scroll")
         term.send(" !! /quit\r")
@@ -855,7 +860,7 @@ def check_review(env, server, config, execution):
         term.send("/llm inspect on\r")
         term.expect("scrollback")
         term.send("/ask private price 20% off\r")
-        assert b"[y/N]" not in term.expect("Question: private price 20% off")
+        assert b"[y/N]" not in plain_text(term.expect("Question: private price 20% off"))
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
         term.expect("RPN: 100 0 /")
@@ -977,7 +982,7 @@ def check_review(env, server, config, execution):
     server.mode = "normal"
 
 
-def plain_checklist(raw):
+def plain_text(raw):
     return re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", raw)
 
 
@@ -990,7 +995,7 @@ def check_setup(root, env, server):
         term.send("/llm status\r")
         raw = term.expect("Local readiness")
         assert not re.search(rb"\x1b\[[0-9;]*3[123]m", raw)
-        assert "○ Provider".encode() in plain_checklist(raw)
+        assert "○ Provider".encode() in plain_text(raw)
         if tui:
             term.close_report()
     with terminal(profile) as term:
@@ -1000,7 +1005,7 @@ def check_setup(root, env, server):
             assert "\x1b[31m✗".encode() in raw
             if b"yay -S" in raw:
                 assert re.search(rb"\x1b\[(?:0;)?1myay -S", raw)
-            before = plain_checklist(raw)
+            before = plain_text(raw)
             assert b"Use your own server" not in before
             for label in ("Story Problem Solver — Setup", "Local requirements", "sqlite-vec",
                           "Model configuration", "○ Solver model", "/config set llm_model"):
@@ -1024,14 +1029,14 @@ def check_setup(root, env, server):
         term.expect("Local requirements")
         local = term.expect("Model configuration")
         assert local.count("\x1b[32m✓".encode()) == 2
-        assert "✓ sqlite-vec".encode() in plain_checklist(local)
+        assert "✓ sqlite-vec".encode() in plain_text(local)
         for label, example in (("Provider", "llm_provider ollama"),
                                ("Server URL", "llm_url http://localhost:11434"),
                                ("Solver model", "llm_model gemma4:26b"),
                                ("Decision model", "llm_decision_model nimble:latest"),
                                ("Embedding model", "llm_embedding_model nomic-embed-text:v1.5")):
             row = term.expect("/config set " + example)
-            assert "\x1b[33m○".encode() in row and ("○ " + label).encode() in plain_checklist(row), row
+            assert "\x1b[33m○".encode() in row and ("○ " + label).encode() in plain_text(row), row
             assert re.search(rb"\x1b\[(?:0;)?1m$", row), row
         term.expect("Use your own server")
         term.send("clear\r")
@@ -1043,7 +1048,7 @@ def check_setup(root, env, server):
         term.send("/ask /config set llm_model private-question\r")
         term.expect("Model configuration")
         reopened = term.expect("/config set llm_url http://localhost:11434")
-        assert "✓ Provider".encode() in plain_checklist(reopened) and b"ollama" in reopened, reopened
+        assert "✓ Provider".encode() in plain_text(reopened) and b"ollama" in reopened, reopened
         assert b"/config set llm_provider" not in reopened
         assert b"\x1b[2m" in reopened or b"\x1b[0;2m" in reopened, reopened
         assert "private-question" not in settings.read_text()
@@ -1060,7 +1065,7 @@ def check_setup(root, env, server):
         term.expect("Setup complete")
         assert not server.calls
         term.send("/ask fresh question\r")
-        term.expect("[y/N]")
+        term.confirmation()
         term.send("n\r")
         term.expect("Cancelled")
     assert not server.calls
@@ -1120,7 +1125,7 @@ highlight = {highlight}
         assert not server.calls
         term.send("/llm capabilities test\r")
         report = term.expect("Example passed, enforcement unknown")
-        assert b"[y/N]" not in report and b"Solver model" in report
+        assert b"[y/N]" not in plain_text(report) and b"Solver model" in report
         assert b"\x1b[32m" in report and "✓".encode() in report
         term.expect("Decision model  ·  classifier")
         term.expect("Embedding model  ·  embed")
@@ -1200,7 +1205,8 @@ highlight = {highlight}
                 for answer in ("", "YES"):
                     term.send("/llm retrieval probe\r")
                     term.expect("Check the embedding model?")
-                    prompt = term.expect("Send this sample? [y/N]")
+                    prompt = term.confirmation()
+                    assert b"Send this sample?" in prompt
                     assert b"Embedding model" in prompt and b"FIXTURE_KEY" in prompt
                     assert b"fixture-only" not in prompt and b"Decision model" not in prompt
                     assert b"OmaRPN. A square has four equal sides." in prompt
@@ -1216,7 +1222,7 @@ highlight = {highlight}
                 term.expect("sqlite-vec unavailable")
                 assert not server.calls
             else:
-                assert b"[y/N]" not in term.expect("Indexing batch 1 of ")
+                assert b"[y/N]" not in plain_text(term.expect("Indexing batch 1 of "))
                 term.expect("function percent 1.0000")
                 term.expect("selected =")
                 assert server.calls[-1][3]["input"] == ["private discount !!"]
@@ -1323,13 +1329,13 @@ highlight = {highlight}
         term.expect("Story Problem Solver")
         raw = term.expect("Model configuration")
         assert ("\x1b[32m✓" if vectors else "\x1b[31m✗").encode() in raw
-        local = plain_checklist(raw)
+        local = plain_text(raw)
         marker = "✓" if vectors else "○" if "✗ SQLite".encode() in local else "✗"
         assert (marker + " sqlite-vec").encode() in local, local
         models = term.expect("Local readiness")
         assert models.count("\x1b[32m✓".encode()) >= 5
         for label in ("✓ Solver model", "demo", "✓ Decision model", "classifier", "✓ Embedding model", "embed"):
-            assert label.encode() in plain_checklist(models), models
+            assert label.encode() in plain_text(models), models
         term.expect("Ready" if vectors else "Blocked")
         term.expect("Provider connection")
         term.expect("Not tested")
@@ -1344,7 +1350,7 @@ highlight = {highlight}
             term.expect("47123")
             term.send("/ask private-blocked-question\r")
             before = term.expect("No question was sent")
-            assert b"[y/N]" not in before and b"Setup complete" not in before
+            assert b"[y/N]" not in plain_text(before) and b"Setup complete" not in before
             if tui:
                 term.close_report()
             term.send("1 +\r")

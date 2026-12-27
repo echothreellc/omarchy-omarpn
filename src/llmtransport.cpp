@@ -290,7 +290,7 @@ Error Client::send(const Request &request, const Confirm &confirm, Completion do
     if (!diagnostic) {
         if (op == Operation::Models || op == Operation::Show) {
             const auto requested = generation;
-            if (!confirm || !confirm(QObject::tr("List models at %1? [y/N]").arg(binding())) ||
+            if (!confirm || !confirm(QObject::tr("List models at %1?").arg(binding())) ||
                 requested != generation) return Error::Consent;
         } else if (!authorize(confirm, embedding)) return Error::Consent;
     }

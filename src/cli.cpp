@@ -104,6 +104,9 @@ struct Palette {
         }
         return lines.join('\n');
     }
+    QString confirmationPrompt() const {
+        return "[" + style("y", "\033[32m") + "/" + bold("N") + "]" + label("?") + " ";
+    }
     QString questionPrompt(const Terminal::Llm::QuestionDestination &target) const {
         using Terminal::Llm::ConsentStyle;
         auto paint = [&](const QString &text, ConsentStyle kind) {
@@ -123,7 +126,7 @@ struct Palette {
             [&](const QString &key, const QString &value, ConsentStyle kind = ConsentStyle::Plain) {
                 lines << label(key.leftJustified(qMax(18, int(key.size()) + 2))) + paint(value, kind);
             });
-        return lines.join('\n') + "\n" + label("?");
+        return lines.join('\n');
     }
     QString hidden(qsizetype count) const {
         return style("  ⋮  " + QObject::tr("%1 more").arg(count), "\033[2;36m");
@@ -670,14 +673,14 @@ int main(int argc, char **argv) {
         attachProgramIO();
         sessions.persist();
         print(report, full);
-        CliEditor::setup(engine, fresh, colors.enabled && config.highlight);
+        CliEditor::setup(engine, fresh, colors.enabled && config.highlight, colors.confirmationPrompt().toUtf8());
         sessions.onAppend = CliEditor::remember;
         sessions.onReset = [](const History &history) {
             CliEditor::resetHistory(history.limit, history.lines);
         };
         sessions.onReset(commands);
         workspace.confirm = [&](const QString &message) {
-            output << message << ' ' << Qt::flush;
+            output << message << '\n' << colors.confirmationPrompt() << Qt::flush;
             QString answer;
             return CliEditor::read({}, answer) && QStringList{"y", "yes"}.contains(answer.trimmed().toLower());
         };
@@ -704,7 +707,7 @@ int main(int argc, char **argv) {
             return answer;
         };
         sessions.confirmDelete = [&](const QString &name) {
-            return workspace.confirm(QObject::tr("Delete session '%1' and all its history? [y/N]").arg(name));
+            return workspace.confirm(QObject::tr("Delete session '%1' and all its history?").arg(name));
         };
         workspace.onExpansion = [&](const QString &line) { output << line << Qt::endl; };
         QString line;

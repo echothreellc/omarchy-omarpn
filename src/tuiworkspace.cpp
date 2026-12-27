@@ -520,7 +520,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             return true;
         }
         if (key == Key::Enter || ch == L'r' || ch == L'd') {
-            if (ch == L'd' && !screen.confirm(QObject::tr("Delete level %1? [y/N]").arg(selection.level)))
+            if (ch == L'd' && !screen.confirm(QObject::tr("Delete level %1?").arg(selection.level)))
                 return true;
             using Action = Backend::StackAction;
             const auto action = ch == L'd' ? Action::Delete : ch == L'r' ? Action::Roll : Action::Pick;
@@ -588,7 +588,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             break;
         case Action::Clear:
         case Action::Back: key = Key::Escape; break;
-        case Action::Quit: return editing && !screen.confirm(QObject::tr("Discard draft? [y/N]"));
+        case Action::Quit: return editing && !screen.confirm(QObject::tr("Discard draft?"));
         case Action::Command: line = item.command; key = Key::Enter; break;
         default: return true;
         }
@@ -627,7 +627,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (key == Key::Escape) {
         if (draft.first() != draft.last()) { draft.moveTo(draft.cursor); return true; }
         if (draft.text.find(L'\n') != std::wstring::npos &&
-            !screen.confirm(QObject::tr("Discard draft? [y/N]"))) return true;
+            !screen.confirm(QObject::tr("Discard draft?"))) return true;
         key = Key::Cancel;
     }
     if (key == Key::Up || key == Key::Down) {

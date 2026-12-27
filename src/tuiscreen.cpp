@@ -335,7 +335,12 @@ void appHeader(const QString &label = {}, bool shortcut = false) {
 void inputLine(int row, const Draft &draft, const std::wstring &marker) {
     const int col = cells(marker) + 2;
     const int width = COLS - col - 1;
-    put(row, 1, marker, col - 2, A_BOLD | COLOR_PAIR(3));
+    if (marker == L"[y/N]?") {
+        put(row, 1, marker, col - 2);
+        put(row, 2, L"y", 1, COLOR_PAIR(2));
+        put(row, 4, L"N", 1, A_BOLD);
+        put(row, 6, L"?", 1, A_BOLD | COLOR_PAIR(3));
+    } else put(row, 1, marker, col - 2, A_BOLD | COLOR_PAIR(3));
     size_t start = draft.cursor;
     int left = 0;
     while (start && left + wcwidth(draft.text[start - 1]) < width)
@@ -600,7 +605,7 @@ static void drawHints(const QStringList &footer, int row = LINES - 1) {
 }
 
 bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
-                     const Draft *answer, bool overwrite) {
+                     const Draft *answer, bool overwrite, bool confirming) {
     if (pasting) return true;
     erase();
     track(false);
@@ -635,7 +640,7 @@ bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
         drawHints({QObject::tr("Esc / Ctrl+G  Cancel")});
         if (boxed) frame(input - 1, 0, input + 1, COLS);
         if (answer) {
-            const auto marker = prompt.endsWith("[y/N]") ? L"?" : overwrite ? L"_" : L">";
+            const auto marker = confirming ? L"[y/N]?" : overwrite ? L"_" : L">";
             inputLine(input, *answer, marker);
         }
     }
@@ -684,11 +689,11 @@ void Screen::repaint() {
     clearok(stdscr, true);
 }
 
-bool Screen::ask(const QString &message, QString &answer, bool cancellable) {
+bool Screen::ask(const QString &message, QString &answer, bool cancellable, bool confirming) {
     Draft response;
     bool redraw = true;
     while (true) {
-        if (redraw && !program({}, message, &response, false)) return false;
+        if (redraw && !program({}, message, &response, false, confirming)) return false;
         auto event = next();
         redraw = event.key != Key::Idle;
         if (event.key == Key::Close || event.key == Key::Error) {
@@ -717,7 +722,7 @@ bool Screen::confirmModel(const QString &message) {
     Draft answer;
     while (true) {
         if (small() || cells(printable(message)) > (LINES - 7) * (COLS - 4)) return false;
-        if (!program({}, message, &answer, false)) return false;
+        if (!program({}, message, &answer, false, true)) return false;
         const auto event = next();
         if (event.key == Key::Idle || event.key == Key::Redraw) continue;
         if (event.key == Key::Enter) return Terminal::Llm::acceptsPrompt(answer.text);
@@ -728,7 +733,7 @@ bool Screen::confirmModel(const QString &message) {
 
 bool Screen::confirm(const QString &message) {
     QString answer;
-    return ask(message, answer) && (answer.toLower() == "y" || answer.toLower() == "yes");
+    return ask(message, answer, true, true) && (answer.toLower() == "y" || answer.toLower() == "yes");
 }
 
 QString valueType(const QVariantMap &fields, const View &view) {
@@ -1055,12 +1060,12 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
         if (small()) resizeNotice();
         else {
             const int width = COLS - 4;
-            const auto layout = input ? input->layout(draftWidth()) : Layout{};
+            const auto layout = input && !destination ? input->layout(draftWidth()) : Layout{};
             // Share the divider on short screens. Reserve a scrollable row
             // even for a wrapped RPN draft at the 40 × 10 minimum.
             const int panelTop = feedback ? (LINES < 13 ? 3 : 4) : 1;
             const int bottom = LINES - (feedback ? 2 : 3);
-            const int lines = input ? qMin(draftHeight(layout), bottom - panelTop - 4) : 0;
+            const int lines = destination ? 1 : input ? qMin(draftHeight(layout), bottom - panelTop - 4) : 0;
             // Share the input border so the consent prompt fits at 80 × 24.
             const int panelBottom = destination ? LINES - lines - 3 : bottom - (input ? lines + 2 : 0);
             const int height = panelBottom - panelTop - 1;
@@ -1132,11 +1137,12 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             if (destination && !atEnd)
                 drawHints({"↓  " + QObject::tr("Scroll to answer"), "Esc  " + QObject::tr("Cancel")});
             else drawHints(footer);
-            if (input) {
+            if (destination && input) inputLine(LINES - 3, *input, L"[y/N]?");
+            else if (input) {
                 const bool color = (mode == StoryMode::Edit || mode == StoryMode::Setup) && engine && highlightInput;
                 const int top = LINES - lines - 2;
                 drawDraft(*input, layout, top, lines, color ? draftStyles(*input, *engine) : std::vector<int>{},
-                          mode == StoryMode::Normal || mode == StoryMode::Edit || mode == StoryMode::Consent);
+                          mode == StoryMode::Normal || mode == StoryMode::Edit);
             }
         }
         if (refresh() == ERR) return {Key::Error};
