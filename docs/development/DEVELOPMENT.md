@@ -343,6 +343,20 @@ A session restore, calculator change or successful acceptance invalidates
 the target. Discard it on cancellation or request replacement. The caller
 owns request identity and consent. The evaluator has no network or session I/O.
 
+## Compiler cache in CI
+
+The native jobs restore only `build/ccache`. Successful pushes to `main`
+can save a compressed snapshot once per UTC day for each architecture,
+task and GCC/ccache version pair. PRs and tags only read caches. Package
+jobs skip the cache entirely. Increment the schema prefix in
+`.github/ci/compiler-cache` to abandon old snapshots after a policy change.
+
+Each standard build gets 64 MiB, numerical comparisons 32 MiB, coverage
+224 MiB and x86_64 sanitizers 384 MiB. That budgets 1 GiB across seven
+jobs per daily generation. ccache evicts older objects before upload.
+GitHub manages eviction of whole snapshots. Toolchain changes can create
+extra generations, so check `gh cache list` when investigating cache churn.
+
 ## CI timing and retries
 
 After metadata validation, [Test](../../.github/workflows/test.yml) starts

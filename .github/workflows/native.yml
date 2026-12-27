@@ -58,10 +58,7 @@ jobs:
         run: |
           pacman -S --noconfirm --needed ccache
           runuser -u tester -- mkdir -p build/ccache
-          toolchain=$(pacman -Q gcc ccache | sha256sum | cut -d' ' -f1)
-          echo "prefix=omarpn-ccache-v1-$PACKAGE_ARCH-$TASK-$toolchain-" >> "$GITHUB_OUTPUT"
-          echo "CCACHE_DIR=$PWD/build/ccache" >> "$GITHUB_ENV"
-          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          .github/ci/compiler-cache
 
       - name: Restore compiled objects
         if: inputs.task != 'package'
@@ -69,7 +66,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/ccache
-          key: ${{ steps.compiler.outputs.prefix }}${{ github.sha }}
+          key: ${{ steps.compiler.outputs.key }}
           restore-keys: ${{ steps.compiler.outputs.prefix }}
 
       - name: Give the build user access to restored objects
@@ -145,10 +142,15 @@ jobs:
         if: inputs.task == 'sanitize'
         run: .github/ci/test-session bin/sanitize
 
-      - name: Save compiled objects from successful main builds
+      - name: Evict old objects before saving
+        id: cleanup
         if: >-
           success() && inputs.task != 'package' && github.event_name == 'push' &&
           github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+        run: runuser -u tester -- ccache --cleanup
+
+      - name: Save compiled objects from successful main builds
+        if: steps.cleanup.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/ccache
