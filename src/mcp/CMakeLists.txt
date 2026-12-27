@@ -60,3 +60,7 @@ set_tests_properties(mcp-legacy PROPERTIES TIMEOUT 45)
 add_test(NAME mcp-trace COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_trace.py
          $<TARGET_FILE:omarpn-mcp>)
 set_tests_properties(mcp-trace PROPERTIES TIMEOUT 45)
+add_test(NAME mcp-harness-http COMMAND ${PROJECT_SOURCE_DIR}/bin/mcp-test
+         --spawn $<TARGET_FILE:omarpn-mcp> --transport http --group all)
+add_test(NAME mcp-harness-options COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_harness_test.py
+         $<TARGET_FILE:omarpn-mcp>)

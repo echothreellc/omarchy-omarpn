@@ -36,7 +36,7 @@ MCP input. `--help` and `--version` exit without starting a server.
 | Transport | Proposed server command | Harness or client |
 | --- | --- | --- |
 | Streamable HTTP over TCP | `omarpn-mcp --http` | Attach with `bin/mcp-test --url http://127.0.0.1:4848/mcp` |
-| Stdio | `omarpn-mcp --stdio` | Launch a private child with `bin/mcp-test --spawn ./build/omarpn-mcp` |
+| Stdio | `omarpn-mcp --stdio` | Launch a private child with `bin/mcp-test --spawn ./build/mcp/omarpn-mcp` |
 | Unix domain socket | `omarpn-mcp --unix demo` | Attach with `bin/mcp-test --unix demo`, or use the adapter `omarpn-mcp connect --unix demo` |
 
 **Only the harness may default to stdio, and only when it launches the
@@ -64,7 +64,7 @@ a harness run alone.
 
 ## First run
 
-This walkthrough uses the planned HTTP build. Use a trusted local machine
+This walkthrough uses the [headless HTTP build](../development/DEVELOPMENT.md#optional-mcp-listener). Use a trusted local machine
 and a bearer token. Read the [local trust assumptions](#local-http-credentials)
 before configuring a persistent client. Use a gateway for HTTPS. Never expose the plain
 HTTP listener to another machine.
@@ -73,8 +73,8 @@ From the repository root, start the foreground server in terminal one.
 These two invocations are equivalent. Run just one.
 
 ```sh
-./build/omarpn-mcp --http
-./build/omarpn-mcp --http --bind 127.0.0.1 --port 4848
+./build/mcp/omarpn-mcp --http
+./build/mcp/omarpn-mcp --http --bind 127.0.0.1 --port 4848
 ```
 
 In terminal two, connect the independent harness. For the default loopback
@@ -756,7 +756,7 @@ receives a structured division error and successfully calculates again.
 
 ### Phase 3 — Connecting harness and local release
 
-- [ ] **3A** Build `bin/mcp-test` with offline `--list`, `--case`, `--group`
+- [x] **3A** Build `bin/mcp-test` with offline `--list`, `--case`, `--group`
   and explicit attach or spawn modes. Verify that only a harness-launched
   child defaults to stdio. Test unsupported defaults and explicit overrides.
   Support both local HTTP token policies. Never stop an operator's server.

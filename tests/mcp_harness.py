@@ -1,0 +1,202 @@
+"""Offline fixtures and isolated clients for the local MCP endpoint."""
+import argparse
+from contextlib import closing, contextmanager
+import http.client
+import itertools
+import json
+import os
+from pathlib import Path
+import re
+import select
+import stat
+import subprocess
+import tempfile
+
+VERSION = "2026-07-28"
+CASES = {
+    "discovery": ("protocol", None, "calculate"),
+    "triangle": ("arithmetic", "3 3 * 4 4 * + sqrt", "5"),
+    "division": ("arithmetic", "7 2 /", "3.5"),
+    "division-zero": ("refusal", "8 0 /", "DIVISION_BY_ZERO"),
+}
+
+
+class Failure(Exception):
+    pass
+
+
+def check(condition, message):
+    if not condition:
+        raise Failure(message)
+
+
+@contextmanager
+def directory(path, runtime=False):
+    check(path.startswith("/"), "absolute directory required")
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    fd = os.open("/", flags)
+    try:
+        parts = [part for part in path.split("/") if part]
+        check(parts, "private directory required")
+        for i, part in enumerate(parts):
+            check(part not in (".", ".."), "unsafe directory")
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+            info = os.fstat(fd)
+            owner, mode = info.st_uid, stat.S_IMODE(info.st_mode)
+            check(owner in (0, os.geteuid()) and
+                  (not mode & 0o022 or owner == 0 and mode & stat.S_ISVTX), "unsafe ancestor")
+            if i == len(parts)-1 or (runtime and i == len(parts)-2):
+                check(owner == os.geteuid() and mode == 0o700, "unsafe private directory")
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def credential(path, runtime):
+    parent, name = os.path.split(path)
+    with directory(parent, runtime) as fd:
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY
+        with os.fdopen(os.open(name, flags, dir_fd=fd), "rb", buffering=0) as stream:
+            info = os.fstat(stream.fileno())
+            check(info.st_uid == os.geteuid() and info.st_nlink == 1 and
+                  info.st_mode == stat.S_IFREG | 0o600, "unsafe token file")
+            data = stream.read(66)
+            check(re.fullmatch(rb"[a-f0-9]{64}\n?", data) and info.st_size == len(data),
+                  "invalid credential")
+            return data.strip().decode("ascii")
+
+
+class Http:
+    def __init__(self, url, runtime, token_file):
+        match = re.fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/mcp", url)
+        check(match and int(match[1]) <= 65535, "expected exact loopback MCP URL")
+        self.port = int(match[1])
+        if token_file is None:
+            check(runtime.startswith("/"), "missing runtime directory")
+            token_file = f"{runtime}/omarpn-mcp/{self.port}.token"
+            self.token = credential(token_file, True)
+        else:
+            self.token = credential(token_file, False)
+
+    def __call__(self, rpc):
+        fields = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                  "Authorization": "Bearer " + self.token, "MCP-Protocol-Version": VERSION,
+                  "Mcp-Method": rpc["method"]}
+        if rpc["method"] == "tools/call":
+            fields["Mcp-Name"] = "calculate"
+        # A direct connection neither consults proxy variables nor follows redirects.
+        with closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)) as client:
+            client.request("POST", "/mcp", json.dumps(rpc), fields)
+            with client.getresponse() as reply:
+                check(reply.status == 200, f"HTTP {reply.status}")
+                check(reply.headers.get_content_type() == "application/json", "wrong media type")
+                data = reply.read(32769)
+                check(len(data) <= 32768, "oversized response")
+                return json.loads(data)
+
+
+@contextmanager
+def client_for(args):
+    if args.url is not None:
+        yield Http(args.url, os.environ.get("XDG_RUNTIME_DIR", ""), args.token_file)
+        return
+    check(args.unix is None, "Unix transport unavailable")
+    mode = args.transport or "stdio"
+    with tempfile.TemporaryDirectory() as root:
+        env = {key: root for key in ("HOME", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME",
+                                    "XDG_STATE_HOME", "XDG_CACHE_HOME")}
+        env["PATH"] = "/usr/bin:/bin"
+        command = [str(Path(args.spawn).resolve(strict=True)), "--" + mode, "--json"]
+        if mode == "http":
+            command.extend(["--port", "0"])
+            if args.token_file is not None:
+                command.extend(["--token-file", args.token_file])
+        with subprocess.Popen(command, cwd=root, env=env, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+            try:
+                check(select.select([child.stderr], [], [], 8)[0], "readiness timeout")
+                line = child.stderr.readline(1025)
+                check(line.startswith(b"{"), "transport unavailable, select --transport explicitly")
+                ready = json.loads(line)
+                check(ready.get("event") == "ready", "child startup failed")
+                check(mode == "http", "transport unavailable")
+                yield Http(ready["url"], root, args.token_file)
+            finally:
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+                    raise Failure("child shutdown timeout")
+
+
+def invoke(client, serial, method, **params):
+    params["_meta"] = {"io.modelcontextprotocol/protocolVersion": VERSION,
+                       "io.modelcontextprotocol/clientCapabilities": {}}
+    number = next(serial)
+    reply = client({"jsonrpc": "2.0", "id": number, "method": method, "params": params})
+    check(reply["jsonrpc"] == "2.0" and reply["id"] == number and "error" not in reply, "invalid reply")
+    result = reply["result"]
+    check(result["resultType"] == "complete", "incomplete result")
+    return result
+
+
+def evaluate(client, serial, case):
+    group, tokens, expected = CASES[case]
+    if case == "discovery":
+        info = invoke(client, serial, "server/discover")
+        check(VERSION in info["supportedVersions"] and "tools" in info["capabilities"], "bad discovery")
+        tools = invoke(client, serial, "tools/list")["tools"]
+        check([tool["name"] for tool in tools] == [expected], "unexpected catalog")
+        return
+    result = invoke(client, serial, "tools/call", name="calculate", arguments={"tokens": tokens.split()})
+    output = result["structuredContent"]
+    failed = group == "refusal"
+    check(result["isError"] is failed and output["ok"] is not failed, "unexpected outcome")
+    check(json.loads(result["content"][0]["text"]) == output, "content mismatch")
+    value = output["error"]["code"] if failed else output["result"]["value"]
+    check(value == expected, "reference mismatch")
+
+
+def main():
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--list", action="store_true")
+    mode.add_argument("--spawn", metavar="BINARY")
+    mode.add_argument("--url")
+    mode.add_argument("--unix", metavar="NAME")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--case", choices=CASES)
+    selection.add_argument("--group", choices=sorted({"all", *(c[0] for c in CASES.values())}))
+    parser.add_argument("--transport", choices=["http", "stdio", "unix"])
+    parser.add_argument("--token-file")
+    args = parser.parse_args()
+    if args.transport and not args.spawn:
+        parser.error("--transport requires --spawn")
+    if args.token_file is not None and not (args.url or args.transport == "http"):
+        parser.error("--token-file requires HTTP")
+    cases = [key for key, value in CASES.items() if
+             (not args.case or args.case == key) and args.group in (None, "all", value[0])]
+    if args.list:
+        for case in cases:
+            print(CASES[case][0], case)
+        return 0
+    with client_for(args) as client:
+        serial = itertools.count(1)
+        for case in cases:
+            evaluate(client, serial, case)
+            expected = CASES[case][2]
+            print(f"PASS {case}  expected={expected}  actual={expected}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Failure as error:
+        raise SystemExit(f"FAIL {error}")
+    except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        raise SystemExit("FAIL invalid endpoint, credential or response")
