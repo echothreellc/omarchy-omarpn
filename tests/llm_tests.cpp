@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
     CHECK(config.assign("llm_api_key_env", "OMARPN_FIXTURE_KEY"));
     qunsetenv("OMARPN_FIXTURE_KEY");
     client.configure(config);
-    CHECK(client.start(chat, {}, [](Response) {}) == Error::Consent);
+    CHECK(client.start(chat, {}, [](Response) {}) == Error::Credential);
     CHECK(client.start(chat, yes, [](Response) {}) == Error::Credential);
     qputenv("OMARPN_FIXTURE_KEY", "fixture-only");
     CHECK(config.assign("llm_context_size", "4096"));
@@ -497,6 +497,9 @@ int main(int argc, char **argv) {
     CHECK(report.contains("Total 4 ? ?") && report.contains("embed 1 ? ?"));
     CHECK(!report.contains("fixture-only") && requests == count + 4);
     // The public batch grants neither personal-question nor model-list consent.
+    auto remote = config;
+    CHECK(remote.assign("llm_url", "https://models.example.org/v1"));
+    workspace.llm.configure(remote);
     auto question = chat;
     question.input = "private-question";
     CHECK(workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
@@ -504,8 +507,9 @@ int main(int argc, char **argv) {
     CHECK(workspace.llm.start(models, {}, [](Response) {}) == Error::Consent);
     CHECK(workspace.llm.authorize([](const QString &prompt) { return prompt.contains("your questions"); }));
     CHECK(workspace.llm.start(models, {}, [](Response) {}) == Error::Consent);
-    CHECK(workspace.llm.start(question, {}, [](Response r) { CHECK(r.error == Error::Cancelled); }) == Error::None);
     workspace.llm.configure(config);
+    CHECK(workspace.llm.start(question, {}, [](Response r) { CHECK(r.error == Error::Cancelled); }) == Error::None);
+    workspace.llm.configure(remote);
     CHECK(!workspace.llm.busy() && workspace.llm.start(question, {}, [](Response) {}) == Error::Consent);
     CHECK(workspace.llm.diagnostics("usage", {}).simplified().contains("Total 5 ? ?"));
     CHECK(!workspace.llm.authorize([&](const QString &) { workspace.llm.configure(config); return true; }));

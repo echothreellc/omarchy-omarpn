@@ -273,19 +273,51 @@ def check_security(env, server, config, native):
         if tui:
             term.expect("LLM Status")
             assert b"\x1b[31m" in term.expect("Using unencrypted communications to API")
-        term.expect("llm_consent = auto")
+        term.expect("llm_consent = no")
         if not tui:
             term.expect("Unencrypted HTTP")
         if tui:
             term.close_report()
         term.send("/llm test\r")
         assert b"[y/N]" not in term.expect("llm_api_key_env")
+    if vectors and not tui:
+        with terminal(env, "--fresh") as term:
+            for key in ("\x03", "\x04", "\x1b"):
+                term.send("/ask private-consent\r")
+                term.expect("[y/N]")
+                term.send(key)
+                term.expect("Cancelled")
+                term.expect("omarpn>")
+            term.send("/ask killed-secret\x01\x0bprivate-denied\r")
+            term.expect("Allow sending your questions")
+            term.expect("[y/N]")
+            term.send("n\r")
+            term.expect("Cancelled")
+            assert not server.calls
+            term.expect("omarpn>")
     with terminal(env, "--fresh") as term:
-        # The missing key stops the request before any socket opens.
+        # Missing credentials stop the request before any socket opens.
         term.send("/ask fixture question\r")
-        assert b"[y/N]" not in term.expect("llm_api_key_env" if vectors else "No question was sent")
-        if tui and not vectors:
-            term.close_report()
+        if vectors:
+            prompt = term.expect("[y/N]")
+            assert b"Unencrypted HTTP" in prompt and b"Charges may apply." in prompt
+            assert b"MISSING_FIXTURE_KEY" in prompt and b"192.0.2.1:11434" in prompt
+            if tui:
+                assert b"llm_provider=" not in prompt and b"Embedding model" in prompt
+                assert b"\x1b[31m" in prompt and b"\x1b[33m" in prompt
+            term.send("\r")
+            term.expect("Cancelled")
+            term.send("/ask fixture question\r")
+            term.expect("[y/N]")
+            term.send("y\r")
+            term.expect("llm_api_key_env")
+            term.send("/ask repeated question\r")
+            assert b"[y/N]" not in term.expect("llm_api_key_env")
+        else:
+            assert b"[y/N]" not in term.expect("No question was sent")
+            if tui:
+                term.close_report()
+    assert not server.calls
     if tui:
         config.write_text("llm_url = https://example.org/v1\nllm_model = demo\n")
         with terminal(env, "--fresh") as term:
@@ -326,7 +358,7 @@ def check_security(env, server, config, native):
         assert server.calls[0][3]["messages"][-1] == {"role": "user", "content": "2 + 2"}
         server.calls.clear()
         term.send("/llm status\r")
-        term.expect("llm_consent = no")
+        term.expect("llm_consent = auto")
         if tui:
             term.close_report()
     assert not server.calls
@@ -433,9 +465,6 @@ def check_tui_recovery(env, server, config):
             server.mode = mode
             ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
             term.send("/ask private slow\r")
-            if mode == "cancel":
-                term.expect("[y/N]")
-                term.send("y\r")
             try:
                 assert ready.wait(3)
                 waiting = term.expect("Solver request")
@@ -538,8 +567,6 @@ def check_unit_decision(env, server, share=False, currency=False):
     server.answers = [dict(rpn="18 27 +"), dict(rpn="12 7 +")]
     with terminal(env, "--fresh") as term:
         term.send("/ask 18 plus 27?\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("Answer:")
         term.expect("45")
         term.expect("Discard")
@@ -589,8 +616,6 @@ def check_parity(env, server):
     for client in (binary.with_name("omarpn-cli"), binary):
         with terminal(env, "--fresh", client=client) as term:
             term.send("/ask Convert 5 feet 8 inches to centimeters.\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             if client != binary:
                 term.expect("Suggested unit (unverified)")
             term.expect("Answer:")
@@ -624,17 +649,8 @@ def check_tui_ask(env, server):
         term.expect("Submit")
         term.expect("•")
         term.expect("Cancel")
-        term.send("private denied\r")
-        term.expect("[y/N]")
-        term.expect("•")
-        term.expect("Scroll")
-        term.send("n\r")
-        term.expect("Cancelled")
-        assert not server.calls
-        term.send("/ask private trip\r")
-        term.expect("[y/N]")
-        term.send("y\r")
-        term.expect("How many hours?")
+        term.send("private trip\r")
+        assert b"[y/N]" not in term.expect("How many hours?")
         term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("Scroll")
         term.send(" !! /quit\r")
@@ -656,36 +672,27 @@ def check_ask(env, server, config):
     with terminal(env) as term:
         term.send("/help /llm\r")
         term.expect("Local checks")
-        term.expect("Contacts the provider immediately. Charges may apply.")
+        term.expect("Contacts the provider immediately.")
+        term.expect("Charges may apply.")
         term.expect("/llm capabilities test")
         term.expect("These commands do not authorize /ask")
+        term.expect("Embedding provider")
+        term.expect("Charges may apply.")
         term.expect("/llm retrieval test TEXT")
         term.expect("Probe asks before sending a sample.")
         term.expect("shares consent with /ask")
-        term.expect("HTTPS and loopback ask for consent")
+        term.expect("Only loopback skips confirmation")
         term.expect("omarpn>")
         term.send("/help /ask\r")
         term.expect("Check setup and destination with /llm status.")
         term.expect("Setup is local.")
-        term.expect("without encryption or confirmation")
+        term.expect("any API key without encryption")
         term.expect("Questions stay out of command history.")
         term.expect("Accept to put the result on the stack.")
         term.expect("omarpn>")
         assert not server.calls
         term.send("/ask\r")
         term.expect("/ask QUESTION")
-        for key in ("\x03", "\x04", "\x1b"):
-            term.send("/ask private-consent\r")
-            term.expect("[y/N]")
-            term.send(key)
-            term.expect("Cancelled")
-            term.expect("omarpn>")
-        term.send("/ask killed-secret\x01\x0bprivate-denied\r")
-        term.expect("Allow sending your questions")
-        term.expect("[y/N]")
-        term.send("n\r")
-        term.expect("Cancelled")
-        assert not server.calls
         term.expect("omarpn>")
         term.send("/ask private draft")
         assert b"\n" not in term.expect("private draft")
@@ -695,8 +702,6 @@ def check_ask(env, server, config):
         prefix = "\x1b[36m/ask\x1b[0m " if "highlight = on" in config.read_text() else "/ask "
         assert b"\n" not in term.expect(prefix)
         term.send("\x19" + question + "\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("fixture unsupported")
         term.expect("Round 1 of 4, edit your question to clarify it.")
         term.expect("? ")
@@ -765,8 +770,6 @@ def check_tui_review(env, server, config, execution):
         before = history.read_bytes(), state.read_bytes()
         server.answers = [dict(rpn="100 0 /")]
         term.send("/ask private invalid\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("Answer:")
         term.expect("✗ Change the rejected RPN")
         term.expect("Evaluation Result")
@@ -848,9 +851,7 @@ def check_review(env, server, config, execution):
         term.send("/llm inspect on\r")
         term.expect("scrollback")
         term.send("/ask private price 20% off\r")
-        term.expect("[y/N]")
-        term.send("y\r\r")
-        term.expect("Question: private price 20% off")
+        assert b"[y/N]" not in term.expect("Question: private price 20% off")
         term.expect("Interpretation: private discount")
         term.expect("Assumption: before tax")
         term.expect("RPN: 100 0 /")
@@ -947,8 +948,6 @@ def check_review(env, server, config, execution):
         if session:
             server.answers = [solved]
             term.send("/ask fail save\r")
-            term.expect("[y/N]")
-            term.send("y\r")
             term.expect("Esc Discard")
             lock = config.parent / "history.lock"
             lock.mkdir()
@@ -964,8 +963,6 @@ def check_review(env, server, config, execution):
     with terminal(env, "--no-color") as term:
         server.answers = [broken]
         term.send("/ask plain review\r")
-        term.expect("[y/N]")
-        term.send("y\r")
         term.expect("? 100 0 /")
         term.send("\x01\x0b2 bogus\r")
         output = term.expect("Invalid or unsupported token: bogus")
@@ -1046,7 +1043,7 @@ def check_setup(root, env, server):
         assert b"/config set llm_provider" not in reopened
         assert b"\x1b[2m" in reopened or b"\x1b[0;2m" in reopened, reopened
         assert "private-question" not in settings.read_text()
-        for key, value in [("llm_url", f"http://127.0.0.1:{server.server_port}"),
+        for key, value in [("llm_url", "https://models.example.org/v1"),
                            ("llm_model", "demo"), ("llm_decision_model", "classifier"),
                            ("llm_retrieval_mode", "keywords"), ("llm_embedding_model", "embed")]:
             term.send(f"/config set {key} {value}\r")
@@ -1191,10 +1188,7 @@ highlight = {highlight}
                 term.expect("sqlite-vec unavailable")
                 assert not server.calls
             else:
-                term.expect("[y/N]")
-                assert not server.calls
-                term.send("y\r")
-                term.expect("Indexing batch 1 of ")
+                assert b"[y/N]" not in term.expect("Indexing batch 1 of ")
                 term.expect("function percent 1.0000")
                 term.expect("selected =")
                 assert server.calls[-1][3]["input"] == ["private discount !!"]

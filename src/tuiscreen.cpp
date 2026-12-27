@@ -2,6 +2,7 @@
 #include "terminalinput.h"
 #include "terminal.h"
 #include "askstyle.h"
+#include "llm.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QObject>
@@ -480,6 +481,8 @@ struct PanelRow {
     int pair = 0;
     size_t boldFrom = std::wstring::npos, boldUntil = std::wstring::npos;
     bool dim = false;
+    int style = A_NORMAL;
+    size_t labelLength = 0;
 
     void decorate(const Terminal::AskRowStyle &style, size_t start) {
         if (!start)
@@ -489,7 +492,8 @@ struct PanelRow {
     }
 
     void draw(int y, int x, int width, int base = A_NORMAL) const {
-        put(y, x, text, width, dim ? A_DIM : base);
+        put(y, x, text, width, dim ? A_DIM : base | style);
+        if (labelLength) put(y, x, text.substr(0, labelLength), width, COLOR_PAIR(3));
         if (pair) put(y, x + 2, text.substr(2, 1), 1, COLOR_PAIR(pair));
         if (boldFrom < text.size()) {
             const int offset = cells(text.substr(0, boldFrom));
@@ -980,9 +984,67 @@ bool Screen::pendingInput() const {
     return pasting || poll(&fd, 1, 0) != 0;
 }
 
+static std::vector<PanelRow> consentRows(const Terminal::Llm::QuestionDestination &target, int width) {
+    std::vector<PanelRow> rows;
+    auto line = [&](const QString &message, int style = A_NORMAL) {
+        const auto text = printable(message);
+        size_t start = 0;
+        do {
+            size_t end = start;
+            int used = 0;
+            while (end < text.size() && used + wcwidth(text[end]) <= width)
+                used += wcwidth(text[end++]);
+            if (end < text.size()) {
+                const auto space = text.rfind(L' ', end);
+                if (space != text.npos && space > start) end = space;
+            }
+            rows.push_back({text.substr(start, end - start)});
+            rows.back().style = style;
+            start = end;
+            while (start < text.size() && text[start] == L' ') ++start;
+        } while (start < text.size());
+    };
+    auto field = [&](const QString &name, const QString &value, int style = A_NORMAL) {
+        const auto label = printable(name);
+        const int column = qMax(18, cells(label) + 2);
+        // Give long URLs and model names the full width. Never elide the destination.
+        if (column + cells(printable(value)) > width) {
+            line(name, COLOR_PAIR(3));
+            line(value, style);
+        } else {
+            rows.push_back({label + std::wstring(column - cells(label), L' ') + printable(value)});
+            rows.back().labelLength = label.size();
+            rows.back().style = style;
+        }
+    };
+
+    line(QObject::tr("Allow sending questions to this provider?"), A_BOLD);
+    if (target.keyVariable.isEmpty()) line({});
+    field(QObject::tr("Provider"), target.provider == "ollama" ? "Ollama" : "OpenAI-compatible");
+    field(QObject::tr("Server URL"), target.url.toString(QUrl::FullyEncoded));
+    const bool tls = target.url.scheme() == "https";
+    field(QObject::tr("Connection"), tls ? QObject::tr("Encrypted (HTTPS)") : QObject::tr("Unencrypted (HTTP)"),
+          COLOR_PAIR(tls ? 2 : 4));
+    if (!target.keyVariable.isEmpty()) field(QObject::tr("API key variable"), target.keyVariable);
+    line({});
+    if (!target.solver.isEmpty()) field(QObject::tr("Solver model"), target.solver);
+    if (!target.decision.isEmpty()) field(QObject::tr("Decision model"), target.decision);
+    if (!target.embedding.isEmpty()) field(QObject::tr("Embedding model"), target.embedding);
+    line({});
+    line(QObject::tr("The provider receives your question and any revisions you submit."));
+    line(QObject::tr("Permission covers /ask and /llm retrieval test."));
+    line(QObject::tr("Access lasts until settings change or the session ends."));
+    line({});
+    if (!tls) line(QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text."), COLOR_PAIR(4));
+    line(QObject::tr("Charges may apply."), COLOR_PAIR(5));
+    line({});
+    line(QObject::tr("Allow sending questions? [y/N]"), A_BOLD);
+    return rows;
+}
+
 Event Screen::storyEvent(const QString &body, const QStringList &footer, int &scroll,
                          const Draft *input, StoryMode mode, const Backend *engine, const QStringList &dimmed,
-                         const Answer *feedback) {
+                         const Answer *feedback, const Terminal::Llm::QuestionDestination *destination) {
     int page = 1;
     bool atEnd = false;
     if (!pasting) {
@@ -998,11 +1060,13 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
             const int panelTop = feedback ? (LINES < 13 ? 3 : 4) : 1;
             const int bottom = LINES - (feedback ? 2 : 3);
             const int lines = input ? qMin(draftHeight(layout), bottom - panelTop - 4) : 0;
-            const int panelBottom = bottom - (input ? lines + 2 : 0);
+            // Share the input border so the consent prompt fits at 80 × 24.
+            const int panelBottom = destination ? LINES - lines - 3 : bottom - (input ? lines + 2 : 0);
             const int height = panelBottom - panelTop - 1;
             page = height;
             std::vector<PanelRow> rows;
-            for (const auto &line : body.split('\n')) {
+            if (destination) rows = consentRows(*destination, width);
+            else for (const auto &line : body.split('\n')) {
                 const auto text = printable(line);
                 const bool dim = dimmed.contains(line);
                 const Terminal::AskRowStyle style(mode == StoryMode::Setup ? line : QString{});
@@ -1053,14 +1117,22 @@ Event Screen::storyEvent(const QString &body, const QStringList &footer, int &sc
                 frame(panelTop, 0, panelBottom, COLS, title);
                 titleEnd = 4 + cells(printable(title));
             }
+            if (input) {
+                frame(LINES - lines - 3, 0, LINES - 2, COLS, feedback ? "RPN" : QString());
+                if (destination && wcwidth(L'├') == 1) {
+                    put(panelBottom, 0, L"├", 1, A_DIM);
+                    put(panelBottom, COLS - 1, L"┤", 1, A_DIM);
+                }
+            }
             ScrollFrame{panelTop, panelBottom, 0, COLS - 1, titleEnd}.draw(scroll, rows.size());
             for (int i = 0; i < height && i + scroll < int(rows.size()); ++i)
                 rows[i + scroll].draw(panelTop + 1 + i, 2, width);
-            drawHints(footer);
+            if (destination && !atEnd)
+                drawHints({"↓  " + QObject::tr("Scroll to answer"), "Esc  " + QObject::tr("Cancel")});
+            else drawHints(footer);
             if (input) {
                 const bool color = (mode == StoryMode::Edit || mode == StoryMode::Setup) && engine && highlightInput;
                 const int top = LINES - lines - 2;
-                frame(top - 1, 0, top + lines, COLS, feedback ? "RPN" : QString());
                 drawDraft(*input, layout, top, lines, color ? draftStyles(*input, *engine) : std::vector<int>{},
                           mode == StoryMode::Normal || mode == StoryMode::Edit);
             }

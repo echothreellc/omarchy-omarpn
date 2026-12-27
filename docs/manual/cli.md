@@ -417,9 +417,9 @@ an idle interactive prompt. Keep typing on the same line after `/ask `.
 Press Enter to submit or Esc to cancel. Question and RPN editors both use `?`.
 Every `/ask` question, including conversion requests, uses the configured
 solver. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
-Check the destination with `/llm status`. Network HTTP sends questions
-immediately. HTTPS and loopback ask for confirmation once per configuration
-in each process. Provider logs and terminal scrollback can
+Check the destination with `/llm status`. Only loopback skips confirmation.
+Remote HTTP and HTTPS ask once per configuration and session.
+Remote HTTP sends questions and any API key unencrypted. Provider logs and terminal scrollback can
 contain your question. The CLI excludes it from history and saved sessions.
 Scripts, batch arguments, pipes, JSON and keypad modes cannot send questions.
 

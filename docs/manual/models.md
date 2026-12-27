@@ -93,19 +93,23 @@ For an OpenAI-compatible endpoint, use `llm_provider openai`, its base URL
 including any `/v1` prefix, and models supported by that endpoint.
 For hosted services use HTTPS.
 For a server on your network, set `llm_url` to its full address, for
-example `http://192.168.1.20:11434`. For HTTP outside loopback, submitting
-`/ask` sends the question immediately. `/llm status` shows
-`llm_consent = auto` and a cleartext warning. Anyone on the network
-path could read or alter the exchange, including any configured API key.
-Use HTTPS for sensitive questions or credentials. The client pins HTTP
-`localhost` to `127.0.0.1` and never follows redirects. Never include a
+example `http://192.168.1.20:11434`. Only loopback addresses skip confirmation for
+`/ask` and `/llm retrieval test`. The client pins HTTP `localhost` to
+`127.0.0.1`. A hostname that resolves to a local address still prompts.
+A local server can log or forward requests.
+
+For other destinations, both HTTP and HTTPS require approval once per
+configuration and session. Check the server and models before agreeing.
+**Remote HTTP exposes questions and any API key in clear text.**
+Use HTTPS for sensitive questions or credentials. The client never
+follows redirects. Never include a
 key, query or fragment in the URL.
 
 Set `llm_api_key_env` to the **name** of a dedicated environment variable,
 such as `OPENAI_API_KEY`. Never paste a secret into the calculator. Check
 the destination, model names and variable name before granting access.
-The server can log or forward requests. Consent lasts only in memory and
-is cleared by configuration changes or reload. Changing `llm_provider` or
+Consent stays in memory. Changing or reloading settings, switching sessions
+or exiting clears it. Changing `llm_provider` or
 `llm_url` clears the saved credential variable name and auxiliary models.
 Both clients report when they clear `llm_api_key_env`, including when
 `/config reload` detects a changed destination. The environment variable
@@ -122,8 +126,8 @@ None of these commands grants permission to send personal questions.
 **`/llm retrieval test TEXT` sends your text** to the embedding provider.
 It shares the `llm_consent` setting shown by `/llm status` with `/ask`.
 Approving either command also authorizes the other until consent resets.
-HTTPS and loopback prompt on first use. Remote HTTP sends the text
-immediately without encryption or confirmation.
+Check `/llm status` for `llm_consent`. The value is `auto` for loopback,
+`no` before approval and `yes` after approval for a remote provider.
 
 To disable provider requests, run `/config unset llm_url`. Check
 `/llm status` in the same client. If the other client is already open,

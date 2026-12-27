@@ -9,6 +9,7 @@
 #include <optional>
 
 struct screen;
+namespace Terminal::Llm { struct QuestionDestination; }
 
 namespace Tui {
 struct Search {
@@ -119,7 +120,8 @@ public:
     Event storyEvent(const QString &body, const QStringList &footer, int &scroll,
                      const Draft *input = nullptr, StoryMode mode = StoryMode::Normal,
                      const Backend *engine = nullptr, const QStringList &dimmed = {},
-                     const Answer *feedback = nullptr);
+                     const Answer *feedback = nullptr,
+                     const Terminal::Llm::QuestionDestination *destination = nullptr);
 
 private:
     struct Pointer {

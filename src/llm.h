@@ -82,11 +82,17 @@ Knowledge::Selection choose(const QList<Candidate> &ranked, const QString &quest
                             int budget, const QString &model, QList<Candidate> *ordered = nullptr,
                             const QString &physicalCategory = {});
 
+struct QuestionDestination {
+    QUrl url;
+    QString provider, solver, decision, embedding, keyVariable;
+};
+
 class Client : public QObject {
 public:
     using Confirm = std::function<bool(const QString &)>;
     explicit Client(const Config &config) { configure(config); }
     void configure(const Config &config);
+    QuestionDestination questionDestination() const;
     bool authorize(const Confirm &confirm, bool embedding = false);
     void clearInspection();
     QString status() const;

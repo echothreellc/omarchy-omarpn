@@ -188,8 +188,16 @@ and press Enter. The question stays in the calculator input box.
 Tab completes the command. After the space, ↑ and ↓ move through wrapped
 question text without recalling history. Question and RPN editors both use a `?` prompt.
 Check `/llm status` before asking. Conversion questions also go to the
-provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly. Network HTTP sends them immediately.
-HTTPS and loopback prompt for confirmation on first use. A progress indicator shows the
+provider. For a local conversion, enter `36_km/hr 1_m/s convert` directly.
+
+Only loopback skips confirmation. For remote HTTP and HTTPS, check the
+provider, URL, connection and models. The prompt shows the API key variable
+name when configured. Remote HTTP exposes questions and any key in clear text.
+Scroll to the end, then enter `y` or `yes` to approve. Enter alone declines.
+Approval covers both `/ask` and `/llm retrieval test` until settings change,
+you reload the configuration, switch sessions or exit.
+
+A progress indicator shows the
 request number and elapsed time.
 Type `/llm ` and pause or press Tab to see command descriptions. The
 [model tests](models.md#inspect-and-test-models) contact the provider as soon

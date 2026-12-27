@@ -9,8 +9,13 @@
 #include <utility>
 
 namespace Terminal::Llm {
+static bool loopback(const QUrl &url) {
+    // Only literal loopback addresses bypass consent. HTTP localhost is pinned by endpoint().
+    return QHostAddress(url.host()).isLoopback();
+}
+
 bool networkHttp(const QUrl &url) {
-    return url.scheme() == "http" && !QHostAddress(url.host()).isLoopback();
+    return url.scheme() == "http" && !loopback(url);
 }
 
 QUrl endpoint(const QString &text) {
@@ -67,7 +72,7 @@ void Client::configure(const Config &config) {
 
 QString Client::status() const {
     QStringList lines{"llm = " + QString(enabled() ? "on" : "off"),
-                      "llm_consent = " + QString(enabled() && networkHttp(base) ? "auto" : approved ? "yes" : "no")};
+                      "llm_consent = " + QString((enabled() || canEmbed()) && loopback(base) ? "auto" : approved ? "yes" : "no")};
     if (networkHttp(base))
         lines << QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text.");
     for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
@@ -88,6 +93,12 @@ QString Client::status() const {
     return lines.join('\n');
 }
 
+QuestionDestination Client::questionDestination() const {
+    return {base, settings.value("llm_provider"), settings.value("llm_model"),
+            settings.value("llm_decision_model"), settings.value("llm_embedding_model"),
+            settings.value("llm_api_key_env")};
+}
+
 QString Client::binding() const {
     QStringList binding{base.toString(QUrl::FullyEncoded)};
     for (const auto &key : {"llm_provider", "llm_model", "llm_decision_model", "llm_embedding_model", "llm_api_key_env"})
@@ -97,10 +108,15 @@ QString Client::binding() const {
 
 bool Client::authorize(const Confirm &confirm, bool embedding) {
     if (!(embedding ? canEmbed() : enabled())) return false;
-    if (networkHttp(base) || approved) return true;
+    if (loopback(base) || approved) return true;
     const auto requested = generation;
-    approved = confirm && confirm(QObject::tr("Allow sending your questions to %1? [y/N]").arg(binding())) &&
-               requested == generation;
+    QStringList prompt{QObject::tr("Permission covers /ask and /llm retrieval test."),
+                       QObject::tr("Access lasts until settings change or the session ends."), ""};
+    if (networkHttp(base))
+        prompt << QObject::tr("Unencrypted HTTP. Questions and any API key travel in clear text.");
+    prompt << QObject::tr("Charges may apply.") << ""
+           << QObject::tr("Allow sending your questions to %1? [y/N]").arg(binding());
+    approved = confirm && confirm(prompt.join('\n')) && requested == generation;
     return approved;
 }
 

@@ -5,6 +5,22 @@
 #include <limits>
 
 namespace Tui {
+static bool confirmQuestions(Screen &screen, const Terminal::Llm::Client &client) {
+    if (!screen.freshInput()) return false;
+    const auto destination = client.questionDestination();
+    Draft answer;
+    int scroll = 0;
+    const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
+                             "↑↓  " + QObject::tr("Scroll")};
+    while (true) {
+        const auto event = screen.storyEvent({}, footer, scroll, &answer, Screen::StoryMode::Consent,
+                                             nullptr, {}, nullptr, &destination);
+        if (event.key == Key::Cancel || event.key == Key::Paste) return false;
+        if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
+        if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
+    }
+}
+
 // Hand off at the first separator, before recall, history expansion or
 // multiline parsing can see question text. This also handles bracketed paste.
 void Workspace::privateInput(Screen &screen) {
@@ -27,8 +43,8 @@ void Workspace::privateInput(Screen &screen) {
         if (question && !question->isEmpty()) {
             view.reportTitle = "LLM";
             view.reportScheme.clear();
-            view.report = commands.llm.retrieval("test", *question, commands.confirmModel,
-                                                 commands.waitForModel).trimmed().split('\n');
+            view.report = commands.llm.retrieval("test", *question,
+                [&](const QString &) { return confirmQuestions(screen, commands.llm); }, commands.waitForModel).trimmed().split('\n');
         }
     } else askStory(screen, line.mid(end), true);
 }
@@ -118,18 +134,8 @@ void Workspace::askStory(Screen &screen, const QString &initial, bool inlineQues
 
     // Limit these callbacks to the conversation. Diagnostics retain their own UI.
     QScopedValueRollback consent(commands.confirmModel);
-    commands.confirmModel = [&](const QString &prompt) {
-        if (!screen.freshInput()) return false;
-        Draft answer;
-        int scroll = 0;
-        const QStringList footer{QObject::tr("Enter  Submit"), "Esc  " + QObject::tr("Cancel"),
-                                 "↑↓  " + QObject::tr("Scroll")};
-        while (true) {
-            const auto event = screen.storyEvent(prompt, footer, scroll, &answer, Mode::Consent);
-            if (event.key == Key::Cancel || event.key == Key::Paste) return false;
-            if (event.key == Key::Enter) return answer.text == L"y" || answer.text == L"yes";
-            if (event.key == Key::Text || event.key == Key::Backspace) answer.edit(event);
-        }
+    commands.confirmModel = [&](const QString &) {
+        return confirmQuestions(screen, commands.llm);
     };
     QScopedValueRollback wait(commands.waitForModel);
     QScopedValueRollback progress(commands.storyProgress);

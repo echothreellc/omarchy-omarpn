@@ -49,14 +49,16 @@ QString modelCommandLabel(const QString &command) {
 }
 
 static QStringList questionConsentHelp() {
-    return {QObject::tr("HTTPS and loopback ask for consent once per configuration in this session."),
-            QObject::tr("Remote HTTP sends text immediately without encryption or confirmation.")};
+    return {QObject::tr("Only loopback skips confirmation. Other servers ask once per configuration and session."),
+            QObject::tr("Remote HTTP sends text and any API key without encryption.")};
 }
 
 static QString modelHelp() {
     QStringList lines;
-    auto group = [&](const QString &heading, const QStringList &commands) {
+    auto group = [&](const QString &heading, const QStringList &commands, bool billable = false) {
         lines << "" << heading;
+        if (billable)
+            lines << QObject::tr("Charges may apply.");
         for (const auto &name : commands) {
             const auto command = "/llm " + name;
             const auto usage = name == "retrieval test" ? command + " TEXT" : command;
@@ -64,16 +66,16 @@ static QString modelHelp() {
         }
     };
     group(QObject::tr("Local checks"), {"status", "usage", "capabilities"});
-    group(QObject::tr("Contacts the provider immediately. Charges may apply."),
-          {"models", "test", "capabilities test"});
+    group(QObject::tr("Contacts the provider immediately."),
+          {"models", "test", "capabilities test"}, true);
     lines << QObject::tr("No confirmation prompt. These commands do not authorize /ask.")
           << QObject::tr("The tests use 2 + 2. The capabilities test can make several requests.");
     group(QObject::tr("Inspection (local)"), {"inspect on", "inspect", "inspect off"});
     lines << QObject::tr("Next request only. Questions may appear on screen and in scrollback.");
     group(QObject::tr("Local search index"),
           {"retrieval status", "retrieval verify", "retrieval prune", "retrieval clear"});
-    group(QObject::tr("Embedding provider (charges may apply)"),
-          {"retrieval build", "retrieval repair", "retrieval rebuild", "retrieval probe", "retrieval test"});
+    group(QObject::tr("Embedding provider"),
+          {"retrieval build", "retrieval repair", "retrieval rebuild", "retrieval probe", "retrieval test"}, true);
     lines << QObject::tr("Build, repair and rebuild may send bundled examples and functions without asking.")
           << QObject::tr("Probe asks before sending a sample.")
           << QObject::tr("Retrieval test sends TEXT to the embedding provider and shares consent with /ask.")
@@ -89,7 +91,8 @@ static QString askSteps() {
         QObject::tr("Choose a solver, a decision model and an embedding model."),
         QObject::tr("Use semantic or hybrid retrieval."),
         "", QObject::tr("Include quantities, units and the desired result."),
-        QObject::tr("Setup is local. Submitting a question can trigger several paid requests."),
+        QObject::tr("Setup is local. A question can trigger several requests."),
+        QObject::tr("Charges may apply."),
         QObject::tr("The provider receives your question and any revisions you submit."),
     };
     lines << questionConsentHelp() << QStringList{
@@ -380,6 +383,7 @@ Reply Workspace::submit(QString line) {
             return reply.evaluation.ok();
         });
         if (changed) {
+            llm.approved = false;
             if (!llm.usage.isEmpty()) inactiveUsage.insert(previous, std::move(llm.usage));
             llm.usage = inactiveUsage.take(sessions.name());
             reply.action = Action::Display;
