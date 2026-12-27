@@ -1,4 +1,5 @@
 #include "typed.h"
+#include "spectrum.h"
 #include "decimal.h"
 
 #include <QRegularExpression>
@@ -270,14 +271,26 @@ bool matrix(const QJsonValue &token, Matrix &out) {
 }
 
 QJsonObject matrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
-    const auto invalid = instruction(tokens, {"det"}, "*");
+    const auto invalid = instruction(tokens, {"det", "egvl"}, "*");
     if (!invalid.isEmpty()) return invalid;
     Matrix y, x;
     if (!matrix(tokens[0], y)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 4x4.", 0);
     if (stop.load() || deadline.hasExpired()) return timeoutResult();
-    if (tokens.last() == "det") {
+    if (tokens.last() != "*") {
         if (y.size() != 2 || y.first().size() != 2)
             return failure("SHAPE_MISMATCH", "Expected a 2x2 matrix.", 1);
+        if (tokens.last() == "egvl") {
+            if (!Decimal::compare("==", y[0][1], y[1][0]))
+                return failure("DOMAIN_ERROR", "Expected a real symmetric matrix.", 1);
+            // For a real symmetric pair, only a scalar multiple of I has
+            // repeated roots. No iterative Schur sweep is reachable at n=2.
+            const bool repeated = Decimal::compare("==", y[0][0], y[1][1]) &&
+                                  Decimal::compare("==", y[0][1], "0");
+            const auto values = spectrum(Decimal::factor("egvl", y[0] + y[1], 2), repeated);
+            if (values.isEmpty())
+                return failure("UNRESOLVED_SPECTRUM", "Could not resolve both eigenvalues.", 1);
+            return success({{"type", "vector"}, {"value", values}});
+        }
         return real(Decimal::determinant2(y[0][0], y[0][1], y[1][0], y[1][1]).decimal);
     }
     if (!matrix(tokens[1], x)) return failure("INVALID_TOKEN", "Expected rectangular decimal matrix up to 4x4.", 1);
@@ -307,12 +320,18 @@ TypedTool matrixTool() {
     const auto input = arraySchema(arraySchema(numberSchema(), 4), 4);
     const auto output = objectSchema({{"type", QJsonObject{{"const", "matrix"}}},
         {"value", arraySchema(arraySchema(QJsonObject{{"type", "string"}}, 4), 4)}});
-    const QJsonObject results{{"oneOf", QJsonArray{realSchema(), output}}};
+    auto pair = arraySchema(QJsonObject{{"type", "string"}}, 2);
+    pair["minItems"] = 2;
+    const auto roots = objectSchema({{"type", QJsonObject{{"const", "vector"}}}, {"value", pair}});
+    const QJsonObject results{{"oneOf", QJsonArray{realSchema(), output, roots}}};
     const QJsonArray m{QJsonArray{"1","2"}, QJsonArray{"3","4"}};
     return tool("calculate_matrix",
         "RPN rectangular matrices with 1-4 rows and columns of decimal strings (64 digits each). "
-        "Push left then right then * for matrix product, or one 2x2 then det.", 3, input, results,
-        {operation("det", "Determinant of a 2x2 matrix", "matrix", "real", {m, "det"}),
+        "Push left then right then * for matrix product, or one 2x2 then det. "
+        "Use egvl only on symmetric 2x2 inputs for two unordered eigenvalues.", 3, input, results,
+        {operation("egvl", "Unordered eigenvalues of a symmetric 2x2 matrix", "matrix", "vector",
+                   {QJsonArray{QJsonArray{"2","1"}, QJsonArray{"1","2"}}, "egvl"}),
+         operation("det", "Determinant of a 2x2 matrix", "matrix", "real", {m, "det"}),
          operation("*", "Matrix product with matching inner dimensions", "left right", "matrix",
                    {m, m, "*"})}, matrices);
 }

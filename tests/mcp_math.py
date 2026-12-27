@@ -174,6 +174,26 @@ def verify(client):
     assert not matrix(left, "trn")["ok"]
     assert matrix([["1"]], [["2"]], "*")["result"]["value"] == [["2"]]
 
+    def roots(values):
+        result = matrix(values, "egvl")["result"]
+        assert result["type"] == "vector"
+        return sorted(map(Decimal, result["value"]))
+
+    assert roots([["2", "1"], ["1.0", "2"]]) == [1, 3]
+    assert roots([["-2", "0"], ["0", "-2"]]) == [-2, -2]
+    assert roots([["0", "-1"], ["-1", "0"]]) == [-1, 1]
+    with localcontext() as ctx:
+        ctx.prec = 120
+        # Independent characteristic polynomial x² - 3x + 1.
+        reference = [(3 + sign*Decimal(5).sqrt())/2 for sign in (-1, 1)]
+        ctx.prec = 64
+        assert roots([["2", "1"], ["1", "1"]]) == [+v for v in reference]
+    tiny = "0."+"0"*62+"1"
+    assert matrix([[large, tiny], [tiny, large]], "egvl")["error"]["code"] == "UNRESOLVED_SPECTRUM"
+    assert matrix([["0", "-1"], ["1", "0"]], "egvl")["error"]["code"] == "DOMAIN_ERROR"
+    assert matrix([["0"]*3]*3, "egvl")["error"]["code"] == "SHAPE_MISMATCH"
+    assert roots([["1", "1"], ["1", "1"]]) == [0, 2]
+
 
 if __name__ == "__main__":
     references()

@@ -180,3 +180,9 @@ with 1–4 rows and 1–4 columns per matrix and at most 64 digits per cell.
 Use `{"tokens":[[["1","2"],["3","4"]],"det"]}` for determinant −2.
 For a matrix product use `{"tokens":[[["1","2"]],[["3"],["4"]],"*"]}`
 to obtain `[["11"]]`. Left columns must equal right rows.
+
+For eigenvalues, use `{"tokens":[[["2","1"],["1","2"]],"egvl"]}`.
+The result is a vector containing 1 and 3 in either order. Only real
+symmetric 2×2 matrices qualify. Repeated values retain their multiplicity.
+`UNRESOLVED_SPECTRUM` means the engine could not return both values
+reliably, including when distinct roots round to the same stored value.

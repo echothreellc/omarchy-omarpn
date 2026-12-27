@@ -872,7 +872,7 @@ no server capabilities.
 - [x] **4D** Add typed vectors with length, work and output bounds.
 - [x] **4E** Add typed matrices with shape checks, per-operation workload
   and output limits and independent numerical references.
-- [ ] **4F** Review eigenvalues separately. Bound dimensions and iteration
+- [x] **4F** Review eigenvalues separately. Bound dimensions and iteration
   costs. Test convergence failures and independently verify unordered results.
 - [ ] **4G** Evaluate a separate higher-precision contract with independent
   rounding and cancellation tests. Keep current limits unless accuracy and

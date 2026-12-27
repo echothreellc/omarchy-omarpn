@@ -267,11 +267,11 @@ The Linux listener supports discovery and stateless arithmetic. The normal appli
 and both Arch packages leave it disabled. In addition to the headless build
 dependencies, install Arch packages `llhttp` (version 9 or newer) and
 `libsodium`, plus `simdjson` (version 5 or newer). Qt Network handles
-HTTP sockets. The HTTP probe and Unix peer test are never installed.
+HTTP sockets. The HTTP probe, spectrum and Unix peer tests are never installed.
 
 ```sh
 cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
-cmake --build build/mcp --target omarpn-mcp omarpn-mcp-probe omarpn-mcp-peer-test
+cmake --build build/mcp --target omarpn-mcp omarpn-mcp-probe omarpn-mcp-peer-test omarpn-mcp-spectrum-test
 ctest --test-dir build/mcp -R mcp --output-on-failure
 ./build/mcp/omarpn-mcp --http --port 0 --json
 ```
@@ -310,7 +310,8 @@ See the [Codex inventory check](../proposals/MCP.md#codex-phase-3).
 The two modes never switch revisions automatically.
 
 For `tools/list` on the default listener, change the method in both places and use a new ID.
-The result lists only [calculate](../../src/mcp/calculate.json). For a
+The result lists the [stateless math tools](../manual/mcp.md) and read-only
+`list_operations`. For a
 calculation change both methods to `tools/call`, add `Mcp-Name: calculate`
 and add `"name":"calculate"` and `"arguments":{"tokens":["3","4","+"]}`
 to `params` alongside `_meta`. The stored value and display are both
@@ -318,7 +319,7 @@ to `params` alongside `_meta`. The stored value and display are both
 and precision options.
 
 For local development with synthetic data only, start a separate instance
-with `./build/mcp/omarpn-mcp --http --port 0 --trace`. Successful RPN inputs
+with `./build/mcp/omarpn-mcp --http --port 0 --trace`. Successful scalar `calculate` inputs
 and stored results will be visible in terminal scrollback. The server
 rejects trace mode with redirected stderr, persistent credentials or JSON
 events. Default logs show counts and status codes without operands.

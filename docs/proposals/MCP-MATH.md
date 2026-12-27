@@ -90,3 +90,16 @@ inverse trig, generalized roots, percent and implicit mode selection outside
 the initial set. Require tests of each approved operation before shipping.
 Native cost and numerical checks remain per-milestone gates. The scoped
 HTTP decision covers these stateless tools. No live prompts are required.
+
+## 4F Spectrum review
+
+Use `Decimal::factor("egvl", …)` only after exact decimal symmetry and
+2×2 shape checks. RealSchur uses 2048-bit working values. With two rows
+the active block cannot span three indices, so the iterative sweep count
+is zero. A diagonal pair needs no split. A nonzero off-diagonal pair has
+a positive discriminant and at most one direct split. Defer larger and
+nonsymmetric inputs. Reject partial results, failure sentinels and loss
+of multiplicity at storage precision. The [factor adapter tests](../../tests/mcp_spectrum.cpp)
+inject engine failure results. The [transport suite](../../tests/mcp_math.py)
+checks unordered analytical roots, repeated roots, rounding collisions,
+unsupported shapes and recovery.
