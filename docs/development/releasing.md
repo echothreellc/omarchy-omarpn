@@ -6,52 +6,10 @@
 [packaging overview](DEVELOPMENT.md#packaging-and-releases).
 
 Run each block from the repository root in the same Bash session. Stop at
-any failed check. The examples use the 0.7.0 development branch. Substitute
-the intended version and branch for later releases.
+any failed check. See the [v0.9.0 retrospective](releases/v0.9.0.md) for
+timings, evidence and recovery examples.
 
-## 1. Prepare the release pull request
-
-- [ ] For the first release including MCP, verify the
-  [Phase 4.6 exit check](../proposals/MCP.md#phase-46--default-build-and-packaging).
-  Review the [local security decision](../proposals/MCP-THREAT-MODEL.md#phase-46-local-release-review)
-  and record native x86_64 and aarch64 package job results. Check ownership
-  of `/usr/bin/omarpn-mcp`, the installed manual, all three transport runs,
-  unchanged agent configuration and absence of a background server. Verify
-  that the headless opt-out and single-transport builds pass. Rebuild against
-  current Arch libraries if an installed executable fails to load. Remove the
-  pre-release MCP notes from the README and manual when updating the tag.
-
-- [ ] For releases distributing the [MCP container](../proposals/MCP.md#phase-47--container-distribution),
-  review native AMD64 and ARM64 test results, vulnerability findings, SBOMs
-  and publishing permissions before tagging. Review the
-  [dependency locks and license obligations](../proposals/MCP-THREAT-MODEL.md#phase-47-container-review).
-  Protect version tags and restrict the `ghcr-release` environment to trusted
-  release tags. Require review there before granting package and OIDC access.
-  Check that the repository can publish `ghcr.io/echothreellc/omarpn-mcp`.
-  Arrange public visibility for that package before anonymous verification.
-  If the first upload creates a private package, make it public in GitHub
-  Packages and rerun the failed anonymous verification jobs.
-
-  The tag job publishes the tested archives after the GitHub Release succeeds.
-  It stages per-run tags, verifies both revision labels, signs the index
-  with Cosign and attaches SLSA provenance to the index and an SPDX SBOM
-  to each platform digest. It verifies all signatures before applying the
-  exact release tag. A conflicting exact tag stops publication. Only the
-  newest stable version in each series advances its major.minor alias.
-  Only the newest stable version overall advances `latest`. No branch
-  push publishes an image.
-
-- [ ] For releases shipping the [network service](../proposals/MCP.md#phase-5--authenticated-network-deployment),
-  require passing Phase 4.7 compatibility regressions with the service
-  disabled and enabled. Record the baseline revision and test results.
-  Record Docker Compose and Podman checks for gateway isolation, revocation,
-  multi-client load, restart recovery and rollback. Verify the stdio image
-  still works with networking disabled.
-
-- [ ] For the first assistant release and changes to assistant behavior, run the
-  [live evaluation](llm-evaluation.md#compare-releases) on the candidate.
-  Record the commit, sanitized summary and regression review. Block sign-off
-  on incomplete runs, safety failures or unresolved regressions.
+## Phase A — Prepare release metadata
 
 - [ ] Install the [build and test dependencies](DEVELOPMENT.md#building-and-testing)
   and [packaging dependencies](DEVELOPMENT.md#packaging-and-releases)
@@ -62,23 +20,27 @@ the intended version and branch for later releases.
 
 ```bash
 repo=echothreellc/omarchy-omarpn
-branch=dev/v0.7.0
-tag=v0.7.0
+tag="v$(bin/dist --version)"
+branch="dev/$tag"
+test "$(git branch --show-current)" = "$branch"
 gh auth status
 git remote get-url origin
-git branch --show-current
+gh api "repos/$repo/immutable-releases" --jq .enabled
 bin/package "$tag" --check-tag
 git tag --list "$tag"
 git ls-remote --tags origin "refs/tags/$tag"
 ```
 
-- [ ] Under **Completed** in [ROADMAP.md](../../ROADMAP.md), add a heading
-  like `### [v0.7.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.7.0)`.
+- [ ] Under **Completed** in [ROADMAP.md](../../ROADMAP.md), insert the
+  heading printed below.
   Move completed items into that section. Leave unfinished work open.
   Preview the release bullets below. The workflow requires at least one
   top-level checked item and stops collecting at the next subheading.
 
 ```bash
+printf '### [%s](https://github.com/%s/releases/tag/%s)\n' "$tag" "$repo" "$tag"
+
+# After editing ROADMAP.md
 bin/release-notes "$tag" < ROADMAP.md
 ```
 
@@ -87,23 +49,47 @@ bin/release-notes "$tag" < ROADMAP.md
   Update the tag and package filename in the [optional GitHub CLI verification
   command](../manual/install.md#verify-a-release-asset). Remove outdated version caveats. CI supplies the hashes at publication.
 
-## 2. Run local checks
-
 - [ ] Run `bin/release-check "$tag"` before starting expensive checks. It checks
   the release notes, download URLs and commands offline, then validates QML
   and the launcher. Without a tag it uses the version in CMakeLists.txt.
   Use `--metadata` to skip Qt or `--desktop` to run only the desktop checks.
   Verify actual downloads after publication.
 
-- [ ] For the first release shipping the story problem assistant and any release
-  affecting its behavior, complete the [required live evaluation](../proposals/LLM.md#required-live-release-evaluation)
+```bash
+bin/release-check "$tag"
+```
+
+## Phase B — Qualify the candidate
+
+Open the PR early so local and native checks run in parallel. Record the
+candidate commit, results and any limitations in the PR. After fixes,
+push the new head, repeat affected local checks and review the new CI run.
+
+- [ ] Review and commit the release changes on the development branch.
+  Check that the working tree is clean before pushing. The source archive
+  includes files from the working tree.
+
+- [ ] Push the branch and review its pull request against `main`. Create one
+  with `gh pr create --base main --head "$branch" --fill` if the list is empty.
+
+```bash
+git status --short --branch
+git push origin "$branch"
+gh pr list --base main --head "$branch"
+```
+
+- [ ] For changes to assistant behavior, complete the [required live evaluation](../proposals/LLM.md#required-live-release-evaluation)
   on the candidate commit. Run `bin/llm-test --all` with the reference models.
-  Establish the first baseline or add `--compare PATH` for the previous report.
+  Add `--compare PATH` for a compatible [reviewed baseline](llm-evaluation.md#compare-releases).
   Record the sanitized results and regression review in the release pull request.
   Stop if required runs are missing, safety checks fail or regressions remain unresolved.
 
 - [ ] Run as an ordinary user. Review coverage and any numerical discrepancies.
-  The desktop, CLI and TUI ship in one package per architecture.
+  Each package includes the desktop, CLI, TUI and MCP server. Install
+  [sqlite-vec](../manual/models.md#retrieval-diagnostics) for full local
+  coverage. Confirm `llm-conversation-cli` and `llm-conversation-tui` run in
+  test, coverage and sanitizer jobs. Only package jobs intentionally omit
+  the extension. Investigate unexpected skips before signing off.
   Verify that native CI runs the installed TUI tests on x86-64 and ARM64.
   Check that Bash, Zsh and Fish complete both installed clients on both architectures.
   Check F1, F7, F8, F11, terminal resizing and shell restoration
@@ -136,33 +122,65 @@ bsdtar -xf "build/release/$package" -C "$stage" usr
 LANG=en_US.UTF-8 bin/check-installed "$stage/usr"
 bin/numeric-test --extended --seed 4829107
 LANG=en_US.UTF-8 bin/coverage
+LANG=en_US.UTF-8 bin/sanitize
 ```
 
-- [ ] Review and commit the release changes on the development branch.
-  Check that the working tree is clean before pushing. The source archive
-  includes files from the working tree.
+- [ ] For releases including MCP, verify the
+  [Phase 4.6 exit check](../proposals/MCP.md#phase-46--default-build-and-packaging).
+  Review the [local security decision](../proposals/MCP-THREAT-MODEL.md#phase-46-local-release-review)
+  and record native x86_64 and aarch64 package job results. Check ownership
+  of `/usr/bin/omarpn-mcp`, the installed manual, all three transport runs,
+  unchanged agent configuration and absence of a background server. Verify
+  that the headless opt-out and single-transport builds pass. Rebuild against
+  current Arch libraries if an installed executable fails to load.
 
-## 3. Merge and verify main
+- [ ] For releases distributing the [MCP container](../proposals/MCP.md#phase-47--container-distribution),
+  review native AMD64 and ARM64 test results, vulnerability findings, SBOMs
+  and publishing permissions before tagging. Review the
+  [dependency locks and license obligations](../proposals/MCP-THREAT-MODEL.md#phase-47-container-review).
+  Protect version tags and restrict the `ghcr-release` environment to trusted
+  release tags. Require review there before granting package and OIDC access.
+  Check that the repository can publish `ghcr.io/echothreellc/omarpn-mcp`.
+  Confirm the workflow has package write access and the organization
+  permits public packages. Check [organization Packages settings](https://github.com/organizations/echothreellc/settings/packages)
+  under **Package Creation**. Enabling **Public** affects the organization.
+  A token without `read:packages` cannot establish whether a private package exists.
+  Retain matching sources, recipes, patches, notices, license declarations
+  and both scan reports outside the disposable build tree.
 
-- [ ] Push the branch and review its pull request against `main`. Create one
-  with `gh pr create --base main --head "$branch" --fill` if needed.
+  The tag job publishes the tested archives after the GitHub Release succeeds.
+  It stages per-run tags, verifies both revision labels, signs the index
+  with Cosign and attaches SLSA provenance to the index and an SPDX SBOM
+  to each platform digest. It verifies all signatures before applying the
+  exact release tag. A conflicting exact tag stops publication. Only the
+  newest stable version in each series advances its major.minor alias.
+  Only the newest stable version overall advances `latest`. No branch
+  push publishes an image.
 
-```bash
-git status --short --branch
-git push origin "$branch"
-gh pr view "$branch"
-```
+- [ ] For releases shipping the [network service](../proposals/MCP.md#phase-5--authenticated-network-deployment),
+  require passing Phase 4.7 compatibility regressions with the service
+  disabled and enabled. Record the baseline revision and test results.
+  Record Docker Compose and Podman checks for gateway isolation, revocation,
+  multi-client load, restart recovery and rollback. Verify the stdio image
+  still works with networking disabled.
 
 - [ ] Mark a draft ready with `gh pr ready "$branch"`. Wait for
   **All checks passed** and required reviews before merging. The gate requires
   one preflight, tests, packaging, coverage and numerical comparisons on
-  both architectures, plus x86_64 sanitizers. Inspect failed
+  both architectures, both native container checks and x86_64 sanitizers. Inspect failed
   jobs and rerun just those checks after a transient runner failure. A skipped
   or cancelled group blocks publication. Use **All checks passed** as the
   required status check when configuring branch protection.
 
 ```bash
 gh pr checks "$branch" --watch
+```
+
+## Phase C — Merge, publish and verify
+
+Merge only the reviewed head. Publishing starts when the version tag is pushed.
+
+```bash
 gh pr merge "$branch" --merge --match-head-commit "$(git rev-parse HEAD)"
 ```
 
@@ -183,10 +201,18 @@ read -rp 'Main run ID: ' main_run
 gh run watch "$main_run" --exit-status
 ```
 
-## 4. Publish
+### Publish the verified commit
 
 - [ ] Confirm the main run passed, the notes and version are correct, and
-  the tag is still unused. Tag the verified commit explicitly.
+  the tag is still unused. Confirm the branch tip has not moved. The two
+  tag queries must return no matches. Tag the verified commit explicitly.
+
+```bash
+bin/release-check "$tag"
+test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$commit"
+git tag --list "$tag"
+git ls-remote --tags origin "refs/tags/$tag"
+```
 
 ```bash
 git tag "$tag" "$commit" && git push origin "refs/tags/$tag"
@@ -199,16 +225,29 @@ git tag "$tag" "$commit" && git push origin "refs/tags/$tag"
 gh run list --workflow test.yml --event push --commit "$commit" \
   --json databaseId,headBranch,status,url
 read -rp 'Tag run ID: ' tag_run
+gh run view "$tag_run" --web
+```
+
+- [ ] In the tag run, verify the commit, successful GitHub Release and
+  both tested images before approving **ghcr-release** under **Review deployments**.
+  The workflow waits for this approval. For a first upload, check visibility
+  as soon as the package appears.
+
+```bash
 gh run watch "$tag_run" --exit-status
 gh release view "$tag" --repo "$repo"
 ```
 
-## 5. Verify and finish
+### Verify and finish
 
 - [ ] For container releases, verify anonymous pulls of
   `ghcr.io/echothreellc/omarpn-mcp`, both platform manifests, the signed
   index digest, provenance, release aliases and offline stdio smoke tests.
-  Record the digest alongside the release revision.
+  Verify the [signature, provenance and platform SBOMs](../manual/mcp.md#verify-and-pull).
+  Record the signed index digest alongside the release revision. After
+  publication, update the version and all three digest references in the
+  manual together on the next development branch. Keep the previous
+  verified example until the new digest is available.
 
 - [ ] Download the four published assets and both CI artifacts into a fresh
   directory. Verify each package against the release and compare every
@@ -220,12 +259,13 @@ gh release view "$tag" --repo "$repo"
   mkdir -p build
   work=$(mktemp -d build/verify.XXXXXX)
   echo "$work"
+  revision=$(sed -nE 's/^pkgrel=([0-9]+)$/\1/p' packaging/PKGBUILD.in)
   gh release download "$tag" --repo "$repo" --dir "$work/published"
   gh run download "$tag_run" --repo "$repo" --pattern 'release-*' --dir "$work/ci"
   cd "$work/published"
   sha256sum --check SHA256SUMS
   for arch in x86_64 aarch64; do
-    package="omarpn-${tag#v}-1-$arch.pkg.tar.zst"
+    package="omarpn-${tag#v}-$revision-$arch.pkg.tar.zst"
     source="omarpn-${tag#v}.tar.gz"
     gh release verify-asset "$tag" "$package" --repo "$repo"
     cmp "$package" "../ci/release-$arch/$package"
@@ -242,6 +282,49 @@ gh release view "$tag" --repo "$repo"
   print command. The matching package and checksum must reach the print
   command. A missing entry or changed digest must stop before it.
 - [ ] Check that the roadmap still lists outstanding work.
+
+### Write the release retrospective
+
+- [ ] Once publication and verification are complete, write
+  `docs/development/releases/<tag>.md` on the next development branch.
+  Use the [v0.9.0 retrospective](releases/v0.9.0.md) as a model. Leave the
+  published tag and assets unchanged.
+- [ ] Link the PR, merge commit, release and workflow attempts. Record
+  [CI timings](DEVELOPMENT.md#ci-timing-and-retries), including time to
+  first failure, elapsed time and runner minutes. Separate retries from
+  initial runs and exclude jobs carried over from earlier attempts.
+- [ ] Summarize qualification results, accepted limitations and verification
+  on each architecture. Include published checksums, the signed container
+  index digest when applicable and the location of retained source and
+  license evidence.
+- [ ] Describe failures, recovery steps and what to change next time.
+  Link the retrospective from the roadmap, close verified release tasks
+  and add outstanding follow-ups. Confirm that `bin/release-notes` still
+  produces the published bullets for the tag.
+
+## Troubleshooting
+
+### Recover from a private GHCR upload
+
+If `publish-image` succeeded but `public-image` failed with an anonymous
+`UNAUTHORIZED` error, check the [package settings](https://github.com/orgs/echothreellc/packages/container/omarpn-mcp/settings).
+For the intended public image, select **Danger Zone → Change visibility → Public**.
+This is permanent. If disabled, ask an organization owner to review
+**Settings → Packages → Package Creation**. See [GitHub's visibility guide](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+
+Confirm the release and image publication jobs succeeded and only public
+verification failed or was cancelled. Retry those checks on the same run.
+Leave the tag, release assets and image digest unchanged.
+
+```bash
+gh run view "$tag_run" --log-failed
+gh run rerun "$tag_run" --failed
+gh run watch "$tag_run" --exit-status
+```
+
+Confirm both public jobs passed, then resume verification above.
+
+### Other publication failures
 
 If publication fails, inspect the failed job with
 `gh run view "$tag_run" --log-failed` and check whether a release exists.

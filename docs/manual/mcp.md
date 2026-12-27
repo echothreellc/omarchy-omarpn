@@ -160,12 +160,13 @@ to configure. A Linux container runtime on Apple silicon should select
 Use the signed **index digest** recorded for the release. The public package
 supports anonymous pulls. With Cosign 3, verify the workflow identity for
 the exact release tag and check the source commit in the provenance against
-the tag. Replace the digest below. Stop if any verification fails.
+the tag. The example pins [v0.9.0](../development/releases/v0.9.0.md).
+When upgrading, change the version and digest together. Stop if any verification fails.
 
 ```bash
 repo=ghcr.io/echothreellc/omarpn-mcp
 version=0.9.0
-image="$repo@sha256:REPLACE_WITH_INDEX_DIGEST"
+image="$repo@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466"
 identity="https://github.com/echothreellc/omarchy-omarpn/.github/workflows/test.yml@refs/tags/v$version"
 verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
 cosign verify "${verify[@]}" "$image" &&
@@ -183,8 +184,8 @@ in the agent configuration so moving release aliases cannot change it.
 
 ### Codex launch
 
-Choose one entry for your Codex configuration. Replace the placeholder with
-the same index digest as above. The command uses the compatibility protocol.
+Choose one entry for your Codex configuration. Keep the image digest
+in sync with the verified index above. The command uses the compatibility protocol.
 The default image command speaks the current protocol for other clients.
 
 ```toml
@@ -194,7 +195,7 @@ args = [
   "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```
@@ -207,7 +208,7 @@ args = [
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
   "--read-only-tmpfs=false", "--http-proxy=false",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:REPLACE_WITH_INDEX_DIGEST",
+  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```

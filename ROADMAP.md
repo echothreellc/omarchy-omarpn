@@ -7,10 +7,10 @@ Draw on HP 48G series conventions for command names, operand order and stack beh
 
 ## Next up — release pipeline
 
-During v0.8.0, the x86_64 runner skipped the packaged manual. The final
-install check caught the omission. The pull request, merge and tag also repeated full builds.
-Track time to first failure and total release time against v0.8.0 while
-retaining the checks in the [release checklist](docs/development/releasing.md).
+Use the [v0.9.0 timing reference](docs/development/releases/v0.9.0.md#ci-timings)
+to track elapsed time, runner minutes and time to first failure. Keep the
+[v0.8.0 baseline](docs/development/DEVELOPMENT.md#ci-timing-and-retries)
+and the checks in the [release checklist](docs/development/releasing.md).
 
 - [ ] **1. Reproduce CI locally.** Share pinned Arch image digests, dependency
   setup and test commands between local containers and GitHub Actions.
@@ -40,6 +40,21 @@ retaining the checks in the [release checklist](docs/development/releasing.md).
 - [ ] **12. Streamline documentation-only PRs.** Run focused checks for links,
   examples and packaged documentation on eligible changes. Keep the release
   gate intact and run the full suite when the impact is uncertain.
+- [ ] **13. Check GHCR readiness before tagging.** Verify publishing rights,
+  environment protection and public visibility. Flag missing API access
+  separately from a missing package.
+- [ ] **14. Record the signed image digest.** After verification, update the
+  release record and manual examples with the version, commit and index digest.
+- [ ] **15. Retain dependency evidence.** Archive matching sources, patches,
+  recipes, notices, license declarations and both SBOMs outside `build/`.
+- [ ] **16. Automate post-publication checks.** Verify attestations, hashes,
+  README links and byte equality with tag artifacts. Exercise the install
+  block with a harmless substitute and reject missing or altered checksums.
+- [ ] **17. Detect skipped assistant tests.** Require both conversation suites
+  in native test, coverage and sanitizer jobs. Keep package tests for
+  installations without sqlite-vec.
+- [ ] **18. Correct retry accounting.** Exclude jobs carried over from earlier
+  attempts in `bin/ci-timings`. Test the v0.9.0 public image retry.
 
 ## Calculator features
 
@@ -136,8 +151,6 @@ An agent or operator must explicitly launch it and select a transport.
 It runs in the foreground, logs tool activity to the console and isolates each
 calculation. It has no dependency on a running desktop or model provider.
 
-- [ ] **Release verification** — Record passing installed-package jobs on native x86_64 and aarch64 before publishing v0.9.0.
-- [ ] **Container release** — Verify both native runners, signed index, provenance, SBOMs and anonymous pulls from GHCR.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
@@ -204,6 +217,8 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 
 #### MCP implementation
 
+- [x] Verify [native package installation](docs/development/releases/v0.9.0.md#native-packages) on x86_64 and aarch64.
+- [x] Verify the [signed container index](docs/development/releases/v0.9.0.md#container), provenance, SBOMs and anonymous Docker and Podman pulls on both architectures.
 - [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
 - [x] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
 - [x] **Phase 2** — Serve MCP Streamable HTTP at `/mcp` with discovery and stateless `calculate`.

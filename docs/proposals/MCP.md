@@ -1017,9 +1017,8 @@ choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
 local release decision is recorded, the opt-out build passes and users
 can connect an agent without building from source or enabling a service.
 
-- [ ] Record both native package jobs for the release revision. The
-  [local verification results](MCP-THREAT-MODEL.md#phase-46-local-release-review)
-  cover x86_64 packaging and emulated ARM64 transport behavior.
+- [x] [v0.9.0 native package results](../development/releases/v0.9.0.md#native-packages)
+  cover x86_64 and aarch64 installations, all three transports and explicit activation.
 
 ### Phase 4.7 — Container distribution
 
@@ -1055,10 +1054,9 @@ credentials on both architectures. Verify the signed digest and source
 revision, then run an offline calculation through each documented agent
 configuration. Confirm the container exits and is removed on disconnect.
 
-- [ ] Record successful native Docker and Podman jobs and the anonymous
-  pull checks for the first public release. Local verification covered
-  x86_64 Podman, Codex discovery and a local registry with synthetic
-  platform manifests. Public signing and publication require a release tag.
+- [x] [v0.9.0 container results](../development/releases/v0.9.0.md#container)
+  include native Docker and Podman jobs, the signed index and successful
+  anonymous verification on both architectures.
 
 ### Phase 4.8 — MCP interface evaluation
 

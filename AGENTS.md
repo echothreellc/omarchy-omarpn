@@ -176,6 +176,12 @@ checks in `tests/terminal_tests.cpp`, CLI cases in `tests/cli.sh` and TUI
 pseudo-terminal cases in `tests/tui.py`. Check shell integrations with
 `tests/completion.py` and `tests/shell_completion.py`. For a CLI-only build, follow the
 [headless build instructions](docs/development/DEVELOPMENT.md#building-another-frontend).
+Full assistant testing needs [sqlite-vec](docs/manual/models.md#retrieval-diagnostics).
+Run `build/omarpn_llm_driver --check-vec` after building. Check that
+`llm-conversation-cli` and `llm-conversation-tui` actually ran in the test,
+coverage and sanitizer suites. Native package jobs intentionally omit the
+extension to exercise recovery. Keep coverage thresholds intact.
+
 Run `bin/test` after code changes
 and `bin/coverage` when changing math or backend behavior. Inspect
 `build/coverage/coverage.txt` for file-level results. Line coverage alone does not
@@ -198,7 +204,18 @@ Offscreen tests cannot confirm placement on a live compositor.
 
 ## Releases
 
-Follow the [release checklist](docs/development/releasing.md).
+Follow the [release checklist](docs/development/releasing.md) in order.
+Keep each request scoped to the authorized phase.
+
+- **Phase A** prepares the version, roadmap, installation links and preflight.
+- **Phase B** opens the PR early and runs local qualification alongside
+  native CI. Record evidence and resolve failures before merging.
+- **Phase C** merges the reviewed head, verifies main and tags the verified
+  commit. The tag publishes automatically. Check the protected container
+  deployment, published assets and anonymous pulls. Record the signed index
+  digest and release revision together. After verification, write the
+  [release retrospective](docs/development/releasing.md#write-the-release-retrospective)
+  on the next development branch and link it from the roadmap.
 
 Update [ROADMAP.md](ROADMAP.md) with every release before tagging. Move completed
 items under the new version, link its GitHub release, and keep unfinished work open.

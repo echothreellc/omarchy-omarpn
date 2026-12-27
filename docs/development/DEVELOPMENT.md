@@ -33,6 +33,13 @@ to generate a temporary untrusted certificate. CI runs these through the normal
 test suite. Socket restrictions cause a test failure. No provider, model,
 personal settings or internet access is required.
 
+For full assistant coverage, install [sqlite-vec](../manual/models.md#retrieval-diagnostics)
+and run `build/omarpn_llm_driver --check-vec` after building. Without it,
+both conversation suites skip and CLI line coverage can fall below the
+required minimum. [Native CI setup](../../.github/ci/setup) builds a
+checksum-pinned extension for test, coverage and sanitizer jobs. Package
+jobs leave it out to check the missing-extension path.
+
 CI runs QML linting, validates the desktop entry, and requires **100% line coverage** for `src/backend.cpp`, `src/decimal.cpp`, `src/program.cpp`, `src/algebra.cpp`, `src/restricted.cpp`, and `src/keypad.cpp`. The CLI minimums are 95% for `cli.cpp`, `terminal.cpp` and `hp48.cpp` and 90% for `clieditor.cpp`, `terminalinput.cpp` and `clisessions.cpp`. Inspect `build/coverage/coverage.txt` for per-file line and branch results and the adjacent `*.cpp.gcov` files for individual branches. Branch counts include compiler-generated paths and can vary across toolchains, so CI reports them without a threshold.
 
 The generated tests use seed 4829107 to reproduce nested RPN, algebra, list and HP 48 transfer cases. They run as part of `bin/test`. The Hyprland event tests need permission to bind temporary Unix sockets.
@@ -520,7 +527,10 @@ same dedicated `CCACHE_DIR`. Use `ccache -s` to check the counters after each ru
 ## CI timing and retries
 
 After metadata validation, [Test](../../.github/workflows/test.yml) starts
-nine independent [native jobs](../../.github/workflows/native.yml).
+nine [native Arch jobs](../../.github/workflows/native.yml) and two
+native container jobs. The latter run the same image under Docker and
+Podman on each of AMD64 and ARM64, generate SPDX inventories and reject
+High or Critical vulnerability findings.
 Both architectures build and test, package and install, measure coverage
 and run numerical comparisons. Only x86_64 runs sanitizers. A failed job
 leaves its siblings running. Use GitHub’s **Re-run failed jobs** for a
@@ -532,9 +542,16 @@ GitHub metadata and runs independently of the release gate. From the checkout,
 use an authenticated GitHub CLI to inspect a completed run locally.
 
 ```sh
-bin/ci-timings 51882428493
-bin/ci-timings 51875783850 --attempt 1
+bin/ci-timings 52116527640
+bin/ci-timings 52117787522
+bin/ci-timings 52118861069 --attempt 1
 ```
+
+Use the [v0.9.0 results](releases/v0.9.0.md#ci-timings) as the current
+reference. The successful PR took 7m 45s and main took 8m 56s. The tag
+needed a separate visibility retry. The tool still compares successful
+first attempts with the historical v0.8.0 runs below. For retries, check
+job start times because the API can include previously completed jobs.
 
 | v0.8.0 baseline | Elapsed | Runner minutes |
 | --- | ---: | ---: |
@@ -566,17 +583,20 @@ The [CLI-only build](#building-another-frontend) explicitly disables MCP.
 
 Before tagging each release, update the [roadmap](../../ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
 
-On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Replace `v0.7.0` with the version in `CMakeLists.txt`.
+On Arch Linux, install the build dependencies above and the additional packaging dependencies, then run the package build as a regular user. Use the version in `CMakeLists.txt`.
 
 ```sh
 sudo pacman -S --needed desktop-file-utils hicolor-icon-theme qt6-wayland ttf-liberation xdg-desktop-portal
-bin/package v0.7.0
+bin/package "v$(bin/dist --version)"
 (cd build/release && sha256sum --check SHA256SUMS)
 ```
 
 `bin/package` fills in the version and source checksum in [the Arch recipe](../../packaging/PKGBUILD.in), builds and tests the archived sources with `makepkg`, and writes the package, source archive, and checksums to `build/release/`. For the source archive alone, run `bin/dist`.
 
-**Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.7.0 from the current commit, run `git tag v0.7.0` followed by `git push origin v0.7.0`.
+**Pushing a version tag publishes automatically.** Follow the
+[three-phase checklist](releasing.md) to prepare metadata, qualify the PR
+and tag the exact verified merge commit. After the GitHub Release succeeds,
+the `ghcr-release` environment requires approval for container publication.
 
 GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks all four executables. The installed MCP harness checks discovery, successful calls, refusal, recovery and shutdown on all three transports. It runs a CLI calculation and the TUI pseudo-terminal tests without a display, then launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
