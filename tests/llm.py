@@ -1134,8 +1134,8 @@ highlight = {highlight}
                 assert len(server.calls) == 15  # 11 example batches, 3 function batches, one query
                 assert all(call[1].endswith(("embed", "embeddings")) for call in server.calls)
                 assert all(1 <= len(call[3]["input"]) <= 8 for call in server.calls)
-                if tui:
-                    term.close_report()
+            if tui:
+                term.close_report()
         cache = retrieval / "cache/omarpn/catalog.sqlite"
         assert cache.exists() == vectors
         if cache.exists():
