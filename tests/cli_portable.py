@@ -1,5 +1,6 @@
 """Exercise native CLI sessions with a PTY on both Darwin and Linux."""
 from contextlib import contextmanager
+import errno
 import fcntl
 import json
 import os
@@ -24,18 +25,29 @@ def terminal(*args, **options):
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 160, 0, 0))
         with subprocess.Popen([cli, "--no-config", *args], stdin=slave, stdout=slave,
                               stderr=slave, cwd=home, env={**env, **options}) as proc:
+            os.close(slave)
+            slave = None
+
             def exchange(keys="", expected=rb"(?:^|\n)(?:omarpn(?:\[\w+\])?|\.\.\.)?> $"):
                 if keys:
                     os.write(master, keys.encode())
-                if expected is None:
-                    assert proc.wait(timeout=8) == 0
-                    return
                 output = b""
                 deadline = time.monotonic() + 8
-                while not re.search(expected, output):
+                # Keep consuming echo through exit. Darwin can block terminal
+                # restoration until the master drains the final characters.
+                while expected is None or not re.search(expected, output):
                     if not select.select([master], [], [], max(0, deadline - time.monotonic()))[0]:
                         raise AssertionError((keys, expected, output))
-                    output += os.read(master, 65536)
+                    try:
+                        chunk = os.read(master, 65536)
+                    except OSError as error:
+                        if error.errno != errno.EIO:  # Linux PTY hangup
+                            raise
+                        chunk = b""
+                    if not chunk:
+                        assert expected is None and proc.wait(timeout=8) == 0, (keys, output)
+                        break
+                    output += chunk
                 return output
 
             try:
@@ -45,7 +57,8 @@ def terminal(*args, **options):
                 if proc.poll() is None:
                     proc.kill()
     finally:
-        os.close(slave)
+        if slave is not None:
+            os.close(slave)
         os.close(master)
 
 
