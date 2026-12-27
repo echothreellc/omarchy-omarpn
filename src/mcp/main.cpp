@@ -1,3 +1,4 @@
+#include "console.h"
 #include "credential.h"
 #include "http.h"
 
@@ -66,6 +67,7 @@ int main(int argc, char **argv) {
         std::fputs(usage, stderr);
         return 2;
     }
+    signal(SIGPIPE, SIG_IGN);
     umask(0077);
     sigset_t signalsToBlock;
     sigemptyset(&signalsToBlock);
@@ -74,29 +76,34 @@ int main(int argc, char **argv) {
     if (sigprocmask(SIG_BLOCK, &signalsToBlock, nullptr) || sodium_init() < 0) return 1;
     const int stop = signalfd(-1, &signalsToBlock, SFD_CLOEXEC | SFD_NONBLOCK);
     if (stop < 0) return 1;
+    // Qt diagnostics can contain local paths and attacker-controlled strings.
+    qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &) {});
     QCoreApplication app(argc, argv);
+    Mcp::Console console(options.json);
     QSocketNotifier notifier(stop, QSocketNotifier::Read);
     Mcp::Credential credential;
     Mcp::Listener server;
     if (!server.listen(QHostAddress::LocalHost, options.port)) {
-        std::fputs("Loopback bind failed\n", stderr);
+        console.failure("bind_failed");
         return 1;
     }
     const bool loaded = options.tokenFile ? credential.load(options.tokenFile)
                                           : credential.create(server.serverPort());
     if (!loaded) {
-        std::fputs("Credential unavailable or unsafe\n", stderr);
+        console.failure("credential_unavailable");
         return 1;
     }
+    server.observe = [&](qint64 id, int status, qint64 elapsed) { console.connection(id, status, elapsed); };
     server.admit = [&](const auto &request) { return Mcp::admission(request, server.serverPort(), credential); };
     // Phase 2 will attach MCP dispatch here. No JSON is executed by this endpoint.
     server.complete = [](const auto &) { return 501; };
     QObject::connect(&notifier, &QSocketNotifier::activated, &app, [&] {
         notifier.setEnabled(false);
-        server.close();
+        server.shutdown();
+        console.shutdown();
         app.quit();
     });
-    std::fprintf(stderr, "ready http://127.0.0.1:%u/mcp\n", unsigned(server.serverPort()));
+    console.ready(server.serverPort(), options.tokenFile != nullptr);
     const int result = app.exec();
     close(stop);
     return result;

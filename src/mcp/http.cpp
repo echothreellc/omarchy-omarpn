@@ -34,6 +34,8 @@ const char *reason(int status) {
 
 class Connection final : public QTcpSocket {
     Listener &server;
+    const qint64 id;
+    QElapsedTimer elapsed;
     QTimer timer;
     llhttp_t parser{};
     Request request;
@@ -120,6 +122,7 @@ class Connection final : public QTcpSocket {
 public:
     void reply(int status) {
         writing = true;
+        if (server.observe) server.observe(id, status, elapsed.elapsed());
         timer.start(writeMs);
         QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " " + reason(status) +
                               "\r\nConnection: close\r\nCache-Control: no-store\r\n";
@@ -166,7 +169,12 @@ private:
     }
 
 public:
-    explicit Connection(Listener &owner) : QTcpSocket(&owner), server(owner) {
+    Connection(Listener &owner, qint64 number) : QTcpSocket(&owner), server(owner), id(number) {
+        elapsed.start();
+        connect(this, &QTcpSocket::disconnected, this, [this] {
+            timer.stop();
+            if (server.observe) server.observe(id, -1, elapsed.elapsed());
+        });
         static const auto settings = callbacks();
         llhttp_init(&parser, HTTP_REQUEST, &settings);
         parser.data = this;
@@ -190,15 +198,27 @@ Listener::Listener() {
     setListenBacklogSize(32);
 }
 
+void Listener::shutdown() {
+    close();
+    for (auto *socket : findChildren<QTcpSocket *>(Qt::FindDirectChildrenOnly))
+        socket->abort();
+}
+
 void Listener::incomingConnection(qintptr descriptor) {
+    const auto id = ++sequence;
+    if (observe) observe(id, 0, 0);
     if (active >= 32 || !admit || !complete) {
         ::close(descriptor);
+        if (observe) {
+            observe(id, 503, 0);
+            observe(id, -1, 0);
+        }
         return;
     }
     const auto now = clock.elapsed();
     credits = qMin<qint64>(64000, credits + (now - updated) * 32);
     updated = now;
-    auto *client = new Connection(*this);
+    auto *client = new Connection(*this, id);
     if (!client->setSocketDescriptor(descriptor)) {
         delete client;
         return;

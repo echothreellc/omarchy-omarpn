@@ -2,8 +2,9 @@
 
 **MCP.1.0 · Initial design review complete · Release review open**
 Companion to the [server proposal](MCP.md). Covers the local stateless
-release in Phases 1–3. Later features have entry conditions below. No
-transport has been verified and no residual risk has been accepted.
+release in Phases 1–3. Later features have entry conditions below. Phase 1
+verified the local HTTP listener on x86-64 and emulated ARM64. MCP dispatch
+and release review remain open. No residual risk has been accepted.
 
 ## Decisions before implementation
 
@@ -199,12 +200,29 @@ objects, malformed text, extra documents, exact integer ID 9007199254740993,
 the same parser. This checks JSON structure and ID representation only.
 An empty object is valid here and must fail envelope validation in 2A.
 Keep T015 open until integration tests cover schema and mirrored metadata.
-Repeat on ARM64 during dependency qualification. HTTP buffering, per-request
-memory and rate limits still require the 1B probe.
+Repeat on ARM64 during dependency qualification. See the [1B probe measurements](MCP.md#http-admission-and-resource-limits)
+for HTTP budgets.
 
 **Decision on scope.** Proceed with isolated development under the local
 trust assumptions. Keep T003 open for the release maintainer. No listener
 or persistent client is authorized by the parser result.
+
+## Phase 1 evidence
+
+The opt-in [build and test instructions](../development/DEVELOPMENT.md#optional-mcp-listener)
+run the following local checks. These cover listener controls only. The
+cross-phase risks remain open for the remaining verification matrix rows.
+
+| Tests | Evidence |
+| --- | --- |
+| [Options](../../tests/mcp_options.py) and [admission](../../tests/mcp_admission.py) | T004, T010. Explicit transport, idle and partial requests, overload, recovery, bounded framing and chunked bodies |
+| [Lifecycle](../../tests/mcp_lifecycle.py) | T003, T014. Busy port, private files, lock, stale token, replacement, symlinks and malformed credentials |
+| [Authentication](../../tests/mcp_auth.py) | T003, T018. Host and Origin, media types, missing or invalid bearer, rejection before body collection and rotation |
+| [Console](../../tests/mcp_console.py) | T006, T009, T017. Canary exclusion, operator counters, event loss accounting, blocked and closed pipes, shutdown with idle clients |
+
+The listener has no calculator or model dependency. Limit deployment to
+trusted local environments. Review server identity, launcher environment,
+dump policy and optional OS containment at the existing release gates.
 
 ## Implementation evidence and open decisions
 
@@ -216,9 +234,8 @@ or persistent client is authorized by the parser result.
   varies working precision with exponent. Verify the linked library's
   thread-safety configuration using [MPFR build information](https://www.mpfr.org/mpfr-current/mpfr.html)
   before parallel operation. Serialize execution if that guarantee is absent.
-- In 1B choose sustained request and burst limits after measuring discovery
-  and normal calculator workloads. Include failed authentication and cheap
-  methods in global admission control. Keep synthetic trials independent of
+- Phase 1 limits connection admission before authentication. Recheck the
+  chosen rates with discovery and calculation workloads in Phase 2. Keep synthetic trials independent of
   live billing limits. Document the shared-token fairness limitation.
 - In 3D document a minimal foreground launch and assess an optional hardened
   Linux service. Evaluate filesystem and network restrictions, no privilege

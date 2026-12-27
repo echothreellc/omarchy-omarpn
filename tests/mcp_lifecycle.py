@@ -1,5 +1,6 @@
 """MCP-T003/T014. Isolate credentials and clients from the login session."""
 from contextlib import contextmanager
+import fcntl
 import os
 from pathlib import Path
 import re
@@ -56,6 +57,10 @@ def ephemeral(root):
         idle = connect(port)
     idle.close()
     assert not path.exists()
+    with (folder / f"{port}.lock").open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        fails(root, "--port", str(port))
+        assert not path.exists()
     with running(root, port=port):
         assert path.read_bytes() != first
         path.rename(folder / "moved")
@@ -80,11 +85,6 @@ def ephemeral(root):
     fails(root / "missing", "--port", "0")
     fails("relative", "--port", "0")
     fails("", "--port", "0")
-
-
-if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as tmp:
-        ephemeral(Path(tmp))
 
 
 def persistent(root):
@@ -123,5 +123,7 @@ def persistent(root):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        ephemeral(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:
         persistent(Path(tmp))

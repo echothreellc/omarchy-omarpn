@@ -2,7 +2,9 @@
 
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
-exists today. The executable, tools, harness and commands below are proposed.
+and the [Phase 1 listener](../development/DEVELOPMENT.md#optional-mcp-listener)
+are implemented. MCP discovery, tools and the harness are planned. The
+listener currently returns HTTP 501 after successful admission.
 Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
 
 Start it in a terminal, watch a client connect, and see which tools the agent
@@ -686,10 +688,10 @@ transport to be enabled.
 - [x] **1E** Enforce HTTP validation and authentication in the specified order.
   Test invalid credentials, Host, Origin, methods, media types, framing,
   timeouts and rejection before dispatch with the Phase 1 client.
-- [ ] **1F** Add human and JSON events, counters and redaction tests. Verify
+- [x] **1F** Add human and JSON events, counters and redaction tests. Verify
   blocked stderr, a busy and idle client together and clean shutdown.
 
-**Exit check.** A local probe reaches the authenticated endpoint without a
+**Exit check passed.** A local probe reaches the authenticated endpoint without a
 certificate. Requests without a valid token cannot enter the dispatcher.
 No LAN listener, GUI or model provider is required.
 

@@ -174,7 +174,7 @@ It runs in the foreground, logs tool activity to the console and owns its
 calculator state. It has no dependency on a running desktop or model provider.
 
 - [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
-- [ ] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
+- [x] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
 - [ ] **Phase 2** — Serve MCP Streamable HTTP at `/mcp` with discovery and stateless `calculate`.
 - [ ] **Phase 3** — Connect the offline harness and pass [Codex acceptance](docs/proposals/MCP.md#codex-phase-3). Keep Unix sockets and stdio optional. Only a harness spawning a child defaults to stdio.
 - [ ] **Phase 4** — Review scientific functions, quantities, fractions, matrices and precision limits.

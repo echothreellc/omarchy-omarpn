@@ -20,13 +20,15 @@ class Listener final : public QTcpServer {
 public:
     using Handler = std::function<int(const Request &)>;
     Handler admit, complete;
+    std::function<void(qint64, int, qint64)> observe;
     Listener();
+    void shutdown();
 
 private:
     void incomingConnection(qintptr descriptor) override;
     int active = 0;
     QElapsedTimer clock;
-    qint64 updated = 0;
+    qint64 updated = 0, sequence = 0;
     int credits = 64'000;
 };
 }

@@ -42,22 +42,23 @@ def verify(port, token):
     assert exchange(port, good) == 501
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    with running(root) as (_, port):
-        token = (root / "omarpn-mcp" / f"{port}.token").read_bytes()
-        verify(port, token)
-    with running(root, port=port):
-        assert exchange(port, request(port, token)) == 401
-    path = root / "persistent"
-    args = "--token-file", str(path)
-    path.touch(mode=0o600)
-    path.write_bytes(token + b"\n")
-    for _ in range(2):
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        with running(root) as (_, port):
+            token = (root / "omarpn-mcp" / f"{port}.token").read_bytes()
+            verify(port, token)
+        with running(root, port=port):
+            assert exchange(port, request(port, token)) == 401
+        path = root / "persistent"
+        args = "--token-file", str(path)
+        path.touch(mode=0o600)
+        path.write_bytes(token + b"\n")
+        for _ in range(2):
+            with running(root, *args) as (_, port):
+                assert exchange(port, request(port, token)) == 501
+        next_token = os.urandom(32).hex().encode()
+        path.write_bytes(next_token)
         with running(root, *args) as (_, port):
-            assert exchange(port, request(port, token)) == 501
-    next_token = os.urandom(32).hex().encode()
-    path.write_bytes(next_token)
-    with running(root, *args) as (_, port):
-        assert exchange(port, request(port, token)) == 401
-        assert exchange(port, request(port, next_token)) == 501
+            assert exchange(port, request(port, token)) == 401
+            assert exchange(port, request(port, next_token)) == 501

@@ -261,6 +261,40 @@ To select a one-word base, send `# base D` for HEX or use the lowercase suffix a
 
 The [keypad](../../src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](../../src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
+### Optional MCP listener
+
+Phase 1 is an HTTP admission test endpoint for Linux. The normal application
+and both Arch packages leave it disabled. In addition to the headless build
+dependencies, install Arch packages `llhttp` (version 9 or newer) and
+`libsodium`. Qt Network handles sockets. The dedicated probe is a test
+binary and is never installed.
+
+```sh
+cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
+cmake --build build/mcp --target omarpn-mcp omarpn-mcp-probe
+ctest --test-dir build/mcp -R mcp --output-on-failure
+./build/mcp/omarpn-mcp --http --port 0 --json
+```
+
+Only `--http` is available. Disabling `OMARPN_MCP_HTTP` in an enabled
+server build fails configuration. Omit `--json` for human-readable events
+on stderr. The ready event reports the actual loopback URL. Omit `--port`
+for 4848. POST requests with valid headers and credentials receive 501 until
+Phase 2 implements discovery and calculation. The [authentication tests](../../tests/mcp_auth.py)
+exercise the endpoint without placing secrets on the command line.
+
+Use a trusted local account and a private absolute `XDG_RUNTIME_DIR`.
+Ephemeral credentials require a filesystem supporting unnamed temporary
+files and atomic linking. Ctrl+C or SIGTERM removes the owned token.
+After an abnormal exit, check that no instance owns the port or the lock,
+verify the owner, type and permissions of the stale
+`$XDG_RUNTIME_DIR/omarpn-mcp/PORT.token`, then remove only that stale file
+before restarting. Leave the empty lock file in place. Never reuse a stale
+token. For persistent mode supply an absolute `--token-file` path and follow
+the [credential and local trust requirements](../proposals/MCP.md#local-http-credentials).
+Use the server without elevation, with unrelated descriptors closed and
+provider secrets excluded from its launch environment.
+
 ### Command verification
 
 For commands based on the HP 48G/GX, use the

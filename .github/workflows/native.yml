@@ -85,6 +85,14 @@ jobs:
           CTEST_PARALLEL_LEVEL: "3"
         run: .github/ci/test-session bin/test --measure
 
+      - name: Check the optional MCP listener separately
+        if: inputs.task == 'test'
+        run: |
+          pacman -S --noconfirm --needed llhttp libsodium
+          runuser -u tester -- cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
+          runuser -u tester -- cmake --build build/mcp -j2 --target omarpn-mcp omarpn-mcp-probe
+          runuser -u tester -- ctest --test-dir build/mcp -R mcp --no-tests=error --output-on-failure
+
       - name: Package and test the archived sources
         if: inputs.task == 'package'
         env:

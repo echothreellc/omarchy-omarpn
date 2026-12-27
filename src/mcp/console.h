@@ -1,0 +1,29 @@
+#pragma once
+
+#include <QElapsedTimer>
+#include <QJsonObject>
+#include <QQueue>
+#include <QTimer>
+
+namespace Mcp {
+class Console {
+public:
+    explicit Console(bool json);
+    ~Console();
+    void ready(unsigned port, bool persistent);
+    void failure(const char *status);
+    void connection(qint64 id, int status, qint64 elapsed);
+    void shutdown();
+
+private:
+    void event(const QString &name, QJsonObject fields, bool priority = false);
+    void flush();
+    bool json, socket = false;
+    int fd = -1;
+    QQueue<QByteArray> pending;
+    QTimer retry;
+    QElapsedTimer clock;
+    qint64 window = 0, dropped = 0, connections = 0, rejected = 0, admitted = 0;
+    int emitted = 0;
+};
+}
