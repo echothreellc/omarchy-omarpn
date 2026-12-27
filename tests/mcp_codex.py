@@ -1,24 +1,24 @@
 """Opt-in Codex app-server inventory check. No thread, model turn or saved account."""
 import json
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
 import tempfile
+import tomllib
 
-from mcp_lifecycle import running
+from mcp_lifecycle import running, environment
 from mcp_approved import TOOLS
 
 
-def inventory(codex, home, port, token, config=None):
+def inventory(codex, home, config, token=""):
     env = dict(HOME=str(home), CODEX_HOME=str(home), PATH="/usr/bin:/bin",
                XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home), XDG_CACHE_HOME=str(home),
-               OMARPN_MCP_TOKEN=token, OPENAI_BASE_URL="http://127.0.0.1:1/v1",
+               XDG_RUNTIME_DIR=str(home.parent), OMARPN_MCP_TOKEN=token,
+               OPENAI_BASE_URL="http://127.0.0.1:1/v1",
                HTTPS_PROXY="http://127.0.0.1:1", HTTP_PROXY="http://127.0.0.1:1",
                NO_PROXY="127.0.0.1")
-    if config is None:
-        config = f'''url = "http://127.0.0.1:{port}/mcp"
-bearer_token_env_var = "OMARPN_MCP_TOKEN"'''
     (home / "config.toml").write_text(f"""
 check_for_update_on_startup = false
 [analytics]
@@ -62,13 +62,40 @@ if __name__ == "__main__":
     signal.signal(signal.SIGALRM, timeout)
     signal.alarm(25)
     codex = str(Path(sys.argv[2]).resolve(strict=True))
+    executable = str(Path(sys.argv[1]).resolve(strict=True))
+    manual = Path(__file__).resolve().parents[1] / "docs/manual/mcp.md"
+    # Exercise the documented entries with a staged binary and ephemeral port.
+    entries = re.findall(r"```toml\n\[mcp_servers.omarpn\]\n(.*?)\n```", manual.read_text(), re.S)
+    # Only execute the reviewed forms. Reject unrelated commands or URLs.
+    if [tomllib.loads(entry) for entry in entries] != [
+        {"command": "/usr/bin/omarpn-mcp", "args": ["--stdio", "--protocol", "2025-06-18"]},
+        {"command": "/usr/bin/omarpn-mcp", "args": ["connect", "--unix", "demo"],
+         "env_vars": ["XDG_RUNTIME_DIR"]},
+        {"url": "http://127.0.0.1:4848/mcp", "bearer_token_env_var": "OMARPN_MCP_TOKEN"},
+    ]:
+        raise SystemExit("Review changed Codex examples before running the inventory")
+    stdio, unix, http = [entry.replace('"/usr/bin/omarpn-mcp"', json.dumps(executable))
+                         for entry in entries]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         home = root / "codex"
         home.mkdir(mode=0o700)
+        if not inventory(codex, home, stdio):
+            raise SystemExit("stdio inventory failed")
+        print("stdio inventory passed")
+        command = [executable, "--unix", "demo", "--protocol", "2025-06-18", "--json"]
+        with subprocess.Popen(command, env=environment(root), stderr=subprocess.PIPE) as listener:
+            try:
+                assert json.loads(listener.stderr.readline())["event"] == "ready"
+                if not inventory(codex, home, unix):
+                    raise SystemExit("Unix adapter inventory failed")
+                print("Unix adapter inventory passed")
+            finally:
+                listener.terminate()
+                listener.wait(timeout=5)
         with running(root, "--json", "--protocol", "2025-06-18") as (server, port):
             token = (root / "omarpn-mcp" / f"{port}.token").read_text()
-            found = inventory(codex, home, port, token)
+            found = inventory(codex, home, http.replace(":4848/", f":{port}/"), token)
             server.terminate()
             server.wait(timeout=5)
             events = [json.loads(line) for line in server.stderr]

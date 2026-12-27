@@ -23,14 +23,18 @@ After this check, return to the [checksum and installation instructions](../../R
 Choose one installation method. A copy in `~/.local/bin` can take precedence over the Arch package.
 
 ```sh
-sudo pacman -S --needed git base-devel cmake libedit ncurses gmp mpfr libmpc qt6-base qt6-declarative qt6-svg
+sudo pacman -S --needed git base-devel cmake libedit ncurses gmp mpfr libmpc llhttp libsodium simdjson qt6-base qt6-declarative qt6-svg
 git clone https://github.com/echothreellc/omarchy-omarpn.git
 cd omarchy-omarpn
 bin/build
 ```
 
 Try `./build/omarpn` for the desktop or `./build/omarpn-cli '3 4 +'` for
-the terminal. Install all three executables for your account from the project directory.
+the terminal. Linux builds also include the [local MCP calculator](mcp.md).
+To omit it, configure with `cmake -S . -B build -DOMARPN_BUILD_MCP=OFF`
+before running `bin/build`. Set the same option to `ON` if upgrading a
+build directory that cached the old default. Install for your account
+from the project directory.
 
 ```sh
 cmake --install build --prefix "$HOME/.local"

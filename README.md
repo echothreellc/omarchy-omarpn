@@ -5,6 +5,7 @@ OmaRPN is a scientific calculator for [Omarchy](https://omarchy.org/) that uses 
 - Work with exact fractions, convert units, and calculate with complex numbers, vectors and matrices.
 - Solve linear systems, fit curves to data, and perform bit operations in different number bases.
 - Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional assistant that turns questions into RPN you can review before running.
+- Give an AI agent access to [stateless local calculations](docs/manual/mcp.md) with `omarpn-mcp`. The v0.9.0 development build includes this server. Agents connect only when configured.
 
 ## Desktop calculator
 
@@ -82,7 +83,7 @@ In the TUI or interactive CLI, type `3 4 + 5 *` and press **Enter**. From a shel
 
 ## User manual
 
-[Full manual](docs/manual/README.md) · [Desktop](docs/manual/desktop.md) · [TUI](docs/manual/tui.md) · [CLI](docs/manual/cli.md)
+[Full manual](docs/manual/README.md) · [Desktop](docs/manual/desktop.md) · [TUI](docs/manual/tui.md) · [CLI](docs/manual/cli.md) · [MCP for agents](docs/manual/mcp.md)
 
 [Calculations](docs/manual/README.md#calculations) · [Programming](docs/manual/README.md#programming) · [Examples](docs/examples/README.md) · [Sessions](docs/manual/sessions.md) · [Assistant setup and privacy](docs/manual/models.md)
 

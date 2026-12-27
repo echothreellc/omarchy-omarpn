@@ -4,6 +4,10 @@
 
 The build requires CMake, a C++17 compiler, make, pkg-config, libedit, ncursesw (Arch package `ncurses`), GMP, GNU MPC (Arch package `libmpc`), MPFR 4.2 or newer, and the Qt 6 packages listed in [Build from source](../manual/install.md#build-from-source).
 
+The default Linux build also requires `simdjson` 5 or later, `llhttp` 9 or
+later and `libsodium` for [MCP](#local-mcp-server). Configure with
+`-DOMARPN_BUILD_MCP=OFF` to omit the server and these dependencies.
+
 Install `ccache` optionally to reuse C++ compilations across builds. CMake
 detects it on each configure and respects an existing compiler launcher.
 Use `ccache -s` to inspect local hits. Configure with
@@ -13,7 +17,8 @@ back to `ON` to restore detection. Arch package builds disable caching.
 | Command | Purpose |
 | --- | --- |
 | `bin/build` | Build `build/omarpn`, `build/omarpn-cli` and `build/omarpn-tui` |
-| `bin/test` | Rebuild and run the terminal, CLI, TUI, headless and offscreen Qt tests |
+| `bin/test` | Rebuild and run the terminal, CLI, TUI, MCP, headless and offscreen Qt tests |
+| `bin/check-mcp-builds` | Check Linux headless defaults, CLI-only opt-out and each single transport |
 | `bin/numeric-test` | Compare 10,000 calculations against independent references |
 | `bin/coverage` | Check line coverage and report branch coverage with GCC and gcov |
 | `bin/sanitize` | Run the same suites under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer |
@@ -176,12 +181,12 @@ SQLite 3.31 or later enables the optional terminal embedding cache. Use `-DCMAKE
 
 The [design proposals](../proposals/README.md) cover [local MCP access](../proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](../proposals/CROSS_PLATFORM.md).
 
-All three calculators share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick and window management stay in the desktop client. Both terminal clients use Qt Network for optional model requests. The TUI uses ncursesw and optionally calls `wl-copy` for local Wayland copies. The desktop and TUI use the same Omarchy language catalogs.
+All four frontends share `omarpn_core`. It uses Qt 6 Core, GMP, MPFR and GNU MPC. Qt Quick and window management stay in the desktop client. Both terminal clients use Qt Network for optional model requests. The TUI uses ncursesw and optionally calls `wl-copy` for local Wayland copies. The desktop and TUI use the same Omarchy language catalogs.
 
 To build and test just the engine and command-line client, run these commands from the repository root.
 
 ```sh
-cmake -S . -B build/headless -DOMARPN_BUILD_GUI=OFF
+cmake -S . -B build/headless -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=OFF
 cmake --build build/headless
 ctest --test-dir build/headless --output-on-failure
 ./build/headless/omarpn-cli --keys 3 enter 4 + left sqrt
@@ -261,19 +266,21 @@ To select a one-word base, send `# base D` for HEX or use the lowercase suffix a
 
 The [keypad](../../src/keypad.cpp) handles A–F, `second`, `left`, `right`, `cancel`, and settings keys. Use `undo` and `redo` for individual changes or `undoEntry` and `redoEntry` for whole entries. The [desktop adapter](../../src/calculatorview.cpp) supplies clipboard text as the second argument to `press("paste", text)` and writes the `copyText` returned by `press("copy")`. Use that value for full precision. The display rows may be rounded.
 
-### Optional MCP listener
+### Local MCP server
 
-The Linux listener supports discovery and stateless arithmetic. The normal application
-and both Arch packages leave it disabled. In addition to the headless build
-dependencies, install Arch packages `llhttp` (version 9 or newer) and
-`libsodium`, plus `simdjson` (version 5 or newer). Qt Network handles
-HTTP sockets. The HTTP probe, spectrum and Unix peer tests are never installed.
+Linux builds and the main Arch package include `omarpn-mcp` by default.
+The executable requires an explicit transport and starts no background
+service. Use `cmake -S . -B build -DOMARPN_BUILD_MCP=ON` once if your
+build cached the previous OFF default. The standard suite includes all
+enabled transports. Socket tests require Unix and loopback access.
+For a separate headless MCP build and component install, run
 
 ```sh
 cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
 cmake --build build/mcp --target omarpn-mcp omarpn-mcp-probe omarpn-mcp-peer-test omarpn-mcp-spectrum-test
 ctest --test-dir build/mcp -R mcp --output-on-failure
-./build/mcp/omarpn-mcp --http --port 0 --json
+cmake --install build/mcp --component mcp --prefix "$PWD/build/mcp-stage"
+bin/mcp-test --spawn "$PWD/build/mcp-stage/bin/omarpn-mcp" --group all
 ```
 
 Select transports independently with `OMARPN_MCP_HTTP`, `OMARPN_MCP_STDIO`
@@ -306,8 +313,16 @@ the bearer, JSON content type and Accept headers for JSON and event streams.
 
 The default revision is 2026-07-28. Older initialization-based clients
 can select a dedicated listener with `--http --protocol 2025-06-18`.
-See the [Codex inventory check](../proposals/MCP.md#codex-phase-3).
 The two modes never switch revisions automatically.
+
+With Codex installed, verify the manual's three example configurations
+against the packaged executable from the repository root. This optional
+[inventory check](../proposals/MCP.md#codex-phase-3) uses temporary homes,
+a private socket and an ephemeral HTTP port. It starts no model turn.
+
+```sh
+python3 -B tests/mcp_codex.py /usr/bin/omarpn-mcp /usr/bin/codex
+```
 
 For `tools/list` on the default listener, change the method in both places and use a new ID.
 The result lists the [stateless math tools](../manual/mcp.md) and read-only
@@ -518,12 +533,15 @@ Check queue delays and the slowest job before tuning parallelism.
 
 Follow the [release checklist](releasing.md) from preparation through post-release verification.
 
-The standard install and the `omarpn` Arch package include all three executables.
+The default Linux install and the `omarpn` Arch package include the desktop, CLI, TUI and MCP executables.
 The Arch package installs the [manual](../manual/README.md) under
 `/usr/share/doc/omarpn/docs/manual/`. Verify the packaged examples with
 `omarpn-cli -f /usr/share/doc/omarpn/docs/examples/hypot.rpn 3 4` (expected 5).
-Keep libedit and ncurses in the package runtime dependencies. The
-[headless build](#building-another-frontend) installs only `omarpn-cli`.
+Keep libedit, ncurses, llhttp, libsodium and simdjson in the package runtime dependencies.
+Build and test against the target Arch repositories. A library upgrade can
+change the shared library name even when the minimum version is satisfied.
+Rebuild affected packages and run `bin/check-installed` in a fresh installation.
+The [CLI-only build](#building-another-frontend) explicitly disables MCP.
 
 Before tagging each release, update the [roadmap](../../ROADMAP.md). Group completed work under the new version and link to its GitHub release. The release workflow uses the checked items in that section as the release notes and appends the build checksums.
 
@@ -539,7 +557,7 @@ bin/package v0.7.0
 
 **Publishing is triggered by pushing a version tag.** After the main branch passes CI, tag the intended commit with the exact CMake version prefixed by `v`. For example, to publish version 0.7.0 from the current commit, run `git tag v0.7.0` followed by `git push origin v0.7.0`.
 
-GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks all three executables. It runs a CLI calculation and the TUI pseudo-terminal tests without a display, then launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
+GitHub Actions builds and tests the packages on native x86-64 and ARM64 runners. Each job installs its package in an Arch container and checks all four executables. The installed MCP harness checks discovery, successful calls, refusal, recovery and shutdown on all three transports. It runs a CLI calculation and the TUI pseudo-terminal tests without a display, then launches the desktop calculator offscreen. On pushes, a separate job verifies both packages and checks that the source archives match. Only a validated version tag publishes both packages, one source archive, and a combined `SHA256SUMS` file.
 
 Keep GitHub release immutability enabled. Before tagging, update the README package links, filenames, verification command and `SHA256SUMS` link together. The workflow publishes the hashes in the release notes and checksum file.
 

@@ -13,8 +13,13 @@ the intended version and branch for later releases.
 
 - [ ] For the first release including MCP, verify the
   [Phase 4.6 exit check](../proposals/MCP.md#phase-46--default-build-and-packaging).
-  Record the local security decision and installed-package results from
-  native x86_64 and aarch64 runners.
+  Review the [local security decision](../proposals/MCP-THREAT-MODEL.md#phase-46-local-release-review)
+  and record native x86_64 and aarch64 package job results. Check ownership
+  of `/usr/bin/omarpn-mcp`, the installed manual, all three transport runs,
+  unchanged agent configuration and absence of a background server. Verify
+  that the headless opt-out and single-transport builds pass. Rebuild against
+  current Arch libraries if an installed executable fails to load. Remove the
+  pre-release MCP notes from the README and manual when updating the tag.
 
 - [ ] For releases distributing the [MCP container](../proposals/MCP.md#phase-47--container-distribution),
   review native AMD64 and ARM64 test results, vulnerability findings, SBOMs

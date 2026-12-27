@@ -1,10 +1,11 @@
 # OmaRPN MCP threat model
 
-**Local contract reviewed · Package verification pending**
+**Local contract reviewed · Native release jobs pending**
 Companion to the [server proposal](MCP.md). Covers the local stateless
 release through Phase 4.6. Later features have entry conditions below. The local
-listener and stateless arithmetic have regression tests. Package verification
-remains open. [T003](#t003-local-http-server-identity) has a scoped acceptance extended in the [Phase 4 review](#phase-4-review).
+listener and stateless arithmetic have regression tests. See the
+[package evidence](#phase-46-local-release-review) before release.
+[T003](#t003-local-http-server-identity) has a scoped acceptance extended in the [Phase 4 review](#phase-4-review).
 
 ## Decisions before implementation
 
@@ -211,7 +212,7 @@ or persistent client is authorized by the parser result.
 
 ## Phase 1 evidence
 
-The opt-in [build and test instructions](../development/DEVELOPMENT.md#optional-mcp-listener)
+The [build and test instructions](../development/DEVELOPMENT.md#local-mcp-server)
 run the following local checks. These cover listener controls only. The
 cross-phase risks remain open for the remaining verification matrix rows.
 
@@ -479,8 +480,21 @@ allowlist and the compatibility revision's discovery and fraction result.
 | T003 | Existing maintainer acceptance applies only to explicitly selected trusted loopback. Server substitution remains High. Prefer stdio or private Unix sockets. Reopen on any change of trust or permissions. |
 | T004, T007–T010, T016–T017 | Verified for the bounded workloads in Phase 4.5 and the current math, queue and console suites. Saturation, delayed native cancellation and numerical conditioning remain limitations. Recheck on budget or kernel changes. |
 | T005–T006 | Verified for the tested launch and redaction paths. The host controls inherited access and crash collection. Keep trace opt-in and exclude sensitive inputs. Review changes to launchers or logging. |
-| T011 | Verify dependency declarations and package contents for both architectures in 4.6C–D. Recheck on dependency or packaging changes. |
+| T011 | Package checks enforce runtime dependencies, executable and manual contents, and reject activation hooks. Verify both native jobs before publishing. Recheck on dependency or packaging changes. |
 | T020 onward | Deferred. Remote access, persistent calculator handles and arbitrary program execution remain unavailable. |
 
 This review supports packaging the inert executable. The release maintainer
 checks native package evidence and outstanding findings before publishing.
+
+The x86_64 test package passed 28 stdio, 28 Unix and 32 HTTP cases
+in a disposable Arch installation with matching runtime libraries.
+The agent configuration checksum stayed unchanged and no server remained
+running. A separate install with simdjson 5.4 in place of the build host's
+5.2 failed to load `libsimdjson.so.37` despite satisfying the version
+minimum. The installed check now runs `--version` to expose loader errors.
+After rebuilding against simdjson 5.4, the package loaded `libsimdjson.so.39`
+and passed all 88 cases in a second clean installation.
+
+The same transport cases passed on an emulated ARM64 headless install.
+Native aarch64 package verification remains open. Emulation establishes
+neither native performance nor package compatibility.

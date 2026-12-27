@@ -26,6 +26,8 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Local MCP calculator](mcp.md)**
 
+[Connect an agent](mcp.md#private-stdio-child) · [Share a Unix socket](mcp.md#private-unix-socket) · [Tool contract](mcp.md#public-tool-contract)
+
 ## Calculations
 
 **[Fractions, units and precision](numbers.md)**

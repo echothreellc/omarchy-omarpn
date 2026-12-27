@@ -177,8 +177,12 @@ the advisory JSON chat classifier with a 64-token output limit.
 
 Semantic and hybrid retrieval require SQLite and the Arch
 [`sqlite-vec` package](https://aur.archlinux.org/packages/sqlite-vec)
-providing `/usr/lib/vec0.so`. Check availability with `/llm retrieval status`.
-If unavailable, vector search cannot run. Offline help remains available.
+providing `/usr/lib/vec0.so`. On Omarchy, run `yay -S --needed sqlite-vec`
+in a shell. Restart the CLI or TUI and check with `/llm retrieval status`.
+If the library is missing, `/ask` stops at retrieval even with
+`llm_retrieval_fallback` set to `keywords`. Check availability before
+asking a question because the decision model can receive it before retrieval.
+Offline help and the local MCP calculator work without `sqlite-vec`.
 The retired `llm_retrieval_backend` setting is ignored. Existing caches still work.
 
 Set `llm_url`, `llm_provider` and `llm_embedding_model` in either terminal.

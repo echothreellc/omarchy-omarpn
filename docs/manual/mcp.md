@@ -1,8 +1,8 @@
 # Local MCP calculator
 
-[Manual](README.md) · [Build instructions](../development/DEVELOPMENT.md#optional-mcp-listener)
+[Manual](README.md) · [Build instructions](../development/DEVELOPMENT.md#local-mcp-server)
 
-`omarpn-mcp` is an optional Linux executable. It runs independently of the
+`omarpn-mcp` ships in the default Linux build. It runs independently of the
 desktop and terminal sessions. All tools are stateless. Use
 `list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
 Only canonical tokens execute. Search terms are for discovery.
@@ -72,7 +72,7 @@ the application version. There is no automatic downgrade.
 Calculation arguments use a `tokens` array in RPN order. Each call starts
 fresh. Read the input and output schemas from `tools/list`. Send numbers
 as decimal strings, including array cells. A calculation returns
-`{"ok":true,"result":{...}}` with a lowercase `type` in the result.
+`ok: true` and a `result` object with a lowercase `type`.
 Read `structuredContent` directly. The text content encodes the same JSON.
 
 A tool refusal sets `isError` and returns `ok: false` with `error.code`,
@@ -97,13 +97,25 @@ costs. Consult current discovery and handle unfamiliar codes as failures.
 
 ## Install and verify
 
-Follow the headless build instructions, then run these commands from the
-source tree. The separate install component leaves both Arch packages alone.
+The planned v0.9.0 package includes `/usr/bin/omarpn-mcp`. The
+published v0.8.0 packages predate MCP. Until v0.9.0, use the
+[source build](install.md#build-from-source). Installation starts no
+listener and makes no changes to agent settings.
+
+For a packaged installation check `/usr/bin/omarpn-mcp --version` and
+`/usr/bin/omarpn-mcp --help`. To connect one agent, copy the
+[stdio configuration](#private-stdio-child) into its settings. For a user
+installation replace the command with the actual absolute path in
+`~/.local/bin`. Restart the agent and check that it lists eight tools.
+To disconnect, remove the entry and restart the agent.
+
+For an offline check from a source checkout use the following commands.
+Set `server` to `/usr/bin/omarpn-mcp` to test the Arch package.
 
 ```sh
-cmake --install build/mcp --component mcp --prefix "$HOME/.local"
+server="$HOME/.local/bin/omarpn-mcp"
 bin/mcp-test --list
-bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --group all
+bin/mcp-test --spawn "$server" --group all
 ```
 
 The harness uses synthetic inputs without a model. Prefer **stdio** for a
@@ -124,11 +136,11 @@ build lacks stdio. Use this entry for Codex CLI 0.180.0.
 
 ```toml
 [mcp_servers.omarpn]
-command = "/absolute/path/to/omarpn-mcp"
+command = "/usr/bin/omarpn-mcp"
 args = ["--stdio", "--protocol", "2025-06-18"]
 ```
 
-For current clients omit the revision override. Send one UTF-8 JSON-RPC
+For clients supporting 2026-07-28 omit the revision override. Send one UTF-8 JSON-RPC
 object per line (at most 64 KiB before the newline). Only replies go to
 stdout. Use `notifications/cancelled` with the pending request ID to cancel
 work. Closing stdin drains complete requests and exits.
@@ -145,7 +157,7 @@ omarpn-mcp --unix demo
 bin/mcp-test --unix demo
 ```
 
-For a disposable instance use `bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --transport unix`.
+For a disposable instance use `bin/mcp-test --spawn "$server" --transport unix`.
 Names are 1–32 ASCII letters or digits with hyphens and underscores allowed
 after the first character. Both processes must use the same private
 `XDG_RUNTIME_DIR`. The listener creates `omarpn-mcp/NAME.sock` (0600)
@@ -159,14 +171,14 @@ and choose this entry in place of the other configurations.
 
 ```toml
 [mcp_servers.omarpn]
-command = "/absolute/path/to/omarpn-mcp"
+command = "/usr/bin/omarpn-mcp"
 args = ["connect", "--unix", "demo"]
 env_vars = ["XDG_RUNTIME_DIR"]
 ```
 
 Each adapter opens one connection to the existing listener. It forwards
 newline-delimited frames, requires no bearer and opens no TCP port.
-Stopping the listener disconnects adapters. Restart the listener and
+Press Ctrl+C in the listener terminal to stop it and disconnect its adapters. Restart the listener and
 reconnect the host to resume.
 
 ## Attach over HTTP
@@ -177,7 +189,7 @@ results. Use HTTP only on a trusted machine. Do not expose the listener to
 a network or share a token between trust domains.
 
 For a disposable check, run
-`bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp" --transport http --group all`.
+`bin/mcp-test --spawn "$server" --transport http --group all`.
 
 To attach, start `omarpn-mcp --http` in a terminal. In a second terminal run
 `bin/mcp-test --url http://127.0.0.1:4848/mcp --case triangle`.

@@ -166,13 +166,14 @@ Follow the [retrieval implementation milestones](docs/proposals/LLM.md#diagnosti
 - [x] [LLM-13 — Embedding cache maintenance](docs/proposals/LLM.md#llm-13--embedding-cache-maintenance). Both clients share a versioned cache with coordinated builds, retention limits and [local diagnostics and repair](docs/manual/models.md#retrieval-diagnostics).
 - [ ] [LLM-14 — Release qualification](docs/proposals/LLM.md#llm-14--release-qualification). Verify both clients and run the live release evaluation.
 
-## Optional MCP server
+## Local MCP server
 
 See the [MCP design proposal](docs/proposals/MCP.md) for the architecture, tool interface, and transaction model.
 
-Build `omarpn-mcp` as a standalone calculator for agents alongside the CLI and TUI.
-It runs in the foreground, logs tool activity to the console and owns its
-calculator state. It has no dependency on a running desktop or model provider.
+Linux builds include `omarpn-mcp` alongside the desktop, CLI and TUI by default.
+An agent or operator must explicitly launch it and select a transport.
+It runs in the foreground, logs tool activity to the console and isolates each
+calculation. It has no dependency on a running desktop or model provider.
 
 - [x] Provide a separate [MCP evaluation profile](src/restricted.cpp) for restricted arithmetic.
 - [x] **Phase 1** — Require one explicit [transport](docs/proposals/MCP.md#transport-choices) per server. Start with loopback HTTP, ephemeral or persistent bearer tokens and console logging.
@@ -181,7 +182,8 @@ calculator state. It has no dependency on a running desktop or model provider.
 - [x] **Phase 4.0** — [Prepare the RPN interface for agents](docs/proposals/MCP.md#phase-40--preparation), compare encodings and review operation limits.
 - [x] **Phase 4** — Provide [reviewed RPN math](docs/proposals/MCP-MATH.md), including quantities, fractions, vectors and bounded matrices. Retain 64 significant storage digits.
 - [x] **Phase 4.5** — [Expand mathematical capabilities within measured resource budgets](docs/proposals/MCP.md#phase-45--mathematical-capability-and-resource-expansion) before network deployment.
-- [ ] **Phase 4.6** — [Ship MCP in the default Linux build and main Arch package](docs/proposals/MCP.md#phase-46--default-build-and-packaging) for v0.9.0. Keep activation and agent registration explicit.
+- [x] **Phase 4.6** — [Include MCP in the default Linux build and main Arch package](docs/proposals/MCP.md#phase-46--default-build-and-packaging) for v0.9.0. Keep activation and agent registration explicit.
+- [ ] **Release verification** — Record passing installed-package jobs on native x86_64 and aarch64 before publishing v0.9.0.
 - [ ] **Phase 4.7** — [Publish a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Start with isolated stdio on AMD64 and ARM64.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.

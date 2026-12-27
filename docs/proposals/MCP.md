@@ -2,10 +2,10 @@
 
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
-and the [Phase 1 listener](../development/DEVELOPMENT.md#optional-mcp-listener)
+and the [Phase 1 listener](../development/DEVELOPMENT.md#local-mcp-server)
 support read-only discovery and seven stateless RPN calculation tools. See the
 [local setup and harness guide](../manual/mcp.md).
-Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
+Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#local-mcp-server).
 
 Start it in a terminal, watch a client connect, and see which tools the agent
 uses, how long they take and whether they succeed. The agent gets its own
@@ -68,7 +68,7 @@ a harness run alone.
 ## First run
 
 For the recommended stdio and Unix setups see the [local setup guide](../manual/mcp.md).
-This interoperability walkthrough uses the [headless HTTP build](../development/DEVELOPMENT.md#optional-mcp-listener). Use a trusted local machine
+This interoperability walkthrough uses the [headless HTTP build](../development/DEVELOPMENT.md#local-mcp-server). Use a trusted local machine
 and a bearer token. Read the [local trust assumptions](#local-http-credentials)
 before configuring a persistent client. Use a gateway for HTTPS. Never expose the plain
 HTTP listener to another machine.
@@ -1015,7 +1015,7 @@ choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
   dependencies and run discovery, calculation, refusal, recovery and
   shutdown checks on all three transports. Check that installation and
   normal calculator launches leave MCP inactive and agent settings intact.
-- [ ] **4.6E** Update the README, [setup guide](../manual/mcp.md),
+- [x] **4.6E** Update the README, [setup guide](../manual/mcp.md),
   contributor instructions, roadmap and [release checklist](../development/releasing.md).
   Verify the packaged agent setup examples, starting with stdio. Explain
   how to start and stop shared listeners and when to trust loopback HTTP.
@@ -1023,6 +1023,10 @@ choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
 **Exit check.** Both native packages pass installed-binary checks. The
 local release decision is recorded, the opt-out build passes and users
 can connect an agent without building from source or enabling a service.
+
+- [ ] Record both native package jobs for the release revision. The
+  [local verification results](MCP-THREAT-MODEL.md#phase-46-local-release-review)
+  cover x86_64 packaging and emulated ARM64 transport behavior.
 
 ### Phase 4.7 — Container distribution
 
