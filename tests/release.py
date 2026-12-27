@@ -73,10 +73,12 @@ class ReleaseChecks(unittest.TestCase):
         shutil.copy(ROOT / "docs/examples/hypot.rpn", docs / "examples")
         self.reject("Missing installed executable", "bin/check-installed", prefix)
 
-        # Stand in for the three binaries so the test needs no GUI or build.
+        # Stand in for the installed binaries so the test needs no GUI or build.
         (prefix / "bin").mkdir()
         for client in ("omarpn", "omarpn-cli", "omarpn-tui"):
             (prefix / "bin" / client).symlink_to("/bin/false")
+        self.reject("bin/omarpn-mcp", "bin/check-installed", prefix)
+        (prefix / "bin/omarpn-mcp").symlink_to("/bin/false")
         example = docs / "examples/hypot.rpn"
         example.write_text("#!/bin/sh\necho 4\n")
         self.reject("expected 5", "bin/check-installed", prefix)

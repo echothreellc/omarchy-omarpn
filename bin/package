@@ -23,12 +23,17 @@ makepkg --clean --noconfirm
 package=$(makepkg --packagelist)
 # Reject packages built with an accidentally disabled frontend.
 bsdtar -tf "$package" > package-files
-for file in usr/bin/{omarpn,omarpn-cli,omarpn-tui} usr/share/doc/omarpn/{README.md,docs/manual/{README,cli,tui}.md,docs/examples/hypot.rpn}; do
+for file in usr/bin/{omarpn,omarpn-cli,omarpn-tui,omarpn-mcp} usr/share/doc/omarpn/{README.md,docs/manual/{README,cli,tui,mcp}.md,docs/examples/hypot.rpn}; do
     if ! grep -Fxq "$file" package-files; then
         echo "Missing $file in $package" >&2
         exit 1
     fi
 done
+# Ship only the foreground MCP executable. A package must never activate it.
+if grep -E '^([.]INSTALL$|usr/bin/omarpn-mcp-|usr/lib/systemd/|usr/share/libalpm/hooks/|etc/xdg/autostart/)' package-files; then
+    echo "Unexpected helper or activation file in $package" >&2
+    exit 1
+fi
 for client in omarpn-cli omarpn-tui; do
     for file in "bash-completion/completions/$client" "zsh/site-functions/_$client" "fish/vendor_completions.d/$client.fish"; do
         grep -Fxq "usr/share/$file" package-files || { echo "Missing $file in $package" >&2; exit 1; }

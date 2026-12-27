@@ -1006,7 +1006,7 @@ choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
   explicit OFF build, independent transport switches and headless builds.
   Include stdio, private Unix sockets and loopback HTTP by default. Require
   explicit transport selection at launch.
-- [ ] **4.6C** Update the [Arch package](../../packaging/PKGBUILD.in) and
+- [x] **4.6C** Update the [Arch package](../../packaging/PKGBUILD.in) and
   build environments for llhttp, libsodium and simdjson. Install
   `/usr/bin/omarpn-mcp` alongside the existing frontends. Exclude test
   probes and benchmarks. Add no service, autostart or agent registration.
