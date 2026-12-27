@@ -38,6 +38,11 @@ See the [roadmap](../../ROADMAP.md) for planned work. When [reporting a calculat
 
 ### Measuring CTest parallelism
 
+`bin/test` defaults to two workers. Use `CTEST_PARALLEL_LEVEL=1 bin/test`
+for a serial run or `bin/test -j3` for three workers. CTest starts the longest
+suites early. Each suite uses one slot. Test concurrency is independent of
+the number of compiler processes.
+
 Build once with `bin/build`. On Linux, run `python3 tests/ctest_timing.py 1`
 and then `python3 tests/ctest_timing.py 2` on the same machine. Each invocation
 writes a separate JUnit XML file with suite names, durations and results under

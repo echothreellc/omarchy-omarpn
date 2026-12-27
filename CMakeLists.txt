@@ -79,6 +79,10 @@ target_link_libraries(omarpn_knowledge_tests PRIVATE omarpn_terminal)
 add_test(NAME knowledge COMMAND omarpn_knowledge_tests ${CMAKE_CURRENT_SOURCE_DIR}/src/knowledge.json)
 add_test(NAME llm-cli COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm.py $<TARGET_FILE:omarpn-cli>)
 add_test(NAME cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.sh $<TARGET_FILE:omarpn-cli>)
+# Start the longest suites first, including on a clean runner with no cost history.
+# COST sets scheduling priority only. The values approximate wall time in seconds.
+set_tests_properties(cli PROPERTIES COST 58)
+set_tests_properties(llm-cli PROPERTIES COST 31)
 add_test(NAME completion-cli COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/completion.py $<TARGET_FILE:omarpn-cli>)
 add_test(NAME headless COMMAND omarpn-cli --keys 3 enter 4 + left sqrt)
 set_tests_properties(headless PROPERTIES PASS_REGULAR_EXPRESSION [=["rows":\["49"\]]=])
@@ -96,7 +100,8 @@ if(OMARPN_BUILD_TUI)
   add_test(NAME llm-tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm.py $<TARGET_FILE:omarpn-tui>)
   add_test(NAME completion-tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/completion.py $<TARGET_FILE:omarpn-tui>)
   # Allow for process startup under emulation. Individual PTY waits stay bounded.
-  set_tests_properties(tui PROPERTIES TIMEOUT 60)
+  set_tests_properties(tui PROPERTIES TIMEOUT 60 COST 21)
+  set_tests_properties(llm-tui PROPERTIES COST 39)
 endif()
 
 # Non-installed clients exercise the same terminal code with the 11G reply
@@ -165,7 +170,7 @@ target_link_libraries(omarpn_tests PRIVATE omarpn_desktop Qt6::Test)
 add_test(NAME omarpn_tests COMMAND omarpn_tests)
 # A desktop platform theme can activate a second Wayland portal even
 # with offscreen rendering when the test runs under dbus-run-session.
-set_tests_properties(omarpn_tests PROPERTIES ENVIRONMENT
+set_tests_properties(omarpn_tests PROPERTIES COST 79 ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=generic;QT_IM_MODULE=compose;QT_IM_MODULES=compose")
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
