@@ -1464,8 +1464,9 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
         if (view.message.startsWith(label)) {
             const auto prefix = printable(" " + label);
             put(top - 1, 2, prefix, width - 2, A_BOLD);
-            put(top - 1, 2 + cells(prefix), printable(view.message.mid(label.size()) + " "),
-                width - 2 - cells(prefix), COLOR_PAIR(4));
+            const auto result = view.message.mid(label.size());
+            put(top - 1, 2 + cells(prefix), printable(result + " "), width - 2 - cells(prefix),
+                COLOR_PAIR(result == Terminal::solverTestAnswer ? 2 : 4));
         } else put(top - 1, 2, printable(" " + view.message + " "), width - 2, COLOR_PAIR(4));
     }
     if (!choices && layout.rows.back().line > 1 && view.message.isEmpty())

@@ -663,6 +663,9 @@ int main(int argc, char **argv) {
             if (!client.diagnosticStep().isEmpty()) output << client.diagnosticStep() << Qt::endl;
             waitForModel(client);
         };
+        workspace.formatTestResult = [&](const QString &text) {
+            return text == Terminal::solverTestAnswer ? colors.result(text) : colors.error(text);
+        };
         workspace.formatAskStatus = [&](const QString &text) { return colors.checklist(text); };
         workspace.llm.progress = [&](const QString &message) { output << message << Qt::endl; };
         workspace.storyProgress = [&](int call, int limit) {

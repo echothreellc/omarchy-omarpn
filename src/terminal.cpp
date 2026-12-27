@@ -371,7 +371,7 @@ Reply Workspace::submit(QString line) {
         }
         const auto result = llm.diagnostics(argument, waitForModel);
         if (argument == "test") output << QObject::tr("Test Result:") << ' ';
-        output << result << Qt::endl;
+        output << (argument == "test" && formatTestResult ? formatTestResult(result) : result) << Qt::endl;
     } else if (command == "/config") {
         configure(line.mid(7).trimmed());
     } else if (command == "/session") {

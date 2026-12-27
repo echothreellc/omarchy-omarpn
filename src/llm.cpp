@@ -1,3 +1,4 @@
+#include "askstyle.h"
 #include "llm.h"
 #include "terminal.h"
 #include <QHostAddress>
@@ -392,6 +393,6 @@ QString Client::diagnostics(const QString &action, const Wait &wait) {
             return summary.join('\n');
         }
     }
-    return probe ? capabilities() : "2 + 2 = 4";
+    return probe ? capabilities() : solverTestAnswer;
 }
 }

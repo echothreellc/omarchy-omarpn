@@ -3,6 +3,8 @@
 #include <QString>
 
 namespace Terminal {
+inline const QString solverTestAnswer = QStringLiteral("2 + 2 = 4");
+
 // Only decorate generated checklist rows. Keep the underlying text plain.
 struct AskRowStyle {
     QChar mark;
