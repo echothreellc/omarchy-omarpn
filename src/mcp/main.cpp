@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QSocketNotifier>
+#include <mpfr.h>
 #include <signal.h>
 #include <sodium.h>
 #include <sys/signalfd.h>
@@ -82,7 +83,7 @@ int main(int argc, char **argv) {
     Mcp::Console console(options.json);
     QSocketNotifier notifier(stop, QSocketNotifier::Read);
     Mcp::Credential credential;
-    Mcp::Listener server;
+    Mcp::Listener server(mpfr_buildopt_tls_p() != 0);
     if (!server.listen(QHostAddress::LocalHost, options.port)) {
         console.failure("bind_failed");
         return 1;

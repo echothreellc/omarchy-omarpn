@@ -105,7 +105,16 @@ bool matchesName(const QByteArray &header, const QJsonValue &source) {
     return header == expected;
 }
 
-Response dispatch(const Request &request, const QJsonObject &rpc) {
+Response toolResult(const QJsonValue &id, QJsonObject result, const QJsonObject &content) {
+    const auto text = QJsonDocument(content).toJson(QJsonDocument::Compact);
+    result.insert("isError", !content.value("ok").toBool());
+    result.insert("structuredContent", content);
+    result.insert("content", QJsonArray{QJsonObject{{"type", "text"}, {"text", QString::fromUtf8(text)}}});
+    const QJsonObject envelope{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}};
+    return {200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), "tools/call"};
+}
+
+Dispatch dispatch(const Request &request, const QJsonObject &rpc) {
     const auto id = rpc.value("id");
     const auto method = rpc.value("method").toString();
     if (rpc.value("jsonrpc") != "2.0" || method.isEmpty() || rpc.contains("result") ||
@@ -114,7 +123,7 @@ Response dispatch(const Request &request, const QJsonObject &rpc) {
     // notifications without running request handlers or sending a JSON reply.
     if (id.isUndefined()) {
         if (method.startsWith("notifications/") &&
-            (!rpc.contains("params") || rpc.value("params").isObject())) return {202, {}};
+            (!rpc.contains("params") || rpc.value("params").isObject())) return Response{202};
         return error(-32600, "Invalid request");
     }
     const auto params = rpc.value("params").toObject();
@@ -152,20 +161,19 @@ Response dispatch(const Request &request, const QJsonObject &rpc) {
         result.insert("tools", QJsonArray{toolDescription()});
     } else if (method == "tools/call") {
         if (params.value("name") != "calculate") return error(-32602, "Unknown tool", id);
-        const auto content = calculate(params.value("arguments").toObject());
-        const auto text = QJsonDocument(content).toJson(QJsonDocument::Compact);
-        result.insert("isError", !content.value("ok").toBool());
-        result.insert("structuredContent", content);
-        result.insert("content", QJsonArray{QJsonObject{{"type", "text"}, {"text", QString::fromUtf8(text)}}});
+        const auto arguments = params.value("arguments").toObject();
+        return Work{[id, result, arguments](const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+            return toolResult(id, result, calculate(arguments, cancelled, deadline));
+        }, toolResult(id, result, timeoutResult())};
     } else {
         return error(-32601, "Method not found", id);
     }
     const QJsonObject envelope{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}};
-    return {200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), method.toLatin1()};
+    return Response{200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), method.toLatin1()};
 }
 }
 
-Response protocol(const Request &request) {
+Dispatch protocol(const Request &request) {
     try {
         return dispatch(request, parse(request.body));
     } catch (const simdjson::simdjson_error &) {

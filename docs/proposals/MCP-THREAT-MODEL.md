@@ -223,7 +223,20 @@ cross-phase risks remain open for the remaining verification matrix rows.
 | [Authentication](../../tests/mcp_auth.py) | T003, T018. Host and Origin, media types, missing or invalid bearer, rejection before body collection and rotation |
 | [Console](../../tests/mcp_console.py) | T006, T009, T017. Canary exclusion, operator counters, event loss accounting, blocked and closed pipes, shutdown with idle clients |
 
-The listener has no calculator or model dependency. Limit deployment to
+## Phase 2 evidence
+
+- [Arithmetic fixtures](../../tests/mcp_calculate.py) cover T002, T013,
+  T015 and T016 with a separate five-operation fixture, schema checks,
+  refusal codes, operand order, stored precision and recovery.
+- [Worker tests](../../tests/mcp_parallel.py) cover T004, T007 and T008.
+  A disposable slow endpoint verifies overload, deadline and disconnect
+  handling. Concurrent real requests reuse ID 1 with distinct expected
+  outcomes. Revisit native operation costs with every catalog change.
+- The server checks MPFR thread-local support before choosing pool size.
+  The 250 ms budget limits reply delivery. It cannot interrupt an active
+  native operation. Capacity remains charged until work returns.
+
+The listener links the calculator core without a model dependency. Limit deployment to
 trusted local environments. Review server identity, launcher environment,
 dump policy and optional OS containment at the existing release gates.
 

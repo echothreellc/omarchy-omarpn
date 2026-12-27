@@ -3,6 +3,8 @@
 #include <QNetworkProxy>
 #include <QTcpSocket>
 #include <QTimer>
+#include <QPointer>
+#include <memory>
 #include <llhttp.h>
 #include <unistd.h>
 
@@ -45,6 +47,8 @@ class Connection final : public QTcpSocket {
     int headerBytes = 0, wireBytes = 0;
     bool started = false, headersDone = false, writing = false;
     int rejection = 400;
+    std::shared_ptr<std::atomic_bool> cancelled;
+    Response timeout{504};
 
     static Connection &self(llhttp_t *p) {
         return *static_cast<Connection *>(p->data);
@@ -128,6 +132,7 @@ public:
         if (result.body.size() > 32768) return reply(500);
         const auto status = result.status;
         writing = true;
+        if (cancelled) cancelled->store(true);
         if (server.observe) server.observe(id, status, elapsed.elapsed(), result.method);
         timer.start(writeMs);
         QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " " + reason(status) +
@@ -141,8 +146,30 @@ public:
     }
 
 private:
+    void dispatch() {
+        const QDeadlineTimer deadline(250, Qt::PreciseTimer);
+        auto result = server.complete(request);
+        request = {}; // No credentials or HTTP buffers in the worker.
+        if (auto *response = std::get_if<Response>(&result)) return reply(*response);
+        auto &work = std::get<Work>(result);
+        timeout = std::move(work.timeout);
+        cancelled = std::make_shared<std::atomic_bool>(false);
+        auto run = [stop = cancelled, deadline, task = std::move(work.run)] {
+            if (stop->load() || deadline.hasExpired()) return Response{504};
+            return task(*stop, deadline);
+        };
+        auto done = [socket = QPointer<Connection>(this), deadline](Response response) {
+            if (!socket || socket->cancelled->load()) return;
+            socket->reply(deadline.hasExpired() ? socket->timeout : response);
+        };
+        if (!server.submit(std::move(run), std::move(done))) return reply(503);
+        if (server.observe) server.observe(id, 100, elapsed.elapsed(), "tools/call");
+        timer.start(int(deadline.remainingTime()));
+    }
+
     void consume() {
         if (writing) return;
+        if (cancelled) return reply(400);
         if (!started) {
             started = true;
             timer.start(receiveMs);
@@ -169,7 +196,7 @@ private:
             if (result == HPE_PAUSED) {
                 if (!headersDone || llhttp_get_error_pos(&parser) != bytes.constData() + bytes.size()
                     || bytesAvailable()) return reply(400);
-                return reply(server.complete(request));
+                return dispatch();
             }
             if (result != HPE_OK) return reply(rejection);
         }
@@ -180,6 +207,8 @@ public:
         elapsed.start();
         connect(this, &QTcpSocket::disconnected, this, [this] {
             timer.stop();
+            if (cancelled && !cancelled->exchange(true) && server.observe)
+                server.observe(id, -2, elapsed.elapsed(), "tools/call");
             if (server.observe) server.observe(id, -1, elapsed.elapsed(), {});
         });
         static const auto settings = callbacks();
@@ -190,6 +219,7 @@ public:
         timer.setSingleShot(true);
         connect(&timer, &QTimer::timeout, this, [this] {
             if (writing || !started) abort();
+            else if (cancelled) reply(timeout);
             else reply(408);
         });
         connect(this, &QTcpSocket::readyRead, this, &Connection::consume);
@@ -199,16 +229,33 @@ public:
 };
 }
 
-Listener::Listener() {
+Listener::Listener(bool parallel) {
+    workers.setMaxThreadCount(parallel ? 4 : 1);
     setProxy(QNetworkProxy::NoProxy);
     clock.start();
     setListenBacklogSize(32);
+}
+
+bool Listener::submit(std::function<Response()> run, std::function<void(Response)> done) {
+    // Only the owning thread adjusts capacity. Abandoned jobs retain their
+    // slot until the worker exits, even after an early timeout response.
+    if (outstanding >= workers.maxThreadCount() + 16) return false;
+    ++outstanding;
+    workers.start([this, run = std::move(run), done = std::move(done)] {
+        auto result = run();
+        QMetaObject::invokeMethod(this, [this, done, result = std::move(result)] {
+            --outstanding;
+            done(result);
+        }, Qt::QueuedConnection);
+    });
+    return true;
 }
 
 void Listener::shutdown() {
     close();
     for (auto *socket : findChildren<QTcpSocket *>(Qt::FindDirectChildrenOnly))
         socket->abort();
+    workers.waitForDone();
 }
 
 void Listener::incomingConnection(qintptr descriptor) {

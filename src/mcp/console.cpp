@@ -87,6 +87,10 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const QByteArray
     if (status == 0) {
         ++connections;
         event("connected", fields);
+    } else if (status == 100 || status == -2) {
+        fields.insert("tool", "calculate");
+        if (status == -2) ++cancelled;
+        event(status == 100 ? "started" : "cancelled", fields);
     } else if (status == -1) {
         event("disconnected", fields);
     } else {
@@ -94,7 +98,10 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const QByteArray
         if (status == 200 || status == 202) {
             ++admitted;
             if (!method.isEmpty()) fields.insert("method", QString::fromLatin1(method));
-            event(method == "server/discover" ? "discovery" : "accepted", fields);
+            if (method == "tools/call") {
+                fields.insert("tool", "calculate");
+                event("finished", fields);
+            } else event(method == "server/discover" ? "discovery" : "accepted", fields);
         } else {
             ++rejected;
             fields.insert("status", status == 401 ? "unauthorized" : "refused");
@@ -105,6 +112,6 @@ void Console::connection(qint64 id, int status, qint64 elapsed, const QByteArray
 
 void Console::shutdown() {
     event("shutdown", {{"connections", connections}, {"authenticated", admitted},
-                       {"rejected", rejected}, {"dropped", dropped}}, true);
+                       {"cancelled", cancelled}, {"rejected", rejected}, {"dropped", dropped}}, true);
 }
 }

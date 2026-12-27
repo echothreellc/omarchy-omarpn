@@ -51,3 +51,6 @@ target_link_libraries(omarpn-mcp PRIVATE omarpn_core)
 add_test(NAME mcp-calculate COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_calculate.py
          $<TARGET_FILE:omarpn-mcp>)
 set_tests_properties(mcp-calculate PROPERTIES TIMEOUT 45)
+add_test(NAME mcp-parallel COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_parallel.py
+         $<TARGET_FILE:omarpn-mcp> $<TARGET_FILE:omarpn-mcp-probe>)
+set_tests_properties(mcp-parallel PROPERTIES TIMEOUT 45)

@@ -1,8 +1,12 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QDeadlineTimer>
+#include <atomic>
 
 namespace Mcp {
 QJsonObject toolDescription();
-QJsonObject calculate(const QJsonObject &arguments);
+QJsonObject timeoutResult();
+QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &cancelled,
+                      QDeadlineTimer deadline);
 }

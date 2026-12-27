@@ -23,7 +23,7 @@ private:
     QQueue<QByteArray> pending;
     QTimer retry;
     QElapsedTimer clock;
-    qint64 window = 0, dropped = 0, connections = 0, rejected = 0, admitted = 0;
+    qint64 window = 0, dropped = 0, connections = 0, rejected = 0, admitted = 0, cancelled = 0;
     int emitted = 0;
 };
 }

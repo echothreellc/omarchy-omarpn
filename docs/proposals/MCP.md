@@ -258,6 +258,14 @@ measurement predicts production arithmetic throughput.
    may reuse JSON-RPC IDs. Keep cancelled workers charged against capacity
    until they exit. Verify library thread safety before enabling parallelism.
 
+The [worker tests](../../tests/mcp_parallel.py) exercise a four-worker pool
+and 16 queued jobs. Use one worker when MPFR lacks thread-local state.
+The owning thread starts the deadline before protocol decoding and checks it
+again before delivery. A disconnected socket cancels only its own job.
+Workers check cancellation between operations. The server discards late
+replies and holds capacity through worker completion. Only the disposable
+probe simulates slow operations.
+
 Limit work globally, per connection and per credential. Start with one
 outstanding evaluation per connection. A shared local token represents
 one principal, so its quota covers all local clients. Neither loopback IP
@@ -716,7 +724,7 @@ No LAN listener, GUI or model provider is required.
   regressions and coverage before exposing the tool.
 - [x] **2C** Expose only `calculate` through the MCP profile. Test schemas,
   error codes, triangle, subtraction, division, square root and refusals.
-- [ ] **2D** Verify bounded parallel execution, deadlines, cancellation and
+- [x] **2D** Verify bounded parallel execution, deadlines, cancellation and
   recovery across independent clients. Complete the protocol matrix.
 - [ ] **2E** With approval, check real Codex connection, discovery and listing
   early. Record the negotiated revision and scope any legacy initialization

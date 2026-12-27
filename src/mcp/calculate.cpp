@@ -24,7 +24,12 @@ QJsonObject failure(const char *code, const char *message, int index = -1) {
 }
 }
 
-QJsonObject calculate(const QJsonObject &arguments) {
+QJsonObject timeoutResult() {
+    return failure("TIMEOUT", "Calculation deadline exceeded.");
+}
+
+QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &cancelled,
+                      QDeadlineTimer deadline) {
     using namespace Restricted;
     const auto precision = arguments.value("significantDigits");
     if (!arguments.value("tokens").isArray() ||
@@ -43,7 +48,8 @@ QJsonObject calculate(const QJsonObject &arguments) {
         if (!item.isString()) return failure("INVALID_ARGUMENT", "Expected a string token.", tokens.size());
         tokens.append(item.toString());
     }
-    const auto result = Calculation::evaluate(Profile::MCP, tokens);
+    const auto result = Calculation::evaluate(Profile::MCP, tokens,
+                                              [&] { return cancelled.load(); }, deadline);
     const auto index = result.errorIndex();
     switch (result.error()) {
     case Error::None:
@@ -57,7 +63,7 @@ QJsonObject calculate(const QJsonObject &arguments) {
     case Error::ResultCount: return failure("RESULT_COUNT", "Expected one final result.");
     case Error::Magnitude: return failure("MAGNITUDE_LIMIT", "Magnitude exceeds the limit.", index);
     case Error::Cancelled: return failure("CANCELLED", "Calculation cancelled.");
-    case Error::Timeout: return failure("TIMEOUT", "Calculation deadline exceeded.");
+    case Error::Timeout: return timeoutResult();
     case Error::Arithmetic:
         if (result.arithmeticError() == Decimal::Error::DivisionByZero)
             return failure("DIVISION_BY_ZERO", "Division by zero.", index);
