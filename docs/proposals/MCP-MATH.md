@@ -46,3 +46,26 @@ and one typed result. Decimal components stay strings. Use zero-based
 error positions and underflow counts. Never guess units or interpolate
 untrusted input into errors. Keep listings and execution identical across
 all enabled transports and both protocol revisions.
+
+## 4.0D Approval and budgets
+
+Every addition needs canonical operands and order, a success fixture, a
+limit case, a refusal and subsequent recovery. Compare independent values
+and check permissions separately from generated discovery. Reject unsafe
+plans before dispatch and bound computed operands again at use. Keep
+16 KiB requests, 32 KiB replies, 250 ms including queue time and cooperative
+cancellation. Limits below are ceilings. Narrow them if measurements fail.
+
+| Family | Budget and failure policy |
+| --- | --- |
+| Real | 128 tokens, stack 32, 64 digits each, stored exponent magnitude at most 256. Power exponent magnitude at most 4096 including computed operands. |
+| Discovery | Query up to 64 characters, literal substring search on fixed metadata. No caller-defined patterns. |
+| Quantities | 32 tokens, explicit finite unit catalog. Reject incompatible dimensions, compound offset scales and mixed temperature kinds. |
+| Exact | 32 tokens. Input components at most 64 digits. Cap reduced intermediates at 256 digits per component, so a binary addition forms at most 513 numerator digits before reduction. |
+| Vectors | Two operands at most, 32 entries each. Dot and norm reduce to one scalar. |
+| Matrices | Two operands at most, dimensions 1–4, 16 output cells and 64 product terms. |
+| Spectrum | Real symmetric 2 by 2 only. No iterative sweep or unbounded convergence loop. Reject unsupported shapes and unresolved spectra. |
+
+Check native costs on x86-64 and emulated ARM64. Measurements include
+transport overhead and cannot prove worst-case native latency. Revisit
+before raising any bound. Preserve calculator isolation on every failure.

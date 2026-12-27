@@ -847,7 +847,7 @@ See the [math review and evidence](MCP-MATH.md) for the preparation decisions.
 - [x] **4.0C** Update the threat model for parsing, permissions, typed
   values and resource exhaustion. Reopen [T003](MCP-THREAT-MODEL.md#phase-4-review)
   before expanding the accepted HTTP scope.
-- [ ] **4.0D** Define operation approval criteria and per-operation limits
+- [x] **4.0D** Define operation approval criteria and per-operation limits
   on inputs, intermediate work and output. Bound expensive native calls
   before execution because a cooperative deadline cannot interrupt them.
 - [ ] **4.0E** Establish independent reference cases, refusal and recovery
