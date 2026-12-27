@@ -35,9 +35,20 @@ interfaces we are prepared to support long term. There is no target date.
 
 ## Proposed release sequence
 
-Start with v0.10.0. Later versions describe a proposed order and can move
+Start with v0.9.2. Later versions describe a proposed order and can move
 as we learn. The topic lists below track individual tasks. Only the core
 scope agreed for a release determines when it is ready.
+
+### v0.9.2 — Homebrew for Apple silicon
+
+**Goal.** Install both terminal clients with one Homebrew formula, save a
+calculation in the CLI and resume it in the TUI after an upgrade.
+
+Follow [macOS milestones 1A–1E](docs/proposals/CROSS_PLATFORM.md#phase-1--native-macos-cli-and-tui).
+Verify stored precision against Linux, qualify both clients on a Mac and
+test a clean source install from the tap. Keep both native Arch packages
+and their release checks intact. Bottles, desktop ports and Windows stay
+outside this release. There is no commitment to Intel Mac support.
 
 ### v0.10.0 — Refinement and reliability
 
@@ -291,7 +302,7 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
-- [ ] **First port** — [Deliver the native macOS CLI and TUI through Homebrew](docs/proposals/CROSS_PLATFORM.md#phase-1--native-macos-cli-and-tui), starting with Apple silicon.
+- [ ] **v0.9.2** — [Deliver the native macOS CLI and TUI through Homebrew](docs/proposals/CROSS_PLATFORM.md#phase-1--native-macos-cli-and-tui), on Apple silicon.
 - [ ] [Port the CLI and TUI to native Windows](docs/proposals/CROSS_PLATFORM.md#phase-2--native-windows-cli-and-tui) and qualify a portable ZIP.
 - [ ] [Package the CLI and TUI in one terminal image](docs/proposals/TERMINAL_CONTAINERS.md) and verify persistent sessions, rendering and upgrades on macOS and Windows.
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.

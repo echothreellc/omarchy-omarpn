@@ -1,6 +1,6 @@
 # OmaRPN on macOS, Windows, and iOS
 
-**Design proposal · Not implemented.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
+**Phase 1 in progress · Target v0.9.2.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
 **Omarchy is OmaRPN’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
 
@@ -12,7 +12,7 @@ The [calculator engine](../../src/backend.h) already accepts key presses and ret
 
 ## Native terminal clients
 
-**First priority among ports — install both clients on Apple silicon with Homebrew.**
+**v0.9.2 — install both clients on Apple silicon with Homebrew.**
 The first useful release should let a Mac user install once, calculate in zsh,
 save a session, resume it in the full-screen TUI and upgrade without moving
 any files. No Docker runtime or desktop installation should be required.
@@ -137,8 +137,8 @@ for native builds. Reserve hands-on Mac testing for the installed experience.
 1. Make changes on Omarchy and run `bin/test` locally. Keep both Arch
    package jobs green. Run the additional numerical and coverage checks
    when changing arithmetic or backend behavior.
-2. Push the development branch for CI. Start with `macos-15` for Apple
-   silicon. Add `macos-15-intel` when qualifying Intel support. Check runner
+2. Push the development branch for CI. Use `macos-15` for Apple
+   silicon. Check runner
    availability before enabling each job and record `uname -m`, macOS,
    Apple Clang, Homebrew and dependency versions in the job log.
 3. Install the build dependencies, configure a clean terminal-only build
@@ -191,14 +191,14 @@ renders cells or delivers keyboard and mouse events.
   clients, manual and shell completions, and include an isolated
   [formula test](https://docs.brew.sh/Formula-Cookbook) for version,
   arithmetic and TUI startup options. Run audit, source installation,
-  `brew test`, upgrade and uninstall on clean profiles. Evaluate
-  [bottles](https://docs.brew.sh/Bottles) after the source build passes.
+  `brew test`, upgrade and uninstall on clean profiles. Defer
+  [bottles](https://docs.brew.sh/Bottles) until after v0.9.2.
 - [ ] **1E. Qualify a release.** Test the packaged binaries without a
   checkout. Resume a saved exact fraction across clients and versions.
   Verify model diagnostics, cache recovery, cancellation and consent with
   loopback providers. Document unsupported features before shipping.
-  Record macOS versions, CPU, terminal and dependency versions. Add Intel
-  Mac support only after a separate build and hardware test. Update the
+  Record macOS versions, CPU, terminal and dependency versions. Intel
+  Macs are outside the support matrix. Update the
   tap from verified release assets and test a fresh install from the tap.
 
 ### Phase 2 — Native Windows CLI and TUI
@@ -316,7 +316,7 @@ The desktop and mobile refactor touches four areas.
 
 ### macOS
 
-Reuse the Homebrew port’s numerical checks and Apple build configuration. Build a native `.app` bundle for Apple Silicon and Intel, subject to the selected Qt and deployment targets. Follow system appearance, use Command for standard shortcuts, and test clipboard behavior and session restoration. Bundle dependencies, sign and notarize the app, and distribute a DMG. Test on a Mac without a development environment.
+Reuse the Homebrew port’s numerical checks and Apple build configuration. Build a native `.app` bundle for Apple silicon, subject to the selected Qt and deployment targets. Follow system appearance, use Command for standard shortcuts, and test clipboard behavior and session restoration. Bundle dependencies, sign and notarize the app, and distribute a DMG. Test on a Mac without a development environment.
 
 ### Windows
 
