@@ -19,6 +19,12 @@ connect to an operator's running server. Stdio and Unix domain sockets
 remain independent options. A build can support any subset of the three.
 Reject a build with none enabled.
 
+HTTP comes first because an operator can watch several independent clients
+and later put the same endpoint behind a gateway. Prioritize stdio as the
+first optional follow-up for private agents. It avoids a listening port and
+credential provisioning. Unix sockets support independent local clients
+with OS peer checks, at the cost of an adapter for some hosts.
+
 **Every server invocation must select exactly one transport**, even if the
 build supports only one. The server has no default. With no selector, print
 usage to stderr and exit nonzero. Reject repeated, conflicting, unavailable
@@ -56,8 +62,9 @@ a harness run alone.
 
 ## First run
 
-This walkthrough uses the planned HTTP build. Localhost needs a bearer token
-but no HTTPS certificate. Use a gateway for HTTPS. Never expose the plain
+This walkthrough uses the planned HTTP build. Use a trusted local machine
+and a bearer token. Read the [local trust assumptions](#local-http-credentials)
+before configuring a persistent client. Use a gateway for HTTPS. Never expose the plain
 HTTP listener to another machine.
 
 From the repository root, start the foreground server in terminal one.
@@ -86,17 +93,17 @@ might show the following events across both runs.
 
 ```text
 OmaRPN MCP   http://127.0.0.1:4848/mcp   auth=local   profile=MCP
-18:42:03 discovery  call=1 label=harness    method=tools/list tools=1
-18:42:03 started    call=2 label=harness    tool=calculate tokens=8
-18:42:03 finished   call=2 status=ok elapsed_ms=2
-18:43:11 rejected   call=3 label=agent-host tool=calculate status=invalid_token
-18:43:12 started    call=4 label=agent-host tool=calculate tokens=8
-18:43:12 finished   call=4 status=ok elapsed_ms=1
-18:43:13 summary    calls=3 ok=2 rejected=1 cancelled=0
+18:42:03 discovery  request=1 label=harness    method=tools/list tools=1
+18:42:03 started    call=1 label=harness    tool=calculate tokens=8
+18:42:03 finished   call=1 status=ok elapsed_ms=2
+18:43:11 rejected   request=3 status=unauthorized
+18:43:12 started    call=2 label=agent-host tool=calculate tokens=8
+18:43:12 finished   call=2 status=ok elapsed_ms=1
+18:43:13 summary    calls=2 ok=2 rejected=1 cancelled=0
 ```
 
-Call numbers come from the server. Labels are sanitized self-reports. Hosts
-may cache discovery or answer without calling a tool. Show only observed
+Request and call numbers use separate server counters. Only dispatched
+tools count as calls. Labels are sanitized self-reports. Hosts may cache discovery or answer without calling a tool. Show only observed
 activity. Ctrl+C stops accepting requests, cancels outstanding work and
 removes only the ephemeral token it created.
 
@@ -182,6 +189,85 @@ flowchart LR
   files, history, sessions or provider settings. Exclude clipboard access,
   filename completion, imports and exports.
 
+### HTTP admission and resource limits
+
+Use these initial budgets for the HTTP feasibility tests. Record measured
+peak memory, rejection latency and fairness on both architectures before
+freezing the values. Apply limits before allocating or buffering unbounded
+input, including for unauthenticated clients.
+
+| Resource | Initial ceiling |
+| --- | ---: |
+| Body, including JSON whitespace | 16 KiB |
+| Headers, combined / each | 16 KiB / 4 KiB |
+| Header count | 64 |
+| Request target | 1 KiB |
+| JSON container depth | 12 |
+| Connections per instance | 32 |
+| Running / queued calculations per instance | 4 / 16 |
+| Receive deadline from first byte, including headers | 5 s |
+| Evaluation including queue wait | 250 ms |
+| Serialized response including both result forms | 32 KiB |
+| Idle connection / blocked response write | 15 s / 5 s |
+
+Check [Qt HTTP Server configuration](https://doc.qt.io/qt-6/qhttpserverconfiguration.html)
+on x86-64 and ARM64. Keep-alive controls arrived in Qt 6.10, body, URL
+and header controls in 6.11 and connection limits in 6.12. Verify absolute
+receive deadlines separately from idle timeouts. A size check in a route
+handler comes too late if the library has already buffered the body.
+Demonstrate enforcement in the HTTP stack or select another bounded
+implementation before building the listener. Keep dependencies optional.
+
+1. Cap connections, bytes, header counts and elapsed time during reception.
+   Reject ambiguous framing, conflicting lengths, unsupported content
+   encodings and duplicate singleton headers including Host and Authorization.
+   Bound cumulative body bytes across chunks. Close unsafe connections.
+2. Require the exact numeric loopback authority with bound port and path
+   `/mcp` without a query. Check method, media types and Origin. Local
+   mode permits absent Origin and rejects all supplied origins, including
+   `null`, with 403. Leave CORS disabled. Ignore forwarding and identity
+   headers. Gateway mode needs its own explicit origin and authority policy.
+3. Authenticate before parsing JSON or extracting labels and tool names.
+   Return a generic unauthorized event on failure.
+4. Decode one UTF-8 JSON object. Select a streaming parser that reports
+   member names before object construction. Track decoded names separately
+   in each object and reject duplicates, including escape-equivalent names.
+   Test nested duplicates, invalid UTF-8, excess depth, trailing documents,
+   unexpected containers and oversized IDs. Cap string IDs at 128 UTF-8
+   bytes and preserve supported numeric IDs exactly. See [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259#section-4).
+5. Validate the envelope, metadata, tool schema and complete token plan.
+   Queue bounded work fairly. Pass the remaining deadline to the evaluator.
+   Bound queued output and discard late results after cancellation.
+
+Limit work globally, per connection and per credential. Start with one
+outstanding evaluation per connection. A shared local token represents
+one principal, so its quota covers all local clients. Neither loopback IP
+nor a self-reported label distinguishes callers. Test a healthy client
+alongside stalled reads, blocked writes and a saturated queue.
+
+### Protocol acceptance matrix
+
+Test these cases against the pinned [HTTP binding](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+and [tool contract](https://modelcontextprotocol.io/specification/2026-07-28/server/tools).
+Use authenticated requests for protocol tests. Require JSON POST bodies
+and the client's Accept declaration for JSON and event streams. The initial
+server returns JSON only.
+
+| Case | Expected outcome |
+| --- | --- |
+| Discovery / listing | Supported capabilities / enabled tools only |
+| Valid calculation | Matching structured and text content |
+| Accepted notification | HTTP 202, empty body |
+| Unsupported revision | HTTP 400, `UnsupportedProtocolVersionError` with supported revisions |
+| Inconsistent mirrored metadata | HTTP 400, `HeaderMismatch` (-32020) |
+| Invalid Origin / absent or invalid credential | HTTP 403 / 401 respectively |
+| Malformed JSON / invalid envelope | Parse error (-32700) / invalid request (-32600) where applicable |
+| Unknown method / unknown tool | Method not found (-32601) / protocol-level tool lookup error |
+| Known tool with invalid arguments or arithmetic failure | Tool result with `isError: true` |
+| Oversized body / unsupported content type | HTTP 413 / 415 |
+| Credential quota / global queue exhausted | HTTP 429 / 503 before dispatch |
+| GET without server streaming support | HTTP 405 with `Allow: POST` |
+
 ## Authentication and deployment
 
 | Client | Endpoint | How access is granted |
@@ -193,6 +279,17 @@ flowchart LR
 | Optional stdio host | Private child process | OS process permissions and inherited pipes. No HTTP credential. |
 
 ### Local HTTP credentials
+
+**Trust assumption.** Plain loopback HTTP authenticates the caller only.
+While OmaRPN is stopped, another local process could take its port, receive
+a persistent bearer token and supply false answers. A busy-port check at
+startup cannot protect an independently reconnecting client. Use this mode
+only where local processes with access to the port are trusted. Rotate any
+potentially disclosed token. See [bearer disclosure risks](https://www.rfc-editor.org/rfc/rfc6750#section-5).
+
+For stronger isolation use a trusted stdio child or a Unix socket with
+verified peers when available. For higher-assurance HTTP, evaluate local
+TLS with verified server identity before supporting that environment.
 
 Bind only to `127.0.0.1` by default. Reject wildcard and non-loopback binds.
 Fail clearly on a busy port. For tests, allow port 0 and publish the actual
@@ -211,6 +308,22 @@ persistent file, copy it into runtime storage, fall back to ephemeral mode
 on a read error or start unauthenticated. Stop the listener to revoke access
 immediately if the token is compromised.
 
+Apply the same file checks in the server and harness. Open relative to
+verified directory descriptors, refuse symlinks throughout the path and
+check ownership, type and permissions on the opened descriptors. Reject
+unsafe ancestors and missing, relative or insecure runtime roots in
+ephemeral mode. Use exclusive creation with restrictive permissions from
+the outset. Read at most 66 bytes to detect excess data without trusting
+reported size. Publish readiness only after the complete token is available.
+
+Hold an exclusive per-port lifecycle lock from publication through cleanup.
+Record the created file's device and inode. Leave replacements untouched
+on shutdown. After a crash or SIGKILL, fail closed on an existing token.
+Explain how the operator can confirm the instance is gone and remove only
+the verified stale ephemeral file before restarting. Never auto-reuse stale
+credentials. Test startup failure after binding, interrupted publication,
+replacement, concurrent starts and abnormal exit.
+
 Require `Authorization: Bearer <token>` on every HTTP MCP request, including
 discovery. Use a constant-time library comparison. Return 401 for missing or
 invalid credentials before dispatch. Keep secrets out of URLs, command
@@ -218,8 +331,10 @@ arguments, configuration committed to source control, tool inputs, errors,
 logs and traces. A file path may be passed as an argument.
 
 For the exact loopback endpoint, the harness can read the ephemeral file or
-accept an explicit `--token-file PATH` for persistent mode. Never follow
-redirects with credentials or forward a local secret to another endpoint.
+accept an explicit `--token-file PATH` for persistent mode. Bypass proxy
+environment settings for local requests. Disable redirects entirely. Match the scheme, numeric
+address, actual port and literal path before loading a secret. Reject URL
+credentials, queries and fragments. Never forward a local secret elsewhere.
 Use a secret manager to supply the same token to hosts that read environment
 variables. With a persistent token, restarting the server alone requires no
 change to the host environment.
@@ -231,6 +346,11 @@ and OS accounts for separate trust boundaries. A remote host's localhost
 refers to the host itself. Never send the local token to a different machine.
 
 ### LAN and remote access
+
+Keep remote access disabled by default. Require a separate threat-model
+review before Phase 5 covering gateway identity, backend isolation, trusted
+headers, OAuth audience and scopes, credential rotation, revocation, quotas,
+availability, log retention, tunnel trust boundaries and emergency shutdown.
 
 Keep the calculator on loopback. Expose only a same-machine HTTPS gateway.
 Do not publish port 4848 or send bearer credentials over plaintext LAN HTTP.
@@ -342,8 +462,22 @@ checks. Bound request bytes, queued work, simultaneous clients and response
 size separately. Check cancellation between operations and bound individual
 operation costs.
 
-Use `Calculation::fullText()` for the stored value and `display()` for
-presentation. [Decimal storage](../../src/decimal.cpp) currently uses 64
+Use `Calculation::fullText()` for canonical `value`. The existing
+`Calculation::display()` returns a default preview. Add a precision-aware
+engine formatter using `Decimal::display` in Automatic mode, without grouping
+or decimal separator substitution. Default to 10 significant digits. Apply
+`significantDigits` only to `display`. Round the stored decimal once, with
+ties away from zero. Trim unnecessary fractional zeros, use a point and
+render zero as `0`. For nonzero results use scientific notation when the
+rounded base-10 exponent is below −4 or at least the requested precision.
+
+For `{"tokens":["1","8","/"],"significantDigits":2}` return
+
+```json
+{"ok":true,"result":{"type":"real","value":"0.125","display":"0.13"},"storageDigits":64}
+```
+
+[Decimal storage](../../src/decimal.cpp) currently uses 64
 significant digits. Working precision and display precision do not guarantee
 that many correct digits in an ill-conditioned calculation. Do not round-trip
 through binary JSON numbers. For future typed values retain exact fractions,
@@ -352,10 +486,36 @@ dimensions, matrix shape and word type separately from display strings.
 Reject malformed protocol messages at the protocol layer. For a valid call
 that fails, set `isError`, return a stable calculator error code, a short safe
 message and a zero-based token index when known. For example, `["8","0","/"]`
-fails at index 2. Never return a partial result as success. Add position
-tracking to the evaluator before promising it for repeated tokens. Test
-invalid input, underflow, excess results, unsupported precision, timeouts
-and disconnects separately.
+fails at index 2. Never return a partial result as success. Record the original index during validation
+and execution. For `["8","2","/","0","/"]` the failure is at index 4.
+Omit the index for whole-request errors. Never echo raw tokens, exception
+text or backend diagnostics.
+
+Use this public error vocabulary for version 1 of `calculate`. Keep it
+independent of internal enum values and include both success and failure
+shapes in schema tests.
+
+| Code | Condition |
+| --- | --- |
+| `INVALID_ARGUMENT` | Missing, mistyped or unknown tool field |
+| `INVALID_TOKEN` | Unsupported operation or malformed literal |
+| `TOKEN_LIMIT` | Too many tokens |
+| `STACK_UNDERFLOW` | Missing operand |
+| `STACK_LIMIT` | Excessive intermediate depth |
+| `RESULT_COUNT` | Final stack has other than one result |
+| `DIVISION_BY_ZERO` | Zero denominator |
+| `DOMAIN_ERROR` | Operand outside the mathematical domain |
+| `MAGNITUDE_LIMIT` | Intermediate magnitude outside policy |
+| `UNSUPPORTED_PRECISION` | Requested precision outside the supported range |
+| `TIMEOUT` | Deadline exceeded |
+| `CANCELLED` | Work cancelled, when a reply is still permitted |
+
+```json
+{"ok":false,"error":{"code":"DIVISION_BY_ZERO","tokenIndex":2,"message":"Division by zero."}}
+```
+
+Test timeout, cancellation and disconnect separately. Check the next valid
+call after every refusal.
 
 ### Later tools
 
@@ -391,10 +551,16 @@ events. A result belongs on the requesting client's channel. An agent host
 may send that result to a remote model. Explain this when configuring access.
 A server log proves a client called a tool, not who prompted it or why.
 
+Cap each event at 1 KiB and the logging queue at 256 events. Use fixed
+status and error enumerations. Drop excess events with a later summary.
+Blocked stderr must never block request handling, cancellation or shutdown.
+Filter Qt diagnostics and test redaction during malformed requests,
+exceptions and startup failures.
+
 An explicit `--trace` on a dedicated local development instance may show
 validated RPN tokens and results on its terminal. Warn at startup, require
-synthetic data, disable it in gateway mode and never include headers, secrets,
-raw bodies or private handles. Keep trace output separate from JSON event logs.
+synthetic data and a terminal, and disable it in gateway mode. Never include
+headers, secrets, raw bodies or private handles. Keep trace output separate from JSON event logs.
 
 ## Relationship to the AI features
 
@@ -424,20 +590,34 @@ on explicit close, inactivity, revocation or shutdown. Closing a stdio child
 also drops all its state. In Unix mode, bind handles to the verified peer
 and connection and discard them on disconnect.
 
-1. Require a handle, expected revision and client-generated operation ID for
-   each write. Serialize writes per calculator. Reject stale or foreign handles.
-2. Stage the complete sequence on a private copy. Capture the starting revision
+1. Bound open calculators, history, response caches and total memory per
+   identity and globally. Set inactivity and retry windows before Phase 7.
+   Refresh inactivity only on successful authenticated operations, including
+   reads. Keep handles out of diagnostics, traces and model-visible errors.
+2. Give open requests caller-scoped operation IDs. Retry an open within
+   its retention window by returning the same live handle. Never reopen a
+   closed or expired calculator. Require a handle, expected revision and
+   operation ID for later writes, including close.
+3. Authenticate and check ownership and grant validity before any replay.
+   Serialize writes per calculator. Check the operation ID and argument
+   fingerprint **before** rejecting a stale revision. Return a matching
+   cached outcome, coalesce identical in-flight requests and reject changed
+   arguments. Reject stale revisions for new operations.
+4. Stage the complete sequence on a private copy. Capture the starting revision
    before work begins. Preserve the full `Backend::Value`, entry, pending modes,
    LAST X, registers and both history branches. A persisted session is not a
    rollback mechanism.
-3. Recheck cancellation, ownership and revision on the owning thread before
-   committing. Apply one undo step per successful change. Reads and no-ops
-   leave history alone. A failure at any step discards the entire attempt.
-4. Cache completed operation IDs with an argument fingerprint and response
-   for a bounded period within the calculator. Replays return the same outcome.
-   Reject reuse with different arguments. After an uncertain result, read the
-   revision before retrying. An HTTP reconnect may reuse a valid handle.
-   Never recreate an expired one.
+5. On the owning thread recheck cancellation, expiry, ownership and revision
+   immediately before commit. Serialize close with commit. Cancellation or
+   closure before commit discards the attempt. A lost reply after commit
+   leaves the committed outcome available for replay. Apply one undo step
+   per successful change. Reads and no-ops leave history alone.
+6. Publish the revision and replay record atomically. Bound retention by time,
+   count and bytes. Retain caller-scoped close receipts without calculator
+   contents. Define expiring operation IDs and reject expired retries.
+   Reserve capacity before execution so live records cannot be evicted early.
+   After an uncertain result inspect the revision before submitting new work.
+   An HTTP reconnect may reuse a valid handle.
 
 [Restricted::Target](../../src/restricted.h) supports one reviewed result
 against an unchanged backend. It does not implement arbitrary stack transactions.
@@ -460,22 +640,30 @@ transport to be enabled.
 
 ### Phase 1 — TCP listener and operator console
 
-- [ ] **1A** Add a headless CMake target with selectable transports. Reject
-  an empty build selection. Test manual launches with missing, repeated,
-  mixed, unsupported and mismatched selectors, including piped stdin.
-  Verify no listener, token file or protocol output on failure.
-  Verify each enabled dependency on both supported
-  architectures without changing existing frontend builds.
-- [ ] **1B** Implement loopback binding, port selection, ephemeral tokens,
-  request authentication and orderly Ctrl+C shutdown. Test collisions,
-  invalid credentials, restart and unavailable runtime storage.
-- [ ] **1C** Add explicit persistent token files. Test owner and mode
-  checks, malformed files, restart continuity, rotation and rejection of
-  the old secret. Verify no leaks in normal, error or trace output.
-- [ ] **1D** Validate HTTP methods, Host, Origin and media types. Bound requests
-  and timeouts before expensive work. Reject oversized or stalled input.
-- [ ] **1E** Add human and JSON console events, counters and redaction tests.
-  Test a busy client alongside an idle one and verify clean shutdown.
+- [ ] **0** Before listener implementation, record the local threat model,
+  budgets, authentication assumptions and protocol contracts. Select a
+  duplicate-aware JSON parser and demonstrate rejection on nested fixtures.
+  Use commit prefix `MCP.1.0`, then `MCP.1.1A`, `MCP.1.1B` and so on.
+- [ ] **1A** Add an optional headless CMake target with selectable transports.
+  Reject empty transport selection when building the server. Test missing,
+  repeated, mixed, unsupported and mismatched selectors including piped stdin.
+  Verify failure creates no listener, token or protocol output. Preserve
+  existing builds on both architectures.
+- [ ] **1B** Build a disposable HTTP probe and minimal automated test client.
+  Verify [admission limits](#http-admission-and-resource-limits) before
+  choosing the library. Measure memory, deadlines and responsiveness with
+  incomplete, oversized and stalled requests on x86-64 and ARM64.
+- [ ] **1C** Implement loopback binding, port selection, ephemeral credentials
+  and orderly shutdown. Test collisions, unsafe storage and crash recovery.
+  Keep dispatch disabled until authentication is enforced.
+- [ ] **1D** Add persistent files. Test ownership, mode, path replacement,
+  malformed files, restart continuity, rotation and rejection of old secrets
+  once 1E lands. Check normal and error output for leaks.
+- [ ] **1E** Enforce HTTP validation and authentication in the specified order.
+  Test invalid credentials, Host, Origin, methods, media types, framing,
+  timeouts and rejection before dispatch with the Phase 1 client.
+- [ ] **1F** Add human and JSON events, counters and redaction tests. Verify
+  blocked stderr, a busy and idle client together and clean shutdown.
 
 **Exit check.** A local probe reaches the authenticated endpoint without a
 certificate. Requests without a valid token cannot enter the dispatcher.
@@ -483,14 +671,21 @@ No LAN listener, GUI or model provider is required.
 
 ### Phase 2 — MCP and stateless arithmetic
 
-- [ ] **2A** Implement version checks, discovery, tool listing and JSON-RPC
-  errors. Test conflicting metadata, duplicate fields and unsupported revisions.
-- [ ] **2B** Expose only `calculate` through the MCP profile. Test the triangle,
-  subtraction, division, square root, rounding, position reporting and refusals.
-- [ ] **2C** Add bounded parallel evaluation, deadlines and cancellation.
-  Verify a failed call cannot affect the next request or another client.
-- [ ] **2D** Add local-only `--trace`. Test that normal logs omit canary inputs,
-  trace output excludes credentials and clients cannot enable it remotely.
+- [ ] **2A** Implement discovery, listing, version checks and JSON-RPC errors.
+  Automate the [protocol matrix](#protocol-acceptance-matrix) as each path
+  becomes available. Cover duplicate fields and conflicting metadata.
+- [ ] **2B** Add evaluator positions and precision-aware decimal formatting.
+  Check repeated tokens, rounding and unchanged Story behavior. Run engine
+  regressions and coverage before exposing the tool.
+- [ ] **2C** Expose only `calculate` through the MCP profile. Test schemas,
+  error codes, triangle, subtraction, division, square root and refusals.
+- [ ] **2D** Verify bounded parallel execution, deadlines, cancellation and
+  recovery across independent clients. Complete the protocol matrix.
+- [ ] **2E** With approval, check real Codex connection, discovery and listing
+  early. Record the negotiated revision and scope any legacy initialization
+  work. Keep pending if unavailable. Full acceptance remains in 3D.
+- [ ] **2F** Add local development `--trace`. Test canary redaction in normal
+  logs, credential exclusion in traces and refusal of remote activation.
 
 **Exit check.** An authenticated HTTP client discovers the tool, obtains 5,
 receives a structured division error and successfully calculates again.
@@ -503,15 +698,18 @@ receives a structured division error and successfully calculates again.
   Support both local HTTP token policies. Never stop an operator's server.
   In CI explicitly select HTTP for a disposable loopback listener with
   isolated runtime, config, cache and state directories.
-- [ ] **3B** Verify authentication, redirects, discovery, malformed requests,
+- [ ] **3B** Verify authentication, proxy bypass, redirect refusal, discovery, malformed requests,
   concurrent clients, disconnects, retries, log redaction and restart. Report
   per-case status, latency and totals with nonzero exit on failure.
 - [ ] **3C** Compare answers with independent numerical references. Use CLI
   parity only as an integration check. Score expected refusals separately.
+  Cover cancellation of nearly equal values, small nonzero results,
+  intermediate rounding, powers of ten, magnitude boundaries, negative
+  zero, repeated roots, recurring decimals and positive and negative ties.
 - [ ] **3D** Pass the [Codex checks](#codex-phase-3) over HTTP. Publish setup instructions,
   supported revisions and headless installation checks on x86-64 and ARM64.
   Keep the existing Arch packages usable without the optional server.
-- [ ] **3E (optional)** Add stdio for hosts that need it. Verify schema and
+- [ ] **3E (recommended, optional)** Add stdio for hosts that need it. Verify schema and
   result parity, clean stdout, cancellation and child-process cleanup.
 - [ ] **3F (optional)** Add the Unix listener and stdio adapter. Test direct
   harness and Codex access, malformed frames, wrong peers, unsafe paths,
@@ -531,9 +729,14 @@ or external network.
   Test the mortgage case and reject unsafe exponents before MPFR.
 - [ ] **4B** Add explicit quantities and conversions. Test both unit cases,
   incompatible units and absolute versus relative temperatures.
-- [ ] **4C** Add exact fractions and typed arrays separately. Bound dimensions,
-  work and output. Verify the fraction and eigenvalue cases independently.
-- [ ] **4D** Evaluate a separate higher-precision contract with independent
+- [ ] **4C** Add exact fractions. Bound numerator and denominator sizes and
+  verify the reduced fraction independently.
+- [ ] **4D** Add typed vectors with length, work and output bounds.
+- [ ] **4E** Add typed matrices with shape checks, per-operation workload
+  and output limits and independent numerical references.
+- [ ] **4F** Review eigenvalues separately. Bound dimensions and iteration
+  costs. Test convergence failures and independently verify unordered results.
+- [ ] **4G** Evaluate a separate higher-precision contract with independent
   rounding and cancellation tests. Keep current limits unless accuracy and
   resource bounds can be demonstrated.
 
@@ -542,8 +745,9 @@ test and a rejection case. The Story and MCP catalogs remain independent.
 
 ### Phase 5 — Authenticated network deployment
 
-- [ ] **5A** Configure a trusted HTTPS gateway with a dedicated loopback
-  backend. Test TLS verification, direct access rejection and disabled trace.
+- [ ] **5A** Complete the [deployment review](#lan-and-remote-access) before
+  enabling remote access. Configure a trusted HTTPS gateway with a dedicated
+  loopback backend. Test TLS verification, direct access rejection and disabled trace.
 - [ ] **5B** Implement MCP resource metadata, authorization challenges and
   scoped client grants using an existing OAuth provider. Test invalid audience,
   expiry, revocation, missing scope and caller identity isolation.
@@ -576,9 +780,12 @@ after Phase 3 with only the supported subset.
 ### Phase 7 — Private stack and HP-style interaction
 
 - [ ] **7A** Add caller-owned handles, typed snapshots and cleanup.
-  Test two agents using different modes and values at the same time.
+  Define quotas, retry windows and expiry. Test concurrent opens, duplicate
+  IDs, capacity exhaustion, expiry, close races and two independent agents.
 - [ ] **7B** Add transactional `run_steps`, stack inspection, trace and undo.
   Verify the PICK example, operand order, LAST X, stale writes and lost replies.
+  Exercise replay before revision checks, concurrent retries, cancellation
+  on both sides of commit and attempts after cache expiry.
 - [ ] **7C** Review physical keys, shifted actions, registers and mode changes.
   Reject unsupported actions before commit. Check the next undo and redo.
 
