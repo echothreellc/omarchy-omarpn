@@ -2,17 +2,265 @@
 
 **Design proposal · Not implemented.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
-The [terminal container proposal](TERMINAL_CONTAINERS.md) covers Docker-based CLI and TUI distribution on macOS and Windows independently of these native ports.
-
 **Omarchy is OmaRPN’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
 
 Preserve live Omarchy theme and language changes, launcher integration, keyboard and touch controls, and the compact floating window that respects manual tiling. Continue building and testing native Arch packages for x86-64 and ARM64.
 
-Among potential ports, evaluate macOS first, then Windows, then iOS. Keep one repository, one version number, one numerical accuracy standard, and a shared release process.
+Start with [native macOS terminal clients](#native-terminal-clients) through Homebrew, then Windows terminal clients. Follow with desktop and mobile work. Keep one repository, one version number, one numerical accuracy standard, and a shared release process.
 
-The [calculator engine](../../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../../src/cli.cpp) demonstrates that the engine can run independently of the desktop. [Qt supports all three target platforms](https://doc.qt.io/qt-6/supported-platforms.html). The first question to settle is how to build and package Qt, MPFR, and GMP for each target.
+The [calculator engine](../../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../../src/cli.cpp) demonstrates that the engine can run independently of the desktop. [Qt supports all three target platforms](https://doc.qt.io/qt-6/supported-platforms.html). The first question to settle is how to build and package Qt, MPFR, GMP and GNU MPC for each target.
 
-## Estimated effort
+## Native terminal clients
+
+**First priority among ports — install both clients on Apple silicon with Homebrew.**
+The first useful release should let a Mac user install once, calculate in zsh,
+save a session, resume it in the full-screen TUI and upgrade without moving
+any files. No Docker runtime or desktop installation should be required.
+Keep [terminal containers](TERMINAL_CONTAINERS.md) available as a separate
+distribution proposal for isolated use.
+
+### Proposed Homebrew experience
+
+These are acceptance examples for a future [third-party tap](https://docs.brew.sh/Taps).
+The tap and formula are proposed names. Publish installation instructions
+only after a clean Mac passes this sequence.
+
+```sh
+brew install echothreellc/tap/omarpn
+omarpn-cli "3 4 +"
+omarpn-cli
+omarpn-tui
+brew update
+brew upgrade echothreellc/tap/omarpn
+```
+
+The first calculation should print `7`. Close the interactive CLI before
+opening the TUI. Verify the same stack and history in both, then verify
+them again after an upgrade between two releases. Keep preferences, startup
+scripts, session data and caches outside Homebrew's installation directory.
+Follow the [terminal XDG defaults](../manual/sessions.md) on macOS, including
+`~/.config/omarpn-cli/`. Uninstalling the formula should preserve user data.
+
+### Homebrew dependencies and developer setup
+
+Homebrew lists formulas for all required terminal build libraries in
+[CMakeLists.txt](../../CMakeLists.txt). This inventory establishes package
+availability. Phase 1A still needs to prove discovery, linking and runtime
+behavior on a Mac.
+
+| Homebrew formula | Role | Check on macOS |
+| --- | --- | --- |
+| [cmake](https://formulae.brew.sh/formula/cmake) and [pkgconf](https://formulae.brew.sh/formula/pkgconf) | Build tools | CMake ≥ 3.21 and a working `pkg-config` command |
+| [qtbase](https://formulae.brew.sh/formula/qtbase) | Qt 6 Core and Network | Find both CMake targets and test TLS with the installed clients |
+| [gmp](https://formulae.brew.sh/formula/gmp) | Arbitrary-precision integers and C++ bindings | The [formula enables C++](https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/g/gmp.rb). Verify `gmpxx` discovery. |
+| [mpfr](https://formulae.brew.sh/formula/mpfr) | Real arithmetic | Require MPFR ≥ 4.2 and check stored precision |
+| [libmpc](https://formulae.brew.sh/formula/libmpc) | GNU MPC complex arithmetic | Find `mpc.h` and link against the same GMP and MPFR builds |
+| [libedit](https://formulae.brew.sh/formula/libedit) | Interactive CLI | Verify `histedit.h`, editing and completion against the selected library |
+| [ncurses](https://formulae.brew.sh/formula/ncurses) | Full-screen TUI | The [formula enables wide characters](https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/n/ncurses.rb). Verify `ncursesw` and Unicode rendering. |
+| [sqlite](https://formulae.brew.sh/formula/sqlite) | Optional retrieval cache | Require SQLite ≥ 3.31 for retrieval and test the selected sqlite-vec integration |
+
+For source development, install Apple's [Command Line Tools or Xcode](https://docs.brew.sh/Installation)
+for Apple Clang, the macOS SDK and Make. Use `xcode-select --install` if
+needed. With Homebrew installed, prepare a terminal development environment
+and check the library metadata in zsh.
+
+```sh
+brew install cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite
+export CMAKE_PREFIX_PATH="$(brew --prefix qtbase):$(brew --prefix sqlite)${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+export PKG_CONFIG_PATH="$(brew --prefix libedit)/lib/pkgconfig:$(brew --prefix ncurses)/lib/pkgconfig:$(brew --prefix sqlite)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+pkg-config --modversion gmpxx mpfr libedit ncursesw sqlite3
+pkg-config --atleast-version=4.2 mpfr
+```
+
+Some formulas are keg-only, so their files may be outside default search
+paths. Use the active prefixes for this build and inspect the CMake cache
+and `otool -L` output for accidental mixing of SDK and Homebrew libraries.
+The finished formula should supply its own dependency paths. Users should
+only need the single install command above.
+
+For the later desktop build, evaluate [qtdeclarative](https://formulae.brew.sh/formula/qtdeclarative)
+for QML, Qt Quick and Quick Controls. Verify the packaged app finds its
+modules without Homebrew on the destination Mac. Keep desktop dependencies
+out of the terminal formula.
+
+### Packaging sqlite-vec
+
+SQLite alone supports cache storage. Full [model retrieval](../manual/models.md#retrieval-diagnostics)
+also requires sqlite-vec. No Homebrew core formula was confirmed during
+this review. Recheck availability before packaging and review the
+[upstream distribution options](https://github.com/asg017/sqlite-vec/blob/main/site/getting-started/installation.md).
+
+1. **Prototype static integration first.** Compile a pinned sqlite-vec
+   release into the terminal clients and register it on the dedicated
+   in-memory vector connection. Check licensing, SQLite compatibility,
+   binary size and the process for updating bundled code.
+2. **Package a private extension.** Build a checksum-pinned source resource
+   in the OmaRPN formula. Test loading from the installed package across
+   upgrades and review who can replace the library.
+3. **Maintain a separate tap formula.** Evaluate independent extension
+   upgrades against the cost of maintaining two formulas, matching SQLite
+   versions and reviewing the same dynamic loading risks.
+
+Source acquisition and linking are separate decisions. A formula resource
+can also supply the static build. Record the decision before milestone 1D.
+The [Linux loader](../../src/vectorcache.cpp) rejects a user-writable
+extension or parent directory. Changing the path to a Homebrew prefix
+alone would leave that trust issue unresolved. Preserve Linux safeguards.
+
+Before shipping, run `build/omarpn_llm_driver --check-vec` in the test
+build and confirm both CLI and TUI conversation suites ran. Verify the
+installed clients' diagnostics, a known cosine-distance result, cache reuse
+after upgrade and recovery when retrieval is unavailable. Keep ordinary
+offline calculations usable independently of sqlite-vec.
+
+### Portability work
+
+Share command parsing, completion, stack rendering data, editor behavior,
+model consent and session serialization through the existing libraries.
+Keep platform differences close to the operating system calls. Introduce
+small interfaces when a second implementation needs them.
+
+| Boundary | Current dependency | Work and acceptance test |
+| --- | --- | --- |
+| [Build](../../CMakeLists.txt) | pkg-config, required libedit, ncursesw for the TUI | Discover Qt 6 Core and Network, GMP including gmpxx, MPFR, GNU MPC and terminal libraries independently of desktop services. Keep Linux defaults. |
+| [Sessions](../../src/clisessions.cpp) and [file transfer](../../src/transfer.cpp) | Linux `renameat2`, `O_PATH` and temporary paths under `/proc/self/fd` | Provide safe native file creation, atomic replacement and no-overwrite moves. Test symlinks or reparse points, contention, interrupted saves, private permissions and recovery. |
+| [Interactive CLI](../../src/clieditor.cpp) and [batch input](../../src/cli.cpp) | libedit, poll, termios and ioctl | Separate terminal detection, editing, cancellation and restoration from argument and stream handling. Verify raw history, highlighting and completion. |
+| [TUI screen](../../src/tuiscreen.cpp) and [mouse](../../src/tuimouse.cpp) | ncursesw, signals and Wayland clipboard | Test wide characters, colors, resize, paste, selection and terminal restoration. Keep native selection available if clipboard access fails or the session is remote. |
+| [Retrieval](../../src/vectorcache.cpp) | Unix locks and a trusted `/usr/lib/vec0.so` | Review library provenance, ownership and native locking per platform. Homebrew prefixes can be user-writable. Evaluate static inclusion of sqlite-vec before relaxing any checks. Preserve offline use and report unavailable retrieval accurately. |
+
+### Develop on Omarchy and build on macOS
+
+Developers can implement the port and diagnose build failures from Omarchy.
+Use [GitHub-hosted macOS runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+for native builds. Reserve hands-on Mac testing for the installed experience.
+
+1. Make changes on Omarchy and run `bin/test` locally. Keep both Arch
+   package jobs green. Run the additional numerical and coverage checks
+   when changing arithmetic or backend behavior.
+2. Push the development branch for CI. Start with `macos-15` for Apple
+   silicon. Add `macos-15-intel` when qualifying Intel support. Check runner
+   availability before enabling each job and record `uname -m`, macOS,
+   Apple Clang, Homebrew and dependency versions in the job log.
+3. Install the build dependencies, configure a clean terminal-only build
+   and run the numerical, CLI and TUI suites on macOS. Use pseudo-terminals
+   for interactive tests. Check the test report for skipped suites.
+4. Review logs from Omarchy, reproduce portable failures locally and rerun
+   the macOS jobs after each fix. Retain test reports and optionally upload
+   per-architecture binaries for diagnosis. Record the commit and linked
+   libraries so testers know which Homebrew dependencies they need.
+5. Once the formula exists, test it on a fresh runner outside the source
+   checkout. Install from source, run `brew test`, invoke both installed
+   clients and rehearse an upgrade with a disposable saved session.
+
+| Automated on macOS runners | Hands-on acceptance on a Mac |
+| --- | --- |
+| Compile, link and compare full-precision results | Install from the proposed tap in a normal user account |
+| Exercise CLI editing, streams and TUI resize through pseudo-terminals | Inspect fonts, colors, Unicode alignment and live resizing in each claimed terminal |
+| Send scripted key sequences and test clipboard fallback | Check intercepted shortcuts, mouse selection and copying into another application |
+| Verify package contents, session recovery and upgrades | Resume the CLI session in the TUI after a real Homebrew upgrade |
+
+For the first hands-on trial, follow the [Homebrew experience](#proposed-homebrew-experience)
+without a source checkout or developer shell settings. Record any extra
+setup needed. A green CI run alone cannot establish how the host terminal
+renders cells or delivers keyboard and mouse events.
+
+### Phase 1 — Native macOS CLI and TUI
+
+- [ ] **1A. Build on Apple silicon.** Set up the [macOS CI workflow](#develop-on-omarchy-and-build-on-macos) and a clean
+  terminal-only build with `OMARPN_BUILD_GUI=OFF`, `OMARPN_BUILD_TUI=ON`
+  and `OMARPN_BUILD_MCP=OFF`. Use Apple Clang and discover dependencies
+  using the [Homebrew setup](#homebrew-dependencies-and-developer-setup). Check the actual
+  linked libraries and avoid hardcoded Cellar paths. Compare numerical
+  results and stored precision with Linux on the same revision.
+- [ ] **1B. Qualify the CLI.** Port file operations and terminal handling.
+  Test zsh arguments, pipes, JSON, keypad streams, Ctrl+D, multiline
+  input, completion and color controls. Check imports and exports on
+  case-insensitive filesystems, Unicode paths and simultaneous sessions.
+  Prove that batch commands leave interactive state untouched.
+- [ ] **1C. Qualify the TUI.** Exercise Terminal.app first, then iTerm2
+  and Ghostty. Verify the stack inspector, help, programs, translated
+  text, bracketed paste, mouse selection, resize below 40 × 10 and back,
+  and shell restoration after interruption. Evaluate `pbcopy` for explicit
+  local copies. Confirm Ctrl+O exposes actions when macOS captures keys.
+  Check the [host acceptance checklist](TERMINAL_CONTAINERS.md#host-acceptance-checklist)
+  directly in the native clients, omitting the Docker-specific fields.
+- [ ] **1D. Package one formula.** Prototype `Formula/omarpn.rb` in
+  `echothreellc/homebrew-tap` using the versioned source archive and its
+  verified SHA-256. Apply the [sqlite-vec packaging decision](#packaging-sqlite-vec).
+  Declare build and runtime dependencies, install both
+  clients, manual and shell completions, and include an isolated
+  [formula test](https://docs.brew.sh/Formula-Cookbook) for version,
+  arithmetic and TUI startup options. Run audit, source installation,
+  `brew test`, upgrade and uninstall on clean profiles. Evaluate
+  [bottles](https://docs.brew.sh/Bottles) after the source build passes.
+- [ ] **1E. Qualify a release.** Test the packaged binaries without a
+  checkout. Resume a saved exact fraction across clients and versions.
+  Verify model diagnostics, cache recovery, cancellation and consent with
+  loopback providers. Document unsupported features before shipping.
+  Record macOS versions, CPU, terminal and dependency versions. Add Intel
+  Mac support only after a separate build and hardware test. Update the
+  tap from verified release assets and test a fresh install from the tap.
+
+### Phase 2 — Native Windows CLI and TUI
+
+- [ ] **2A. Prove a native toolchain.** Start on Windows x64. Compare
+  compatible Qt and numerical library builds, including GNU MPC and
+  gmpxx. Select one compiler and runtime combination. Run numerical
+  tests on Windows without WSL or a container. Choose and document
+  per-user settings, state and cache paths with XDG override tests.
+- [ ] **2B. Deliver the CLI first.** Establish native argument handling,
+  Unicode paths, redirected streams, exact JSON output and exit status.
+  Evaluate a Windows line editor against libedit behavior. Implement
+  cancellation, file locking and private saves. Test PowerShell quoting,
+  pipelines, history merging and startup scripts on a clean account.
+- [ ] **2C. Deliver the TUI.** Prototype a wide-character curses backend
+  and a [Windows virtual terminal](https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences)
+  backend against the same input and rendering cases. Choose based on
+  key coverage, Unicode cell widths, mouse handling, resize, clipboard
+  and console restoration. Test Windows Terminal with PowerShell and
+  record actual limitations. Keep WSL results separate.
+- [ ] **2D. Package and upgrade.** Start with a portable ZIP containing
+  both executables, required DLLs, resources and licenses. Test on a
+  machine without developer tools. Evaluate a signed installer and
+  WinGet publication after the archive and upgrade tests pass. Qualify
+  ARM64 separately before advertising support.
+
+### Release evidence for each terminal port
+
+Run the shared [terminal tests](../../tests/terminal_tests.cpp), port the
+[CLI](../../tests/cli.sh) and [TUI](../../tests/tui.py) harnesses where
+their drivers assume Linux, and check shell completion on each supported
+shell. Keep existing Linux assertions. Isolate config, state and cache
+directories. Test keyboard and clipboard behavior on physical hosts.
+Record startup time for one-shot calculations and interactive use.
+
+Verify provider configuration, credential handling, privacy controls and
+restricted result acceptance in both clients. Exercise missing and
+incompatible retrieval libraries separately from successful retrieval.
+Keep live provider tests opt-in. Document build steps, known limitations
+and rollback from a profile backup in the manual before claiming support.
+
+### Preliminary terminal estimates
+
+| Work | Engineering days |
+| --- | ---: |
+| Shared portability groundwork | 2–4 |
+| macOS CLI | 2–4 |
+| macOS TUI | 2–5 |
+| Homebrew and macOS CI | 1–3 |
+| Windows CLI | 5–10 |
+| Windows TUI | 5–10 |
+| Windows packaging and CI | 2–5 |
+| Cross-platform qualification | 3–5 |
+
+These are rough planning ranges for one developer with access to the
+target hardware. Re-estimate after the Apple silicon build and Windows
+terminal prototypes. Unresolved library compatibility, retrieval packaging
+and terminal backend work could extend them. No release is assigned.
+
+## Desktop and mobile estimates
+
+These estimates cover the graphical applications separately from the terminal work above.
 
 | Platform | Difficulty | Working prototype | Polished release |
 | --- | --- | --- | --- |
@@ -42,9 +290,13 @@ These percentages express design expectations. No port has been measured yet.
 ```mermaid
 flowchart TD
     UI["Shared Qt Quick keypad and stack"] <--> View["CalculatorView"]
-    View <--> Core["omarpn_core · C++ / Qt Core / MPFR / GMP"]
-    CLI["Headless CLI and numerical tests"] --> Core
-    UI <--> Host["Platform services"]
+    View <--> Core["omarpn_core · C++ / Qt Core / MPFR / GMP / MPC"]
+    CLI["Native CLI"] --> Terminal["omarpn_terminal"]
+    TUI["Native TUI"] --> Terminal
+    Terminal --> Core
+    Terminal --> Host["Platform services"]
+    Tests["Numerical tests"] --> Core
+    UI <--> Host
     Host --> Linux["Omarchy and Hyprland"]
     Host --> Mac["macOS"]
     Host --> Win["Windows"]
@@ -53,32 +305,32 @@ flowchart TD
 
 Keep arithmetic and calculator state in the engine. Keep the keypad and stack in [Main.qml](../../src/Main.qml). Give the UI a small platform interface for appearance, language, clipboard access, window behavior, and application lifecycle. Supply a platform implementation at startup.
 
-The first refactor touches four areas.
+The desktop and mobile refactor touches four areas.
 
-1. **Build configuration.** In [CMakeLists.txt](../../CMakeLists.txt), make D-Bus, Linux installation paths, desktop files, and compiler flags conditional. Support toolchain-specific MPFR and GMP discovery alongside the current pkg-config setup. Build the CLI and desktop tests independently of the mobile application.
+1. **Build configuration.** In [CMakeLists.txt](../../CMakeLists.txt), make D-Bus, Linux installation paths, desktop files, and compiler flags conditional. Support toolchain-specific MPFR, GMP and GNU MPC discovery alongside the current pkg-config setup. Build the CLI and desktop tests independently of the mobile application.
 2. **Desktop integration.** Isolate [Omarchy theme discovery](../../src/theme.cpp) and [Hyprland floating requests](../../src/floating.cpp). Other platforms should follow system light and dark appearances and use their own window management. Preserve manual tiling on Omarchy.
 3. **Language and persistence.** Keep the [translation catalogs](../../src/i18n/) and adapt [language detection](../../src/translator.cpp). Extend the [current exit-time save](../../src/main.cpp) to checkpoint when the app enters the background. Verify recovery after suspension and termination.
 4. **Tests.** Split [portable engine tests](../../tests/omarpn_tests.cpp) from Linux integration tests. Run the same reference calculations on each architecture, including cancellation, large integers, angle boundaries, and base conversions. Compare stored values before display rounding.
 
-## Platform plans
+## Phase 3 — Native desktop applications
 
 ### macOS
 
-Start here to validate the shared desktop UI and Apple build tools. Build a native `.app` bundle for Apple Silicon and Intel, subject to the selected Qt and deployment targets. Follow system appearance, use Command for standard shortcuts, and test clipboard behavior and session restoration. Bundle dependencies, sign and notarize the app, and distribute a DMG. Test on a Mac without a development environment.
+Reuse the Homebrew port’s numerical checks and Apple build configuration. Build a native `.app` bundle for Apple Silicon and Intel, subject to the selected Qt and deployment targets. Follow system appearance, use Command for standard shortcuts, and test clipboard behavior and session restoration. Bundle dependencies, sign and notarize the app, and distribute a DMG. Test on a Mac without a development environment.
 
 ### Windows
 
-Build a native `.exe` and choose a consistent compiler toolchain for Qt, MPFR, and GMP. Bundle the required DLLs, QML modules, platform plugins, and runtime libraries. Test system appearance, keyboard shortcuts, display scaling, and locale changes. Start with a portable ZIP and evaluate an installer and code signing for wider distribution.
+Build a native `.exe` and choose a consistent compiler toolchain for Qt, MPFR, GMP and GNU MPC. Bundle the required DLLs, QML modules, platform plugins, and runtime libraries. Test system appearance, keyboard shortcuts, display scaling, and locale changes. Start with a portable ZIP and evaluate an installer and code signing for wider distribution.
 
-### iOS
+## Phase 4 — iOS and mobile evaluation
 
-Prototype the existing portrait layout on an iPhone first. Build MPFR and GMP for devices and simulators with the [Qt for iOS and Xcode toolchain](https://doc.qt.io/qt-6/ios.html). Check safe areas, screen sizes, rotation, touch targets, and conflicts between system gestures and stack swipes. Evaluate optional haptic feedback. Verify that backgrounding preserves the stack and unfinished entry.
+Prototype the existing portrait layout on an iPhone first. Build MPFR, GMP and GNU MPC for devices and simulators with the [Qt for iOS and Xcode toolchain](https://doc.qt.io/qt-6/ios.html). Check safe areas, screen sizes, rotation, touch targets, and conflicts between system gestures and stack swipes. Evaluate optional haptic feedback. Verify that backgrounding preserves the stack and unfinished entry.
 
-Plan for provisioning, signing, device tests, and App Store review. Review [Qt licensing obligations](https://www.qt.io/development/open-source-lgpl-obligations) and the licenses of the exact MPFR and GMP builds against the intended linking and distribution model before committing to a store release.
+Plan for provisioning, signing, device tests, and App Store review. Review [Qt licensing obligations](https://www.qt.io/development/open-source-lgpl-obligations) and the licenses of the exact MPFR, GMP and GNU MPC builds against the intended linking and distribution model before committing to a store release.
 
 Keep QML for the initial port. If device testing reveals usability or accessibility problems that justify a separate UI, evaluate SwiftUI with a small bridge to the same C++ engine. Include the additional maintenance and testing cost in that decision.
 
-## Delivery sequence
+## Desktop and mobile delivery sequence
 
 1. Extract platform services and keep both existing Arch Linux jobs green.
 2. Add macOS and Windows builds to GitHub Actions. Prove dependency packaging and numerical parity on each native runner.
