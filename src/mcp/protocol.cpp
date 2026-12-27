@@ -1,4 +1,4 @@
-#include "http.h"
+#include "protocol.h"
 #include "calculate.h"
 
 #include <QJsonArray>
@@ -133,8 +133,12 @@ Response toolResult(const QJsonValue &id, QJsonObject result, const QJsonObject 
     return {200, QJsonDocument(envelope).toJson(QJsonDocument::Compact), activity};
 }
 
-Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy, bool trace) {
+Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy, bool trace, Frame *frame) {
     const auto id = rpc.value("id");
+    auto key = [](QJsonValue value) {
+        return QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact);
+    };
+    if (frame && !id.isUndefined()) frame->id = key(id);
     const auto method = rpc.value("method").toString();
     if (rpc.value("jsonrpc") != "2.0" || method.isEmpty() || rpc.contains("result") ||
         rpc.contains("error")) return error(-32600, "Invalid request", id);
@@ -159,23 +163,29 @@ Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy, b
                 !params.value("capabilities").isObject() ||
                 !client.value("name").isString() || !client.value("version").isString() ||
                 (headers.contains("mcp-protocol-version") && versionHeader != older)) return invalid();
-        } else if (versionHeader != older) return invalid();
+        } else if (!frame && versionHeader != older) return invalid();
     }
     // Acknowledge legacy initialization and extension notifications without
     // invoking any request handler or sending a JSON reply.
     if (id.isUndefined()) {
+        if (frame && method == "notifications/cancelled") {
+            const auto target = params.value("requestId");
+            if (target.isString() || target.isDouble()) frame->cancel = key(target);
+        }
         if (method.startsWith("notifications/") &&
             (!rpc.contains("params") || rpc.value("params").isObject())) return Response{202};
         return error(-32600, "Invalid request");
     }
     if (!legacy) {
         if (revision.isEmpty()) return invalid();
-        if (!plain(versionHeader) || versionHeader != revision.toUtf8() ||
-            !plain(methodHeader) || methodHeader != method.toUtf8()) return mismatch();
-        if (method == "tools/call" || method == "prompts/get" || method == "resources/read") {
-            const auto name = params.value(method == "resources/read" ? "uri" : "name");
-            if (!matchesName(headers.value("mcp-name"), name)) return mismatch();
-        } else if (headers.contains("mcp-name")) return mismatch();
+        if (!frame) {
+            if (!plain(versionHeader) || versionHeader != revision.toUtf8() ||
+                !plain(methodHeader) || methodHeader != method.toUtf8()) return mismatch();
+            if (method == "tools/call" || method == "prompts/get" || method == "resources/read") {
+                const auto name = params.value(method == "resources/read" ? "uri" : "name");
+                if (!matchesName(headers.value("mcp-name"), name)) return mismatch();
+            } else if (headers.contains("mcp-name")) return mismatch();
+        }
         if (revision != version)
             return error(-32022, "Unsupported protocol version", id,
                          {{"requested", revision}, {"supported", QJsonArray{version}}});
@@ -212,9 +222,9 @@ Dispatch dispatch(const Request &request, const QJsonObject &rpc, bool legacy, b
 }
 }
 
-Dispatch protocol(const Request &request, bool legacy, bool trace) {
+Dispatch protocol(const Request &request, bool legacy, bool trace, Frame *frame) {
     try {
-        return dispatch(request, parse(request.body), legacy, trace);
+        return dispatch(request, parse(request.body), legacy, trace, frame);
     } catch (const simdjson::simdjson_error &) {
         return error(-32700, "Parse error");
     } catch (const InvalidRequest &) {

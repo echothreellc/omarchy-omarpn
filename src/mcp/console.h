@@ -13,6 +13,7 @@ public:
     ~Console();
     void traceWarning();
     void ready(unsigned port, bool persistent);
+    void ready(const QString &transport, const QString &name = {});
     void failure(const char *status);
     void connection(qint64 id, int status, qint64 elapsed, const Activity &activity);
     void shutdown();

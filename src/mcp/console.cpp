@@ -1,5 +1,5 @@
 #include "console.h"
-#include "http.h"
+#include "protocol.h"
 
 #include <QJsonDocument>
 #include <fcntl.h>
@@ -81,6 +81,12 @@ void Console::traceWarning() {
 void Console::ready(unsigned port, bool persistent) {
     event("ready", {{"url", QString("http://127.0.0.1:%1/mcp").arg(port)},
                     {"auth", persistent ? "persistent" : "ephemeral"}}, true);
+}
+
+void Console::ready(const QString &transport, const QString &name) {
+    QJsonObject fields{{"transport", transport}};
+    if (!name.isEmpty()) fields.insert("name", name);
+    event("ready", fields, true);
 }
 
 void Console::failure(const char *status) {

@@ -1,38 +1,9 @@
 #pragma once
-
-#include <QElapsedTimer>
-#include <QMap>
+#include "protocol.h"
 #include <QTcpServer>
 #include <QThreadPool>
-#include <atomic>
-#include <functional>
-#include <variant>
 
 namespace Mcp {
-struct Request {
-    QByteArray method, target;
-    QMap<QByteArray, QByteArray> headers;
-    QByteArray body;
-};
-
-// Operator metadata excludes protocol IDs, request headers and raw bodies.
-struct Activity {
-    QByteArray method{}, code{}, trace{};
-    int tokens = -1;
-};
-
-struct Response {
-    int status;
-    QByteArray body{};
-    Activity activity{};
-};
-struct Work {
-    std::function<Response(const std::atomic_bool &, QDeadlineTimer)> run;
-    Response timeout;
-};
-using Dispatch = std::variant<Response, Work>;
-Dispatch protocol(const Request &request, bool legacy, bool trace);
-
 class Credential;
 int admission(const Request &request, unsigned port, const Credential &credential);
 

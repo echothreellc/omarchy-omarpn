@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
                  ["--url", "http://localhost:4848/mcp"], ["--url", "http://127.0.0.1:1/mcp?a"]):
         run(*args, success=False)
     assert not list(root.iterdir())
-    run("--spawn", sys.argv[1], success=False)
+    run("--spawn", sys.argv[1], success=sys.argv[2] == "ON")
     path = root / "secret"
     path.touch(mode=0o600)
     path.write_bytes(token)

@@ -63,3 +63,23 @@ a successful `tools/call` in the console and an answer of 5. Restarting with
 the same file preserves access. To rotate, stop the server, atomically replace
 the file, restart and refresh the client environment. Use `--token-file` on
 the harness for an operator-provisioned token on a 2026-07-28 instance.
+
+## Private stdio child
+
+Use an absolute path to a trusted executable. The host starts a private
+child with inherited pipes and no listening port or bearer. The harness
+selects stdio by default only when spawning a child. It fails if the
+build lacks stdio. Run `bin/mcp-test --spawn "$HOME/.local/bin/omarpn-mcp"`
+for the shared checks. Choose this configuration for Codex CLI 0.180.0
+in place of the HTTP entry.
+
+```toml
+[mcp_servers.omarpn]
+command = "/absolute/path/to/omarpn-mcp"
+args = ["--stdio", "--protocol", "2025-06-18"]
+```
+
+For current clients omit the revision override. Send one UTF-8 JSON-RPC
+object per line (at most 16 KiB before the newline). Only replies go to
+stdout. Use `notifications/cancelled` with the pending request ID to cancel
+work. Closing stdin drains complete requests and exits.

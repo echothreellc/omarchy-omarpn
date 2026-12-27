@@ -8,7 +8,7 @@ import tempfile
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as root:
     env = dict(os.environ, HOME=root, XDG_RUNTIME_DIR=root, XDG_CONFIG_HOME=root,
                XDG_CACHE_HOME=root, XDG_STATE_HOME=root)
-    for args in ("", "--stdio", "--unix demo", "--http --http", "--http --stdio",
+    for args in ("", "--stdio --port 0", "--stdio --trace", "--stdio --token-file /a", "--unix demo", "--http --http", "--http --stdio",
                  "--http --unix demo", "--port 0", "--bind 127.0.0.1", "--json",
                  "--http --port 0 --port 0", "--http --port 1x", "--http --port 65536",
                  "--http --port -1", "--http --bind 0.0.0.0", "--http --bind ::1",
@@ -25,5 +25,6 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as root:
             finally:
                 proc.kill()
     help_text = subprocess.check_output([sys.argv[1], "--http", "--help"], env=env)
-    assert b"--http" in help_text
+    for option, value in zip((b"--http", b"--stdio"), sys.argv[2:], strict=True):
+        assert (option in help_text) == (value == "ON")
     assert not list(Path(root).iterdir())

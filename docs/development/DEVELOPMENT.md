@@ -276,8 +276,10 @@ ctest --test-dir build/mcp -R mcp --output-on-failure
 ./build/mcp/omarpn-mcp --http --port 0 --json
 ```
 
-Only `--http` is available. Disabling `OMARPN_MCP_HTTP` in an enabled
-server build fails configuration. Omit `--json` for human-readable events
+Select HTTP and stdio independently with `OMARPN_MCP_HTTP` and
+`OMARPN_MCP_STDIO`. Both default on in an enabled server build. Keep at
+least one transport enabled. The HTTP probe, libllhttp and libsodium are
+only required for HTTP. Omit `--json` for human-readable events
 on stderr. The ready event reports the actual loopback URL. Omit `--port`
 for 4848. Use `ctest --test-dir build/mcp -R mcp-protocol -V` for a
 disposable authenticated test with no secret on the command line.

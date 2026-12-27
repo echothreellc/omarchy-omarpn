@@ -449,8 +449,9 @@ bearer_token_env_var = "OMARPN_MCP_TOKEN"
 - [x] Restart the server with the same file. Reconnect without changing the
   Codex credential and repeat. Rotate the token, verify the old value fails
   with 401, then refresh the client and confirm recovery.
-- [ ] When shipped, repeat the calculation with a directly launched stdio
-  child and with the stdio-to-Unix adapter. Record each path separately.
+- [x] Codex CLI 0.180.0 discovered the private stdio child using 2025-06-18.
+  One approved triangle prompt called `calculate` once and returned 5.
+- [ ] Repeat with the stdio-to-Unix adapter.
 
 **3D evidence.** Codex CLI 0.180.0 completed two approved synthetic
 HTTP turns on 2025-06-18 with a persistent local bearer. Each run showed
@@ -782,7 +783,7 @@ receives a structured division error and successfully calculates again.
 - [x] **3D** Pass the [Codex checks](#codex-phase-3) over HTTP. Publish setup instructions,
   supported revisions and headless installation checks on x86-64 and ARM64.
   Keep the existing Arch packages usable without the optional server.
-- [ ] **3E (recommended, optional)** Add stdio for hosts that need it. Verify schema and
+- [x] **3E (recommended, optional)** Add stdio for hosts that need it. Verify schema and
   result parity, clean stdout, cancellation and child-process cleanup.
 - [ ] **3F (optional)** Add the Unix listener and stdio adapter. Test direct
   harness and Codex access, malformed frames, wrong peers, unsafe paths,

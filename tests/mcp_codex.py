@@ -9,19 +9,21 @@ import tempfile
 from mcp_lifecycle import running
 
 
-def inventory(codex, home, port, token):
+def inventory(codex, home, port, token, config=None):
     env = dict(HOME=str(home), CODEX_HOME=str(home), PATH="/usr/bin:/bin",
                XDG_CONFIG_HOME=str(home), XDG_STATE_HOME=str(home), XDG_CACHE_HOME=str(home),
                OMARPN_MCP_TOKEN=token, OPENAI_BASE_URL="http://127.0.0.1:1/v1",
                HTTPS_PROXY="http://127.0.0.1:1", HTTP_PROXY="http://127.0.0.1:1",
                NO_PROXY="127.0.0.1")
+    if config is None:
+        config = f'''url = "http://127.0.0.1:{port}/mcp"
+bearer_token_env_var = "OMARPN_MCP_TOKEN"'''
     (home / "config.toml").write_text(f"""
 check_for_update_on_startup = false
 [analytics]
 enabled = false
 [mcp_servers.omarpn]
-url = "http://127.0.0.1:{port}/mcp"
-bearer_token_env_var = "OMARPN_MCP_TOKEN"
+{config}
 startup_timeout_sec = 5
 """)
     with subprocess.Popen([codex, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,

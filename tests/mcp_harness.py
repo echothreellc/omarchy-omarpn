@@ -137,6 +137,25 @@ class Http:
                 return json.loads(data)
 
 
+class Stream:
+    def __init__(self, reader, writer):
+        self.reader = reader
+        self.writer = writer
+
+    def __call__(self, rpc):
+        data = json.dumps(rpc).encode() + b"\n"
+        check(os.write(self.writer, data) == len(data), "short write")
+        deadline = time.monotonic() + 5
+        line = bytearray()
+        while not line.endswith(b"\n"):
+            remaining = deadline - time.monotonic()
+            check(remaining > 0 and select.select([self.reader], [], [], remaining)[0], "reply timeout")
+            block = os.read(self.reader, 4096)
+            check(block and len(line) + len(block) <= 32769, "invalid frame")
+            line.extend(block)
+        return json.loads(line)
+
+
 @contextmanager
 def client_for(args):
     if args.url is not None:
@@ -161,8 +180,11 @@ def client_for(args):
                 check(line.startswith(b"{"), "transport unavailable, select --transport explicitly")
                 ready = json.loads(line)
                 check(ready.get("event") == "ready", "child startup failed")
-                check(mode == "http", "transport unavailable")
-                yield Http(ready["url"], root, args.token_file)
+                if mode == "stdio":
+                    check(ready["transport"] == mode, "unexpected transport")
+                    yield Stream(child.stdout.fileno(), child.stdin.fileno())
+                else:
+                    yield Http(ready["url"], root, args.token_file)
             finally:
                 child.terminate()
                 try:
@@ -250,6 +272,10 @@ def main():
         for case in cases:
             print(CASES[case][0], case)
         return 0
+    if not args.url and args.transport != "http":
+        cases = [case for case in cases if CASES[case][0] != "http"]
+        if not cases:
+            parser.error("selection requires HTTP")
     failures = refused = 0
     with client_for(args) as client:
         serial = itertools.count(1)
