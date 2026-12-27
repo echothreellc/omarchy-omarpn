@@ -92,7 +92,8 @@ unsigned char completeWord(EditLine *el, int) {
     for (const auto &match : matches)
         while (!match.startsWith(common)) common.chop(1);
     if (matches.size() == 1) {
-        if (!files) common += ' ';
+        if (!files && info->cursor == info->lastchar && Terminal::completionNeedsSpace(left.left(start) + common))
+            common += ' ';
     } else editor().pendingCompletion = common.startsWith(left.mid(start)) ? left.left(start) + common : left;
     if (slash && matches.size() == 1 && length > 0) {
         el_deletestr(el, int(left.mid(start).toUcs4().size()));

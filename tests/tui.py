@@ -146,6 +146,14 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         time.sleep(0.1)
         t.send(b"\x04")
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/llm retr\tsta\tX\x0c")
+        t.expect(b"/llm retrieval statusX")
+        t.send(b"\x15/llm insp\ton\x0c")
+        t.expect(b"/llm inspect on")
+        t.send(b"\x15\x04")
+
     # Completion describes each diagnostic without submitting it.
     for menu, descriptions in [
         (b"/llm ", [b"Show local readiness", b"Show session requests", b"Fetch models",

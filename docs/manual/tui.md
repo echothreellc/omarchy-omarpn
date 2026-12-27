@@ -127,6 +127,10 @@ Type `/run ` and pause for 500 ms to browse files, or press Tab immediately.
 Choose a directory to continue inside it. Choose a file to review the
 path, then press Enter to run it. Paths can contain spaces.
 
+Selecting a command that can take another argument adds a space.
+For example, completing `/llm retr` leaves you ready to type `test`.
+A complete command such as `/llm status` ends at the last letter.
+
 After these commands, type a space and pause for 500 ms or press Tab.
 
 | Command | Suggestions |

@@ -563,6 +563,12 @@ int main(int argc, char **argv) try {
     CHECK(Terminal::complete(engine, "/q", false).candidates == QStringList{"/quit"});
     CHECK(Terminal::complete(engine, "/help /q", false).candidates == QStringList{"/quit"});
     CHECK(!Terminal::complete(engine, "qu", false).candidates.contains("quit"));
+    for (const auto &branch : {"/ask", "/config set llm_model", "/llm inspect", "/llm capabilities",
+                               "/llm retrieval", "/llm retrieval test", "/export object Name", "2 sqrt"})
+        CHECK(Terminal::completionNeedsSpace(branch));
+    for (const auto &leaf : {"/", "/quit", "/llm status", "/llm capabilities test", "/llm inspect off",
+                             "/config get llm_model", "/help /ask", "/config set angle rad"})
+        CHECK(!Terminal::completionNeedsSpace(leaf));
     CHECK(Terminal::lookupHelp(engine, "/quit").usage == "/quit");
     CHECK(Terminal::lookupHelp(engine, "quit").usage.isEmpty());
     CHECK(!workspace.submit("/quit extra").evaluation.ok());

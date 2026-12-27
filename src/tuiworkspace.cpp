@@ -318,20 +318,18 @@ void Workspace::complete() {
 
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
-    const bool takesArgument = (view.palette == View::Commands &&
-        (word == L"/ask" || word == L"/import" || word == L"/export" || word == L"/llm" || word == L"/config" || word == L"/session" || word == L"/run" || word == L"/full" || word == L"/help" ||
-         word == L"/results" || word == L"/history")) ||
-        view.palette == View::Transfer || view.palette == View::ConfigSet ||
-        (view.palette == View::ConfigCommands && (word == L"set" || word == L"get" || word == L"unset")) ||
-        (view.palette == View::SessionCommands && word != L"list" && word != L"-" && word != L"help");
-    if ((takesArgument || !view.palette) && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))
+    const auto before = QString::fromStdWString(draft.text.substr(0, prefixStart)).section('\n', -1);
+    const bool takesArgument = view.palette != View::Files &&
+        Terminal::completionNeedsSpace(before + view.candidates[view.candidate]);
+    if (takesArgument && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))
         word += L' ';
     const bool nextDirectory = view.palette == View::Files && word.back() == L'/';
     if (view.palette == View::Files && nextDirectory && prefixEnd < draft.text.size() && draft.text[prefixEnd] == L'/')
         ++prefixEnd;
     draft.replace(prefixStart, prefixEnd, word);
+    const bool follow = nextDirectory || (view.palette && takesArgument);
     view.palette = View::NoPalette;
-    if (nextDirectory || takesArgument) updatePalette(false);
+    if (follow) updatePalette(false);
     view.candidates.clear();
 }
 

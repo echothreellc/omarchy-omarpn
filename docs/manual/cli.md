@@ -183,7 +183,8 @@ For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type
 `60_mp` and press **Tab** to complete `60_mph`. Matching in RPN input is case-sensitive.
 If several choices share a prefix, press **Tab** again to list them.
 
-Slash command completion ignores case. Tab prefers names starting with
+Slash command completion ignores case. A single match adds a space if another
+argument can follow, as in `/config set llm_model `. Tab prefers names starting with
 what you typed, then looks for the text anywhere in a name. For paths,
 it searches the filename in the directory you entered and preserves the
 file's spelling. For `/help`, it also searches descriptions, usage and
