@@ -263,10 +263,10 @@ The [keypad](../../src/keypad.cpp) handles A–F, `second`, `left`, `right`, `ca
 
 ### Optional MCP listener
 
-Phase 1 is an HTTP admission test endpoint for Linux. The normal application
+The Linux listener supports MCP discovery and tool listing. The normal application
 and both Arch packages leave it disabled. In addition to the headless build
 dependencies, install Arch packages `llhttp` (version 9 or newer) and
-`libsodium`. Qt Network handles sockets. The dedicated probe is a test
+`libsodium`, plus `simdjson` (version 5 or newer). Qt Network handles sockets. The dedicated probe is a test
 binary and is never installed.
 
 ```sh
@@ -279,9 +279,29 @@ ctest --test-dir build/mcp -R mcp --output-on-failure
 Only `--http` is available. Disabling `OMARPN_MCP_HTTP` in an enabled
 server build fails configuration. Omit `--json` for human-readable events
 on stderr. The ready event reports the actual loopback URL. Omit `--port`
-for 4848. POST requests with valid headers and credentials receive 501 until
-Phase 2 implements discovery and calculation. The [authentication tests](../../tests/mcp_auth.py)
-exercise the endpoint without placing secrets on the command line.
+for 4848. Use `ctest --test-dir build/mcp -R mcp-protocol -V` for a
+disposable authenticated test with no secret on the command line.
+The [protocol fixtures](../../tests/mcp_protocol.py) send a separate POST
+to `/mcp` for each request. For example, the following discovery body uses
+`Mcp-Method: server/discover` and `MCP-Protocol-Version: 2026-07-28` alongside
+the bearer, JSON content type and Accept headers for JSON and event streams.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+```
+
+For `tools/list`, change the method in both places and use a new ID.
+The result currently contains `"tools":[]`. Arithmetic arrives in 2C.
 
 Use a trusted local account and a private absolute `XDG_RUNTIME_DIR`.
 Ephemeral credentials require a filesystem supporting unnamed temporary

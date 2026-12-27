@@ -7,7 +7,7 @@ import tempfile
 import threading
 
 from mcp_admission import connect, exchange
-from mcp_auth import request
+from mcp_auth import discover, request
 from mcp_lifecycle import running, fails
 
 
@@ -23,13 +23,14 @@ def verify(root, args):
         with connect(port) as idle:
             extra = b"X-Client-Label: canary\r\n"
             assert exchange(port, request(port, b"canary", extra=extra)) == 401
-            assert exchange(port, request(port, secret, b"canary", extra)) == 501
+            assert exchange(port, discover(port, secret, extra)) == 200
             logs = stop(proc)
             assert idle.recv(1) == b""
         assert secret not in logs and b"canary" not in logs and bytes(root) not in logs
         assert all(len(line) < 1024 for line in logs.splitlines())
         if args:
             events = [json.loads(line) for line in logs.splitlines()]
+            assert any(e["event"] == "discovery" for e in events)
             summary = events[-1]
             assert summary["event"] == "shutdown"
             assert summary["connections"] == 3 and summary["rejected"] == summary["authenticated"] == 1
@@ -53,7 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
         secret = (root / "omarpn-mcp" / f"{port}.token").read_bytes()
         for _ in range(60):
             assert exchange(port, request(port)) == 401
-        assert exchange(port, request(port, secret)) == 501
+        assert exchange(port, discover(port, secret)) == 200
         stop(proc)
     with running(root, "--json") as (proc, port):
         proc.stderr.close()

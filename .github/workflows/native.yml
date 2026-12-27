@@ -88,7 +88,7 @@ jobs:
       - name: Check the optional MCP listener separately
         if: inputs.task == 'test'
         run: |
-          pacman -S --noconfirm --needed llhttp libsodium
+          pacman -S --noconfirm --needed llhttp libsodium simdjson
           runuser -u tester -- cmake -S . -B build/mcp -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
           runuser -u tester -- cmake --build build/mcp -j2 --target omarpn-mcp omarpn-mcp-probe
           runuser -u tester -- ctest --test-dir build/mcp -R mcp --no-tests=error --output-on-failure

@@ -12,7 +12,7 @@ public:
     ~Console();
     void ready(unsigned port, bool persistent);
     void failure(const char *status);
-    void connection(qint64 id, int status, qint64 elapsed);
+    void connection(qint64 id, int status, qint64 elapsed, const QByteArray &method);
     void shutdown();
 
 private:

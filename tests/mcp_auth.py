@@ -1,4 +1,5 @@
-"""MCP-T003, T012, T014, T018. An authenticated Phase 1 request reaches a 501 stub."""
+"""MCP-T003, T012, T014, T018. Use discovery to verify authenticated access."""
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -15,8 +16,25 @@ def request(port, token=None, body=b"{}", extra=b""):
     return headers + extra + b"Content-Length: %d\r\n\r\n" % len(body) + body
 
 
+VERSION = "2026-07-28"
+
+
+def message(method="server/discover", id=1, **params):
+    meta = {"io.modelcontextprotocol/protocolVersion": VERSION,
+            "io.modelcontextprotocol/clientCapabilities": {}}
+    return {"jsonrpc": "2.0", "id": id, "method": method, "params": {"_meta": meta, **params}}
+
+
+def headers(method="server/discover", version=VERSION):
+    return f"Mcp-Method: {method}\r\nMCP-Protocol-Version: {version}\r\n".encode()
+
+
+def discover(port, token, extra=b""):
+    return request(port, token, json.dumps(message()).encode(), headers() + extra)
+
+
 def verify(port, token):
-    good = request(port, token)
+    good = discover(port, token)
     for bad in (None, b"", b"x" * 64, token + b"x", token[:-1]):
         assert exchange(port, request(port, bad, body=b"canary")) == 401
     with connect(port) as client:
@@ -36,10 +54,10 @@ def verify(port, token):
             (b"Bearer", b"Basic", 401), (b"application/json", b"text/html", 415),
             (b"text/event-stream", b"*/*", 406),
             (b"text/event-stream", b"text/event-stream;q=0", 406),
-            (b"application/json", b"application/json; charset=utf-8", 501)]:
+            (b"application/json", b"application/json; charset=utf-8", 200)]:
         assert exchange(port, good.replace(old, new, 1)) == code, new
     assert exchange(port, request(port, extra=b"X-Forwarded-User: admin\r\n")) == 401
-    assert exchange(port, good) == 501
+    assert exchange(port, good) == 200
 
 
 if __name__ == "__main__":
@@ -56,9 +74,9 @@ if __name__ == "__main__":
         path.write_bytes(token + b"\n")
         for _ in range(2):
             with running(root, *args) as (_, port):
-                assert exchange(port, request(port, token)) == 501
+                assert exchange(port, discover(port, token)) == 200
         next_token = os.urandom(32).hex().encode()
         path.write_bytes(next_token)
         with running(root, *args) as (_, port):
             assert exchange(port, request(port, token)) == 401
-            assert exchange(port, request(port, next_token)) == 501
+            assert exchange(port, discover(port, next_token)) == 200

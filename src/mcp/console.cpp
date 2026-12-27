@@ -82,7 +82,7 @@ void Console::failure(const char *status) {
     event("startup_failed", {{"status", status}}, true);
 }
 
-void Console::connection(qint64 id, int status, qint64 elapsed) {
+void Console::connection(qint64 id, int status, qint64 elapsed, const QByteArray &method) {
     QJsonObject fields{{"request", id}, {"elapsed_ms", elapsed}};
     if (status == 0) {
         ++connections;
@@ -91,10 +91,10 @@ void Console::connection(qint64 id, int status, qint64 elapsed) {
         event("disconnected", fields);
     } else {
         fields.insert("http", status);
-        if (status == 501) {
+        if (status == 200 || status == 202) {
             ++admitted;
-            fields.insert("status", "not_implemented");
-            event("authenticated", fields);
+            if (!method.isEmpty()) fields.insert("method", QString::fromLatin1(method));
+            event(method == "server/discover" ? "discovery" : "accepted", fields);
         } else {
             ++rejected;
             fields.insert("status", status == 401 ? "unauthorized" : "refused");

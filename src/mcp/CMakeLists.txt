@@ -37,3 +37,10 @@ set_tests_properties(mcp-auth PROPERTIES TIMEOUT 45)
 add_test(NAME mcp-console COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_console.py
          $<TARGET_FILE:omarpn-mcp>)
 set_tests_properties(mcp-console PROPERTIES TIMEOUT 45)
+
+pkg_check_modules(SIMDJSON REQUIRED IMPORTED_TARGET simdjson>=5)
+target_sources(omarpn-mcp PRIVATE protocol.cpp)
+target_link_libraries(omarpn-mcp PRIVATE PkgConfig::SIMDJSON)
+add_test(NAME mcp-protocol COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_protocol.py
+         $<TARGET_FILE:omarpn-mcp>)
+set_tests_properties(mcp-protocol PROPERTIES TIMEOUT 45)

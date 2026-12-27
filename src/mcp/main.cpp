@@ -93,10 +93,11 @@ int main(int argc, char **argv) {
         console.failure("credential_unavailable");
         return 1;
     }
-    server.observe = [&](qint64 id, int status, qint64 elapsed) { console.connection(id, status, elapsed); };
+    server.observe = [&](qint64 id, int status, qint64 elapsed, const QByteArray &method) {
+        console.connection(id, status, elapsed, method);
+    };
     server.admit = [&](const auto &request) { return Mcp::admission(request, server.serverPort(), credential); };
-    // Phase 2 will attach MCP dispatch here. No JSON is executed by this endpoint.
-    server.complete = [](const auto &) { return 501; };
+    server.complete = Mcp::protocol;
     QObject::connect(&notifier, &QSocketNotifier::activated, &app, [&] {
         notifier.setEnabled(false);
         server.shutdown();

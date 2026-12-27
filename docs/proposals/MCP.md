@@ -3,8 +3,8 @@
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
 and the [Phase 1 listener](../development/DEVELOPMENT.md#optional-mcp-listener)
-are implemented. MCP discovery, tools and the harness are planned. The
-listener currently returns HTTP 501 after successful admission.
+are implemented. The listener supports discovery and an empty tool list.
+Calculation and the connecting harness are planned.
 Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
 
 Start it in a terminal, watch a client connect, and see which tools the agent
@@ -272,16 +272,27 @@ Use authenticated requests for protocol tests. Require JSON POST bodies
 and the client's Accept declaration for JSON and event streams. The initial
 server returns JSON only.
 
+The [2A protocol tests](../../tests/mcp_protocol.py) cover
+[discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)
+and direct listing without a prior handshake. Include the
+[required per-request fields](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)
+in `params._meta` on each request. Until 2C the tools capability has
+an empty catalog. Unknown tools cannot enter the evaluator. The pinned
+HTTP revision defines no core client notification. A well-formed
+`notifications/*` extension notification is acknowledged and ignored.
+It never cancels work or changes state.
+
 | Case | Expected outcome |
 | --- | --- |
 | Discovery / listing | Supported capabilities / enabled tools only |
 | Valid calculation | Matching structured and text content |
 | Accepted notification | HTTP 202, empty body |
-| Unsupported revision | HTTP 400, `UnsupportedProtocolVersionError` with supported revisions |
+| Unsupported revision | HTTP 400, `UnsupportedProtocolVersionError` (-32022) with requested and supported revisions |
 | Inconsistent mirrored metadata | HTTP 400, `HeaderMismatch` (-32020) |
 | Invalid Origin / absent or invalid credential | HTTP 403 / 401 respectively |
 | Malformed JSON / invalid envelope | Parse error (-32700) / invalid request (-32600) where applicable |
-| Unknown method / unknown tool | Method not found (-32601) / protocol-level tool lookup error |
+| Missing required metadata / invalid parameters | HTTP 400, invalid params (-32602) |
+| Unknown method / unknown tool | HTTP 404, method not found (-32601) / HTTP 400, unknown tool (-32602) |
 | Known tool with invalid arguments or arithmetic failure | Tool result with `isError: true` |
 | Oversized body / unsupported content type | HTTP 413 / 415 |
 | Credential quota / global queue exhausted | HTTP 429 / 503 before dispatch |
@@ -697,7 +708,7 @@ No LAN listener, GUI or model provider is required.
 
 ### Phase 2 — MCP and stateless arithmetic
 
-- [ ] **2A** Implement discovery, listing, version checks and JSON-RPC errors.
+- [x] **2A** Implement discovery, listing, version checks and JSON-RPC errors.
   Automate the [protocol matrix](#protocol-acceptance-matrix) as each path
   becomes available. Cover duplicate fields and conflicting metadata.
 - [ ] **2B** Add evaluator positions and precision-aware decimal formatting.

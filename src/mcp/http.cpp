@@ -13,6 +13,8 @@ constexpr int idleMs = 15000, receiveMs = 5000, writeMs = 5000;
 
 const char *reason(int status) {
     switch (status) {
+    case 200: return "OK";
+    case 202: return "Accepted";
     case 204: return "No Content";
     case 400: return "Bad Request";
     case 401: return "Unauthorized";
@@ -27,7 +29,7 @@ const char *reason(int status) {
     case 417: return "Expectation Failed";
     case 429: return "Too Many Requests";
     case 431: return "Request Header Fields Too Large";
-    case 501: return "Not Implemented";
+    case 500: return "Internal Server Error";
     default: return "Service Unavailable";
     }
 }
@@ -120,16 +122,21 @@ class Connection final : public QTcpSocket {
     }
 
 public:
-    void reply(int status) {
+    void reply(int status) { reply(Response{status}); }
+
+    void reply(const Response &result) {
+        if (result.body.size() > 32768) return reply(500);
+        const auto status = result.status;
         writing = true;
-        if (server.observe) server.observe(id, status, elapsed.elapsed());
+        if (server.observe) server.observe(id, status, elapsed.elapsed(), result.method);
         timer.start(writeMs);
         QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " " + reason(status) +
                               "\r\nConnection: close\r\nCache-Control: no-store\r\n";
-        if (status != 204) response += "Content-Length: 0\r\n";
+        if (status != 204) response += "Content-Length: " + QByteArray::number(result.body.size()) + "\r\n";
+        if (!result.body.isEmpty()) response += "Content-Type: application/json\r\n";
         if (status == 405) response += "Allow: POST\r\n";
         if (status == 401) response += "WWW-Authenticate: Bearer\r\n";
-        write(response + "\r\n");
+        write(response + "\r\n" + result.body);
         disconnectFromHost();
     }
 
@@ -173,7 +180,7 @@ public:
         elapsed.start();
         connect(this, &QTcpSocket::disconnected, this, [this] {
             timer.stop();
-            if (server.observe) server.observe(id, -1, elapsed.elapsed());
+            if (server.observe) server.observe(id, -1, elapsed.elapsed(), {});
         });
         static const auto settings = callbacks();
         llhttp_init(&parser, HTTP_REQUEST, &settings);
@@ -206,12 +213,12 @@ void Listener::shutdown() {
 
 void Listener::incomingConnection(qintptr descriptor) {
     const auto id = ++sequence;
-    if (observe) observe(id, 0, 0);
+    if (observe) observe(id, 0, 0, {});
     if (active >= 32 || !admit || !complete) {
         ::close(descriptor);
         if (observe) {
-            observe(id, 503, 0);
-            observe(id, -1, 0);
+            observe(id, 503, 0, {});
+            observe(id, -1, 0, {});
         }
         return;
     }

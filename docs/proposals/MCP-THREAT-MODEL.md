@@ -198,8 +198,11 @@ Fixtures include nested and escape-equivalent keys, independent sibling
 objects, malformed text, extra documents, exact integer ID 9007199254740993,
 128-byte string IDs, 12 container levels, 16 KiB bodies and recovery on
 the same parser. This checks JSON structure and ID representation only.
-An empty object is valid here and must fail envelope validation in 2A.
-Keep T015 open until integration tests cover schema and mirrored metadata.
+The [2A protocol suite](../../tests/mcp_protocol.py) exercises the production
+parser over authenticated HTTP. It rejects empty envelopes, malformed UTF-8,
+nested duplicate keys and conflicting mirrored fields, preserves integer
+IDs and verifies recovery. T012 and T015 remain open for the tool schema
+and real host revision checks in 2C and 2E.
 Repeat on ARM64 during dependency qualification. See the [1B probe measurements](MCP.md#http-admission-and-resource-limits)
 for HTTP budgets.
 
