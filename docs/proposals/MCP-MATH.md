@@ -69,3 +69,13 @@ cancellation. Limits below are ceilings. Narrow them if measurements fail.
 Check native costs on x86-64 and emulated ARM64. Measurements include
 transport overhead and cannot prove worst-case native latency. Revisit
 before raising any bound. Preserve calculator isolation on every failure.
+
+## 4.0E Reference and latency baseline
+
+Run `python3 -B tests/mcp_math.py build/mcp/omarpn-mcp stdio`. The fixture
+uses Python Decimal with 100-digit arithmetic, exact Fraction values and
+independent physical conversion factors. A rejected 129-token request is
+followed by twenty 128-token calls summing 64 ones and taking the root.
+Observed stdio median / maximum round trip in ms on the Phase 3 binary
+was 0.34 / 0.79 on x86-64 and 3.93 / 46.94 on ARM64 under QEMU. These
+measurements include process scheduling and the cold worker.
