@@ -109,7 +109,7 @@ Popup {
             ["Ctrl+Del",qsTr("Clear stack")],
             ["Ctrl+Z / Ctrl+Shift+Z",qsTr("Undo / redo")],
             ["Ctrl+C / Ctrl+V",qsTr("Copy / paste")],
-            ["? / Esc / Q",qsTr("Help / close / quit")]
+            ["? / Esc, Ctrl+G / Q",qsTr("Help / close / quit")]
         ]]
     ]
     property int section: -1

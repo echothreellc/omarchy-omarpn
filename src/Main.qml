@@ -131,11 +131,12 @@ ApplicationWindow {
         }
     }
     Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
+    Shortcut { sequence: "Ctrl+G"; enabled: help.visible; onActivated: help.close() }
     Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
     Shortcut { sequence: "Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
-        "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
+        "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","Ctrl+G":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
         "Ctrl+Z":"undo","Ctrl+Shift+Z":"redo","Ctrl+C":"copy","Ctrl+V":"paste",
         "X":"swap","N":"neg","E":"e","P":"pi","R":"sqrt","S":"sin","C":"cos","T":"tan",
@@ -828,9 +829,9 @@ ApplicationWindow {
             statistics.forceActiveFocus()
         }
         Shortcut {
-            sequence: "Esc"
-            enabled: settings.visible && settings.editingStatistics
-            onActivated: settings.returnToStatistics()
+            sequences: ["Esc", "Ctrl+G"]
+            enabled: settings.visible
+            onActivated: settings.editingStatistics ? settings.returnToStatistics() : settings.close()
         }
         function beginArray(mode: string, touch: bool) {
             const kind = calculator.beginArray(mode)

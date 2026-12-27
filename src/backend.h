@@ -334,6 +334,7 @@ private:
     ProgramPrompt promptHandler;
     ProgramWait waitHandler;
     struct State {
+        bool sameCalculation(const State &other) const;
         QList<Value> stack;
         QList<Value> lastArgs;
         void takeArgs(int count) {

@@ -688,6 +688,13 @@ Backend::Diagnostic Backend::checkDefinition(const DefinitionEdit &edit) {
     return result;
 }
 
+bool Backend::State::sameCalculation(const State &other) const {
+    return stack == other.stack && lastArgs == other.lastArgs && variables == other.variables &&
+           registers == other.registers && fitModel == other.fitModel && xColumn == other.xColumn &&
+           yColumn == other.yColumn && observations == other.observations && angle == other.angle &&
+           polar == other.polar && base == other.base && wordSize == other.wordSize;
+}
+
 QString Backend::execute(const QString &key, const QString &payload,
                          std::optional<StackAction> indexed, int level, const DefinitionEdit *edit, const Value *imported,
                          const Value *accepted) {
@@ -725,12 +732,7 @@ QString Backend::execute(const QString &key, const QString &payload,
         if (!message.isEmpty()) {
             state = before;
             lcd = displayBefore;
-        } else if (state.input != before.input || state.stack != before.stack ||
-                   state.lastArgs != before.lastArgs ||
-                   state.variables != before.variables || state.registers != before.registers ||
-                   state.fitModel != before.fitModel || state.xColumn != before.xColumn || state.yColumn != before.yColumn ||
-                   !(state.observations == before.observations) || state.angle != before.angle || state.polar != before.polar ||
-                   state.base != before.base || state.wordSize != before.wordSize) {
+        } else if (state.input != before.input || !state.sameCalculation(before)) {
             ++revision;
             // Keep individual keystrokes for Ctrl+Z. Swipes follow number boundaries.
             const bool typing = editing() && state.input != before.input && key != "space";

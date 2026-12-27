@@ -6026,6 +6026,23 @@ private slots:
         QCOMPARE(b.press("copy").copyText, QString("(12345678901234567,-98765432101234567)"));
     }
 
+    void cancelEntry() {
+        Backend b;
+        for (auto key : {"3", "enter", "4", "+"}) b.press(key);
+        const auto before = b.saveWithHistory();
+        for (auto key : {"1", "space", "2", "left", "cancel"}) b.press(key);
+        QVERIFY(b.editing());
+        b.press("cancel");
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("cancel");
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("2");
+        b.press("rad");
+        b.press("cancel");
+        QVERIFY(!b.editing());
+        QVERIFY(!b.degrees());
+    }
+
     void frontendContract() {
         Backend a, b;
         const auto initial = a.display();
@@ -6306,7 +6323,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Minus);
         click("matrix-ok");
         QTRY_VERIFY(item(content, "matrixError")->isVisible());
-        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.saveWithHistory(), before);
         QTest::keyClick(window, Qt::Key_F12);
@@ -6721,6 +6738,15 @@ private slots:
         QCOMPARE(unit->property("text").toString(), "GRAD");
         clickKey("angleIndicator");
         clickKey("deg");
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        QTest::keyClick(window, Qt::Key_9);
+        QTest::keyClick(window, Qt::Key_F4);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+        QVERIFY(backend.editing());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(backend.rows(), QStringList{"7"});
+        QTest::keyClick(window, Qt::Key_8);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QCOMPARE(backend.rows(), QStringList{"7"});
         auto *seconds = item(window->contentItem(), "legend-0-left");
         auto *millis = item(window->contentItem(), "legend-0-right");

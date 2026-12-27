@@ -150,6 +150,19 @@ Backend::KeyResult Backend::press(const QString &key, const QString &payload) {
         return {};
     }
 
+    if (key == "cancel" && editing() && shift.isEmpty() && activeMenu.isEmpty() && !second && !hyperbolic) {
+        // Remove only the unfinished input, including SPC-separated operands.
+        // Stop at the first operation that changed anything else.
+        while (!undo.isEmpty() && editing()) {
+            if (!state.sameCalculation(undo.last().snapshot)) break;
+            state.input = undo.takeLast().snapshot.input;
+        }
+        state.input.clear();
+        message.clear();
+        ++revision;
+        emit changed();
+        return {};
+    }
     auto action = actionFor(key);
     // A base chosen immediately after # belongs only to that word.
     if (activeMenu == "base" && state.input.section(' ', -1) == "#" &&
