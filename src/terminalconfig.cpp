@@ -304,7 +304,7 @@ static QString askChecklist(const Config &config, Llm::Cache::VectorStatus statu
     };
     model(QObject::tr("Provider"), "llm_provider", "ollama");
     model(QObject::tr("Server URL"), "llm_url", "http://localhost:11434");
-    model(QObject::tr("Solver model"), "llm_model", "gemma4:26b-mlx");
+    model(QObject::tr("Solver model"), "llm_model", "gemma4:26b");
     model(QObject::tr("Decision model"), "llm_decision_model", "nimble:latest");
     model(QObject::tr("Embedding model"), "llm_embedding_model", "nomic-embed-text:v1.5");
     const auto mode = config.value("llm_retrieval_mode");

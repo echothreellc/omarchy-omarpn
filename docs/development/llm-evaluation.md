@@ -41,7 +41,7 @@ for the complete catalog. The following groups are useful starting points.
 
 ```bash
 bin/llm-test --quality --group percent15 --repeat 2 \
-  --url http://127.0.0.1:11434 --model gemma4:26b-mlx \
+  --url http://127.0.0.1:11434 --model gemma4:26b \
   --decision-model nimble:latest --embedding-model nomic-embed-text:v1.5 \
   --mode semantic --thinking off --country on --currency on --dry-run
 ```
@@ -105,7 +105,7 @@ sockets and does not contact your model server.
 bin/llm-test --solver-only --dry-run
 bin/llm-test --compare-keywords --thinking off --dry-run
 bin/llm-test --provider ollama --url http://127.0.0.1:11434 \
-  --model gemma4:26b-mlx --cases 5 --repeat 2 --max-requests 31 --dry-run
+  --model gemma4:26b --cases 5 --repeat 2 --max-requests 31 --dry-run
 bin/llm-test --compare-models model-one model-two --cases 5 --dry-run
 ```
 
@@ -517,7 +517,7 @@ or the quality of explanations.
 
 ## Phase 11E results
 
-Run `bin/llm-test --compare-units --url http://localhost:11434 --model gemma4:26b-mlx --decision-model tev1:latest --embedding-model nomic-embed-text:v1.5 --max-requests 327` with the appropriate server and installed models. The harness uses temporary settings, rotates the five configurations and saves a report under `build/llm-evaluation/`. It reserves each request before sending. Current builds compare four configurations. Physical System One classifications enable native unit literals in proposed RPN. The historical local recognition path below was removed.
+Run `bin/llm-test --compare-units --url http://localhost:11434 --model gemma4:26b --decision-model tev1:latest --embedding-model nomic-embed-text:v1.5 --max-requests 327` with the appropriate server and installed models. The harness uses temporary settings, rotates the five configurations and saves a report under `build/llm-evaluation/`. It reserves each request before sending. Current builds compare four configurations. Physical System One classifications enable native unit literals in proposed RPN. The historical local recognition path below was removed.
 
 On December 26, 2026, one pass used native Ollama over LAN HTTP, the full
 21-function catalog, automatic context and temperature, 4096 solver output
@@ -625,7 +625,7 @@ driver from `0140ed7` in both slots. Use a new report file for a new comparison.
 
 ```sh
 python3 -B tests/simplification_evaluation.py --url http://localhost:11434 \
-  --model gemma4:26b-mlx --report build/comparison.json --max-requests 280 6 7
+  --model gemma4:26b --report build/comparison.json --max-requests 280 6 7
 ```
 
 The script checks the request ceiling before each call. Pass all eight

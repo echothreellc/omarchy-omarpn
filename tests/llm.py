@@ -1008,7 +1008,7 @@ def check_setup(root, env, server):
         assert "✓ sqlite-vec".encode() in plain_checklist(local)
         for label, example in (("Provider", "llm_provider ollama"),
                                ("Server URL", "llm_url http://localhost:11434"),
-                               ("Solver model", "llm_model gemma4:26b-mlx"),
+                               ("Solver model", "llm_model gemma4:26b"),
                                ("Decision model", "llm_decision_model nimble:latest"),
                                ("Embedding model", "llm_embedding_model nomic-embed-text:v1.5")):
             row = term.expect("/config set " + example)

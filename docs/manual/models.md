@@ -74,7 +74,7 @@ server with these three models installed, enter one command per line.
 ```text
 /config set llm_provider ollama
 /config set llm_url http://localhost:11434
-/config set llm_model gemma4:26b-mlx
+/config set llm_model gemma4:26b
 /config set llm_decision_model nimble:latest
 /config set llm_embedding_model nomic-embed-text:v1.5
 ```
@@ -583,7 +583,7 @@ LLM Usage — Current Session
 
 Model                  Requests  Input tokens  Output tokens
 Model listing                 1             —              —
-gemma4:26b-mlx                2          1480             75
+gemma4:26b                    2          1480             75
 nimble:latest                 2           640              0
 nomic-embed-text:v1.5         3           812              ?
 

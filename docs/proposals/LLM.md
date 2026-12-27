@@ -26,7 +26,7 @@ and session execution. HTTP sends question data unencrypted. Interactive `/ask` 
 | --- | --- | --- |
 | Decision | `nimble:latest` | Check plain arithmetic and score unit categories in one `/v1/systemone` request. Compare multiple finalists in a second request. Only the selected hint reaches the solver. |
 | Embedding | `nomic-embed-text:v1.5` | The latest question becomes a query vector. OmaRPN searches the local SQLite-vec index for worked examples and discards the query vector. |
-| Solver | `gemma4:26b-mlx` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
+| Solver | `gemma4:26b` | Instructions, the original question, available operations and any unit hint or examples. It returns RPN, a clarification question or an unsupported response. |
 | Calculator | OmaRPN | The restricted evaluator checks the proposed expression and units on an empty, isolated stack. Only explicit acceptance can change the session. |
 
 ```text
@@ -153,7 +153,7 @@ with this local Ollama example.
 ```text
 /config set llm_provider ollama
 /config set llm_url http://localhost:11434
-/config set llm_model gemma4:26b-mlx
+/config set llm_model gemma4:26b
 /config set llm_decision_model nimble:latest
 /config set llm_embedding_model nomic-embed-text:v1.5
 ```
@@ -232,7 +232,7 @@ Example local status before any request:
 
 ```text
 Role       Model            Requested   Sent       Effective
-Solver     gemma4:26b-mlx   auto        omitted    Provider default (unknown)
+Solver     gemma4:26b       auto        omitted    Provider default (unknown)
 Decision   tev1:0.8b        auto        omitted    Provider default (unknown)
 Context    16384            Max output  4096
 ```
@@ -418,7 +418,7 @@ Both terminals automatically share a disk cache and use `sqlite-vec` for cosine 
 ```text
 /config set llm_provider ollama
 /config set llm_url http://localhost:11434
-/config set llm_model gemma4:26b-mlx
+/config set llm_model gemma4:26b
 /config set llm_context_size 16384
 /config set llm_decision_model nimble:latest
 /config set llm_embedding_model nomic-embed-text:v1.5
@@ -880,8 +880,8 @@ Phase 6 establishes a solver-only baseline using the shared calculator and solve
 
 ```bash
 bin/llm-test --solver-only --cases 10 --repeat 2 --max-requests 80 --dry-run
-bin/llm-test --solver-only --model gemma4:26b-mlx
-bin/llm-test --compare-models gemma4:26b-mlx qwen3:4b gemma3:4b
+bin/llm-test --solver-only --model gemma4:26b
+bin/llm-test --compare-models gemma4:26b qwen3:4b gemma3:4b
 bin/llm-test --compare-keywords --thinking off --dry-run
 bin/llm-test --all --compare build/llm-evaluation/baseline.json
 ```
