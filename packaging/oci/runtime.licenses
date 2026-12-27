@@ -1,0 +1,48 @@
+alpine-baselayout GPL-2.0-only
+alpine-baselayout-data GPL-2.0-only
+alpine-keys MIT
+alpine-release MIT
+apk-tools GPL-2.0-only
+brotli-libs MIT
+busybox GPL-2.0-only
+busybox-binsh GPL-2.0-only
+c-ares MIT
+ca-certificates-bundle MPL-2.0 AND MIT
+dbus-libs AFL-2.1 OR GPL-2.0-or-later
+double-conversion BSD-3-Clause
+duktape-libs MIT
+glib LGPL-2.1-or-later
+gmp LGPL-3.0-or-later OR GPL-2.0-or-later
+icu-data-en ICU
+icu-libs ICU
+libapk GPL-2.0-only
+libb2 CC0-1.0
+libblkid LGPL-2.1-or-later
+libcrypto3 Apache-2.0
+libcurl curl
+libeconf MIT
+libffi MIT
+libgcc GPL-2.0-or-later AND LGPL-2.1-or-later
+libgomp GPL-2.0-or-later AND LGPL-2.1-or-later
+libidn2 GPL-2.0-or-later OR LGPL-3.0-or-later
+libintl LGPL-2.1-or-later
+libmount LGPL-2.1-or-later
+libpcre2-16 BSD-3-Clause
+libproxy LGPL-2.0-or-later
+libpsl MIT
+libssl3 Apache-2.0
+libstdc++ GPL-2.0-or-later AND LGPL-2.1-or-later
+libunistring GPL-2.0-or-later OR LGPL-3.0-or-later
+mpc1 LGPL-3.0-or-later
+mpfr4 LGPL-3.0-or-later
+musl MIT
+musl-utils MIT AND BSD-2-Clause AND GPL-2.0-or-later
+nghttp2-libs MIT
+pcre2 BSD-3-Clause
+qt6-qtbase LGPL-2.1-only AND LGPL-3.0-only AND GPL-3.0-only AND Qt-GPL-exception-1.0
+scanelf GPL-2.0-only
+simdjson Apache-2.0 OR MIT
+ssl_client GPL-2.0-only
+tzdata Public-Domain
+zlib Zlib
+zstd-libs BSD-3-Clause OR GPL-2.0-or-later

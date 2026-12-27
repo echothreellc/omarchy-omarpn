@@ -1035,7 +1035,7 @@ After native packaging, distribute a public, headless OCI image at
 sole initial registry. Run one disposable stdio calculator per agent.
 Network-facing containers require the Phase 5 deployment review.
 
-- [ ] **4.7A** Review base images, runtime dependencies, licenses and the
+- [x] **4.7A** Review base images, runtime dependencies, licenses and the
   [container trust boundary](MCP-THREAT-MODEL.md#phase-47-container-review).
   Pin build inputs and define how to refresh them for security fixes.
 - [ ] **4.7B** Build a minimal multi-stage image from the same source

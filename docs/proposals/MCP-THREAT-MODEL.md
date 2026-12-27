@@ -332,6 +332,29 @@ IDs stable so prior release decisions remain traceable.
 
 ### Phase 4.7 container review
 
+The isolated profile uses the official Alpine 3.25 multi-platform index
+in `packaging/oci/base`. Alpine provides Qt Core and simdjson 5 on both
+architectures. Its signed packages keep the runtime inventory visible to
+scanners. The base digest fixes the initial filesystem. Compare the entire
+installed package list with the reviewed version locks before compiling or
+shipping. Repository rotation can stop builds. Retain release artifacts.
+These version checks still trust Alpine's signing keys and package scripts.
+
+Run `bin/mcp-image-lock podman amd64` and the arm64 equivalent after
+reviewing a new index digest, on security advisories and before release.
+Compare both candidate sets under `build/oci`. Review changes to the package
+and license lists together, refresh the pins, rebuild, scan and retest both
+architectures. A patched image needs a new version. Never move an exact tag.
+
+OmaRPN is MIT licensed. The runtime uses dynamically linked Qt Core, GMP,
+MPFR and MPC with LGPL options, and simdjson with Apache/MIT options.
+Alpine includes GPL utilities and additional libraries. See
+`packaging/oci/runtime.licenses` for the package declarations. Before
+publishing, review notices and retain matching source, patches and build
+recipes for redistributed dependencies with the release. The SBOM alone
+does not fulfill source distribution requirements. Keep build tools and
+the development dependencies in the builder stage.
+
 Treat the registry, build workflow and container runtime as separate trust
 boundaries. Restrict publishing credentials to trusted release jobs. Verify
 base digests, image contents, vulnerability dispositions and the signed
