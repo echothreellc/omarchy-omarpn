@@ -1125,6 +1125,20 @@ EOF
     sed '$d' "$examples/lunar.rpn" > "$XDG_STATE_HOME/contact.rpn"
     echo '1 3 20 9 ldStep stack' >> "$XDG_STATE_HOME/contact.rpn"
     [[ $("$cli" -f "$XDG_STATE_HOME/contact.rpn") == *$'3  1.2\nY 2  17.85714286\nX 1  0.4761904762' ]]
+    # Nine Fathom Watch. Predict the contact one step beyond the ping.
+    [[ $(play_example "$examples/watch.rpn" q) == *'NINE FATHOM WATCH'*'Patrol abandoned'* ]]
+    sed '$d' "$examples/watch.rpn" > "$XDG_STATE_HOME/watch.rpn"
+    echo '5 5 1 0 6 nfPatrol' >> "$XDG_STATE_HOME/watch.rpn"
+    patrol() { play_example "$XDG_STATE_HOME/watch.rpn" "$1"; }
+    [[ $(patrol 1575) == *'Fix 65 E 6fm'*'Direct hit!'*'Turns 2  Shots 1'* ]]
+    [[ $(patrol 1565q) == *'Miss!'*'Patrol abandoned'* ]]
+    [[ $(patrol 4565q) == *'Sub 55 9fm'*'Miss!'*'Turns 2  Shots 1'* ]]
+    [[ $(patrol 5995020q) == *'Beyond range 3'*'Shot cancelled'*'Turns 0  Shots 0'* ]]
+    [[ $(patrol 363636q) == *'Sub 95'*'Shoals!'*'Turns 2  Shots 0'* ]]
+    [[ $(patrol 103826q) == *'Bat 16 Lock 0/6'*'Sub 57'*'Sub 67'*'Fix 95 W'* ]]
+    [[ $(patrol 111) == *'Enemy lock! Lost'* ]]
+    [[ $(patrol 55505550555) == *'Out of torpedoes'* ]]
+    [[ $(patrol 0000000000000000030) == *'Need 2 battery'*'Battery exhausted'* ]]
     # Fix the cave hazards to test warnings, shots, movement and resource limits.
     [[ $(play_example "$examples/echohunt.rpn" q) == *'Hunt abandoned'* ]]
     sed '$d' "$examples/echohunt.rpn" > "$XDG_STATE_HOME/cave.rpn"

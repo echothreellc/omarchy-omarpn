@@ -176,7 +176,7 @@ For example, `pos` searches a list or string, while `POS` and `Pos` are
 distinct variable names. Conversion commands accept both ASCII and Unicode
 arrows (`->str` or `→str`, `str->` or `str→`, `->list` or `→list`, `list->` or `list→`).
 Programs also accept `<< >>` for `« »`, `->` for `→`, and `!=`, `<=`, `>=`
-for `≠`, `≤`, `≥`. All seven [games](../examples/README.md) use the Unicode spellings.
+for `≠`, `≤`, `≥`. All eight [games](../examples/README.md) use the Unicode spellings.
 
 Press **Tab** to complete a command, constant, saved variable name or unit.
 For example, type `49 sqr` and press **Tab** to complete `sqrt`, or type

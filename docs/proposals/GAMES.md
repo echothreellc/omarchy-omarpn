@@ -111,6 +111,7 @@ for matrix multiplication. Both can use turn-based text displays. See the
 
 | Game or variant | Objective | Difficulty | Status |
 | --- | --- | --- | --- |
+| [Nine Fathom Watch](#nine-fathom-watch) | Intercept a moving submarine before it locks onto you | Medium | [Playable](../examples/watch.rpn) |
 | Two-axis landing | Touch down on a narrow pad with fuel to spare | Medium | Proposed extension of [Lunar Descent](../examples/lunar.rpn) |
 | Shape matching | Map a triangle onto its target within a move limit | Low | Proposed |
 | Wind and putting | Sink a ball in as few strokes as possible | Low | Proposed variant of [Complex Golf](#complex-golf) |
@@ -121,6 +122,27 @@ for matrix multiplication. Both can use turn-based text displays. See the
 | Resistor network | Tune a circuit to reach a target current | Medium | Proposed |
 | Cushion shots | Pocket a ball after a required bank shot | Medium | Proposed |
 | Cube rotations | Restore a single color to each face | High | Proposed |
+
+### Nine Fathom Watch
+
+**Playable in the CLI and TUI.** [Run a practice patrol](../examples/README.md#nine-fathom-watch)
+or read the [RPN source](../examples/watch.rpn). Hunt a single contact on
+a nine-by-nine chart. Passive sonar gives a direction. An active ping reveals
+position, depth and course but makes your own boat easier to locate. Decide
+when to creep, sprint, change depth or fire one turn ahead.
+
+Use pairs of integer coordinates for position and velocity. Reflect the
+patrol velocity at the chart edges. Classify the relative vector into eight
+compass sectors by comparing component magnitudes with the tangent of 22.5°.
+Test range with squared distance and resolve a shot after moving the contact.
+Single-key input, local variables, random deployment and a seven-line display
+keep the game entirely in User RPL.
+
+**HP 48 check.** The ASCII transfer round trip is covered by the CLI tests.
+For a [ROM check](../development/DEVELOPMENT.md#hp-48-transfer-checks), press
+1 to ping, check the fix and lock meter, then use Alpha Q to leave. Try the
+practice patrol and confirm a hit on turn two. Emulator and hardware play
+have not been verified.
 
 ### Two-axis landing
 

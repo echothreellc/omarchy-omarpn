@@ -1,0 +1,136 @@
+#!/usr/bin/env -S omarpn-cli --file
+# Nine Fathom Watch. East increases column, north increases row.
+« 0 wait → code «
+    case
+        code 92.1 == then 0 end
+        code 82.1 == then 1 end  code 83.1 == then 2 end  code 84.1 == then 3 end
+        code 72.1 == then 4 end  code 73.1 == then 5 end  code 74.1 == then 6 end
+        code 62.1 == then 7 end  code 63.1 == then 8 end  code 64.1 == then 9 end
+        code 35.4 == code 35.5 == or then -1 end
+        -2
+    end
+» » 'nfKey' sto
+
+# Advance a patrol coordinate. At the boundary report the NEW heading.
+« → posn vel «
+    posn vel + 'posn' sto
+    if posn 1 == posn 9 == or then vel neg 'vel' sto end
+    posn vel
+» » 'nfStep' sto
+
+# Eight compass sectors. Compare the slopes to tan(22.5 degrees).
+« → east north «
+    "" → bearing «
+        if north abs east abs 0.4142 * > then
+            if north 0 > then "N" else "S" end 'bearing' sto
+        end
+        if east abs north abs 0.4142 * > then
+            bearing if east 0 > then "E" else "W" end + 'bearing' sto
+        end
+        if bearing "" same then "HERE" else bearing end
+    »
+» » 'nfDir' sto
+
+# Return a two-digit fix, including the direction of the next step.
+« → cx cy vx vy deep «
+    "Fix " cx + cy + " " + vx vy nfDir + " " + deep + "fm" +
+» » 'nfFix' sto
+
+# Initial contact column, row, velocity components and depth in fathoms.
+« 5 5 6 18 0 3 0 0 0 0 0 "" "Ping for a fix"
+→ cx cy vx vy deep px py level batt alert tubes tick cmd aim tx ty outcome note «
+    do
+        cllcd
+        "NINE FATHOM WATCH " tick + 1 disp
+        "Sub " px + py + " " + level + "fm  Ear " + cx px - cy py - nfDir + 2 disp
+        "Bat " batt + " Lock " + alert + "/6 T" + tubes + 3 disp
+        note 4 disp
+        "0 Quiet    1 Ping" 5 disp
+        "2 Move     3 Dash" 6 disp
+        "4 Depth 5 Fire Q Quit" 7 disp
+        nfKey 'cmd' sto
+        "Choose 0-5 or Q" 'note' sto
+        if cmd 3 == batt 2 < and then "Need 2 battery" 'note' sto -2 'cmd' sto end
+        if cmd 2 == cmd 3 == or then
+            "Course: 8N 2S 4W 6E" 5 disp
+            "0 Cancel      Q Quit" 6 disp
+            " " 7 disp
+            nfKey 'aim' sto
+            if aim -1 == then -1 'cmd' sto
+            else
+                if aim 2 == aim 4 == or aim 6 == or aim 8 == or then
+                    cmd 1 - → stride «
+                        px aim 6 == aim 4 == - stride * + 'tx' sto
+                        py aim 8 == aim 2 == - stride * + 'ty' sto
+                    »
+                    if tx 1 < tx 9 > or ty 1 < or ty 9 > or then
+                        "Shoals! Hold course" 'note' sto -2 'cmd' sto
+                    else tx 'px' sto ty 'py' sto end
+                else "Holding position" 'note' sto -2 'cmd' sto end
+            end
+        end
+        if cmd 5 == then
+            "Fire: col 1-9 (E)" 5 disp
+            "Range 3   0 Cancel" 6 disp
+            "Match depth   Q Quit" 7 disp
+            nfKey 'tx' sto
+            if tx 0 > then
+                "Col " tx + " Row 1-9 (N)" + 5 disp
+                nfKey 'ty' sto
+            else tx 'ty' sto end
+            case
+                ty -1 == then -1 'cmd' sto end
+                ty 0 ≤ then "Shot cancelled" 'note' sto -2 'cmd' sto end
+                tx px - sq ty py - sq + 9 > then "Beyond range 3" 'note' sto -2 'cmd' sto end
+            end
+        end
+        if cmd -1 == then "Patrol abandoned" 'outcome' sto end
+        if cmd 0 ≥ cmd 5 ≤ and then
+            tick 1 + 'tick' sto
+            batt 1 - 'batt' sto
+            cx vx nfStep 'vx' sto 'cx' sto
+            cy vy nfStep 'vy' sto 'cy' sto
+            case
+                cmd 0 == then "Running silent" 'note' sto end
+                cmd 1 == then cx cy vx vy deep nfFix 'note' sto end
+                cmd 2 == then "Ahead slow" 'note' sto end
+                cmd 3 == then batt 1 - 'batt' sto "Wake detected!" 'note' sto end
+                cmd 4 == then level 9 mod 3 + 'level' sto "Changing depth" 'note' sto end
+                cmd 5 == then
+                    tubes 1 - 'tubes' sto
+                    if tx cx == ty cy == and level deep == and then
+                        "Direct hit!" 'outcome' sto
+                    else "Miss! Evade now" 'note' sto end
+                end
+            end
+            # Ping, dash and launch are loud. Quiet sheds two lock points.
+            if cmd 2 mod then alert 2 + 'alert' sto
+            else
+                alert 1 - cmd 0 == - 'alert' sto
+                if alert 0 < then 0 'alert' sto end
+            end
+            if outcome "" same then
+                case
+                    alert 6 ≥ then "Enemy lock! Lost" 'outcome' sto end
+                    tubes 0 == then "Out of torpedoes" 'outcome' sto end
+                    batt 0 ≤ then "Battery exhausted" 'outcome' sto end
+                end
+            end
+        end
+    until outcome "" same not end
+    cllcd
+    "  NINE FATHOM WATCH" 1 disp
+    outcome 3 disp
+    cx cy vx vy deep nfFix 4 disp
+    "Turns " tick + "  Shots " + 3 tubes - + 6 disp
+    7 freeze
+» » 'nfPatrol' sto
+
+# Start inside the boundary so either patrol direction is legal.
+« rand * dup 1 mod - » 'nfRoll' sto
+« 7 nfRoll 2 + 7 nfRoll 2 +
+    2 nfRoll 2 * 1 -
+    if 2 nfRoll then 0 else 0 swap end
+    3 nfRoll 1 + 3 * nfPatrol
+» 'watch' sto
+watch

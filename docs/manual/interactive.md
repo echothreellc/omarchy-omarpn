@@ -125,6 +125,7 @@ calculator stack and add `freeze` for the mask and `lcd` for the seven lines
 ## Single keys and timing
 
 Try [Lunar Descent](../examples/lunar.rpn),
+[Nine Fathom Watch](../examples/README.md#nine-fathom-watch),
 [Echo Hunt](../examples/echohunt.rpn), [Fleet Command](../examples/fleet.rpn),
 [Signal Lock](../examples/signallock.rpn),
 [Rock Paper Scissors](../examples/rps.rpn),
@@ -133,6 +134,7 @@ See the [example guide](../examples/README.md) for controls and replay.
 
 ```sh
 build/omarpn-cli --file docs/examples/lunar.rpn
+build/omarpn-cli --file docs/examples/watch.rpn
 build/omarpn-cli --file docs/examples/echohunt.rpn
 build/omarpn-cli --file docs/examples/fleet.rpn
 build/omarpn-cli --file docs/examples/signallock.rpn

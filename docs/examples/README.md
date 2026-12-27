@@ -14,6 +14,7 @@ From the repository root, run `bin/build` once. Choose a game in a terminal.
 
 ```sh
 build/omarpn-cli --file docs/examples/lunar.rpn
+build/omarpn-cli --file docs/examples/watch.rpn
 build/omarpn-cli --file docs/examples/echohunt.rpn
 build/omarpn-cli --file docs/examples/fleet.rpn
 build/omarpn-cli --file docs/examples/signallock.rpn
@@ -75,6 +76,56 @@ The right side shows each player’s hit count and last shot. For example,
 `25 sunk` means the shot at row 2, column 5 finished a ship. The computer
 fires once after each new shot unless you just won. It searches at random
 and follows up hits on unsunk ships by trying adjacent cells.
+
+## Nine Fathom Watch
+
+[Play the RPN game](watch.rpn) with `build/omarpn-cli -f docs/examples/watch.rpn`.
+In the TUI, enter `/run docs/examples/watch.rpn` from the repository root.
+You have three torpedoes and 18 battery units. Hit the moving submarine
+before it gets a lock on you. Take your time between keys. The contact
+moves only when you commit a turn.
+
+```text
+NINE FATHOM WATCH 1
+Sub 55 6fm  Ear E
+Bat 17 Lock 2/6 T3
+Fix 65 E 6fm
+0 Quiet    1 Ping
+2 Move     3 Dash
+4 Depth 5 Fire Q Quit
+```
+
+**Read the chart.** Each digit runs from 1 to 9. Column comes first and
+increases eastward. Row increases northward. You start at 55, six fathoms
+deep. `Ear` gives the current compass bearing. `HERE` means the same square,
+possibly at another depth. A ping gives a fix after the contact moves.
+In the example it is at 65, heading east at six fathoms. It will be at 75
+next turn. It travels one square per turn and reverses at the edge.
+The heading in a fix always points toward its next square.
+
+| Key | Action | Change to enemy lock |
+| --- | --- | --- |
+| 0 | Run silent and stay put | −2 |
+| 1 | Ping for an exact fix | +2 |
+| 2 | Move one square using 8 north, 2 south, 4 west or 6 east | −1 |
+| 3 | Dash two squares with the same controls | +2 |
+| 4 | Cycle depth from 6 to 9 to 3 fathoms and back to 6 | −1 |
+| 5 | Fire. Enter the target column, then row. Match its depth and lead by one turn. | +2 |
+| Q | End the patrol and reveal the final fix | No turn |
+
+Each turn costs one battery unit, or two for a dash. Lock cannot go below
+zero. A shot can travel up to three squares in a straight line, including
+diagonals within that radius. Press **0** during course or aim selection
+to cancel. Cancelled or impossible orders cost nothing. A direct hit wins
+even on your last shot. Otherwise you lose at six lock points, zero battery
+or zero torpedoes.
+
+**Practice intercept.** Start `build/omarpn-cli --fresh --no-config` or
+`build/omarpn-tui --fresh --no-config`. Enter `/run docs/examples/watch.rpn`
+and press **Q** to leave the random patrol. Enter `5 5 1 0 6 nfPatrol` to
+put the contact at 55 heading east. Press **1** to see the display above,
+then **5**, **7**, **5** to score a hit. Try firing at 65 instead to see
+why aiming at the last fix misses. Enter `watch` for a new random patrol.
 
 ## [Echo Hunt](echohunt.rpn)
 

@@ -1095,6 +1095,25 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     assert len(lines) == 13
 
     examples = Path(__file__).resolve().parents[1] / "docs/examples"
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/run " + os.fsencode(examples / "watch.rpn") + b"\r")
+        t.expect(b"NINE FATHOM WATCH")
+        t.send(b"1\x0c")
+        t.expect(b"Bat 17 Lock 2/6")
+        t.expect(b"Fix ")
+        t.send(b"5")
+        t.expect(b"Fire: col")
+        t.send(b"5")
+        t.expect(b"Col 5 Row")
+        t.send(b"0")
+        t.expect(b"Shot cancelled")
+        t.send(b"q")
+        t.expect(b"Patrol abandoned")
+        t.send(b"5 6 *\r\x0c")
+        t.expect(b"30")
+        t.send(b"\x04")
+
     game = b"/run " + os.fsencode(examples / "echohunt.rpn")
     with launch("--session", "games", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
