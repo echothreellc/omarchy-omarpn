@@ -11,6 +11,8 @@ inline bool sameFile(const struct stat &a, const struct stat &b) {
     return a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_size == b.st_size
 #ifdef Q_OS_LINUX
         && a.st_ctim.tv_nsec == b.st_ctim.tv_nsec
+#elif defined(Q_OS_MACOS)
+        && a.st_ctimespec.tv_nsec == b.st_ctimespec.tv_nsec
 #endif
         && a.st_ctime == b.st_ctime;
 }

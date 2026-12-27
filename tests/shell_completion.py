@@ -1,9 +1,11 @@
 """Drive a clean interactive shell, using stub functions to check the argv after Tab."""
+import fcntl
 import os
 from pathlib import Path
 import pty
 import select
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,7 +40,8 @@ for binary in clients:
 (home / "state/omarpn-cli/sessions/engineering").mkdir(parents=True)
 env = dict(os.environ, HOME=str(home), PATH=str(home) + ":" + os.environ["PATH"],
            XDG_CONFIG_HOME=str(home / "config"), XDG_STATE_HOME=str(home / "state"),
-           XDG_CACHE_HOME=str(home / "cache"), LC_ALL="C.UTF-8", TERM="xterm", PS1="READY> ", INPUTRC="/dev/null", HISTFILE="/dev/null")
+           XDG_CACHE_HOME=str(home / "cache"), LC_ALL="en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8",
+           TERM="xterm", PS1="READY> ", INPUTRC="/dev/null", HISTFILE="/dev/null")
 setup = ""
 args = [shell, "--noprofile", "--norc", "-i"]
 if shell == "fish":
@@ -62,7 +65,7 @@ for binary in clients:
 pid, fd = pty.fork()
 if not pid:
     os.chdir(home)
-    termios.tcsetwinsize(0, (30, 200))
+    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 200, 0, 0))
     os.execvpe(shell, args, env)
 
 

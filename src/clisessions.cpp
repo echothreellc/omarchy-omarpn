@@ -10,6 +10,7 @@
 #include <QTemporaryFile>
 #include <algorithm>
 #include <fcntl.h>
+#include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -88,6 +89,8 @@ struct SessionDir {
             token += ':' + QByteArray::number(qlonglong(s.st_size)) + ':' + QByteArray::number(qlonglong(s.st_ctime));
 #ifdef Q_OS_LINUX
             token += ':' + QByteArray::number(qlonglong(s.st_ctim.tv_nsec));
+#elif defined(Q_OS_MACOS)
+            token += ':' + QByteArray::number(qlonglong(s.st_ctimespec.tv_nsec));
 #endif
         }
         return token;
@@ -104,15 +107,20 @@ struct SessionDir {
     }
 };
 
-// Use the same parent descriptor for both names. RENAME_NOREPLACE
-// also rejects an empty directory created after the destination check.
+// Use the same parent descriptor for both names. Exclusive renames
+// also reject an empty directory created after the destination check.
 bool moveSession(const QString &source, const QString &destination) {
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
     SessionDir state(QString{});
     const int parent = ::openat(state.fd, "sessions", O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (parent < 0) return false;
+#ifdef Q_OS_MACOS
+    const bool moved = ::renameatx_np(parent, source.toLatin1().constData(),
+                                      parent, destination.toLatin1().constData(), RENAME_EXCL) == 0;
+#else
     const bool moved = ::renameat2(parent, source.toLatin1().constData(),
                                    parent, destination.toLatin1().constData(), RENAME_NOREPLACE) == 0;
+#endif
     ::close(parent);
     return moved;
 #else

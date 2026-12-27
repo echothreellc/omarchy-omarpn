@@ -22,7 +22,8 @@ if [[ $(uname -s) == Darwin ]]; then
     grep -F "$(brew --prefix sqlite)/" "$binary.links"
   done
 fi
-ctest --test-dir build --output-on-failure --no-tests=error -R '^(version-omarpn-(cli|tui)|headless)$'
+command -v zsh
+ctest --test-dir build --output-on-failure --no-tests=error -R '^(version-omarpn-(cli|tui)|headless|cli-portable|completion-cli|completion-zsh)$'
 MPMATH_NOGMPY=1 PYTHONPATH=build/numeric-deps python3 -B tests/numeric.py --seed 902
 
 # copyText exposes stored digits independently of the display precision.
