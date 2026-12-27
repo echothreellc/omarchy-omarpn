@@ -133,7 +133,8 @@ Terminal::TestRun Workspace::debug(SourceView &source, Screen &screen) {
             bool draw = true;
             while (true) {
                 if (draw && !screen.draw(inspection.pane == Pane::Source ? stopped : inspection.view, code.buffer, copy)) return R::Stop;
-                const auto event = program.next();
+                auto event = program.next();
+                if (event.key == Key::External) event.key = Key::Escape;
                 const auto key = event.key;
                 draw = key != Key::Idle;
                 if (key == Key::Close || key == Key::Error || key == Key::Quit ||

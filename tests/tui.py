@@ -1408,6 +1408,23 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         b"49 sqrt", b"2 radi_us sto", b"'radi_us' rcl", b"60_mph 1_m/s convert",
         b"<< 3 * >> tripler sto", b"2 tripler", b"49 sqrt"]
 
+    with launch("--session", "cancel", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"99\03349 sqrt\r\x0c")
+        t.expect("49 sqrt  →  7".encode())
+        t.send(b"1\033[13;2u2 +\033")
+        t.expect(b"Discard draft?")
+        t.send(b"\x07\x0c")
+        t.expect(b"2 +")
+        t.send(b"\033")
+        t.expect(b"Discard draft?")
+        t.send(b"y\r\x0f")
+        t.expect(b"Actions")
+        t.send(b"\x07\x0c")
+        t.expect(b"X 1")
+        t.send(b"\x04")
+    assert (state / "sessions/cancel/history").read_bytes().splitlines() == [b"49 sqrt"]
+
     with launch("--session", "search", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
         t.send(b"49 sqrt\r81 sqrt\r1\033[13;2u2 +\x01\x12nothing")
