@@ -495,7 +495,44 @@ The first tool could describe itself this way.
 > operator. For division, supply the numerator first. Returns one real value
 > as a string. Each call starts with an empty stack.
 
+### RPN for agents
+
+**Decision.** Keep RPN as the canonical calculation language. Make operand
+order, stack effects and domains easy for agents to discover. Consider
+another language only if comparative tests show a compelling need that
+better examples, discovery and errors cannot address.
+
+The unreleased MCP tool contracts may change for correctness, security or
+agent usability. At the first public release, document the stable contracts.
+After release, plan compatibility and migration for changes. This flexibility
+applies only to MCP tools. Preserve negotiated protocol behavior and the
+desktop, CLI, TUI and Story interfaces.
+
+Phase 4 preparation will compare two encodings of the same calculation.
+
+| Encoding | Example arguments |
+| --- | --- |
+| Token array (implemented) | `{"tokens":["8","2","/"]}` |
+| Compact string (candidate) | `{"rpn":"8 2 /"}` |
+
+Both must mean 8 divided by 2. For the candidate, define separators and
+literal grammar, bound input before splitting and retain zero-based token
+positions. Pass both forms through the same restricted validation and
+execution path. Never interpret a string as a terminal command or program.
+Choose one encoding unless evidence justifies maintaining both.
+
+Use read-only `list_operations` searches to find canonical tokens by task.
+For example, a search for “compound interest” could return `^` after its
+approval, with the order `y x ^`, an example and exponent limits. Search
+terms grant no execution rights. Require an explicit angle unit for
+trigonometry, independent of calculator settings. For stack underflow, report
+the failing token index and required and available stack depths so an
+agent can correct the request without disclosing operands.
+
 ### First tool
+
+The following contract describes the Phase 3 prototype. Only the token
+array is available today.
 
 Example `calculate` arguments and returned `structuredContent`, omitting the
 MCP envelope. Mirror the structured result in the text content for clients
@@ -553,7 +590,7 @@ and execution and returns −1 for whole-request failures. For `["8","2","/","0"
 Omit the index for whole-request errors. Never echo raw tokens, exception
 text or backend diagnostics.
 
-Use this public error vocabulary for version 1 of `calculate`. Keep it
+The prototype uses this public error vocabulary for `calculate`. Keep it
 independent of internal enum values and include both success and failure
 shapes in schema tests.
 
@@ -592,8 +629,9 @@ call after every refusal.
 | `get_memory`, `undo` | Inspect only this calculator's registers, or reverse its latest successful transaction. |
 | `trace_program` | Optionally inspect a validated, bounded in-memory subset. No general script runner. |
 
-Keep the one-result contract of `calculate` stable. Give multi-result and
-exact typed operations their own reviewed schema. Use explicit precision
+The prototype returns one real result. Evaluate a small set of focused
+tools for conversions, exact arithmetic, vectors and matrices during
+Phase 4 preparation. Review each typed input and result schema separately. Use explicit precision
 limits in discovery. If an agent requests more precision than supported,
 return a capability error before evaluation.
 
@@ -698,8 +736,7 @@ after a failed sequence and after the next undo and redo.
 Use the [verification matrix](MCP-THREAT-MODEL.md#verification-matrix)
 at each milestone and record [release decisions](MCP-THREAT-MODEL.md#review-and-release-decisions)
 before enabling the affected capability. Each milestone is a proposed,
-separately testable commit. **Phase 3 is the
-first usable local release.** Phases 4, 5 and 6 can start independently
+separately testable commit. **Phase 3 provides a working local prototype.** Phases 4, 5 and 6 can start independently
 after Phase 3. Remote trials require Phase 5. The optional stateful and
 program tools do not block the stateless service.
 
@@ -793,6 +830,33 @@ shared harness cases and the [Codex checks](#codex-phase-3). The
 [setup guide](../manual/mcp.md) includes the HTTP and Unix two-terminal
 walkthroughs. Stdio and Unix sockets remain optional at build time. Offline CI needs no model
 or external network.
+
+### Phase 4.0 — Preparation
+
+- [ ] **4.0A** Inventory engine operations, existing restrictions, type
+  support and reusable tests. Identify gaps without extending permissions.
+- [ ] **4.0B** Draft discovery, tool boundaries, typed results, angle units
+  and recovery errors. Compare the [RPN encodings](#rpn-for-agents) with
+  identical arithmetic, operand-order, malformed-input and limit cases.
+  Require equivalent results, refusals and error positions. Compare schema
+  and request size, token cost with a named tokenizer, and validation
+  complexity. Record the choice and evidence. Offline fixtures cannot
+  establish agent success rates. Live comparisons require separate opt-in.
+- [ ] **4.0C** Update the threat model for parsing, permissions, typed
+  values and resource exhaustion. Reopen [T003](MCP-THREAT-MODEL.md#t003-local-http-server-identity)
+  before expanding the accepted HTTP scope.
+- [ ] **4.0D** Define operation approval criteria and per-operation limits
+  on inputs, intermediate work and output. Bound expensive native calls
+  before execution because a cooperative deadline cannot interrupt them.
+- [ ] **4.0E** Establish independent reference cases, refusal and recovery
+  tests, and workload baselines on x86-64 and ARM64. Retain the 64-digit
+  storage limit through 4F. Evaluate higher precision separately in 4G.
+- [ ] **4.0F** Review the evidence and freeze the initial 4A allowlist in
+  an independent fixture. Record deferred operations and unresolved risks.
+
+**Exit check.** Document the chosen interface, approved operations and
+testable limits before enabling new mathematics. Preparation alone adds
+no server capabilities.
 
 ### Phase 4 — Reviewed mathematics
 
