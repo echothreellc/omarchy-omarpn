@@ -1081,7 +1081,7 @@ evaluation. Use the same engine, precision, operation set and budgets.
   offline. Review type confusion, intermediate growth and cumulative work
   limits across domains. Keep arbitrary programs, state and filesystem
   access unavailable. Remeasure both actual schemas before live trials.
-- [ ] **4.8D** Extend the evaluation harness to run paired prompts in fresh
+- [x] **4.8D** Extend the evaluation harness to run paired prompts in fresh
   contexts with identical instructions and randomized interface order.
   Record model, host, protocol, revisions and settings. Score verified
   answers, first-attempt success, valid arguments, tool selection, precision,

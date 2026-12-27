@@ -30,7 +30,7 @@ for mode in default off stdio unix http; do
         ctest --test-dir "$dir" -R '^(mcp-options|version-omarpn-mcp)$' --no-tests=error --output-on-failure
         if [[ $mode == stdio ]]; then
             cmake --build "$dir" --target omarpn-mcp-pilot -j"${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
-            ctest --test-dir "$dir" -R "^mcp-pilot$" --no-tests=error --output-on-failure
+            ctest --test-dir "$dir" -R "^mcp-pilot" --no-tests=error --output-on-failure
         fi
     fi
 done

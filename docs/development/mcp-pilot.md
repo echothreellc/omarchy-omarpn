@@ -86,3 +86,31 @@ c5d5524 with tiktoken 0.14.0 and o200k_base use compact JSON.
 
 Granite uses its own tokenizer and chat template. Use observed prompt
 counts for the pilot. The larger discovery response can erase B's savings.
+
+## Run and audit
+
+`python3 -B tests/mcp_agent.py` reads local trial reports without contacting
+a model. CTest runs the offline replay with synthetic model responses.
+For an explicitly approved pilot use a trusted private Ollama IP. HTTP
+to the model is unencrypted. Keep MCP on private stdio. There is no
+provider credential, proxy, redirect handling or hosted fallback.
+The server receives synthetic conversations and public tool definitions.
+Use a dedicated build directory and keep the local record files private.
+
+```sh
+python3 -B tests/mcp_agent.py --host "$OLLAMA_IP" --round 1 --approve-zero-cost
+# Review the report and traces before continuing.
+python3 -B tests/mcp_agent.py --host "$OLLAMA_IP" --round 2 --approve-zero-cost --midpoint-reviewed
+```
+
+The harness reserves each request on disk before sending. Existing round
+files prevent accidental repeats. Never restart a partial run without
+reconciling reservations and obtaining approval. A third-turn tool request
+is recorded as TURN_LIMIT and left unexecuted. The host forwards only
+structured results. Prompt counts include follow-ups. Missing cache
+statistics remain unknown. Tool selection measures the expected exposed
+name, so B still needs a separate argument and result check. Extra attempts
+count calculation proposals beyond matching steps. Inspect traces for
+incorrect plans, duplicate calls and invalid arguments. Rounds share a
+corpus, binary hashes, revision, provider, model digest and generation
+settings. Trial details and the private host address stay under build/.
