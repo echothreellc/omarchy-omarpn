@@ -4,7 +4,7 @@ OmaRPN is a scientific calculator for [Omarchy](https://omarchy.org/) that uses 
 
 - Work with exact fractions, convert units, and calculate with complex numbers, vectors and matrices.
 - Solve linear systems, fit curves to data, and perform bit operations in different number bases.
-- Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional [experimental story problem solver](#experimental-story-problem-solver) that turns questions into RPN you can review before running.
+- Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional [story problem solver](#story-problem-solver) that turns questions into RPN you can review.
 - Give an AI agent access to [stateless local calculations](docs/manual/mcp.md) with `omarpn-mcp`. Agents connect only when configured.
 
 ## Desktop calculator
@@ -28,7 +28,7 @@ Run `omarpn-cli` for an interactive prompt with Tab completion and built-in help
 
 <img src="docs/screenshots/cli-dark.png" width="670" alt="CLI in a dark theme showing an exact half, a complex number in polar form, eigenvalues [3 1] and 100 km converted to miles">
 
-## Experimental story problem solver
+## Story problem solver
 
 In the interactive CLI or TUI, use `/ask` to describe a problem in plain language. The solver can run with [local models served by Ollama](docs/manual/models.md). It’s off by default.
 
@@ -38,7 +38,11 @@ After setup, try this at the prompt.
 /ask I drove 180 miles in 2 hours and 30 minutes. What was my average speed in mph?
 ```
 
-The model proposes an RPN calculation and OmaRPN previews the result. Here, `180 2.5 /` gives **72 mph**. Check the calculation and units before accepting the result onto your stack.
+The model proposes an RPN calculation. OmaRPN runs it in isolation and previews the result. Here, `180 2.5 /` gives **72 mph**. You can edit the calculation, discard it or accept the result onto your stack.
+
+**What to expect from local models.** Start with short questions that state the quantities, units and desired result. In our [v0.9.0 tests](docs/development/llm-14.md#llm-14c-live-evaluation) with a locally hosted Gemma 4 model, the solver got the right numerical answer for 80–90% of basic problems and about 70–84% of supported problems overall. These scores exclude units. Accuracy varies with the model, settings and complexity of the question.
+
+The model can misread a ratio, skip a step or make an assumption when information is missing. **Check the proposed calculation and units before accepting.** For the example above, make sure the model used 2.5 hours for 2 hours and 30 minutes.
 
 ## Local MCP server
 
