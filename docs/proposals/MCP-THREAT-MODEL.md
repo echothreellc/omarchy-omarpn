@@ -317,6 +317,7 @@ still apply.
 | Phase 3 exit | Review every applicable finding, especially T003, and document supported local environments |
 | Phase 4 changes | Repeat permission, numerical and workload checks for each operation |
 | Phase 4.5 exit | Record operation budgets, isolation evidence and residual risks before network deployment |
+| Phase 4.6 exit | Review local release contracts, T003 and native package evidence for explicit activation, unchanged agent settings and transport isolation |
 | Phase 5 entry | Update the remote diagram, gateway trust and revocation model before deployment |
 | Phase 6 entry | Verify synthetic inputs, host data sharing and independent call budgets |
 | Phase 7 entry | Review isolation, handle custody, replay and retention before stateful calls |

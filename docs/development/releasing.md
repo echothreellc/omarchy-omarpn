@@ -11,6 +11,11 @@ the intended version and branch for later releases.
 
 ## 1. Prepare the release pull request
 
+- [ ] For the first release including MCP, verify the
+  [Phase 4.6 exit check](../proposals/MCP.md#phase-46--default-build-and-packaging).
+  Record the local security decision and installed-package results from
+  native x86_64 and aarch64 runners.
+
 - [ ] For the first assistant release and changes to assistant behavior, run the
   [live evaluation](llm-evaluation.md#compare-releases) on the candidate.
   Record the commit, sanitized summary and regression review. Block sign-off

@@ -3,7 +3,7 @@
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
 and the [Phase 1 listener](../development/DEVELOPMENT.md#optional-mcp-listener)
-support read-only discovery and five stateless RPN calculation tools. See the
+support read-only discovery and seven stateless RPN calculation tools. See the
 [local setup and harness guide](../manual/mcp.md).
 Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#optional-mcp-server).
 
@@ -752,7 +752,8 @@ at each milestone and record [release decisions](MCP-THREAT-MODEL.md#review-and-
 before enabling the affected capability. Each milestone is a proposed,
 separately testable commit. **Phase 3 provides a working local prototype.**
 Complete Phase 4 and the Phase 4.5 resource review before Phase 5 network
-deployment. Phase 6 can exercise local tools after Phase 3. Remote trials
+deployment. Phase 4.6 targets the local v0.9.0 release independently of Phase 5.
+Phase 6 can exercise local tools after Phase 3. Remote trials
 require Phase 5. The optional stateful and
 program tools do not block the stateless service.
 
@@ -941,6 +942,39 @@ documented reason for deferral and a condition for reconsideration.
 Every enabled operation has independent accuracy, boundary, refusal and
 recovery tests. Verify that unrelated clients can still make progress
 under load. Complete the resource review before network deployment.
+
+### Phase 4.6 — Default build and packaging
+
+Target v0.9.0 for shipping `omarpn-mcp` in the main `omarpn` package on
+both Arch architectures. Installation leaves activation to the user or
+an explicitly configured agent. This supersedes the Phase 3 packaging
+choice. Remote deployment and ChatGPT acceptance remain in Phase 5.
+
+- [ ] **4.6A** Finalize the public contracts for seven stateless math tools
+  and read-only discovery. Document supported protocol revisions, schemas,
+  errors and compatibility expectations. Record the [local release review](MCP-THREAT-MODEL.md#review-and-release-decisions)
+  including T003 and the trusted-loopback restriction.
+- [ ] **4.6B** Default `OMARPN_BUILD_MCP` to ON on Linux. Preserve the
+  explicit OFF build, independent transport switches and headless builds.
+  Include stdio, private Unix sockets and loopback HTTP by default. Require
+  explicit transport selection at launch.
+- [ ] **4.6C** Update the [Arch package](../../packaging/PKGBUILD.in) and
+  build environments for llhttp, libsodium and simdjson. Install
+  `/usr/bin/omarpn-mcp` alongside the existing frontends. Exclude test
+  probes and benchmarks. Add no service, autostart or agent registration.
+- [ ] **4.6D** Include MCP in regular CI. On native x86_64 and aarch64
+  runners, install the actual package in a clean environment, verify
+  dependencies and run discovery, calculation, refusal, recovery and
+  shutdown checks on all three transports. Check that installation and
+  normal calculator launches leave MCP inactive and agent settings intact.
+- [ ] **4.6E** Update the README, [setup guide](../manual/mcp.md),
+  contributor instructions, roadmap and [release checklist](../development/releasing.md).
+  Verify the packaged agent setup examples, starting with stdio. Explain
+  how to start and stop shared listeners and when to trust loopback HTTP.
+
+**Exit check.** Both native packages pass installed-binary checks. The
+local release decision is recorded, the opt-out build passes and users
+can connect an agent without building from source or enabling a service.
 
 ### Phase 5 — Authenticated network deployment
 
