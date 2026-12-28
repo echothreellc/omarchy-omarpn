@@ -60,6 +60,11 @@ precision.
 at full precision, undo the recall and reopen the desktop at a usable size.
 Verify the workflow at the minimum window size and with older saved sessions.
 
+**Mac compatibility note.** The maintainer successfully launched a previous
+OmaRPN MCP image from Codex through Docker on an Apple silicon Mac.
+See the [container setup](docs/manual/mcp.md#quick-start). The native
+Homebrew formula installs the CLI and TUI.
+
 ### v0.11.0 — Algebraic mode
 
 **Goal.** Let users enter and edit conventional mathematical expressions

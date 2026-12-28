@@ -11,9 +11,9 @@ omarpn-cli --version
 omarpn-tui
 ```
 
-Use Terminal.app
-for v0.9.2. We haven't verified iTerm2 or Ghostty on macOS. The desktop app, MCP
-server and Intel Macs are outside this release.
+We tested v0.9.2 in Terminal.app on Apple silicon. We haven't verified
+iTerm2 or Ghostty on macOS. The formula excludes the desktop app and the
+MCP server. For MCP, see the [container instructions](mcp.md#quick-start).
 
 ## Try a development build
 
@@ -50,10 +50,13 @@ older headers from a framework such as Mono. Stop if the checksum fails. Ordinar
 
 ## Try both clients
 
+With Homebrew, run these commands directly. For a development build,
+prefix each executable with `build/mac/`.
+
 ```sh
-build/mac/omarpn-cli '1/3_hr 1_min convert'
-build/mac/omarpn-cli --fresh --no-config
-build/mac/omarpn-tui --fresh --no-config
+omarpn-cli '1/3_hr 1_min convert'
+omarpn-cli --fresh --no-config
+omarpn-tui --fresh --no-config
 ```
 
 The first command prints `20_min`. At the interactive prompt, try
