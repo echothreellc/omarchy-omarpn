@@ -80,12 +80,19 @@ def isolation(runtime, image):
 def agent(runtime, image):
     manual = Path(__file__).resolve().parents[1] / "docs/manual/mcp.md"
     text = manual.read_text()
-    (digest,) = re.findall(r'^image="\$repo@(sha256:[0-9a-f]{64})"$', text, re.M)
-    pinned = "ghcr.io/echothreellc/omarpn-mcp@" + digest
+    repo = "ghcr.io/echothreellc/omarpn-mcp"
+    quick_start = repo + ":latest"
+    lines = {line.strip() for line in text.splitlines()}
+    assert f"{runtime} pull {quick_start}" in lines
+    assert f"repo={repo}" in lines
+    assert 'digest=$(crane digest "$repo:${tag#v}")' in lines
+    assert 'image="$repo@$digest"' in lines
     blocks = re.findall(r"```toml\n\[mcp_servers.omarpn_isolated\]\n(.*?)\n```", text, re.S)
     (entry,) = [v for v in map(tomllib.loads, blocks) if v["command"] == runtime]
-    args = [runtime, *(image if a == pinned else a for a in entry["args"])]
-    assert args == [*command(runtime, image), "--stdio", "--protocol", "2025-06-18"]
+    assert [runtime, *entry["args"]] == [
+        *command(runtime, quick_start), "--stdio", "--protocol", "2025-06-18"]
+    # Run the candidate built by this job, never a previously published image.
+    args = [runtime, *(image if a == quick_start else a for a in entry["args"])]
     requests = [
         {"method": "initialize", "id": 1, "params": {"protocolVersion": "2025-06-18",
          "capabilities": {}, "clientInfo": {"name": "image-check", "version": "1"}}},
