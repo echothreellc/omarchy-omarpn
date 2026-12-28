@@ -22,7 +22,7 @@ distribution proposal for isolated use.
 ### Proposed Homebrew experience
 
 These are acceptance examples for a future [third-party tap](https://docs.brew.sh/Taps).
-The tap and formula are proposed names. Publish installation instructions
+The [tap](https://github.com/echothreellc/homebrew-tap) exists. Publish installation instructions
 only after a clean Mac passes this sequence.
 
 ```sh
@@ -44,9 +44,7 @@ Follow the [terminal XDG defaults](../manual/sessions.md) on macOS, including
 ### Homebrew dependencies and developer setup
 
 Homebrew lists formulas for all required terminal build libraries in
-[CMakeLists.txt](../../CMakeLists.txt). This inventory establishes package
-availability. Phase 1A still needs to prove discovery, linking and runtime
-behavior on a Mac.
+[CMakeLists.txt](../../CMakeLists.txt). Milestone 1A verified discovery and linking on macOS 26.
 
 | Homebrew formula | Role | Check on macOS |
 | --- | --- | --- |
@@ -85,27 +83,20 @@ out of the terminal formula.
 
 ### Packaging sqlite-vec
 
-SQLite alone supports cache storage. Full [model retrieval](../manual/models.md#retrieval-diagnostics)
-also requires sqlite-vec. No Homebrew core formula was confirmed during
-this review. Recheck availability before packaging and review the
-[upstream distribution options](https://github.com/asg017/sqlite-vec/blob/main/site/getting-started/installation.md).
+The [formula template](../../packaging/homebrew/omarpn.rb.in) builds
+[sqlite-vec v0.1.9](https://github.com/asg017/sqlite-vec/tree/v0.1.9)
+from its checksum-pinned amalgamation under the
+[MIT license](../../packaging/homebrew/sqlite-vec-LICENSE). The build
+disables sqlite-vec file functions and registers the extension directly on
+the dedicated in-memory connection. The on-disk cache never loads it.
+The default Linux build retains the ownership and permission checks for
+`/usr/lib/vec0.so`. No executable library is loaded from a writable tap.
 
-1. **Prototype static integration first.** Compile a pinned sqlite-vec
-   release into the terminal clients and register it on the dedicated
-   in-memory vector connection. Check licensing, SQLite compatibility,
-   binary size and the process for updating bundled code.
-2. **Package a private extension.** Build a checksum-pinned source resource
-   in the OmaRPN formula. Test loading from the installed package across
-   upgrades and review who can replace the library.
-3. **Maintain a separate tap formula.** Evaluate independent extension
-   upgrades against the cost of maintaining two formulas, matching SQLite
-   versions and reviewing the same dynamic loading risks.
-
-Source acquisition and linking are separate decisions. A formula resource
-can also supply the static build. Record the decision before milestone 1D.
-The [Linux loader](../../src/vectorcache.cpp) rejects a user-writable
-extension or parent directory. Changing the path to a Homebrew prefix
-alone would leave that trust issue unresolved. Preserve Linux safeguards.
+When updating sqlite-vec, review its license and SQLite requirements,
+update the pinned source and checksum in the formula, Mac build and
+[Arch test setup](../../.github/ci/setup), and compare binary sizes.
+To reproduce the static build, pass `-DOMARPN_SQLITE_VEC_DIR=/absolute/path`
+to CMake with the verified `sqlite-vec.c` and `sqlite-vec.h` in that directory.
 
 Before shipping, run `build/omarpn_llm_driver --check-vec` in the test
 build and confirm both CLI and TUI conversation suites ran. Verify the
