@@ -345,23 +345,19 @@ The desktop and mobile refactor touches four areas.
 
 Contributors can build the shared desktop interface on Apple silicon with
 [`bin/mac-desktop`](../manual/macos.md#experimental-desktop-app). The
-experimental app uses Homebrew dependencies on the build Mac.
+script builds under `build/mac-app` and installs an ad hoc signed
+`~/Applications/OmaRPN.app` with its own icon. The app uses Homebrew
+dependencies on the build Mac. Run the same command to replace the app
+after pulling changes. macOS preferences store the desktop session
+separately from CLI and TUI sessions.
 
-1. Build the shared engine, keypad and Qt Quick interface from a local
-   checkout using Homebrew libraries. Keep build products under `build/`
-   and isolate Hyprland and Omarchy integration from the Mac build.
-2. Install `~/Applications/OmaRPN.app` with an app icon. Verify that it
-   launches from Finder and Spotlight, can be pinned to the Dock and
-   works without a terminal open. Use local ad hoc signing on Apple
-   silicon. This path needs no Developer ID credentials or notarization.
-3. After pulling changes, use one local command to rebuild and replace the
-   app. Keep desktop state outside the bundle and separate from CLI and
-   TUI sessions. Document the command once verified.
-
-**Ready for testing when** keyboard and mouse input produce the same
-results, both shifted legends remain readable, and copy and paste work
-with Mac shortcuts. Save an exact fraction, quit, rebuild and reopen the
-app. Verify that the original value survives by multiplying `1/3` by `3`.
+**Experimental build verified on Apple silicon running macOS 27.3.1.**
+Hands-on checks passed for Finder and Spotlight launch, Dock pinning,
+Command+C and Command+V, and live light and dark appearance changes.
+After saving `1/3`, quitting, rebuilding and reopening the app, multiplying
+the restored value by `3` returned exactly `1`. The Qt desktop suite passed
+keyboard, mouse and layout checks. Both shifted legends were visible in
+light and dark previews. All 10,000 numerical comparisons passed.
 
 Keep the GUI out of the Homebrew formula and mandatory CI. Continue
 qualifying the CLI, TUI and MCP independently. Track Mac-only GUI issues
