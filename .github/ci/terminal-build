@@ -2,8 +2,13 @@
 set -euo pipefail
 
 vec=""
+args=(-DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON -DOMARPN_BUILD_MCP=OFF
+      -DCMAKE_REQUIRE_FIND_PACKAGE_SQLite3=ON)
 if [[ $(uname -s) == Darwin ]]; then
+  # Frameworks such as Mono can supply an unrelated sqlite3.h before Homebrew.
+  sqlite=$(brew --prefix sqlite)
   vec="$PWD/build/vec"
+  args+=("-DSQLite3_INCLUDE_DIR=$sqlite/include" "-DSQLite3_LIBRARY=$sqlite/lib/libsqlite3.dylib")
   mkdir -p "$vec"
   curl -fsSL --retry 3 -o "$vec/source.tar.gz" \
     https://github.com/asg017/sqlite-vec/releases/download/v0.1.9/sqlite-vec-0.1.9-amalgamation.tar.gz
@@ -18,8 +23,7 @@ if [[ $(uname -s) == Darwin ]]; then
   done
 fi
 pkg-config --modversion gmpxx mpfr libedit ncursesw sqlite3
-cmake -S . -B build -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON \
-  -DOMARPN_BUILD_MCP=OFF -DCMAKE_REQUIRE_FIND_PACKAGE_SQLite3=ON -DOMARPN_SQLITE_VEC_DIR="$vec"
+cmake -S . -B build "${args[@]}" -DOMARPN_SQLITE_VEC_DIR="$vec"
 cmake --build build --parallel 3 --target omarpn-cli omarpn-tui omarpn_numeric
 if [[ $(uname -s) == Darwin ]]; then
   grep -E '^(MPC_|SQLite3_|Qt6_DIR|pkgcfg_lib_)' build/CMakeCache.txt

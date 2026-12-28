@@ -28,9 +28,12 @@ class Omarpn < Formula
       ENV.prepend_path "PKG_CONFIG_PATH", formula_opt_lib(dep)/"pkgconfig"
     end
     prefixes = %w[qtbase sqlite libedit ncurses gmp mpfr libmpc].map { |dep| formula_opt_prefix(dep) }
+    sqlite = formula_opt_prefix("sqlite")
     system "cmake", "-S", ".", "-B", "build", *std_cmake_args,
                     "-DCMAKE_PREFIX_PATH=#{prefixes.join(";")}",
                     "-DOMARPN_BUILD_GUI=OFF", "-DOMARPN_BUILD_TUI=ON", "-DOMARPN_BUILD_MCP=OFF",
+                    "-DSQLite3_INCLUDE_DIR=#{sqlite}/include",
+                    "-DSQLite3_LIBRARY=#{sqlite}/lib/libsqlite3.dylib",
                     "-DOMARPN_SQLITE_VEC_DIR=#{buildpath}/vec"
     system "cmake", "--build", "build", "--target", "omarpn-cli", "omarpn-tui"
     system "cmake", "--install", "build"

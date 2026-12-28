@@ -28,14 +28,17 @@ brew install cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite
     export CMAKE_PREFIX_PATH="$prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
     export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
   done
+  sqlite=$(brew --prefix sqlite)
   cmake -S . -B build/mac -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON -DOMARPN_BUILD_MCP=OFF \
+    -DSQLite3_INCLUDE_DIR="$sqlite/include" -DSQLite3_LIBRARY="$sqlite/lib/libsqlite3.dylib" \
     -DOMARPN_SQLITE_VEC_DIR="$PWD/build/vec"
   cmake --build build/mac --parallel 3 --target omarpn-cli omarpn-tui
 )
 ```
 
 The build includes sqlite-vec for optional [model retrieval](models.md#retrieval-diagnostics).
-Stop if the checksum fails. Ordinary calculations work offline.
+Both SQLite paths point to Homebrew so CMake cannot pair its library with
+older headers from a framework such as Mono. Stop if the checksum fails. Ordinary calculations work offline.
 
 ## Try both clients
 
