@@ -2,7 +2,6 @@ class Omarpn < Formula
   desc "Scientific reverse Polish notation calculator for the terminal"
   homepage "https://github.com/echothreellc/omarchy-omarpn"
   url "@URL@"
-  version "@VERSION@"
   sha256 "@SHA256@"
   license "MIT"
 
@@ -26,9 +25,9 @@ class Omarpn < Formula
   def install
     (buildpath/"vec").install resource("sqlite-vec")
     %w[libedit ncurses sqlite].each do |dep|
-      ENV.prepend_path "PKG_CONFIG_PATH", Formula[dep].opt_lib/"pkgconfig"
+      ENV.prepend_path "PKG_CONFIG_PATH", formula_opt_lib(dep)/"pkgconfig"
     end
-    prefixes = %w[qtbase sqlite libedit ncurses gmp mpfr libmpc].map { |dep| Formula[dep].opt_prefix }
+    prefixes = %w[qtbase sqlite libedit ncurses gmp mpfr libmpc].map { |dep| formula_opt_prefix(dep) }
     system "cmake", "-S", ".", "-B", "build", *std_cmake_args,
                     "-DCMAKE_PREFIX_PATH=#{prefixes.join(";")}",
                     "-DOMARPN_BUILD_GUI=OFF", "-DOMARPN_BUILD_TUI=ON", "-DOMARPN_BUILD_MCP=OFF",

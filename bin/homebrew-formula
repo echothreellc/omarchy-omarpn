@@ -30,4 +30,4 @@ with tarfile.open(archive) as tar:
     if f"project(omarpn VERSION {version} LANGUAGES CXX)" not in read("CMakeLists.txt").splitlines():
         parser.error("archive version mismatch")
     template = read("packaging/homebrew/omarpn.rb.in")
-print(template.replace("@URL@", url).replace("@VERSION@", version).replace("@SHA256@", digest), end="")
+print(template.replace("@URL@", url).replace("@SHA256@", digest), end="")
