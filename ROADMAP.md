@@ -182,8 +182,10 @@ and the checks in the [release checklist](docs/development/releasing.md).
   installations without sqlite-vec.
 - [ ] **18. Correct retry accounting.** Exclude jobs carried over from earlier
   attempts in `bin/ci-timings`. Test the v0.9.0 public image retry.
-- [ ] Retain line-level gcov output when coverage fails. Investigate the
-  intermittent decimal coverage miss from [v0.9.1](docs/development/releases/v0.9.1.md#lessons).
+- [ ] Investigate the intermittent decimal coverage miss from
+  [v0.9.1](docs/development/releases/v0.9.1.md#lessons) and v0.9.2.
+  On the next failure, inspect `decimal.cpp.gcov` in the
+  `engine-lines-ARCH-attempt-N` artifact for the failed attempt.
 - [ ] Select retry artifacts by attempt and artifact ID when names repeat.
 
 ## Source organization and maintainability
