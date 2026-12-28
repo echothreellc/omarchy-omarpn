@@ -173,7 +173,7 @@ renders cells or delivers keyboard and mouse events.
   session renames and batch isolation. Mac CI also checks case-insensitive
   paths and locks. Both platforms exercise the completion protocol and
   interactive zsh completion.
-- [x] **1C. Qualify the TUI.** On an Apple silicon MacBook Air running macOS
+- [x] **1C. Qualify the TUI.** On an Apple silicon Mac running macOS
   27.3.1 at `31cd81e`, Terminal.app passed hands-on arithmetic, resize,
   [Stack Inspector and clipboard checks](../manual/macos.md#inspect-and-copy-a-value).
   macOS intercepted F11. Ctrl+O, `inspector`, Return opened the inspector
@@ -195,7 +195,7 @@ renders cells or delivers keyboard and mouse events.
   The first release builds from source. Bottles remain deferred.
 - [x] **1E. Qualify a release.** The development build at `31cd81e` passed
   the sqlite-vec probe, vector cache tests and both conversation suites
-  on the MacBook Air. The [verified main build](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52226130198)
+  on macOS. The [verified main build](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52226130198)
   passed before tagging. The [clean installation](https://github.com/echothreellc/homebrew-tap/actions/runs/52229134989)
   from the public tap passed outside a checkout, including local retrieval
   and exact fraction recovery. See the [release retrospective](../development/releases/v0.9.2.md#apple-silicon).

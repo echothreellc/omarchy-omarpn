@@ -144,6 +144,10 @@ keyboard and touch controls, Hyprland behavior, and both native Arch packages.
 
 ## Documentation
 
+Use “Mac” for the computer and “macOS” for the operating system. Omit
+specific Mac models and personal-use references from project documentation,
+proposals and commit messages.
+
 Keep the README focused on capabilities, screenshots and launch commands
 (desktop, TUI, CLI), installation, the Omarchy launcher, a first calculation,
 manual links and credits. Put detailed examples, settings and troubleshooting
