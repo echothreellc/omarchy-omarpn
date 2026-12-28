@@ -197,6 +197,10 @@ and the checks in the [release checklist](docs/development/releasing.md).
   intermittent decimal coverage miss from [v0.9.1](docs/development/releases/v0.9.1.md#lessons).
 - [ ] Select retry artifacts by attempt and artifact ID when names repeat.
 
+## Source organization and maintainability
+
+- [ ] [Audit the architecture and reorganize sources by responsibility](docs/proposals/REFACTOR.md) after macOS qualification. Use the audit to prioritize further refactoring.
+
 ## Calculator features
 
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.

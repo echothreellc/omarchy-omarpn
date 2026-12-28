@@ -6,6 +6,7 @@ These documents describe proposed changes and the decisions behind implemented f
 | --- | --- |
 | [Algebraic entry and RPN/ALG switching](ALGEBRAIC_MODE.md) | Single-tick calculations, terminal modes, MCP expressions and /ask review. |
 | [Cross-platform support](CROSS_PLATFORM.md) | Start with native macOS terminal clients via Homebrew, then cover Windows, desktop and mobile ports. |
+| [Source organization and refactoring](REFACTOR.md) | Group sources by responsibility and use an architectural audit to prioritize internal changes. |
 | [Terminal containers](TERMINAL_CONTAINERS.md) | Deliver the CLI and TUI on macOS and Windows with a shared persistent Docker profile. |
 | [Standalone MCP server](MCP.md) | Plan HTTP, stdio and Unix socket access with a console, harness and Codex and ChatGPT acceptance tests. |
 | [MCP threat model](MCP-THREAT-MODEL.md) | Track trust boundaries, security controls, verification and release decisions. |
