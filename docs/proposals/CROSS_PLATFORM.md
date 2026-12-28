@@ -357,6 +357,12 @@ It verifies the bundle before publishing it under `build/mac-package`.
 On macOS 27.3.1, a relocated copy of the bundle rendered the calculator
 and returned `7` for `3 ENTER 4 +` with Homebrew paths blocked.
 
+The [local disk image workflow](../manual/macos.md#build-and-notarize-a-disk-image)
+adds a custom Finder volume icon, Developer ID signing and Apple
+notarization. Apple accepted the branded developer image and Gatekeeper
+accepted its stapled ticket. macOS displayed the custom drive icon when
+the image was mounted.
+
 **Experimental build verified on Apple silicon running macOS 27.3.1.**
 Hands-on checks passed for Finder and Spotlight launch, Dock pinning,
 Command+C and Command+V, and live light and dark appearance changes.

@@ -84,6 +84,41 @@ Open the packaged app from Finder or run
 `open build/mac-package/OmaRPN.app`. This developer package uses an ad hoc
 signature. Public distribution has separate signing and notarization steps.
 
+### Build and notarize a disk image
+
+On the build Mac, select Xcode and make a **Developer ID Application**
+certificate and its private key available in Keychain. With more than one
+Developer ID Application identity, set `OMARPN_MAC_SIGN_IDENTITY` to the
+certificate fingerprint shown by `security find-identity -v -p codesigning`.
+
+```sh
+bin/mac-package
+bin/mac-dmg
+```
+
+The image appears at `build/mac-dmg/OmaRPN-<version>-macos-arm64.dmg`, using
+the version from the app bundle. The script signs the bundled libraries,
+frameworks and app with Developer ID and Hardened Runtime, and signs the
+finished image. The mounted volume uses the OmaRPN drive icon. Move a
+previous image and its notarization files together before rebuilding the
+same version.
+
+Create a Keychain profile once for Apple's notary service. Replace the
+example account and team with your own. Enter an [app-specific
+password](https://support.apple.com/en-us/102654) at the Terminal prompt.
+
+```sh
+xcrun notarytool store-credentials OmaRPN \
+  --apple-id 'developer@example.com' --team-id 'YOURTEAMID'
+```
+
+Then run `bin/mac-notarize <path-to-dmg> OmaRPN`. The command uploads the
+signed image, waits for Apple, staples and validates the ticket, checks
+Gatekeeper, and writes the SHA-256 checksum. If Apple is still processing
+after ten minutes, rerun the command with the same unmodified image to
+check the existing submission. The submission ID and Apple’s status and
+log are stored next to the DMG. Credentials stay in Keychain.
+
 ## Native MCP
 
 The development build supports the same eight tools over stdio, private Unix

@@ -184,6 +184,11 @@ Add a permanent regression in `tests/omarpn_tests.cpp` for each confirmed bug.
 
 ## Building another frontend
 
+For an Apple silicon desktop build, see the
+[macOS manual](../manual/macos.md#experimental-desktop-app). It covers local
+installation, creating a self-contained bundle, and building a Developer ID
+signed, notarized disk image with the custom volume icon.
+
 SQLite 3.31 or later enables the optional terminal embedding cache. Use `-DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON` to build without it.
 
 The [design proposals](../proposals/README.md) cover [local MCP access](../proposals/MCP.md) for assistants and [ports to macOS, Windows, and iOS](../proposals/CROSS_PLATFORM.md).

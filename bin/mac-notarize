@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $# -ne 2 || "$1" != *.dmg || ! -f "$1" || -z "$2" ]]; then
+    echo "Usage: $0 <signed disk image.dmg> <notarytool Keychain profile>" >&2
+    exit 1
+fi
+directory="$(cd "$(dirname "$1")" && pwd)"
+filename="$(basename "$1")"
+dmg="$directory/$filename"
+profile="$2"
+record="$dmg.notary-submission"
+lock="$dmg.notary-lock"
+if ! mkdir "$lock"; then
+    echo "Notarization is already using $lock." >&2
+    exit 1
+fi
+trap 'rmdir "$lock"' EXIT
+
+codesign --verify --strict "$dmg"
+if ! xcrun stapler validate -q "$dmg"; then
+    digest="$(shasum -a 256 "$dmg" | awk '{print $1}')"
+    if [[ -f "$record" ]]; then
+        read -r submitted_digest identifier < "$record"
+        if [[ "$submitted_digest" != "$digest" || -z "$identifier" ]]; then
+            echo "The saved submission does not match this disk image. Keep its submission record with the image it belongs to." >&2
+            exit 1
+        fi
+    else
+        response="$(xcrun notarytool submit "$dmg" --keychain-profile "$profile" --output-format json)"
+        identifier="$(plutil -extract id raw - <<<"$response")"
+        printf '%s %s\n' "$digest" "$identifier" > "$record"
+    fi
+
+    printf 'Apple notarization submission: %s\n' "$identifier"
+    xcrun notarytool wait "$identifier" --keychain-profile "$profile" \
+        --output-format json --timeout 10m > "$dmg.notary-status.json" || true
+    if ! status="$(plutil -extract status raw "$dmg.notary-status.json" 2>/dev/null)"; then
+        echo "No status was returned. Rerun with the same image to check the existing submission." >&2
+        exit 1
+    fi
+    printf 'Apple notarization status: %s\n' "$status"
+    if [[ "$status" == Accepted || "$status" == Invalid || "$status" == Rejected ]]; then
+        xcrun notarytool log "$identifier" --keychain-profile "$profile" "$dmg.notary-log.json"
+    fi
+    [[ "$status" == Accepted ]] || exit 1
+    xcrun stapler staple "$dmg"
+fi
+
+xcrun stapler validate "$dmg"
+codesign --verify --strict "$dmg"
+spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+(cd "$directory" && shasum -a 256 "$filename") > "$dmg.sha256"
