@@ -11,7 +11,7 @@ import tempfile
 import termios
 import time
 from contextlib import contextmanager
-from pty_helpers import finish
+from pty_helpers import finish, shell_modes
 
 binary = str(Path(sys.argv[1]).resolve())
 
@@ -43,11 +43,11 @@ class Terminal:
 def launch(*args, term="xterm-256color", flow=True, status=0):
     master, slave = pty.openpty()
     termios.tcsetwinsize(slave, (24, 80))
-    modes = termios.tcgetattr(slave)
+    modes = shell_modes(slave)
     if not flow:
         modes[0] &= ~termios.IXON
         termios.tcsetattr(slave, termios.TCSANOW, modes)
-    before = termios.tcgetattr(slave)
+    before = shell_modes(slave)
     proc = subprocess.Popen([binary, *args], stdin=slave, stdout=slave, stderr=slave,
                             env=dict(os.environ, TERM=term), start_new_session=True)
     try:
@@ -59,7 +59,7 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
                 term_session.send(b"+\r")
         yield term_session
         assert finish(proc, master, 4) == status
-        after = termios.tcgetattr(slave)
+        after = shell_modes(slave)
         assert after == before, ("shell modes changed", before, after)
     finally:
         if proc.poll() is None:

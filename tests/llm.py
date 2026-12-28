@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 import pty
-from pty_helpers import finish
+from pty_helpers import finish, shell_modes
 import re
 import select
 import signal
@@ -172,7 +172,7 @@ class Terminal:
 def terminal(env, *args, client=binary):
     master, slave = pty.openpty()
     termios.tcsetwinsize(slave, (45, 300))
-    saved = termios.tcgetattr(slave)
+    saved = shell_modes(slave)
     with subprocess.Popen([client, *args], stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
         try:
             term = Terminal(master)
@@ -186,7 +186,7 @@ def terminal(env, *args, client=binary):
                 # Drain through the switch back to the normal screen.
                 term.expect("\x1b[?1049l")
             assert finish(proc, master, deadline - time.monotonic()) == 0
-            restored = termios.tcgetattr(slave)
+            restored = shell_modes(slave)
             assert restored == saved, ("shell modes changed", saved, restored)
         finally:
             if proc.poll() is None:
