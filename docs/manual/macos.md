@@ -58,7 +58,15 @@ then start the TUI to see the same fraction. Both clients use
 `~/.config/omarpn-cli/` and `~/.local/state/omarpn-cli/`. Keep those
 directories when replacing a build.
 
-Use a terminal at least 40 columns wide and 10 rows high. Press **Ctrl+O**
-to open the actions menu if macOS intercepts a function key. In the
-[stack inspector](tui.md#stack-inspector), **Y** copies the selected value through
-`pbcopy` on a local Mac. Over SSH, select the displayed text in the terminal.
+## Inspect and copy a value
+
+Use a terminal at least 40 columns wide and 10 rows high. If **F11** moves
+your windows aside to show the desktop, press **F11** again to bring them
+back. You can leave your Mac keyboard settings unchanged.
+
+1. At the TUI prompt, press **Ctrl+O**, type `inspector` and press **Return**.
+2. In the [Stack Inspector](tui.md#stack-inspector), use the arrow keys to select a value.
+3. Press **Y** to copy the stored value to the Mac clipboard with `pbcopy`.
+   Switch to another app and press **Command+V** to paste.
+
+Over SSH, **Y** displays the value for selection in your terminal instead.

@@ -171,11 +171,15 @@ renders cells or delivers keyboard and mouse events.
   session renames and batch isolation. Mac CI also checks case-insensitive
   paths and locks. Both platforms exercise the completion protocol and
   interactive zsh completion.
-- [ ] **1C. Qualify the TUI.** Exercise Terminal.app first, then iTerm2
-  and Ghostty. Verify the stack inspector, help, programs, translated
+- [ ] **1C. Qualify the TUI.** On an Apple silicon MacBook Air running macOS
+  27.3.1 at `31cd81e`, Terminal.app passed hands-on arithmetic, resize,
+  [Stack Inspector and clipboard checks](../manual/macos.md#inspect-and-copy-a-value).
+  macOS intercepted F11. Ctrl+O, `inspector`, Return opened the inspector
+  and Y copied the selected value. All eight automated terminal checks
+  and 10,000 numerical cases passed on that Mac.
+  Finish hands-on checks in Terminal.app, iTerm2 and Ghostty, including help, programs, translated
   text, bracketed paste, mouse selection, resize below 40 × 10 and back,
-  and shell restoration after interruption. Evaluate `pbcopy` for explicit
-  local copies. Confirm Ctrl+O exposes actions when macOS captures keys.
+  and shell restoration after interruption.
   Check the [host acceptance checklist](TERMINAL_CONTAINERS.md#host-acceptance-checklist)
   directly in the native clients, omitting the Docker-specific fields.
 - [x] **1D. Package one formula.** The [temporary tap run at 383f7a6](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52207360274/attempts/3/job/161455199290)
