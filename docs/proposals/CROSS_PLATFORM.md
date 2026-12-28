@@ -173,11 +173,13 @@ renders cells or delivers keyboard and mouse events.
   passed 10,000 numerical cases on each platform. All five stored results
   matched Arch Linux byte for byte. See the [build script](../../.github/ci/terminal-build)
   for dependency discovery, linked library checks and comparison inputs.
-- [ ] **1B. Qualify the CLI.** Port file operations and terminal handling.
-  Test zsh arguments, pipes, JSON, keypad streams, Ctrl+D, multiline
-  input, completion and color controls. Check imports and exports on
-  case-insensitive filesystems, Unicode paths and simultaneous sessions.
-  Prove that batch commands leave interactive state untouched.
+- [x] **1B. Qualify the CLI.** The [verified run at 80c26ef](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52190355508/attempts/3)
+  passed on macOS 26 and Arch Linux. The [portable CLI test](../../tests/cli_portable.py)
+  covers zsh arguments, pipes, JSON, keypad streams, Ctrl+D, multiline input,
+  Tab and color controls. It checks concurrent sessions, Unicode transfers,
+  session renames and batch isolation. Mac CI also checks case-insensitive
+  paths and locks. Both platforms exercise the completion protocol and
+  interactive zsh completion.
 - [ ] **1C. Qualify the TUI.** Exercise Terminal.app first, then iTerm2
   and Ghostty. Verify the stack inspector, help, programs, translated
   text, bracketed paste, mouse selection, resize below 40 × 10 and back,
@@ -201,6 +203,10 @@ renders cells or delivers keyboard and mouse events.
   Record macOS versions, CPU, terminal and dependency versions. Intel
   Macs are outside the support matrix. Update the
   tap from verified release assets and test a fresh install from the tap.
+  Add these checks to the release checklist for v0.9.2 and later releases.
+  Run Mac qualification alongside Arch CI and verify the successful Mac run
+  on the exact main commit before tagging. Retry failed jobs after runner
+  allocation timeouts.
 
 ### Phase 2 — Native Windows CLI and TUI
 
