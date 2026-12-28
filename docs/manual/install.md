@@ -5,6 +5,8 @@
 The Arch package includes shell completions and the manual in
 `/usr/share/doc/omarpn/docs/manual/`. To uninstall it, run `sudo pacman -R omarpn`.
 
+For the Apple silicon CLI and TUI preview, see [OmaRPN on macOS](macos.md).
+
 ## Verify a release asset
 
 For additional verification before installing, use the

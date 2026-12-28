@@ -1,0 +1,61 @@
+# OmaRPN on Apple silicon
+
+[Manual](README.md) · [Command line](cli.md) · [Full-screen calculator](tui.md)
+
+The macOS port is in testing. The [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
+will carry installation instructions once the formula is available. The port
+covers `omarpn-cli` and `omarpn-tui` on Apple silicon. The desktop app, MCP
+server and Intel Macs are outside this release.
+
+## Try a development build
+
+Use an arm64 shell with Apple's Command Line Tools and Homebrew. Run these
+commands in zsh from the root of a development checkout. This builds both
+clients under `build/mac` and leaves any installed copy alone.
+
+```sh
+brew install cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite
+(
+  set -e
+  test "$(uname -m)" = arm64
+  mkdir -p build/vec
+  curl -fsSL --retry 3 -o build/vec/source.tar.gz \
+    https://github.com/asg017/sqlite-vec/releases/download/v0.1.9/sqlite-vec-0.1.9-amalgamation.tar.gz
+  echo "3acd67cb4aff080c7050926fd3cf8227905fe5b7ee3829d8ee5024ab1283cf61  build/vec/source.tar.gz" | shasum -a 256 -c -
+  tar -xzf build/vec/source.tar.gz -C build/vec sqlite-vec.c sqlite-vec.h
+  for lib in qtbase libmpc mpfr gmp libedit ncurses sqlite; do
+    prefix=$(brew --prefix "$lib")
+    export CMAKE_PREFIX_PATH="$prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+    export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  done
+  cmake -S . -B build/mac -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON -DOMARPN_BUILD_MCP=OFF \
+    -DOMARPN_SQLITE_VEC_DIR="$PWD/build/vec"
+  cmake --build build/mac --parallel 3 --target omarpn-cli omarpn-tui
+)
+```
+
+The build includes sqlite-vec for optional [model retrieval](models.md#retrieval-diagnostics).
+Stop if the checksum fails. Ordinary calculations work offline.
+
+## Try both clients
+
+```sh
+build/mac/omarpn-cli '1/3_hr 1_min convert'
+build/mac/omarpn-cli --fresh --no-config
+build/mac/omarpn-tui --fresh --no-config
+```
+
+The first command prints `20_min`. At the interactive prompt, try
+`.3_hr 1_min convert` for `18_min`. Enter `/quit` before starting the
+other client. These examples leave your saved stack untouched.
+
+For a persistent session, omit `--fresh`. Enter `1/3` in the CLI, quit,
+then start the TUI to see the same fraction. Both clients use
+[the same settings and sessions](sessions.md). The default locations are
+`~/.config/omarpn-cli/` and `~/.local/state/omarpn-cli/`. Keep those
+directories when replacing a build.
+
+Use a terminal at least 40 columns wide and 10 rows high. Press **Ctrl+O**
+to open the actions menu if macOS intercepts a function key. In the
+[stack inspector](tui.md#stack-inspector), **Y** copies the selected value through
+`pbcopy` on a local Mac. Over SSH, select the displayed text in the terminal.
