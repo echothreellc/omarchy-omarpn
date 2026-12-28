@@ -80,6 +80,15 @@ bool Screen::open(bool color, bool highlight) {
     if (!tigetstr("cup") || !tigetstr("smcup") || !tigetstr("rmcup") ||
         cbreak() == ERR || noecho() == ERR || nonl() == ERR || keypad(stdscr, true) == ERR)
         return false;
+#ifdef Q_OS_MACOS
+    // Darwin still handles Ctrl+O (discard), Ctrl+Y (delayed suspend) and
+    // Ctrl+T (status) in cbreak mode. Preserve ISIG and flow control.
+    termios programMode{};
+    if (tcgetattr(STDIN_FILENO, &programMode)) return false;
+    programMode.c_lflag &= ~IEXTEN;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &programMode) || def_prog_mode() == ERR)
+        return false;
+#endif
     curs_set(1);
     set_escdelay(40);
     if (color && has_colors() && start_color() == OK && use_default_colors() == OK) {

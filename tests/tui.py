@@ -115,7 +115,11 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.process.send_signal(signal.SIGCONT)
         t.expect(b"\033[?1049h")
         t.expect(b"12")
-        t.send(b" 34 +\r")
+        # Extended tty controls must not steal Ctrl+O or Ctrl+Y after resume.
+        t.send(b"\x0fzzzzzz\x0c")
+        t.expect(b"No matches")
+        t.send(b"\x07\x07\x15\x19 34 +\r\x0c")
+        t.expect(b"Stack [1]")
         t.expect(b"46")
         t.send(b"/quit\r")
         t.expect(b"\033[?1049l")
