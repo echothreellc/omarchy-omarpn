@@ -1,10 +1,10 @@
 """Drain PTY output so terminal restoration can finish on Darwin."""
+import os
 import select
 import time
 
 
 def finish(proc, master, timeout):
-    import os
     deadline = time.monotonic() + timeout
     output = bytearray()
     while proc.poll() is None:

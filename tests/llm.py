@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pty
+from pty_helpers import finish
 import re
 import select
 import signal
@@ -184,7 +185,7 @@ def terminal(env, *args, client=binary):
                 # A wide redraw can fill the PTY before the child reads /quit.
                 # Drain through the switch back to the normal screen.
                 term.expect("\x1b[?1049l")
-            assert proc.wait(max(0, deadline - time.monotonic())) == 0
+            assert finish(proc, master, deadline - time.monotonic()) == 0
             assert termios.tcgetattr(slave) == saved
         finally:
             if proc.poll() is None:

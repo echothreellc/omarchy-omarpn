@@ -1,0 +1,37 @@
+#!/bin/bash
+# Run only on a disposable hosted Mac. Never touch a developer's installation.
+set -euo pipefail
+[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && $(uname -m) == arm64 ]]
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+tap=omarpn-ci/local
+name=$tap/omarpn
+work=$(mktemp -d "$RUNNER_TEMP/omarpn.XXXXXX")
+version=$(bin/dist --version)
+archive="$work/omarpn-$version.tar.gz"
+git archive --format=tar.gz --prefix="omarpn-$version/" -o "$archive" HEAD -- \
+  CMakeLists.txt LICENSE README.md ROADMAP.md docs bin src tests share packaging
+brew tap-new --no-git "$tap"
+formula="$(brew --repository "$tap")/Formula/omarpn.rb"
+mkdir -p "$(dirname "$formula")"
+bin/homebrew-formula --local "$archive" > "$formula"
+mkdir "$work/profile"
+cp tests/{homebrew,pty_helpers}.py "$work/"
+cd "$work"
+brew install --build-from-source "$name"
+brew test "$name"
+python3 -B homebrew.py save "$(brew --prefix "$name")" "$work/profile"
+
+# Exercise a formula revision upgrade before the next release archive exists.
+sed -i '' '/^  license /a\
+  revision 1
+' "$formula"
+brew upgrade --build-from-source "$name"
+brew list --versions omarpn | grep -F "${version}_1"
+brew test "$name"
+python3 -B homebrew.py resume "$(brew --prefix "$name")" "$work/profile"
+brew uninstall "$name"
+test -s "$work/profile/omarpn-cli/session"
+test ! -e "$(brew --prefix)/bin/omarpn-cli"
+test ! -e "$(brew --prefix)/bin/omarpn-tui"
+sed -i '' '/^  revision 1$/d' "$formula"
+brew audit "$name"

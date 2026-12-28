@@ -41,6 +41,11 @@ jobs:
           python3 -m pip install --target build/numeric-deps mpmath==1.3.0
       - id: build
         run: bash .github/ci/terminal-build
+      - name: Exercise an isolated Homebrew tap
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        run: bash .github/ci/homebrew
 
   compare:
     needs: [linux, macos]
