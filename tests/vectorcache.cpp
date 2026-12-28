@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QFile>
+#include <QFileInfo>
 #include <sqlite3.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -15,8 +16,12 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     QTemporaryDir root;
     CHECK(root.isValid());
-    qputenv("XDG_CACHE_HOME", root.path().toUtf8());
-    const auto path = root.filePath("omarpn/catalog.sqlite").toUtf8();
+    // Darwin's temporary path starts under /var, a symlink to /private/var.
+    // Give SQLite a physical test root and retain NOFOLLOW on every component.
+    const auto physical = QFileInfo(root.path()).canonicalFilePath();
+    CHECK(!physical.isEmpty());
+    qputenv("XDG_CACHE_HOME", physical.toUtf8());
+    const auto path = (physical + "/omarpn/catalog.sqlite").toUtf8();
     Cache::Formats formats;
     CHECK(formats.tag(false) == "format1" && formats.tag(true) == "functions1");
     ++formats.examples;
