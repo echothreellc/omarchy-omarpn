@@ -2,9 +2,16 @@
 
 [Manual](README.md) · [Command line](cli.md) · [Full-screen calculator](tui.md)
 
-The macOS port is in testing. The [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
-will carry installation instructions once the formula is available. The port
-covers `omarpn-cli` and `omarpn-tui` on Apple silicon. Use Terminal.app
+Install both terminal clients from the [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
+on Apple silicon. Homebrew builds the formula from source.
+
+```sh
+brew install echothreellc/tap/omarpn
+omarpn-cli --version
+omarpn-tui
+```
+
+Use Terminal.app
 for v0.9.2. We haven't verified iTerm2 or Ghostty on macOS. The desktop app, MCP
 server and Intel Macs are outside this release.
 
