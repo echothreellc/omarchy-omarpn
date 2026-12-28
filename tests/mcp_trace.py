@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 
 from mcp_admission import exchange
 from mcp_auth import headers, message, request
@@ -54,22 +55,32 @@ def terminal(root):
                 ready = output.readline()
                 port = int(re.search(rb"127\.0\.0\.1:(\d+)/mcp", ready)[1])
                 token = (root / "omarpn-mcp" / f"{port}.token").read_bytes()
+                # Drain while the slave is open. Darwin may discard queued
+                # terminal output when the last slave descriptor closes.
+                lines = []
+
+                def drain():
+                    while True:
+                        try:
+                            line = output.readline()
+                        except OSError as e:
+                            if e.errno == errno.EIO:
+                                break
+                            raise
+                        if not line:
+                            break
+                        lines.append(line)
+
+                reader = threading.Thread(target=drain)
+                reader.start()
                 cases(port, token)
                 long_input = ["0"] + ["0" * 64, "+"] * 12
                 assert call(port, token, tokens=long_input)["ok"]
                 proc.terminate()
                 assert proc.wait(timeout=5) == 0
-                logs = warning + ready
-                while True:
-                    try:
-                        line = output.readline()
-                    except OSError as e:
-                        if e.errno == errno.EIO:
-                            break
-                        raise
-                    if not line:
-                        break
-                    logs += line
+                reader.join(timeout=3)
+                assert not reader.is_alive()
+                logs = warning + ready + b"".join(lines)
                 redacted(logs, token)
                 assert logs.count(b"rpn=") == 2 and b"831726 2 * = 1663452" in logs
                 assert b"... = 0" in logs

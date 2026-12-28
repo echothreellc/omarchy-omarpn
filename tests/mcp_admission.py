@@ -7,6 +7,14 @@ from contextlib import ExitStack
 from pathlib import Path
 
 
+def memory_report(pid):
+    if sys.platform == "darwin":
+        rss = subprocess.check_output(["/bin/ps", "-o", "rss=", "-p", str(pid)], text=True)
+        return f"RSS: {rss.strip()} KiB"
+    return next(line for line in Path(f"/proc/{pid}/status").read_text().splitlines()
+                if line.startswith("VmHWM:"))
+
+
 def connect(port):
     return socket.create_connection(("127.0.0.1", port), timeout=10)
 
@@ -68,8 +76,7 @@ def probe(proc):
     assert set(codes) == {204, 429}, codes
     time.sleep(.1)
     assert exchange(port, empty) == 204
-    memory = next(line for line in Path(f"/proc/{proc.pid}/status").read_text().splitlines()
-                  if line.startswith("VmHWM:"))
+    memory = memory_report(proc.pid)
     print(f"{memory}, reject={rejected*1000:.2f}ms healthy={latency*1000:.2f}ms "
           f"timeout={elapsed:.2f}s burst={codes.count(204)}/96 in {duration:.3f}s")
 

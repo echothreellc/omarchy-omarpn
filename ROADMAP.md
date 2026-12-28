@@ -61,7 +61,7 @@ at full precision, undo the recall and reopen the desktop at a usable size.
 Verify the workflow at the minimum window size and with older saved sessions.
 
 **Apple silicon follow-up.** Add [native MCP for Codex](#local-mcp-server)
-to the Homebrew formula alongside the CLI and TUI. Start with stdio.
+to the Homebrew formula alongside the CLI and TUI. Include stdio, private Unix sockets and loopback HTTP.
 The maintainer already launched a previous OmaRPN MCP image from Codex
 through [Docker on an Apple silicon Mac](docs/manual/mcp.md#quick-start).
 
@@ -293,7 +293,7 @@ It runs in the foreground, logs tool activity to the console and isolates each
 calculation. It has no dependency on a running desktop or model provider.
 
 - [ ] **v0.10.0** — [Package native `omarpn-mcp` for Apple silicon](docs/proposals/CROSS_PLATFORM.md#native-mcp-for-codex).
-  Verify that Codex can launch it over stdio, discover all eight tools,
+  Test all three transports from the installed formula. Verify that Codex can launch it over stdio, discover all eight tools,
   calculate an exact fraction and shut down cleanly without Docker.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.

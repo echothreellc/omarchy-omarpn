@@ -3,6 +3,7 @@
 
 #include <QJsonDocument>
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -14,7 +15,11 @@ Console::Console(bool useJson) : json(useJson) {
     if (fstat(STDERR_FILENO, &info) == 0) {
         socket = S_ISSOCK(info.st_mode);
         if (socket || S_ISREG(info.st_mode)) fd = dup(STDERR_FILENO);
+#ifdef __APPLE__
+        else fd = dup(STDERR_FILENO);
+#else
         else fd = open("/proc/self/fd/2", O_WRONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+#endif
     }
     clock.start();
     retry.setInterval(50);
@@ -28,6 +33,15 @@ Console::~Console() {
 void Console::flush() {
     while (!pending.isEmpty()) {
         auto &line = pending.head();
+#ifdef __APPLE__
+        // Darwin duplicates the original file description via /dev/fd.
+        // Check pipe capacity without changing the launcher's flags.
+        pollfd output{fd, POLLOUT, 0};
+        if (!socket && fd >= 0 && poll(&output, 1, 0) == 0) {
+            retry.start();
+            return;
+        }
+#endif
         const auto n = socket ? send(fd, line.constData(), line.size(), MSG_DONTWAIT | MSG_NOSIGNAL)
                               : write(fd, line.constData(), line.size());
         if (n < 0 && errno == EINTR) continue;

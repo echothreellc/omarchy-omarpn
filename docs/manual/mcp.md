@@ -2,7 +2,7 @@
 
 [Manual](README.md) · [Build instructions](../development/DEVELOPMENT.md#local-mcp-server)
 
-`omarpn-mcp` ships in the default Linux build. It runs independently of the
+`omarpn-mcp` ships in the default Linux build and can be [built on Apple silicon](macos.md#native-mcp). It runs independently of the
 desktop and terminal sessions. All tools are stateless. Use
 `list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
 Only canonical tokens execute. Search terms are for discovery.
@@ -225,7 +225,7 @@ configuration already uses `:latest`, no edits are needed.
 ## Private Unix socket
 
 Choose this transport to share a foreground calculator between clients
-running under the same Linux account. In one terminal start the listener.
+running under the same user account. In one terminal start the listener.
 In another run the harness from the source tree.
 
 ```sh

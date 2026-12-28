@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 
+from mcp_admission import memory_report
 from mcp_lifecycle import environment
 from mcp_stdio import calculate, frame
 
@@ -131,8 +132,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     else:
                         assert reply["id"] == 1
                         assert reply["result"]["structuredContent"]["result"]["value"] == [[str(32*12345**2)]*32]*32
-            peak = next(s for s in Path(f"/proc/{server.pid}/status").read_text().splitlines()
-                        if s.startswith("VmHWM:"))
+            peak = memory_report(server.pid)
             print(f"request={len(work)} reply={len(line)} small_ms={elapsed*1000:.2f} {peak}")
         assert json.loads(invoke(adapter, calculate(1)))["id"] == 1
         # Shut down with multiple active channels and an attached adapter.

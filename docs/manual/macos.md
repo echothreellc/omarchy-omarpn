@@ -13,7 +13,7 @@ omarpn-tui
 
 We tested v0.9.2 in Terminal.app on Apple silicon. We haven't verified
 iTerm2 or Ghostty on macOS. The formula excludes the desktop app and the
-MCP server. For MCP, see the [container instructions](mcp.md#quick-start).
+MCP server. Build [native MCP](#native-mcp) from this checkout or use the [container](mcp.md#quick-start).
 
 ## Try a development build
 
@@ -47,6 +47,39 @@ brew install cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite
 The build includes sqlite-vec for optional [model retrieval](models.md#retrieval-diagnostics).
 Both SQLite paths point to Homebrew so CMake cannot pair its library with
 older headers from a framework such as Mono. Stop if the checksum fails. Ordinary calculations work offline.
+
+## Native MCP
+
+The development build supports the same eight tools over stdio, private Unix
+sockets and authenticated loopback HTTP. Run from the repository root.
+
+```sh
+brew install cmake pkgconf qtbase gmp libmpc mpfr libedit simdjson llhttp libsodium python
+export PATH="$(brew --prefix)/bin:$PATH"
+PKG_CONFIG_PATH="$(brew --prefix libedit)/lib/pkgconfig" cmake -S . -B build/mcp \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase)" -DOMARPN_BUILD_GUI=OFF \
+  -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
+cmake --build build/mcp --parallel 3 --target omarpn-mcp omarpn-mcp-probe \
+  omarpn-mcp-peer-test omarpn-mcp-spectrum-test
+TMPDIR=/private/tmp ctest --test-dir build/mcp -R mcp --output-on-failure
+cmake --install build/mcp --component mcp --prefix "$HOME/.local"
+```
+
+Use Homebrew Python for the tests. The server rejects symlinks in the
+runtime path, including macOS aliases such as `/tmp` and `/var`.
+For a listener, create a private directory and use the same absolute
+path in each client shell. Choose one launch command per terminal.
+
+```sh
+export XDG_RUNTIME_DIR="$HOME/.omarpn-runtime"
+mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+"$HOME/.local/bin/omarpn-mcp" --unix demo
+# Or start the authenticated HTTP listener
+"$HOME/.local/bin/omarpn-mcp" --http --port 4848
+```
+
+Stop a listener with Ctrl+C. See the [MCP manual](mcp.md) for client
+settings, credential handling and the stdio transport.
 
 ## Try both clients
 

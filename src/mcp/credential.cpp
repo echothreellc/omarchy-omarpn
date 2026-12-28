@@ -27,10 +27,21 @@ bool Credential::create(unsigned port) {
     sodium_memzero(random, sizeof random);
     sodium_memzero(hex, sizeof hex);
     // Publish only a complete file. linkat fails if a stale name already exists.
+#ifdef __APPLE__
+    const auto temporary = base + "." + QByteArray::number(randombytes_random()) + ".tmp";
+    file = openat(directory, temporary, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600);
+    if (file < 0) return false;
+    if (write(file, token, sizeof token) == sizeof token &&
+        renameatx_np(directory, temporary, directory, name, RENAME_EXCL) == 0)
+        return privateNode(file, S_IFREG | 0600);
+    unlinkat(directory, temporary, 0);
+    return false;
+#else
     file = openat(directory, ".", O_TMPFILE | O_WRONLY | O_CLOEXEC, 0600);
     return file >= 0 && write(file, token, sizeof token) == sizeof token &&
            linkat(file, "", directory, name.constData(), AT_EMPTY_PATH) == 0 &&
            privateNode(file, S_IFREG | 0600);
+#endif
 }
 
 bool Credential::load(const QByteArray &path) {

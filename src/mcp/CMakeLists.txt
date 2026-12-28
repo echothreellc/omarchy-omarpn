@@ -25,7 +25,7 @@ target_sources(omarpn-mcp PRIVATE protocol.cpp)
 target_link_libraries(omarpn-mcp PRIVATE PkgConfig::SIMDJSON)
 target_sources(omarpn-mcp PRIVATE calculate.cpp typed.cpp)
 qt_add_resources(omarpn-mcp "mcp_tool" PREFIX "/mcp" FILES calculate.json)
-target_link_libraries(omarpn-mcp PRIVATE omarpn_core)
+target_link_libraries(omarpn-mcp PRIVATE omarpn_core PkgConfig::MPFR PkgConfig::GMPXX)
 add_executable(omarpn-mcp-spectrum-test ${PROJECT_SOURCE_DIR}/tests/mcp_spectrum.cpp)
 target_include_directories(omarpn-mcp-spectrum-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(omarpn-mcp-spectrum-test PRIVATE Qt6::Core)
@@ -71,7 +71,7 @@ if(OMARPN_MCP_PILOT)
   target_compile_definitions(omarpn-mcp-pilot PRIVATE MCP_STDIO=1 MCP_HTTP=0 MCP_UNIX=0
       MCP_PILOT=1 OMARPN_VERSION="${PROJECT_VERSION}")
   target_compile_options(omarpn-mcp-pilot PRIVATE -Wall -Wextra)
-  target_link_libraries(omarpn-mcp-pilot PRIVATE omarpn_core Qt6::Core PkgConfig::SIMDJSON)
+  target_link_libraries(omarpn-mcp-pilot PRIVATE omarpn_core PkgConfig::MPFR PkgConfig::GMPXX Qt6::Core PkgConfig::SIMDJSON)
   qt_add_resources(omarpn-mcp-pilot "pilot_tool" PREFIX "/mcp" FILES calculate.json)
   add_test(NAME mcp-pilot-agent COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_agent_test.py
       $<TARGET_FILE:omarpn-mcp> $<TARGET_FILE:omarpn-mcp-pilot>)
@@ -127,4 +127,4 @@ add_test(NAME mcp-harness-options COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests
          $<TARGET_FILE:omarpn-mcp> ${OMARPN_MCP_STDIO})
 
 add_executable(omarpn-mcp-benchmark EXCLUDE_FROM_ALL ${PROJECT_SOURCE_DIR}/tests/mcp_bench.cpp)
-target_link_libraries(omarpn-mcp-benchmark PRIVATE omarpn_core)
+target_link_libraries(omarpn-mcp-benchmark PRIVATE omarpn_core PkgConfig::MPFR PkgConfig::GMPXX)

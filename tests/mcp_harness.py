@@ -15,6 +15,7 @@ import select
 import secrets
 import socket
 import struct
+import sys
 import stat
 import subprocess
 import tempfile
@@ -169,7 +170,10 @@ class Stream:
 
     def __call__(self, rpc):
         data = json.dumps(rpc).encode() + b"\n"
-        check(os.write(self.writer, data) == len(data), "short write")
+        if isinstance(self.writer, socket.socket):
+            self.writer.sendall(data)
+        else:
+            check(os.write(self.writer, data) == len(data), "short write")
         deadline = time.monotonic() + 5
         line = bytearray()
         while not line.endswith(b"\n"):
@@ -190,10 +194,24 @@ def local(runtime, name):
         check(stat.S_ISSOCK(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600 and
               info.st_uid == os.geteuid() and info.st_nlink == 1, "unsafe Unix socket")
         sock.settimeout(5)
-        sock.connect(f"/proc/self/fd/{fd}/{leaf}")
-        _, uid, _ = struct.unpack("iII", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if sys.platform == "darwin":
+            import ctypes
+            previous = os.open(".", os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fchdir(fd)
+                sock.connect(leaf)
+            finally:
+                os.fchdir(previous)
+                os.close(previous)
+            user, group = ctypes.c_uint(), ctypes.c_uint()
+            check(ctypes.CDLL(None).getpeereid(sock.fileno(), ctypes.byref(user),
+                                               ctypes.byref(group)) == 0, "unknown Unix peer")
+            uid = user.value
+        else:
+            sock.connect(f"/proc/self/fd/{fd}/{leaf}")
+            _, uid, _ = struct.unpack("iII", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
         check(uid == os.geteuid(), "wrong Unix peer")
-        yield Stream(sock.fileno(), sock.fileno())
+        yield Stream(sock.fileno(), sock)
 
 
 @contextmanager
@@ -206,7 +224,7 @@ def client_for(args):
             yield client
         return
     mode = args.transport or "stdio"
-    with tempfile.TemporaryDirectory() as root:
+    with tempfile.TemporaryDirectory(dir="/private/tmp" if sys.platform == "darwin" else None) as root:
         env = {key: root for key in ("HOME", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME",
                                     "XDG_STATE_HOME", "XDG_CACHE_HOME")}
         env["PATH"] = "/usr/bin:/bin"

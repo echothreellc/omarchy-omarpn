@@ -205,19 +205,23 @@ the same Apple silicon formula. Codex starts the server on demand.
 Installation must leave agent configuration untouched and start no services.
 
 1. Build with `OMARPN_BUILD_MCP=ON`, `OMARPN_MCP_STDIO=ON`,
-   `OMARPN_MCP_HTTP=OFF` and `OMARPN_MCP_UNIX=OFF`. Check Homebrew
+   `OMARPN_MCP_HTTP=ON` and `OMARPN_MCP_UNIX=ON`. Check Homebrew
    discovery of simdjson 5 or later. Keep the shared tool catalog,
    calculator, admission checks and Linux defaults.
 2. Adapt signal handling in [main.cpp](../../src/mcp/main.cpp) and
    nonblocking diagnostics in [console.cpp](../../src/mcp/console.cpp).
    Test EOF, cancellation, SIGINT, SIGTERM and a full stderr pipe. Keep
    diagnostics out of stdout and preserve the launcher's descriptor flags.
-3. Run the stdio harness and math tests on macOS. From a clean Homebrew
+3. Run the harness and math tests for all three transports on macOS. From a clean Homebrew
    install, test Codex discovery of all eight tools, an exact fraction,
    invalid input recovery and clean shutdown. Verify upgrade and removal.
 
-Review Unix socket ownership and peer identity separately before enabling
-that transport. Keep network listeners outside the initial Mac port.
+4. Require 0700 runtime directories and 0600 sockets. Use Darwin
+   `getpeereid` on both ends and resolve the socket relative to the checked
+   directory. Test wrong owners, stale paths and replacement during cleanup.
+5. Keep HTTP on IPv4 loopback. Publish complete 0600 credentials with
+   exclusive rename on Darwin. Verify authentication, redaction, concurrent
+   requests and cleanup with the same regression suite as Linux.
 
 ### Phase 2 — Native Windows CLI and TUI
 
@@ -356,4 +360,4 @@ Keep QML for the initial port. If device testing reveals usability or accessibil
 4. Build the iOS prototype, test it on physical devices, and decide on distribution after the licensing and lifecycle checks.
 5. Consider Android as a follow-up using the mobile layout and engine work.
 
-The [MCP proposal](MCP.md) is independent of these ports. Its TCP listener, credential storage and access controls would need a separate platform review before being offered outside Linux.
+The [MCP proposal](MCP.md) is independent of these ports. Review listener isolation, credential storage and peer checks on each new platform.

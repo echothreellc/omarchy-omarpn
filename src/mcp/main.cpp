@@ -12,7 +12,11 @@
 #include <mpfr.h>
 #include <fcntl.h>
 #include <signal.h>
+#ifdef __APPLE__
+#include <sys/event.h>
+#else
 #include <sys/signalfd.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 #include <charconv>
@@ -124,7 +128,15 @@ int main(int argc, char **argv) {
     sigaddset(&signalsToBlock, SIGINT);
     sigaddset(&signalsToBlock, SIGTERM);
     if (sigprocmask(SIG_BLOCK, &signalsToBlock, nullptr)) return 1;
+#ifdef __APPLE__
+    const int stop = kqueue();
+    struct kevent changes[2];
+    EV_SET(&changes[0], SIGINT, EVFILT_SIGNAL, EV_ADD, 0, 0, nullptr);
+    EV_SET(&changes[1], SIGTERM, EVFILT_SIGNAL, EV_ADD, 0, 0, nullptr);
+    if (kevent(stop, changes, 2, nullptr, 0, nullptr)) return 1;
+#else
     const int stop = signalfd(-1, &signalsToBlock, SFD_CLOEXEC | SFD_NONBLOCK);
+#endif
     if (stop < 0) return 1;
     // Qt diagnostics can contain local paths and attacker-controlled strings.
     qInstallMessageHandler([](QtMsgType, const QMessageLogContext &, const QString &) {});

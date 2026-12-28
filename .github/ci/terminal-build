@@ -5,6 +5,7 @@ vec=""
 args=(-DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON -DOMARPN_BUILD_MCP=OFF
       -DCMAKE_REQUIRE_FIND_PACKAGE_SQLite3=ON)
 if [[ $(uname -s) == Darwin ]]; then
+  args+=(-DOMARPN_BUILD_MCP=ON)
   # Frameworks such as Mono can supply an unrelated sqlite3.h before Homebrew.
   sqlite=$(brew --prefix sqlite)
   vec="$PWD/build/vec"

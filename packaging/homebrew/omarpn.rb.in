@@ -11,10 +11,13 @@ class Omarpn < Formula
   depends_on "gmp"
   depends_on "libedit"
   depends_on "libmpc"
+  depends_on "libsodium"
+  depends_on "llhttp"
   depends_on :macos
   depends_on "mpfr"
   depends_on "ncurses"
   depends_on "qtbase"
+  depends_on "simdjson"
   depends_on "sqlite"
 
   resource "sqlite-vec" do
@@ -31,11 +34,11 @@ class Omarpn < Formula
     sqlite = formula_opt_prefix("sqlite")
     system "cmake", "-S", ".", "-B", "build", *std_cmake_args,
                     "-DCMAKE_PREFIX_PATH=#{prefixes.join(";")}",
-                    "-DOMARPN_BUILD_GUI=OFF", "-DOMARPN_BUILD_TUI=ON", "-DOMARPN_BUILD_MCP=OFF",
+                    "-DOMARPN_BUILD_GUI=OFF", "-DOMARPN_BUILD_TUI=ON", "-DOMARPN_BUILD_MCP=ON",
                     "-DSQLite3_INCLUDE_DIR=#{sqlite}/include",
                     "-DSQLite3_LIBRARY=#{sqlite}/lib/libsqlite3.dylib",
                     "-DOMARPN_SQLITE_VEC_DIR=#{buildpath}/vec"
-    system "cmake", "--build", "build", "--target", "omarpn-cli", "omarpn-tui"
+    system "cmake", "--build", "build", "--target", "omarpn-cli", "omarpn-tui", "omarpn-mcp"
     system "cmake", "--install", "build"
     bash_completion.install Dir[share/"bash-completion/completions/omarpn-*"]
     doc.install "README.md", "ROADMAP.md", "docs"
@@ -48,6 +51,9 @@ class Omarpn < Formula
       assert_path_exists zsh_completion/"_#{client}"
       assert_path_exists fish_completion/"#{client}.fish"
     end
+    assert_equal "omarpn-mcp #{version}", shell_output("#{bin}/omarpn-mcp --version").strip
+    help = shell_output("#{bin}/omarpn-mcp --help")
+    %w[--stdio --unix --http].each { |transport| assert_match transport, help }
     assert_equal "42", shell_output("#{bin}/omarpn-cli 6 7 '*'").strip
     assert_path_exists doc/"docs/manual/README.md"
   end

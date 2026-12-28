@@ -50,7 +50,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert failure["status"] == "credential_unavailable"
     with running(root, "--json") as (proc, port):
         # Fill an unread stderr pipe, then exercise a valid request and shutdown.
-        fcntl.fcntl(proc.stderr, fcntl.F_SETPIPE_SZ, 4096)
+        if hasattr(fcntl, "F_SETPIPE_SZ"):
+            fcntl.fcntl(proc.stderr, fcntl.F_SETPIPE_SZ, 4096)
         secret = (root / "omarpn-mcp" / f"{port}.token").read_bytes()
         for _ in range(60):
             assert exchange(port, request(port)) == 401
