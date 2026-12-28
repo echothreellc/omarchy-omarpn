@@ -178,15 +178,13 @@ renders cells or delivers keyboard and mouse events.
   local copies. Confirm Ctrl+O exposes actions when macOS captures keys.
   Check the [host acceptance checklist](TERMINAL_CONTAINERS.md#host-acceptance-checklist)
   directly in the native clients, omitting the Docker-specific fields.
-- [ ] **1D. Package one formula.** Prototype `Formula/omarpn.rb` in
-  `echothreellc/homebrew-tap` using the versioned source archive and its
-  verified SHA-256. Apply the [sqlite-vec packaging decision](#packaging-sqlite-vec).
-  Declare build and runtime dependencies, install both
-  clients, manual and shell completions, and include an isolated
-  [formula test](https://docs.brew.sh/Formula-Cookbook) for version,
-  arithmetic and TUI startup options. Run audit, source installation,
-  `brew test`, upgrade and uninstall on clean profiles. Defer
-  [bottles](https://docs.brew.sh/Bottles) until after v0.9.2.
+- [x] **1D. Package one formula.** The [temporary tap run at 383f7a6](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52207360274/attempts/3/job/161455199290)
+  passed source installation, `brew test`, a formula revision upgrade,
+  CLI-to-TUI session recovery, removal and audit on Apple silicon.
+  The [formula template](../../packaging/homebrew/omarpn.rb.in) includes
+  both terminal clients, completions, the manual and static sqlite-vec.
+  Publication to the [public tap](https://github.com/echothreellc/homebrew-tap)
+  waits for verified release assets in 1E. Defer bottles until after v0.9.2.
 - [ ] **1E. Qualify a release.** Test the packaged binaries without a
   checkout. Resume a saved exact fraction across clients and versions.
   Verify model diagnostics, cache recovery, cancellation and consent with
