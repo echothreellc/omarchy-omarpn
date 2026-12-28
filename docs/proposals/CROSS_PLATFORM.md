@@ -171,7 +171,7 @@ renders cells or delivers keyboard and mouse events.
   session renames and batch isolation. Mac CI also checks case-insensitive
   paths and locks. Both platforms exercise the completion protocol and
   interactive zsh completion.
-- [ ] **1C. Qualify the TUI.** On an Apple silicon MacBook Air running macOS
+- [x] **1C. Qualify the TUI.** On an Apple silicon MacBook Air running macOS
   27.3.1 at `31cd81e`, Terminal.app passed hands-on arithmetic, resize,
   [Stack Inspector and clipboard checks](../manual/macos.md#inspect-and-copy-a-value).
   macOS intercepted F11. Ctrl+O, `inspector`, Return opened the inspector
@@ -182,11 +182,9 @@ renders cells or delivers keyboard and mouse events.
   In a separate Mac pseudo-terminal, the TUI exited with status 0 after
   SIGINT and Ctrl+D. All terminal settings matched after the next line
   of input cleared PENDIN.
-  Finish hands-on checks for translated text, mouse selection and resizing
-  below 40 × 10 and back in Terminal.app. Leave iTerm2 and Ghostty
-  unverified on macOS for v0.9.2.
-  Check the [host acceptance checklist](TERMINAL_CONTAINERS.md#host-acceptance-checklist)
-  directly in the native clients, omitting the Docker-specific fields.
+  Terminal.app displayed German labels, preserved the draft after resizing
+  below 40 × 10 and back, and copied mouse-selected digits for pasting
+  with Command+V. iTerm2 and Ghostty remain unverified on macOS for v0.9.2.
 - [x] **1D. Package one formula.** The [temporary tap run at 383f7a6](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52207360274/attempts/3/job/161455199290)
   passed source installation, `brew test`, a formula revision upgrade,
   CLI-to-TUI session recovery, removal and audit on Apple silicon.
@@ -194,7 +192,9 @@ renders cells or delivers keyboard and mouse events.
   both terminal clients, completions, the manual and static sqlite-vec.
   Publication to the [public tap](https://github.com/echothreellc/homebrew-tap)
   waits for verified release assets in 1E. Defer bottles until after v0.9.2.
-- [ ] **1E. Qualify a release.** Test the packaged binaries without a
+- [ ] **1E. Qualify a release.** The development build at `31cd81e` passed
+  the sqlite-vec probe, vector cache tests and both CLI and TUI conversation
+  suites on the MacBook Air. Test the packaged binaries without a
   checkout. Resume a saved exact fraction across clients and versions.
   Verify model diagnostics, cache recovery, cancellation and consent with
   loopback providers. Document unsupported features before shipping.
