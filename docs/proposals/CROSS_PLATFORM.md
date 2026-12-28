@@ -206,6 +206,27 @@ renders cells or delivers keyboard and mouse events.
   on the exact main commit before tagging. Retry failed jobs after runner
   allocation timeouts.
 
+### Native MCP for Codex
+
+Target v0.10.0. Install `omarpn-mcp` alongside the CLI and TUI through
+the same Apple silicon formula. Codex starts the server on demand.
+Installation must leave agent configuration untouched and start no services.
+
+1. Build with `OMARPN_BUILD_MCP=ON`, `OMARPN_MCP_STDIO=ON`,
+   `OMARPN_MCP_HTTP=OFF` and `OMARPN_MCP_UNIX=OFF`. Check Homebrew
+   discovery of simdjson 5 or later. Keep the shared tool catalog,
+   calculator, admission checks and Linux defaults.
+2. Adapt signal handling in [main.cpp](../../src/mcp/main.cpp) and
+   nonblocking diagnostics in [console.cpp](../../src/mcp/console.cpp).
+   Test EOF, cancellation, SIGINT, SIGTERM and a full stderr pipe. Keep
+   diagnostics out of stdout and preserve the launcher's descriptor flags.
+3. Run the stdio harness and math tests on macOS. From a clean Homebrew
+   install, test Codex discovery of all eight tools, an exact fraction,
+   invalid input recovery and clean shutdown. Verify upgrade and removal.
+
+Review Unix socket ownership and peer identity separately before enabling
+that transport. Keep network listeners outside the initial Mac port.
+
 ### Phase 2 — Native Windows CLI and TUI
 
 - [ ] **2A. Prove a native toolchain.** Start on Windows x64. Compare
