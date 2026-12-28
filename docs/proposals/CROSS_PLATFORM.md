@@ -177,9 +177,14 @@ renders cells or delivers keyboard and mouse events.
   macOS intercepted F11. Ctrl+O, `inspector`, Return opened the inspector
   and Y copied the selected value. All eight automated terminal checks
   and 10,000 numerical cases passed on that Mac.
-  Finish hands-on checks in Terminal.app, iTerm2 and Ghostty, including help, programs, translated
-  text, bracketed paste, mouse selection, resize below 40 × 10 and back,
-  and shell restoration after interruption.
+  Terminal.app also passed a startup program (`21 twice` returned `42`),
+  help, paste pending Return, draft cancellation and Ctrl+D exit.
+  In a separate Mac pseudo-terminal, the TUI exited with status 0 after
+  SIGINT and Ctrl+D. All terminal settings matched after the next line
+  of input cleared PENDIN.
+  Finish hands-on checks for translated text, mouse selection and resizing
+  below 40 × 10 and back in Terminal.app. Leave iTerm2 and Ghostty
+  unverified on macOS for v0.9.2.
   Check the [host acceptance checklist](TERMINAL_CONTAINERS.md#host-acceptance-checklist)
   directly in the native clients, omitting the Docker-specific fields.
 - [x] **1D. Package one formula.** The [temporary tap run at 383f7a6](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52207360274/attempts/3/job/161455199290)

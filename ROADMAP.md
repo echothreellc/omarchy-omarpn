@@ -45,7 +45,7 @@ scope agreed for a release determines when it is ready.
 calculation in the CLI and resume it in the TUI after an upgrade.
 
 Follow [macOS milestones 1A–1E](docs/proposals/CROSS_PLATFORM.md#phase-1--native-macos-cli-and-tui).
-Verify stored precision against Linux, qualify both clients on a Mac and
+Verify stored precision against Linux, qualify both clients in Terminal.app and
 test a clean source install from the tap. Keep both native Arch packages
 and their release checks intact. Bottles, desktop ports and Windows stay
 outside this release. There is no commitment to Intel Mac support.

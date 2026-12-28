@@ -188,7 +188,7 @@ gh pr checks "$branch" --watch
   revision. Inspect actual test failures before retrying. Record the attempt
   number, macOS version and installed dependency versions.
 - [ ] Complete [hands-on terminal acceptance](../proposals/CROSS_PLATFORM.md#develop-on-omarchy-and-build-on-macos)
-  for the supported terminals. Record clipboard and SSH behavior, resize,
+  in Terminal.app on Apple silicon for v0.9.2. Record clipboard and SSH behavior, resize,
   translated text, intercepted shortcuts and restoration after cancellation.
 
 ## Phase C — Merge, publish and verify

@@ -4,7 +4,8 @@
 
 The macOS port is in testing. The [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
 will carry installation instructions once the formula is available. The port
-covers `omarpn-cli` and `omarpn-tui` on Apple silicon. The desktop app, MCP
+covers `omarpn-cli` and `omarpn-tui` on Apple silicon. Use Terminal.app
+for v0.9.2. We haven't verified iTerm2 or Ghostty on macOS. The desktop app, MCP
 server and Intel Macs are outside this release.
 
 ## Try a development build
