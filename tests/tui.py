@@ -1807,9 +1807,12 @@ else:
 
     def copied(value):
         deadline = time.monotonic() + 2
+        # Keep reading redraws while the child handles the copy. A full PTY
+        # output queue can block ncurses before it reaches the clipboard key.
         while clipboard.read_bytes() != value and time.monotonic() < deadline:
-            time.sleep(0.01)
-        assert clipboard.read_bytes() == value, clipboard.read_bytes()
+            if select.select([t.master], [], [], .01)[0]:
+                t.buffer += os.read(t.master, 65536)
+        assert clipboard.read_bytes() == value, (value, clipboard.read_bytes(), t.buffer[-500:])
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"\033[?1002h")
