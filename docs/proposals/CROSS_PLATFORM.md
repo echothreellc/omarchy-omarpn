@@ -351,6 +351,12 @@ dependencies on the build Mac. Run the same command to replace the app
 after pulling changes. macOS preferences store the desktop session
 separately from CLI and TUI sessions.
 
+[`bin/mac-package`](../manual/macos.md#build-a-self-contained-app) stages a
+separate developer bundle with its Qt and numerical runtime dependencies.
+It verifies the bundle before publishing it under `build/mac-package`.
+On macOS 27.3.1, a relocated copy of the bundle rendered the calculator
+and returned `7` for `3 ENTER 4 +` with Homebrew paths blocked.
+
 **Experimental build verified on Apple silicon running macOS 27.3.1.**
 Hands-on checks passed for Finder and Spotlight launch, Dock pinning,
 Command+C and Command+V, and live light and dark appearance changes.

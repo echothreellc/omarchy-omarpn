@@ -71,6 +71,19 @@ Dock**. Try **3**, **Return**, **4**, **+** and expect **7**. Use
 **Command+C** and **Command+V** to copy and paste a value. See the
 [desktop manual](desktop.md) for the keypad and stack controls.
 
+### Build a self-contained app
+
+With the same build dependencies, run `bin/mac-package` from the checkout.
+It builds `build/mac-package/OmaRPN.app` with Qt Quick, its plugins and
+QML modules, and the numerical libraries inside the bundle. The target
+Apple silicon Mac can run the app without Homebrew. The build checks the
+bundled library paths, verifies the local ad hoc signature, and renders
+the calculator in an isolated preview before replacing the previous bundle.
+
+Open the packaged app from Finder or run
+`open build/mac-package/OmaRPN.app`. This developer package uses an ad hoc
+signature. Public distribution has separate signing and notarization steps.
+
 ## Native MCP
 
 The development build supports the same eight tools over stdio, private Unix
