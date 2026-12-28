@@ -313,14 +313,14 @@ change returns to the draft and takes one calculator undo step. At 100
 levels, roll and delete remain available.
 
 Press **Y** in the stack browser to copy the stored literal with `wl-copy`
-on local Wayland. Over SSH or if the clipboard is unavailable, Y opens
+on local Wayland or `pbcopy` on a local Mac. Over SSH or if the clipboard is unavailable, Y opens
 a plain, scrollable value for native terminal selection. In this fallback
 the table shows spaces between cells. Use the array literal to preserve
 row boundaries when copying a wrapped table. Esc goes back.
 
 ### Copying terminal text
 
-On local Wayland with `wl-copy` and terminal mouse support, drag over
+With terminal mouse support and a local clipboard helper, drag over
 text to copy what you see. Double-click a number or triple-click a line.
 Esc cancels a drag. **Ctrl+O → Native selection** returns mouse selection
 to the terminal for the rest of the session. SSH, missing clipboard support

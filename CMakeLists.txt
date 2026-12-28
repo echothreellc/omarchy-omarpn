@@ -104,7 +104,7 @@ if(OMARPN_BUILD_TUI)
   omarpn_version(omarpn-tui)
   target_link_libraries(omarpn-tui PRIVATE omarpn_terminal PkgConfig::NCURSESW)
   install(TARGETS omarpn-tui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-  add_test(NAME tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)
+  add_test(NAME tui COMMAND python3 -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)
   add_test(NAME llm-tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm.py $<TARGET_FILE:omarpn-tui>)
   add_test(NAME completion-tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/completion.py $<TARGET_FILE:omarpn-tui>)
   # Allow for process startup under emulation. Individual PTY waits stay bounded.
