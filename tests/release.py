@@ -1,7 +1,9 @@
 """Exercise release checks in a disposable checkout and installation prefix."""
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -33,6 +35,29 @@ class ReleaseChecks(unittest.TestCase):
         self.reject("Expected tag", "bin/release-check", "--metadata", self.tag + ".1")
         (self.root / "CMakeLists.txt").write_text("project(omarpn VERSION 1.2 LANGUAGES CXX)")
         self.reject("Expected tag", "bin/release-check", "--metadata")
+
+    def test_homebrew(self):
+        version = self.tag[1:]
+        name = f"omarpn-{version}"
+        archive = self.root / f"{name}.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            for file in ("CMakeLists.txt", "packaging/homebrew/omarpn.rb.in"):
+                tar.add(ROOT / file, arcname=f"{name}/{file}")
+        command = [ROOT / "bin/homebrew-formula", archive]
+        local = subprocess.check_output([*command, "--local"], text=True)
+        self.assertIn(archive.as_uri(), local)
+        checks = self.root / "SHA256SUMS"
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        entry = f"{digest}  {archive.name}\n"
+        for bad in ("", entry * 2, entry.replace(digest, "0" * 64)):
+            checks.write_text(bad)
+            self.reject("does not match", *command)
+        checks.write_text(entry)
+        release = subprocess.check_output(command, text=True)
+        self.assertIn(f"/releases/download/{self.tag}/{archive.name}", release)
+        self.assertIn(f'sha256 "{digest}"', release)
+        self.assertNotIn("file://", release)
+        self.assertNotIn("@URL@", release)
 
     def test_notes(self):
         heading = f"### [{self.tag}](https://github.com/echothreellc/omarchy-omarpn/releases/tag/{self.tag})"

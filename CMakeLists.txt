@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(omarpn VERSION 0.9.1 LANGUAGES CXX)
+project(omarpn VERSION 0.9.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,21 @@ if(SQLite3_FOUND)
   target_compile_definitions(omarpn_terminal PRIVATE OMARPN_SQLITE)
 endif()
 
+include(GNUInstallDirs)
+set(OMARPN_SQLITE_VEC_DIR "" CACHE PATH "Directory containing the pinned sqlite-vec amalgamation")
+if(OMARPN_SQLITE_VEC_DIR)
+  if(NOT SQLite3_FOUND)
+    message(FATAL_ERROR "Static sqlite-vec requires SQLite3")
+  endif()
+  enable_language(C)
+  add_library(omarpn_vec STATIC "${OMARPN_SQLITE_VEC_DIR}/sqlite-vec.c")
+  target_include_directories(omarpn_vec PUBLIC "${OMARPN_SQLITE_VEC_DIR}")
+  target_compile_definitions(omarpn_vec PUBLIC SQLITE_CORE SQLITE_VEC_STATIC PRIVATE SQLITE_VEC_OMIT_FS)
+  target_link_libraries(omarpn_vec PRIVATE SQLite3::SQLite3)
+  target_link_libraries(omarpn_terminal PRIVATE omarpn_vec)
+  install(FILES packaging/homebrew/sqlite-vec-LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omarpn-cli)
+endif()
+
 function(omarpn_version target)
   target_compile_definitions(${target} PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
   add_test(NAME version-${target} COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/version.py
@@ -77,7 +92,7 @@ add_test(NAME llm COMMAND omarpn_llm_tests)
 add_executable(omarpn_knowledge_tests tests/knowledge.cpp)
 target_link_libraries(omarpn_knowledge_tests PRIVATE omarpn_terminal)
 add_test(NAME knowledge COMMAND omarpn_knowledge_tests ${CMAKE_CURRENT_SOURCE_DIR}/src/knowledge.json)
-add_test(NAME llm-cli COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm.py $<TARGET_FILE:omarpn-cli>)
+add_test(NAME llm-cli COMMAND python3 -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm.py $<TARGET_FILE:omarpn-cli>)
 add_test(NAME cli COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.sh $<TARGET_FILE:omarpn-cli>)
 # Start the longest suites first, including on a clean runner with no cost history.
 # COST sets scheduling priority only. The values approximate wall time in seconds.
@@ -87,7 +102,6 @@ add_test(NAME completion-cli COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/c
 add_test(NAME headless COMMAND omarpn-cli --keys 3 enter 4 + left sqrt)
 set_tests_properties(headless PROPERTIES PASS_REGULAR_EXPRESSION [=["rows":\["49"\]]=])
 
-include(GNUInstallDirs)
 set(omarpn_mcp_default OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set(omarpn_mcp_default ON)
@@ -104,8 +118,8 @@ if(OMARPN_BUILD_TUI)
   omarpn_version(omarpn-tui)
   target_link_libraries(omarpn-tui PRIVATE omarpn_terminal PkgConfig::NCURSESW)
   install(TARGETS omarpn-tui RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-  add_test(NAME tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)
-  add_test(NAME llm-tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm.py $<TARGET_FILE:omarpn-tui>)
+  add_test(NAME tui COMMAND python3 -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui.py $<TARGET_FILE:omarpn-tui>)
+  add_test(NAME llm-tui COMMAND python3 -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/llm.py $<TARGET_FILE:omarpn-tui>)
   add_test(NAME completion-tui COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/completion.py $<TARGET_FILE:omarpn-tui>)
   # Allow for process startup under emulation. Individual PTY waits stay bounded.
   set_tests_properties(tui PROPERTIES TIMEOUT 60 COST 21)
@@ -135,6 +149,12 @@ foreach(frontend IN ITEMS cli tui)
   endif()
 endforeach()
 
+# Native Mac CI includes repeated process launches and loopback model requests.
+# Keep the individual PTY and provider deadlines in the tests intact.
+if(APPLE AND TARGET omarpn-tui)
+  set_tests_properties(tui llm-conversation-tui llm-conversation-cli PROPERTIES TIMEOUT 180)
+endif()
+
 # Generate independent adapters so CLI-only installs never advertise the TUI.
 function(omarpn_completion client shell destination name)
   set(file "${CMAKE_CURRENT_BINARY_DIR}/completions/${destination}/${name}")
@@ -151,6 +171,11 @@ foreach(client IN ITEMS omarpn-cli omarpn-tui)
     omarpn_completion(${client} fish fish/vendor_completions.d ${client}.fish)
   endif()
 endforeach()
+find_program(OMARPN_ZSH zsh)
+if(OMARPN_ZSH)
+  add_test(NAME cli-portable COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_portable.py $<TARGET_FILE:omarpn-cli>)
+  set_tests_properties(cli-portable PROPERTIES TIMEOUT 60)
+endif()
 foreach(shell IN ITEMS bash zsh fish)
   add_test(NAME completion-${shell} COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/shell_completion.py
            ${shell} ${CMAKE_CURRENT_BINARY_DIR}/completions ${shell_clients})

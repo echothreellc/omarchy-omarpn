@@ -11,6 +11,7 @@ import tempfile
 import termios
 import time
 from contextlib import contextmanager
+from pty_helpers import finish, shell_modes
 
 binary = str(Path(sys.argv[1]).resolve())
 
@@ -42,11 +43,11 @@ class Terminal:
 def launch(*args, term="xterm-256color", flow=True, status=0):
     master, slave = pty.openpty()
     termios.tcsetwinsize(slave, (24, 80))
-    modes = termios.tcgetattr(slave)
+    modes = shell_modes(slave)
     if not flow:
         modes[0] &= ~termios.IXON
         termios.tcsetattr(slave, termios.TCSANOW, modes)
-    before = termios.tcgetattr(slave)
+    before = shell_modes(slave)
     proc = subprocess.Popen([binary, *args], stdin=slave, stdout=slave, stderr=slave,
                             env=dict(os.environ, TERM=term), start_new_session=True)
     try:
@@ -57,8 +58,9 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
                 term_session.expect(b"+ Create")
                 term_session.send(b"+\r")
         yield term_session
-        assert proc.wait(timeout=4) == status
-        assert termios.tcgetattr(slave) == before, "shell modes changed"
+        assert finish(proc, master, 4) == status
+        after = shell_modes(slave)
+        assert after == before, ("shell modes changed", before, after)
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -68,9 +70,10 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
 
 
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
-    os.environ.update(HOME=root, XDG_STATE_HOME=root, XDG_CONFIG_HOME=root, XDG_CACHE_HOME=root, LC_ALL="C.UTF-8")
+    os.environ.update(HOME=root, XDG_STATE_HOME=root, XDG_CONFIG_HOME=root, XDG_CACHE_HOME=root, LC_ALL="en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8")
     os.environ.pop("NO_COLOR", None)
     os.environ.pop("WAYLAND_DISPLAY", None)
+    os.environ["SSH_CONNECTION"] = "isolated"
     state = Path(root, "omarpn-cli")
     pipe = subprocess.run([binary], capture_output=True, input=b"1 2 +\n")
     assert pipe.returncode and not pipe.stdout and b"omarpn-cli" in pipe.stderr
@@ -106,12 +109,17 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.process.send_signal(signal.SIGTSTP)
         t.expect(b"\033[?2004l")
         t.expect(b"\033[?1049l")
-        assert os.waitid(os.P_PID, t.process.pid, os.WSTOPPED).si_status == signal.SIGSTOP
+        _, status = os.waitpid(t.process.pid, os.WUNTRACED)
+        assert os.WIFSTOPPED(status) and os.WSTOPSIG(status) == signal.SIGSTOP
         assert termios.tcgetattr(t.master)[3] & termios.ICANON
         t.process.send_signal(signal.SIGCONT)
         t.expect(b"\033[?1049h")
         t.expect(b"12")
-        t.send(b" 34 +\r")
+        # Extended tty controls must not steal Ctrl+O or Ctrl+Y after resume.
+        t.send(b"\x0fzzzzzz\x0c")
+        t.expect(b"No matches")
+        t.send(b"\x07\x07\x15\x19 34 +\r\x0c")
+        t.expect(b"Stack [1]")
         t.expect(b"46")
         t.send(b"/quit\r")
         t.expect(b"\033[?1049l")
@@ -458,11 +466,29 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\x04")
     assert before == (author / "session").read_bytes()
     assert (author / "history").read_bytes() == b"9 4\n"
-    result = subprocess.run(["script", "-qec", '"$OMARPN_CLI" --session author --no-config --no-color',
-                             "/dev/null"], env=dict(os.environ, OMARPN_CLI=str(Path(binary).with_name("omarpn-cli")),
-                                                    TERM="xterm"),
-                            input=b"diff\n/quit\n", capture_output=True, timeout=5, check=True)
-    assert b"X 1  5" in result.stdout
+    def cli_input(data, *args):
+        master, slave = pty.openpty()
+        try:
+            termios.tcsetwinsize(slave, (24, 100))
+            cli = Path(binary).with_name("omarpn-cli")
+            with subprocess.Popen([cli, "--no-color", *args], stdin=slave, stdout=slave,
+                                  stderr=slave, env=dict(os.environ, TERM="xterm")) as proc:
+                try:
+                    terminal = Terminal(master, proc)
+                    output = b""
+                    for line in (data + b"/quit\n").splitlines():
+                        output += terminal.expect(b"> ") + b"> "
+                        terminal.send(line + b"\n")
+                    assert finish(proc, master, 5) == 0
+                    return output
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+        finally:
+            os.close(master)
+            os.close(slave)
+
+    assert b"X 1  5" in cli_input(b"diff\n", "--session", "author", "--no-config")
 
     # Phase 7C
     with launch("--fresh", "--no-config") as t:
@@ -1368,10 +1394,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\x04")
     assert b"default_session = scratch" in (state / "config").read_bytes()
     def cli_default(data):
-        cli = str(Path(binary).with_name("omarpn-cli"))
-        return subprocess.run(["script", "-qec", '"$OMARPN_CLI" --no-startup --no-color',
-                               "/dev/null"], env=dict(os.environ, OMARPN_CLI=cli, TERM="xterm"),
-                              input=data + b"/quit\n", capture_output=True, timeout=5, check=True).stdout
+        return cli_input(data, "--no-startup")
 
     assert b"omarpn[scratch]>" in cli_default(b"/config unset default_session\n")
     assert b"default_session" not in (state / "config").read_bytes()
@@ -1399,10 +1422,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     # Cross the actual CLI/TUI boundary in both directions. A hidden digit,
     # saved observations and undo state must survive process changes.
     def cli_session(data):
-        cli = str(Path(binary).with_name("omarpn-cli"))
-        return subprocess.run(["script", "-qec", '"$OMARPN_CLI" --session shared --no-config --no-color',
-                               "/dev/null"], env=dict(os.environ, OMARPN_CLI=cli, TERM="xterm"),
-                              input=data + b"/quit\n", capture_output=True, timeout=5, check=True).stdout
+        return cli_input(data, "--session", "shared", "--no-config")
 
     precision = b"1." + b"0" * 62 + b"1"
     cli_session(b"+\n[[1 65][2 70][3 75][4 85][5 90]] stosig 1 2 colsig linfit\n" + precision + b"\n")
@@ -1749,7 +1769,7 @@ else:
 
     # Always isolate the user's clipboard, including on a live Wayland desktop.
     clipboard = Path(root, "copied")
-    writer = Path(root, "wl-copy")
+    writer = Path(root, "pbcopy" if sys.platform == "darwin" else "wl-copy")
     writer.write_text('#!/bin/sh\ncat > "$HOME/copied"\n')
     writer.chmod(0o700)
     for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
@@ -1787,9 +1807,12 @@ else:
 
     def copied(value):
         deadline = time.monotonic() + 2
+        # Keep reading redraws while the child handles the copy. A full PTY
+        # output queue can block ncurses before it reaches the clipboard key.
         while clipboard.read_bytes() != value and time.monotonic() < deadline:
-            time.sleep(0.01)
-        assert clipboard.read_bytes() == value, clipboard.read_bytes()
+            if select.select([t.master], [], [], .01)[0]:
+                t.buffer += os.read(t.master, 65536)
+        assert clipboard.read_bytes() == value, (value, clipboard.read_bytes(), t.buffer[-500:])
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"\033[?1002h")
@@ -1884,6 +1907,7 @@ else:
         assert b"Copied" not in t.expect(b"Clipboard unavailable")
         t.send(b"\x15\x04")
     os.environ.pop("WAYLAND_DISPLAY")
+    os.environ["SSH_CONNECTION"] = "isolated"
 
     language = Path(root, ".config/omarchy/language")
     language.parent.mkdir(parents=True)

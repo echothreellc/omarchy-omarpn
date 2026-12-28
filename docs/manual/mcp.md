@@ -100,7 +100,7 @@ costs. Consult current discovery and handle unfamiliar codes as failures.
 Once connected, try the [Moon flight example](#verify-the-connection-with-a-moon-flight)
 to check that your agent can carry results between tool calls.
 
-Both v0.9.0 Arch packages include `/usr/bin/omarpn-mcp`. Installation starts no
+Both Arch packages include `/usr/bin/omarpn-mcp`. Installation starts no
 listener and makes no changes to agent settings.
 
 For a packaged installation check `/usr/bin/omarpn-mcp --version` and
@@ -158,37 +158,25 @@ There is no login, shared session, host directory, data volume or port
 to configure. A Linux container runtime on Apple silicon should select
 `linux/arm64` and on Intel Macs `linux/amd64`. macOS testing is pending.
 
-### Verify and pull
+### Quick start
 
-Use the signed **index digest** recorded for the release. The public package
-supports anonymous pulls. With Cosign 3, verify the workflow identity for
-the exact release tag and check the source commit in the provenance against
-the tag. The example pins [v0.9.0](../development/releases/v0.9.0.md).
-When upgrading, change the version and digest together. Stop if any verification fails.
+Pull the latest stable release with the runtime you use for Codex.
+The image is public and requires no registry login.
 
-```bash
-repo=ghcr.io/echothreellc/omarpn-mcp
-version=0.9.0
-image="$repo@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466"
-identity="https://github.com/echothreellc/omarchy-omarpn/.github/workflows/test.yml@refs/tags/v$version"
-verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
-cosign verify "${verify[@]}" "$image" &&
-cosign verify-attestation "${verify[@]}" --type slsaprovenance1 "$image" |
-  jq -er 'if type == "array" then .[] else . end | .payload | @base64d |
-    fromjson | .predicate.buildDefinition.resolvedDependencies[].digest.gitCommit // empty'
+```sh
+docker pull ghcr.io/echothreellc/omarpn-mcp:latest
+# Or with Podman
+podman pull ghcr.io/echothreellc/omarpn-mcp:latest
 ```
 
-Use `crane manifest "$image"` to list the platform digests from that index.
-Verify the selected platform's software bill of materials with
-`cosign verify-attestation "${verify[@]}" --type spdxjson "$repo@$platform_digest"`
-where `platform_digest` includes `sha256:`. Pull once with
-`docker pull "$image"` or `podman pull "$image"`. Keep the verified digest
-in the agent configuration so moving release aliases cannot change it.
+Both configurations use `--pull=never`, so Codex starts the local copy
+without checking for updates. To verify the publisher and pin an exact
+release, follow the [optional verification steps](#advanced-deployment-image-verification-and-pinning).
 
 ### Codex launch
 
-Choose one entry for your Codex configuration. Keep the image digest
-in sync with the verified index above. The command uses the compatibility protocol.
+Copy the entry for your runtime into your Codex configuration.
+The command uses the compatibility protocol.
 The default image command speaks the current protocol for other clients.
 
 ```toml
@@ -198,7 +186,7 @@ args = [
   "run", "--rm", "-i", "--pull=never", "--network=none", "--read-only",
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
+  "ghcr.io/echothreellc/omarpn-mcp:latest",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```
@@ -211,7 +199,7 @@ args = [
   "--cap-drop=ALL", "--security-opt=no-new-privileges",
   "--cpus=1", "--memory=256m", "--pids-limit=64",
   "--read-only-tmpfs=false", "--http-proxy=false",
-  "ghcr.io/echothreellc/omarpn-mcp@sha256:62cb370184b95c2b73d9575343f550a68e283ea0890c71f14cc6e96528b8e466",
+  "ghcr.io/echothreellc/omarpn-mcp:latest",
   "--stdio", "--protocol", "2025-06-18"
 ]
 ```
@@ -224,6 +212,13 @@ The CPU, memory and process settings are adjustable examples. A runtime
 that cannot enforce them needs cgroup support. An exhausted calculator
 can be restarted with a fresh process. Podman tool discovery was verified
 locally with Codex. Native CI exercises both launch commands.
+
+### Upgrade to the latest release
+
+Run the [quick start](#quick-start) pull command again with the same runtime,
+then restart Codex and check `/mcp`. Pulling updates the local `:latest` tag.
+Existing containers keep their original image. If your
+configuration already uses `:latest`, no edits are needed.
 
 ## Private Unix socket
 
@@ -537,3 +532,49 @@ The result is a vector containing 1 and 3 in either order. Supported inputs incl
 symmetric 2×2 matrices and upper or lower triangular matrices up to 16×16. Repeated values retain their multiplicity.
 `UNRESOLVED_SPECTRUM` means the engine could not return both values
 reliably, including when distinct roots round to the same stored value.
+
+## Advanced deployment: Image verification and pinning
+
+This optional procedure pins a release by digest. Run it in Bash with
+GitHub CLI (`gh`), `crane`, Cosign 3 and `jq`.
+The public image supports anonymous pulls. The example looks up the latest
+GitHub release once. It checks the signature against the release workflow,
+matches the provenance to the tagged commit and verifies the signed
+software bill of materials for each platform. To choose a specific release, replace the `tag=...`
+line with the exact Git tag, including its leading `v`.
+
+```bash
+(
+  set -eo pipefail
+  project=echothreellc/omarchy-omarpn
+  repo=ghcr.io/echothreellc/omarpn-mcp
+  tag=$(gh release view -R "$project" --json tagName --jq .tagName)
+  sha=$(gh api "repos/$project/commits/$tag" --jq .sha)
+  digest=$(crane digest "$repo:${tag#v}")
+  image="$repo@$digest"
+  identity="https://github.com/$project/.github/workflows/test.yml@refs/tags/$tag"
+  verify=(--certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com)
+  cosign verify "${verify[@]}" "$image" >/dev/null
+  cosign verify-attestation "${verify[@]}" --type slsaprovenance1 "$image" |
+    jq -e --arg sha "$sha" 'if type == "array" then .[] else . end |
+      .payload | @base64d | fromjson |
+      any(.predicate.buildDefinition.resolvedDependencies[]; .digest.gitCommit == $sha)' >/dev/null
+  platforms=$(crane manifest "$image" | jq -er '.manifests[].digest')
+  for platform_digest in $platforms; do
+    cosign verify-attestation "${verify[@]}" --type spdxjson "$repo@$platform_digest" >/dev/null
+  done
+  printf 'Verified %s (%s)\nimage="%s"\n' "$tag" "$sha" "$image"
+)
+```
+
+Stop if any step fails. If the release image is still being published,
+retry later. Copy and run the final `image="..."` line in your shell.
+It pins the signed **index digest** for both platforms.
+
+Pull the verified index once with `docker pull "$image"` or `podman pull "$image"`.
+
+In the [Codex configuration](#codex-launch), replace the entire
+`ghcr.io/echothreellc/omarpn-mcp:latest` reference with the output of
+`echo "$image"`, keeping the TOML quotes. Restart Codex. To upgrade a
+pinned installation, repeat verification and pull, update the digest
+in the configuration and restart Codex.

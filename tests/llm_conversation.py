@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -34,7 +35,8 @@ class Fixture(Provider):
 
 def exercise(root, server, execution):
     env = dict(HOME=str(root), XDG_CONFIG_HOME=str(root), XDG_STATE_HOME=str(root),
-               XDG_CACHE_HOME=str(root), TERM="xterm", LC_ALL="C.UTF-8", PATH=os.defpath)
+               XDG_CACHE_HOME=str(root), TERM="xterm", LC_ALL="en_US.UTF-8" if sys.platform == "darwin" else "C.UTF-8",
+               PATH=os.defpath, SSH_CONNECTION="isolated")
     for name in ("ASAN_OPTIONS", "LSAN_OPTIONS", "UBSAN_OPTIONS"):
         if name in os.environ:
             env[name] = os.environ[name]

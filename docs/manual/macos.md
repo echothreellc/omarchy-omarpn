@@ -1,0 +1,80 @@
+# OmaRPN on Apple silicon
+
+[Manual](README.md) · [Command line](cli.md) · [Full-screen calculator](tui.md)
+
+Install both terminal clients from the [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
+on Apple silicon. Homebrew builds the formula from source.
+
+```sh
+brew install echothreellc/tap/omarpn
+omarpn-cli --version
+omarpn-tui
+```
+
+Use Terminal.app
+for v0.9.2. We haven't verified iTerm2 or Ghostty on macOS. The desktop app, MCP
+server and Intel Macs are outside this release.
+
+## Try a development build
+
+Use an arm64 shell with Apple's Command Line Tools and Homebrew. Run these
+commands in zsh from the root of a development checkout. This builds both
+clients under `build/mac` and leaves any installed copy alone.
+
+```sh
+brew install cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite
+(
+  set -e
+  test "$(uname -m)" = arm64
+  mkdir -p build/vec
+  curl -fsSL --retry 3 -o build/vec/source.tar.gz \
+    https://github.com/asg017/sqlite-vec/releases/download/v0.1.9/sqlite-vec-0.1.9-amalgamation.tar.gz
+  echo "3acd67cb4aff080c7050926fd3cf8227905fe5b7ee3829d8ee5024ab1283cf61  build/vec/source.tar.gz" | shasum -a 256 -c -
+  tar -xzf build/vec/source.tar.gz -C build/vec sqlite-vec.c sqlite-vec.h
+  for lib in qtbase libmpc mpfr gmp libedit ncurses sqlite; do
+    prefix=$(brew --prefix "$lib")
+    export CMAKE_PREFIX_PATH="$prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+    export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  done
+  sqlite=$(brew --prefix sqlite)
+  cmake -S . -B build/mac -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON -DOMARPN_BUILD_MCP=OFF \
+    -DSQLite3_INCLUDE_DIR="$sqlite/include" -DSQLite3_LIBRARY="$sqlite/lib/libsqlite3.dylib" \
+    -DOMARPN_SQLITE_VEC_DIR="$PWD/build/vec"
+  cmake --build build/mac --parallel 3 --target omarpn-cli omarpn-tui
+)
+```
+
+The build includes sqlite-vec for optional [model retrieval](models.md#retrieval-diagnostics).
+Both SQLite paths point to Homebrew so CMake cannot pair its library with
+older headers from a framework such as Mono. Stop if the checksum fails. Ordinary calculations work offline.
+
+## Try both clients
+
+```sh
+build/mac/omarpn-cli '1/3_hr 1_min convert'
+build/mac/omarpn-cli --fresh --no-config
+build/mac/omarpn-tui --fresh --no-config
+```
+
+The first command prints `20_min`. At the interactive prompt, try
+`.3_hr 1_min convert` for `18_min`. Enter `/quit` before starting the
+other client. These examples leave your saved stack untouched.
+
+For a persistent session, omit `--fresh`. Enter `1/3` in the CLI, quit,
+then start the TUI to see the same fraction. Both clients use
+[the same settings and sessions](sessions.md). The default locations are
+`~/.config/omarpn-cli/` and `~/.local/state/omarpn-cli/`. Keep those
+directories when replacing a build.
+
+## Inspect and copy a value
+
+Use a terminal at least 40 columns wide and 10 rows high. If **F11** moves
+your windows aside to show the desktop, press **F11** again to bring them
+back. You can leave your Mac keyboard settings unchanged.
+
+1. At the TUI prompt, press **Ctrl+O**, type `inspector` and press **Return**.
+2. In the [Stack Inspector](tui.md#stack-inspector), use the arrow keys to select a value.
+3. Press **Y** to copy the stored value to the Mac clipboard with `pbcopy`.
+   Switch to another app and press **Command+V** to paste.
+
+Over SSH, **Y** displays the value for selection in your terminal instead.

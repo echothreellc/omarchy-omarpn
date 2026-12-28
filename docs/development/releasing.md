@@ -181,6 +181,16 @@ LANG=en_US.UTF-8 bin/sanitize
 gh pr checks "$branch" --watch
 ```
 
+- [ ] Confirm the separate **Apple silicon** workflow passed for the reviewed
+  PR, including both builds, the precision comparison and the temporary tap.
+  It runs alongside the Arch jobs. If GitHub reports that a hosted runner
+  never acquired a job, use `gh run rerun RUN_ID --failed` on that same
+  revision. Inspect actual test failures before retrying. Record the attempt
+  number, macOS version and installed dependency versions.
+- [ ] Complete [hands-on terminal acceptance](../proposals/CROSS_PLATFORM.md#develop-on-omarchy-and-build-on-macos)
+  in Terminal.app on Apple silicon for v0.9.2. Record clipboard and SSH behavior, resize,
+  translated text, intercepted shortcuts and restoration after cancellation.
+
 ## Phase C — Merge, publish and verify
 
 Merge only the reviewed head. Publishing starts when the version tag is pushed.
@@ -204,6 +214,9 @@ bin/package "$tag" --check-tag
 gh run list --workflow test.yml --event push --branch main --commit "$commit"
 read -rp 'Main run ID: ' main_run
 gh run watch "$main_run" --exit-status
+mac_run=$(gh run list --repo "$repo" --workflow macos.yml --event push \
+  --branch main --commit "$commit" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+test -n "$mac_run" && gh run watch "$mac_run" --repo "$repo" --exit-status
 ```
 
 ### Publish the verified commit
@@ -214,6 +227,9 @@ gh run watch "$main_run" --exit-status
 
 ```bash
 bin/release-check "$tag"
+# Reuse only the Mac result for the exact main push being tagged.
+test "$(gh run view "$mac_run" --repo "$repo" --json headSha,headBranch,event,conclusion \
+  --jq '[.headSha,.headBranch,.event,.conclusion] | join(" ")')" = "$commit main push success"
 test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$commit"
 git tag --list "$tag"
 git ls-remote --tags origin "refs/tags/$tag"
@@ -248,11 +264,11 @@ gh release view "$tag" --repo "$repo"
 - [ ] For container releases, verify anonymous pulls of
   `ghcr.io/echothreellc/omarpn-mcp`, both platform manifests, the signed
   index digest, provenance, release aliases and offline stdio smoke tests.
-  Verify the [signature, provenance and platform SBOMs](../manual/mcp.md#verify-and-pull).
-  Record the signed index digest alongside the release revision. After
-  publication, update the version and all three digest references in the
-  manual together on the next development branch. Keep the previous
-  verified example until the new digest is available.
+  Verify the [signature, provenance and platform SBOMs](../manual/mcp.md#advanced-deployment-image-verification-and-pinning).
+  Record the signed index digest alongside the release revision. Run the
+  manual’s discovery example and check that the tag, commit and index
+  digest match the published release. For a release other than the latest,
+  select its tag explicitly.
 
 - [ ] Download the four published assets and both CI artifacts into a fresh
   directory. Verify each package against the release and compare every
@@ -276,7 +292,10 @@ gh release view "$tag" --repo "$repo"
     cmp "$package" "../ci/release-$arch/$package"
     cmp "$source" "../ci/release-$arch/$source"
   done
+  gh release verify-asset "$tag" "$source" --repo "$repo"
   cat SHA256SUMS
+  cd ../../..
+  bin/homebrew-formula "$work/published/$source" > "$work/omarpn.rb"
 )
 ```
 
@@ -287,6 +306,33 @@ gh release view "$tag" --repo "$repo"
   print command. The matching package and checksum must reach the print
   command. A missing entry or changed digest must stop before it.
 - [ ] Check that the roadmap still lists outstanding work.
+
+### Update the Homebrew tap
+
+- [ ] Review the generated `omarpn.rb` in the verification directory printed
+  above. Check the release URL, version, archive digest and pinned sqlite-vec
+  resource. Never publish a local test URL. Submit the file as
+  `Formula/omarpn.rb` in [the tap](https://github.com/echothreellc/homebrew-tap).
+  Review the change and record the merged tap commit.
+- [ ] On a clean Apple silicon Mac, install from the tap outside the checkout.
+  Check both clients, completions, the manual and `/llm retrieval status`.
+  Test a real upgrade from the previous formula when one exists. Save
+  `1/3` in the old CLI, close it and resume in the upgraded TUI. Confirm
+  history, settings and cache reuse. A CI revision upgrade exercises
+  Homebrew packaging but cannot establish cross-version compatibility.
+
+```bash
+brew tap echothreellc/tap
+brew audit echothreellc/tap/omarpn
+brew install --build-from-source echothreellc/tap/omarpn
+brew test echothreellc/tap/omarpn
+omarpn-cli --version
+omarpn-tui --version
+```
+
+- [ ] Record the installation evidence and supported macOS and terminal
+  versions. On the first release, replace the pending notice in the tap
+  README with the verified installation command.
 
 ### Write the release retrospective
 

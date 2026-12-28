@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QStandardPaths>
 #include <QProcess>
+#include <cerrno>
 #include <csignal>
 #include <cwchar>
 #include <cwctype>
@@ -70,11 +71,24 @@ bool Screen::open(bool color, bool highlight) {
     sigemptyset(&action.sa_mask);
     for (int signal : {SIGWINCH, SIGCONT, SIGTSTP, SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGPIPE})
         if (sigaction(signal, &action, nullptr)) return false;
+    // ncurses on Darwin can leave the shell's original control flags changed.
+    termios original{};
+    if (tcgetattr(STDIN_FILENO, &original)) return false;
+    shellMode = original;
     terminal = newterm(nullptr, stdout, stdin);
     if (!terminal) return false;
     if (!tigetstr("cup") || !tigetstr("smcup") || !tigetstr("rmcup") ||
         cbreak() == ERR || noecho() == ERR || nonl() == ERR || keypad(stdscr, true) == ERR)
         return false;
+#ifdef Q_OS_MACOS
+    // Darwin still handles Ctrl+O (discard), Ctrl+Y (delayed suspend) and
+    // Ctrl+T (status) in cbreak mode. Preserve ISIG and flow control.
+    termios programMode{};
+    if (tcgetattr(STDIN_FILENO, &programMode)) return false;
+    programMode.c_lflag &= ~IEXTEN;
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &programMode) || def_prog_mode() == ERR)
+        return false;
+#endif
     curs_set(1);
     set_escdelay(40);
     if (color && has_colors() && start_color() == OK && use_default_colors() == OK) {
@@ -102,14 +116,17 @@ bool Screen::open(bool color, bool highlight) {
     define_key("\033[13;2u", KEY_MAX + 6);
     define_key("\033[27;2;13~", KEY_MAX + 6);
     pasteSupported = define_key("\033[200~", pasteBegin) == OK && define_key("\033[201~", pasteEnd) == OK;
+    const bool local = qEnvironmentVariableIsEmpty("SSH_CONNECTION") &&
+                       qEnvironmentVariableIsEmpty("SSH_CLIENT") && qEnvironmentVariableIsEmpty("SSH_TTY");
+#ifdef Q_OS_MACOS
+    if (local) clipboard = QStandardPaths::findExecutable("pbcopy");
+#else
     const auto display = qEnvironmentVariable("WAYLAND_DISPLAY");
     const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
     const bool wayland = !display.isEmpty() && (QDir::isAbsolutePath(display) || !runtime.isEmpty()) &&
                          QFileInfo::exists(QDir(runtime).filePath(display));
-    if (wayland &&
-        qEnvironmentVariableIsEmpty("SSH_CONNECTION") && qEnvironmentVariableIsEmpty("SSH_CLIENT") &&
-        qEnvironmentVariableIsEmpty("SSH_TTY"))
-        clipboard = QStandardPaths::findExecutable("wl-copy");
+    if (local && wayland) clipboard = QStandardPaths::findExecutable("wl-copy");
+#endif
     pasteMode(true);
     return resize();
 }
@@ -121,7 +138,11 @@ bool Screen::copyText(const QString &text) {
     QProcess writer;
     writer.setStandardOutputFile(QProcess::nullDevice());
     writer.setStandardErrorFile(QProcess::nullDevice());
+#ifdef Q_OS_MACOS
+    writer.start(clipboard);
+#else
     writer.start(clipboard, {"--type", "text/plain;charset=utf-8"});
+#endif
     if (!writer.waitForStarted(1000)) return false;
     const auto bytes = text.toUtf8();
     const auto sent = writer.write(bytes);
@@ -137,12 +158,21 @@ bool Screen::copyText(const QString &text) {
     return true;
 }
 
+bool Screen::restoreShell() const {
+    if (!shellMode) return true;
+    while (tcsetattr(STDIN_FILENO, TCSANOW, &*shellMode) != 0)
+        if (errno != EINTR) return false;
+    return true;
+}
+
 Screen::~Screen() {
-    if (!terminal) return;
-    pasteMode(false);
-    curs_set(1);
-    endwin();
-    delscreen(terminal);
+    if (terminal) {
+        pasteMode(false);
+        curs_set(1);
+        endwin();
+        delscreen(terminal);
+    }
+    restoreShell();
 }
 
 bool Screen::resize() {
@@ -167,6 +197,7 @@ Event Screen::next(int timeout) {
         pasteMode(false);
         curs_set(1);
         endwin();
+        if (!restoreShell()) return {Key::Error};
         raise(SIGSTOP);
         if (reset_prog_mode() == ERR) return {Key::Error};
         pasteMode(true);
@@ -653,7 +684,7 @@ bool Screen::runEditor(const QString &executable, const QStringList &arguments) 
     editor.setInputChannelMode(QProcess::ForwardedInputChannel);
     pasteMode(false);
     curs_set(1);
-    const bool released = endwin() == OK;
+    const bool released = endwin() == OK && restoreShell();
     bool success = false;
     if (released) {
         editor.start(executable, arguments);

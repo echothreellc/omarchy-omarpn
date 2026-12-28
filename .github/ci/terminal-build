@@ -1,0 +1,61 @@
+#!/bin/bash
+set -euo pipefail
+
+vec=""
+args=(-DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=ON -DOMARPN_BUILD_MCP=OFF
+      -DCMAKE_REQUIRE_FIND_PACKAGE_SQLite3=ON)
+if [[ $(uname -s) == Darwin ]]; then
+  # Frameworks such as Mono can supply an unrelated sqlite3.h before Homebrew.
+  sqlite=$(brew --prefix sqlite)
+  vec="$PWD/build/vec"
+  args+=("-DSQLite3_INCLUDE_DIR=$sqlite/include" "-DSQLite3_LIBRARY=$sqlite/lib/libsqlite3.dylib")
+  mkdir -p "$vec"
+  curl -fsSL --retry 3 -o "$vec/source.tar.gz" \
+    https://github.com/asg017/sqlite-vec/releases/download/v0.1.9/sqlite-vec-0.1.9-amalgamation.tar.gz
+  echo "3acd67cb4aff080c7050926fd3cf8227905fe5b7ee3829d8ee5024ab1283cf61  $vec/source.tar.gz" | shasum -a 256 -c -
+  tar -xzf "$vec/source.tar.gz" -C "$vec" sqlite-vec.c sqlite-vec.h
+  test "$(uname -m)" = arm64
+  export CXX="$(xcrun --find clang++)"
+  for lib in qtbase libmpc mpfr gmp libedit ncurses sqlite; do
+    prefix=$(brew --prefix "$lib")
+    export CMAKE_PREFIX_PATH="$prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+    export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  done
+fi
+pkg-config --modversion gmpxx mpfr libedit ncursesw sqlite3
+cmake -S . -B build "${args[@]}" -DOMARPN_SQLITE_VEC_DIR="$vec"
+cmake --build build --parallel 3 --target omarpn-cli omarpn-tui omarpn_numeric
+if [[ $(uname -s) == Darwin ]]; then
+  grep -E '^(MPC_|SQLite3_|Qt6_DIR|pkgcfg_lib_)' build/CMakeCache.txt
+  for binary in build/omarpn-{cli,tui}; do
+    lipo "$binary" -verify_arch arm64
+    otool -L "$binary" | tee "$binary.links"
+    grep -F "$(brew --prefix sqlite)/" "$binary.links"
+  done
+fi
+command -v zsh
+ctest --test-dir build --output-on-failure --no-tests=error -R '^(version-omarpn-(cli|tui)|headless|cli-portable|completion-cli|completion-zsh|tui|completion-tui)$'
+MPMATH_NOGMPY=1 PYTHONPATH=build/numeric-deps python3 -B tests/numeric.py --seed 902
+
+# copyText exposes stored digits independently of the display precision.
+build/omarpn_numeric > build/precision.txt <<'RPN'
+1 7 /
+2 sqrt
+pi
+1 exp
+1 3 / 3 *
+RPN
+cat build/precision.txt
+python3 - <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import os
+data = Path("build/precision.txt").read_bytes()
+rows = data.splitlines()
+if len(rows) != 5 or any(len(row.replace(b".", b"").lstrip(b"0")) < 64 or
+                         not row.replace(b".", b"", 1).isdigit() for row in rows):
+    raise SystemExit("Expected five results with at least 64 significant digits")
+if "GITHUB_OUTPUT" in os.environ:
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print("precision=" + sha256(data).hexdigest(), file=output)
+PY

@@ -279,7 +279,11 @@ static QString vectorIssue(Llm::Cache::VectorStatus status) {
     case Status::NoSQLite: return QObject::tr("Use an OmaRPN build with SQLite support.");
     case Status::Missing: return "yay -S --needed sqlite-vec";
     case Status::Unsafe: return QObject::tr("Check ownership and permissions on /usr/lib and /usr/lib/vec0.so.");
+#ifdef SQLITE_VEC_STATIC
+    case Status::LoadFailed:
+#else
     case Status::LoadFailed: return QObject::tr("Cannot load /usr/lib/vec0.so. Check SQLite and sqlite-vec compatibility.");
+#endif
     case Status::TestFailed: return QObject::tr("The vector search test failed. Check the sqlite-vec installation.");
     }
     Q_UNREACHABLE();

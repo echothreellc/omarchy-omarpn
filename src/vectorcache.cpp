@@ -7,6 +7,9 @@
 #include <algorithm>
 #ifdef OMARPN_SQLITE
 #include <sqlite3.h>
+#ifdef SQLITE_VEC_STATIC
+#include <sqlite-vec.h>
+#endif
 #include <fcntl.h>
 #include <sys/file.h>
 #include <QThread>
@@ -121,6 +124,14 @@ struct Statement {
 
 // Keep extension code separate from the on-disk cache and its schema.
 VectorStatus loadVector(Database &db) {
+    Database candidate;
+#ifdef SQLITE_VEC_STATIC
+    if (sqlite3_open(":memory:", &candidate.db) != SQLITE_OK) return VectorStatus::LoadFailed;
+    char *error = nullptr;
+    const int rc = sqlite3_vec_init(candidate.db, &error, nullptr);
+    sqlite3_free(error);
+    if (rc != SQLITE_OK) return VectorStatus::LoadFailed;
+#else
     constexpr auto extension = "/usr/lib/vec0.so";
     struct stat library{}, directory{};
     if (::lstat("/usr/lib", &directory) || !S_ISDIR(directory.st_mode)) return VectorStatus::Unsafe;
@@ -130,13 +141,13 @@ VectorStatus loadVector(Database &db) {
         ((library.st_mode | directory.st_mode) & 0022) ||
         (geteuid() != 0 && (::access(extension, W_OK) == 0 || ::access("/usr/lib", W_OK) == 0)))
         return VectorStatus::Unsafe;
-    Database candidate;
     if (sqlite3_open(":memory:", &candidate.db) != SQLITE_OK ||
         sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 1, nullptr) != SQLITE_OK)
         return VectorStatus::LoadFailed;
     const int rc = sqlite3_load_extension(candidate.db, extension, "sqlite3_vec_init", nullptr);
     if (sqlite3_db_config(candidate.db, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, 0, nullptr) != SQLITE_OK ||
         rc != SQLITE_OK) return VectorStatus::LoadFailed;
+#endif
     Statement test;
     if (!test.prepare(candidate, "SELECT vec_distance_cosine('[1,0]', '[1,0]')") ||
         sqlite3_step(test.s) != SQLITE_ROW || sqlite3_column_type(test.s, 0) != SQLITE_FLOAT ||
