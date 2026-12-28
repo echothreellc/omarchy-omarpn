@@ -188,7 +188,7 @@ and the checks in the [release checklist](docs/development/releasing.md).
 - [ ] **18. Correct retry accounting.** Exclude jobs carried over from earlier
   attempts in `bin/ci-timings`. Test the v0.9.0 public image retry.
 - [ ] Investigate the intermittent decimal coverage miss from
-  [v0.9.1](docs/development/releases/v0.9.1.md#lessons) and v0.9.2.
+  [v0.9.1](docs/development/releases/v0.9.1.md#lessons) and [v0.9.2](docs/development/releases/v0.9.2.md#lessons).
   On the next failure, inspect `decimal.cpp.gcov` in the
   `engine-lines-ARCH-attempt-N` artifact for the failed attempt.
 - [ ] Select retry artifacts by attempt and artifact ID when names repeat.
@@ -305,6 +305,7 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
+- [ ] Verify an upgrade from the published v0.9.2 Homebrew formula on the next release, including exact fractions, history, settings and cache reuse.
 - [ ] [Port the CLI and TUI to native Windows](docs/proposals/CROSS_PLATFORM.md#phase-2--native-windows-cli-and-tui) and qualify a portable ZIP.
 - [ ] [Package the CLI and TUI in one terminal image](docs/proposals/TERMINAL_CONTAINERS.md) and verify persistent sessions, rendering and upgrades on macOS and Windows.
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
@@ -331,6 +332,8 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 ## Completed
 
 ### [v0.9.2](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.2)
+
+[Release retrospective and verified container digest](docs/development/releases/v0.9.2.md)
 
 - [x] Install the native CLI and TUI together on Apple silicon with Homebrew. The formula includes shell completions, the manual and sqlite-vec for local retrieval.
 - [x] Resume an exact fraction saved in the CLI from the TUI. Use the Stack Inspector to copy values to the Mac clipboard in Terminal.app.

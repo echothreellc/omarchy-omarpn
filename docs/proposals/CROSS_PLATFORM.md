@@ -1,6 +1,6 @@
 # OmaRPN on macOS, Windows, and iOS
 
-**Phase 1 in progress · Target v0.9.2.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
+**Phase 1 shipped in v0.9.2.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
 **Omarchy is OmaRPN’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
 
@@ -19,11 +19,10 @@ any files. No Docker runtime or desktop installation should be required.
 Keep [terminal containers](TERMINAL_CONTAINERS.md) available as a separate
 distribution proposal for isolated use.
 
-### Proposed Homebrew experience
+### Homebrew experience
 
-These are acceptance examples for a future [third-party tap](https://docs.brew.sh/Taps).
-The [tap](https://github.com/echothreellc/homebrew-tap) exists. Publish installation instructions
-only after a clean Mac passes this sequence.
+Install the CLI and TUI from the [public tap](https://github.com/echothreellc/homebrew-tap).
+Use the last two commands once a newer release is available.
 
 ```sh
 brew install echothreellc/tap/omarpn
@@ -150,7 +149,7 @@ for native builds. Reserve hands-on Mac testing for the installed experience.
 | Send scripted key sequences and test clipboard fallback | Check intercepted shortcuts, mouse selection and copying into another application |
 | Verify package contents, session recovery and upgrades | Resume the CLI session in the TUI after a real Homebrew upgrade |
 
-For the first hands-on trial, follow the [Homebrew experience](#proposed-homebrew-experience)
+For hands-on trials, follow the [Homebrew experience](#homebrew-experience)
 without a source checkout or developer shell settings. Record any extra
 setup needed. A green CI run alone cannot establish how the host terminal
 renders cells or delivers keyboard and mouse events.
@@ -190,21 +189,14 @@ renders cells or delivers keyboard and mouse events.
   CLI-to-TUI session recovery, removal and audit on Apple silicon.
   The [formula template](../../packaging/homebrew/omarpn.rb.in) includes
   both terminal clients, completions, the manual and static sqlite-vec.
-  Publication to the [public tap](https://github.com/echothreellc/homebrew-tap)
-  waits for verified release assets in 1E. Defer bottles until after v0.9.2.
-- [ ] **1E. Qualify a release.** The development build at `31cd81e` passed
-  the sqlite-vec probe, vector cache tests and both CLI and TUI conversation
-  suites on the MacBook Air. Test the packaged binaries without a
-  checkout. Resume a saved exact fraction across clients and versions.
-  Verify model diagnostics, cache recovery, cancellation and consent with
-  loopback providers. Document unsupported features before shipping.
-  Record macOS versions, CPU, terminal and dependency versions. Intel
-  Macs are outside the support matrix. Update the
-  tap from verified release assets and test a fresh install from the tap.
-  Add these checks to the release checklist for v0.9.2 and later releases.
-  Run Mac qualification alongside Arch CI and verify the successful Mac run
-  on the exact main commit before tagging. Retry failed jobs after runner
-  allocation timeouts.
+  The first release builds from source. Bottles remain deferred.
+- [x] **1E. Qualify a release.** The development build at `31cd81e` passed
+  the sqlite-vec probe, vector cache tests and both conversation suites
+  on the MacBook Air. The [verified main build](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52226130198)
+  passed before tagging. The [clean installation](https://github.com/echothreellc/homebrew-tap/actions/runs/52229134989)
+  from the public tap passed outside a checkout, including local retrieval
+  and exact fraction recovery. See the [release retrospective](../development/releases/v0.9.2.md#apple-silicon).
+  Test a cross-version upgrade when a second formula version is available.
 
 ### Native MCP for Codex
 
