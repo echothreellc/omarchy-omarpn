@@ -71,16 +71,19 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
-    if (session)
-        session->watchWindow(qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()));
-
+    auto *desktop = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
 #ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
         const auto hyprctl = QStandardPaths::findExecutable("hyprctl");
-        if (!hyprctl.isEmpty())
-            floatOnFirstFrame(qobject_cast<QQuickWindow *>(engine.rootObjects().first()), hyprctl);
-    }
+        if (!hyprctl.isEmpty()) {
+            floatOnFirstFrame(desktop, hyprctl);
+            if (session && !session->temporary())
+                watchFloatingSize(desktop, hyprctl, [&session](QSize size) { session->rememberSize(size); });
+        }
+    } else
 #endif
+    if (session)
+        session->watchWindow(desktop);
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,

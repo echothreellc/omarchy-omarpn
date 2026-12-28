@@ -395,6 +395,40 @@ private slots:
     }
 
 #ifdef Q_OS_LINUX
+    void onlyRememberFloatingSize() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto command = fakeHyprctl(dir.path());
+        const auto response = dir.filePath("response.json");
+        const auto calls = dir.filePath("calls");
+        QQuickWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QList<QSize> sizes;
+        watchFloatingSize(&window, command, [&](QSize size) { sizes.append(size); });
+        auto resize = [&](bool floating, int fullscreen, int clientState, int width) {
+            const auto clients = QStringLiteral(
+                R"([{"pid":-1,"floating":true,"fullscreen":0,"size":[500,800]},)"
+                R"({"pid":%1,"floating":%2,"fullscreen":%3,"fullscreenClient":%4,"size":[%5,710]}])")
+                .arg(QCoreApplication::applicationPid()).arg(floating ? "true" : "false")
+                .arg(fullscreen).arg(clientState).arg(width);
+            QVERIFY(write(response, clients.toUtf8()));
+            const auto count = lines(calls);
+            window.resize(width, 710);
+            QTRY_VERIFY(lines(calls) > count);
+        };
+        resize(true, 0, 0, 380);
+        QTRY_COMPARE(sizes.size(), 1);
+        resize(false, 0, 0, 390);
+        resize(true, 2, 2, 400);
+        resize(true, 1, 0, 410);
+        resize(true, 0, 2, 420);
+        resize(true, 0, 0, 430);
+        QTRY_COMPARE(sizes.size(), 2);
+        QCOMPARE(sizes.first(), QSize(380, 710));
+        QCOMPARE(sizes.last(), QSize(430, 710));
+    }
+
     void floatingTargetsOnlyThisProcessOnce() {
         QTemporaryDir dir;
         const QString command = dir.filePath("hyprctl");

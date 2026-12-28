@@ -4,8 +4,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QWindow>
-#include <QScreen>
-#include <QGuiApplication>
 
 static constexpr int preferencesVersion = 1;
 
@@ -83,25 +81,17 @@ QVariantMap DesktopSession::initialProperties(QSize available) const {
     return properties;
 }
 
+void DesktopSession::rememberSize(QSize size) {
+    if (temporary() || size.width() < 292 || size.height() < 440) return;
+    pendingSize = size;
+    timer.start();
+}
+
 void DesktopSession::watchWindow(QWindow *window) {
     if (temporary() || !window) return;
     auto resized = [this, window] {
-        if (!window->isVisible()) return;
-        // Hyprland can report a floating Wayland client as maximized even
-        // when its frame is well inside the work area.
-        if (window->windowState() != Qt::WindowNoState) {
-            if (window->windowState() != Qt::WindowMaximized ||
-                !QGuiApplication::platformName().startsWith("wayland") ||
-                qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") || !window->screen())
-                return;
-            const QSize area = window->screen()->availableSize();
-            // Allow for the panel and compositor gaps on a maximized window.
-            constexpr int margin = 64;
-            if (window->width() >= area.width() - margin && window->height() >= area.height() - margin)
-                return;
-        }
-        pendingSize = window->size();
-        timer.start();
+        if (window->isVisible() && window->windowState() == Qt::WindowNoState)
+            rememberSize(window->size());
     };
     QObject::connect(window, &QWindow::widthChanged, &timer, resized);
     QObject::connect(window, &QWindow::heightChanged, &timer, resized);

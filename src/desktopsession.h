@@ -14,6 +14,7 @@ public:
     DesktopSession(Backend &backend, QSettings &settings);
     QVariantMap initialProperties(QSize available) const;
     void watchWindow(QWindow *window);
+    void rememberSize(QSize size);
     bool temporary() const { return !lock.isLocked(); }
 
 private:

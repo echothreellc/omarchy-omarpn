@@ -11,7 +11,7 @@ On macOS, use **Command** for the **Ctrl** shortcuts in this guide.
 See the [experimental desktop build](macos.md#experimental-desktop-app)
 for installation on Apple silicon.
 
-On Hyprland, the calculator requests a centered floating window at the last saved size. On first launch it opens at 416 × 620 with seven visible stack levels. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+On Hyprland, the calculator requests a centered floating window at the last saved size. On first launch it opens at 416 × 620 with seven visible stack levels. **Super+T** toggles tiling. Closing a tiled window preserves the last floating size. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
 
 ## Keypad
 
