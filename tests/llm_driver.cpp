@@ -30,7 +30,7 @@ static bool reserve() {
     return receive().value("approved").toBool();
 }
 
-static void wait(Client &client) {
+static void waitForClient(Client &client) {
     while (client.busy()) {
         QCoreApplication::processEvents();
         if (client.busy()) QThread::msleep(2);
@@ -88,7 +88,7 @@ static QJsonObject evaluateCase(Config &config, const QJsonObject &job) {
                                       {"input", response.inputTokens}});
     };
     workspace.confirmModel = [](const QString &) { return true; };
-    workspace.waitForModel = wait;
+    workspace.waitForModel = waitForClient;
     const auto answers = job.value("answers").toArray();
     int asked = 0;
     bool exhausted = false;
@@ -278,7 +278,7 @@ int main(int argc, char **argv) {
                     result.insert(selected.mode + "_selected", selected.ids.value(0));
                 }
             };
-            retrieval.retrieval("test", query, [](const QString &) { return true; }, wait);
+            retrieval.retrieval("test", query, [](const QString &) { return true; }, waitForClient);
             retrieval.observeRanking = {};
             emitObject(result);
             continue;
@@ -296,7 +296,7 @@ int main(int argc, char **argv) {
             Response result;
             if (!reserve()) return 2;
             auto error = client.start(list, [](const QString &) { return true; }, [&](Response r) { result = std::move(r); });
-            if (error == Error::None) wait(client);
+            if (error == Error::None) waitForClient(client);
             QJsonObject models;
             for (const auto &model : std::as_const(result.models)) models.insert(model, result.revisions.value(model));
             QJsonObject quantization;

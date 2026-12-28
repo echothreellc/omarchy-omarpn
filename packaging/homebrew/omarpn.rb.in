@@ -35,6 +35,7 @@ class Omarpn < Formula
                     "-DOMARPN_SQLITE_VEC_DIR=#{buildpath}/vec"
     system "cmake", "--build", "build", "--target", "omarpn-cli", "omarpn-tui"
     system "cmake", "--install", "build"
+    bash_completion.install Dir[share/"bash-completion/completions/omarpn-*"]
     doc.install "README.md", "ROADMAP.md", "docs"
   end
 

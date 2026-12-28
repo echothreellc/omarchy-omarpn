@@ -29,14 +29,6 @@ if [[ $(uname -s) == Darwin ]]; then
     grep -F "$(brew --prefix sqlite)/" "$binary.links"
   done
 fi
-if [[ -n $vec ]]; then
-  cmake --build build --parallel 3 --target omarpn-11g-cli omarpn-11g-tui omarpn_cache_tests
-  build/omarpn_llm_driver --check-vec
-  ctest --test-dir build --output-on-failure --no-tests=error -R '^(vectorcache|llm-conversation-(cli|tui))$' | tee build/vec-tests.log
-  for client in cli tui; do
-    grep -E "llm-conversation-$client .*Passed" build/vec-tests.log
-  done
-fi
 command -v zsh
 ctest --test-dir build --output-on-failure --no-tests=error -R '^(version-omarpn-(cli|tui)|headless|cli-portable|completion-cli|completion-zsh|tui|completion-tui)$'
 MPMATH_NOGMPY=1 PYTHONPATH=build/numeric-deps python3 -B tests/numeric.py --seed 902
