@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QStandardPaths>
 #include <QProcess>
+#include <cerrno>
 #include <csignal>
 #include <cwchar>
 #include <cwctype>
@@ -70,6 +71,10 @@ bool Screen::open(bool color, bool highlight) {
     sigemptyset(&action.sa_mask);
     for (int signal : {SIGWINCH, SIGCONT, SIGTSTP, SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGPIPE})
         if (sigaction(signal, &action, nullptr)) return false;
+    // ncurses on Darwin can leave the shell's original control flags changed.
+    termios original{};
+    if (tcgetattr(STDIN_FILENO, &original)) return false;
+    shellMode = original;
     terminal = newterm(nullptr, stdout, stdin);
     if (!terminal) return false;
     if (!tigetstr("cup") || !tigetstr("smcup") || !tigetstr("rmcup") ||
@@ -144,12 +149,21 @@ bool Screen::copyText(const QString &text) {
     return true;
 }
 
+bool Screen::restoreShell() const {
+    if (!shellMode) return true;
+    while (tcsetattr(STDIN_FILENO, TCSANOW, &*shellMode) != 0)
+        if (errno != EINTR) return false;
+    return true;
+}
+
 Screen::~Screen() {
-    if (!terminal) return;
-    pasteMode(false);
-    curs_set(1);
-    endwin();
-    delscreen(terminal);
+    if (terminal) {
+        pasteMode(false);
+        curs_set(1);
+        endwin();
+        delscreen(terminal);
+    }
+    restoreShell();
 }
 
 bool Screen::resize() {
@@ -174,6 +188,7 @@ Event Screen::next(int timeout) {
         pasteMode(false);
         curs_set(1);
         endwin();
+        if (!restoreShell()) return {Key::Error};
         raise(SIGSTOP);
         if (reset_prog_mode() == ERR) return {Key::Error};
         pasteMode(true);
@@ -660,7 +675,7 @@ bool Screen::runEditor(const QString &executable, const QStringList &arguments) 
     editor.setInputChannelMode(QProcess::ForwardedInputChannel);
     pasteMode(false);
     curs_set(1);
-    const bool released = endwin() == OK;
+    const bool released = endwin() == OK && restoreShell();
     bool success = false;
     if (released) {
         editor.start(executable, arguments);

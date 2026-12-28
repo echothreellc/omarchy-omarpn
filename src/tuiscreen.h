@@ -7,6 +7,7 @@
 #include "tuieditor.h"
 #include <QElapsedTimer>
 #include <optional>
+#include <termios.h>
 
 struct screen;
 namespace Terminal::Llm { struct QuestionDestination; }
@@ -141,6 +142,8 @@ private:
     QString clipboard;
     QElapsedTimer copied;
     screen *terminal = nullptr;
+    std::optional<termios> shellMode;
+    bool restoreShell() const;
     bool highlightInput = false;
     bool pasteSupported = false;
     bool pasting = false;

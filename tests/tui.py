@@ -59,7 +59,8 @@ def launch(*args, term="xterm-256color", flow=True, status=0):
                 term_session.send(b"+\r")
         yield term_session
         assert finish(proc, master, 4) == status
-        assert termios.tcgetattr(slave) == before, "shell modes changed"
+        after = termios.tcgetattr(slave)
+        assert after == before, ("shell modes changed", before, after)
     finally:
         if proc.poll() is None:
             proc.kill()

@@ -186,7 +186,8 @@ def terminal(env, *args, client=binary):
                 # Drain through the switch back to the normal screen.
                 term.expect("\x1b[?1049l")
             assert finish(proc, master, deadline - time.monotonic()) == 0
-            assert termios.tcgetattr(slave) == saved
+            restored = termios.tcgetattr(slave)
+            assert restored == saved, ("shell modes changed", saved, restored)
         finally:
             if proc.poll() is None:
                 proc.kill()

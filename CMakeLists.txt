@@ -149,6 +149,12 @@ foreach(frontend IN ITEMS cli tui)
   endif()
 endforeach()
 
+# Native Mac CI includes repeated process launches and loopback model requests.
+# Keep the individual PTY and provider deadlines in the tests intact.
+if(APPLE AND TARGET omarpn-tui)
+  set_tests_properties(tui llm-conversation-tui llm-conversation-cli PROPERTIES TIMEOUT 180)
+endif()
+
 # Generate independent adapters so CLI-only installs never advertise the TUI.
 function(omarpn_completion client shell destination name)
   set(file "${CMAKE_CURRENT_BINARY_DIR}/completions/${destination}/${name}")
