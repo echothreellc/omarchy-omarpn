@@ -343,9 +343,9 @@ The desktop and mobile refactor touches four areas.
 
 #### Experimental Mac desktop build
 
-This proposed developer build would let contributors test the shared
-desktop interface on Apple silicon as it evolves. The GUI build and
-installation steps still need verification on macOS.
+Contributors can build the shared desktop interface on Apple silicon with
+[`bin/mac-desktop`](../manual/macos.md#experimental-desktop-app). The
+experimental app uses Homebrew dependencies on the build Mac.
 
 1. Build the shared engine, keypad and Qt Quick interface from a local
    checkout using Homebrew libraries. Keep build products under `build/`

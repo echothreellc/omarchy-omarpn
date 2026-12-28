@@ -394,6 +394,7 @@ private slots:
         QVERIFY(catalog(static_cast<Profile>(99)).isEmpty());
     }
 
+#ifdef Q_OS_LINUX
     void floatingTargetsOnlyThisProcessOnce() {
         QTemporaryDir dir;
         const QString command = dir.filePath("hyprctl");
@@ -419,6 +420,7 @@ private slots:
         QTest::qWait(80);
         QCOMPARE(lines(log), 1);
     }
+#endif
     void themeReloadsAfterInstallation() {
         QTemporaryDir dir;
         const auto current = dir.filePath("current");
@@ -5351,6 +5353,9 @@ private slots:
             QVERIFY(!session.temporary());
             b.configure("significant", 1);
             b.press("multilineMatrices");
+            b.press("paste", "1/3");
+            b.press("stoB");
+            b.press("drop");
             for (auto key : {"1", "enter", "3", "/", "stoA"}) b.press(key);
             b.press("paste", nearOne);
             b.press("drop");
@@ -5373,6 +5378,11 @@ private slots:
         b.press("paste", "1");
         b.press("-");
         QCOMPARE(b.press("copy").copyText, "1e-63");
+        b.press("B");
+        QCOMPARE(b.press("copy").copyText, "1/3");
+        b.press("3");
+        b.press("*");
+        QCOMPARE(b.press("copy").copyText, "1");
     }
 
     void desktopSavesUnfinishedEntry() {
@@ -5474,6 +5484,7 @@ private slots:
         QCOMPARE(reopened.rows(), QStringList{"42"});
     }
 
+#ifdef Q_OS_LINUX
     void importsRpnCalcProfile() {
         QTemporaryDir home;
         QVERIFY(home.isValid());
@@ -5507,6 +5518,7 @@ private slots:
         legacy.sync();
         QCOMPARE(legacy.value("session").toByteArray(), original.save());
     }
+#endif
 
     void versionedSessionIntegrity() {
         QFile file(QFINDTESTDATA("fixtures/session-v1.bin"));

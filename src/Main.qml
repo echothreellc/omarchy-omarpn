@@ -1193,7 +1193,8 @@ ApplicationWindow {
                     objectName: "copy-literal"
                     visible: !!inspector.values.literal
                     text: (inspector.copied === "literal" ? "✓ " : "") + (inspector.values.matrix
-                        ? qsTr("Copy matrix") : inspector.values.vector ? qsTr("Copy vector") : qsTr("Copy value")) + "  (Ctrl+C)"
+                        ? qsTr("Copy matrix") : inspector.values.vector ? qsTr("Copy vector") : qsTr("Copy value"))
+                        + (Qt.platform.os === "osx" ? "  (⌘C)" : "  (Ctrl+C)")
                     Layout.fillHeight: false
                     Layout.preferredHeight: win.scaled(40)
                     operation: true

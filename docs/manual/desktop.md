@@ -7,6 +7,10 @@
 To check the desktop version from a shell, run `omarpn --version` or
 `omarpn -v`. Either flag works anywhere before `--` without a graphical display.
 
+On macOS, use **Command** for the **Ctrl** shortcuts in this guide.
+See the [experimental desktop build](macos.md#experimental-desktop-app)
+for installation on Apple silicon.
+
 On Hyprland, the calculator requests a centered 416 × 620 floating window with seven visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
 
 ## Keypad

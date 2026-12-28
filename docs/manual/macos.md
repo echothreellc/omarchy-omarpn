@@ -48,6 +48,29 @@ The build includes sqlite-vec for optional [model retrieval](models.md#retrieval
 Both SQLite paths point to Homebrew so CMake cannot pair its library with
 older headers from a framework such as Mono. Stop if the checksum fails. Ordinary calculations work offline.
 
+## Experimental desktop app
+
+From an Apple silicon checkout with the Command Line Tools and Homebrew,
+build and install the Qt Quick desktop app.
+
+```sh
+brew install cmake pkgconf qtbase qtdeclarative qtshadertools qtsvg gmp mpfr libmpc libedit librsvg
+bin/mac-desktop
+open ~/Applications/OmaRPN.app
+```
+
+The script builds under `build/mac-app`, installs a locally signed
+`OmaRPN.app` in your Applications folder and uses the Homebrew libraries
+on this Mac. To install elsewhere, pass an absolute directory to
+`bin/mac-desktop`. Quit OmaRPN before running the same command to rebuild
+it after pulling changes. The desktop session uses macOS preferences
+and stays separate from terminal sessions.
+
+Open OmaRPN from Finder or Spotlight. Pin it using **Options → Keep in
+Dock**. Try **3**, **Return**, **4**, **+** and expect **7**. Use
+**Command+C** and **Command+V** to copy and paste a value. See the
+[desktop manual](desktop.md) for the keypad and stack controls.
+
 ## Native MCP
 
 The development build supports the same eight tools over stdio, private Unix

@@ -20,6 +20,10 @@ Popup {
     font.pixelSize: Math.round(14 * scaleFactor)
     background: Rectangle { color: guide.panel; radius: guide.radius; border.color: guide.accent }
 
+    function shortcutLabel(label: string): string {
+        return Qt.platform.os === "osx" ? label.replace(/Ctrl\+Shift\+/g, "⌘⇧").replace(/Ctrl\+/g, "⌘") : label
+    }
+
     // Each section contains [key legends, description, optional example].
     readonly property var sections: [
         [qsTr("RPN introduction"), [
@@ -106,10 +110,10 @@ Popup {
             ["X / P / R",qsTr("Swap / π / square root")],
             ["S C T", "sin   cos   tan"],
             ["Backspace / Del",qsTr("Erase / drop")],
-            ["Ctrl+Del",qsTr("Clear stack")],
-            ["Ctrl+Z / Ctrl+Shift+Z",qsTr("Undo / redo")],
-            ["Ctrl+C / Ctrl+V",qsTr("Copy / paste")],
-            ["? / Esc, Ctrl+G / Ctrl+Q",qsTr("Help / close / quit")]
+            [shortcutLabel("Ctrl+Del"),qsTr("Clear stack")],
+            [shortcutLabel("Ctrl+Z / Ctrl+Shift+Z"),qsTr("Undo / redo")],
+            [shortcutLabel("Ctrl+C / Ctrl+V"),qsTr("Copy / paste")],
+            [shortcutLabel("? / Esc, Ctrl+G / Ctrl+Q"),qsTr("Help / close / quit")]
         ]]
     ]
     property int section: -1

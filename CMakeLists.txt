@@ -17,7 +17,7 @@ if(OMARPN_USE_CCACHE AND NOT DEFINED CMAKE_CXX_COMPILER_LAUNCHER AND NOT DEFINED
   endif()
 endif()
 
-option(OMARPN_BUILD_GUI "Build the Omarchy desktop application" ON)
+option(OMARPN_BUILD_GUI "Build the desktop application" ON)
 option(OMARPN_BUILD_TUI "Build the full-screen terminal calculator" ${OMARPN_BUILD_GUI})
 find_package(Qt6 REQUIRED COMPONENTS Core Network)
 find_package(PkgConfig REQUIRED)
@@ -187,10 +187,13 @@ if(NOT OMARPN_BUILD_GUI)
   return()
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Gui Network Qml Quick QuickControls2 DBus Test)
-add_library(omarpn_desktop STATIC src/desktopsession.cpp src/calculatorview.cpp src/theme.cpp src/translator.cpp src/floating.cpp)
+find_package(Qt6 REQUIRED COMPONENTS Gui Qml Quick QuickControls2 Test)
+add_library(omarpn_desktop STATIC src/desktopsession.cpp src/calculatorview.cpp src/theme.cpp src/translator.cpp)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(omarpn_desktop PRIVATE src/floating.cpp)
+endif()
 target_link_libraries(omarpn_desktop PUBLIC omarpn_core
-  Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
+  Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
 
 add_executable(omarpn src/main.cpp src/resources.qrc src/catalogs.qrc)
 target_link_libraries(omarpn PRIVATE omarpn_desktop)
@@ -206,12 +209,6 @@ add_test(NAME omarpn_tests COMMAND omarpn_tests)
 set_tests_properties(omarpn_tests PROPERTIES COST 79 ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=generic;QT_IM_MODULE=compose;QT_IM_MODULES=compose")
 
-# `cmake --install build --prefix ~/.local` puts the app in the launcher
-# before it is packaged; a package installs the same files under /usr.
-install(TARGETS omarpn RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES README.md ROADMAP.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
-install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DOCDIR} USE_SOURCE_PERMISSIONS)
-install(FILES share/omarpn.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # Use one drawing for the Omarchy template, Qt window and standalone icon.
 set(icon_template "${CMAKE_CURRENT_SOURCE_DIR}/share/omarpn.svg.tpl")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${icon_template}")
@@ -220,6 +217,35 @@ string(REPLACE "{{ background }}" "#18232e" icon "${icon}")
 string(REPLACE "{{ foreground }}" "#ecf1f6" icon "${icon}")
 string(REPLACE "{{ accent }}" "#65d5e8" icon "${icon}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/omarpn.svg" CONTENT "${icon}")
+if(APPLE)
+  find_program(RSVG_CONVERT rsvg-convert REQUIRED)
+  find_program(SIPS sips REQUIRED)
+  set(mac_icon "${CMAKE_CURRENT_BINARY_DIR}/OmaRPN.icns")
+  add_custom_command(OUTPUT "${mac_icon}"
+    COMMAND "${RSVG_CONVERT}" --width 512 --height 512 --output omarpn-icon.png omarpn.svg
+    COMMAND "${SIPS}" --setProperty format icns omarpn-icon.png --out "${mac_icon}"
+    DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/omarpn.svg"
+    VERBATIM)
+  set_source_files_properties("${mac_icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  target_sources(omarpn PRIVATE "${mac_icon}")
+  set_target_properties(omarpn PROPERTIES
+    OUTPUT_NAME OmaRPN
+    MACOSX_BUNDLE TRUE
+    MACOSX_BUNDLE_GUI_IDENTIFIER com.echothreellc.omarpn
+    MACOSX_BUNDLE_BUNDLE_NAME OmaRPN
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_ICON_FILE OmaRPN.icns)
+  install(TARGETS omarpn BUNDLE DESTINATION . COMPONENT mac-desktop)
+  return()
+endif()
+
+# `cmake --install build --prefix ~/.local` puts the app in the launcher
+# before it is packaged; a package installs the same files under /usr.
+install(TARGETS omarpn RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES README.md ROADMAP.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DOCDIR} USE_SOURCE_PERMISSIONS)
+install(FILES share/omarpn.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES "${icon_template}" DESTINATION ${CMAKE_INSTALL_DATADIR}/omarpn)
 install(PROGRAMS bin/omarpn-theme-icon DESTINATION ${CMAKE_INSTALL_BINDIR})
 # Omarchy manages the user hicolor link. Keep a local fallback in pixmaps

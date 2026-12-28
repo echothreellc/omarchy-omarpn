@@ -8,6 +8,11 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#ifdef Q_OS_MACOS
+#include <QGuiApplication>
+#include <QPalette>
+#include <QStyleHints>
+#endif
 #include <cmath>
 
 namespace {
@@ -46,6 +51,26 @@ double luminance(const QColor &c) {
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
     : QObject(parent),
       m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+#ifdef Q_OS_MACOS
+    if (directory.isEmpty() && hyprctl.isEmpty() && hyprlandEvents.isEmpty()) {
+        auto updateAppearance = [this] {
+            const QPalette palette = QGuiApplication::palette();
+            m_light = luminance(palette.color(QPalette::Window)) > .179;
+            m_colors = {
+                {"background", palette.color(QPalette::Window)},
+                {"foreground", palette.color(QPalette::WindowText)},
+                {"accent", palette.color(QPalette::Accent)},
+                {"selection", palette.color(QPalette::Highlight)},
+                {"muted", palette.color(QPalette::PlaceholderText)},
+            };
+            emit changed();
+        };
+        connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged,
+                this, updateAppearance, Qt::QueuedConnection);
+        updateAppearance();
+        return;
+    }
+#endif
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });

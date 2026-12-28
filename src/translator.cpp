@@ -14,8 +14,12 @@
 
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
     : QTranslator(parent),
-      m_languageFile(languageFile.isEmpty() ? QDir::homePath() + "/.config/omarchy/language" : languageFile),
+      m_languageFile(languageFile),
       m_catalogDirectory(catalogDirectory) {
+#if !defined(Q_OS_MACOS) || !defined(QT_GUI_LIB)
+    if (m_languageFile.isEmpty())
+        m_languageFile = QDir::homePath() + "/.config/omarchy/language";
+#endif
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -123,16 +127,32 @@ void Translator::reload() {
     // omarchy-language replaces the file, which drops it from the watch, and a
     // first pick creates it, and maybe its directory; watch the nearest
     // existing directory too and re-arm every time.
-    QString directory = QFileInfo(m_languageFile).absolutePath();
-    while (!QFileInfo::exists(directory) && directory != "/")
-        directory = QFileInfo(directory).absolutePath();
-    m_watcher.addPath(directory);
-    const bool hasLanguageFile = QFileInfo::exists(m_languageFile);
-    if (hasLanguageFile)
-        m_watcher.addPath(m_languageFile);
+    const bool usesSystemLanguage = m_languageFile.isEmpty();
+    const bool hasLanguageFile = !usesSystemLanguage && QFileInfo::exists(m_languageFile);
+    if (!usesSystemLanguage) {
+        QString directory = QFileInfo(m_languageFile).absolutePath();
+        while (!QFileInfo::exists(directory) && directory != "/")
+            directory = QFileInfo(directory).absolutePath();
+        m_watcher.addPath(directory);
+        if (hasLanguageFile)
+            m_watcher.addPath(m_languageFile);
+    }
 
     // The first explicit English selection can replace a different system locale.
-    const QString language = readLanguage(m_languageFile);
+    QString language = usesSystemLanguage ? QStringLiteral("en") : readLanguage(m_languageFile);
+    if (usesSystemLanguage) {
+        for (const auto &tag : QLocale::system().uiLanguages()) {
+            const QString regional = QLocale(tag).name().replace('_', '-');
+            const QString base = tag.section('-', 0, 0);
+            if (QFile::exists(m_catalogDirectory + "/" + regional + ".json"))
+                language = regional;
+            else if (QFile::exists(m_catalogDirectory + "/" + base + ".json"))
+                language = base;
+            else
+                continue;
+            break;
+        }
+    }
     if (language == this->language() && m_hasLanguageFile == hasLanguageFile)
         return;
     m_hasLanguageFile = hasLanguageFile;
@@ -163,7 +183,9 @@ void Translator::reload() {
     const QLocale locale = hasLanguageFile ? formatLocale(language) : QLocale::system();
     QLocale::setDefault(locale);
 #ifdef QT_GUI_LIB
-    QGuiApplication::setLayoutDirection(hasLanguageFile ? locale.textDirection() : Qt::LeftToRight);
+    QGuiApplication::setLayoutDirection(hasLanguageFile ? locale.textDirection()
+                                       : usesSystemLanguage ? QLocale(language).textDirection()
+                                                            : Qt::LeftToRight);
 #endif
     emit changed();
 }

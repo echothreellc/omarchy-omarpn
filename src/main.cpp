@@ -16,12 +16,18 @@
 #include "backend.h"
 #include "calculatorview.h"
 #include "desktopsession.h"
+#ifdef Q_OS_LINUX
 #include "floating.h"
+#endif
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+#ifdef Q_OS_MACOS
+    if (printVersionIfRequested(argc, argv, "OmaRPN")) return 0;
+#else
     if (printVersionIfRequested(argc, argv, "omarpn")) return 0;
+#endif
     // The screenshot launcher requests RHI first. Offscreen OpenGL can abort
     // before its software retry, triggering a desktop crash notification.
     if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen" &&
@@ -65,11 +71,13 @@ int main(int argc, char *argv[]) {
     if (engine.rootObjects().isEmpty())
         return 1;
 
+#ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
         const auto hyprctl = QStandardPaths::findExecutable("hyprctl");
         if (!hyprctl.isEmpty())
             floatOnFirstFrame(qobject_cast<QQuickWindow *>(engine.rootObjects().first()), hyprctl);
     }
+#endif
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,
