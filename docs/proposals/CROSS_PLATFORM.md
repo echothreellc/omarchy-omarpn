@@ -8,6 +8,9 @@ Preserve live Omarchy theme and language changes, launcher integration, keyboard
 
 Start with [native macOS terminal clients](#native-terminal-clients) through Homebrew, then Windows terminal clients. Follow with desktop and mobile work. Keep one repository, one version number, one numerical accuracy standard, and a shared release process.
 
+The [experimental Mac desktop build](#experimental-mac-desktop-build) can
+proceed independently without changing the release sequence.
+
 The [calculator engine](../../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../../src/cli.cpp) demonstrates that the engine can run independently of the desktop. [Qt supports all three target platforms](https://doc.qt.io/qt-6/supported-platforms.html). The first question to settle is how to build and package Qt, MPFR, GMP and GNU MPC for each target.
 
 ## Native terminal clients
@@ -338,7 +341,43 @@ The desktop and mobile refactor touches four areas.
 
 ### macOS
 
-Reuse the Homebrew port’s numerical checks and Apple build configuration. Build a native `.app` bundle for Apple silicon, subject to the selected Qt and deployment targets. Follow system appearance, use Command for standard shortcuts, and test clipboard behavior and session restoration. Bundle dependencies, sign and notarize the app, and distribute a DMG. Test on a Mac without a development environment.
+#### Experimental Mac desktop build
+
+This proposed developer build would let contributors test the shared
+desktop interface on Apple silicon as it evolves. The GUI build and
+installation steps still need verification on macOS.
+
+1. Build the shared engine, keypad and Qt Quick interface from a local
+   checkout using Homebrew libraries. Keep build products under `build/`
+   and isolate Hyprland and Omarchy integration from the Mac build.
+2. Install `~/Applications/OmaRPN.app` with an app icon. Verify that it
+   launches from Finder and Spotlight, can be pinned to the Dock and
+   works without a terminal open. Use local ad hoc signing on Apple
+   silicon. This path needs no Developer ID credentials or notarization.
+3. After pulling changes, use one local command to rebuild and replace the
+   app. Keep desktop state outside the bundle and separate from CLI and
+   TUI sessions. Document the command once verified.
+
+**Ready for testing when** keyboard and mouse input produce the same
+results, both shifted legends remain readable, and copy and paste work
+with Mac shortcuts. Save an exact fraction, quit, rebuild and reopen the
+app. Verify that the original value survives by multiplying `1/3` by `3`.
+
+Keep the GUI out of the Homebrew formula and mandatory CI. Continue
+qualifying the CLI, TUI and MCP independently. Track Mac-only GUI issues
+without blocking Omarchy releases. Fix shared regressions in the shared code.
+
+#### Official distribution
+
+Revisit support after the [graphical calculator milestone](../../ROADMAP.md#v0130--graphical-calculator),
+currently planned for v0.13.0. Use the experience of maintaining the local
+build to decide whether to commit to Mac desktop testing on every release.
+
+For a public release, reuse the Homebrew port’s numerical checks and Apple
+build configuration. Follow system appearance, use Command for standard
+shortcuts, and test clipboard behavior and session restoration. Bundle
+dependencies, sign and notarize the app, and distribute a DMG. Test on a
+Mac without a development environment.
 
 ### Windows
 
