@@ -11,7 +11,7 @@ On macOS, use **Command** for the **Ctrl** shortcuts in this guide.
 See the [experimental desktop build](macos.md#experimental-desktop-app)
 for installation on Apple silicon.
 
-On Hyprland, the calculator requests a centered 416 × 620 floating window with seven visible stack levels at startup. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
+On Hyprland, the calculator requests a centered floating window at the last saved size. On first launch it opens at 416 × 620 with seven visible stack levels. **Super+T** toggles tiling. A taller window reveals more stack levels. Enlarging both dimensions scales the keypad and display together.
 
 ## Keypad
 
@@ -171,6 +171,11 @@ After about two seconds without changes, OmaRPN saves the stack,
 unfinished input, memory, statistics, modes, settings and undo/redo history.
 Closing normally saves pending changes immediately. After a crash, the app
 restores the last completed save. Changes since that save can be lost.
+
+OmaRPN remembers the width and height of the normal window. Maximizing or
+entering full screen leaves that size intact. On startup, the saved size
+is limited to the available screen space, down to a minimum of 292 × 440.
+The default is 416 × 620. Your window manager controls placement.
 
 The first window owns the saved session. Additional windows open a copy of
 the last save and show **OmaRPN (temporary)** in the title. Their changes

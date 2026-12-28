@@ -253,7 +253,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
 ## Desktop experience
 
 - [ ] Add searchable calculation history and full-precision result recall to the desktop app.
-- [ ] Remember the previous window size.
+- [x] Remember the previous window size.
 - [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.
 

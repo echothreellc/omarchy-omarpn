@@ -5407,6 +5407,42 @@ private slots:
         QVERIFY(copy.rows().isEmpty());
     }
 
+    void desktopWindowSize() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings settings(home.filePath("window.ini"), QSettings::IniFormat);
+        Backend b;
+        settings.setValue("session", b.saveWithHistory());
+        const QSize screen(1280, 800);
+        {
+            DesktopSession session(b, settings);
+            QVERIFY(!session.temporary());
+            QVERIFY(!session.initialProperties(screen).contains("restoredSize"));
+            QQuickWindow window;
+            window.resize(416, 620);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            session.watchWindow(&window);
+            window.resize(500, 740);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("windowSize").toSize(), QSize(500, 740), 5000);
+            window.showMaximized();
+            QTRY_COMPARE(window.windowState(), Qt::WindowMaximized);
+            Backend other;
+            DesktopSession copy(other, settings);
+            QVERIFY(copy.temporary());
+            copy.watchWindow(&window);
+            QCOMPARE(copy.initialProperties(screen).value("restoredSize").toSize(), QSize(500, 740));
+            b.press("2");
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), b.saveWithHistory(), 5000);
+        }
+        Backend reopened;
+        DesktopSession session(reopened, settings);
+        QCOMPARE(session.initialProperties(screen).value("restoredSize").toSize(), QSize(500, 740));
+        QCOMPARE(session.initialProperties(QSize(400, 600)).value("restoredSize").toSize(), QSize(400, 600));
+        settings.setValue("windowSize", QSize(250, 500));
+        QVERIFY(!session.initialProperties(screen).contains("restoredSize"));
+    }
+
     void desktopSessionRecovery() {
         // A separate process exercises both the event-loop shutdown path and
         // abrupt termination without sharing QSettings' in-process cache.
@@ -6295,10 +6331,11 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("calculator", &calculator);
+        engine.setInitialProperties({{"restoredSize", size}});
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        window->resize(size);
+        QCOMPARE(window->size(), size);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
@@ -6348,7 +6385,7 @@ private slots:
         b.press("clear");
         click("matrix-matrix");
         QTRY_VERIFY(field->hasActiveFocus());
-        QVERIFY(table->height() > 45);
+        QTRY_VERIFY(table->height() > 45);
         QTest::keyClick(window, Qt::Key_1);
         click("matrix-addCol");
         click("matrix-key-2");

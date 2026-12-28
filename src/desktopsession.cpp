@@ -3,6 +3,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QWindow>
+#include <QScreen>
+#include <QGuiApplication>
 
 static constexpr int preferencesVersion = 1;
 
@@ -71,10 +74,44 @@ DesktopSession::DesktopSession(Backend &engine, QSettings &profile)
     QObject::connect(qApp, &QCoreApplication::aboutToQuit, &timer, [this] { save(); });
 }
 
+QVariantMap DesktopSession::initialProperties(QSize available) const {
+    QVariantMap properties{{"temporarySession", temporary()}};
+    const QSize size = settings.value("windowSize").toSize();
+    const QSize minimum(292, 440);
+    if (size.expandedTo(minimum) == size && !available.isEmpty())
+        properties.insert("restoredSize", size.boundedTo(available).expandedTo(minimum));
+    return properties;
+}
+
+void DesktopSession::watchWindow(QWindow *window) {
+    if (temporary() || !window) return;
+    auto resized = [this, window] {
+        if (!window->isVisible()) return;
+        // Hyprland can report a floating Wayland client as maximized even
+        // when its frame is well inside the work area.
+        if (window->windowState() != Qt::WindowNoState) {
+            if (window->windowState() != Qt::WindowMaximized ||
+                !QGuiApplication::platformName().startsWith("wayland") ||
+                qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") || !window->screen())
+                return;
+            const QSize area = window->screen()->availableSize();
+            // Allow for the panel and compositor gaps on a maximized window.
+            constexpr int margin = 64;
+            if (window->width() >= area.width() - margin && window->height() >= area.height() - margin)
+                return;
+        }
+        pendingSize = window->size();
+        timer.start();
+    };
+    QObject::connect(window, &QWindow::widthChanged, &timer, resized);
+    QObject::connect(window, &QWindow::heightChanged, &timer, resized);
+}
+
 void DesktopSession::save() {
     const auto snapshot = backend.saveWithHistory();
     const auto options = backend.options();
-    if (snapshot == saved && options == preferences) return;
+    if (snapshot == saved && options == preferences && pendingSize.isEmpty()) return;
+    if (!pendingSize.isEmpty()) settings.setValue("windowSize", pendingSize);
     settings.setValue("preferencesVersion", preferencesVersion);
     settings.remove("swap");
     settings.setValue("session", snapshot);
@@ -85,6 +122,7 @@ void DesktopSession::save() {
         qWarning("Cannot save desktop session.");
         return;
     }
+    pendingSize = {};
     saved = snapshot;
     preferences = options;
 }

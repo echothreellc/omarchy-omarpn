@@ -8,10 +8,11 @@ ApplicationWindow {
     id: win
     readonly property int designWidth: 320
     readonly property int designHeight: 440
-    readonly property int startupWidth: Math.round(designWidth * 1.3)
+    property size restoredSize: Qt.size(0, 0)
+    readonly property int startupWidth: restoredSize.width || Math.round(designWidth * 1.3)
     // Reserve two extra stack rows at launch without scaling the keypad.
     readonly property real stackRowHeight: 18.5
-    readonly property int startupHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
+    readonly property int startupHeight: restoredSize.height || Math.round((designHeight + 2 * stackRowHeight) * 1.3)
     width: startupWidth
     height: startupHeight
 

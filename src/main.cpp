@@ -1,4 +1,5 @@
 #include <QSettings>
+#include <QScreen>
 #include <QStandardPaths>
 
 #include <QGuiApplication>
@@ -65,11 +66,13 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("calculator", &calculator);
-    if (session && session->temporary())
-        engine.setInitialProperties({{"temporarySession", true}});
+    if (session)
+        engine.setInitialProperties(session->initialProperties(app.primaryScreen()->availableSize()));
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (session)
+        session->watchWindow(qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()));
 
 #ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
