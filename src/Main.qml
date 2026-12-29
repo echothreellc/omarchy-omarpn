@@ -87,7 +87,21 @@ ApplicationWindow {
         if (k.length === 4 && k.startsWith("hex")) return k.slice(3)
         return labels[k] || k.toUpperCase()
     }
+    readonly property bool idle: !settings.visible && !help.visible && !prompt.visible
+    function openPrompt(action: string, target = "") {
+        calculator.press("menu")
+        prompt.begin(action, target)
+    }
     function run(key: string) {
+        if (prompt.visible) {
+            if (key === "enter") prompt.submit()
+            else if (key === "back") prompt.close(false)
+            return
+        }
+        if (key === "space" && shift !== "") {
+            openPrompt(shift === "left" ? "STO" : "RCL")
+            return
+        }
         const count = screenData.rows.length
         const singleLine = stack.topLines === 1
         const action = screenData.commands[key] || key
@@ -97,9 +111,11 @@ ApplicationWindow {
         }
         if (key === "menu") settings.open()
     }
+    Shortcut { sequence: "Ctrl+S"; enabled: win.idle; onActivated: win.openPrompt("STO") }
+    Shortcut { sequence: "Ctrl+R"; enabled: win.idle; onActivated: win.openPrompt("RCL") }
     Shortcut {
         sequence: "F8"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "statistics"
             settings.open()
@@ -107,7 +123,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F5"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "units"
             settings.open()
@@ -115,7 +131,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F6"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "complex"
             settings.open()
@@ -123,33 +139,34 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F11"
-        enabled: !help.visible && !settings.visible
+        enabled: win.idle
         onActivated: inspector.inspect(1)
     }
     Shortcut {
         sequence: "F7"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "matrix"
-            win.run("menu")
+            calculator.press("menu")
+            settings.open()
         }
     }
     Shortcut {
         sequence: "Ctrl+F"
-        enabled: !help.visible && (!settings.visible || settings.browsing)
+        enabled: !prompt.visible && !help.visible && (!settings.visible || settings.browsing)
         onActivated: settings.openHistory()
     }
     Shortcut {
         sequence: "Alt+M"
-        enabled: !help.visible && (!settings.visible || settings.browsing || !settings.page)
+        enabled: !prompt.visible && !help.visible && (!settings.visible || settings.browsing || !settings.page)
         onActivated: settings.openHistory(true)
     }
-    Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
-    Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
+    Shortcut { sequence: "F12"; enabled: win.idle; onActivated: win.run("menu") }
+    Shortcut { id: openHelp; sequence: "F1"; enabled: win.idle && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
     Shortcut {
         sequence: "Ctrl+0"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         autoRepeat: false
         onActivated: {
             if (win.floatingWindow) {
@@ -174,7 +191,7 @@ ApplicationWindow {
     Shortcut { sequence: "G"; enabled: !settings.visible && win.angleMenu; onActivated: win.run("grad") }
     Shortcut { sequence: "H"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("hex") }
     readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
-                                       && !settings.visible && !help.visible
+                                       && win.idle
     property string shortcutKey: ""
     Timer {
         id: releaseShortcut
@@ -186,7 +203,7 @@ ApplicationWindow {
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
-            enabled: !help.visible && !settings.visible
+            enabled: win.idle
                      && !(win.typingWord && /^[0-9A-F]$/.test(modelData))
             onActivated: {
                 const key = win.complexMenu && modelData === "R" ? "A"
@@ -208,7 +225,8 @@ ApplicationWindow {
         objectName: "legend-" + keyId + "-" + side
         visible: text.length > 0
         opacity: win.legendOpacity(side)
-        text: win.label(win.screenData[side][keyId] ?? "")
+        text: keyId === "space" ? (side === "left" ? "STO" : "RCL")
+              : win.label(win.screenData[side][keyId] ?? "")
         color: side === "left" ? win.lavender : win.cyan
         font.weight: Font.DemiBold
     }
@@ -234,6 +252,7 @@ ApplicationWindow {
                 id: key
                 required property int index
                 readonly property string modelData: row.commands[index]
+                readonly property bool memoryLegend: modelData === "space"
                 readonly property bool softKey: row.topRow && (win.second || win.choosingMode)
                 objectName: softKey && command ? command : modelData
                 readonly property bool arrow: modelData === "left" || modelData === "right"
@@ -242,8 +261,9 @@ ApplicationWindow {
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
                                                 || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleMenu ? win.angleUnit : win.complexMode))
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
-                readonly property bool shifted: win.shift !== ""
-                                                && !!win.screenData[win.shift][modelData]
+                readonly property string activeLegend: win.shift === "left" ? lavenderLabel.text
+                                                      : win.shift === "right" ? cyanLabel.text : ""
+                readonly property bool shifted: activeLegend.length > 0
                 readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.5 : 1
                 readonly property bool eraser: modelData === "back"
                 readonly property bool decimal: modelData === "."
@@ -256,13 +276,14 @@ ApplicationWindow {
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
                 enabled: !win.screenData.disabled.includes(modelData)
-                opacity: enabled || row.legends || row.registers ? 1 : 0.35
+                         && (!prompt.visible || modelData === "enter" || eraser)
+                opacity: enabled || row.legends || (row.registers && !prompt.visible) ? 1 : 0.35
                 focusPolicy: Qt.NoFocus
                 topPadding: row.legends ? win.scaled(16) : 0
                 text: softKey ? win.label(command)
                       : win.hyperbolic && ["sin", "cos", "tan"].includes(modelData)
                         ? win.label(modelData + "h") : win.label(modelData)
-                Accessible.name: shifted ? win.label(command) : text
+                Accessible.name: shifted ? activeLegend : text
                 Label {
                     objectName: "hexLegend-" + key.modelData
                     visible: text.length > 0
@@ -279,7 +300,7 @@ ApplicationWindow {
                 Item {
                     id: legends
                     anchors.alignWhenCentered: false
-                    visible: row.legends || key.digitWithLegend || key.decimal
+                    visible: row.legends || key.digitWithLegend || key.decimal || key.memoryLegend
                     y: win.scaled(1)
                     anchors.horizontalCenter: parent.horizontalCenter
                     // Keep full letter height even when long legends need to fit side by side.
@@ -296,14 +317,14 @@ ApplicationWindow {
                         keyId: key.modelData
                         side: "left"
                         anchors.left: parent.left
-                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
+                        font.pixelSize: win.scaled(key.digitWithLegend || key.memoryLegend ? 9 : 11)
                     }
                     Legend {
                         id: cyanLabel
                         keyId: key.modelData
                         side: "right"
                         anchors.right: parent.right
-                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
+                        font.pixelSize: win.scaled(key.digitWithLegend || key.memoryLegend ? 9 : 11)
                     }
                 }
                 onClicked: win.run(modelData)
@@ -385,14 +406,14 @@ ApplicationWindow {
                 }
                 contentItem: Label {
                     visible: !key.arrow && !key.eraser
-                    topPadding: key.digitWithLegend ? win.scaled(10) : 0
+                    topPadding: key.digitWithLegend || key.memoryLegend ? win.scaled(10) : 0
                     opacity: key.faceOpacity
                     text: key.modelData === "enter" ? key.text + "  ↵" : key.text
                     color: key.primary ? win.accentInk
                            : row.registers && win.shift === "left" ? win.lavender
                            : key.op || row.registers ? win.accent : win.ink
                     font.pixelSize: win.scaled(key.decimal ? 27 : key.digit ? 22
-                                               : key.op || key.modelData === "menu" ? 20 : 12)
+                                               : key.modelData === "menu" ? 16 : key.op ? 20 : 12)
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -433,6 +454,7 @@ ApplicationWindow {
         id: modeButton
         required property bool expanded
         focusPolicy: Qt.NoFocus
+        enabled: !prompt.visible
         Layout.preferredWidth: win.scaled(54)
         Layout.preferredHeight: win.scaled(17)
         contentItem: Label {
@@ -452,11 +474,12 @@ ApplicationWindow {
     }
 
     ColumnLayout {
+        id: keypad
         focus: true
         // Shortcuts fold letter case. Use the typed character to distinguish
         // binary/decimal suffixes from hexadecimal B and D.
         Keys.onPressed: event => {
-            if (!win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+            if (prompt.visible || !win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
                 return
             const ch = event.text
             if (!/^[0-9a-fA-Foh]$/.test(ch)) return
@@ -568,7 +591,7 @@ ApplicationWindow {
             }
             AbstractButton {
                 objectName: "historyButton"
-                enabled: calculator.hasHistory
+                enabled: calculator.hasHistory && !prompt.visible
                 opacity: enabled ? 1 : 0.38
                 Accessible.name: qsTr("Calculation history")
                 Layout.preferredWidth: win.scaled(23)
@@ -604,6 +627,7 @@ ApplicationWindow {
                 z: 1
                 PointHandler {
                     id: swipe
+                    enabled: !prompt.visible
                     target: null
                     readonly property bool horizontal: Math.abs(translation.x) > 1.5 * Math.abs(translation.y)
                     readonly property bool ready: horizontal && Math.abs(translation.x) >= 32
@@ -637,7 +661,25 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
+                text: prompt.visible ? "" : dragging ? swipe.hint : win.screenData.error ||
+                       (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
+            }
+            VariablePrompt {
+                id: prompt
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: win.scaled(4)
+                z: 2
+                sourceView: calculator
+                unit: win.uiScale
+                ink: win.ink
+                tint: storing ? win.lavender : win.cyan
+                capacity: Math.min(3, Math.max(1, Math.floor((parent.height - win.scaled(58)) / rowHeight)))
+                onFinished: changed => {
+                    keypad.forceActiveFocus()
+                    if (changed) stack.positionViewAtBeginning()
+                }
             }
             ListView {
                 id: stack
@@ -650,8 +692,9 @@ ApplicationWindow {
                 clip: true
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
-                readonly property real availableHeight: parent.height - 2 * win.scaled(5)
-                readonly property int capacity: Math.max(2, Math.floor(availableHeight / (win.stackRowHeight * win.uiScale)))
+                anchors.bottomMargin: win.scaled(5) + prompt.height
+                readonly property real availableHeight: parent.height - 2 * win.scaled(5) - prompt.height
+                readonly property int capacity: Math.max(prompt.visible ? 1 : 2, Math.floor(availableHeight / (win.stackRowHeight * win.uiScale)))
                 readonly property real rowHeight: availableHeight / capacity
                 readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
                 readonly property var topMatrix: win.screenData.matrixRows[win.screenData.rows.length - 1]
@@ -740,7 +783,7 @@ ApplicationWindow {
                     required property int index
                     readonly property bool entering: win.screenData.editing && index === 0
                     TapHandler {
-                        enabled: !settings.visible && !level.entering && stackValue.rowIndex >= 0
+                        enabled: win.idle && !level.entering && stackValue.rowIndex >= 0
                         // DragThreshold keeps vertical flicks and horizontal swipes passive.
                         gesturePolicy: TapHandler.DragThreshold
                         readonly property int depth: win.screenData.depth - stackValue.rowIndex

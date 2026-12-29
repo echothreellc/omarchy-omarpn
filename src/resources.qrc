@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file>VariablePrompt.qml</file>
         <file>HistoryBrowser.qml</file>
         <file>KeyReference.qml</file>
         <file>ArrayInspector.qml</file>
