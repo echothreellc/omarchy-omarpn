@@ -30,16 +30,16 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | ENTER | Switch degrees/radians | Hyperbolic mode |
 | ± | π | Euler’s number |
 | # | R→B converts x to an unsigned word | B→R converts x to an ordinary decimal |
-| . or , | EEX (enter exponent) | |
 | x↔y | Undo one keystroke | ROLL by the entered depth |
+| ⌫ | Clear stack | |
 | A–F | Store x in that register | |
-| SPC | STO opens a name prompt to store X | RCL opens a name prompt to recall a value |
-| ☰ | VAR toggles variable softkeys | |
-| 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
 | 7 | OVER copies y to the top | →Q converts x to a fraction |
 | 8 | DROP discards the entry or removes x | →Qπ expresses x as a multiple of π |
 | 9 | % computes x percent of y and keeps y | EVAL returns x to decimal form |
-| ⌫ | Clear stack | |
+| ☰ | VAR toggles variable softkeys | |
+| 0 | STO opens a name prompt to store X | RCL opens a name prompt to recall a value |
+| . or , | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
+| SPC | EEX (enter exponent) | |
 
 Both timestamps count from midnight UTC on January 1, 1970. Redo restores the original timestamp. Copy preserves the full integer even when the display rounds it.
 
@@ -115,7 +115,7 @@ To disable these effects, launch with `OMARPN_NO_ANIMATIONS=1 omarpn`.
 On Qt 6.12 and later, OmaRPN also honors the system reduced-motion preference.
 
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
-- SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.
+- SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← SPC** (EEX) starts the exponent, then ± changes its sign.
 - ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 → x↔y` to bring 10 to the top.
 - **← A** moves x into A. To keep a copy, finish entry and press Enter to duplicate x first. Tap **A** to recall. B–F work the same way.
 - x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
@@ -149,8 +149,8 @@ one stack level.
 
 ### Store and recall directly
 
-Enter **6.25**, tap **← SPC** (STO), type `radius` and press **Enter**.
-This moves 6.25 into `radius`. To retrieve it, tap **→ SPC** (RCL),
+Enter **6.25**, tap **← 0** (STO), type `radius` and press **Enter**.
+This moves 6.25 into `radius`. To retrieve it, tap **→ 0** (RCL),
 type `ra`, select `radius` and press **Enter**. You can also use **Ctrl+S**
 and **Ctrl+R** (**⌘S** and **⌘R** on macOS).
 

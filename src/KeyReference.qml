@@ -40,7 +40,7 @@ Popup {
             ["DROP · ← 8", qsTr("Discard the entry or remove x."), "3 ENTER 4 ← 8  ⇒  3"],
             ["ROLL · → x↔y", qsTr("Enter a depth to move that level to the top."), "1 SPC 2 SPC 3 SPC 3 → x↔y  ⇒  2  3  1"],
             ["⌫ · CLEAR · ← ⌫", qsTr("Erase one digit. Left shift clears the whole stack."), "42 ⌫  ⇒  4"],
-            ["EEX · ← .", qsTr("Enter an exponent. Use ± to change its sign."), "3 ← . 4 ENTER  ⇒  30000"],
+            ["EEX · ← SPC", qsTr("Enter an exponent. Use ± to change its sign."), "3 ← SPC 4 ENTER  ⇒  30000"],
             ["% · ← 9", qsTr("Calculate x percent of y and keep y."), "80 ENTER 15 ← 9 +  ⇒  92"]
         ]],
         [qsTr("Scientific functions"), [
@@ -64,7 +64,7 @@ Popup {
             ["R→B · ← #", qsTr("Round x to an unsigned word at the current width."), "HEX   255 ← #  ⇒  #FFh"],
             ["B→R · → #", qsTr("Convert the visible bits to an ordinary decimal number."), "#FFh → #  ⇒  255"],
             ["STWS · RCWS", qsTr("Store a word size of 1–64 bits or recall it."), "8 BASE STWS  BASE RCWS  ⇒  8"],
-            ["TSEC · ← 0   TMSC · → 0", qsTr("Push Unix time in seconds or milliseconds."), "HEX   ← 0 ← #  ⇒  #…h"]
+            ["TSEC · ← .   TMSC · → .", qsTr("Push Unix time in seconds or milliseconds."), "HEX   ← . ← #  ⇒  #…h"]
         ]],
         [qsTr("Logic and bit operations"), [
             ["AND · OR · XOR", qsTr("Ordinary numbers use true or false. Zero is false. With #, compare each bit."), "2 ENTER 4 AND  ⇒  1"],
@@ -93,7 +93,7 @@ Popup {
             ["F1", qsTr("OmaRPN introduction")],
             ["F3  B O D H", "BIN / OCT / DEC / HEX"],
             ["F4  D / R / G", "DEG / RAD / GRAD"],
-            ["← .", "EEX"],
+            ["← SPC", "EEX"],
             ["HEX  #  ← 1–6", "A–F"],
             ["← / → / F2", "←   /   →   /   2nd"],
             ["F5",qsTr("Units")],
@@ -110,8 +110,8 @@ Popup {
             ["X / P / R",qsTr("Swap / π / square root")],
             ["S C T", "sin   cos   tan"],
             ["Backspace / Del",qsTr("Erase / drop")],
-            [shortcutLabel("Ctrl+S") + " · ← SPC", "STO"],
-            [shortcutLabel("Ctrl+R") + " · → SPC", "RCL"],
+            [shortcutLabel("Ctrl+S") + " · ← 0", "STO"],
+            [shortcutLabel("Ctrl+R") + " · → 0", "RCL"],
             ["← F12 · ← ☰", "VAR · A–F"],
             [shortcutLabel("Alt+M"),qsTr("Variables")],
             [shortcutLabel("Ctrl+F"),qsTr("Calculation history")],

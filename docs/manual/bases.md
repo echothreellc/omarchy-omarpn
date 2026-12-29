@@ -10,7 +10,7 @@ Press **BASE** directly below A or tap the base indicator at the top. The A–D 
 
 Ordinary numbers use decimal digits. Calculations between two ordinary numbers retain signed arithmetic and full precision. Press **#** before each unsigned word to use the selected base. For example, in HEX, **10 SPC #10 ENTER** puts decimal 10 and hexadecimal #10h (16) on the stack. Switch to BIN and only the word changes appearance, to **#10000b**.
 
-To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← 0 ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
+To convert an existing value, press **← #** (R→B). With HEX selected and a 64-bit word, **← . ← #** displays the current Unix time in hexadecimal. Press **→ #** (B→R) to return to decimal. R→B rounds to the nearest integer (halves up), maps negatives to zero and keeps only the current word width. B→R uses the visible bits. Converting a value already in the requested form leaves it unchanged.
 
 <p align="center">
   <img src="../screenshots/preview-dark-hex.png" width="320" alt="OmaRPN in HEX showing decimal 16 and 255 alongside their hexadecimal equivalents #10h and #FFh">

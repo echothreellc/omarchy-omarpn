@@ -43,7 +43,10 @@ Use `omarpn-cli -f PATH [LITERAL ...]` to [run a script with initial stack value
 Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
 (the golden ratio) as operands. For example, `omarpn-cli 'tau 3 *'` gives
 the circumference of a circle with radius 3. In `--keys` mode, `e` still
-starts an exponent.
+starts an exponent. Key sequences follow the updated keypad layout.
+Use `left space` for EEX, `left .` for Unix seconds and `right .` for
+milliseconds. For example, `omarpn-cli --keys 3 left space 4 enter`
+puts 30000 at X.
 
 At an empty interactive prompt in the CLI or TUI, Enter duplicates X,
 including zero. The copy retains the full value and can be undone with

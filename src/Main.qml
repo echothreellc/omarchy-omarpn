@@ -119,7 +119,7 @@ ApplicationWindow {
             refreshVariables()
             return
         }
-        if (key === "space" && shift !== "") {
+        if (key === "0" && shift !== "") {
             openPrompt(shift === "left" ? "STO" : "RCL")
             return
         }
@@ -276,7 +276,7 @@ ApplicationWindow {
         objectName: "legend-" + keyId + "-" + side
         visible: text.length > 0
         opacity: win.legendOpacity(side)
-        text: keyId === "space" ? (side === "left" ? "STO" : "RCL")
+        text: keyId === "0" ? (side === "left" ? "STO" : "RCL")
               : keyId === "menu" && side === "left" ? "VAR"
               : win.label(win.screenData[side][keyId] ?? "")
         color: side === "left" ? win.lavender : win.cyan
@@ -307,7 +307,7 @@ ApplicationWindow {
                 readonly property bool memory: row.topRow && win.variableKeys
                 readonly property var variable: memory ? win.variableAt(index) : null
                 readonly property bool nextPage: memory && index === 5 && win.variablePages > 1
-                readonly property bool memoryLegend: modelData === "menu" || modelData === "space"
+                readonly property bool bottomLegend: ["menu", "0", "space", "."].includes(modelData)
                 readonly property bool softKey: row.topRow && (win.second || win.choosingMode)
                 objectName: softKey && command ? command : modelData
                 readonly property bool arrow: modelData === "left" || modelData === "right"
@@ -365,7 +365,7 @@ ApplicationWindow {
                 Item {
                     id: legends
                     anchors.alignWhenCentered: false
-                    visible: row.legends || key.digitWithLegend || key.decimal || key.memoryLegend
+                    visible: row.legends || key.digitWithLegend || key.bottomLegend
                     y: win.scaled(1)
                     anchors.horizontalCenter: parent.horizontalCenter
                     // Keep full letter height even when long legends need to fit side by side.
@@ -382,14 +382,14 @@ ApplicationWindow {
                         keyId: key.modelData
                         side: "left"
                         anchors.left: parent.left
-                        font.pixelSize: win.scaled(key.digitWithLegend || key.memoryLegend ? 9 : 11)
+                        font.pixelSize: win.scaled(key.digitWithLegend || key.bottomLegend ? 9 : 11)
                     }
                     Legend {
                         id: cyanLabel
                         keyId: key.modelData
                         side: "right"
                         anchors.right: parent.right
-                        font.pixelSize: win.scaled(key.digitWithLegend || key.memoryLegend ? 9 : 11)
+                        font.pixelSize: win.scaled(key.digitWithLegend || key.bottomLegend ? 9 : 11)
                     }
                 }
                 onClicked: win.run(modelData)
@@ -471,7 +471,7 @@ ApplicationWindow {
                 }
                 contentItem: Label {
                     visible: !key.arrow && !key.eraser
-                    topPadding: key.digitWithLegend || key.memoryLegend ? win.scaled(10) : 0
+                    topPadding: key.digitWithLegend || (key.bottomLegend && !key.decimal) ? win.scaled(10) : 0
                     opacity: key.faceOpacity
                     elide: key.memory ? Text.ElideMiddle : Text.ElideNone
                     minimumPixelSize: key.memory ? win.scaled(10) : 1

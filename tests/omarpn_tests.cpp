@@ -649,7 +649,7 @@ private slots:
                 b.press("1");
                 b.press(shift);
                 const auto start = QDateTime::currentMSecsSinceEpoch();
-                b.press("0");
+                b.press(".");
                 const auto end = QDateTime::currentMSecsSinceEpoch();
                 QCOMPARE(b.rows().size(), 2);
                 const auto value = b.press("copy").copyText;
@@ -7117,20 +7117,29 @@ private:
             auto *levelList = item(root, "stack");
             QVERIFY(input && matches && levelList);
             const auto levels = levelList->property("levels");
+            auto *sto = item(root, "legend-0-left");
+            auto *rcl = item(root, "legend-0-right");
+            QVERIFY(sto && sto->isVisible() && rcl && rcl->isVisible());
+            QCOMPARE(sto->property("text").toString(), QString("STO"));
+            QCOMPARE(rcl->property("text").toString(), QString("RCL"));
             auto faceOpacity = [&](const QString &id) {
                 auto *button = item(root, id);
                 auto *face = button ? button->property("contentItem").value<QQuickItem *>() : nullptr;
                 return face ? face->opacity() : -1.0;
             };
             key(Qt::Key_Left);
+            QCOMPARE(faceOpacity("space"), 0.5);
+            QCOMPARE(faceOpacity("."), 0.5);
             QCOMPARE(faceOpacity("menu"), 0.5);
-            QCOMPARE(faceOpacity("space"), 0.5);
+            QCOMPARE(faceOpacity("0"), 0.5);
             key(Qt::Key_Right);
-            QCOMPARE(faceOpacity("menu"), 1.0);
-            QCOMPARE(faceOpacity("space"), 0.5);
-            key(Qt::Key_Right);
-            QCOMPARE(faceOpacity("menu"), 1.0);
             QCOMPARE(faceOpacity("space"), 1.0);
+            QCOMPARE(faceOpacity("."), 0.5);
+            QCOMPARE(faceOpacity("menu"), 1.0);
+            QCOMPARE(faceOpacity("0"), 0.5);
+            key(Qt::Key_Right);
+            QCOMPARE(faceOpacity("menu"), 1.0);
+            QCOMPARE(faceOpacity("0"), 1.0);
             QVERIFY(view.storeVariable("mau").isEmpty());
             auto recallMau = [&] {
                 QTRY_VERIFY(input->hasActiveFocus());
@@ -7149,7 +7158,7 @@ private:
                 QTRY_VERIFY(levelList->contains(x->mapToItem(levelList, x->boundingRect().center())));
             };
             click(item(root, "right"));
-            click(item(root, "space"));
+            click(item(root, "0"));
             recallMau();
             key(Qt::Key_R, Qt::ControlModifier);
             recallMau();
@@ -7164,7 +7173,7 @@ private:
             for (auto value : {"17", "42", "6.25"}) b.press("paste", value);
             QVERIFY(view.deleteVariable("mau"));
             click(item(root, "left"));
-            click(item(root, "space"));
+            click(item(root, "0"));
             QTRY_VERIFY(input->hasActiveFocus());
             for (auto k : {Qt::Key_R, Qt::Key_A, Qt::Key_D, Qt::Key_I, Qt::Key_U, Qt::Key_S}) key(k);
             QCOMPARE(input->property("text").toString(), QString("radius"));
@@ -7211,7 +7220,7 @@ private:
             key(Qt::Key_Escape);
             QCOMPARE(label("C"), QString("C"));
             key(Qt::Key_Right);
-            key(Qt::Key_Space);
+            key(Qt::Key_0);
             QTRY_VERIFY(input->hasActiveFocus());
             key(Qt::Key_Y);
             key(Qt::Key_Return);
@@ -7607,7 +7616,7 @@ private slots:
         QVERIFY(item(window->contentItem(), "8")->isEnabled());
         clickKey("3");
         clickKey("left");
-        clickKey(".");
+        clickKey("space");
         QCOMPARE(backend.rows().last(), "3e");
         backend.press("drop");
         clickKey("#");
@@ -7621,6 +7630,7 @@ private slots:
         clickKey("8");
         QCOMPARE(backend.rows().last(), "#");
         clickKey("left");
+        QVERIFY(!item(window->contentItem(), "space")->isEnabled());
         for (auto key : {"7","8","9"}) QVERIFY(item(window->contentItem(), key)->isEnabled());
         clickKey("8");
         QCOMPARE(backend.rows(), QStringList{"7"});
@@ -7733,16 +7743,16 @@ private slots:
         QTest::keyClick(window, Qt::Key_8);
         QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QCOMPARE(backend.rows(), QStringList{"7"});
-        auto *seconds = item(window->contentItem(), "legend-0-left");
-        auto *millis = item(window->contentItem(), "legend-0-right");
+        auto *seconds = item(window->contentItem(), "legend-.-left");
+        auto *millis = item(window->contentItem(), "legend-.-right");
         QVERIFY(seconds && seconds->isVisible() && millis && millis->isVisible());
         QCOMPARE(seconds->property("text").toString(), "TSEC");
         QCOMPARE(millis->property("text").toString(), "TMSC");
         clickKey("left");
-        clickKey("0");
+        clickKey(".");
         QCOMPARE(backend.press("copy").copyText.size(), 10);
         QTest::keyClick(window, Qt::Key_Right);
-        QTest::keyClick(window, Qt::Key_0);
+        QTest::keyClick(window, Qt::Key_Period);
         QCOMPARE(backend.press("copy").copyText.size(), 13);
         backend.press("undo");
         backend.press("undo");
@@ -8502,7 +8512,7 @@ private slots:
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.rows().last(), QString("9_galUK"));
         backend.press("undo");
-        auto *exponent = item(window->contentItem(), "legend-.-left");
+        auto *exponent = item(window->contentItem(), "legend-space-left");
         auto *undoLegend = item(window->contentItem(), "legend-swap-left");
         QVERIFY(exponent && undoLegend);
         QCOMPARE(exponent->property("text").toString(), "EEX");

@@ -59,16 +59,16 @@ recalling a value and calculating with several variables all work without
 opening the browser. The key locations, completion and replacement prompt
 are desktop extensions. The unshifted SPC and menu keep their usual actions.
 
-| STO · ← SPC | RCL · → SPC | VAR · ← ☰ |
+| STO · ← 0 | RCL · → 0 | VAR · ← ☰ |
 | --- | --- | --- |
 | ![Store 6.25 as radius](../mockups/variables-sto.png) | ![Recall suggestions for ra](../mockups/variables-rcl.png) | ![First page of variable softkeys](../mockups/variables-var.png) |
 
 ### 2.1 Inline STO and RCL
 
-- **STO** uses lavender. Press Left then Space or Ctrl+S. Enter a name and
+- **STO** uses lavender. Press Left then 0 or Ctrl+S. Enter a name and
   press Enter to move X into it. A second Enter confirms a replacement.
   Canceling or entering an invalid name leaves the original value and X intact.
-- **RCL** uses cyan. Press Right then Space or Ctrl+R. Recall pushes the
+- **RCL** uses cyan. Press Right then 0 or Ctrl+R. Recall pushes the
   stored object, including its type and precision. A program stays a program.
   On macOS use Command instead of Ctrl for both shortcuts.
 - Keep X visible above the prompt. Show up to three prefix matches with
