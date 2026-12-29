@@ -117,6 +117,7 @@ public:
     void recordResult(const QString &expression);
     bool hasResults() const { return !savedResults.isEmpty(); }
     void clearResults();
+    bool deleteResult(quint64 number);
     void recordDesktopResult(const QString &action);
     QList<ResultRow> results(bool full = false) const;
     QString error() const { return message; }
@@ -363,12 +364,14 @@ private:
         return degrees() ? 360 : state.angle == Angle::Grads ? 400 : 0;
     }
     QVariantMap inspectValue(const Value &value) const;
+    int resultIndex(quint64 number) const;
     struct SavedResult {
+        quint64 number;
         QString expression;
         Value value;
     };
     QList<SavedResult> savedResults;
-    quint64 firstResult = 1;
+    quint64 nextResult = 1;
     static bool validateValue(Value &value, quint32 header, int base);
     static QByteArray encodeState(const State &state);
     static bool decodeState(const QByteArray &data, State &s);

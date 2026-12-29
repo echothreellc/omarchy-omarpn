@@ -4423,6 +4423,28 @@ private slots:
         QVERIFY(restored.results().isEmpty());
     }
 
+    void deleteSavedResult() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        for (int i = 0; i < 4; ++i) b.recordResult("fraction");
+        const auto state = b.save();
+        QVERIFY(b.deleteResult(2));
+        QVERIFY(!b.deleteResult(2));
+        QVERIFY(b.deleteResult(4));
+        QCOMPARE(b.save(), state);
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QVERIFY(restored.inspectResult(2).isEmpty());
+        restored.press("result", "2");
+        QCOMPARE(restored.error(), QString("Result not found"));
+        restored.press("result", "3");
+        QCOMPARE(restored.rows().size(), 2);
+        restored.recordResult("again");
+        QCOMPARE(restored.results().last().number, 5u);
+        for (int i : {1, 3, 5}) QVERIFY(restored.deleteResult(i));
+        QVERIFY(!restored.hasResults());
+    }
+
     void resultHistoryLimit() {
         Backend b;
         for (int i = 1; i <= 101; ++i) {
@@ -7081,7 +7103,7 @@ private slots:
         QTRY_VERIFY(item(content, "copy-literal")->isVisible());
         QGuiApplication::clipboard()->clear();
         click(item(content, "copy-literal"));
-        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_VERIFY(list->hasActiveFocus());
         QCOMPARE(QGuiApplication::clipboard()->text(), exact);
         QCOMPARE(list->property("currentIndex").toInt(), 1);
         click(item(list, "historyRow-2"));
@@ -7111,6 +7133,11 @@ private slots:
         QTRY_VERIFY(item(content, "historyCancel")->isVisible());
         click(item(content, "historyCancel"));
         QCOMPARE(b.saveWithHistory(), afterUndo);
+        click(item(list, "historyRow-1"));
+        QTRY_VERIFY(list->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Delete);
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        QCOMPARE(b.results().first().number, 2u);
         click(item(content, "historyClear"));
         click(item(content, "historyClear"));
         QTRY_COMPARE(list->property("count").toInt(), 0);

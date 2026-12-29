@@ -183,6 +183,8 @@ including constants, conversions and statistical calculations. Typing, paste,
 stack changes, register access, mode changes, failed operations and recalls
 do not add rows. Undo, redo and clearing the stack leave history intact.
 
+With the list focused, **Delete** or **Backspace** immediately removes the highlighted result. Other results keep their numbers. Stack undo cannot restore deleted results.
+
 To remove all saved calculations, choose **Clear** in history and confirm.
 This also removes rows outside the current search. The stack and undo history
 stay intact. Clearing history cannot be undone.

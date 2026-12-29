@@ -367,23 +367,37 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
 
 void Backend::recordResult(const QString &expression) {
     if (!message.isEmpty() || state.stack.isEmpty() || expression.isEmpty()) return;
-    savedResults.append({expression, state.stack.last()});
+    savedResults.append({nextResult++, expression, state.stack.last()});
     if (savedResults.size() > resultLimit) {
         savedResults.removeFirst();
-        ++firstResult;
     }
+}
+
+int Backend::resultIndex(quint64 number) const {
+    for (int i = 0; i < savedResults.size(); ++i)
+        if (savedResults.at(i).number == number) return i;
+    return -1;
+}
+
+bool Backend::deleteResult(quint64 number) {
+    const int index = resultIndex(number);
+    if (index < 0) return false;
+    savedResults.removeAt(index);
+    if (savedResults.isEmpty()) nextResult = 1;
+    emit changed();
+    return true;
 }
 
 void Backend::clearResults() {
     savedResults.clear();
-    firstResult = 1;
+    nextResult = 1;
     emit changed();
 }
 
 QList<Backend::ResultRow> Backend::results(bool full) const {
     QList<ResultRow> rows;
     for (const auto &entry : savedResults)
-        rows.append({firstResult + rows.size(), entry.expression, numbers({entry.value}, {}, full).first()});
+        rows.append({entry.number, entry.expression, numbers({entry.value}, {}, full).first()});
     return rows;
 }
 
@@ -504,18 +518,23 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
 // RPN8 wraps independent state records so snapshots cannot nest more history.
 static constexpr quint32 historyHeader = 0x52504e38;
 static constexpr quint32 resultsHeader = 0x52504e39;
+static constexpr quint32 numberedHeader = 0x52504e3a;
 
 QByteArray Backend::saveWithHistory() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    out << (savedResults.isEmpty() ? historyHeader : resultsHeader) << encodeState(state) << quint8(undo.size()) << quint8(redo.size());
+    const bool numbered = hasResults() && nextResult - savedResults.first().number != quint64(savedResults.size());
+    out << (numbered ? numberedHeader : hasResults() ? resultsHeader : historyHeader) << encodeState(state) << quint8(undo.size()) << quint8(redo.size());
     for (const auto *steps : {&undo, &redo})
         for (const auto &step : *steps)
             out << step.group << step.typing << encodeState(step.snapshot);
     if (!savedResults.isEmpty()) {
-        out << firstResult << quint8(savedResults.size());
-        for (const auto &entry : savedResults) out << entry.expression << entry.value;
+        out << (numbered ? nextResult : savedResults.first().number) << quint8(savedResults.size());
+        for (const auto &entry : savedResults) {
+            if (numbered) out << entry.number;
+            out << entry.expression << entry.value;
+        }
     }
     return wrapRecord('H', data);
 }
@@ -539,6 +558,8 @@ bool Backend::restore(const QByteArray &recordData) {
     in >> header;
     QList<SavedResult> loadedResults;
     quint64 first = 1;
+    const bool numbered = header == numberedHeader;
+    if (numbered) header = resultsHeader;
     const bool history = header == historyHeader || header == resultsHeader;
     if (wrapped && recordData[7] != (history ? 'H' : 'S')) return false;
     if (history) {
@@ -556,13 +577,17 @@ bool Backend::restore(const QByteArray &recordData) {
         if (header == resultsHeader) {
             quint8 count = 0;
             in >> first >> count;
-            if (!first || !count || first + count < first) return false;
+            if (!first || !count || (!numbered && first + count < first)) return false;
             for (int i = 0; i < count; ++i) {
                 SavedResult entry;
+                if (numbered) in >> entry.number;
+                else entry.number = first + i;
+                if (numbered && (entry.number >= first || entry.number <= (i ? loadedResults.last().number : 0))) return false;
                 in >> entry.expression >> entry.value;
                 if (entry.expression.isEmpty() || !validateValue(entry.value, header, current.base)) return false;
                 loadedResults.append(std::move(entry));
             }
+            if (!numbered) first += count;
         }
         if (in.status() != QDataStream::Ok || !in.atEnd()) return false;
     } else if (!decodeState(data, current)) return false;
@@ -576,13 +601,12 @@ bool Backend::restore(const QByteArray &recordData) {
     past.remove(0, qMin(excess, past.size()));
     if (future.size() > undoLimit) future.remove(0, future.size() - undoLimit);
     if (loadedResults.size() > resultLimit) {
-        first += loadedResults.size() - resultLimit;
         loadedResults.remove(0, loadedResults.size() - resultLimit);
     }
     undo = std::move(past);
     redo = std::move(future);
     savedResults = std::move(loadedResults);
-    firstResult = first;
+    nextResult = first;
     nextGroup = group;
     ++revision;
     emit changed();
@@ -788,8 +812,8 @@ QVariantMap Backend::inspectLevel(int level) const {
 }
 
 QVariantMap Backend::inspectResult(quint64 number) const {
-    if (number < firstResult || number - firstResult >= quint64(savedResults.size())) return {};
-    return inspectValue(savedResults.at(number - firstResult).value);
+    const int index = resultIndex(number);
+    return index < 0 ? QVariantMap{} : inspectValue(savedResults.at(index).value);
 }
 
 QVariantMap Backend::inspectValue(const Value &value) const {
@@ -2118,10 +2142,10 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         const Value index = payload.isEmpty() ? s.takeLast() : Value::real(payload);
         bool ok;
         const auto n = index.text.toULongLong(&ok);
-        if (!ok || !index.isUnitlessReal() || n < firstResult ||
-            n - firstResult >= quint64(savedResults.size())) return tr("Result not found");
+        const int position = resultIndex(n);
+        if (!ok || !index.isUnitlessReal() || position < 0) return tr("Result not found");
         if (s.size() >= 100) return full;
-        s.append(savedResults.at(n - firstResult).value);
+        s.append(savedResults.at(position).value);
         return {};
     }
     if (key == "lastx" || key == "lastarg") {

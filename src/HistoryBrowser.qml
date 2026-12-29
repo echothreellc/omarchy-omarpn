@@ -26,6 +26,13 @@ ColumnLayout {
         entries = sourceView.history()
         search.forceActiveFocus()
     }
+    function deleteSelection() {
+        const index = list.currentIndex
+        if (!selected || !sourceView.deleteResult(selected.number)) return
+        entries = sourceView.history()
+        list.currentIndex = Math.min(index, list.count - 1)
+        if (!list.count) search.forceActiveFocus()
+    }
     function inspectSelection() {
         returnToList = list.activeFocus
         inspectRequested(selected.number)
@@ -123,7 +130,9 @@ ColumnLayout {
             if (event.matches(StandardKey.Copy)) browser.copyResult()
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 browser.recallRequested(browser.selected.number)
-            else if (event.key === Qt.Key_Home) currentIndex = count - 1
+            else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+                if (!event.isAutoRepeat) browser.deleteSelection()
+            } else if (event.key === Qt.Key_Home) currentIndex = count - 1
             else if (event.key === Qt.Key_End) currentIndex = 0
             else if (event.key === Qt.Key_PageUp) currentIndex = Math.min(count - 1, currentIndex + pageSize)
             else if (event.key === Qt.Key_PageDown) currentIndex = Math.max(0, currentIndex - pageSize)
@@ -158,7 +167,10 @@ ColumnLayout {
                 list.currentIndex = index
                 browser.inspectSelection()
             }
-            onClicked: list.currentIndex = index
+            onClicked: {
+                list.currentIndex = index
+                list.forceActiveFocus()
+            }
             background: Rectangle {
                 radius: 4 * browser.unit
                 border.color: list.activeFocus && entry.ListView.isCurrentItem ? browser.accent : "transparent"
