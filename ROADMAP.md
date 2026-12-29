@@ -54,8 +54,16 @@ precision.
 3. **Desktop memory.** Open [Variables](docs/proposals/VARIABLES.md) to
    inspect, store and recall named objects. Across all clients, a successful
    A–F store now removes X from the stack. Older scripts that need X after
-   storing should use `dup` first. Temperature differences and the focused
-   solver accuracy fix remain open.
+   storing should use `dup` first.
+
+**Deferred from v0.10.0**
+
+- Temperature differences across the desktop, CLI and TUI.
+- The focused story problem solver accuracy fix.
+- [Interchangeable function cards](docs/proposals/FUNCTION_CARDS.md).
+- A–F register management, including labels and individual clearing.
+
+All four remain open for a future release.
 
 **Ready when** a user can paste a dataset, find and reuse a rounded result
 at full precision, undo the recall and reopen the desktop at a usable size.
