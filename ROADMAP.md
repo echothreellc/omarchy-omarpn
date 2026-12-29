@@ -257,6 +257,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 - [x] Search [calculation history](docs/proposals/HISTORY.md), recall results at full precision and delete individual rows without renumbering the rest.
 - [x] Browse [named variables](docs/proposals/VARIABLES.md), inspect, store and recall values, delete individual names and confirm clearing all names.
+- [x] Store and recall values with [inline STO and RCL and the VAR softkeys](docs/proposals/VARIABLES.md#phase-2--direct-memory-access).
 - [x] Remember the previous window size.
 - [x] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.

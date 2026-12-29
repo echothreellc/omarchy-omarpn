@@ -51,3 +51,57 @@ named objects, including programs and filtered-out names. Cancel preserves
 the search and selection. Neither action affects registers, stack values
 or results. Desktop undo can restore a single deletion or all cleared
 variables in one step, including after a restart.
+
+## Phase 2 — Direct memory access
+
+Use the existing shift keys and the six softkeys so that storing a name,
+recalling a value and calculating with several variables all work without
+opening the browser. The key locations, completion and replacement prompt
+are desktop extensions. The unshifted SPC and menu keep their usual actions.
+
+| STO · ← SPC | RCL · → SPC | VAR · ← ☰ |
+| --- | --- | --- |
+| ![Store 6.25 as radius](../mockups/variables-sto.png) | ![Recall suggestions for ra](../mockups/variables-rcl.png) | ![First page of variable softkeys](../mockups/variables-var.png) |
+
+### 2.1 Inline STO and RCL
+
+- **STO** uses lavender. Press Left then Space or Ctrl+S. Enter a name and
+  press Enter to move X into it. A second Enter confirms a replacement.
+  Canceling or entering an invalid name leaves the original value and X intact.
+- **RCL** uses cyan. Press Right then Space or Ctrl+R. Recall pushes the
+  stored object, including its type and precision. A program stays a program.
+  On macOS use Command instead of Ctrl for both shortcuts.
+- Keep X visible above the prompt. Show up to three prefix matches with
+  value previews, fewer when the window is short. Filter without regard to
+  case. Preserve spelling on store. Use Up and Down to select, Tab to
+  complete, Enter to submit or Esc to cancel. A tap selects and submits.
+  The × and ↵ controls support cancellation and submission by touch.
+
+### 2.2 VAR softkeys
+
+Press Left then F12 or tap ← then ☰. Keep the stack and keypad dimensions.
+Replace the six A–F labels with names in the browser's order. Use all six
+slots for up to six variables. With seven or more, show five names plus
+NXT. NXT wraps to the first page and the status line shows the current page.
+
+```text
+VAR 1/2     cost    dist    radius    rate    tax    NXT
+VAR 2/2     total   width   year                     NXT
+```
+
+Tap a name to recall. Hover or hold for its full name and value. Shift left
+then tap a name to open STO at the replacement confirmation. VAR stays
+active across arithmetic and recall. Esc or another ← ☰ restores A–F.
+
+Keyboard letters A–F activate the visible positions. In VAR, C selects the
+third softkey. Use the COS button for cosine. E still starts an exponent
+during number entry, and word entry keeps priority for hexadecimal digits.
+The ordinary angle, base and 2nd menus temporarily take over the softkeys.
+Alt+M still opens the full browser for inspection, deletion and clearing.
+
+### 2.3 Verification
+
+Try storing 6.25 in `radius` and 0.05 in `rate`. Recall by typing `ra` and
+selecting `radius`. In VAR, tap `radius` twice and multiply to get 39.0625.
+Check page wrap, canceled replacement, undo, invalid names, exact fractions
+and the transition between six and seven names at each supported window size.

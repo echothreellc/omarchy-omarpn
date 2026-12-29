@@ -33,6 +33,8 @@ Tap the lavender **←** or cyan **→**, then the key below the matching legend
 | . or , | EEX (enter exponent) | |
 | x↔y | Undo one keystroke | ROLL by the entered depth |
 | A–F | Store x in that register | |
+| SPC | STO opens a name prompt to store X | RCL opens a name prompt to recall a value |
+| ☰ | VAR toggles variable softkeys | |
 | 0 | TSEC pushes the current Unix time in whole seconds | TMSC pushes the current Unix time in milliseconds |
 | 7 | OVER copies y to the top | →Q converts x to a fraction |
 | 8 | DROP discards the entry or removes x | →Qπ expresses x as a multiple of π |
@@ -84,6 +86,8 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | X, P, R | Swap, π, square root |
 | S, C, T | Sine, cosine (outside hexadecimal entry), tangent |
 | Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
+| Ctrl+S / Ctrl+R | Store / recall a named value inline (⌘S / ⌘R on macOS) |
+| Left then F12 | Toggle VAR on the six softkeys |
 | Alt+M | Open [Variables](#variables) (Option+M on macOS) |
 | Ctrl+F | Find a saved result in [calculation history](#calculation-history) |
 | Ctrl+0 (zero), ⌘0 on macOS | Restore the floating window to 416 × 620 without changing the calculation |
@@ -142,6 +146,32 @@ Numbers retain their stored precision, including exact fractions such as
 one stack level.
 
 ## Variables
+
+### Store and recall directly
+
+Enter **6.25**, tap **← SPC** (STO), type `radius` and press **Enter**.
+This moves 6.25 into `radius`. To retrieve it, tap **→ SPC** (RCL),
+type `ra`, select `radius` and press **Enter**. You can also use **Ctrl+S**
+and **Ctrl+R** (**⌘S** and **⌘R** on macOS).
+
+Use **↑** and **↓** to choose a match and **Tab** to complete the name.
+Tap a match to submit it. Press **Enter** again to confirm replacing an
+existing variable. **Esc** or **×** cancels the prompt.
+
+### Use the softkeys
+
+Tap **← ☰** or press **Left** then **F12** to toggle VAR. The A–F keys
+show variable names. Hover or hold for a preview. Tap to recall, or tap
+**←** then a name to replace it after confirmation. With more than six
+names, **NXT** cycles through pages of five. The status line shows the page.
+
+Try tapping **radius**, **radius**, **×** for **39.0625**. VAR stays open
+as you calculate. Press **Esc** to return to registers. In VAR, **A–F**
+activate the matching positions. **C** selects the third position, so use
+the **COS** button for cosine. Exponent and hexadecimal entry keep priority
+while typing numbers.
+
+### Browse and manage names
 
 Press **Alt+M** (**Option+M** on macOS) or choose **☰ → Variables**.
 Names appear in alphabetical order. Search ignores case, but storage preserves

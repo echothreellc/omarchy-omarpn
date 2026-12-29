@@ -7042,13 +7042,16 @@ private slots:
         QTest::newRow("tall") << QSize(416, 900) << false;
     }
 
+    void variableKeys_data() { historyBrowser_data(); }
+    void variableKeys() { browserWindow(false, true); }
+
     void variablesBrowser_data() { historyBrowser_data(); }
 
     void variablesBrowser() { browserWindow(true); }
     void historyBrowser() { browserWindow(false); }
 
 private:
-    void browserWindow(bool variables) {
+    void browserWindow(bool variables, bool inlineKeys = false) {
         QFETCH(QSize, size);
         QFETCH(bool, light);
         QTemporaryDir dir;
@@ -7061,7 +7064,15 @@ private:
         QCOMPARE(theme.light(), light);
         Backend b;
         CalculatorView view(b);
-        if (variables) {
+        if (inlineKeys) {
+            for (auto pair : {"cost 18", "dist 12", "rate 0.05", "tax 0.08", "total 25", "width 3", "year 2026"}) {
+                b.press("paste", QString(pair).section(' ', 1));
+                b.press("sto", QString(pair).section(' ', 0, 0));
+            }
+            b.press("paste", "17");
+            b.press("paste", "42");
+            b.press("paste", "6.25");
+        } else if (variables) {
             for (auto name : {"zebra", "alpha"}) {
                 b.press("paste", "1/3_m");
                 b.press("sto", name);
@@ -7098,6 +7109,142 @@ private:
             QVERIFY(QRect(QPoint(), window->size()).contains(point));
             QTest::mouseClick(window, Qt::LeftButton, {}, point);
         };
+        if (inlineKeys) {
+            auto key = [&](Qt::Key k, Qt::KeyboardModifiers mods = {}) { QTest::keyClick(window, k, mods); };
+            auto *root = window->contentItem();
+            auto *input = item(root, "variableInput");
+            auto *matches = item(root, "variableMatches");
+            auto *levelList = item(root, "stack");
+            QVERIFY(input && matches && levelList);
+            const auto levels = levelList->property("levels");
+            auto faceOpacity = [&](const QString &id) {
+                auto *button = item(root, id);
+                auto *face = button ? button->property("contentItem").value<QQuickItem *>() : nullptr;
+                return face ? face->opacity() : -1.0;
+            };
+            key(Qt::Key_Left);
+            QCOMPARE(faceOpacity("menu"), 0.5);
+            QCOMPARE(faceOpacity("space"), 0.5);
+            key(Qt::Key_Right);
+            QCOMPARE(faceOpacity("menu"), 1.0);
+            QCOMPARE(faceOpacity("space"), 0.5);
+            key(Qt::Key_Right);
+            QCOMPARE(faceOpacity("menu"), 1.0);
+            QCOMPARE(faceOpacity("space"), 1.0);
+            QVERIFY(view.storeVariable("mau").isEmpty());
+            auto recallMau = [&] {
+                QTRY_VERIFY(input->hasActiveFocus());
+                for (auto k : {Qt::Key_M, Qt::Key_A, Qt::Key_U}) key(k);
+                QCOMPARE(input->property("text").toString(), QString("mau"));
+                QTRY_COMPARE(matches->property("count").toInt(), 1);
+                auto expected = b.rows();
+                expected.append("6.25");
+                key(Qt::Key_Return);
+                QTRY_VERIFY(!input->isVisible());
+                QCOMPARE(b.rows(), expected);
+                QTRY_COMPARE(item(root, "stackDepth")->property("text").toInt(), expected.size());
+                QTRY_VERIFY(item(levelList, "stack-value-0"));
+                auto *x = item(levelList, "stack-value-0");
+                QCOMPARE(x->property("text").toString(), QString("6.25"));
+                QTRY_VERIFY(levelList->contains(x->mapToItem(levelList, x->boundingRect().center())));
+            };
+            click(item(root, "right"));
+            click(item(root, "space"));
+            recallMau();
+            key(Qt::Key_R, Qt::ControlModifier);
+            recallMau();
+            view.press("clear");
+            key(Qt::Key_R, Qt::ControlModifier);
+            recallMau();
+            for (int n = 0; n < 20; ++n) b.press("paste", QString::number(n));
+            QVERIFY(QMetaObject::invokeMethod(levelList, "positionViewAtEnd"));
+            key(Qt::Key_R, Qt::ControlModifier);
+            recallMau();
+            view.press("clear");
+            for (auto value : {"17", "42", "6.25"}) b.press("paste", value);
+            QVERIFY(view.deleteVariable("mau"));
+            click(item(root, "left"));
+            click(item(root, "space"));
+            QTRY_VERIFY(input->hasActiveFocus());
+            for (auto k : {Qt::Key_R, Qt::Key_A, Qt::Key_D, Qt::Key_I, Qt::Key_U, Qt::Key_S}) key(k);
+            QCOMPARE(input->property("text").toString(), QString("radius"));
+            key(Qt::Key_Return);
+            QTRY_VERIFY(!input->isVisible());
+            QCOMPARE(b.variables().value("radius").toString(), QString("6.25"));
+            QCOMPARE(b.rows(), QStringList({"17", "42"}));
+            key(Qt::Key_R, Qt::ControlModifier);
+            QTRY_VERIFY(input->hasActiveFocus());
+            key(Qt::Key_R);
+            key(Qt::Key_A);
+            QTRY_COMPARE(matches->property("count").toInt(), 2);
+            key(Qt::Key_Down);
+            key(Qt::Key_Tab);
+            QCOMPARE(input->property("text").toString(), QString("radius"));
+            key(Qt::Key_Escape);
+            QTRY_VERIFY(!input->isVisible());
+            QCOMPARE(b.rows().size(), 2);
+            key(Qt::Key_Left);
+            key(Qt::Key_F12);
+            auto label = [&](const QString &id) {
+                auto *button = item(root, id);
+                return button ? button->property("text").toString() : QString();
+            };
+            QTRY_COMPARE(label("C"), QString("radius"));
+            QCOMPARE(label("F"), QString("NXT"));
+            QCOMPARE(levelList->property("levels"), levels);
+            key(Qt::Key_F);
+            QCOMPARE(label("A"), QString("total"));
+            click(item(root, "F"));
+            key(Qt::Key_C);
+            QCOMPARE(b.press("copy").copyText, QString("6.25"));
+            click(item(root, "C"));
+            key(Qt::Key_Asterisk);
+            QCOMPARE(b.press("copy").copyText, QString("39.0625"));
+            key(Qt::Key_Left);
+            key(Qt::Key_C);
+            QTRY_VERIFY(input->hasActiveFocus());
+            QCOMPARE(b.variables().value("radius").toString(), QString("6.25"));
+            key(Qt::Key_Return);
+            QCOMPARE(b.variables().value("radius").toString(), QString("39.0625"));
+            key(Qt::Key_Z, Qt::ControlModifier);
+            QCOMPARE(b.variables().value("radius").toString(), QString("6.25"));
+            key(Qt::Key_Escape);
+            QCOMPARE(label("C"), QString("C"));
+            key(Qt::Key_Right);
+            key(Qt::Key_Space);
+            QTRY_VERIFY(input->hasActiveFocus());
+            key(Qt::Key_Y);
+            key(Qt::Key_Return);
+            QCOMPARE(b.press("copy").copyText, QString("2026"));
+            key(Qt::Key_S, Qt::ControlModifier);
+            QTRY_VERIFY(input->hasActiveFocus());
+            const auto before = b.saveWithHistory();
+            input->setProperty("text", "sin");
+            key(Qt::Key_Return);
+            QCOMPARE(b.error(), QString("Invalid variable name"));
+            QCOMPARE(before, b.saveWithHistory());
+            key(Qt::Key_Escape);
+            view.clearVariables();
+            for (auto name : {"angleA", "betaA", "cost", "dist", "extra", "finalValue"}) {
+                b.press("paste", "1/3_m");
+                QVERIFY(view.storeVariable(name).isEmpty());
+            }
+            click(item(root, "left"));
+            click(item(root, "menu"));
+            QCOMPARE(label("F"), QString("finalValue"));
+            key(Qt::Key_F);
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+            key(Qt::Key_2);
+            key(Qt::Key_E);
+            key(Qt::Key_3);
+            key(Qt::Key_Return);
+            QCOMPARE(b.press("copy").copyText, QString("2000"));
+            key(Qt::Key_Left);
+            key(Qt::Key_F12);
+            QCOMPARE(label("F"), QString("F"));
+            QVERIFY(warnings.isEmpty());
+            return;
+        }
         if (variables) {
             QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
             QTRY_VERIFY(search->hasActiveFocus());
