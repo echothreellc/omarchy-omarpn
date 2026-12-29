@@ -25,6 +25,40 @@ void floatOnFirstFrame(QQuickWindow *window, const QString &hyprctl) {
     }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
 }
 
+static QSize floatingSize(const QByteArray &output) {
+    const auto clients = QJsonDocument::fromJson(output).array();
+    for (const auto &entry : clients) {
+        const auto client = entry.toObject();
+        if (client["pid"].toInteger() != QCoreApplication::applicationPid()) continue;
+        if (!client["floating"].toBool() || client["fullscreen"].toInt(-1) != 0 ||
+            client["fullscreenClient"].toInt() != 0) return {};
+        const auto size = client["size"].toArray();
+        if (size.size() == 2)
+            return QSize(size.at(0).toInt(), size.at(1).toInt());
+    }
+    return {};
+}
+
+FloatingWindow::FloatingWindow(QQuickWindow *window, const QString &command)
+    : QObject(window), hyprctl(command) {}
+
+void FloatingWindow::resetSize(int width, int height) {
+    auto *query = new QProcess(this);
+    connect(query, &QProcess::errorOccurred, query, &QObject::deleteLater);
+    connect(query, &QProcess::finished, this, [this, query, width, height](int code, QProcess::ExitStatus status) {
+        query->deleteLater();
+        if (code || status != QProcess::NormalExit || floatingSize(query->readAllStandardOutput()).isEmpty()) return;
+        const auto resize = QStringLiteral(
+            "hl.dsp.window.resize({ window = \"pid:%1\", x = %2, y = %3, relative = false })")
+            .arg(QCoreApplication::applicationPid()).arg(width).arg(height);
+        auto *request = new QProcess(this);
+        connect(request, &QProcess::finished, request, &QObject::deleteLater);
+        connect(request, &QProcess::errorOccurred, request, &QObject::deleteLater);
+        request->start(hyprctl, {"dispatch", resize});
+    });
+    query->start(hyprctl, {"-j", "clients"});
+}
+
 void watchFloatingSize(QQuickWindow *window, const QString &hyprctl, std::function<void(QSize)> remember) {
     // Qt can report both floating and tiled clients as maximized. Read the
     // size and state from the same compositor snapshot after a resize burst.
@@ -45,16 +79,7 @@ void watchFloatingSize(QQuickWindow *window, const QString &hyprctl, std::functi
     QObject::connect(query, &QProcess::finished, window, [query, remember](int code, QProcess::ExitStatus status) {
         const auto output = query->readAllStandardOutput();
         if (code || status != QProcess::NormalExit) return;
-        const auto clients = QJsonDocument::fromJson(output).array();
-        for (const auto &entry : clients) {
-            const auto client = entry.toObject();
-            if (client["pid"].toInteger() != QCoreApplication::applicationPid()) continue;
-            if (!client["floating"].toBool() || client["fullscreen"].toInt(-1) != 0 ||
-                client["fullscreenClient"].toInt() != 0) return;
-            const auto size = client["size"].toArray();
-            if (size.size() == 2)
-                remember(QSize(size.at(0).toInt(), size.at(1).toInt()));
-            return;
-        }
+        const auto size = floatingSize(output);
+        if (!size.isEmpty()) remember(size);
     });
 }

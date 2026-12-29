@@ -8,11 +8,14 @@ ApplicationWindow {
     id: win
     readonly property int designWidth: 320
     readonly property int designHeight: 440
+    property var floatingWindow: null
     property size restoredSize: Qt.size(0, 0)
-    readonly property int startupWidth: restoredSize.width || Math.round(designWidth * 1.3)
+    readonly property int defaultWidth: Math.round(designWidth * 1.3)
+    readonly property int startupWidth: restoredSize.width || defaultWidth
     // Reserve two extra stack rows at launch without scaling the keypad.
     readonly property real stackRowHeight: 18.5
-    readonly property int startupHeight: restoredSize.height || Math.round((designHeight + 2 * stackRowHeight) * 1.3)
+    readonly property int defaultHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
+    readonly property int startupHeight: restoredSize.height || defaultHeight
     width: startupWidth
     height: startupHeight
 
@@ -134,6 +137,19 @@ ApplicationWindow {
     Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
     Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
+    Shortcut {
+        sequence: "Ctrl+0"
+        enabled: !settings.visible && !help.visible
+        autoRepeat: false
+        onActivated: {
+            if (win.floatingWindow) {
+                win.floatingWindow.resetSize(win.defaultWidth, win.defaultHeight)
+            } else if (win.visibility === Window.Windowed) {
+                win.width = win.defaultWidth
+                win.height = win.defaultHeight
+            }
+        }
+    }
     Shortcut { sequence: "Ctrl+Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","Ctrl+G":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",

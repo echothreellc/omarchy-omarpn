@@ -777,6 +777,7 @@
   "Startup defaults": "Valeurs au démarrage",
   "Cannot read configuration": "Lecture de la configuration impossible",
   "Cannot save configuration": "Enregistrement de la configuration impossible",
+  "Reset window size": "Rétablir la taille de la fenêtre",
   "Reset all preferences?": "Réinitialiser toutes les préférences ?",
   "New sessions": "Nouvelles sessions",
   "Next launch": "Prochain lancement",

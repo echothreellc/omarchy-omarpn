@@ -777,6 +777,7 @@
   "Startup defaults": "Standarder ved start",
   "Cannot read configuration": "Kan ikke læse konfiguration",
   "Cannot save configuration": "Kan ikke gemme konfiguration",
+  "Reset window size": "Nulstil vinduesstørrelse",
   "Reset all preferences?": "Nulstil alle indstillinger?",
   "New sessions": "Nye sessioner",
   "Next launch": "Næste start",

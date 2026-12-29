@@ -429,6 +429,32 @@ private slots:
         QCOMPARE(sizes.last(), QSize(430, 710));
     }
 
+    void resetFloatingSize() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto command = dir.filePath("hyprctl");
+        const auto log = command + ".calls";
+        QVERIFY(write(command, "#!/bin/sh\necho \"$@\" >> \"$0.calls\"\ncat \"$0.json\"\n"));
+        QVERIFY(QFile::setPermissions(command, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QQuickWindow window;
+        FloatingWindow control(&window, command);
+        const auto pid = QByteArray::number(QCoreApplication::applicationPid());
+        const auto client = "[{\"pid\":" + pid + ",\"fullscreen\":0,\"size\":[380,710],\"floating\":";
+        QVERIFY(write(command + ".json", client + "false}]"));
+        control.resetSize(416, 620);
+        QTRY_VERIFY(control.findChildren<QProcess *>().isEmpty());
+        QCOMPARE(lines(log), 1);
+        QVERIFY(write(command + ".json", client + "true}]"));
+        control.resetSize(416, 620);
+        QTRY_VERIFY(control.findChildren<QProcess *>().isEmpty());
+        QCOMPARE(lines(log), 3);
+        QFile file(log);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto calls = file.readAll();
+        QVERIFY(calls.contains("window.resize({ window = \"pid:" + pid + "\", x = 416, y = 620, relative = false"));
+        QVERIFY(!calls.contains("window.float"));
+    }
+
     void floatingTargetsOnlyThisProcessOnce() {
         QTemporaryDir dir;
         const QString command = dir.filePath("hyprctl");
@@ -7577,6 +7603,11 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("9"));
         window->resize(292, 440);
         QTRY_VERIFY(button->width() < keySize.width());
+        const auto beforeReset = backend.saveWithHistory();
+        QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
+        QTRY_COMPARE(window->size(), QSize(416, 620));
+        QCOMPARE(backend.saveWithHistory(), beforeReset);
+        window->resize(292, 440);
         QTRY_COMPARE(stack->property("levels").toInt(), 5);
         const QString pair = "(-1.234567890123456789,-9.876543210987654321)";
         backend.press("paste", pair);

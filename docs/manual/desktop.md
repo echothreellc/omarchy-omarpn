@@ -84,6 +84,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | X, P, R | Swap, π, square root |
 | S, C, T | Sine, cosine (outside hexadecimal entry), tangent |
 | Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
+| Ctrl+0 (zero), ⌘0 on macOS | Restore the floating window to 416 × 620 without changing the calculation |
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
 | Ctrl+C, Ctrl+V | Copy top, paste a single number |

@@ -76,6 +76,7 @@ int main(int argc, char *argv[]) {
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
         const auto hyprctl = QStandardPaths::findExecutable("hyprctl");
         if (!hyprctl.isEmpty()) {
+            desktop->setProperty("floatingWindow", QVariant::fromValue<QObject *>(new FloatingWindow(desktop, hyprctl)));
             floatOnFirstFrame(desktop, hyprctl);
             if (session && !session->temporary())
                 watchFloatingSize(desktop, hyprctl, [&session](QSize size) { session->rememberSize(size); });
