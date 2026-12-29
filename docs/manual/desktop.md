@@ -144,14 +144,17 @@ one stack level.
 
 Press **Ctrl+F** (**⌘F** on macOS) or tap the clock at the right of the
 status bar. The clock is dimmed and inactive until a calculation is saved.
-The keyboard shortcut works even when history is empty. The newest result appears first. Type to search the calculation
+The keyboard shortcut works even when history is empty.
+
+History opens with the newest result selected at the bottom. Scroll up to see
+older results. Filtering selects the newest match. Type to search the calculation
 or its value. Try `sqrt` or `√`, `*` or `×`, part of a number, or an exact
 result number such as `#12`. Search ignores case and includes digits beyond
 the current display precision.
 
 Press **Tab** from search to focus the results. Use **↑** and **↓** to move
 one row, **Page Up** and **Page Down** to scroll by a page, or **Home** and
-**End** to jump to the newest and oldest matches. Tab again to reach
+**End** to jump to the oldest and newest matches. Tab again to reach
 **Inspect**, **Copy** and **Recall**. **Shift+Tab** moves backward.
 
 Try `3 Enter 4 + 5 ×`. History saves both `3 4 +` → **7** and `7 5 *` → **35**.

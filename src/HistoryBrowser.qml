@@ -68,8 +68,8 @@ ColumnLayout {
                     event.accepted = true
                 }
             }
-            Keys.onDownPressed: list.incrementCurrentIndex()
-            Keys.onUpPressed: list.decrementCurrentIndex()
+            Keys.onDownPressed: list.decrementCurrentIndex()
+            Keys.onUpPressed: list.incrementCurrentIndex()
         }
         Label {
             visible: browser.confirming
@@ -106,6 +106,8 @@ ColumnLayout {
     ListView {
         id: list
         objectName: "historyList"
+        // Index zero is the latest match, just like X in the stack.
+        verticalLayoutDirection: ListView.BottomToTop
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -121,10 +123,10 @@ ColumnLayout {
             if (event.matches(StandardKey.Copy)) browser.copyResult()
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 browser.recallRequested(browser.selected.number)
-            else if (event.key === Qt.Key_Home) currentIndex = 0
-            else if (event.key === Qt.Key_End) currentIndex = count - 1
-            else if (event.key === Qt.Key_PageUp) currentIndex = Math.max(0, currentIndex - pageSize)
-            else if (event.key === Qt.Key_PageDown) currentIndex = Math.min(count - 1, currentIndex + pageSize)
+            else if (event.key === Qt.Key_Home) currentIndex = count - 1
+            else if (event.key === Qt.Key_End) currentIndex = 0
+            else if (event.key === Qt.Key_PageUp) currentIndex = Math.min(count - 1, currentIndex + pageSize)
+            else if (event.key === Qt.Key_PageDown) currentIndex = Math.max(0, currentIndex - pageSize)
             else return
             event.accepted = true
         }
