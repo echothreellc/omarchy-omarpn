@@ -15,6 +15,7 @@
 class Theme : public QObject {
     Q_OBJECT
     Q_PROPERTY(QColor accent READ accent NOTIFY changed)
+    Q_PROPERTY(QColor accentText READ accentText NOTIFY changed)
     Q_PROPERTY(QColor accentForeground READ accentForeground NOTIFY changed)
     Q_PROPERTY(QColor background READ background NOTIFY changed)
     Q_PROPERTY(QColor foreground READ foreground NOTIFY changed)
@@ -29,6 +30,7 @@ public:
     ~Theme() override;
 
     QColor accent() const { return color("accent"); }
+    QColor accentText() const { return m_accentText.isValid() ? m_accentText : accent(); }
     QColor accentForeground() const;
     QIcon windowIcon() const;
     QColor background() const { return color("background"); }
@@ -53,6 +55,7 @@ private:
 
     QString m_directory;
     QHash<QString, QColor> m_colors;
+    QColor m_accentText;
     bool m_light = false;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;

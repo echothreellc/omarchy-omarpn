@@ -50,9 +50,11 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
+#ifndef Q_OS_MACOS
     auto refreshIcon = [&] { app.setWindowIcon(theme.windowIcon()); };
     QObject::connect(&theme, &Theme::changed, &app, refreshIcon);
     refreshIcon();
+#endif
     Backend backend;
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
     QSettings settings;

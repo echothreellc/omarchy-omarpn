@@ -64,7 +64,8 @@ ApplicationWindow {
     readonly property bool light: theme.light
     readonly property color panel: theme.background
     readonly property color ink: theme.foreground
-    readonly property color accent: theme.accent
+    readonly property color accent: theme.accentText
+    readonly property color accentFill: theme.accent
     readonly property color accentInk: theme.accentForeground
     readonly property color displaySurface: Qt.tint(panel, Qt.alpha(ink, light ? 0.055 : 0.04))
     readonly property real keyRadius: scaled(5)
@@ -397,7 +398,7 @@ ApplicationWindow {
                     id: face
                     opacity: key.shifted ? 0.78 : 1
                     readonly property color pigment: key.arrow ? key.tint
-                        : key.op || key.hovered || row.registers ? win.accent : win.ink
+                        : key.op || key.hovered || row.registers ? win.accentFill : win.ink
                     readonly property real strength: key.hovered ? 0.24 : key.op ? 0.19
                         : key.arrow ? 0.13 : row.registers ? 0.08
                         : row.large && key.index > 0 ? 0.14 : 0.07
@@ -408,7 +409,7 @@ ApplicationWindow {
                     bottomRightRadius: topRightRadius
                     y: key.topPadding
                     height: key.height - key.topPadding
-                    color: key.selected ? key.tint : key.primary ? win.accent
+                    color: key.selected ? key.tint : key.primary ? win.accentFill
                         : Qt.tint(win.panel, Qt.alpha(pigment, strength))
                     Rectangle {
                         visible: row.registers && key.index > 0
@@ -501,7 +502,7 @@ ApplicationWindow {
         padding: win.scaled(4)
         background: Rectangle {
             readonly property bool highlighted: menuKey.hovered || menuKey.down || menuKey.operation
-            color: Qt.tint(win.panel, Qt.alpha(highlighted ? win.accent : win.ink,
+            color: Qt.tint(win.panel, Qt.alpha(highlighted ? win.accentFill : win.ink,
                             menuKey.down ? 0.35 : menuKey.hovered ? 0.24 : menuKey.operation ? 0.19 : 0.07))
             border.color: menuKey.visualFocus ? win.accent : "transparent"
             radius: win.keyRadius
@@ -536,7 +537,7 @@ ApplicationWindow {
         }
         background: Rectangle {
             radius: win.scaled(4)
-            color: Qt.alpha(win.accent, modeButton.down || modeButton.hovered ? 0.26 : 0.14)
+            color: Qt.alpha(win.accentFill, modeButton.down || modeButton.hovered ? 0.26 : 0.14)
         }
     }
 
@@ -874,7 +875,7 @@ ApplicationWindow {
                     readonly property int lineCount: index === 0 ? stack.topLines : 1
                     height: stack.rowHeight * lineCount
                     radius: win.scaled(3)
-                    color: index === 0 ? Qt.alpha(win.accent, 0.14 + stack.resultGlow)
+                    color: index === 0 ? Qt.alpha(win.accentFill, 0.14 + stack.resultGlow)
                          : index % 2 === 0 ? Qt.alpha(win.ink, 0.055) : "transparent"
                     RowLayout {
                         anchors.fill: parent

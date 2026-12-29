@@ -56,10 +56,12 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
         auto updateAppearance = [this] {
             const QPalette palette = QGuiApplication::palette();
             m_light = luminance(palette.color(QPalette::Window)) > .179;
+            const QColor accent = QColor::fromRgb(OMARPN_MAC_ACCENT_COLOR);
+            m_accentText = m_light ? QColor("#006c75") : accent;
             m_colors = {
                 {"background", palette.color(QPalette::Window)},
                 {"foreground", palette.color(QPalette::WindowText)},
-                {"accent", palette.color(QPalette::Accent)},
+                {"accent", accent},
                 {"selection", palette.color(QPalette::Highlight)},
                 {"muted", palette.color(QPalette::PlaceholderText)},
             };

@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QPalette>
 #include <QProcess>
 #include <QSettings>
 #include <QQmlApplicationEngine>
@@ -6120,6 +6121,16 @@ private slots:
         QCOMPARE(theme.radius(), 0);
     }
 
+#ifdef Q_OS_MACOS
+    void macThemeUsesBundledAccent() {
+        const Theme theme;
+        QCOMPARE(theme.accent(), QColor("#65d5e8"));
+        QCOMPARE(theme.accentText(), theme.light() ? QColor("#006c75") : theme.accent());
+        QCOMPARE(theme.accentForeground(), QColor(Qt::black));
+        QCOMPARE(theme.background(), QGuiApplication::palette().color(QPalette::Window));
+    }
+#endif
+
     void themeReadsThePalette() {
         QTemporaryDir dir;
         QVERIFY(QDir(dir.path()).mkpath("theme"));
@@ -6132,6 +6143,7 @@ private slots:
 
         Theme theme(dir.path());
         QCOMPARE(theme.accent(), QColor("#112233"));
+        QCOMPARE(theme.accentText(), theme.accent());
         QCOMPARE(theme.accentForeground(), QColor("white"));
         QCOMPARE(theme.background(), QColor("#fafafa"));
         QCOMPARE(theme.foreground(), QColor("#202020"));
