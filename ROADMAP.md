@@ -292,6 +292,7 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [ ] [Package the CLI and TUI in one terminal image](docs/proposals/TERMINAL_CONTAINERS.md) and verify persistent sessions, rendering and upgrades on macOS and Windows.
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
 - [ ] Prototype an iOS version and assess Android as a possible follow-up.
+- [ ] Explore a [watchOS calculator watch](docs/proposals/CROSS_PLATFORM.md#watchos-calculator-watch-concept) with Digital Crown stack browsing after the iOS prototype.
 
 ## Documentation
 

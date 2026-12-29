@@ -399,6 +399,16 @@ Plan for provisioning, signing, device tests, and App Store review. Review [Qt l
 
 Keep QML for the initial port. If device testing reveals usability or accessibility problems that justify a separate UI, evaluate SwiftUI with a small bridge to the same C++ engine. Include the additional maintenance and testing cost in that decision.
 
+### watchOS calculator watch concept
+
+Explore an Apple Watch prototype after the iPhone prototype. Give it the look of a classic calculator watch with a chunky LCD-style display, a compact touch keypad, and an oversized **ENTER** key. A **Shift** key reveals OmaRPN’s lavender left-shift and cyan right-shift legends. Keep **Undo** one tap away for slips on the small keypad.
+
+Turn the Digital Crown to browse the RPN stack. Give each level a light haptic tick and show its level number alongside the value. Browsing leaves the stack intact. Tap the displayed value to copy it to level 1 so it can be used in the next calculation.
+
+For a $48 lunch with a 20% tip split three ways, enter `48 ENTER 1.2 × 3 ÷` to get $19.20 per person. Earlier stack values can still be inspected with the crown.
+
+Try the keypad and crown together on a physical watch. Check whether **ENTER**, **Undo**, and the shifted legends are easy to use on smaller displays. Evaluate whether the shared calculator engine and its numerical dependencies can be packaged for watchOS before scheduling a port.
+
 ## Desktop and mobile delivery sequence
 
 1. Extract platform services and keep both existing Arch Linux jobs green.
