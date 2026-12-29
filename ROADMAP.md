@@ -58,7 +58,7 @@ precision.
 
 **Deferred from v0.10.0**
 
-- Temperature differences across the desktop, CLI and TUI.
+- [Temperature differences](docs/proposals/TEMPERATURE_DIFFERENCES.md) across the desktop, CLI and TUI.
 - The focused story problem solver accuracy fix.
 - [Interchangeable function cards](docs/proposals/FUNCTION_CARDS.md).
 - A–F register management, including labels and individual clearing.
@@ -212,11 +212,10 @@ and the checks in the [release checklist](docs/development/releasing.md).
 
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
-- [ ] Support temperature differences in the shared engine, desktop, CLI and TUI.
-  Consider `ddegC`, `ddegF`, `dK` and `ddegR` as unit symbols. Convert
-  differences using scale factors alone so a rise of 9 °F equals a rise of
-  5 °C. Reject conversions between differences and absolute readings.
-  Use these units in `/ask` when it identifies a temperature change.
+- [ ] Support [temperature readings and differences](docs/proposals/TEMPERATURE_DIFFERENCES.md)
+  using the existing four scales. Preserve Δ on stored quantities and
+  through conversions. Verify HP TDELTA and TINC before adding commands.
+  Distinguish changes from readings in the desktop, CLI, TUI and `/ask`.
 
 ## Vectors and matrices
 

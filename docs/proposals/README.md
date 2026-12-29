@@ -4,6 +4,7 @@ These documents describe proposed changes and the decisions behind implemented f
 
 | Proposal | Scope |
 | --- | --- |
+| [Temperature differences](TEMPERATURE_DIFFERENCES.md) | Distinguish readings and changes on four scales, verify HP TDELTA and TINC, and preserve Δ across clients. |
 | [Function cards](FUNCTION_CARDS.md) | Switch the desktop programmer row between sets of six keys and their shifted legends. |
 | [History](HISTORY.md) | Desktop calculation tape, search and individual deletion. |
 | [Variables](VARIABLES.md) | Named desktop memory, inline STO/RCL, VAR softkeys and A–F storage semantics. |
