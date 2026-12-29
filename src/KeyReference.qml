@@ -112,6 +112,7 @@ Popup {
             ["Backspace / Del",qsTr("Erase / drop")],
             [shortcutLabel("Ctrl+S") + " · ← SPC", "STO"],
             [shortcutLabel("Ctrl+R") + " · → SPC", "RCL"],
+            ["← F12 · ← ☰", "VAR · A–F"],
             [shortcutLabel("Alt+M"),qsTr("Variables")],
             [shortcutLabel("Ctrl+F"),qsTr("Calculation history")],
             [shortcutLabel("Ctrl+0"),qsTr("Reset window size")],

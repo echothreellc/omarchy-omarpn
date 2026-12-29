@@ -87,7 +87,21 @@ ApplicationWindow {
         if (k.length === 4 && k.startsWith("hex")) return k.slice(3)
         return labels[k] || k.toUpperCase()
     }
+    property bool variableMode: false
+    property int variablePage: 0
+    property var variableRows: []
+    readonly property int variablePages: variableRows.length <= 6 ? 1 : Math.ceil(variableRows.length / 5)
+    readonly property bool variableKeys: variableMode && !second && !choosingMode
     readonly property bool idle: !settings.visible && !help.visible && !prompt.visible
+    function refreshVariables() {
+        if (!variableMode) return
+        variableRows = calculator.variables()
+        variablePage = Math.min(variablePage, variablePages - 1)
+    }
+    function variableAt(index: int): var {
+        if (index === 5 && variablePages > 1) return null
+        return variableRows[variablePage * 5 + index] || null
+    }
     function openPrompt(action: string, target = "") {
         calculator.press("menu")
         prompt.begin(action, target)
@@ -98,8 +112,29 @@ ApplicationWindow {
             else if (key === "back") prompt.close(false)
             return
         }
+        if (key === "menu" && shift === "left") {
+            calculator.press("menu")
+            variableMode = !variableMode
+            variablePage = 0
+            refreshVariables()
+            return
+        }
         if (key === "space" && shift !== "") {
             openPrompt(shift === "left" ? "STO" : "RCL")
+            return
+        }
+        if (variableKeys && key === "cancel" && !shift) {
+            variableMode = false
+            return
+        }
+        if (variableKeys && /^[A-F]$/.test(key)) {
+            const index = "ABCDEF".indexOf(key)
+            const row = variableAt(index)
+            if (index === 5 && variablePages > 1) {
+                calculator.press("menu")
+                variablePage = (variablePage + 1) % variablePages
+            } else if (row && shift === "left") openPrompt("STO", row.number)
+            else if (row && calculator.recallVariable(row.number)) stack.positionViewAtBeginning()
             return
         }
         const count = screenData.rows.length
@@ -109,6 +144,7 @@ ApplicationWindow {
             stack.positionViewAtBeginning()
             stack.feedback(action, count, singleLine)
         }
+        if (variableMode && ["undo", "redo", "undoEntry", "redoEntry"].includes(action)) refreshVariables()
         if (key === "menu") settings.open()
     }
     Shortcut { sequence: "Ctrl+S"; enabled: win.idle; onActivated: win.openPrompt("STO") }
@@ -198,12 +234,27 @@ ApplicationWindow {
         interval: 45
         onTriggered: win.shortcutKey = ""
     }
+    function variableLetter(letter: string): bool {
+        // Preserve word digits and exponent entry while typing a number.
+        return idle && variableKeys && !typingWord && /^[A-F]$/.test(letter)
+               && !(letter === "E" && screenData.editing && !shift)
+    }
+    Instantiator {
+        model: ["A", "B", "C", "D", "E", "F"]
+        delegate: Shortcut {
+            required property string modelData
+            sequence: modelData
+            enabled: win.variableLetter(modelData)
+            onActivated: win.run(modelData)
+        }
+    }
     Instantiator {
         model: Object.keys(win.bindings).concat("0123456789.#+-*/^%".split(""))
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
             enabled: win.idle
+                     && !win.variableLetter(modelData)
                      && !(win.typingWord && /^[0-9A-F]$/.test(modelData))
             onActivated: {
                 const key = win.complexMenu && modelData === "R" ? "A"
@@ -226,6 +277,7 @@ ApplicationWindow {
         visible: text.length > 0
         opacity: win.legendOpacity(side)
         text: keyId === "space" ? (side === "left" ? "STO" : "RCL")
+              : keyId === "menu" && side === "left" ? "VAR"
               : win.label(win.screenData[side][keyId] ?? "")
         color: side === "left" ? win.lavender : win.cyan
         font.weight: Font.DemiBold
@@ -252,7 +304,10 @@ ApplicationWindow {
                 id: key
                 required property int index
                 readonly property string modelData: row.commands[index]
-                readonly property bool memoryLegend: modelData === "space"
+                readonly property bool memory: row.topRow && win.variableKeys
+                readonly property var variable: memory ? win.variableAt(index) : null
+                readonly property bool nextPage: memory && index === 5 && win.variablePages > 1
+                readonly property bool memoryLegend: modelData === "menu" || modelData === "space"
                 readonly property bool softKey: row.topRow && (win.second || win.choosingMode)
                 objectName: softKey && command ? command : modelData
                 readonly property bool arrow: modelData === "left" || modelData === "right"
@@ -275,15 +330,25 @@ ApplicationWindow {
                 Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : modelData === "base" ? 120 : 100)
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
-                enabled: !win.screenData.disabled.includes(modelData)
+                enabled: !win.screenData.disabled.includes(modelData) && (!memory || !!variable || nextPage)
                          && (!prompt.visible || modelData === "enter" || eraser)
                 opacity: enabled || row.legends || (row.registers && !prompt.visible) ? 1 : 0.35
                 focusPolicy: Qt.NoFocus
                 topPadding: row.legends ? win.scaled(16) : 0
-                text: softKey ? win.label(command)
+                text: memory ? (nextPage ? "NXT" : variable ? variable.number : "")
+                      : softKey ? win.label(command)
                       : win.hyperbolic && ["sin", "cos", "tan"].includes(modelData)
                         ? win.label(modelData + "h") : win.label(modelData)
-                Accessible.name: shifted ? activeLegend : text
+                Accessible.name: memory && variable ? variable.number + " " + variable.value
+                                 : shifted ? activeLegend : text
+                ToolTip.visible: !!variable && (hovered || held)
+                ToolTip.delay: held ? 0 : 400
+                ToolTip.text: variable ? variable.number + "  ·  " + variable.value : ""
+                property bool held: false
+                onPressed: held = false
+                onPressAndHold: if (variable) held = true
+                onReleased: held = false
+                onCanceled: held = false
                 Label {
                     objectName: "hexLegend-" + key.modelData
                     visible: text.length > 0
@@ -408,6 +473,8 @@ ApplicationWindow {
                     visible: !key.arrow && !key.eraser
                     topPadding: key.digitWithLegend || key.memoryLegend ? win.scaled(10) : 0
                     opacity: key.faceOpacity
+                    elide: key.memory ? Text.ElideMiddle : Text.ElideNone
+                    minimumPixelSize: key.memory ? win.scaled(10) : 1
                     text: key.modelData === "enter" ? key.text + "  ↵" : key.text
                     color: key.primary ? win.accentInk
                            : row.registers && win.shift === "left" ? win.lavender
@@ -584,7 +651,12 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
-                text: win.screenData.editing && !stackStatus.visible ? qsTr("Entry") : ""
+                objectName: "variableIndicator"
+                font.pixelSize: win.scaled(12)
+                text: win.variableKeys ? "VAR" + (win.variablePages > 1 ? " " + (win.variablePage + 1) + "/" + win.variablePages : "")
+                      : win.screenData.editing && !stackStatus.visible ? qsTr("Entry") : ""
+                color: win.variableKeys ? win.lavender : win.ink
+                font.bold: win.variableKeys
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: win.scaled(10)
                 Layout.minimumWidth: 0
@@ -662,7 +734,8 @@ ApplicationWindow {
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
                 text: prompt.visible ? "" : dragging ? swipe.hint : win.screenData.error ||
-                       (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
+                      (win.variableKeys && !win.variableRows.length ? qsTr("No variables") :
+                       win.shift === "left" ? (win.variableKeys ? "STO" : win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
             }
             VariablePrompt {
                 id: prompt
@@ -678,6 +751,7 @@ ApplicationWindow {
                 capacity: Math.min(3, Math.max(1, Math.floor((parent.height - win.scaled(58)) / rowHeight)))
                 onFinished: changed => {
                     keypad.forceActiveFocus()
+                    win.refreshVariables()
                     if (changed) stack.positionViewAtBeginning()
                 }
             }
@@ -963,6 +1037,7 @@ ApplicationWindow {
             writer.selectCell(0, 0)
         }
         onClosed: {
+            win.refreshVariables()
             editor.current.focus = false
             statistics.regression = false
             page = ""
