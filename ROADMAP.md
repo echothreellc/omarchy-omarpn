@@ -170,10 +170,11 @@ and the checks in the [release checklist](docs/development/releasing.md).
   installations without sqlite-vec.
 - [ ] **18. Correct retry accounting.** Exclude jobs carried over from earlier
   attempts in `bin/ci-timings`. Test the v0.9.0 public image retry.
-- [ ] Investigate the intermittent decimal coverage miss from
-  [v0.9.1](docs/development/releases/v0.9.1.md#lessons) and [v0.9.2](docs/development/releases/v0.9.2.md#lessons).
-  On the next failure, inspect `decimal.cpp.gcov` in the
-  `engine-lines-ARCH-attempt-N` artifact for the failed attempt.
+- [x] Investigate the intermittent decimal coverage miss. The
+  [v0.10.0 reports](docs/development/releases/v0.10.0.md#lessons) showed
+  inconsistent counts. Use atomic GCC profile updates for concurrent workers.
+- [ ] Capture request timing if the TUI model redirect test repeats its
+  original request under sanitizers. Keep the single-request assertion.
 - [ ] Select retry artifacts by attempt and artifact ID when names repeat.
 
 ## Source organization and maintainability
@@ -286,7 +287,7 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
-- [ ] Verify an upgrade from the published v0.9.2 Homebrew formula on the next release, including exact fractions, history, settings and cache reuse.
+- [ ] Verify an upgrade from the published v0.9.2 Homebrew formula to v0.10.0, including exact fractions, history, settings and cache reuse.
 - [ ] [Port the CLI and TUI to native Windows](docs/proposals/CROSS_PLATFORM.md#phase-2--native-windows-cli-and-tui) and qualify a portable ZIP.
 - [ ] [Package the CLI and TUI in one terminal image](docs/proposals/TERMINAL_CONTAINERS.md) and verify persistent sessions, rendering and upgrades on macOS and Windows.
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
@@ -313,6 +314,8 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 ## Completed
 
 ### [v0.10.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.10.0)
+
+[Release retrospective and verified container digest](docs/development/releases/v0.10.0.md)
 
 - [x] **Compatibility change.** Storing in A–F now removes X from the stack in all clients. Use `dup stoA` in scripts to keep a copy. Existing register values are preserved.
 - [x] Find past calculations with Ctrl+F or Command+F. Search the desktop history, inspect or recall exact values, and delete individual results without renumbering the rest.
