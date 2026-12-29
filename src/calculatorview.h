@@ -45,6 +45,7 @@ public:
     Q_INVOKABLE bool moveLevel(int level) { return engine.changeLevel(Backend::StackAction::Roll, level); }
     Q_INVOKABLE bool deleteLevel(int level) { return engine.changeLevel(Backend::StackAction::Delete, level); }
     bool hasHistory() const { return engine.hasResults(); }
+    Q_INVOKABLE QVariantList variables() const;
     Q_INVOKABLE QVariantList history() const;
     Q_INVOKABLE bool deleteResult(const QString &number) {
         if (!engine.deleteResult(number.toULongLong())) return false;

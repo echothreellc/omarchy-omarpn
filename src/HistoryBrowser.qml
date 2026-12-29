@@ -11,6 +11,7 @@ ColumnLayout {
     required property Item closeButton
     signal inspectRequested(string number)
     signal recallRequested(string number)
+    property bool variables: false
     property string copied: ""
     property var entries: []
     property bool confirming: false
@@ -23,7 +24,7 @@ ColumnLayout {
         copied = ""
         confirming = false
         search.clear()
-        entries = sourceView.history()
+        entries = variables ? sourceView.variables() : sourceView.history()
         search.forceActiveFocus()
     }
     function deleteSelection() {
@@ -34,6 +35,7 @@ ColumnLayout {
         if (!list.count) search.forceActiveFocus()
     }
     function inspectSelection() {
+        if (variables) return
         returnToList = list.activeFocus
         inspectRequested(selected.number)
     }
@@ -42,7 +44,7 @@ ColumnLayout {
         else search.forceActiveFocus()
     }
     function copyResult() {
-        if (!selected || confirming) return
+        if (variables || !selected || confirming) return
         sourceView.copyText(sourceView.inspectResult(selected.number).literal)
         copied = selected.number
     }
@@ -51,6 +53,7 @@ ColumnLayout {
             .replace(/−/g, "-").replace(/π/g, "pi").replace(/°/g, "deg").replace(/\s+/g, " ")
     }
     function matches(row: var, query: string): bool {
+        if (variables) return row.number.toLowerCase().includes(query)
         if (/^#[0-9]+$/.test(query)) return query === "#" + row.number
         return normalize(row.expression + " " + row.value + " " + row.full).includes(query)
     }
@@ -63,9 +66,9 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             visible: !browser.confirming
-            placeholderText: qsTr("Search calculations")
+            placeholderText: browser.variables ? qsTr("Search variables") : qsTr("Search calculations")
             placeholderTextColor: Qt.alpha(browser.ink, 0.7)
-            onAccepted: if (browser.selected) browser.recallRequested(browser.selected.number)
+            onAccepted: if (!browser.variables && browser.selected) browser.recallRequested(browser.selected.number)
             Keys.onPressed: event => {
                 if (event.matches(StandardKey.Copy) && !selectedText) {
                     browser.copyResult()
@@ -75,8 +78,8 @@ ColumnLayout {
                     event.accepted = true
                 }
             }
-            Keys.onDownPressed: list.decrementCurrentIndex()
-            Keys.onUpPressed: list.incrementCurrentIndex()
+            Keys.onDownPressed: browser.variables ? list.incrementCurrentIndex() : list.decrementCurrentIndex()
+            Keys.onUpPressed: browser.variables ? list.decrementCurrentIndex() : list.incrementCurrentIndex()
         }
         Label {
             visible: browser.confirming
@@ -99,6 +102,7 @@ ColumnLayout {
             objectName: "historyClear"
             KeyNavigation.tab: browser.closeButton
             KeyNavigation.backtab: browser.confirming ? cancelButton : list.count ? recallButton : search
+            visible: !browser.variables
             text: qsTr("Clear")
             enabled: browser.entries.length > 0
             onClicked: {
@@ -114,7 +118,7 @@ ColumnLayout {
         id: list
         objectName: "historyList"
         // Index zero is the latest match, just like X in the stack.
-        verticalLayoutDirection: ListView.BottomToTop
+        verticalLayoutDirection: browser.variables ? ListView.TopToBottom : ListView.BottomToTop
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -126,16 +130,16 @@ ColumnLayout {
         readonly property int rowHeight: Math.round(56 * browser.unit)
         readonly property int pageSize: Math.max(1, Math.floor(height / rowHeight))
         Keys.onPressed: event => {
-            if (!browser.selected) return
+            if (!browser.selected || browser.variables) return
             if (event.matches(StandardKey.Copy)) browser.copyResult()
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 browser.recallRequested(browser.selected.number)
             else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
                 if (!event.isAutoRepeat) browser.deleteSelection()
-            } else if (event.key === Qt.Key_Home) currentIndex = count - 1
-            else if (event.key === Qt.Key_End) currentIndex = 0
-            else if (event.key === Qt.Key_PageUp) currentIndex = Math.min(count - 1, currentIndex + pageSize)
-            else if (event.key === Qt.Key_PageDown) currentIndex = Math.max(0, currentIndex - pageSize)
+            } else if (event.key === Qt.Key_Home) currentIndex = browser.variables ? 0 : count - 1
+            else if (event.key === Qt.Key_End) currentIndex = browser.variables ? count - 1 : 0
+            else if (event.key === Qt.Key_PageUp) currentIndex = browser.variables ? Math.max(0, currentIndex - pageSize) : Math.min(count - 1, currentIndex + pageSize)
+            else if (event.key === Qt.Key_PageDown) currentIndex = browser.variables ? Math.min(count - 1, currentIndex + pageSize) : Math.max(0, currentIndex - pageSize)
             else return
             event.accepted = true
         }
@@ -150,7 +154,7 @@ ColumnLayout {
         Label {
             anchors.centerIn: parent
             visible: list.count === 0
-            text: browser.entries.length ? qsTr("No matches") : qsTr("No calculations yet")
+            text: browser.entries.length ? qsTr("No matches") : browser.variables ? qsTr("No variables") : qsTr("No calculations yet")
             color: Qt.alpha(browser.ink, 0.7)
         }
         delegate: AbstractButton {
@@ -186,6 +190,7 @@ ColumnLayout {
                 spacing: 0
                 RowLayout {
                     Label {
+                        visible: !browser.variables
                         text: "#" + entry.modelData.number
                         color: browser.accent
                         font.pixelSize: 12 * browser.unit
@@ -211,6 +216,7 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
+        visible: !browser.variables
         enabled: !!browser.selected && !browser.confirming
         spacing: 3 * browser.unit
         component Action: AbstractButton {

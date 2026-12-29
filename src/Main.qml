@@ -139,6 +139,11 @@ ApplicationWindow {
         enabled: !help.visible && (!settings.visible || settings.browsing)
         onActivated: settings.openHistory()
     }
+    Shortcut {
+        sequence: "Alt+M"
+        enabled: !help.visible && (!settings.visible || settings.browsing || !settings.page)
+        onActivated: settings.openHistory(true)
+    }
     Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
     Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
@@ -877,7 +882,8 @@ ApplicationWindow {
             history.restoreFocus()
         }
         readonly property bool browsing: page === "history"
-        function openHistory() {
+        function openHistory(variables = false) {
+            history.variables = variables
             page = "history"
             open()
             history.begin()
@@ -925,6 +931,7 @@ ApplicationWindow {
             ["complex", qsTr("Complex"), "F6"],
             ["matrix", qsTr("Matrix"), "F7"],
             ["statistics", qsTr("Statistics"), "F8"],
+            ["variables", qsTr("Variables"), "Alt+M"],
             ["inspect", qsTr("Stack Inspector"), "F11"],
             ["group", qsTr("Group thousands")], ["separator", qsTr("Decimal separator"), separators[win.prefs.separator]],
             ["notation", qsTr("Number format"), formats[win.prefs.notation]],
@@ -938,6 +945,7 @@ ApplicationWindow {
             win.run(key)
         }
         function choose(name: string) {
+            if (name === "variables") { openHistory(true); return }
             if (name === "inspect") { inspector.inspect(1); return }
             if (name === "help") { close(); help.open(); return }
             if (["about","statistics","units","complex","matrix"].includes(name)) { page = name; return }
@@ -951,7 +959,7 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.page === "history" || settings.inspectingResult ? qsTr("Calculation history")
+                    text: settings.page === "history" || settings.inspectingResult ? (history.variables ? qsTr("Variables") : qsTr("Calculation history"))
                         : settings.page === "inspect" ? qsTr("Stack Inspector")
                         : settings.page === "writer" ? (writer.statistics ? "ΣDAT" : qsTr("Matrix Writer")) + " · " + writer.dimensions
                         : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode

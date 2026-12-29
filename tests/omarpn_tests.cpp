@@ -6990,6 +6990,72 @@ private slots:
         QTest::newRow("tall") << QSize(416, 900) << false;
     }
 
+    void variablesBrowser_data() { historyBrowser_data(); }
+
+    void variablesBrowser() {
+        QFETCH(QSize, size);
+        QFETCH(bool, light);
+        QTemporaryDir dir;
+        if (light) {
+            QVERIFY(QDir(dir.path()).mkdir("theme"));
+            QVERIFY(write(dir.filePath("theme/colors.toml"), "mode = \"light\"\nbackground = \"#ffffff\"\nforeground = \"#111111\"\n"));
+        }
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        QCOMPARE(theme.light(), light);
+        Backend b;
+        CalculatorView view(b);
+        for (auto name : {"zebra", "alpha"}) {
+            b.press("paste", "1/3_m");
+            b.press("sto", name);
+        }
+        QQmlApplicationEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &view);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(size);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *menu = window->findChild<QObject *>("settings");
+        QVERIFY(menu);
+        auto *content = menu->property("contentItem").value<QQuickItem *>();
+        auto *search = item(content, "historySearch");
+        auto *list = item(content, "historyList");
+        QVERIFY(search && list);
+        auto click = [&](QQuickItem *button) {
+            // Switching between history and inspection resizes the popup.
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(frame.wait());
+            QVERIFY(button && button->isVisible());
+            const auto point = button->mapToScene(button->boundingRect().center()).toPoint();
+            QVERIFY(QRect(QPoint(), window->size()).contains(point));
+            QTest::mouseClick(window, Qt::LeftButton, {}, point);
+        };
+        QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        QCOMPARE(view.variables().first().toMap()["number"].toString(), QString("alpha"));
+        search->setProperty("text", "ZE");
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F12);
+        QTRY_VERIFY(menu->property("visible").toBool());
+        click(item(content, "option-variables"));
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        QVERIFY(warnings.isEmpty());
+    }
+
     void historyBrowser() {
         QFETCH(QSize, size);
         QFETCH(bool, light);

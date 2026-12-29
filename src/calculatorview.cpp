@@ -37,6 +37,14 @@ bool CalculatorView::press(const QString &key) {
     return result.stackAction;
 }
 
+QVariantList CalculatorView::variables() const {
+    const auto names = engine.variables();
+    QVariantList items;
+    for (auto it = names.cbegin(); it != names.cend(); ++it)
+        items.append(QVariantMap{{"number", it.key()}, {"expression", it.key()}, {"value", it.value()}});
+    return items;
+}
+
 QVariantList CalculatorView::history() const {
     // Format only when opening the browser, never on ordinary keystrokes.
     const auto rows = engine.results();
