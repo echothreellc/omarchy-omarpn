@@ -5699,10 +5699,15 @@ private slots:
             QCOMPARE(copy.initialProperties(screen).value("restoredSize").toSize(), QSize(500, 740));
             b.press("2");
             QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), b.saveWithHistory(), 5000);
+            QCOMPARE(settings.value("windowSize").toSize(), QSize(500, 740));
+            window.showNormal();
+            QTRY_COMPARE(window.windowState(), Qt::WindowNoState);
+            window.resize(520, 700);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("windowSize").toSize(), QSize(520, 700), 5000);
         }
         Backend reopened;
         DesktopSession session(reopened, settings);
-        QCOMPARE(session.initialProperties(screen).value("restoredSize").toSize(), QSize(500, 740));
+        QCOMPARE(session.initialProperties(screen).value("restoredSize").toSize(), QSize(520, 700));
         QCOMPARE(session.initialProperties(QSize(400, 600)).value("restoredSize").toSize(), QSize(400, 600));
         settings.setValue("windowSize", QSize(250, 500));
         QVERIFY(!session.initialProperties(screen).contains("restoredSize"));

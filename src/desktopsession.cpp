@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QPointer>
 #include <QWindow>
 
 static constexpr int preferencesVersion = 1;
@@ -89,12 +90,13 @@ void DesktopSession::rememberSize(QSize size) {
 
 void DesktopSession::watchWindow(QWindow *window) {
     if (temporary() || !window) return;
-    auto resized = [this, window] {
-        if (window->isVisible() && window->windowState() == Qt::WindowNoState)
+    auto resized = [this, window = QPointer(window)] {
+        if (window && window->isVisible() && window->windowState() == Qt::WindowNoState)
             rememberSize(window->size());
     };
-    QObject::connect(window, &QWindow::widthChanged, &timer, resized);
-    QObject::connect(window, &QWindow::heightChanged, &timer, resized);
+    // Cocoa can report the maximized geometry before updating the window state.
+    QObject::connect(window, &QWindow::widthChanged, &timer, resized, Qt::QueuedConnection);
+    QObject::connect(window, &QWindow::heightChanged, &timer, resized, Qt::QueuedConnection);
 }
 
 void DesktopSession::save() {

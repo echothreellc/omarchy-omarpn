@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 trap 'printf "CLI test failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+"$BASH" -n "$0"
 cli=$1
 export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
@@ -889,7 +890,14 @@ if "$cli" -f "$script_file.missing" 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
-if command -v script >/dev/null; then
+if (( BASH_VERSINFO[0] >= 4 )) && command -v timeout >/dev/null &&
+    [[ $(script --version 2>/dev/null) == *util-linux* ]]; then
+    start_cli_pty() {
+        local name=$1
+        shift
+        # Keep coproc syntax out of the Bash 3 parser. All names are fixed below.
+        eval 'coproc '"$name"' { "$@"; }'
+    }
     reference=$(printf '/help percent.dis\t\n/help percent.unknown\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/reference" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $reference == *'Price after discount'*'120 1 25 100 / - * → 90'*'Unknown help topic: percent.unknown'* ]]
@@ -951,7 +959,7 @@ if command -v script >/dev/null; then
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
     [[ $session == *$'  3  [5 6]\r\nY 2  [[5 2][2 3]]\r\nX 1  0.8333333333\r\n'* ]]
     # Wait until libedit owns Backspace so the terminal driver cannot consume it.
-    coproc ERASE { XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null; }
+    start_cli_pty ERASE env XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null
     session=
     erase_prompt() {
         local output
@@ -1237,7 +1245,7 @@ EOF
     [[ $session == *$'omarpn> stack\r\n 12  1\r\n 11  2\r\n'*$'omarpn> /full stack\r\n 12  1\r\n'* ]]
     [[ $session == *$'omarpn> /full 2\r\nY 2  11\r\n'* && $(grep -c '⋮' <<< "$session") == 1 ]]
     # Verify live painting before submitting, then edit and check the raw history.
-    coproc PAINT { NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/paint" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null; }
+    start_cli_pty PAINT env NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/paint" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null
     read -r -d '>' -t 4 -u "${PAINT[0]}" prompt
     printf '12_s' >&"${PAINT[1]}"
     # The PTY can echo the input before libedit takes over. Wait for
@@ -1313,7 +1321,7 @@ EOF
     [[ $session == *'schur egv drop egvl'*'[1 1]'* && $session != *$'\033[36megv'* ]]
     : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     # The editor must account for invisible prompt bytes during completion and search.
-    coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }
+    start_cli_pty COLOR env NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null
     read -r -d '>' -t 4 -u "${COLOR[0]}" prompt
     [[ $prompt == *$'\033[1;36momarpn' ]]
     printf '49 sqr\t\n2\n\022sqrt\n0 /\n/quit\n' >&"${COLOR[1]}"
@@ -1367,7 +1375,7 @@ EOF
     [[ $session == *$'Y 2  40\r\nX 1  40\r\n'* ]]
     # Wait for the prompt so the terminal passes Ctrl+R to libedit instead
     # of consuming it as the line discipline's reprint character.
-    coproc SEARCH { OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null; }
+    start_cli_pty SEARCH env OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null
     read -r -d '>' -t 4 -u "${SEARCH[0]}" prompt
     printf '\022 /\022\n\022120\007stack\n/quit\n' >&"${SEARCH[1]}"
     session=$(cat <&"${SEARCH[0]}")
@@ -1582,7 +1590,7 @@ PYTHON
     [[ $session == *'Switched to session retry'*'X 1  23'*'X 1  42'* ]]
     [[ $(cat "$managed/retry/history") == $'17\nstack\n19 +' ]]
     # Hold a live prompt while another terminal tries to open or delete it.
-    coproc BUSY { OMARPN_CLI="$cli" TERM=xterm timeout 12 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null; }
+    start_cli_pty BUSY env OMARPN_CLI="$cli" TERM=xterm timeout 12 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null
     read -r -d '>' -t 4 -u "${BUSY[0]}" prompt
     session=$(printf '/session use draft\n/session delete draft\nstack\n/quit\n' | run_session)
     [[ $session == *'already open'*'already open'*'omarpn> stack'*'X 1  42'* && -d $managed/draft ]]
@@ -1708,4 +1716,6 @@ EOF
     session=$(printf '7 twice\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'X 1  14'* ]]
+else
+    printf '%s\n' 'Skipping CLI PTY tests (requires Bash 4+, timeout, and util-linux script).'
 fi
