@@ -35,26 +35,9 @@ interfaces we are prepared to support long term. There is no target date.
 
 ## Proposed release sequence
 
-Start with v0.10.0. Later versions describe a proposed order and can move
+Start with v0.11.0. Later versions describe a proposed order and can move
 as we learn. The topic lists below track individual tasks. Only the core
 scope agreed for a release determines when it is ready.
-
-### v0.10.0 — Refinement and reliability
-
-**Goal.** Resume everyday desktop calculations without retyping or losing
-precision.
-
-1. **Core scope.** Add searchable desktop history, recall the original
-   full-precision value, restore window dimensions and paste several numbers
-   onto the stack in order. Reject an invalid or oversized batch as a whole.
-2. **Release follow-up.** Prioritize [pipeline items 17 and 13](#next-up--release-pipeline)
-   after the [v0.9.0 retrospective](docs/development/releases/v0.9.0.md).
-   Detect skipped conversation tests and check GHCR readiness before tagging.
-   Start documentation checks with manual links and a worked example.
-3. **Desktop memory.** Open [Variables](docs/proposals/VARIABLES.md) to
-   inspect, store and recall named objects. Across all clients, a successful
-   A–F store now removes X from the stack. Older scripts that need X after
-   storing should use `dup` first.
 
 **Deferred from v0.10.0**
 
@@ -64,17 +47,6 @@ precision.
 - A–F register management, including labels and individual clearing.
 
 All four remain open for a future release.
-
-**Ready when** a user can paste a dataset, find and reuse a rounded result
-at full precision, undo the recall and reopen the desktop at a usable size.
-Check that clearing variables requires confirmation and one undo restores
-all names. Verify the workflow at the minimum window size and with older
-saved sessions.
-
-**Apple silicon follow-up.** Add [native MCP for Codex](#local-mcp-server)
-to the Homebrew formula alongside the CLI and TUI. Include stdio, private Unix sockets and loopback HTTP.
-The maintainer already launched a previous OmaRPN MCP image from Codex
-through [Docker on an Apple silicon Mac](docs/manual/mcp.md#quick-start).
 
 ### v0.11.0 — Algebraic mode
 
@@ -263,11 +235,6 @@ covers a CLI text report, tabular export and an interactive TUI view.
 ## Desktop experience
 
 - [ ] Add [interchangeable function cards](docs/proposals/FUNCTION_CARDS.md) to the six-key programmer row.
-- [x] Search [calculation history](docs/proposals/HISTORY.md), recall results at full precision and delete individual rows without renumbering the rest.
-- [x] Browse [named variables](docs/proposals/VARIABLES.md), inspect, store and recall values, delete individual names and confirm clearing all names.
-- [x] Store and recall values with [inline STO and RCL and the VAR softkeys](docs/proposals/VARIABLES.md#phase-2--direct-memory-access).
-- [x] Remember the previous window size.
-- [x] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.
 
 ## User-defined programs and functions
@@ -306,7 +273,7 @@ An agent or operator must explicitly launch it and select a transport.
 It runs in the foreground, logs tool activity to the console and isolates each
 calculation. It has no dependency on a running desktop or model provider.
 
-- [ ] **v0.10.0** — [Package native `omarpn-mcp` for Apple silicon](docs/proposals/CROSS_PLATFORM.md#native-mcp-for-codex).
+- [ ] Verify the [public Apple silicon MCP installation](docs/proposals/CROSS_PLATFORM.md#native-mcp-for-codex) with Codex.
   Test all three transports from the installed formula. Verify that Codex can launch it over stdio, discover all eight tools,
   calculate an exact fraction and shut down cleanly without Docker.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
@@ -344,6 +311,16 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
   dependency boundaries in `docs/development/architecture.md`.
 
 ## Completed
+
+### [v0.10.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.10.0)
+
+- [x] **Compatibility change.** Storing in A–F now removes X from the stack in all clients. Use `dup stoA` in scripts to keep a copy. Existing register values are preserved.
+- [x] Find past calculations with Ctrl+F or Command+F. Search the desktop history, inspect or recall exact values, and delete individual results without renumbering the rest.
+- [x] Manage named variables with Alt+M. Store and recall directly with STO and RCL on shifted 0, or browse names on the VAR softkeys. EEX moves to left-shift SPC and timestamps to the shifted decimal key.
+- [x] Restore the last floating window size and reset it with Ctrl+0 or Command+0. Paste several numbers onto the desktop stack in one undoable step.
+- [x] Build the experimental desktop app on Apple silicon and package a self-contained Mac app from source.
+- [x] Add native MCP to the Apple silicon Homebrew formula alongside the CLI and TUI. Support stdio, private Unix sockets and authenticated loopback HTTP.
+- [x] Improve Bash completion on older shells and show when retrieval is waiting for another index build.
 
 ### [v0.9.2](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.2)
 

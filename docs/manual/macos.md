@@ -2,7 +2,7 @@
 
 [Manual](README.md) · [Command line](cli.md) · [Full-screen calculator](tui.md)
 
-Install both terminal clients from the [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
+Install the CLI, TUI and native MCP server from the [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
 on Apple silicon. Homebrew builds the formula from source.
 
 ```sh
@@ -12,8 +12,8 @@ omarpn-tui
 ```
 
 We tested v0.9.2 in Terminal.app on Apple silicon. We haven't verified
-iTerm2 or Ghostty on macOS. The formula excludes the desktop app and the
-MCP server. Build [native MCP](#native-mcp) from this checkout or use the [container](mcp.md#quick-start).
+iTerm2 or Ghostty on macOS. The v0.10.0 formula adds [native MCP](#native-mcp).
+The experimental desktop app requires a separate build.
 
 ## Try a development build
 
@@ -123,7 +123,7 @@ log are stored next to the DMG. Credentials stay in Keychain.
 
 ## Native MCP
 
-The development build supports the same eight tools over stdio, private Unix
+The native server supports the same eight tools over stdio, private Unix
 sockets and authenticated loopback HTTP. Run from the repository root.
 
 ```sh

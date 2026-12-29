@@ -158,7 +158,7 @@ There is no login, shared session, host directory, data volume or port
 to configure. A Linux container runtime on Apple silicon should select
 `linux/arm64` and on Intel Macs `linux/amd64`. On an Apple silicon Mac,
 the maintainer launched a previous release from Codex through Docker.
-The [native Homebrew formula](macos.md) installs the CLI and TUI only.
+The [Homebrew formula](macos.md#native-mcp) includes the native MCP server starting with v0.10.0.
 
 ### Quick start
 
