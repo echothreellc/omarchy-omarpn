@@ -161,11 +161,15 @@ The 7 leaves the stack. Choose **Recall** to put it back. To keep a copy
 while storing, press Enter once to finish typing and again to duplicate X
 before you open Variables.
 
-**Delete** removes the selection immediately. Delete and Backspace also
-remove the selected name when the list has focus. In a text field they edit
-the text. Close Variables and use **Ctrl+Z** (**⌘Z** on macOS) to undo a
-store, recall or deletion. Desktop variables persist across launches and
-are separate from CLI and TUI sessions.
+To remove one name, focus the list and press **Delete** or **Backspace**.
+In a text field these keys edit the text. To remove every named object,
+choose **Clear** and confirm. This includes programs and names outside
+the current search. **Cancel** keeps the search and all variables intact.
+Clearing variables leaves A–F, the stack and calculation history untouched.
+
+Close Variables and use **Ctrl+Z** (**⌘Z** on macOS) to undo a store,
+recall or deletion. One undo restores all variables after Clear. Desktop
+variables persist across launches and are separate from CLI and TUI sessions.
 
 ## Calculation history
 

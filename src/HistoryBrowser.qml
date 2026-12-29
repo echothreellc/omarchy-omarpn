@@ -151,7 +151,7 @@ ColumnLayout {
         }
         Label {
             visible: browser.confirming
-            text: qsTr("Clear history?")
+            text: browser.variables ? qsTr("Clear all variables?") : qsTr("Clear history?")
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
         }
@@ -170,13 +170,13 @@ ColumnLayout {
             objectName: "historyClear"
             KeyNavigation.tab: browser.closeButton
             KeyNavigation.backtab: browser.confirming ? cancelButton : list.count ? recallButton : search
-            text: browser.variables ? qsTr("Delete") : qsTr("Clear")
-            enabled: browser.variables ? !!browser.selected : browser.entries.length > 0
+            text: qsTr("Clear")
+            enabled: browser.entries.length > 0
             onClicked: {
-                if (browser.variables) browser.deleteSelection()
-                else if (!browser.confirming) browser.confirming = true
+                if (!browser.confirming) browser.confirming = true
                 else {
-                    browser.sourceView.clearHistory()
+                    if (browser.variables) browser.sourceView.clearVariables()
+                    else browser.sourceView.clearHistory()
                     browser.begin()
                 }
             }

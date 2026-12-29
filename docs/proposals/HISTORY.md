@@ -14,6 +14,10 @@ See the [desktop manual](../manual/desktop.md#calculation-history).
   list removes one result immediately. Keep the filter, select a neighbor
   and preserve the other result numbers across restarts. Editing search text
   never removes a result. Clearing the whole tape still requires confirmation.
+- Both browsers use **Clear** followed by confirmation for the entire
+  collection, including hidden matches. Cancel preserves the search.
+  History deletion stays outside undo. Variables supports undo for both
+  single deletion and clearing all names.
 - Read older contiguous histories. Save explicit numbers and the next number
   when deletion leaves gaps. Reset numbering when the tape becomes empty.
   Removing a row leaves the calculator stack and undo timeline untouched.

@@ -20,6 +20,8 @@ and the [history browser](../manual/desktop.md#calculation-history).
    recall, undo, redo and restart. Keep terminal sessions separate.
 6. Verify the desktop sizes, keyboard and pointer controls, translations,
    CLI scripts, TUI memory operations, older profiles and coverage.
+7. Match the History toolbar with **Clear**, **Cancel** and confirmation.
+   Clear all named objects in a single undoable operation.
 
 ## HP reference and scope
 
@@ -43,7 +45,9 @@ leaves X and the original variable intact. When Y is 3 and X is 7, storing
 7 leaves 3 at X. Recall puts 7 above 3 again.
 
 Inspect and Recall require a selection. Copy in the inspector returns to
-that selection. Delete or Backspace in the focused list, or the Delete
-button, removes a name immediately. Desktop undo can restore it, including
-after a restart. This differs from deleting a saved calculation, which is
-outside the calculator undo timeline.
+that selection. Delete or Backspace in the focused list removes a name
+immediately. The **Clear** button asks for confirmation and removes all
+named objects, including programs and filtered-out names. Cancel preserves
+the search and selection. Neither action affects registers, stack values
+or results. Desktop undo can restore a single deletion or all cleared
+variables in one step, including after a restart.

@@ -56,6 +56,9 @@ public:
         engine.press("rcl", name);
         return engine.error().isEmpty();
     }
+    Q_INVOKABLE void clearVariables() {
+        engine.editDefinition({Backend::DefinitionEdit::ClearVariables, {}, {}, {}, {}});
+    }
     Q_INVOKABLE bool deleteVariable(const QString &name) {
         engine.press("purg", name);
         return engine.error().isEmpty();

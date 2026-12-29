@@ -5744,6 +5744,20 @@ private slots:
         QVERIFY(program.contains("2 *"));
         QVERIFY(view.recallVariable("twice"));
         QCOMPARE(b.press("copy").copyText, program);
+        b.press("paste", "42");
+        b.press("stoA");
+        b.recordResult("program");
+        const auto before = b.save();
+        const auto stack = b.rows(true);
+        view.clearVariables();
+        QVERIFY(b.variables().isEmpty());
+        QCOMPARE(b.rows(true), stack);
+        QCOMPARE(b.memory().first(), QString("42"));
+        QVERIFY(b.hasResults());
+        view.press("undo");
+        QCOMPARE(b.save(), before);
+        view.press("redo");
+        QVERIFY(b.variables().isEmpty());
     }
 
     void desktopSessionRecovery() {
@@ -7140,12 +7154,18 @@ private:
             search->setProperty("text", "zebra");
             QTest::keyClick(window, Qt::Key_Backspace);
             QCOMPARE(b.variables().size(), 2);
-            click(item(content, "historyClear"));
-            QCOMPARE(b.variables().size(), 1);
+            auto *clear = item(content, "historyClear");
+            QVERIFY(clear);
+            QCOMPARE(clear->property("text").toString(), QString("Clear"));
+            click(clear);
+            QCOMPARE(b.variables().size(), 2);
+            click(item(content, "historyCancel"));
             QCOMPARE(search->property("text").toString(), QString("zebr"));
-            search->setProperty("text", "");
-            click(item(content, "historyClear"));
+            QCOMPARE(b.variables().size(), 2);
+            click(clear);
+            click(clear);
             QVERIFY(b.variables().isEmpty());
+            QVERIFY(!clear->isEnabled());
             QVERIFY(!item(content, "historyInspect")->isEnabled());
             QVERIFY(!item(content, "historyRecall")->isEnabled());
             b.press("5");

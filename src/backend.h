@@ -85,7 +85,7 @@ public:
     };
     QList<Definition> definitions() const;
     struct DefinitionEdit {
-        enum Action { Create, Replace, Duplicate, Rename, Remove } action;
+        enum Action { Create, Replace, Duplicate, Rename, Remove, ClearVariables } action;
         QString name, expected, target, source;
     };
     QString editDefinition(const DefinitionEdit &edit);

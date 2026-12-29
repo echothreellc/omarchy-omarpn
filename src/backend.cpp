@@ -642,6 +642,10 @@ QString Backend::editDefinition(const DefinitionEdit &edit) {
 QString Backend::applyDefinition(const DefinitionEdit &edit) {
     using Edit = DefinitionEdit;
     auto &vars = state.variables;
+    if (edit.action == Edit::ClearVariables) {
+        vars.clear();
+        return {};
+    }
     const auto &name = edit.name;
     const auto &target = edit.target;
     if (edit.action != Edit::Create && (edit.expected.isEmpty() || program(name) != edit.expected))
