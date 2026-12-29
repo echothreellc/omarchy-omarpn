@@ -12,6 +12,10 @@ ColumnLayout {
     signal inspectRequested(string number)
     signal recallRequested(string number)
     property bool variables: false
+    property bool storing: false
+    property bool replacing: false
+    property string storeError: ""
+    readonly property bool canStore: sourceView.display.editing || sourceView.display.depth > 0
     property string copied: ""
     property var entries: []
     property bool confirming: false
@@ -21,21 +25,47 @@ ColumnLayout {
     enabled: visible
 
     function begin() {
+        storing = false
         copied = ""
         confirming = false
         search.clear()
         entries = variables ? sourceView.variables() : sourceView.history()
         search.forceActiveFocus()
     }
+    function cancelStore() {
+        storing = false
+        search.forceActiveFocus()
+    }
+    function startStore() {
+        storing = true
+        nameField.text = selected ? selected.number : search.text.trim()
+        replacing = false
+        storeError = ""
+        nameField.forceActiveFocus()
+        nameField.selectAll()
+    }
+    function submitStore() {
+        const name = nameField.text.trim()
+        if (!name || !canStore) return
+        if (!replacing && entries.some(row => row.number === name)) {
+            replacing = true
+            return
+        }
+        storeError = sourceView.storeVariable(name)
+        if (storeError) return
+        begin()
+        list.currentIndex = entries.findIndex(row => row.number === name)
+        list.forceActiveFocus()
+    }
     function deleteSelection() {
         const index = list.currentIndex
-        if (!selected || !sourceView.deleteResult(selected.number)) return
-        entries = sourceView.history()
+        if (!selected) return
+        if (variables ? !sourceView.deleteVariable(selected.number) : !sourceView.deleteResult(selected.number)) return
+        entries = variables ? sourceView.variables() : sourceView.history()
         list.currentIndex = Math.min(index, list.count - 1)
         if (!list.count) search.forceActiveFocus()
     }
     function inspectSelection() {
-        if (variables) return
         returnToList = list.activeFocus
         inspectRequested(selected.number)
     }
@@ -44,8 +74,8 @@ ColumnLayout {
         else search.forceActiveFocus()
     }
     function copyResult() {
-        if (variables || !selected || confirming) return
-        sourceView.copyText(sourceView.inspectResult(selected.number).literal)
+        if (!selected || confirming) return
+        sourceView.copyText((variables ? sourceView.inspectVariable(selected.number) : sourceView.inspectResult(selected.number)).literal)
         copied = selected.number
     }
     function normalize(text: string): string {
@@ -57,18 +87,55 @@ ColumnLayout {
         if (/^#[0-9]+$/.test(query)) return query === "#" + row.number
         return normalize(row.expression + " " + row.value + " " + row.full).includes(query)
     }
+    ColumnLayout {
+        visible: browser.storing
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Label {
+            Layout.fillWidth: true
+            text: "X  " + browser.sourceView.display.rows.slice(-1).join("")
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+        }
+        TextField {
+            id: nameField
+            objectName: "variableName"
+            Layout.fillWidth: true
+            placeholderText: qsTr("Variable name")
+            onTextChanged: {
+                browser.replacing = false
+                browser.storeError = ""
+            }
+            onAccepted: browser.submitStore()
+        }
+        Label {
+            Layout.fillWidth: true
+            text: browser.replacing ? qsTr("Replace %1?").arg(nameField.text.trim()) : browser.storeError
+            wrapMode: Text.WrapAnywhere
+            color: browser.accent
+        }
+        Item { Layout.fillHeight: true }
+        Button {
+            objectName: "variableSubmit"
+            Layout.fillWidth: true
+            enabled: !!nameField.text.trim() && browser.canStore
+            text: browser.replacing ? qsTr("Replace") : qsTr("Store")
+            onClicked: browser.submitStore()
+        }
+    }
     RowLayout {
+        visible: !browser.storing
         Layout.fillWidth: true
         TextField {
             id: search
             objectName: "historySearch"
-            KeyNavigation.tab: list.count ? list : clearButton
+            KeyNavigation.tab: list.count ? list : browser.variables && browser.canStore ? storeButton : browser.closeButton
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             visible: !browser.confirming
             placeholderText: browser.variables ? qsTr("Search variables") : qsTr("Search calculations")
             placeholderTextColor: Qt.alpha(browser.ink, 0.7)
-            onAccepted: if (!browser.variables && browser.selected) browser.recallRequested(browser.selected.number)
+            onAccepted: if (browser.selected) browser.recallRequested(browser.selected.number)
             Keys.onPressed: event => {
                 if (event.matches(StandardKey.Copy) && !selectedText) {
                     browser.copyResult()
@@ -102,11 +169,11 @@ ColumnLayout {
             objectName: "historyClear"
             KeyNavigation.tab: browser.closeButton
             KeyNavigation.backtab: browser.confirming ? cancelButton : list.count ? recallButton : search
-            visible: !browser.variables
-            text: qsTr("Clear")
-            enabled: browser.entries.length > 0
+            text: browser.variables ? qsTr("Delete") : qsTr("Clear")
+            enabled: browser.variables ? !!browser.selected : browser.entries.length > 0
             onClicked: {
-                if (!browser.confirming) browser.confirming = true
+                if (browser.variables) browser.deleteSelection()
+                else if (!browser.confirming) browser.confirming = true
                 else {
                     browser.sourceView.clearHistory()
                     browser.begin()
@@ -116,6 +183,7 @@ ColumnLayout {
     }
     ListView {
         id: list
+        visible: !browser.storing
         objectName: "historyList"
         // Index zero is the latest match, just like X in the stack.
         verticalLayoutDirection: browser.variables ? ListView.TopToBottom : ListView.BottomToTop
@@ -130,7 +198,7 @@ ColumnLayout {
         readonly property int rowHeight: Math.round(56 * browser.unit)
         readonly property int pageSize: Math.max(1, Math.floor(height / rowHeight))
         Keys.onPressed: event => {
-            if (!browser.selected || browser.variables) return
+            if (!browser.selected) return
             if (event.matches(StandardKey.Copy)) browser.copyResult()
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 browser.recallRequested(browser.selected.number)
@@ -216,8 +284,8 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        visible: !browser.variables
-        enabled: !!browser.selected && !browser.confirming
+        visible: !browser.storing
+        enabled: !browser.confirming
         spacing: 3 * browser.unit
         component Action: AbstractButton {
             id: action
@@ -250,17 +318,29 @@ ColumnLayout {
         }
         Action {
             id: inspectButton
+            enabled: !!browser.selected
             objectName: "historyInspect"
             text: qsTr("Inspect")
             onClicked: browser.inspectSelection()
         }
         Action {
+            id: storeButton
+            objectName: "variableStore"
+            visible: browser.variables
+            enabled: browser.canStore
+            text: qsTr("Store")
+            onClicked: browser.startStore()
+        }
+        Action {
+            visible: !browser.variables
+            enabled: !!browser.selected
             objectName: "historyCopy"
             text: (browser.selected && browser.copied === browser.selected.number ? "✓ " : "") + qsTr("Copy")
             onClicked: browser.copyResult()
         }
         Action {
             id: recallButton
+            enabled: !!browser.selected
             KeyNavigation.tab: clearButton
             objectName: "historyRecall"
             text: qsTr("Recall")

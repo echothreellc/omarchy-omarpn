@@ -811,6 +811,11 @@ QVariantMap Backend::inspectLevel(int level) const {
     return inspectValue(state.stack.at(state.stack.size() - level));
 }
 
+QVariantMap Backend::inspectVariable(const QString &name) const {
+    const auto it = state.variables.constFind(name);
+    return it == state.variables.cend() ? QVariantMap{} : inspectValue(it.value());
+}
+
 QVariantMap Backend::inspectResult(quint64 number) const {
     const int index = resultIndex(number);
     return index < 0 ? QVariantMap{} : inspectValue(savedResults.at(index).value);
@@ -1906,7 +1911,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         else input.insert(pos, '-');
         return {};
     }
-    if (editing() && key != "bestfit") {
+    if (editing() && key != "bestfit" && key != "purg") {
         for (const auto &part : input.split(' ', Qt::SkipEmptyParts)) {
             const auto parsed = parseEntry(part, state.base);
             if (parsed.error != Decimal::Error::None) return mathMessage(parsed.error);

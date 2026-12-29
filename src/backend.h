@@ -107,6 +107,7 @@ public:
     enum class StackAction { Pick, Roll, Delete };
     bool changeLevel(StackAction action, int level);
     QVariantMap inspectLevel(int level) const;
+    QVariantMap inspectVariable(const QString &name) const;
     QVariantMap inspectResult(quint64 number) const;
     QVariantMap typedValues(bool includeRegisters = false) const;
     QVariantMap variables(bool full = false) const;

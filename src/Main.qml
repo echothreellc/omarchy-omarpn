@@ -900,7 +900,8 @@ ApplicationWindow {
             sequences: ["Esc", "Ctrl+G"]
             enabled: settings.visible
             onActivated: {
-                if (settings.inspectingResult) settings.backToHistory()
+                if (settings.browsing && history.storing) history.cancelStore()
+                else if (settings.inspectingResult) settings.backToHistory()
                 else if (settings.page === "writer") {
                     if (writer.cancelCell()) return
                     if (settings.editingStatistics) settings.returnToStatistics()
@@ -969,11 +970,12 @@ ApplicationWindow {
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.inspectingResult ? qsTr("Back") : settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting && !settings.browsing ? qsTr("All settings") : qsTr("Close")
+                    text: settings.browsing && history.storing ? qsTr("Cancel") : settings.inspectingResult ? qsTr("Back") : settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting && !settings.browsing ? qsTr("All settings") : qsTr("Close")
                     id: settingsBack
                     objectName: "settings-back"
                     onClicked: {
-                        if (settings.inspectingResult) settings.backToHistory()
+                        if (settings.browsing && history.storing) history.cancelStore()
+                        else if (settings.inspectingResult) settings.backToHistory()
                         else if (settings.editingStatistics) settings.returnToStatistics()
                         else if (settings.page && !settings.editingDraft && !settings.inspecting && !settings.browsing) settings.page = ""
                         else settings.close()
@@ -1124,7 +1126,7 @@ ApplicationWindow {
                 closeButton: settingsBack
                 onInspectRequested: number => inspector.showValue(0, number)
                 onRecallRequested: number => {
-                    if (calculator.recallResult(number)) stack.positionViewAtBeginning()
+                    if (variables ? calculator.recallVariable(number) : calculator.recallResult(number)) stack.positionViewAtBeginning()
                     settings.close()
                 }
             }
@@ -1148,7 +1150,8 @@ ApplicationWindow {
                 function showValue(number: int, result: string) {
                     levelActions = false
                     resultId = result
-                    values = result ? calculator.inspectResult(result) : calculator.inspectLevel(number)
+                    values = !result ? calculator.inspectLevel(number) : history.variables
+                        ? calculator.inspectVariable(result) : calculator.inspectResult(result)
                     depth = number
                     copied = ""
                     settings.page = "inspect"
@@ -1180,7 +1183,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: !inspector.values.literal ? qsTr("Empty stack")
-                        : (inspector.resultId ? qsTr("Result #%1").arg(inspector.resultId) : qsTr("Level %1").arg(inspector.depth))
+                        : (inspector.resultId ? (history.variables ? inspector.resultId : qsTr("Result #%1").arg(inspector.resultId)) : qsTr("Level %1").arg(inspector.depth))
                           + (inspector.values.cells ? " · " + (inspector.values.matrix
                              ? qsTr("Matrix (%1)").arg(inspector.values.dimensions)
                              : qsTr("Vector (%1)").arg(inspector.values.dimensions)) : "")

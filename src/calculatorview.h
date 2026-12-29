@@ -45,6 +45,21 @@ public:
     Q_INVOKABLE bool moveLevel(int level) { return engine.changeLevel(Backend::StackAction::Roll, level); }
     Q_INVOKABLE bool deleteLevel(int level) { return engine.changeLevel(Backend::StackAction::Delete, level); }
     bool hasHistory() const { return engine.hasResults(); }
+    Q_INVOKABLE QVariantMap inspectVariable(const QString &name) {
+        return prepareInspection(engine.inspectVariable(name));
+    }
+    Q_INVOKABLE QString storeVariable(const QString &name) {
+        engine.press("sto", name);
+        return engine.error();
+    }
+    Q_INVOKABLE bool recallVariable(const QString &name) {
+        engine.press("rcl", name);
+        return engine.error().isEmpty();
+    }
+    Q_INVOKABLE bool deleteVariable(const QString &name) {
+        engine.press("purg", name);
+        return engine.error().isEmpty();
+    }
     Q_INVOKABLE QVariantList variables() const;
     Q_INVOKABLE QVariantList history() const;
     Q_INVOKABLE bool deleteResult(const QString &number) {
