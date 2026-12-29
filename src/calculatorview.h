@@ -43,6 +43,8 @@ public:
     Q_INVOKABLE bool duplicateLevel(int level) { return engine.changeLevel(Backend::StackAction::Pick, level); }
     Q_INVOKABLE bool moveLevel(int level) { return engine.changeLevel(Backend::StackAction::Roll, level); }
     Q_INVOKABLE bool deleteLevel(int level) { return engine.changeLevel(Backend::StackAction::Delete, level); }
+    Q_INVOKABLE QVariantList history() const;
+    Q_INVOKABLE void clearHistory() { engine.clearResults(); }
     Q_INVOKABLE QVariantMap inspectLevel(int level);
     Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE QString enterComplex(const QString &real, const QString &imaginary);

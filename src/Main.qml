@@ -134,6 +134,11 @@ ApplicationWindow {
             win.run("menu")
         }
     }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: !help.visible && (!settings.visible || settings.browsing)
+        onActivated: settings.openHistory()
+    }
     Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
     Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
@@ -556,6 +561,28 @@ ApplicationWindow {
                 minimumPixelSize: win.scaled(10)
                 Layout.minimumWidth: 0
             }
+            AbstractButton {
+                objectName: "historyButton"
+                Accessible.name: qsTr("Calculation history")
+                Layout.preferredWidth: win.scaled(23)
+                Layout.preferredHeight: win.scaled(20)
+                onClicked: settings.openHistory()
+                ToolTip.visible: hovered
+                ToolTip.text: Accessible.name + (Qt.platform.os === "osx" ? " (⌘F)" : " (Ctrl+F)")
+                Shape {
+                    anchors.centerIn: parent
+                    width: 18
+                    height: 18
+                    scale: win.uiScale
+                    ShapePath {
+                        strokeWidth: 1.6
+                        strokeColor: win.accent
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+                        PathSvg { path: "M2 3 V7 H6 M2.3 7 A7 7 0 1 1 2.5 12 M9 5 V9 L12 11" }
+                    }
+                }
+            }
         }
         Rectangle {
             Layout.fillWidth: true
@@ -836,6 +863,12 @@ ApplicationWindow {
         padding: win.scaled(12)
         font.pixelSize: win.scaled(14)
         property string page: ""
+        readonly property bool browsing: page === "history"
+        function openHistory() {
+            page = "history"
+            open()
+            history.begin()
+        }
         readonly property bool inspecting: page === "inspect"
         readonly property bool editingPair: page === "pair"
         readonly property bool editingDraft: editingPair || page === "writer"
@@ -904,7 +937,8 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.inspecting ? qsTr("Stack Inspector")
+                    text: settings.browsing ? qsTr("Calculation history")
+                        : settings.inspecting ? qsTr("Stack Inspector")
                         : settings.page === "writer" ? (writer.statistics ? "ΣDAT" : qsTr("Matrix Writer")) + " · " + writer.dimensions
                         : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
                         : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
@@ -913,11 +947,11 @@ ApplicationWindow {
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting ? qsTr("All settings") : qsTr("Close")
+                    text: settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting && !settings.browsing ? qsTr("All settings") : qsTr("Close")
                     objectName: "settings-back"
                     onClicked: {
                         if (settings.editingStatistics) settings.returnToStatistics()
-                        else if (settings.page && !settings.editingDraft && !settings.inspecting) settings.page = ""
+                        else if (settings.page && !settings.editingDraft && !settings.inspecting && !settings.browsing) settings.page = ""
                         else settings.close()
                     }
                 }
@@ -1053,6 +1087,16 @@ ApplicationWindow {
                         }
                     }
                 }
+            }
+            HistoryBrowser {
+                id: history
+                visible: settings.browsing
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                unit: win.uiScale
+                accent: win.accent
+                ink: win.ink
+                sourceView: calculator
             }
             ColumnLayout {
                 id: inspector

@@ -33,6 +33,19 @@ bool CalculatorView::press(const QString &key) {
     return result.stackAction;
 }
 
+QVariantList CalculatorView::history() const {
+    // Format only when opening the browser, never on ordinary keystrokes.
+    const auto rows = engine.results();
+    const auto full = engine.results(true);
+    QVariantList items;
+    for (qsizetype i = rows.size(); i-- > 0;) {
+        const auto &row = rows.at(i);
+        items.append(QVariantMap{{"number", QString::number(row.number)}, {"expression", row.expression},
+                                 {"value", row.value}, {"full", full.at(i).value}});
+    }
+    return items;
+}
+
 QVariantMap CalculatorView::inspectLevel(int level) {
     auto fields = engine.inspectLevel(level);
     QList<QStringList> rows;

@@ -1,4 +1,8 @@
 {
+  "Calculation history": "Beregningshistorik",
+  "Search calculations": "Søg i beregninger",
+  "No calculations yet": "Ingen beregninger endnu",
+  "Clear history?": "Ryd historik?",
   "Enter declines. Type y for this session or always to save.": "Enter afviser. Skriv y for denne session eller always for at gemme.",
   "Untrusted certificate": "Ikke-betroet certifikat",
   "SHA-256 fingerprint": "SHA-256-fingeraftryk",

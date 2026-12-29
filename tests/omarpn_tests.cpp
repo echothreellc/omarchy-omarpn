@@ -6821,6 +6821,69 @@ private slots:
         QCOMPARE(warnings.size(), 0);
     }
 
+    void historyBrowser() {
+        QTemporaryDir dir;
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        Backend b;
+        CalculatorView view(b);
+        for (auto key : {"2", "sqrt", "3", "enter", "4", "*", "clear"}) view.press(key);
+        QQmlApplicationEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &view);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(292, 440);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *menu = window->findChild<QObject *>("settings");
+        QVERIFY(menu);
+        auto *content = menu->property("contentItem").value<QQuickItem *>();
+        auto *search = item(content, "historySearch");
+        auto *list = item(content, "historyList");
+        QVERIFY(search && list);
+        auto click = [&](QQuickItem *button) {
+            QVERIFY(button && button->isVisible());
+            const auto point = button->mapToScene(button->boundingRect().center()).toPoint();
+            QVERIFY(QRect(QPoint(), window->size()).contains(point));
+            QTest::mouseClick(window, Qt::LeftButton, {}, point);
+        };
+        const auto before = b.saveWithHistory();
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        for (auto key : {Qt::Key_S, Qt::Key_Q, Qt::Key_R, Qt::Key_T}) QTest::keyClick(window, key);
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        for (auto query : {"√", "SQRT", "1.414", "#1", "×", "3 4", "12"}) {
+            search->setProperty("text", query);
+            QTRY_COMPARE(list->property("count").toInt(), 1);
+        }
+        search->setProperty("text", "#21");
+        QTRY_COMPARE(list->property("count").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.saveWithHistory(), before);
+        click(item(window->contentItem(), "historyButton"));
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        click(item(content, "historyClear"));
+        QTRY_VERIFY(item(content, "historyCancel")->isVisible());
+        click(item(content, "historyCancel"));
+        QCOMPARE(b.saveWithHistory(), before);
+        click(item(content, "historyClear"));
+        click(item(content, "historyClear"));
+        QTRY_COMPARE(list->property("count").toInt(), 0);
+        QVERIFY(b.results().isEmpty());
+        QCOMPARE(warnings.size(), 0);
+    }
+
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;

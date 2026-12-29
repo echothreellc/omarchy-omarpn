@@ -1,4 +1,8 @@
 {
+  "Calculation history": "Historial de cálculos",
+  "Search calculations": "Buscar cálculos",
+  "No calculations yet": "Aún no hay cálculos",
+  "Clear history?": "¿Borrar historial?",
   "Enter declines. Type y for this session or always to save.": "Intro rechaza. Escribe y para esta sesión o always para guardar.",
   "Untrusted certificate": "Certificado no confiable",
   "SHA-256 fingerprint": "Huella SHA-256",
