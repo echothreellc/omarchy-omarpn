@@ -28,6 +28,7 @@ bool CalculatorView::press(const QString &key) {
     const auto result = action == "paste"
         ? engine.press("clipboardPaste", QGuiApplication::clipboard()->text())
         : engine.press(key);
+    if (result.stackAction) engine.recordDesktopResult(action);
     if (!result.copyText.isEmpty()) copyText(result.copyText);
     return result.stackAction;
 }

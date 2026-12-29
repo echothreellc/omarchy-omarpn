@@ -4752,6 +4752,38 @@ private slots:
         QCOMPARE(copy.rows().last(), QString("-12.5"));
     }
 
+    void desktopCalculationResults() {
+        Backend b;
+        CalculatorView view(b);
+        for (auto key : {"3", "enter", "4", "+", "5", "*", "left", "sqrt"}) view.press(key);
+        const auto rows = b.results();
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows.at(0).expression, QString("3 4 +"));
+        QCOMPARE(rows.at(0).value, QString("7"));
+        QCOMPARE(rows.at(1).expression, QString("7 5 *"));
+        QCOMPARE(rows.at(2).expression, QString("35 square"));
+        for (auto key : {"undo", "redo", "stoA", "A", "swap", "drop", "clear", "2", "neg", "enter", "0", "/"})
+            view.press(key);
+        QVERIFY(!b.error().isEmpty());
+        QCOMPARE(b.results().size(), 3);
+        view.press("clear");
+        view.press("pi");
+        QCOMPARE(b.results().last().expression, QString("pi"));
+        b.press("paste", "32_degF");
+        view.press("unit:degC");
+        QCOMPARE(b.results().last().expression, QString("32_degF unit:degC"));
+        b.press("paste", "[[1 2][3 4]]");
+        view.press("trn");
+        QCOMPARE(b.results(true).last().value, QString("[[1 3][2 4]]"));
+        view.press("clear");
+        for (auto key : {"2", "sig+", "4", "sig+", "mean"}) view.press(key);
+        QCOMPARE(b.results().size(), 7);
+        QCOMPARE(b.results().last().expression, QString("mean"));
+        QCOMPARE(b.results().last().value, QString("3"));
+        b.press("sqrt");
+        QCOMPARE(b.results().size(), 7);
+    }
+
     void clipboardBatch() {
         Backend b;
         b.press("9");

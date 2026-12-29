@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "matrixmenu.h"
 
 namespace {
 const QVariantMap leftKeys{{".","e"}, {"#","r2b"}, {"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
@@ -36,6 +37,28 @@ QString Backend::actionFor(const QString &key) const {
     if (shift == "left") return trig(leftKeys.value(key, key).toString(), hyperbolic);
     if (shift == "right") return trig(rightKeys.value(key, key).toString(), hyperbolic);
     return trig(key, hyperbolic);
+}
+
+// The desktop has no submitted command line. Describe each calculation
+// from its actual operands, including the completed entry and shifted keys.
+void Backend::recordDesktopResult(const QString &action) {
+    if (editing() || !message.isEmpty() || state.stack.isEmpty()) return;
+    static const auto standalone = QStringLiteral(
+        "pi euler tau phi imaginaryUnit random tsec tmsc nsig mean median tot minsig maxsig "
+        "sdev var corr cov lr").split(' ');
+    static const auto calculations = QStringLiteral(
+        "+ - * / ^ % mod root sqrt square inv neg fact logx ln log exp ten "
+        "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh "
+        "and or xor not nand nor shl shr asr rol ror maskl maskr bset bclr btst popcount "
+        "r2b b2r toq toqpi eval convert ubase r→c c→r re im conj abs arg sign "
+        "utpn utpt utpc utpf predx predy").split(' ');
+    if (standalone.contains(action)) {
+        recordResult(action);
+    } else if (calculations.contains(action) || matrixMenuKeys.contains(action) || action.startsWith("unit:")) {
+        auto parts = numbers(state.lastArgs, {}, true);
+        parts.append(action);
+        recordResult(parts.join(' '));
+    }
 }
 
 bool Backend::disabledDigit(const QString &key) const {
