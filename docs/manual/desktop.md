@@ -143,10 +143,16 @@ one stack level.
 ## Calculation history
 
 Press **Ctrl+F** (**⌘F** on macOS) or tap the clock at the right of the
-status bar. The newest result appears first. Type to search the calculation
+status bar. The clock is dimmed and inactive until a calculation is saved.
+The keyboard shortcut works even when history is empty. The newest result appears first. Type to search the calculation
 or its value. Try `sqrt` or `√`, `*` or `×`, part of a number, or an exact
 result number such as `#12`. Search ignores case and includes digits beyond
 the current display precision.
+
+Press **Tab** from search to focus the results. Use **↑** and **↓** to move
+one row, **Page Up** and **Page Down** to scroll by a page, or **Home** and
+**End** to jump to the newest and oldest matches. Tab again to reach
+**Inspect**, **Copy** and **Recall**. **Shift+Tab** moves backward.
 
 Try `3 Enter 4 + 5 ×`. History saves both `3 4 +` → **7** and `7 5 *` → **35**.
 Clear the stack, open history, search for `3 4 +` and press **Enter** to put
@@ -154,12 +160,14 @@ Clear the stack, open history, search for `3 4 +` and press **Enter** to put
 
 | Action | Keyboard | Touch or mouse |
 | --- | --- | --- |
-| Browse | Up and Down | Scroll |
-| Recall a saved result | Enter | Tap its row or choose **Recall** |
-| Inspect the selected result | Space with an empty search | Hold a row or choose **Inspect** |
+| Select a result | Up and Down | Scroll and tap a row |
+| Recall a saved result | Enter | Choose **Recall** |
+| Inspect the selected result | Space in the list or with an empty search | Hold a row or choose **Inspect** |
 | Copy the stored value | Ctrl+C with no search text selected | **Copy** |
-| Return from inspection | Esc | **Back** |
+| Leave inspection without copying | Esc | **Back** |
 | Close history | Esc | **Close** |
+
+Copying from inspection returns you to the same search and selected row.
 
 Recall uses the original value, including exact fractions, units, word type,
 complex components and array cells. Recalling a random result gives the same

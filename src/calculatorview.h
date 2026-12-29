@@ -29,6 +29,7 @@ class CalculatorView : public QObject {
     Q_PROPERTY(QAbstractItemModel *inspection READ inspection CONSTANT)
     Q_PROPERTY(MatrixDraft *draft READ draft CONSTANT)
     Q_PROPERTY(QStringList matrixKeys READ matrixKeys CONSTANT)
+    Q_PROPERTY(bool hasHistory READ hasHistory NOTIFY historyAvailabilityChanged)
     Q_PROPERTY(QVariantMap display READ display NOTIFY displayChanged)
 public:
     explicit CalculatorView(Backend &engine);
@@ -43,8 +44,9 @@ public:
     Q_INVOKABLE bool duplicateLevel(int level) { return engine.changeLevel(Backend::StackAction::Pick, level); }
     Q_INVOKABLE bool moveLevel(int level) { return engine.changeLevel(Backend::StackAction::Roll, level); }
     Q_INVOKABLE bool deleteLevel(int level) { return engine.changeLevel(Backend::StackAction::Delete, level); }
+    bool hasHistory() const { return engine.hasResults(); }
     Q_INVOKABLE QVariantList history() const;
-    Q_INVOKABLE void clearHistory() { engine.clearResults(); }
+    Q_INVOKABLE void clearHistory() { engine.clearResults(); emit historyAvailabilityChanged(); }
     Q_INVOKABLE bool recallResult(const QString &number);
     Q_INVOKABLE QVariantMap inspectResult(const QString &number);
     Q_INVOKABLE QVariantMap inspectLevel(int level);
@@ -53,6 +55,7 @@ public:
     Q_INVOKABLE bool press(const QString &key);
 signals:
     void displayChanged();
+    void historyAvailabilityChanged();
 private:
     QVariantMap prepareInspection(const QVariantMap &fields);
     MatrixDraft grid, preview;

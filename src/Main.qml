@@ -563,6 +563,8 @@ ApplicationWindow {
             }
             AbstractButton {
                 objectName: "historyButton"
+                enabled: calculator.hasHistory
+                opacity: enabled ? 1 : 0.38
                 Accessible.name: qsTr("Calculation history")
                 Layout.preferredWidth: win.scaled(23)
                 Layout.preferredHeight: win.scaled(17)
@@ -573,9 +575,10 @@ ApplicationWindow {
                     anchors.centerIn: parent
                     width: 18
                     height: 18
-                    scale: win.uiScale
+                    // Split the difference between the stack bars and the full-size clock.
+                    scale: (win.uiScale + stackIcon.implicitHeight / 16) / 2
                     ShapePath {
-                        strokeWidth: 1.6
+                        strokeWidth: 1.8
                         strokeColor: win.accent
                         fillColor: "transparent"
                         capStyle: ShapePath.RoundCap
@@ -682,6 +685,16 @@ ApplicationWindow {
                     duration: 150
                     easing.type: Easing.OutQuad
                 }
+                // Duplicating can rebuild the delegates during the press. Finish
+                // scrolling and feedback in the persistent list's context.
+                function duplicate(depth: int) {
+                    const previous = win.screenData.rows.length
+                    const singleLine = topLines === 1
+                    if (calculator.duplicateLevel(depth)) {
+                        positionViewAtBeginning()
+                        feedback("pick", previous, singleLine)
+                    }
+                }
                 function feedback(action: string, previous: int, singleLine: bool) {
                     settle.stop()
                     fadeResult.stop()
@@ -732,12 +745,7 @@ ApplicationWindow {
                                 inspector.inspect(depth)
                                 return
                             }
-                            const previous = win.screenData.rows.length
-                            const singleLine = stack.topLines === 1
-                            if (calculator.duplicateLevel(depth)) {
-                                stack.positionViewAtBeginning()
-                                stack.feedback("pick", previous, singleLine)
-                            }
+                            stack.duplicate(depth)
                         }
                     }
                     width: stack.width
@@ -866,7 +874,7 @@ ApplicationWindow {
         readonly property bool inspectingResult: inspecting && inspector.resultId !== ""
         function backToHistory() {
             page = "history"
-            history.focusSearch()
+            history.restoreFocus()
         }
         readonly property bool browsing: page === "history"
         function openHistory() {
@@ -954,6 +962,7 @@ ApplicationWindow {
                 }
                 ToolButton {
                     text: settings.inspectingResult ? qsTr("Back") : settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting && !settings.browsing ? qsTr("All settings") : qsTr("Close")
+                    id: settingsBack
                     objectName: "settings-back"
                     onClicked: {
                         if (settings.inspectingResult) settings.backToHistory()
@@ -1104,6 +1113,7 @@ ApplicationWindow {
                 accent: win.accent
                 ink: win.ink
                 sourceView: calculator
+                closeButton: settingsBack
                 onInspectRequested: number => inspector.showValue(0, number)
                 onRecallRequested: number => {
                     if (calculator.recallResult(number)) stack.positionViewAtBeginning()
@@ -1144,6 +1154,11 @@ ApplicationWindow {
                 }
                 function copy(key: string) {
                     calculator.copyText(key === "cell" ? arrayInspector.cell.literal : values[key])
+                    if (resultId) {
+                        history.copied = key === "literal" ? resultId : ""
+                        settings.backToHistory()
+                        return
+                    }
                     if (values.cells) arrayInspector.restoreFocus()
                     copied = key
                 }

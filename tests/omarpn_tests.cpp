@@ -6887,6 +6887,40 @@ private slots:
         QCOMPARE(reopened.results().size(), 4);
     }
 
+    void duplicateVisibleStackValues() {
+        QTemporaryDir dir;
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        Backend b;
+        CalculatorView view(b);
+        QQmlApplicationEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &view);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto *stack = item(window->contentItem(), "stack");
+        QVERIFY(stack);
+        // Growing the model beyond the visible levels recreates the clicked row.
+        const int levels = stack->property("levels").toInt();
+        for (int i = 1; i <= levels; ++i) b.press("paste", QString::number(i));
+        for (int index : {1, 2, 0, 3}) {
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(frame.wait());
+            auto *row = item(stack, QString("stack-value-%1").arg(index));
+            QVERIFY(row);
+            const auto before = b.rows(true);
+            QTest::mouseClick(window, Qt::LeftButton, {}, row->mapToScene(row->boundingRect().center()).toPoint());
+            QCOMPARE(b.rows(true).size(), before.size() + 1);
+            QCOMPARE(b.rows(true).last(), before.at(before.size() - 1 - index));
+            QCOMPARE(warnings.size(), 0);
+        }
+    }
+
     void historyBrowser_data() {
         QTest::addColumn<QSize>("size");
         QTest::addColumn<bool>("light");
@@ -6929,10 +6963,22 @@ private slots:
         auto *list = item(content, "historyList");
         QVERIFY(search && list);
         auto click = [&](QQuickItem *button) {
+            // Switching between history and inspection resizes the popup.
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(frame.wait());
             QVERIFY(button && button->isVisible());
             const auto point = button->mapToScene(button->boundingRect().center()).toPoint();
             QVERIFY(QRect(QPoint(), window->size()).contains(point));
             QTest::mouseClick(window, Qt::LeftButton, {}, point);
+        };
+        auto checkActions = [&](bool available) {
+            for (auto name : {"historyInspect", "historyCopy", "historyRecall"}) {
+                auto *button = item(content, name);
+                QVERIFY(button);
+                QCOMPARE(button->isEnabled(), available);
+                QCOMPARE(button->opacity() == 1, available);
+            }
         };
         QTest::keyClick(window, Qt::Key_F9);
         QVERIFY(!menu->property("visible").toBool());
@@ -6958,6 +7004,13 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(search->hasActiveFocus());
         QCOMPARE(search->property("text").toString(), QString("sqrt"));
+        click(item(content, "historyInspect"));
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QGuiApplication::clipboard()->clear();
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact);
+        QCOMPARE(search->property("text").toString(), QString("sqrt"));
         QCOMPARE(b.saveWithHistory(), before);
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_VERIFY(!menu->property("visible").toBool());
@@ -6971,8 +7024,24 @@ private slots:
         QTRY_VERIFY(menu->property("inspectingResult").toBool());
         click(item(content, "settings-back"));
         QTRY_VERIFY(search->hasActiveFocus());
-        QTRY_VERIFY(item(list, "historyRow-2"));
+        checkActions(true);
+        QTRY_VERIFY(item(list, "historyRow-1"));
+        click(item(list, "historyRow-1"));
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        QVERIFY(b.rows().isEmpty());
+        click(item(content, "historyInspect"));
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QTRY_VERIFY(item(content, "copy-literal")->isVisible());
+        QGuiApplication::clipboard()->clear();
+        click(item(content, "copy-literal"));
+        QTRY_VERIFY(search->hasActiveFocus());
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
         click(item(list, "historyRow-2"));
+        click(item(content, "historyCopy"));
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("12"));
+        QVERIFY(b.rows().isEmpty());
+        click(item(content, "historyRecall"));
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.rows(), QStringList{"12"});
         QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
@@ -6981,10 +7050,14 @@ private slots:
         const auto afterUndo = b.saveWithHistory();
         search->setProperty("text", "#21");
         QTRY_COMPARE(list->property("count").toInt(), 0);
+        checkActions(false);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.saveWithHistory(), afterUndo);
-        click(item(window->contentItem(), "historyButton"));
+        auto *clock = item(window->contentItem(), "historyButton");
+        QVERIFY(clock && clock->isEnabled());
+        QCOMPARE(clock->opacity(), 1.0);
+        click(clock);
         QTRY_VERIFY(search->hasActiveFocus());
         QTRY_COMPARE(list->property("count").toInt(), 2);
         click(item(content, "historyClear"));
@@ -6994,7 +7067,61 @@ private slots:
         click(item(content, "historyClear"));
         click(item(content, "historyClear"));
         QTRY_COMPARE(list->property("count").toInt(), 0);
+        checkActions(false);
         QVERIFY(b.results().isEmpty());
+        QVERIFY(!clock->isEnabled());
+        QVERIFY(clock->opacity() < 0.5);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        click(clock);
+        QVERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        for (int n = 1; n <= 30; ++n) {
+            b.press("paste", QString::number(n));
+            if (n == 1) QVERIFY(!clock->isEnabled());
+            view.press("square");
+            QVERIFY(clock->isEnabled());
+            QCOMPARE(clock->opacity(), 1.0);
+            view.press("drop");
+        }
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QVERIFY(list->property("currentIndex").toInt() > 1);
+        QTRY_VERIFY(list->property("contentY").toReal() > 0);
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Home);
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(list->property("currentIndex").toInt(), 29);
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("1"));
+        QVERIFY(list->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QCOMPARE(list->property("currentIndex").toInt(), 29);
+        for (auto name : {"historyInspect", "historyCopy", "historyRecall"}) {
+            QTest::keyClick(window, Qt::Key_Tab);
+            QTRY_VERIFY(item(content, name)->hasActiveFocus());
+        }
+        for (auto name : {"historyCopy", "historyInspect", "historyList", "historySearch"}) {
+            QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+            QTRY_VERIFY(item(content, name)->hasActiveFocus());
+        }
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(), QStringList{"1"});
         QCOMPARE(warnings.size(), 0);
     }
 

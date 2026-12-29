@@ -8,11 +8,13 @@ ColumnLayout {
     required property color ink
     required property color accent
     required property var sourceView
+    required property Item closeButton
     signal inspectRequested(string number)
     signal recallRequested(string number)
     property string copied: ""
     property var entries: []
     property bool confirming: false
+    property bool returnToList: false
     readonly property var selected: list.currentIndex >= 0 ? list.model[list.currentIndex] : null
     spacing: 4 * unit
     enabled: visible
@@ -24,14 +26,18 @@ ColumnLayout {
         entries = sourceView.history()
         search.forceActiveFocus()
     }
-    function focusSearch() {
-        search.forceActiveFocus()
+    function inspectSelection() {
+        returnToList = list.activeFocus
+        inspectRequested(selected.number)
+    }
+    function restoreFocus() {
+        if (returnToList) list.forceActiveFocus(Qt.TabFocusReason)
+        else search.forceActiveFocus()
     }
     function copyResult() {
         if (!selected || confirming) return
         sourceView.copyText(sourceView.inspectResult(selected.number).literal)
         copied = selected.number
-        focusSearch()
     }
     function normalize(text: string): string {
         return text.toLowerCase().replace(/√/g, "sqrt").replace(/×/g, "*").replace(/÷/g, "/")
@@ -46,6 +52,7 @@ ColumnLayout {
         TextField {
             id: search
             objectName: "historySearch"
+            KeyNavigation.tab: list.count ? list : clearButton
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             visible: !browser.confirming
@@ -57,7 +64,7 @@ ColumnLayout {
                     browser.copyResult()
                     event.accepted = true
                 } else if (event.key === Qt.Key_Space && browser.selected && !text) {
-                    browser.inspectRequested(browser.selected.number)
+                    browser.inspectSelection()
                     event.accepted = true
                 }
             }
@@ -71,6 +78,7 @@ ColumnLayout {
             wrapMode: Text.WordWrap
         }
         ToolButton {
+            id: cancelButton
             objectName: "historyCancel"
             visible: browser.confirming
             text: qsTr("Cancel")
@@ -80,7 +88,10 @@ ColumnLayout {
             }
         }
         ToolButton {
+            id: clearButton
             objectName: "historyClear"
+            KeyNavigation.tab: browser.closeButton
+            KeyNavigation.backtab: browser.confirming ? cancelButton : list.count ? recallButton : search
             text: qsTr("Clear")
             enabled: browser.entries.length > 0
             onClicked: {
@@ -99,6 +110,24 @@ ColumnLayout {
         Layout.fillHeight: true
         clip: true
         enabled: !browser.confirming
+        activeFocusOnTab: count > 0
+        keyNavigationEnabled: true
+        KeyNavigation.backtab: search
+        KeyNavigation.tab: inspectButton
+        readonly property int rowHeight: Math.round(56 * browser.unit)
+        readonly property int pageSize: Math.max(1, Math.floor(height / rowHeight))
+        Keys.onPressed: event => {
+            if (!browser.selected) return
+            if (event.matches(StandardKey.Copy)) browser.copyResult()
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                browser.recallRequested(browser.selected.number)
+            else if (event.key === Qt.Key_Home) currentIndex = 0
+            else if (event.key === Qt.Key_End) currentIndex = count - 1
+            else if (event.key === Qt.Key_PageUp) currentIndex = Math.max(0, currentIndex - pageSize)
+            else if (event.key === Qt.Key_PageDown) currentIndex = Math.min(count - 1, currentIndex + pageSize)
+            else return
+            event.accepted = true
+        }
         readonly property string query: browser.normalize(search.text.trim())
         model: query ? browser.entries.filter(row => browser.matches(row, query)) : browser.entries
         onModelChanged: {
@@ -119,19 +148,18 @@ ColumnLayout {
             required property var modelData
             objectName: "historyRow-" + modelData.number
             width: list.width
-            height: Math.round(56 * browser.unit)
+            height: list.rowHeight
             padding: 6 * browser.unit
             focusPolicy: Qt.NoFocus
+            Keys.onSpacePressed: browser.inspectSelection()
             onPressAndHold: {
                 list.currentIndex = index
-                browser.inspectRequested(modelData.number)
+                browser.inspectSelection()
             }
-            onClicked: {
-                list.currentIndex = index
-                browser.recallRequested(modelData.number)
-            }
+            onClicked: list.currentIndex = index
             background: Rectangle {
                 radius: 4 * browser.unit
+                border.color: list.activeFocus && entry.ListView.isCurrentItem ? browser.accent : "transparent"
                 color: Qt.alpha(browser.accent, entry.ListView.isCurrentItem ? 0.15 : entry.hovered ? 0.07 : 0)
                 Rectangle {
                     anchors.bottom: parent.bottom
@@ -162,7 +190,6 @@ ColumnLayout {
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
                     horizontalAlignment: Text.AlignRight
-                    font.bold: true
                     font.pixelSize: 16 * browser.unit
                 }
             }
@@ -175,6 +202,7 @@ ColumnLayout {
         component Action: AbstractButton {
             id: action
             property bool highlighted: false
+            opacity: enabled ? 1 : 0.38
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.preferredWidth: 1
@@ -182,6 +210,7 @@ ColumnLayout {
             padding: 4 * browser.unit
             background: Rectangle {
                 radius: 4 * browser.unit
+                border.color: action.visualFocus ? browser.accent : "transparent"
                 color: Qt.alpha(action.highlighted ? browser.accent : browser.ink,
                                action.down ? 0.3 : action.hovered || action.highlighted ? 0.18 : 0.08)
             }
@@ -195,12 +224,15 @@ ColumnLayout {
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 9
             }
-            focusPolicy: Qt.NoFocus
+            focusPolicy: Qt.TabFocus
+            Keys.onReturnPressed: click()
+            Keys.onEnterPressed: click()
         }
         Action {
+            id: inspectButton
             objectName: "historyInspect"
             text: qsTr("Inspect")
-            onClicked: browser.inspectRequested(browser.selected.number)
+            onClicked: browser.inspectSelection()
         }
         Action {
             objectName: "historyCopy"
@@ -208,9 +240,11 @@ ColumnLayout {
             onClicked: browser.copyResult()
         }
         Action {
+            id: recallButton
+            KeyNavigation.tab: clearButton
             objectName: "historyRecall"
             text: qsTr("Recall")
-            highlighted: true
+            highlighted: enabled
             onClicked: browser.recallRequested(browser.selected.number)
         }
     }
