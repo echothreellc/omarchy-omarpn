@@ -88,7 +88,9 @@ Error Client::search(const QString &question, bool rebuild, const Confirm &confi
         if (documents.isEmpty() || documents.size() > 1024) return Error::Invalid;
         const auto key = cacheKey(catalog);
         auto &lease = leases[catalog];
-        if (!lease.acquire(deadline)) return deadline.hasExpired() ? Error::Timeout : Error::CacheUnavailable;
+        if (!lease.acquire(deadline, [this] {
+                if (progress) progress(QObject::tr("Waiting for another retrieval build."));
+            })) return deadline.hasExpired() ? Error::Timeout : Error::CacheUnavailable;
         Cache::Snapshot snapshot;
         if (!Cache::read(key, hashes, snapshot)) {
             active = {};

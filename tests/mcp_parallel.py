@@ -24,21 +24,27 @@ def exercise_queue(port):
                 reply.begin()
                 return json.loads(reply.read())
 
+    def expect_counts(expected):
+        deadline = time.monotonic() + .5
+        while (actual := counts()) != expected:
+            assert time.monotonic() < deadline, (expected, actual)
+            time.sleep(.005)
+
     with ExitStack() as stack:
         sockets = [stack.enter_context(connect(port)) for _ in range(20)]
         before = time.monotonic()
-        for client in sockets:
+        # Readiness across sockets is unordered. Cancel a known running job.
+        sockets[0].sendall(work)
+        expect_counts([1, 0])
+        for client in sockets[1:]:
             client.sendall(work)
         assert exchange(port, work) == 503
-        time.sleep(.04)
-        assert counts() == [4, 0]
+        expect_counts([4, 0])
         sockets[0].close()
-        time.sleep(.05)
-        assert counts() == [4, 1]  # cancellation frees a worker for the queue
+        expect_counts([4, 1])  # cancellation frees a worker for the queue
         assert all(status(client) == 408 for client in sockets[1:])
         assert 1.95 <= time.monotonic() - before < 3.2
-        time.sleep(.05)
-        assert counts() == [0, 5]  # expired queued requests never start
+        expect_counts([0, 5])  # expired queued requests never start
         assert exchange(port, work) == 408
 
 

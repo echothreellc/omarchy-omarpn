@@ -25,14 +25,54 @@ bool CalculatorView::motionEnabled() const {
 
 bool CalculatorView::press(const QString &key) {
     const auto action = snapshot.value("commands").toMap().value(key, key).toString();
-    const auto payload = action == "paste" ? QGuiApplication::clipboard()->text() : QString();
-    const auto result = engine.press(key, payload);
+    const auto result = action == "paste"
+        ? engine.press("clipboardPaste", QGuiApplication::clipboard()->text())
+        : engine.press(key);
+    if (result.stackAction) {
+        const bool hadHistory = hasHistory();
+        engine.recordDesktopResult(action);
+        if (!hadHistory && hasHistory()) emit historyAvailabilityChanged();
+    }
     if (!result.copyText.isEmpty()) copyText(result.copyText);
     return result.stackAction;
 }
 
+QVariantList CalculatorView::variables() const {
+    const auto names = engine.variables();
+    QVariantList items;
+    for (auto it = names.cbegin(); it != names.cend(); ++it)
+        items.append(QVariantMap{{"number", it.key()}, {"expression", it.key()}, {"value", it.value()}});
+    return items;
+}
+
+QVariantList CalculatorView::history() const {
+    // Format only when opening the browser, never on ordinary keystrokes.
+    const auto rows = engine.results();
+    const auto full = engine.results(true);
+    QVariantList items;
+    for (qsizetype i = rows.size(); i-- > 0;) {
+        const auto &row = rows.at(i);
+        items.append(QVariantMap{{"number", QString::number(row.number)}, {"expression", row.expression},
+                                 {"value", row.value}, {"full", full.at(i).value}});
+    }
+    return items;
+}
+
+bool CalculatorView::recallResult(const QString &number) {
+    if (number.isEmpty()) return false;
+    engine.press("result", number);
+    return engine.error().isEmpty();
+}
+
+QVariantMap CalculatorView::inspectResult(const QString &number) {
+    return prepareInspection(engine.inspectResult(number.toULongLong()));
+}
+
 QVariantMap CalculatorView::inspectLevel(int level) {
-    auto fields = engine.inspectLevel(level);
+    return prepareInspection(engine.inspectLevel(level));
+}
+
+QVariantMap CalculatorView::prepareInspection(const QVariantMap &fields) {
     QList<QStringList> rows;
     const auto cells = fields.value("cells").toList();
     for (const auto &entry : cells) {

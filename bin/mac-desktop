@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $(uname -s) != Darwin || $(uname -m) != arm64 ]]; then
+    echo "Run this build from a native Apple silicon shell." >&2
+    exit 1
+fi
+if [[ $# -gt 1 ]]; then
+    echo "Usage: $0 [absolute install directory]" >&2
+    exit 1
+fi
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+build="$root/build/mac-app"
+destination="${1:-$HOME/Applications}"
+app="$destination/OmaRPN.app"
+if [[ "$destination" != /* ]]; then
+    echo "Use an absolute install directory." >&2
+    exit 1
+fi
+if [[ -e "$app" || -L "$app" ]]; then
+    if [[ -L "$app" ]] ||
+        [[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2>/dev/null) != com.echothreellc.omarpn ]]; then
+        echo "A different app already exists at $app." >&2
+        exit 1
+    fi
+fi
+
+qtbase="$(brew --prefix qtbase)"
+qtdeclarative="$(brew --prefix qtdeclarative)"
+qtshadertools="$(brew --prefix qtshadertools)"
+libedit="$(brew --prefix libedit)"
+cmake -S "$root" -B "$build" \
+    -DCMAKE_PREFIX_PATH="$qtbase;$libedit" \
+    -DQT_ADDITIONAL_PACKAGES_PREFIX_PATH="$qtdeclarative;$qtshadertools" \
+    -DOMARPN_BUILD_GUI=ON -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=OFF
+cmake --build "$build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" --target omarpn
+cmake --install "$build" --component mac-desktop --prefix "$destination"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+printf 'Installed %s\n' "$app"

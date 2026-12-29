@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 trap 'printf "CLI test failed at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+"$BASH" -n "$0"
 cli=$1
 export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d "$PWD/cli-state.XXXXXX")
@@ -184,7 +185,7 @@ done
 [[ $("$cli" '[1 2] [[1][2]] 2 pick 3 roll same') == 1 ]]
 [[ $("$cli" '<< -> obj << obj [1 2] same >> >> checkIt sto [1 2] checkIt') == 1 ]]
 [[ $("$cli" --full '[[1.234567890123456789 1/3]] data sto data') == '[[1.234567890123456789 1/3]]' ]]
-"$cli" --json '[[1/3 2] [3 4]] stoA data sto data rcl [1 2] { [3] } regs' | python3 -c '
+"$cli" --json '[[1/3 2] [3 4]] dup stoA data sto data rcl [1 2] { [3] } regs' | python3 -c '
 import json, sys
 d = json.load(sys.stdin)["typed"]
 m = d["rows"]["0"]
@@ -315,7 +316,7 @@ done
 [[ $("$cli" '<< 1 4 for i (0,1) * next >> spin sto (3,4) spin') == '(3,4)' ]]
 [[ $("$cli" "'diff(a,b)=a-b' define (3,4) (1,-2) diff") == '(2,6)' ]]
 [[ $("$cli" "(3,4) z sto 'im(conj(z))' eval") == -4 ]]
-"$cli" --json '(1.234567890123,4) stoA z sto z { (3,4) } regs' | python3 -c '
+"$cli" --json '(1.234567890123,4) dup stoA z sto z { (3,4) } regs' | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 t = d["typed"]
@@ -807,7 +808,7 @@ if error=$("$cli" --json 5 '!'); then exit 1; fi
 [[ $("$cli" --full euler) == 2.718281828459045235360287471352662497757247093699959574966967628 ]]
 if "$cli" e >/dev/null 2>&1; then exit 1; fi
 [[ $("$cli" --keys 1 e 3 enter) == *'"rows":["1000"]'* ]]
-[[ $("$cli" 42 stoE drop E) == 42 ]]
+[[ $("$cli" 42 stoE E) == 42 ]]
 [[ $("$cli" grad 100 sin) == 1 ]]
 [[ $("$cli" grad 99.999999999999 tan) == 6.366197724e13 ]]
 [[ $("$cli" rad 90_° sin) == 1 ]]
@@ -889,7 +890,14 @@ if "$cli" -f "$script_file.missing" 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" --session work 2>/dev/null; then exit 1; fi
 if "$cli" -f "$script_file" 1 2 + 2>/dev/null; then exit 1; fi
 [[ ! -e $history_file ]]
-if command -v script >/dev/null; then
+if (( BASH_VERSINFO[0] >= 4 )) && command -v timeout >/dev/null &&
+    [[ $(script --version 2>/dev/null) == *util-linux* ]]; then
+    start_cli_pty() {
+        local name=$1
+        shift
+        # Keep coproc syntax out of the Bash 3 parser. All names are fixed below.
+        eval 'coproc '"$name"' { "$@"; }'
+    }
     reference=$(printf '/help percent.dis\t\n/help percent.unknown\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/reference" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $reference == *'Price after discount'*'120 1 25 100 / - * → 90'*'Unknown help topic: percent.unknown'* ]]
@@ -951,7 +959,7 @@ if command -v script >/dev/null; then
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
     [[ $session == *$'  3  [5 6]\r\nY 2  [[5 2][2 3]]\r\nX 1  0.8333333333\r\n'* ]]
     # Wait until libedit owns Backspace so the terminal driver cannot consume it.
-    coproc ERASE { XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null; }
+    start_cli_pty ERASE env XDG_STATE_HOME="$XDG_STATE_HOME/backspace" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --no-color' /dev/null
     session=
     erase_prompt() {
         local output
@@ -1237,7 +1245,7 @@ EOF
     [[ $session == *$'omarpn> stack\r\n 12  1\r\n 11  2\r\n'*$'omarpn> /full stack\r\n 12  1\r\n'* ]]
     [[ $session == *$'omarpn> /full 2\r\nY 2  11\r\n'* && $(grep -c '⋮' <<< "$session") == 1 ]]
     # Verify live painting before submitting, then edit and check the raw history.
-    coproc PAINT { NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/paint" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null; }
+    start_cli_pty PAINT env NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/paint" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null
     read -r -d '>' -t 4 -u "${PAINT[0]}" prompt
     printf '12_s' >&"${PAINT[1]}"
     # The PTY can echo the input before libedit takes over. Wait for
@@ -1313,7 +1321,7 @@ EOF
     [[ $session == *'schur egv drop egvl'*'[1 1]'* && $session != *$'\033[36megv'* ]]
     : > "$XDG_CONFIG_HOME/omarpn-cli/config"
     # The editor must account for invisible prompt bytes during completion and search.
-    coproc COLOR { NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null; }
+    start_cli_pty COLOR env NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null
     read -r -d '>' -t 4 -u "${COLOR[0]}" prompt
     [[ $prompt == *$'\033[1;36momarpn' ]]
     printf '49 sqr\t\n2\n\022sqrt\n0 /\n/quit\n' >&"${COLOR[1]}"
@@ -1367,14 +1375,14 @@ EOF
     [[ $session == *$'Y 2  40\r\nX 1  40\r\n'* ]]
     # Wait for the prompt so the terminal passes Ctrl+R to libedit instead
     # of consuming it as the line discipline's reprint character.
-    coproc SEARCH { OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null; }
+    start_cli_pty SEARCH env OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null
     read -r -d '>' -t 4 -u "${SEARCH[0]}" prompt
     printf '\022 /\022\n\022120\007stack\n/quit\n' >&"${SEARCH[1]}"
     session=$(cat <&"${SEARCH[0]}")
     [[ $session == *$'stack\r\n  5  7\r\n  4  4\r\n  3  40\r\nY 2  40\r\nX 1  4\r\n'* ]]
     state_file=$XDG_STATE_HOME/omarpn-cli/session
     [[ $(stat -c %a "$state_file") == 600 ]]
-    printf 'clear 8 stws rad hex 42 stoA 2 +\n/quit\n' |
+    printf 'clear 8 stws rad hex 42 dup stoA 2 +\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
     before=$(sha256sum "$history_file" "$state_file")
     session=$(printf '9\n/quit\n' |
@@ -1386,7 +1394,7 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'  5  44\r\n  4  42\r\n  3  8\r\nY 2  -1\r\nX 1  #FFh\r\n'* ]]
     [[ $(stat -c %a "$history_file") == 600 ]]
-    session=$(printf '3 stoA\n4\n+\nstack\nregs\nstatus\nundo\n/quit\n' |
+    session=$(printf '3 dup stoA\n4\n+\nstack\nregs\nstatus\nundo\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'stack\r\nX 1  7\r\n'* && $session == *$'regs\r\nA = 3\r\n'* ]]
     [[ $session == *$'status\r\nAngle = DEG\r\n'* && $session == *$'undo\r\nY 2  3\r\nX 1  4\r\n'* ]]
@@ -1451,14 +1459,14 @@ EOF
     [[ $session == *'No matching results'* ]]
     # One-time precision inspection must not disturb the next undo or report.
     precise=0.$(printf '3%.0s' {1..64})
-    session=$(printf '/full\n1 3 /\n/fu\t\nstoA\nenter\nthird sto\n5\n/full 2\n/full sta\t\n/full regs\n/full vars\n/full results\n/full 0\n/full 3\nundo\n/results\n/quit\n' |
+    session=$(printf '/full\n1 3 /\n/fu\t\ndup stoA\nenter\nthird sto\n5\n/full 2\n/full sta\t\n/full regs\n/full vars\n/full results\n/full 0\n/full 3\nundo\n/results\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'Empty stack'*"X 1  $precise"*"/full 2"$'\r\n'"Y 2  $precise"$'\r\nomarpn>'* ]]
     [[ $session == *"Y 2  $precise"$'\r\nX 1  5'*"A = $precise"*"third = $precise"*"1  1 3 /  →  $precise"* ]]
     [[ $session == *'Invalid stack level'*'Invalid stack level'*$'undo\r\nX 1  0.3333333333\r\n'*$'2  5  →  5\r\nomarpn>'* ]]
     # Cross a process boundary with a nonzero 64th digit hidden by display rounding.
     near_one=$(printf '1.%062d1' 0)
-    printf '1 3 / stoA\n%s\n/quit\n' "$near_one" |
+    printf '1 3 / dup stoA\n%s\n/quit\n' "$near_one" |
         XDG_STATE_HOME="$XDG_STATE_HOME/precision" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null >/dev/null
     session=$(printf '/full stack\n1 -\nA\n/full\n/full results\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/precision" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
@@ -1466,8 +1474,8 @@ EOF
     [[ $session == *"$near_one  →  $near_one"* ]]
     # Interactive scripts share the current calculator and roll back on failure.
     run_file="$XDG_STATE_HOME/add two.rpn"
-    printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\nstoA\n' > "$run_file"
-    printf 'clear\n77 stoA\n0 /\n' > "$XDG_STATE_HOME/bad.rpn"
+    printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\ndup stoA\n' > "$run_file"
+    printf 'clear\n77 dup stoA\n0 /\n' > "$XDG_STATE_HOME/bad.rpn"
     session=$(printf '5\n/run %s/add t\t\n/quit\n' "$XDG_STATE_HOME" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
     [[ $session == *'X 1  7'* ]]
@@ -1582,7 +1590,7 @@ PYTHON
     [[ $session == *'Switched to session retry'*'X 1  23'*'X 1  42'* ]]
     [[ $(cat "$managed/retry/history") == $'17\nstack\n19 +' ]]
     # Hold a live prompt while another terminal tries to open or delete it.
-    coproc BUSY { OMARPN_CLI="$cli" TERM=xterm timeout 12 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null; }
+    start_cli_pty BUSY env OMARPN_CLI="$cli" TERM=xterm timeout 12 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null
     read -r -d '>' -t 4 -u "${BUSY[0]}" prompt
     session=$(printf '/session use draft\n/session delete draft\nstack\n/quit\n' | run_session)
     [[ $session == *'already open'*'already open'*'omarpn> stack'*'X 1  42'* && -d $managed/draft ]]
@@ -1708,4 +1716,6 @@ EOF
     session=$(printf '7 twice\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'X 1  14'* ]]
+else
+    printf '%s\n' 'Skipping CLI PTY tests (requires Bash 4+, timeout, and util-linux script).'
 fi

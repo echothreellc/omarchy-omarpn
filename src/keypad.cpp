@@ -1,13 +1,14 @@
 #include "backend.h"
+#include "matrixmenu.h"
 
 namespace {
-const QVariantMap leftKeys{{".","e"}, {"#","r2b"}, {"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
-                           {"shl","rol"}, {"shr","ror"}, {"7","over"}, {"8","drop"}, {"9","%"}, {"0","tsec"},
+const QVariantMap leftKeys{{"space","e"}, {"#","r2b"}, {"base","maskl"}, {"and","nand"}, {"or","nor"}, {"xor","not"},
+                           {"shl","rol"}, {"shr","ror"}, {"7","over"}, {"8","drop"}, {"9","%"}, {".","tsec"},
                            {"sin","asin"}, {"cos","acos"}, {"tan","atan"}, {"sqrt","square"},
                            {"^","ten"}, {"inv","exp"}, {"enter","angle"}, {"neg","pi"},
                            {"e","undo"}, {"swap","undo"}, {"back","clear"}};
 const QVariantMap rightKeys{{"swap","roll"}, {"#","b2r"}, {"base","maskr"}, {"and","bset"}, {"or","bclr"}, {"xor","btst"},
-                            {"shl","popcount"}, {"shr","asr"}, {"0","tmsc"}, {"7","toq"}, {"8","toqpi"}, {"9","eval"},
+                            {"shl","popcount"}, {"shr","asr"}, {".","tmsc"}, {"7","toq"}, {"8","toqpi"}, {"9","eval"},
                             {"sqrt","root"}, {"^","log"}, {"inv","ln"}, {"enter","hyp"},
                             {"neg","euler"}};
 const QVariantMap hexKeys{{"1","hexA"}, {"2","hexB"}, {"3","hexC"},
@@ -38,6 +39,28 @@ QString Backend::actionFor(const QString &key) const {
     return trig(key, hyperbolic);
 }
 
+// The desktop has no submitted command line. Describe each calculation
+// from its actual operands, including the completed entry and shifted keys.
+void Backend::recordDesktopResult(const QString &action) {
+    if (editing() || !message.isEmpty() || state.stack.isEmpty()) return;
+    static const auto standalone = QStringLiteral(
+        "pi euler tau phi imaginaryUnit random tsec tmsc nsig mean median tot minsig maxsig "
+        "sdev var corr cov lr").split(' ');
+    static const auto calculations = QStringLiteral(
+        "+ - * / ^ % mod root sqrt square inv neg fact logx ln log exp ten "
+        "sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh "
+        "and or xor not nand nor shl shr asr rol ror maskl maskr bset bclr btst popcount "
+        "r2b b2r toq toqpi eval convert ubase r→c c→r re im conj abs arg sign "
+        "utpn utpt utpc utpf predx predy").split(' ');
+    if (standalone.contains(action)) {
+        recordResult(action);
+    } else if (calculations.contains(action) || matrixMenuKeys.contains(action) || action.startsWith("unit:")) {
+        auto parts = numbers(state.lastArgs, {}, true);
+        parts.append(action);
+        recordResult(parts.join(' '));
+    }
+}
+
 bool Backend::disabledDigit(const QString &key) const {
     return (key.size() == 1 && key[0].digitValue() >= entryBase())
         || (enteringWord() && (key == "." || key == "e"));
@@ -60,7 +83,7 @@ QVariantMap Backend::display(bool desktop) const {
         for (const auto &key : baseKeys.keys())
             if (commands.value(key).toString().isEmpty()) disabled << key;
     }
-    for (const QString &key : QStringList{"2", "3", "4", "5", "6", "7", "8", "9", ".", "e"})
+    for (const QString &key : QStringList{"2", "3", "4", "5", "6", "7", "8", "9", ".", "space", "e"})
         if (disabledDigit(actionFor(key))) disabled << key;
     snapshot.insert("wordEntry", enteringWord());
     snapshot.insert("hexEntry", entryBase() == 16);

@@ -8,7 +8,7 @@ Start with [your first calculation](../../README.md#first-calculation) or [insta
 
 **[Desktop calculator](desktop.md)**
 
-[Keypad](desktop.md#keypad) · [Keyboard](desktop.md#keyboard) · [Stack and memory](desktop.md#stack-and-memory) · [Undo and redo](desktop.md#undo-and-redo) · [Stack Inspector](desktop.md#stack-inspector) · [Display and settings](desktop.md#display-and-settings) · [Desktop autosave](desktop.md#desktop-autosave) · [Correcting an error](desktop.md#correcting-an-error)
+[Keypad](desktop.md#keypad) · [Keyboard](desktop.md#keyboard) · [Stack and memory](desktop.md#stack-and-memory) · [Variables](desktop.md#variables) · [Calculation history](desktop.md#calculation-history) · [Undo and redo](desktop.md#undo-and-redo) · [Stack Inspector](desktop.md#stack-inspector) · [Display and settings](desktop.md#display-and-settings) · [Desktop autosave](desktop.md#desktop-autosave) · [Correcting an error](desktop.md#correcting-an-error)
 
 **[Command-line calculator](cli.md)**
 

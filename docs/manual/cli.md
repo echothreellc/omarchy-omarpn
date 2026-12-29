@@ -43,7 +43,10 @@ Use `omarpn-cli -f PATH [LITERAL ...]` to [run a script with initial stack value
 Use `pi` (π), `tau` (2π), `euler` (Euler’s number), and `phi`
 (the golden ratio) as operands. For example, `omarpn-cli 'tau 3 *'` gives
 the circumference of a circle with radius 3. In `--keys` mode, `e` still
-starts an exponent.
+starts an exponent. Key sequences follow the updated keypad layout.
+Use `left space` for EEX, `left .` for Unix seconds and `right .` for
+milliseconds. For example, `omarpn-cli --keys 3 left space 4 enter`
+puts 30000 at X.
 
 At an empty interactive prompt in the CLI or TUI, Enter duplicates X,
 including zero. The copy retains the full value and can be undone with
@@ -261,7 +264,8 @@ undo and redo, command history and saved results unchanged.
 
 ## Registers and stack operations
 
-For example, `42 stoA` stores 42 in A and leaves it on the stack. Use `A` to
+For example, `42 stoA` stores 42 in A and removes x from the stack.
+When upgrading older scripts, use `42 dup stoA` to retain x. Use `A` to
 recall it or `regs` to see `A = 42` alongside the other registers. The same
 pattern applies through `stoF` and `F`. With `--full`, all listed levels and
 registers use stored precision. With `--json`, `regs` adds a `registers` object

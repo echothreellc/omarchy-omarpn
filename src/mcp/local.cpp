@@ -12,12 +12,47 @@
 
 namespace Mcp {
 namespace {
-sockaddr_un address(int directory, const QByteArray &file) {
+int streamSocket(int listener = -1) {
+#ifdef __APPLE__
+    const int fd = listener < 0 ? socket(AF_UNIX, SOCK_STREAM, 0) : accept(listener, nullptr, nullptr);
+    if (fd >= 0 && (fcntl(fd, F_SETFD, FD_CLOEXEC) || fcntl(fd, F_SETFL, O_NONBLOCK))) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+#else
+    constexpr int flags = SOCK_NONBLOCK | SOCK_CLOEXEC;
+    return listener < 0 ? socket(AF_UNIX, SOCK_STREAM | flags, 0)
+                        : accept4(listener, nullptr, nullptr, flags);
+#endif
+}
+
+template<class Operation>
+int endpoint(int fd, int directory, const QByteArray &file, Operation operation) {
     sockaddr_un addr{};
     addr.sun_family = AF_UNIX;
+#ifdef __APPLE__
+    // Only used during startup, before creating any worker threads.
+    addr.sun_len = sizeof addr;
+    if (file.size() >= qsizetype(sizeof addr.sun_path)) return -1;
+    memcpy(addr.sun_path, file.constData(), file.size());
+    const int previous = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (previous < 0) return -1;
+    if (fchdir(directory)) {
+        close(previous);
+        return -1;
+    }
+#else
     // Keep resolution anchored even if an ancestor is renamed.
     snprintf(addr.sun_path, sizeof addr.sun_path, "/proc/self/fd/%d/%s", directory, file.constData());
-    return addr;
+#endif
+    const int result = operation(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof addr);
+#ifdef __APPLE__
+    const int restored = fchdir(previous);
+    close(previous);
+    if (restored) return -1;
+#endif
+    return result;
 }
 
 bool privateSocket(int directory, const QByteArray &file, struct stat &info) {
@@ -96,16 +131,15 @@ bool Local::listen(const QByteArray &name, Channels &channels) {
     directory = runtimeDirectory(true);
     if (directory < 0) return false;
     file = name + ".sock";
-    const auto addr = address(directory, file);
-    fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    fd = streamSocket();
     if (fd < 0) return false;
     const auto previous = umask(0177);
-    const auto bound = bind(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof addr);
+    const auto bound = endpoint(fd, directory, file, ::bind);
     umask(previous);
     if (bound || !privateSocket(directory, file, created) || ::listen(fd, 32)) return false;
     notifier = std::make_unique<QSocketNotifier>(fd, QSocketNotifier::Read);
     QObject::connect(notifier.get(), &QSocketNotifier::activated, &channels, [this, &channels] {
-        const int peer = accept4(fd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+        const int peer = streamSocket(fd);
         if (peer < 0) return;
         if (channels.children().size() >= 32 || !sameUser(peer, geteuid())) close(peer);
         else channels.attach(peer, peer);
@@ -127,11 +161,10 @@ int adapt(const QByteArray &name) {
     const int directory = runtimeDirectory(false);
     if (directory < 0) return 1;
     const auto file = name + ".sock";
-    const auto addr = address(directory, file);
     struct stat info{};
-    const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    const int fd = streamSocket();
     const bool connected = fd >= 0 && privateSocket(directory, file, info) &&
-        connect(fd, reinterpret_cast<const sockaddr *>(&addr), sizeof addr) == 0 && sameUser(fd, geteuid());
+        endpoint(fd, directory, file, ::connect) == 0 && sameUser(fd, geteuid());
     close(directory);
     const int result = connected ? forward(fd) : 1;
     if (fd >= 0) close(fd);

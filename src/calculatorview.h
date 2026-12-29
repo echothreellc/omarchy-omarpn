@@ -29,6 +29,7 @@ class CalculatorView : public QObject {
     Q_PROPERTY(QAbstractItemModel *inspection READ inspection CONSTANT)
     Q_PROPERTY(MatrixDraft *draft READ draft CONSTANT)
     Q_PROPERTY(QStringList matrixKeys READ matrixKeys CONSTANT)
+    Q_PROPERTY(bool hasHistory READ hasHistory NOTIFY historyAvailabilityChanged)
     Q_PROPERTY(QVariantMap display READ display NOTIFY displayChanged)
 public:
     explicit CalculatorView(Backend &engine);
@@ -43,13 +44,44 @@ public:
     Q_INVOKABLE bool duplicateLevel(int level) { return engine.changeLevel(Backend::StackAction::Pick, level); }
     Q_INVOKABLE bool moveLevel(int level) { return engine.changeLevel(Backend::StackAction::Roll, level); }
     Q_INVOKABLE bool deleteLevel(int level) { return engine.changeLevel(Backend::StackAction::Delete, level); }
+    bool hasHistory() const { return engine.hasResults(); }
+    Q_INVOKABLE QVariantMap inspectVariable(const QString &name) {
+        return prepareInspection(engine.inspectVariable(name));
+    }
+    Q_INVOKABLE QString storeVariable(const QString &name) {
+        engine.press("sto", name);
+        return engine.error();
+    }
+    Q_INVOKABLE bool recallVariable(const QString &name) {
+        engine.press("rcl", name);
+        return engine.error().isEmpty();
+    }
+    Q_INVOKABLE void clearVariables() {
+        engine.editDefinition({Backend::DefinitionEdit::ClearVariables, {}, {}, {}, {}});
+    }
+    Q_INVOKABLE bool deleteVariable(const QString &name) {
+        engine.press("purg", name);
+        return engine.error().isEmpty();
+    }
+    Q_INVOKABLE QVariantList variables() const;
+    Q_INVOKABLE QVariantList history() const;
+    Q_INVOKABLE bool deleteResult(const QString &number) {
+        if (!engine.deleteResult(number.toULongLong())) return false;
+        if (!hasHistory()) emit historyAvailabilityChanged();
+        return true;
+    }
+    Q_INVOKABLE void clearHistory() { engine.clearResults(); emit historyAvailabilityChanged(); }
+    Q_INVOKABLE bool recallResult(const QString &number);
+    Q_INVOKABLE QVariantMap inspectResult(const QString &number);
     Q_INVOKABLE QVariantMap inspectLevel(int level);
     Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE QString enterComplex(const QString &real, const QString &imaginary);
     Q_INVOKABLE bool press(const QString &key);
 signals:
     void displayChanged();
+    void historyAvailabilityChanged();
 private:
+    QVariantMap prepareInspection(const QVariantMap &fields);
     MatrixDraft grid, preview;
     bool vector = false;
     QString destination;

@@ -1,0 +1,66 @@
+#!/bin/bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+output="$root/build/mac-package"
+mkdir -p "$output"
+stage="$output/.staging"
+if ! mkdir "$stage"; then
+    echo "Packaging is already using $stage." >&2
+    exit 1
+fi
+
+restore_previous() {
+    if [[ -d "$stage/previous.app" && ! -e "$output/OmaRPN.app" ]]; then
+        mv "$stage/previous.app" "$output/OmaRPN.app" || return
+    fi
+    rm -rf "$stage"
+}
+trap restore_previous EXIT
+
+"$root/bin/mac-desktop" "$stage"
+app="$stage/OmaRPN.app"
+contents="$app/Contents"
+qtbase="$(brew --prefix qtbase)"
+qtdeclarative="$(brew --prefix qtdeclarative)"
+qtsvg="$(brew --prefix qtsvg)"
+
+# Use the selected Homebrew formulas. The shared Qt plugin directory can also
+# hold plugins from unrelated Qt formulas installed on the build Mac.
+platforms="$contents/PlugIns/platforms"
+imageformats="$contents/PlugIns/imageformats"
+mkdir -p "$platforms" "$imageformats"
+cp "$qtbase/share/qt/plugins/platforms/"libq{cocoa,offscreen}.dylib "$platforms/"
+cp "$qtsvg/share/qt/plugins/imageformats/libqsvg.dylib" "$imageformats/"
+"$qtbase/bin/macdeployqt" "$app" \
+    "-qmldir=$root/src" "-qmlimport=$qtdeclarative/share/qt/qml" \
+    -no-plugins -no-codesign -no-strip \
+    "-executable=$platforms/libqcocoa.dylib" \
+    "-executable=$platforms/libqoffscreen.dylib" \
+    "-executable=$imageformats/libqsvg.dylib"
+
+cat > "$contents/Resources/qt.conf" <<'EOF'
+[Paths]
+Prefix = .
+Plugins = PlugIns
+QmlImports = Resources/qml
+EOF
+cp "$root/LICENSE" "$contents/Resources/OmaRPN-LICENSE.txt"
+python3 "$root/packaging/macos/relocate.py" "$app"
+codesign --force --deep --sign - "$app"
+codesign --verify --deep --strict "$app"
+env -i PATH=/usr/bin:/bin "$contents/MacOS/OmaRPN" --version
+smoke="$stage/smoke.png"
+env -i PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen \
+    OMARCHY_LOOK_SCREENSHOT="$smoke" OMARCHY_LOOK_KEYS='3 Return 4 +' \
+    OMARCHY_LOOK_DELAY_MS=300 "$contents/MacOS/OmaRPN"
+if [[ ! -s "$smoke" ]]; then
+    echo "The packaged app did not render a calculator window." >&2
+    exit 1
+fi
+
+if [[ -e "$output/OmaRPN.app" ]]; then
+    mv "$output/OmaRPN.app" "$stage/previous.app"
+fi
+mv "$app" "$output/OmaRPN.app"
+printf 'Packaged %s\n' "$output/OmaRPN.app"

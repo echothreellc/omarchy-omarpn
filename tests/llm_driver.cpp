@@ -5,6 +5,7 @@
 #include "vectorcache.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QRegularExpression>
@@ -221,8 +222,19 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     if (app.arguments().contains("--11g")) return interpretation();
     if (app.arguments().contains("--check-vec")) return Terminal::Llm::Cache::vectorAvailable() ? 0 : 77;
+    if (app.arguments().contains("--locale")) {
+        const auto locale = QLocale::system();
+        emitObject({{"language", locale.language() == QLocale::C ? "C" : locale.name()},
+                    {"country", QLocale::territoryToString(locale.territory())},
+                    {"countryCode", QLocale::territoryToCode(locale.territory())},
+                    {"currency", locale.currencySymbol(QLocale::CurrencyIsoCode)}});
+        return 0;
+    }
     QTemporaryDir cache;
-    if (!cache.isValid() || !qputenv("XDG_CACHE_HOME", cache.path().toUtf8())) return 2;
+    if (!cache.isValid()) return 2;
+    // SQLite opens the cache with NOFOLLOW. macOS TMPDIR can start with /var.
+    const auto cachePath = QFileInfo(cache.path()).canonicalFilePath();
+    if (cachePath.isEmpty() || !qputenv("XDG_CACHE_HOME", cachePath.toUtf8())) return 2;
     Config config;
     QString sink;
     QTextStream errors(&sink);

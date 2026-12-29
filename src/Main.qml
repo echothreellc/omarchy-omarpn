@@ -8,10 +8,14 @@ ApplicationWindow {
     id: win
     readonly property int designWidth: 320
     readonly property int designHeight: 440
-    readonly property int startupWidth: Math.round(designWidth * 1.3)
+    property var floatingWindow: null
+    property size restoredSize: Qt.size(0, 0)
+    readonly property int defaultWidth: Math.round(designWidth * 1.3)
+    readonly property int startupWidth: restoredSize.width || defaultWidth
     // Reserve two extra stack rows at launch without scaling the keypad.
     readonly property real stackRowHeight: 18.5
-    readonly property int startupHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
+    readonly property int defaultHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
+    readonly property int startupHeight: restoredSize.height || defaultHeight
     width: startupWidth
     height: startupHeight
 
@@ -83,7 +87,56 @@ ApplicationWindow {
         if (k.length === 4 && k.startsWith("hex")) return k.slice(3)
         return labels[k] || k.toUpperCase()
     }
+    property bool variableMode: false
+    property int variablePage: 0
+    property var variableRows: []
+    readonly property int variablePages: variableRows.length <= 6 ? 1 : Math.ceil(variableRows.length / 5)
+    readonly property bool variableKeys: variableMode && !second && !choosingMode
+    readonly property bool idle: !settings.visible && !help.visible && !prompt.visible
+    function refreshVariables() {
+        if (!variableMode) return
+        variableRows = calculator.variables()
+        variablePage = Math.min(variablePage, variablePages - 1)
+    }
+    function variableAt(index: int): var {
+        if (index === 5 && variablePages > 1) return null
+        return variableRows[variablePage * 5 + index] || null
+    }
+    function openPrompt(action: string, target = "") {
+        calculator.press("menu")
+        prompt.begin(action, target)
+    }
     function run(key: string) {
+        if (prompt.visible) {
+            if (key === "enter") prompt.submit()
+            else if (key === "back") prompt.close(false)
+            return
+        }
+        if (key === "menu" && shift === "left") {
+            calculator.press("menu")
+            variableMode = !variableMode
+            variablePage = 0
+            refreshVariables()
+            return
+        }
+        if (key === "0" && shift !== "") {
+            openPrompt(shift === "left" ? "STO" : "RCL")
+            return
+        }
+        if (variableKeys && key === "cancel" && !shift) {
+            variableMode = false
+            return
+        }
+        if (variableKeys && /^[A-F]$/.test(key)) {
+            const index = "ABCDEF".indexOf(key)
+            const row = variableAt(index)
+            if (index === 5 && variablePages > 1) {
+                calculator.press("menu")
+                variablePage = (variablePage + 1) % variablePages
+            } else if (row && shift === "left") openPrompt("STO", row.number)
+            else if (row && calculator.recallVariable(row.number)) stack.positionViewAtBeginning()
+            return
+        }
         const count = screenData.rows.length
         const singleLine = stack.topLines === 1
         const action = screenData.commands[key] || key
@@ -91,11 +144,14 @@ ApplicationWindow {
             stack.positionViewAtBeginning()
             stack.feedback(action, count, singleLine)
         }
+        if (variableMode && ["undo", "redo", "undoEntry", "redoEntry"].includes(action)) refreshVariables()
         if (key === "menu") settings.open()
     }
+    Shortcut { sequence: "Ctrl+S"; enabled: win.idle; onActivated: win.openPrompt("STO") }
+    Shortcut { sequence: "Ctrl+R"; enabled: win.idle; onActivated: win.openPrompt("RCL") }
     Shortcut {
         sequence: "F8"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "statistics"
             settings.open()
@@ -103,7 +159,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F5"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "units"
             settings.open()
@@ -111,7 +167,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F6"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "complex"
             settings.open()
@@ -119,20 +175,44 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "F11"
-        enabled: !help.visible && !settings.visible
+        enabled: win.idle
         onActivated: inspector.inspect(1)
     }
     Shortcut {
         sequence: "F7"
-        enabled: !settings.visible && !help.visible
+        enabled: win.idle
         onActivated: {
             settings.page = "matrix"
-            win.run("menu")
+            calculator.press("menu")
+            settings.open()
         }
     }
-    Shortcut { sequence: "F12"; enabled: !settings.visible && !help.visible; onActivated: win.run("menu") }
-    Shortcut { id: openHelp; sequence: "F1"; enabled: !settings.visible && !help.visible && !win.choosingMode; onActivated: help.open() }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: !prompt.visible && !help.visible && (!settings.visible || settings.browsing)
+        onActivated: settings.openHistory()
+    }
+    Shortcut {
+        sequence: "Alt+M"
+        enabled: !prompt.visible && !help.visible && (!settings.visible || settings.browsing || !settings.page)
+        onActivated: settings.openHistory(true)
+    }
+    Shortcut { sequence: "F12"; enabled: win.idle; onActivated: win.run("menu") }
+    Shortcut { id: openHelp; sequence: "F1"; enabled: win.idle && !win.choosingMode; onActivated: help.open() }
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
+    Shortcut {
+        sequence: "Ctrl+0"
+        enabled: win.idle
+        autoRepeat: false
+        onActivated: {
+            if (win.floatingWindow) {
+                win.floatingWindow.resetSize(win.defaultWidth, win.defaultHeight)
+            } else if (win.visibility === Window.Windowed) {
+                win.width = win.defaultWidth
+                win.height = win.defaultHeight
+            }
+        }
+    }
     Shortcut { sequence: "Ctrl+Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","Ctrl+G":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
@@ -147,19 +227,34 @@ ApplicationWindow {
     Shortcut { sequence: "G"; enabled: !settings.visible && win.angleMenu; onActivated: win.run("grad") }
     Shortcut { sequence: "H"; enabled: !settings.visible && win.baseMenu; onActivated: win.run("hex") }
     readonly property bool typingWord: screenData.wordEntry && !choosingMode && shift === ""
-                                       && !settings.visible && !help.visible
+                                       && win.idle
     property string shortcutKey: ""
     Timer {
         id: releaseShortcut
         interval: 45
         onTriggered: win.shortcutKey = ""
     }
+    function variableLetter(letter: string): bool {
+        // Preserve word digits and exponent entry while typing a number.
+        return idle && variableKeys && !typingWord && /^[A-F]$/.test(letter)
+               && !(letter === "E" && screenData.editing && !shift)
+    }
+    Instantiator {
+        model: ["A", "B", "C", "D", "E", "F"]
+        delegate: Shortcut {
+            required property string modelData
+            sequence: modelData
+            enabled: win.variableLetter(modelData)
+            onActivated: win.run(modelData)
+        }
+    }
     Instantiator {
         model: Object.keys(win.bindings).concat("0123456789.#+-*/^%".split(""))
         delegate: Shortcut {
             required property string modelData
             sequence: modelData
-            enabled: !help.visible && !settings.visible
+            enabled: win.idle
+                     && !win.variableLetter(modelData)
                      && !(win.typingWord && /^[0-9A-F]$/.test(modelData))
             onActivated: {
                 const key = win.complexMenu && modelData === "R" ? "A"
@@ -181,7 +276,9 @@ ApplicationWindow {
         objectName: "legend-" + keyId + "-" + side
         visible: text.length > 0
         opacity: win.legendOpacity(side)
-        text: win.label(win.screenData[side][keyId] ?? "")
+        text: keyId === "0" ? (side === "left" ? "STO" : "RCL")
+              : keyId === "menu" && side === "left" ? "VAR"
+              : win.label(win.screenData[side][keyId] ?? "")
         color: side === "left" ? win.lavender : win.cyan
         font.weight: Font.DemiBold
     }
@@ -207,6 +304,10 @@ ApplicationWindow {
                 id: key
                 required property int index
                 readonly property string modelData: row.commands[index]
+                readonly property bool memory: row.topRow && win.variableKeys
+                readonly property var variable: memory ? win.variableAt(index) : null
+                readonly property bool nextPage: memory && index === 5 && win.variablePages > 1
+                readonly property bool bottomLegend: ["menu", "0", "space", "."].includes(modelData)
                 readonly property bool softKey: row.topRow && (win.second || win.choosingMode)
                 objectName: softKey && command ? command : modelData
                 readonly property bool arrow: modelData === "left" || modelData === "right"
@@ -215,8 +316,9 @@ ApplicationWindow {
                 readonly property bool primary: modelData === "enter" || (modelData === "second" && win.second)
                                                 || (row.topRow && win.choosingMode && text === (win.baseMenu ? win.radix : win.angleMenu ? win.angleUnit : win.complexMode))
                 readonly property string command: win.screenData.commands[modelData] ?? modelData
-                readonly property bool shifted: win.shift !== ""
-                                                && !!win.screenData[win.shift][modelData]
+                readonly property string activeLegend: win.shift === "left" ? lavenderLabel.text
+                                                      : win.shift === "right" ? cyanLabel.text : ""
+                readonly property bool shifted: activeLegend.length > 0
                 readonly property real faceOpacity: !enabled && row.legends ? 0.35 : shifted ? 0.5 : 1
                 readonly property bool eraser: modelData === "back"
                 readonly property bool decimal: modelData === "."
@@ -228,14 +330,25 @@ ApplicationWindow {
                 Layout.preferredWidth: win.scaled(modelData === "enter" ? 210 : modelData === "base" ? 120 : 100)
                 Layout.minimumWidth: 0
                 Layout.minimumHeight: 0
-                enabled: !win.screenData.disabled.includes(modelData)
-                opacity: enabled || row.legends || row.registers ? 1 : 0.35
+                enabled: !win.screenData.disabled.includes(modelData) && (!memory || !!variable || nextPage)
+                         && (!prompt.visible || modelData === "enter" || eraser)
+                opacity: enabled || row.legends || (row.registers && !prompt.visible) ? 1 : 0.35
                 focusPolicy: Qt.NoFocus
                 topPadding: row.legends ? win.scaled(16) : 0
-                text: softKey ? win.label(command)
+                text: memory ? (nextPage ? "NXT" : variable ? variable.number : "")
+                      : softKey ? win.label(command)
                       : win.hyperbolic && ["sin", "cos", "tan"].includes(modelData)
                         ? win.label(modelData + "h") : win.label(modelData)
-                Accessible.name: shifted ? win.label(command) : text
+                Accessible.name: memory && variable ? variable.number + " " + variable.value
+                                 : shifted ? activeLegend : text
+                ToolTip.visible: !!variable && (hovered || held)
+                ToolTip.delay: held ? 0 : 400
+                ToolTip.text: variable ? variable.number + "  ·  " + variable.value : ""
+                property bool held: false
+                onPressed: held = false
+                onPressAndHold: if (variable) held = true
+                onReleased: held = false
+                onCanceled: held = false
                 Label {
                     objectName: "hexLegend-" + key.modelData
                     visible: text.length > 0
@@ -252,7 +365,7 @@ ApplicationWindow {
                 Item {
                     id: legends
                     anchors.alignWhenCentered: false
-                    visible: row.legends || key.digitWithLegend || key.decimal
+                    visible: row.legends || key.digitWithLegend || key.bottomLegend
                     y: win.scaled(1)
                     anchors.horizontalCenter: parent.horizontalCenter
                     // Keep full letter height even when long legends need to fit side by side.
@@ -269,14 +382,14 @@ ApplicationWindow {
                         keyId: key.modelData
                         side: "left"
                         anchors.left: parent.left
-                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
+                        font.pixelSize: win.scaled(key.digitWithLegend || key.bottomLegend ? 9 : 11)
                     }
                     Legend {
                         id: cyanLabel
                         keyId: key.modelData
                         side: "right"
                         anchors.right: parent.right
-                        font.pixelSize: win.scaled(key.digitWithLegend ? 9 : 11)
+                        font.pixelSize: win.scaled(key.digitWithLegend || key.bottomLegend ? 9 : 11)
                     }
                 }
                 onClicked: win.run(modelData)
@@ -358,14 +471,16 @@ ApplicationWindow {
                 }
                 contentItem: Label {
                     visible: !key.arrow && !key.eraser
-                    topPadding: key.digitWithLegend ? win.scaled(10) : 0
+                    topPadding: key.digitWithLegend || (key.bottomLegend && !key.decimal) ? win.scaled(10) : 0
                     opacity: key.faceOpacity
+                    elide: key.memory ? Text.ElideMiddle : Text.ElideNone
+                    minimumPixelSize: key.memory ? win.scaled(10) : 1
                     text: key.modelData === "enter" ? key.text + "  ↵" : key.text
                     color: key.primary ? win.accentInk
                            : row.registers && win.shift === "left" ? win.lavender
                            : key.op || row.registers ? win.accent : win.ink
                     font.pixelSize: win.scaled(key.decimal ? 27 : key.digit ? 22
-                                               : key.op || key.modelData === "menu" ? 20 : 12)
+                                               : key.modelData === "menu" ? 16 : key.op ? 20 : 12)
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -406,6 +521,7 @@ ApplicationWindow {
         id: modeButton
         required property bool expanded
         focusPolicy: Qt.NoFocus
+        enabled: !prompt.visible
         Layout.preferredWidth: win.scaled(54)
         Layout.preferredHeight: win.scaled(17)
         contentItem: Label {
@@ -425,11 +541,12 @@ ApplicationWindow {
     }
 
     ColumnLayout {
+        id: keypad
         focus: true
         // Shortcuts fold letter case. Use the typed character to distinguish
         // binary/decimal suffixes from hexadecimal B and D.
         Keys.onPressed: event => {
-            if (!win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+            if (prompt.visible || !win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
                 return
             const ch = event.text
             if (!/^[0-9a-fA-Foh]$/.test(ch)) return
@@ -534,10 +651,40 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
-                text: win.screenData.editing && !stackStatus.visible ? qsTr("Entry") : ""
+                objectName: "variableIndicator"
+                font.pixelSize: win.scaled(12)
+                text: win.variableKeys ? "VAR" + (win.variablePages > 1 ? " " + (win.variablePage + 1) + "/" + win.variablePages : "")
+                      : win.screenData.editing && !stackStatus.visible ? qsTr("Entry") : ""
+                color: win.variableKeys ? win.lavender : win.ink
+                font.bold: win.variableKeys
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: win.scaled(10)
                 Layout.minimumWidth: 0
+            }
+            AbstractButton {
+                objectName: "historyButton"
+                enabled: calculator.hasHistory && !prompt.visible
+                opacity: enabled ? 1 : 0.38
+                Accessible.name: qsTr("Calculation history")
+                Layout.preferredWidth: win.scaled(23)
+                Layout.preferredHeight: win.scaled(17)
+                onClicked: settings.openHistory()
+                ToolTip.visible: hovered
+                ToolTip.text: Accessible.name + (Qt.platform.os === "osx" ? " (⌘F)" : " (Ctrl+F)")
+                Shape {
+                    anchors.centerIn: parent
+                    width: 18
+                    height: 18
+                    // Split the difference between the stack bars and the full-size clock.
+                    scale: (win.uiScale + stackIcon.implicitHeight / 16) / 2
+                    ShapePath {
+                        strokeWidth: 1.8
+                        strokeColor: win.accent
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+                        PathSvg { path: "M2 3 V7 H6 M2.3 7 A7 7 0 1 1 2.5 12 M9 5 V9 L12 11" }
+                    }
+                }
             }
         }
         Rectangle {
@@ -552,6 +699,7 @@ ApplicationWindow {
                 z: 1
                 PointHandler {
                     id: swipe
+                    enabled: !prompt.visible
                     target: null
                     readonly property bool horizontal: Math.abs(translation.x) > 1.5 * Math.abs(translation.y)
                     readonly property bool ready: horizontal && Math.abs(translation.x) >= 32
@@ -585,7 +733,27 @@ ApplicationWindow {
                 textFormat: Text.PlainText
                 readonly property bool dragging: swipe.active && swipe.horizontal && Math.abs(swipe.translation.x) > 5
                 opacity: dragging && !swipe.ready ? 0.6 : 1
-                text: dragging ? swipe.hint : win.screenData.error || (win.shift === "left" ? (win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
+                text: prompt.visible ? "" : dragging ? swipe.hint : win.screenData.error ||
+                      (win.variableKeys && !win.variableRows.length ? qsTr("No variables") :
+                       win.shift === "left" ? (win.variableKeys ? "STO" : win.screenData.hexEntry ? "1–6 → A–F" : qsTr("Store A–F")) : "")
+            }
+            VariablePrompt {
+                id: prompt
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: win.scaled(4)
+                z: 2
+                sourceView: calculator
+                unit: win.uiScale
+                ink: win.ink
+                tint: storing ? win.lavender : win.cyan
+                capacity: Math.min(3, Math.max(1, Math.floor((parent.height - win.scaled(58)) / rowHeight)))
+                onFinished: changed => {
+                    keypad.forceActiveFocus()
+                    win.refreshVariables()
+                    if (changed) stack.positionViewAtBeginning()
+                }
             }
             ListView {
                 id: stack
@@ -598,8 +766,9 @@ ApplicationWindow {
                 clip: true
                 verticalLayoutDirection: ListView.BottomToTop
                 objectName: "stack"
-                readonly property real availableHeight: parent.height - 2 * win.scaled(5)
-                readonly property int capacity: Math.max(2, Math.floor(availableHeight / (win.stackRowHeight * win.uiScale)))
+                anchors.bottomMargin: win.scaled(5) + prompt.height
+                readonly property real availableHeight: parent.height - 2 * win.scaled(5) - prompt.height
+                readonly property int capacity: Math.max(prompt.visible ? 1 : 2, Math.floor(availableHeight / (win.stackRowHeight * win.uiScale)))
                 readonly property real rowHeight: availableHeight / capacity
                 readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
                 readonly property var topMatrix: win.screenData.matrixRows[win.screenData.rows.length - 1]
@@ -637,6 +806,16 @@ ApplicationWindow {
                     to: 0
                     duration: 150
                     easing.type: Easing.OutQuad
+                }
+                // Duplicating can rebuild the delegates during the press. Finish
+                // scrolling and feedback in the persistent list's context.
+                function duplicate(depth: int) {
+                    const previous = win.screenData.rows.length
+                    const singleLine = topLines === 1
+                    if (calculator.duplicateLevel(depth)) {
+                        positionViewAtBeginning()
+                        feedback("pick", previous, singleLine)
+                    }
                 }
                 function feedback(action: string, previous: int, singleLine: bool) {
                     settle.stop()
@@ -678,7 +857,7 @@ ApplicationWindow {
                     required property int index
                     readonly property bool entering: win.screenData.editing && index === 0
                     TapHandler {
-                        enabled: !settings.visible && !level.entering && stackValue.rowIndex >= 0
+                        enabled: win.idle && !level.entering && stackValue.rowIndex >= 0
                         // DragThreshold keeps vertical flicks and horizontal swipes passive.
                         gesturePolicy: TapHandler.DragThreshold
                         readonly property int depth: win.screenData.depth - stackValue.rowIndex
@@ -688,12 +867,7 @@ ApplicationWindow {
                                 inspector.inspect(depth)
                                 return
                             }
-                            const previous = win.screenData.rows.length
-                            const singleLine = stack.topLines === 1
-                            if (calculator.duplicateLevel(depth)) {
-                                stack.positionViewAtBeginning()
-                                stack.feedback("pick", previous, singleLine)
-                            }
+                            stack.duplicate(depth)
                         }
                     }
                     width: stack.width
@@ -819,6 +993,18 @@ ApplicationWindow {
         padding: win.scaled(12)
         font.pixelSize: win.scaled(14)
         property string page: ""
+        readonly property bool inspectingResult: inspecting && inspector.resultId !== ""
+        function backToHistory() {
+            page = "history"
+            history.restoreFocus()
+        }
+        readonly property bool browsing: page === "history"
+        function openHistory(variables = false) {
+            history.variables = variables
+            page = "history"
+            open()
+            history.begin()
+        }
         readonly property bool inspecting: page === "inspect"
         readonly property bool editingPair: page === "pair"
         readonly property bool editingDraft: editingPair || page === "writer"
@@ -831,7 +1017,9 @@ ApplicationWindow {
             sequences: ["Esc", "Ctrl+G"]
             enabled: settings.visible
             onActivated: {
-                if (settings.page === "writer") {
+                if (settings.browsing && history.storing) history.cancelStore()
+                else if (settings.inspectingResult) settings.backToHistory()
+                else if (settings.page === "writer") {
                     if (writer.cancelCell()) return
                     if (settings.editingStatistics) settings.returnToStatistics()
                     else settings.page = "matrix"
@@ -849,6 +1037,7 @@ ApplicationWindow {
             writer.selectCell(0, 0)
         }
         onClosed: {
+            win.refreshVariables()
             editor.current.focus = false
             statistics.regression = false
             page = ""
@@ -861,6 +1050,7 @@ ApplicationWindow {
             ["complex", qsTr("Complex"), "F6"],
             ["matrix", qsTr("Matrix"), "F7"],
             ["statistics", qsTr("Statistics"), "F8"],
+            ["variables", qsTr("Variables"), "Alt+M"],
             ["inspect", qsTr("Stack Inspector"), "F11"],
             ["group", qsTr("Group thousands")], ["separator", qsTr("Decimal separator"), separators[win.prefs.separator]],
             ["notation", qsTr("Number format"), formats[win.prefs.notation]],
@@ -874,6 +1064,7 @@ ApplicationWindow {
             win.run(key)
         }
         function choose(name: string) {
+            if (name === "variables") { openHistory(true); return }
             if (name === "inspect") { inspector.inspect(1); return }
             if (name === "help") { close(); help.open(); return }
             if (["about","statistics","units","complex","matrix"].includes(name)) { page = name; return }
@@ -887,7 +1078,8 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.inspecting ? qsTr("Stack Inspector")
+                    text: settings.page === "history" || settings.inspectingResult ? (history.variables ? qsTr("Variables") : qsTr("Calculation history"))
+                        : settings.page === "inspect" ? qsTr("Stack Inspector")
                         : settings.page === "writer" ? (writer.statistics ? "ΣDAT" : qsTr("Matrix Writer")) + " · " + writer.dimensions
                         : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
                         : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
@@ -896,11 +1088,14 @@ ApplicationWindow {
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting ? qsTr("All settings") : qsTr("Close")
+                    text: settings.browsing && history.storing ? qsTr("Cancel") : settings.inspectingResult ? qsTr("Back") : settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting && !settings.browsing ? qsTr("All settings") : qsTr("Close")
+                    id: settingsBack
                     objectName: "settings-back"
                     onClicked: {
-                        if (settings.editingStatistics) settings.returnToStatistics()
-                        else if (settings.page && !settings.editingDraft && !settings.inspecting) settings.page = ""
+                        if (settings.browsing && history.storing) history.cancelStore()
+                        else if (settings.inspectingResult) settings.backToHistory()
+                        else if (settings.editingStatistics) settings.returnToStatistics()
+                        else if (settings.page && !settings.editingDraft && !settings.inspecting && !settings.browsing) settings.page = ""
                         else settings.close()
                     }
                 }
@@ -1037,6 +1232,22 @@ ApplicationWindow {
                     }
                 }
             }
+            HistoryBrowser {
+                id: history
+                visible: settings.browsing
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                unit: win.uiScale
+                accent: win.accent
+                ink: win.ink
+                sourceView: calculator
+                closeButton: settingsBack
+                onInspectRequested: number => inspector.showValue(0, number)
+                onRecallRequested: number => {
+                    if (variables ? calculator.recallVariable(number) : calculator.recallResult(number)) stack.positionViewAtBeginning()
+                    settings.close()
+                }
+            }
             ColumnLayout {
                 id: inspector
                 visible: settings.inspecting
@@ -1046,13 +1257,19 @@ ApplicationWindow {
                 property int depth: 0
                 property string copied: ""
                 property bool levelActions: false
+                property string resultId: ""
                 function openLevel(number: int) {
                     inspect(number)
                     levelActions = !win.screenData.editing
                 }
                 function inspect(number: int) {
+                    showValue(number, "")
+                }
+                function showValue(number: int, result: string) {
                     levelActions = false
-                    values = calculator.inspectLevel(number)
+                    resultId = result
+                    values = !result ? calculator.inspectLevel(number) : history.variables
+                        ? calculator.inspectVariable(result) : calculator.inspectResult(result)
                     depth = number
                     copied = ""
                     settings.page = "inspect"
@@ -1066,6 +1283,11 @@ ApplicationWindow {
                 }
                 function copy(key: string) {
                     calculator.copyText(key === "cell" ? arrayInspector.cell.literal : values[key])
+                    if (resultId) {
+                        history.copied = key === "literal" ? resultId : ""
+                        settings.backToHistory()
+                        return
+                    }
                     if (values.cells) arrayInspector.restoreFocus()
                     copied = key
                 }
@@ -1079,7 +1301,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: !inspector.values.literal ? qsTr("Empty stack")
-                        : qsTr("Level %1").arg(inspector.depth)
+                        : (inspector.resultId ? (history.variables ? inspector.resultId : qsTr("Result #%1").arg(inspector.resultId)) : qsTr("Level %1").arg(inspector.depth))
                           + (inspector.values.cells ? " · " + (inspector.values.matrix
                              ? qsTr("Matrix (%1)").arg(inspector.values.dimensions)
                              : qsTr("Vector (%1)").arg(inspector.values.dimensions)) : "")
@@ -1193,7 +1415,8 @@ ApplicationWindow {
                     objectName: "copy-literal"
                     visible: !!inspector.values.literal
                     text: (inspector.copied === "literal" ? "✓ " : "") + (inspector.values.matrix
-                        ? qsTr("Copy matrix") : inspector.values.vector ? qsTr("Copy vector") : qsTr("Copy value")) + "  (Ctrl+C)"
+                        ? qsTr("Copy matrix") : inspector.values.vector ? qsTr("Copy vector") : qsTr("Copy value"))
+                        + (Qt.platform.os === "osx" ? "  (⌘C)" : "  (Ctrl+C)")
                     Layout.fillHeight: false
                     Layout.preferredHeight: win.scaled(40)
                     operation: true

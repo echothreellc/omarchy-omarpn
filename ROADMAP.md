@@ -35,30 +35,18 @@ interfaces we are prepared to support long term. There is no target date.
 
 ## Proposed release sequence
 
-Start with v0.10.0. Later versions describe a proposed order and can move
+Start with v0.11.0. Later versions describe a proposed order and can move
 as we learn. The topic lists below track individual tasks. Only the core
 scope agreed for a release determines when it is ready.
 
-### v0.10.0 — Refinement and reliability
+**Deferred from v0.10.0**
 
-**Goal.** Resume everyday desktop calculations without retyping or losing
-precision.
+- [Temperature differences](docs/proposals/TEMPERATURE_DIFFERENCES.md) across the desktop, CLI and TUI.
+- The focused story problem solver accuracy fix.
+- [Interchangeable function cards](docs/proposals/FUNCTION_CARDS.md).
+- A–F register management, including labels and individual clearing.
 
-1. **Core scope.** Add searchable desktop history, recall the original
-   full-precision value, restore window dimensions and paste several numbers
-   onto the stack in order. Reject an invalid or oversized batch as a whole.
-2. **Release follow-up.** Prioritize [pipeline items 17 and 13](#next-up--release-pipeline)
-   after the [v0.9.0 retrospective](docs/development/releases/v0.9.0.md).
-   Detect skipped conversation tests and check GHCR readiness before tagging.
-   Start documentation checks with manual links and a worked example.
-3. **Candidates if capacity allows.** Choose at most one of named registers,
-   temperature differences or a focused solver accuracy fix. For solver work,
-   compare against the [approved baseline](docs/development/llm-14.md) and
-   retain every safety check. Leave the other candidates open.
-
-**Ready when** a user can paste a dataset, find and reuse a rounded result
-at full precision, undo the recall and reopen the desktop at a usable size.
-Verify the workflow at the minimum window size and with older saved sessions.
+All four remain open for a future release.
 
 ### v0.11.0 — Algebraic mode
 
@@ -182,8 +170,10 @@ and the checks in the [release checklist](docs/development/releasing.md).
   installations without sqlite-vec.
 - [ ] **18. Correct retry accounting.** Exclude jobs carried over from earlier
   attempts in `bin/ci-timings`. Test the v0.9.0 public image retry.
-- [ ] Retain line-level gcov output when coverage fails. Investigate the
-  intermittent decimal coverage miss from [v0.9.1](docs/development/releases/v0.9.1.md#lessons).
+- [ ] Investigate the intermittent decimal coverage miss from
+  [v0.9.1](docs/development/releases/v0.9.1.md#lessons) and [v0.9.2](docs/development/releases/v0.9.2.md#lessons).
+  On the next failure, inspect `decimal.cpp.gcov` in the
+  `engine-lines-ARCH-attempt-N` artifact for the failed attempt.
 - [ ] Select retry artifacts by attempt and artifact ID when names repeat.
 
 ## Source organization and maintainability
@@ -194,11 +184,10 @@ and the checks in the [release checklist](docs/development/releasing.md).
 
 - [ ] Let users view, rename and clear individual memory registers while keeping the A–F shortcuts.
 - [ ] Add financial functions.
-- [ ] Support temperature differences in the shared engine, desktop, CLI and TUI.
-  Consider `ddegC`, `ddegF`, `dK` and `ddegR` as unit symbols. Convert
-  differences using scale factors alone so a rise of 9 °F equals a rise of
-  5 °C. Reject conversions between differences and absolute readings.
-  Use these units in `/ask` when it identifies a temperature change.
+- [ ] Support [temperature readings and differences](docs/proposals/TEMPERATURE_DIFFERENCES.md)
+  using the existing four scales. Preserve Δ on stored quantities and
+  through conversions. Verify HP TDELTA and TINC before adding commands.
+  Distinguish changes from readings in the desktop, CLI, TUI and `/ask`.
 
 ## Vectors and matrices
 
@@ -245,16 +234,15 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Desktop experience
 
-- [ ] Add searchable calculation history and full-precision result recall to the desktop app.
-- [ ] Remember the previous window size.
-- [ ] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
+- [ ] Add [interchangeable function cards](docs/proposals/FUNCTION_CARDS.md) to the six-key programmer row.
 - [ ] Add subtle visual feedback when values move between stack levels.
 
 ## User-defined programs and functions
 
 The shared engine and CLI support Phases 1–5. Named programs and algebraic
-functions cover the original **user-defined aliases** proposal. Phase 6 brings
-those definitions to the desktop interface.
+functions cover the original **user-defined aliases** proposal. Desktop
+Variables can inspect and recall stored definitions. Editing and running
+them from the desktop remain open.
 
 - [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
 
@@ -285,6 +273,9 @@ An agent or operator must explicitly launch it and select a transport.
 It runs in the foreground, logs tool activity to the console and isolates each
 calculation. It has no dependency on a running desktop or model provider.
 
+- [ ] Verify the [public Apple silicon MCP installation](docs/proposals/CROSS_PLATFORM.md#native-mcp-for-codex) with Codex.
+  Test all three transports from the installed formula. Verify that Codex can launch it over stdio, discover all eight tools,
+  calculate an exact fraction and shut down cleanly without Docker.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
 - [ ] **Phase 6** — Evaluate real agents against the [example requests](docs/proposals/MCP.md#requests-worth-testing) in opt-in trials.
@@ -295,6 +286,7 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
+- [ ] Verify an upgrade from the published v0.9.2 Homebrew formula on the next release, including exact fractions, history, settings and cache reuse.
 - [ ] [Port the CLI and TUI to native Windows](docs/proposals/CROSS_PLATFORM.md#phase-2--native-windows-cli-and-tui) and qualify a portable ZIP.
 - [ ] [Package the CLI and TUI in one terminal image](docs/proposals/TERMINAL_CONTAINERS.md) and verify persistent sessions, rendering and upgrades on macOS and Windows.
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.
@@ -320,7 +312,19 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 
 ## Completed
 
+### [v0.10.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.10.0)
+
+- [x] **Compatibility change.** Storing in A–F now removes X from the stack in all clients. Use `dup stoA` in scripts to keep a copy. Existing register values are preserved.
+- [x] Find past calculations with Ctrl+F or Command+F. Search the desktop history, inspect or recall exact values, and delete individual results without renumbering the rest.
+- [x] Manage named variables with Alt+M. Store and recall directly with STO and RCL on shifted 0, or browse names on the VAR softkeys. EEX moves to left-shift SPC and timestamps to the shifted decimal key.
+- [x] Restore the last floating window size and reset it with Ctrl+0 or Command+0. Paste several numbers onto the desktop stack in one undoable step.
+- [x] Build the experimental desktop app on Apple silicon and package a self-contained Mac app from source.
+- [x] Add native MCP to the Apple silicon Homebrew formula alongside the CLI and TUI. Support stdio, private Unix sockets and authenticated loopback HTTP.
+- [x] Improve Bash completion on older shells and show when retrieval is waiting for another index build.
+
 ### [v0.9.2](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.9.2)
+
+[Release retrospective and verified container digest](docs/development/releases/v0.9.2.md)
 
 - [x] Install the native CLI and TUI together on Apple silicon with Homebrew. The formula includes shell completions, the manual and sqlite-vec for local retrieval.
 - [x] Resume an exact fraction saved in the CLI from the TUI. Use the Stack Inspector to copy values to the Mac clipboard in Terminal.app.

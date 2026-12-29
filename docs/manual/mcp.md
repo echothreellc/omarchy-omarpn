@@ -2,7 +2,7 @@
 
 [Manual](README.md) · [Build instructions](../development/DEVELOPMENT.md#local-mcp-server)
 
-`omarpn-mcp` ships in the default Linux build. It runs independently of the
+`omarpn-mcp` ships in the default Linux build and can be [built on Apple silicon](macos.md#native-mcp). It runs independently of the
 desktop and terminal sessions. All tools are stateless. Use
 `list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
 Only canonical tokens execute. Search terms are for discovery.
@@ -156,7 +156,9 @@ Codex starts one calculator using the local runtime. The runtime must
 already work for your account. The only data channel is stdin/stdout.
 There is no login, shared session, host directory, data volume or port
 to configure. A Linux container runtime on Apple silicon should select
-`linux/arm64` and on Intel Macs `linux/amd64`. macOS testing is pending.
+`linux/arm64` and on Intel Macs `linux/amd64`. On an Apple silicon Mac,
+the maintainer launched a previous release from Codex through Docker.
+The [Homebrew formula](macos.md#native-mcp) includes the native MCP server starting with v0.10.0.
 
 ### Quick start
 
@@ -223,7 +225,7 @@ configuration already uses `:latest`, no edits are needed.
 ## Private Unix socket
 
 Choose this transport to share a foreground calculator between clients
-running under the same Linux account. In one terminal start the listener.
+running under the same user account. In one terminal start the listener.
 In another run the harness from the source tree.
 
 ```sh

@@ -1,4 +1,5 @@
 #include <QSettings>
+#include <QScreen>
 #include <QStandardPaths>
 
 #include <QGuiApplication>
@@ -16,12 +17,18 @@
 #include "backend.h"
 #include "calculatorview.h"
 #include "desktopsession.h"
+#ifdef Q_OS_LINUX
 #include "floating.h"
+#endif
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+#ifdef Q_OS_MACOS
+    if (printVersionIfRequested(argc, argv, "OmaRPN")) return 0;
+#else
     if (printVersionIfRequested(argc, argv, "omarpn")) return 0;
+#endif
     // The screenshot launcher requests RHI first. Offscreen OpenGL can abort
     // before its software retry, triggering a desktop crash notification.
     if (qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen" &&
@@ -59,17 +66,25 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("calculator", &calculator);
-    if (session && session->temporary())
-        engine.setInitialProperties({{"temporarySession", true}});
+    if (session)
+        engine.setInitialProperties(session->initialProperties(app.primaryScreen()->availableSize()));
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
-
+    auto *desktop = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+#ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
         const auto hyprctl = QStandardPaths::findExecutable("hyprctl");
-        if (!hyprctl.isEmpty())
-            floatOnFirstFrame(qobject_cast<QQuickWindow *>(engine.rootObjects().first()), hyprctl);
-    }
+        if (!hyprctl.isEmpty()) {
+            desktop->setProperty("floatingWindow", QVariant::fromValue<QObject *>(new FloatingWindow(desktop, hyprctl)));
+            floatOnFirstFrame(desktop, hyprctl);
+            if (session && !session->temporary())
+                watchFloatingSize(desktop, hyprctl, [&session](QSize size) { session->rememberSize(size); });
+        }
+    } else
+#endif
+    if (session)
+        session->watchWindow(desktop);
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,

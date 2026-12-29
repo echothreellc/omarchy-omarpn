@@ -3,6 +3,8 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QPointer>
+#include <QWindow>
 
 static constexpr int preferencesVersion = 1;
 
@@ -71,10 +73,37 @@ DesktopSession::DesktopSession(Backend &engine, QSettings &profile)
     QObject::connect(qApp, &QCoreApplication::aboutToQuit, &timer, [this] { save(); });
 }
 
+QVariantMap DesktopSession::initialProperties(QSize available) const {
+    QVariantMap properties{{"temporarySession", temporary()}};
+    const QSize size = settings.value("windowSize").toSize();
+    const QSize minimum(292, 440);
+    if (size.expandedTo(minimum) == size && !available.isEmpty())
+        properties.insert("restoredSize", size.boundedTo(available).expandedTo(minimum));
+    return properties;
+}
+
+void DesktopSession::rememberSize(QSize size) {
+    if (temporary() || size.width() < 292 || size.height() < 440) return;
+    pendingSize = size;
+    timer.start();
+}
+
+void DesktopSession::watchWindow(QWindow *window) {
+    if (temporary() || !window) return;
+    auto resized = [this, window = QPointer(window)] {
+        if (window && window->isVisible() && window->windowState() == Qt::WindowNoState)
+            rememberSize(window->size());
+    };
+    // Cocoa can report the maximized geometry before updating the window state.
+    QObject::connect(window, &QWindow::widthChanged, &timer, resized, Qt::QueuedConnection);
+    QObject::connect(window, &QWindow::heightChanged, &timer, resized, Qt::QueuedConnection);
+}
+
 void DesktopSession::save() {
     const auto snapshot = backend.saveWithHistory();
     const auto options = backend.options();
-    if (snapshot == saved && options == preferences) return;
+    if (snapshot == saved && options == preferences && pendingSize.isEmpty()) return;
+    if (!pendingSize.isEmpty()) settings.setValue("windowSize", pendingSize);
     settings.setValue("preferencesVersion", preferencesVersion);
     settings.remove("swap");
     settings.setValue("session", snapshot);
@@ -85,6 +114,7 @@ void DesktopSession::save() {
         qWarning("Cannot save desktop session.");
         return;
     }
+    pendingSize = {};
     saved = snapshot;
     preferences = options;
 }

@@ -1,12 +1,15 @@
 # OmaRPN on macOS, Windows, and iOS
 
-**Phase 1 in progress · Target v0.9.2.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
+**Phase 1 shipped in v0.9.2.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
 **Omarchy is OmaRPN’s primary platform.** Its desktop experience guides the design of the shared interface. If another platform needs different behavior, implement it in that port.
 
 Preserve live Omarchy theme and language changes, launcher integration, keyboard and touch controls, and the compact floating window that respects manual tiling. Continue building and testing native Arch packages for x86-64 and ARM64.
 
 Start with [native macOS terminal clients](#native-terminal-clients) through Homebrew, then Windows terminal clients. Follow with desktop and mobile work. Keep one repository, one version number, one numerical accuracy standard, and a shared release process.
+
+The [experimental Mac desktop build](#experimental-mac-desktop-build) can
+proceed independently without changing the release sequence.
 
 The [calculator engine](../../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../../src/cli.cpp) demonstrates that the engine can run independently of the desktop. [Qt supports all three target platforms](https://doc.qt.io/qt-6/supported-platforms.html). The first question to settle is how to build and package Qt, MPFR, GMP and GNU MPC for each target.
 
@@ -19,11 +22,10 @@ any files. No Docker runtime or desktop installation should be required.
 Keep [terminal containers](TERMINAL_CONTAINERS.md) available as a separate
 distribution proposal for isolated use.
 
-### Proposed Homebrew experience
+### Homebrew experience
 
-These are acceptance examples for a future [third-party tap](https://docs.brew.sh/Taps).
-The [tap](https://github.com/echothreellc/homebrew-tap) exists. Publish installation instructions
-only after a clean Mac passes this sequence.
+Install the CLI and TUI from the [public tap](https://github.com/echothreellc/homebrew-tap).
+Use the last two commands once a newer release is available.
 
 ```sh
 brew install echothreellc/tap/omarpn
@@ -150,7 +152,7 @@ for native builds. Reserve hands-on Mac testing for the installed experience.
 | Send scripted key sequences and test clipboard fallback | Check intercepted shortcuts, mouse selection and copying into another application |
 | Verify package contents, session recovery and upgrades | Resume the CLI session in the TUI after a real Homebrew upgrade |
 
-For the first hands-on trial, follow the [Homebrew experience](#proposed-homebrew-experience)
+For hands-on trials, follow the [Homebrew experience](#homebrew-experience)
 without a source checkout or developer shell settings. Record any extra
 setup needed. A green CI run alone cannot establish how the host terminal
 renders cells or delivers keyboard and mouse events.
@@ -171,7 +173,7 @@ renders cells or delivers keyboard and mouse events.
   session renames and batch isolation. Mac CI also checks case-insensitive
   paths and locks. Both platforms exercise the completion protocol and
   interactive zsh completion.
-- [x] **1C. Qualify the TUI.** On an Apple silicon MacBook Air running macOS
+- [x] **1C. Qualify the TUI.** On an Apple silicon Mac running macOS
   27.3.1 at `31cd81e`, Terminal.app passed hands-on arithmetic, resize,
   [Stack Inspector and clipboard checks](../manual/macos.md#inspect-and-copy-a-value).
   macOS intercepted F11. Ctrl+O, `inspector`, Return opened the inspector
@@ -190,21 +192,39 @@ renders cells or delivers keyboard and mouse events.
   CLI-to-TUI session recovery, removal and audit on Apple silicon.
   The [formula template](../../packaging/homebrew/omarpn.rb.in) includes
   both terminal clients, completions, the manual and static sqlite-vec.
-  Publication to the [public tap](https://github.com/echothreellc/homebrew-tap)
-  waits for verified release assets in 1E. Defer bottles until after v0.9.2.
-- [ ] **1E. Qualify a release.** The development build at `31cd81e` passed
-  the sqlite-vec probe, vector cache tests and both CLI and TUI conversation
-  suites on the MacBook Air. Test the packaged binaries without a
-  checkout. Resume a saved exact fraction across clients and versions.
-  Verify model diagnostics, cache recovery, cancellation and consent with
-  loopback providers. Document unsupported features before shipping.
-  Record macOS versions, CPU, terminal and dependency versions. Intel
-  Macs are outside the support matrix. Update the
-  tap from verified release assets and test a fresh install from the tap.
-  Add these checks to the release checklist for v0.9.2 and later releases.
-  Run Mac qualification alongside Arch CI and verify the successful Mac run
-  on the exact main commit before tagging. Retry failed jobs after runner
-  allocation timeouts.
+  The first release builds from source. Bottles remain deferred.
+- [x] **1E. Qualify a release.** The development build at `31cd81e` passed
+  the sqlite-vec probe, vector cache tests and both conversation suites
+  on macOS. The [verified main build](https://github.com/echothreellc/omarchy-omarpn/actions/runs/52226130198)
+  passed before tagging. The [clean installation](https://github.com/echothreellc/homebrew-tap/actions/runs/52229134989)
+  from the public tap passed outside a checkout, including local retrieval
+  and exact fraction recovery. See the [release retrospective](../development/releases/v0.9.2.md#apple-silicon).
+  Test a cross-version upgrade when a second formula version is available.
+
+### Native MCP for Codex
+
+Target v0.10.0. Install `omarpn-mcp` alongside the CLI and TUI through
+the same Apple silicon formula. Codex starts the server on demand.
+Installation must leave agent configuration untouched and start no services.
+
+1. Build with `OMARPN_BUILD_MCP=ON`, `OMARPN_MCP_STDIO=ON`,
+   `OMARPN_MCP_HTTP=ON` and `OMARPN_MCP_UNIX=ON`. Check Homebrew
+   discovery of simdjson 5 or later. Keep the shared tool catalog,
+   calculator, admission checks and Linux defaults.
+2. Adapt signal handling in [main.cpp](../../src/mcp/main.cpp) and
+   nonblocking diagnostics in [console.cpp](../../src/mcp/console.cpp).
+   Test EOF, cancellation, SIGINT, SIGTERM and a full stderr pipe. Keep
+   diagnostics out of stdout and preserve the launcher's descriptor flags.
+3. Run the harness and math tests for all three transports on macOS. From a clean Homebrew
+   install, test Codex discovery of all eight tools, an exact fraction,
+   invalid input recovery and clean shutdown. Verify upgrade and removal.
+
+4. Require 0700 runtime directories and 0600 sockets. Use Darwin
+   `getpeereid` on both ends and resolve the socket relative to the checked
+   directory. Test wrong owners, stale paths and replacement during cleanup.
+5. Keep HTTP on IPv4 loopback. Publish complete 0600 credentials with
+   exclusive rename on Darwin. Verify authentication, redaction, concurrent
+   requests and cleanup with the same regression suite as Linux.
 
 ### Phase 2 — Native Windows CLI and TUI
 
@@ -321,7 +341,51 @@ The desktop and mobile refactor touches four areas.
 
 ### macOS
 
-Reuse the Homebrew port’s numerical checks and Apple build configuration. Build a native `.app` bundle for Apple silicon, subject to the selected Qt and deployment targets. Follow system appearance, use Command for standard shortcuts, and test clipboard behavior and session restoration. Bundle dependencies, sign and notarize the app, and distribute a DMG. Test on a Mac without a development environment.
+#### Experimental Mac desktop build
+
+Contributors can build the shared desktop interface on Apple silicon with
+[`bin/mac-desktop`](../manual/macos.md#experimental-desktop-app). The
+script builds under `build/mac-app` and installs an ad hoc signed
+`~/Applications/OmaRPN.app` with its own icon. The app uses Homebrew
+dependencies on the build Mac. Run the same command to replace the app
+after pulling changes. macOS preferences store the desktop session
+separately from CLI and TUI sessions.
+
+[`bin/mac-package`](../manual/macos.md#build-a-self-contained-app) stages a
+separate developer bundle with its Qt and numerical runtime dependencies.
+It verifies the bundle before publishing it under `build/mac-package`.
+On macOS 27.3.1, a relocated copy of the bundle rendered the calculator
+and returned `7` for `3 ENTER 4 +` with Homebrew paths blocked.
+
+The [local disk image workflow](../manual/macos.md#build-and-notarize-a-disk-image)
+adds a custom Finder volume icon, Developer ID signing and Apple
+notarization. Apple accepted the branded developer image and Gatekeeper
+accepted its stapled ticket. macOS displayed the custom drive icon when
+the image was mounted.
+
+**Experimental build verified on Apple silicon running macOS 27.3.1.**
+Hands-on checks passed for Finder and Spotlight launch, Dock pinning,
+Command+C and Command+V, and live light and dark appearance changes.
+After saving `1/3`, quitting, rebuilding and reopening the app, multiplying
+the restored value by `3` returned exactly `1`. The Qt desktop suite passed
+keyboard, mouse and layout checks. Both shifted legends were visible in
+light and dark previews. All 10,000 numerical comparisons passed.
+
+Keep the GUI out of the Homebrew formula and mandatory CI. Continue
+qualifying the CLI, TUI and MCP independently. Track Mac-only GUI issues
+without blocking Omarchy releases. Fix shared regressions in the shared code.
+
+#### Official distribution
+
+Revisit support after the [graphical calculator milestone](../../ROADMAP.md#v0130--graphical-calculator),
+currently planned for v0.13.0. Use the experience of maintaining the local
+build to decide whether to commit to Mac desktop testing on every release.
+
+For a public release, reuse the Homebrew port’s numerical checks and Apple
+build configuration. Follow system appearance, use Command for standard
+shortcuts, and test clipboard behavior and session restoration. Bundle
+dependencies, sign and notarize the app, and distribute a DMG. Test on a
+Mac without a development environment.
 
 ### Windows
 
@@ -343,4 +407,4 @@ Keep QML for the initial port. If device testing reveals usability or accessibil
 4. Build the iOS prototype, test it on physical devices, and decide on distribution after the licensing and lifecycle checks.
 5. Consider Android as a follow-up using the mobile layout and engine work.
 
-The [MCP proposal](MCP.md) is independent of these ports. Its TCP listener, credential storage and access controls would need a separate platform review before being offered outside Linux.
+The [MCP proposal](MCP.md) is independent of these ports. Review listener isolation, credential storage and peer checks on each new platform.

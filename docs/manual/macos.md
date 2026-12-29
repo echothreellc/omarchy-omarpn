@@ -2,7 +2,7 @@
 
 [Manual](README.md) · [Command line](cli.md) · [Full-screen calculator](tui.md)
 
-Install both terminal clients from the [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
+Install the CLI, TUI and native MCP server from the [Homebrew tap](https://github.com/echothreellc/homebrew-tap)
 on Apple silicon. Homebrew builds the formula from source.
 
 ```sh
@@ -11,9 +11,9 @@ omarpn-cli --version
 omarpn-tui
 ```
 
-Use Terminal.app
-for v0.9.2. We haven't verified iTerm2 or Ghostty on macOS. The desktop app, MCP
-server and Intel Macs are outside this release.
+We tested v0.9.2 in Terminal.app on Apple silicon. We haven't verified
+iTerm2 or Ghostty on macOS. The v0.10.0 formula adds [native MCP](#native-mcp).
+The experimental desktop app requires a separate build.
 
 ## Try a development build
 
@@ -48,12 +48,121 @@ The build includes sqlite-vec for optional [model retrieval](models.md#retrieval
 Both SQLite paths point to Homebrew so CMake cannot pair its library with
 older headers from a framework such as Mono. Stop if the checksum fails. Ordinary calculations work offline.
 
-## Try both clients
+## Experimental desktop app
+
+From an Apple silicon checkout with the Command Line Tools and Homebrew,
+build and install the Qt Quick desktop app.
 
 ```sh
-build/mac/omarpn-cli '1/3_hr 1_min convert'
-build/mac/omarpn-cli --fresh --no-config
-build/mac/omarpn-tui --fresh --no-config
+brew install cmake pkgconf qtbase qtdeclarative qtshadertools qtsvg gmp mpfr libmpc libedit librsvg
+bin/mac-desktop
+open ~/Applications/OmaRPN.app
+```
+
+The script builds under `build/mac-app`, installs a locally signed
+`OmaRPN.app` in your Applications folder and uses the Homebrew libraries
+on this Mac. To install elsewhere, pass an absolute directory to
+`bin/mac-desktop`. Quit OmaRPN before running the same command to rebuild
+it after pulling changes. The desktop session uses macOS preferences
+and stays separate from terminal sessions.
+
+Open OmaRPN from Finder or Spotlight. Pin it using **Options → Keep in
+Dock**. Try **3**, **Return**, **4**, **+** and expect **7**. Use
+**Command+C** and **Command+V** to copy and paste a value. Press **Command+F** to search
+[calculation history](desktop.md#calculation-history) or **Option+M** to open
+[Variables](desktop.md#variables). See the
+[desktop manual](desktop.md) for the keypad and stack controls.
+
+### Build a self-contained app
+
+With the same build dependencies, run `bin/mac-package` from the checkout.
+It builds `build/mac-package/OmaRPN.app` with Qt Quick, its plugins and
+QML modules, and the numerical libraries inside the bundle. The target
+Apple silicon Mac can run the app without Homebrew. The build checks the
+bundled library paths, verifies the local ad hoc signature, and renders
+the calculator in an isolated preview before replacing the previous bundle.
+
+Open the packaged app from Finder or run
+`open build/mac-package/OmaRPN.app`. This developer package uses an ad hoc
+signature. Public distribution has separate signing and notarization steps.
+
+### Build and notarize a disk image
+
+On the build Mac, select Xcode and make a **Developer ID Application**
+certificate and its private key available in Keychain. With more than one
+Developer ID Application identity, set `OMARPN_MAC_SIGN_IDENTITY` to the
+certificate fingerprint shown by `security find-identity -v -p codesigning`.
+
+```sh
+bin/mac-package
+bin/mac-dmg
+```
+
+The image appears at `build/mac-dmg/OmaRPN-<version>-macos-arm64.dmg`, using
+the version from the app bundle. The script signs the bundled libraries,
+frameworks and app with Developer ID and Hardened Runtime, and signs the
+finished image. The mounted volume uses the OmaRPN drive icon. Move a
+previous image and its notarization files together before rebuilding the
+same version.
+
+Create a Keychain profile once for Apple's notary service. Replace the
+example account and team with your own. Enter an [app-specific
+password](https://support.apple.com/en-us/102654) at the Terminal prompt.
+
+```sh
+xcrun notarytool store-credentials OmaRPN \
+  --apple-id 'developer@example.com' --team-id 'YOURTEAMID'
+```
+
+Then run `bin/mac-notarize <path-to-dmg> OmaRPN`. The command uploads the
+signed image, waits for Apple, staples and validates the ticket, checks
+Gatekeeper, and writes the SHA-256 checksum. If Apple is still processing
+after ten minutes, rerun the command with the same unmodified image to
+check the existing submission. The submission ID and Apple’s status and
+log are stored next to the DMG. Credentials stay in Keychain.
+
+## Native MCP
+
+The native server supports the same eight tools over stdio, private Unix
+sockets and authenticated loopback HTTP. Run from the repository root.
+
+```sh
+brew install cmake pkgconf qtbase gmp libmpc mpfr libedit simdjson llhttp libsodium python
+export PATH="$(brew --prefix)/bin:$PATH"
+PKG_CONFIG_PATH="$(brew --prefix libedit)/lib/pkgconfig" cmake -S . -B build/mcp \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase)" -DOMARPN_BUILD_GUI=OFF \
+  -DOMARPN_BUILD_TUI=OFF -DOMARPN_BUILD_MCP=ON
+cmake --build build/mcp --parallel 3 --target omarpn-mcp omarpn-mcp-probe \
+  omarpn-mcp-peer-test omarpn-mcp-spectrum-test
+TMPDIR=/private/tmp ctest --test-dir build/mcp -R mcp --output-on-failure
+cmake --install build/mcp --component mcp --prefix "$HOME/.local"
+```
+
+Use Homebrew Python for the tests. The server rejects symlinks in the
+runtime path, including macOS aliases such as `/tmp` and `/var`.
+For a listener, create a private directory and use the same absolute
+path in each client shell. Choose one launch command per terminal.
+
+```sh
+export XDG_RUNTIME_DIR="$HOME/.omarpn-runtime"
+mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+"$HOME/.local/bin/omarpn-mcp" --unix demo
+# Or start the authenticated HTTP listener
+"$HOME/.local/bin/omarpn-mcp" --http --port 4848
+```
+
+Stop a listener with Ctrl+C. See the [MCP manual](mcp.md) for client
+settings, credential handling and the stdio transport.
+
+## Try both clients
+
+With Homebrew, run these commands directly. For a development build,
+prefix each executable with `build/mac/`.
+
+```sh
+omarpn-cli '1/3_hr 1_min convert'
+omarpn-cli --fresh --no-config
+omarpn-tui --fresh --no-config
 ```
 
 The first command prints `20_min`. At the interactive prompt, try

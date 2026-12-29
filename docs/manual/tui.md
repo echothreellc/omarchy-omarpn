@@ -272,6 +272,11 @@ leave typed command history alone.
 Try `65_mph`, Enter, **F5**, then type `m/s`. The preview shows
 `29.0576_m/s`. Press Enter to convert or Esc to keep the original.
 
+In **Alt+M** → **STO**, storing in A–F or a named variable removes X from
+the stack. Use `dup` before storing to keep a copy. **RCL** pushes a copy
+of the stored object. For example, `3 7 stoA` leaves 3 on the stack and
+stores 7 in A. Enter `A` to put 7 back above 3.
+
 ### Matrix Writer
 
 In the [TUI Matrix Writer](matrices.md#tui-matrix-writer), **r** and **c** insert a row or column after the selection.

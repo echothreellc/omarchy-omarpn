@@ -6,6 +6,8 @@
 
 ## Named variables
 
+For the desktop, see [Variables](desktop.md#variables).
+
 Use `sto` to move the top value into a named variable, `rcl` to push a copy,
 and `purg` to delete the variable. Type `vars` to list names and values in
 alphabetical order. Try these lines at the interactive prompt.
@@ -28,8 +30,8 @@ With or without quotes, names cannot be CLI commands, constants, `e`, or
 registers `A` through `F`. Put the target immediately before `sto`, `rcl` or
 `purg` in the same submission.
 
-Storing again replaces the previous value. Named `sto` consumes the top
-value, while `stoA` through `stoF` leave it on the stack. Variables retain
+Storing again replaces the previous value. Named `sto` and `stoA` through `stoF` all consume x.
+Use `dup` first to keep a copy on the stack. Variables retain
 full precision and word type. Use `undo` to reverse a store or deletion.
 
 ## Lists

@@ -156,6 +156,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Check calculator coverage
+        id: coverage
         if: inputs.task == 'coverage'
         env:
           CTEST_PARALLEL_LEVEL: "2"
@@ -167,6 +168,19 @@ jobs:
         with:
           name: coverage-${{ inputs.arch }}
           path: build/coverage/coverage.txt
+
+      - name: Retain engine line counts for a failed coverage attempt
+        if: failure() && steps.coverage.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-lines-${{ inputs.arch }}-attempt-${{ github.run_attempt }}
+          path: |
+            build/coverage/backend.cpp.gcov
+            build/coverage/decimal.cpp.gcov
+            build/coverage/keypad.cpp.gcov
+            build/coverage/program.cpp.gcov
+            build/coverage/algebra.cpp.gcov
+            build/coverage/restricted.cpp.gcov
 
       - name: Check for memory leaks, address errors and undefined behavior
         if: inputs.task == 'sanitize'

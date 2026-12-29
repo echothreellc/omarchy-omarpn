@@ -192,6 +192,7 @@ private slots:
         b.configure("significant", 3);
         b.press("rad");
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "7");
         b.press("paste", "2");
@@ -394,6 +395,67 @@ private slots:
         QVERIFY(catalog(static_cast<Profile>(99)).isEmpty());
     }
 
+#ifdef Q_OS_LINUX
+    void onlyRememberFloatingSize() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto command = fakeHyprctl(dir.path());
+        const auto response = dir.filePath("response.json");
+        const auto calls = dir.filePath("calls");
+        QQuickWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QList<QSize> sizes;
+        watchFloatingSize(&window, command, [&](QSize size) { sizes.append(size); });
+        auto resize = [&](bool floating, int fullscreen, int clientState, int width) {
+            const auto clients = QStringLiteral(
+                R"([{"pid":-1,"floating":true,"fullscreen":0,"size":[500,800]},)"
+                R"({"pid":%1,"floating":%2,"fullscreen":%3,"fullscreenClient":%4,"size":[%5,710]}])")
+                .arg(QCoreApplication::applicationPid()).arg(floating ? "true" : "false")
+                .arg(fullscreen).arg(clientState).arg(width);
+            QVERIFY(write(response, clients.toUtf8()));
+            const auto count = lines(calls);
+            window.resize(width, 710);
+            QTRY_VERIFY(lines(calls) > count);
+        };
+        resize(true, 0, 0, 380);
+        QTRY_COMPARE(sizes.size(), 1);
+        resize(false, 0, 0, 390);
+        resize(true, 2, 2, 400);
+        resize(true, 1, 0, 410);
+        resize(true, 0, 2, 420);
+        resize(true, 0, 0, 430);
+        QTRY_COMPARE(sizes.size(), 2);
+        QCOMPARE(sizes.first(), QSize(380, 710));
+        QCOMPARE(sizes.last(), QSize(430, 710));
+    }
+
+    void resetFloatingSize() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto command = dir.filePath("hyprctl");
+        const auto log = command + ".calls";
+        QVERIFY(write(command, "#!/bin/sh\necho \"$@\" >> \"$0.calls\"\ncat \"$0.json\"\n"));
+        QVERIFY(QFile::setPermissions(command, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QQuickWindow window;
+        FloatingWindow control(&window, command);
+        const auto pid = QByteArray::number(QCoreApplication::applicationPid());
+        const auto client = "[{\"pid\":" + pid + ",\"fullscreen\":0,\"size\":[380,710],\"floating\":";
+        QVERIFY(write(command + ".json", client + "false}]"));
+        control.resetSize(416, 620);
+        QTRY_VERIFY(control.findChildren<QProcess *>().isEmpty());
+        QCOMPARE(lines(log), 1);
+        QVERIFY(write(command + ".json", client + "true}]"));
+        control.resetSize(416, 620);
+        QTRY_VERIFY(control.findChildren<QProcess *>().isEmpty());
+        QCOMPARE(lines(log), 3);
+        QFile file(log);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto calls = file.readAll();
+        QVERIFY(calls.contains("window.resize({ window = \"pid:" + pid + "\", x = 416, y = 620, relative = false"));
+        QVERIFY(!calls.contains("window.float"));
+    }
+
     void floatingTargetsOnlyThisProcessOnce() {
         QTemporaryDir dir;
         const QString command = dir.filePath("hyprctl");
@@ -419,6 +481,7 @@ private slots:
         QTest::qWait(80);
         QCOMPARE(lines(log), 1);
     }
+#endif
     void themeReloadsAfterInstallation() {
         QTemporaryDir dir;
         const auto current = dir.filePath("current");
@@ -456,6 +519,7 @@ private slots:
     void significantDigits() {
         Backend b;
         b.press("pi");
+        b.press("enter");
         b.press("stoA");
         const auto original = b.save();
         QCOMPARE(b.rows(), QStringList{"3.141592654"});
@@ -505,7 +569,7 @@ private slots:
         Translator translator(path);
         Backend b;
         connect(&translator, &Translator::changed, &b, &Backend::changed);
-        for (auto key : {"1", ".", "5", "stoA", "2", ".", "3"}) b.press(key);
+        for (auto key : {"1", ".", "5", "stoA", "A", "2", ".", "3"}) b.press(key);
         QCOMPARE(b.rows(), QStringList({"1.5", "2.3"}));
         const auto saved = b.save();
         QSignalSpy changed(&b, &Backend::changed);
@@ -585,7 +649,7 @@ private slots:
                 b.press("1");
                 b.press(shift);
                 const auto start = QDateTime::currentMSecsSinceEpoch();
-                b.press("0");
+                b.press(".");
                 const auto end = QDateTime::currentMSecsSinceEpoch();
                 QCOMPARE(b.rows().size(), 2);
                 const auto value = b.press("copy").copyText;
@@ -691,6 +755,7 @@ private slots:
     void quantityStorageAndErrors() {
         Backend b;
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "width");
         b.press("paste", "1.234567890123456789_km");
@@ -757,6 +822,7 @@ private slots:
         };
         check("nsig", "0");
         b.press("paste", "42");
+        b.press("enter");
         b.press("stoA");
         add("10");
         check("psdev", "0");
@@ -1387,6 +1453,7 @@ private slots:
         b.press("/");
         check("toq", "1/3");
         QCOMPARE(b.press("copy").copyText, QString("1/3"));
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "third");
         b.press("pi");
@@ -1400,6 +1467,7 @@ private slots:
         check("/", "-1");
         b.press("tau");
         check("toqpi", "2π");
+        b.press("enter");
         b.press("stoB");
         b.press("pi");
         const auto original = b.press("copy").copyText;
@@ -1425,6 +1493,7 @@ private slots:
     void fractionErrors() {
         Backend b;
         b.press("paste", "1/3");
+        b.press("enter");
         b.press("stoA");
         b.press("7");
         const auto saved = b.save();
@@ -1476,6 +1545,7 @@ private slots:
         QCOMPARE(cells[2].toMap()["coordinate"].toString(), "[2,1]");
         QCOMPARE(cells[2].toMap()["literal"].toString(), "-2");
         b.recordResult("matrix");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "data");
         b.press("A");
@@ -1719,6 +1789,7 @@ private slots:
         b.press("sqrt");
         b.press("drop");
         b.press("paste", original);
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "data");
         b.press("paste", "'data'");
@@ -2219,6 +2290,7 @@ private slots:
         b.press("paste", "(1.23456,1e-80)");
         QCOMPARE(b.rows().last(), QString("(1.2,1e-80)"));
         QCOMPARE(b.press("copy").copyText, QString("(1.23456,1e-80)"));
+        b.press("enter");
         b.press("stoA");
         b.recordResult("pair");
         b.press("sto", "pair");
@@ -2253,6 +2325,7 @@ private slots:
     void polarDisplay() {
         Backend b;
         b.press("paste", "(1,1)");
+        b.press("enter");
         b.press("stoA");
         b.recordResult("pair");
         const auto rectangular = b.save();
@@ -2405,6 +2478,7 @@ private slots:
     void complexScientificErrors() {
         Backend b;
         b.press("paste", "(3,4)");
+        b.press("enter");
         b.press("stoA");
         auto fails = [&](QString key, QString expected) {
             const auto before = b.saveWithHistory();
@@ -2475,6 +2549,7 @@ private slots:
     void complexTrigRecovery() {
         Backend b;
         b.press("paste", "(3,4)");
+        b.press("enter");
         b.press("stoA");
         auto fails = [&](QString key, QString expected) {
             const auto before = b.saveWithHistory();
@@ -2535,7 +2610,7 @@ private slots:
         QVERIFY(!b.restore(corrupt));
         QCOMPARE(b.save(), saved);
         for (auto op : {"<", "sig+", "r->c", "fact", "r2b"}) fails(op);
-        b.press("program", "bad << stoA (0,0) / >>");
+        b.press("program", "bad << dup stoA (0,0) / >>");
         fails("call", "bad");
         b.press("0");
         fails("/");
@@ -2564,6 +2639,7 @@ private slots:
     void stringObjects() {
         Backend b;
         b.press("paste", "\"left  \"");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "\"right\"");
         b.press("+");
@@ -3120,6 +3196,7 @@ private slots:
         QCOMPARE(b.error(), QString());
         QVERIFY(b.rows().last().startsWith("{ 1.23 "));
         QCOMPARE(b.press("copy").copyText, literal);
+        b.press("enter");
         b.press("stoA");
         b.recordResult("list");
         b.press("sto", "board");
@@ -3363,6 +3440,7 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"54"});
         b.press("rcl", "cube");
         QCOMPARE(b.press("copy").copyText, QString("<< 3 ^ >>"));
+        b.press("enter");
         b.press("stoA");
         b.recordResult("cube rcl");
         Backend restored;
@@ -3409,7 +3487,7 @@ private slots:
         b.press("lastarg");
         QCOMPARE(b.rows(), QStringList({"27", "3", "3"}));
 
-        b.press("program", "bad << 1 stoA 0 / >>");
+        b.press("program", "bad << 1 dup stoA 0 / >>");
         b.press("program", "loop << loop rcl eval >>");
         b.press("program", "many << " + QString("enter drop ").repeated(2500) + ">>");
         b.press("program", "budget << many rcl eval many rcl eval >>");
@@ -3693,7 +3771,7 @@ private slots:
 
     void programErrorHandlers() {
         Backend b;
-        b.press("program", "recover << iferr 7 stoA 4 0 / 99 then drop + else 100 end >>");
+        b.press("program", "recover << iferr 7 dup stoA 4 0 / 99 then drop + else 100 end >>");
         b.press("program", "nested << iferr iferr 0 inv then inv end then drop 8 end >>");
         b.press("program", "unwind << 1 2 for i iferr 3 4 for j if 1 then 0 inv end next then drop i end next >>");
         b.press("program", "pass << iferr if 1 then 5 end then 0 inv end >>");
@@ -3969,7 +4047,7 @@ private slots:
     void failedProgramsAreAtomic() {
         Backend b;
         b.press("paste", "9");
-        b.press("program", "bad << stoA 1 sig+ rad 5 temp sto 0 / >>");
+        b.press("program", "bad << dup stoA 1 sig+ rad 5 temp sto 0 / >>");
         b.press("program", "outer << 2 * bad >>");
         b.press("program", "loopA << loopB >>");
         b.press("program", "loopB << loopA >>");
@@ -4004,6 +4082,7 @@ private slots:
         b.press("sto", "radius");
         QCOMPARE(b.error(), QString("Need X value"));
         b.press("paste", "1.234567890123456789");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "radius");
         QVERIFY(b.rows().isEmpty());
@@ -4275,9 +4354,27 @@ private slots:
         }
     }
 
+    void registerStoresConsumeX() {
+        // HP 48G/GX Pocket Guide, p. 8, STO. A–F are OmaRPN shortcuts.
+        for (auto letter : QString("ABCDEF")) {
+            Backend b;
+            b.press("paste", "8");
+            b.press("paste", "1/3_m");
+            const auto before = b.save();
+            b.press("sto" + QString(letter));
+            QCOMPARE(b.rows(), QStringList{"8"});
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("redo");
+            b.press(QString(letter));
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        }
+    }
+
     void inspectStackAndRegisters() {
         Backend b;
         b.press("paste", "1.234567890123456_m");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "1/3");
         b.press("stoF");
@@ -4324,6 +4421,28 @@ private slots:
         QCOMPARE(restored.saveWithHistory(), before);
         restored.restore(b.save());
         QVERIFY(restored.results().isEmpty());
+    }
+
+    void deleteSavedResult() {
+        Backend b;
+        b.press("paste", "1/3_m");
+        for (int i = 0; i < 4; ++i) b.recordResult("fraction");
+        const auto state = b.save();
+        QVERIFY(b.deleteResult(2));
+        QVERIFY(!b.deleteResult(2));
+        QVERIFY(b.deleteResult(4));
+        QCOMPARE(b.save(), state);
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QVERIFY(restored.inspectResult(2).isEmpty());
+        restored.press("result", "2");
+        QCOMPARE(restored.error(), QString("Result not found"));
+        restored.press("result", "3");
+        QCOMPARE(restored.rows().size(), 2);
+        restored.recordResult("again");
+        QCOMPARE(restored.results().last().number, 5u);
+        for (int i : {1, 3, 5}) QVERIFY(restored.deleteResult(i));
+        QVERIFY(!restored.hasResults());
     }
 
     void resultHistoryLimit() {
@@ -4392,6 +4511,7 @@ private slots:
     void persistentUndoRedo() {
         Backend b;
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "length");
         b.press("paste", "12");
@@ -4614,6 +4734,7 @@ private slots:
     void pickCopiesStoredValue() {
         Backend b;
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "20");
         b.press("2");
@@ -4670,7 +4791,10 @@ private slots:
         b.press("clear");
         b.press("2");
         b.press("sqrt");
-        for (auto letter : QString("ABCDEF")) b.press("sto" + QString(letter));
+        for (auto letter : QString("ABCDEF")) {
+            b.press("enter");
+            b.press("sto" + QString(letter));
+        }
         Backend copy;
         copy.restore(b.save());
         for (auto letter : QString("ABCDEF")) {
@@ -4688,6 +4812,94 @@ private slots:
         }
         copy.press("paste", " -.125E+2 ");
         QCOMPARE(copy.rows().last(), QString("-12.5"));
+    }
+
+    void desktopCalculationResults() {
+        Backend b;
+        CalculatorView view(b);
+        for (auto key : {"3", "enter", "4", "+", "5", "*", "left", "sqrt"}) view.press(key);
+        const auto rows = b.results();
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows.at(0).expression, QString("3 4 +"));
+        QCOMPARE(rows.at(0).value, QString("7"));
+        QCOMPARE(rows.at(1).expression, QString("7 5 *"));
+        QCOMPARE(rows.at(2).expression, QString("35 square"));
+        for (auto key : {"undo", "redo", "stoA", "A", "swap", "drop", "clear", "2", "neg", "enter", "0", "/"})
+            view.press(key);
+        QVERIFY(!b.error().isEmpty());
+        QCOMPARE(b.results().size(), 3);
+        view.press("clear");
+        view.press("pi");
+        QCOMPARE(b.results().last().expression, QString("pi"));
+        b.press("paste", "32_degF");
+        view.press("unit:degC");
+        QCOMPARE(b.results().last().expression, QString("32_degF unit:degC"));
+        b.press("paste", "[[1 2][3 4]]");
+        view.press("trn");
+        QCOMPARE(b.results(true).last().value, QString("[[1 3][2 4]]"));
+        view.press("clear");
+        for (auto key : {"2", "sig+", "4", "sig+", "mean"}) view.press(key);
+        QCOMPARE(b.results().size(), 7);
+        QCOMPARE(b.results().last().expression, QString("mean"));
+        QCOMPARE(b.results().last().value, QString("3"));
+        b.press("sqrt");
+        QCOMPARE(b.results().size(), 7);
+    }
+
+    void clipboardBatch() {
+        Backend b;
+        b.press("9");
+        b.press("square");
+        b.press("4");
+        const QString precise = "1.23456789012345678901234567890123456789";
+        b.press("clipboardPaste", "  12\t-3.5\r\n\n2e2  1/3_m\t" + precise + "  ");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.rows().mid(0, 5), QStringList({"81", "4", "12", "-3.5", "200"}));
+        QCOMPARE(b.press("copy").copyText, precise);
+        const auto pasted = b.save();
+        b.press("undo");
+        QVERIFY(b.editing());
+        QCOMPARE(b.rows(), QStringList({"81", "4"}));
+        const auto undone = b.saveWithHistory();
+        for (const auto &bad : {" ", "bad", "1 2 bad 3", "1 2 +", "3 clear", "1 2 1e", "1 [2]", "3 4 1/0"}) {
+            b.press("clipboardPaste", bad);
+            QVERIFY2(!b.error().isEmpty(), bad);
+            QCOMPARE(b.saveWithHistory(), undone);
+        }
+        b.press("redo");
+        QCOMPARE(b.save(), pasted);
+        b.press("drop");
+        QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        b.press("lastx");
+        QCOMPARE(b.press("copy").copyText, QString("9"));
+        b.press("clear");
+        b.press("clipboardPaste", "1 2");
+        QCOMPARE(b.rows(), QStringList({"1", "2"}));
+        b.press("-");
+        QCOMPARE(b.rows(), QStringList{"-1"});
+        b.press("clipboardPaste", "(3,4) #10d");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.rows().size(), 3);
+        b.press("clipboardPaste", "[[1 2][3 4]]");
+        QCOMPARE(b.press("copy").copyText, QString("[[1 2][3 4]]"));
+    }
+
+    void clipboardBatchCapacity() {
+        Backend b;
+        b.press("7");
+        const auto before = b.saveWithHistory();
+        b.press("clipboardPaste", QString("1\n").repeated(100));
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("clipboardPaste", QString("1\n").repeated(99));
+        QCOMPARE(b.rows().size(), 100);
+        const auto full = b.saveWithHistory();
+        b.press("clipboardPaste", "2 3");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+        b.press("undo");
+        QVERIFY(b.editing());
+        QCOMPARE(b.rows(), QStringList{"7"});
     }
 
     void angleSelector() {
@@ -4852,7 +5064,7 @@ private slots:
         check("#4", "0.5", "^", "2");
 
         b.press("clear");
-        for (auto key : {"#", "7", "enter", "stoA", "0", ".", "4"}) b.press(key);
+        for (auto key : {"#", "7", "enter", "enter", "stoA", "0", ".", "4"}) b.press(key);
         const auto before = b.save();
         b.press("/");
         QCOMPARE(b.error(), "Division by zero");
@@ -5351,7 +5563,9 @@ private slots:
             QVERIFY(!session.temporary());
             b.configure("significant", 1);
             b.press("multilineMatrices");
-            for (auto key : {"1", "enter", "3", "/", "stoA"}) b.press(key);
+            b.press("paste", "1/3");
+            b.press("stoB");
+            for (auto key : {"1", "enter", "3", "/", "enter", "stoA"}) b.press(key);
             b.press("paste", nearOne);
             b.press("drop");
             b.press("undo");
@@ -5373,6 +5587,11 @@ private slots:
         b.press("paste", "1");
         b.press("-");
         QCOMPARE(b.press("copy").copyText, "1e-63");
+        b.press("B");
+        QCOMPARE(b.press("copy").copyText, "1/3");
+        b.press("3");
+        b.press("*");
+        QCOMPARE(b.press("copy").copyText, "1");
     }
 
     void desktopSavesUnfinishedEntry() {
@@ -5397,6 +5616,155 @@ private slots:
         QVERIFY(copy.rows().isEmpty());
     }
 
+    void desktopResultPersistence() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings profile(home.filePath("desktop.ini"), QSettings::IniFormat);
+        Backend original;
+        original.press("paste", "1/3_m");
+        const auto oldSession = original.saveWithHistory();
+        profile.setValue("session", oldSession);
+        QString exact;
+        {
+            Backend b;
+            DesktopSession session(b, profile);
+            QVERIFY(!session.temporary());
+            CalculatorView view(b);
+            QVERIFY(b.results().isEmpty());
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+            for (int i = 0; i < 101; ++i) {
+                view.press("random");
+                view.press("drop");
+            }
+            view.press("2");
+            view.press("sqrt");
+            exact = b.press("copy").copyText;
+            view.press("clear");
+            QTRY_COMPARE_WITH_TIMEOUT(profile.value("session").toByteArray(), b.saveWithHistory(), 5000);
+            Backend other;
+            DesktopSession copy(other, profile);
+            QVERIFY(copy.temporary());
+            QCOMPARE(other.results().size(), 100);
+            other.clearResults();
+        }
+        Backend reopened;
+        DesktopSession session(reopened, profile);
+        const auto results = reopened.results(true);
+        QCOMPARE(results.size(), 100);
+        QCOMPARE(results.first().number, 3);
+        QCOMPARE(results.last().number, 102);
+        QCOMPARE(results.last().value, exact);
+        QVERIFY(reopened.rows().isEmpty());
+        reopened.press("undo");
+        QCOMPARE(reopened.press("copy").copyText, exact);
+        const auto before = reopened.save();
+        reopened.clearResults();
+        QCOMPARE(reopened.save(), before);
+        QVERIFY(reopened.canRedo());
+        QTRY_COMPARE_WITH_TIMEOUT(profile.value("session").toByteArray(), reopened.saveWithHistory(), 5000);
+        Backend restored;
+        QVERIFY(restored.restore(profile.value("session").toByteArray()));
+        QVERIFY(restored.results().isEmpty());
+        restored.press("redo");
+        QVERIFY(restored.rows().isEmpty());
+        CalculatorView view(restored);
+        view.press("pi");
+        QCOMPARE(restored.results().first().number, 1);
+    }
+
+    void desktopWindowSize() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings settings(home.filePath("window.ini"), QSettings::IniFormat);
+        Backend b;
+        settings.setValue("session", b.saveWithHistory());
+        const QSize screen(1280, 800);
+        {
+            DesktopSession session(b, settings);
+            QVERIFY(!session.temporary());
+            QVERIFY(!session.initialProperties(screen).contains("restoredSize"));
+            QQuickWindow window;
+            window.resize(416, 620);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            session.watchWindow(&window);
+            window.resize(500, 740);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("windowSize").toSize(), QSize(500, 740), 5000);
+            window.showMaximized();
+            QTRY_COMPARE(window.windowState(), Qt::WindowMaximized);
+            Backend other;
+            DesktopSession copy(other, settings);
+            QVERIFY(copy.temporary());
+            copy.watchWindow(&window);
+            QCOMPARE(copy.initialProperties(screen).value("restoredSize").toSize(), QSize(500, 740));
+            b.press("2");
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), b.saveWithHistory(), 5000);
+            QCOMPARE(settings.value("windowSize").toSize(), QSize(500, 740));
+            window.showNormal();
+            QTRY_COMPARE(window.windowState(), Qt::WindowNoState);
+            window.resize(520, 700);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("windowSize").toSize(), QSize(520, 700), 5000);
+        }
+        Backend reopened;
+        DesktopSession session(reopened, settings);
+        QCOMPARE(session.initialProperties(screen).value("restoredSize").toSize(), QSize(520, 700));
+        QCOMPARE(session.initialProperties(QSize(400, 600)).value("restoredSize").toSize(), QSize(400, 600));
+        settings.setValue("windowSize", QSize(250, 500));
+        QVERIFY(!session.initialProperties(screen).contains("restoredSize"));
+    }
+
+    void desktopVariablePersistence() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings profile(home.filePath("variables.ini"), QSettings::IniFormat);
+        {
+            Backend b;
+            DesktopSession session(b, profile);
+            CalculatorView view(b);
+            b.press("paste", "1/3_m");
+            QVERIFY(view.storeVariable("lengthA").isEmpty());
+            b.press("paste", "#FFh");
+            QVERIFY(view.storeVariable("mask").isEmpty());
+            b.press("program", "twice << 2 * >>");
+            b.press("7");
+            QVERIFY(view.deleteVariable("lengthA"));
+            QVERIFY(b.editing());
+            QVERIFY(view.inspectVariable("lengthA").isEmpty());
+            QTRY_COMPARE_WITH_TIMEOUT(profile.value("session").toByteArray(), b.saveWithHistory(), 5000);
+        }
+        Backend b;
+        DesktopSession session(b, profile);
+        CalculatorView view(b);
+        QVERIFY(!b.variables().contains("lengthA"));
+        view.press("undo");
+        QCOMPARE(view.inspectVariable("lengthA")["literal"].toString(), QString("1/3_m"));
+        view.press("redo");
+        QVERIFY(!b.variables().contains("lengthA"));
+        view.press("undo");
+        QVERIFY(view.recallVariable("lengthA"));
+        QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        QVERIFY(view.recallVariable("mask"));
+        QCOMPARE(b.press("copy").copyText, QString("#255d"));
+        const auto program = view.inspectVariable("twice")["literal"].toString();
+        QVERIFY(program.contains("2 *"));
+        QVERIFY(view.recallVariable("twice"));
+        QCOMPARE(b.press("copy").copyText, program);
+        b.press("paste", "42");
+        b.press("stoA");
+        b.recordResult("program");
+        const auto before = b.save();
+        const auto stack = b.rows(true);
+        view.clearVariables();
+        QVERIFY(b.variables().isEmpty());
+        QCOMPARE(b.rows(true), stack);
+        QCOMPARE(b.memory().first(), QString("42"));
+        QVERIFY(b.hasResults());
+        view.press("undo");
+        QCOMPARE(b.save(), before);
+        view.press("redo");
+        QVERIFY(b.variables().isEmpty());
+    }
+
     void desktopSessionRecovery() {
         // A separate process exercises both the event-loop shutdown path and
         // abrupt termination without sharing QSettings' in-process cache.
@@ -5412,7 +5780,7 @@ private slots:
                 b.configure("significant", 17);
                 QTimer::singleShot(0, qApp, &QCoreApplication::quit);
             } else {
-                for (auto key : {"4", "2", "enter", "stoA", "5", "6", "enter", "undoEntry"})
+                for (auto key : {"4", "2", "enter", "enter", "stoA", "5", "6", "enter", "undoEntry"})
                     b.press(key);
                 b.configure("group", true);
             }
@@ -5474,6 +5842,7 @@ private slots:
         QCOMPARE(reopened.rows(), QStringList{"42"});
     }
 
+#ifdef Q_OS_LINUX
     void importsRpnCalcProfile() {
         QTemporaryDir home;
         QVERIFY(home.isValid());
@@ -5507,6 +5876,7 @@ private slots:
         legacy.sync();
         QCOMPARE(legacy.value("session").toByteArray(), original.save());
     }
+#endif
 
     void versionedSessionIntegrity() {
         QFile file(QFINDTESTDATA("fixtures/session-v1.bin"));
@@ -5710,7 +6080,7 @@ private slots:
 
     void scienceAndMemory() {
         Backend b;
-        for (auto k : {"3","0","sin","stoA","angle","2","e","neg","3"}) b.press(k);
+        for (auto k : {"3","0","sin","enter","stoA","angle","2","e","neg","3"}) b.press(k);
         Backend copy;
         copy.restore(b.save());
         QVERIFY(!copy.degrees());
@@ -6100,8 +6470,8 @@ private slots:
 
         for (auto key : {"3", "enter", "4", "+", "left", "sqrt", "left", "A"}) a.press(key);
         const auto snapshot = a.display();
-        QCOMPARE(snapshot["rows"].toStringList(), QStringList{"49"});
-        QCOMPARE(snapshot["depth"].toInt(), 1);
+        QVERIFY(snapshot["rows"].toStringList().isEmpty());
+        QCOMPARE(snapshot["depth"].toInt(), 0);
         QVERIFY(!snapshot["editing"].toBool());
         QVERIFY(snapshot["canUndo"].toBool());
         a.press("clear");
@@ -6114,7 +6484,7 @@ private slots:
         b.press("B", copied);
         QVERIFY(b.press("sqrt").stackAction);
         QCOMPARE(b.display()["rows"].toStringList(), QStringList{"7"});
-        QCOMPARE(a.display()["rows"], snapshot["rows"]);
+        QCOMPARE(a.display()["rows"], QVariant(QStringList{"49"}));
 
         a.press("0");
         QVERIFY(a.display()["editing"].toBool());
@@ -6283,10 +6653,11 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("calculator", &calculator);
+        engine.setInitialProperties({{"restoredSize", size}});
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        window->resize(size);
+        QCOMPARE(window->size(), size);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
@@ -6336,7 +6707,7 @@ private slots:
         b.press("clear");
         click("matrix-matrix");
         QTRY_VERIFY(field->hasActiveFocus());
-        QVERIFY(table->height() > 45);
+        QTRY_VERIFY(table->height() > 45);
         QTest::keyClick(window, Qt::Key_1);
         click("matrix-addCol");
         click("matrix-key-2");
@@ -6568,6 +6939,586 @@ private slots:
         QCOMPARE(warnings.size(), 0);
     }
 
+    void recallDesktopResults() {
+        Backend b;
+        CalculatorView view(b);
+        b.press("paste", "1/3");
+        b.press("paste", "1/3");
+        view.press("+");
+        const auto fraction = b.press("copy").copyText;
+        QCOMPARE(fraction, QString("2/3"));
+        b.press("paste", "[[1/3 2][3 4]]");
+        view.press("trn");
+        const auto matrix = b.press("copy").copyText;
+        view.press("random");
+        const auto draw = b.press("copy").copyText;
+        view.press("clear");
+        view.press("7");
+        const auto before = b.save();
+        QVERIFY(view.recallResult("1"));
+        QCOMPARE(b.press("copy").copyText, fraction);
+        view.press("undo");
+        QCOMPARE(b.save(), before);
+        QVERIFY(view.recallResult("2"));
+        QCOMPARE(b.press("copy").copyText, matrix);
+        QCOMPARE(view.inspectResult("2").value("literal").toString(), matrix);
+        QCOMPARE(view.inspection()->rowCount(), 2);
+        QVERIFY(view.recallResult("3"));
+        QCOMPARE(b.press("copy").copyText, draw);
+        QCOMPARE(b.results().size(), 3);
+        const auto history = b.saveWithHistory();
+        QVERIFY(!view.recallResult("999"));
+        QCOMPARE(b.saveWithHistory(), history);
+        view.press("clear");
+        b.press("clipboardPaste", QString("1 ").repeated(100));
+        const auto full = b.saveWithHistory();
+        QVERIFY(!view.recallResult("1"));
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+    }
+
+    void desktopTypedHistory() {
+        Backend b;
+        CalculatorView view(b);
+        b.press("paste", "32_degF");
+        view.press("unit:degC");
+        b.press("paste", "(2,3)");
+        view.press("conj");
+        b.press("paste", "[1 2 3]");
+        view.press("neg");
+        b.press("paste", "255");
+        view.press("r2b");
+        const auto values = b.results(true);
+        QCOMPARE(values.size(), 4);
+        QCOMPARE(values.at(0).value, QString("0_degC"));
+        QCOMPARE(values.at(1).value, QString("(2,-3)"));
+        QCOMPARE(values.at(2).value, QString("[-1 -2 -3]"));
+        QVERIFY(values.at(3).value.startsWith('#'));
+        view.press("clear");
+        Backend reopened;
+        QVERIFY(reopened.restore(b.saveWithHistory()));
+        CalculatorView restored(reopened);
+        for (const auto &row : values) {
+            QVERIFY(restored.recallResult(QString::number(row.number)));
+            QCOMPARE(reopened.press("copy").copyText, row.value);
+        }
+        QCOMPARE(reopened.results().size(), 4);
+    }
+
+    void duplicateVisibleStackValues() {
+        QTemporaryDir dir;
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        Backend b;
+        CalculatorView view(b);
+        QQmlApplicationEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &view);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto *stack = item(window->contentItem(), "stack");
+        QVERIFY(stack);
+        // Growing the model beyond the visible levels recreates the clicked row.
+        const int levels = stack->property("levels").toInt();
+        for (int i = 1; i <= levels; ++i) b.press("paste", QString::number(i));
+        for (int index : {1, 2, 0, 3}) {
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(frame.wait());
+            auto *row = item(stack, QString("stack-value-%1").arg(index));
+            QVERIFY(row);
+            const auto before = b.rows(true);
+            QTest::mouseClick(window, Qt::LeftButton, {}, row->mapToScene(row->boundingRect().center()).toPoint());
+            QCOMPARE(b.rows(true).size(), before.size() + 1);
+            QCOMPARE(b.rows(true).last(), before.at(before.size() - 1 - index));
+            QCOMPARE(warnings.size(), 0);
+        }
+    }
+
+    void historyBrowser_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<bool>("light");
+        QTest::newRow("minimum") << QSize(292, 440) << true;
+        QTest::newRow("default") << QSize(416, 620) << false;
+        QTest::newRow("tall") << QSize(416, 900) << false;
+    }
+
+    void variableKeys_data() { historyBrowser_data(); }
+    void variableKeys() { browserWindow(false, true); }
+
+    void variablesBrowser_data() { historyBrowser_data(); }
+
+    void variablesBrowser() { browserWindow(true); }
+    void historyBrowser() { browserWindow(false); }
+
+private:
+    void browserWindow(bool variables, bool inlineKeys = false) {
+        QFETCH(QSize, size);
+        QFETCH(bool, light);
+        QTemporaryDir dir;
+        if (light) {
+            QVERIFY(QDir(dir.path()).mkdir("theme"));
+            QVERIFY(write(dir.filePath("theme/colors.toml"), "mode = \"light\"\nbackground = \"#ffffff\"\nforeground = \"#111111\"\n"));
+        }
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        QCOMPARE(theme.light(), light);
+        Backend b;
+        CalculatorView view(b);
+        if (inlineKeys) {
+            for (auto pair : {"cost 18", "dist 12", "rate 0.05", "tax 0.08", "total 25", "width 3", "year 2026"}) {
+                b.press("paste", QString(pair).section(' ', 1));
+                b.press("sto", QString(pair).section(' ', 0, 0));
+            }
+            b.press("paste", "17");
+            b.press("paste", "42");
+            b.press("paste", "6.25");
+        } else if (variables) {
+            for (auto name : {"zebra", "alpha"}) {
+                b.press("paste", "1/3_m");
+                b.press("sto", name);
+            }
+        } else {
+            for (auto key : {"2", "sqrt", "3", "enter", "4", "*", "clear"}) view.press(key);
+        }
+        QQmlApplicationEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &view);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(size);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *menu = window->findChild<QObject *>("settings");
+        QVERIFY(menu);
+        auto *content = menu->property("contentItem").value<QQuickItem *>();
+        auto *search = item(content, "historySearch");
+        auto *list = item(content, "historyList");
+        QVERIFY(search && list);
+        auto click = [&](QQuickItem *button) {
+            // Switching between history and inspection resizes the popup.
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->update();
+            QVERIFY(frame.wait());
+            QVERIFY(button && button->isVisible());
+            const auto point = button->mapToScene(button->boundingRect().center()).toPoint();
+            QVERIFY(QRect(QPoint(), window->size()).contains(point));
+            QTest::mouseClick(window, Qt::LeftButton, {}, point);
+        };
+        if (inlineKeys) {
+            auto key = [&](Qt::Key k, Qt::KeyboardModifiers mods = {}) { QTest::keyClick(window, k, mods); };
+            auto *root = window->contentItem();
+            auto *input = item(root, "variableInput");
+            auto *matches = item(root, "variableMatches");
+            auto *levelList = item(root, "stack");
+            QVERIFY(input && matches && levelList);
+            const auto levels = levelList->property("levels");
+            auto *sto = item(root, "legend-0-left");
+            auto *rcl = item(root, "legend-0-right");
+            QVERIFY(sto && sto->isVisible() && rcl && rcl->isVisible());
+            QCOMPARE(sto->property("text").toString(), QString("STO"));
+            QCOMPARE(rcl->property("text").toString(), QString("RCL"));
+            auto faceOpacity = [&](const QString &id) {
+                auto *button = item(root, id);
+                auto *face = button ? button->property("contentItem").value<QQuickItem *>() : nullptr;
+                return face ? face->opacity() : -1.0;
+            };
+            key(Qt::Key_Left);
+            QCOMPARE(faceOpacity("space"), 0.5);
+            QCOMPARE(faceOpacity("."), 0.5);
+            QCOMPARE(faceOpacity("menu"), 0.5);
+            QCOMPARE(faceOpacity("0"), 0.5);
+            key(Qt::Key_Right);
+            QCOMPARE(faceOpacity("space"), 1.0);
+            QCOMPARE(faceOpacity("."), 0.5);
+            QCOMPARE(faceOpacity("menu"), 1.0);
+            QCOMPARE(faceOpacity("0"), 0.5);
+            key(Qt::Key_Right);
+            QCOMPARE(faceOpacity("menu"), 1.0);
+            QCOMPARE(faceOpacity("0"), 1.0);
+            QVERIFY(view.storeVariable("mau").isEmpty());
+            auto recallMau = [&] {
+                QTRY_VERIFY(input->hasActiveFocus());
+                for (auto k : {Qt::Key_M, Qt::Key_A, Qt::Key_U}) key(k);
+                QCOMPARE(input->property("text").toString(), QString("mau"));
+                QTRY_COMPARE(matches->property("count").toInt(), 1);
+                auto expected = b.rows();
+                expected.append("6.25");
+                key(Qt::Key_Return);
+                QTRY_VERIFY(!input->isVisible());
+                QCOMPARE(b.rows(), expected);
+                QTRY_COMPARE(item(root, "stackDepth")->property("text").toInt(), expected.size());
+                QTRY_VERIFY(item(levelList, "stack-value-0"));
+                auto *x = item(levelList, "stack-value-0");
+                QCOMPARE(x->property("text").toString(), QString("6.25"));
+                QTRY_VERIFY(levelList->contains(x->mapToItem(levelList, x->boundingRect().center())));
+            };
+            click(item(root, "right"));
+            click(item(root, "0"));
+            recallMau();
+            key(Qt::Key_R, Qt::ControlModifier);
+            recallMau();
+            view.press("clear");
+            key(Qt::Key_R, Qt::ControlModifier);
+            recallMau();
+            for (int n = 0; n < 20; ++n) b.press("paste", QString::number(n));
+            QVERIFY(QMetaObject::invokeMethod(levelList, "positionViewAtEnd"));
+            key(Qt::Key_R, Qt::ControlModifier);
+            recallMau();
+            view.press("clear");
+            for (auto value : {"17", "42", "6.25"}) b.press("paste", value);
+            QVERIFY(view.deleteVariable("mau"));
+            click(item(root, "left"));
+            click(item(root, "0"));
+            QTRY_VERIFY(input->hasActiveFocus());
+            for (auto k : {Qt::Key_R, Qt::Key_A, Qt::Key_D, Qt::Key_I, Qt::Key_U, Qt::Key_S}) key(k);
+            QCOMPARE(input->property("text").toString(), QString("radius"));
+            key(Qt::Key_Return);
+            QTRY_VERIFY(!input->isVisible());
+            QCOMPARE(b.variables().value("radius").toString(), QString("6.25"));
+            QCOMPARE(b.rows(), QStringList({"17", "42"}));
+            key(Qt::Key_R, Qt::ControlModifier);
+            QTRY_VERIFY(input->hasActiveFocus());
+            key(Qt::Key_R);
+            key(Qt::Key_A);
+            QTRY_COMPARE(matches->property("count").toInt(), 2);
+            key(Qt::Key_Down);
+            key(Qt::Key_Tab);
+            QCOMPARE(input->property("text").toString(), QString("radius"));
+            key(Qt::Key_Escape);
+            QTRY_VERIFY(!input->isVisible());
+            QCOMPARE(b.rows().size(), 2);
+            key(Qt::Key_Left);
+            key(Qt::Key_F12);
+            auto label = [&](const QString &id) {
+                auto *button = item(root, id);
+                return button ? button->property("text").toString() : QString();
+            };
+            QTRY_COMPARE(label("C"), QString("radius"));
+            QCOMPARE(label("F"), QString("NXT"));
+            QCOMPARE(levelList->property("levels"), levels);
+            key(Qt::Key_F);
+            QCOMPARE(label("A"), QString("total"));
+            click(item(root, "F"));
+            key(Qt::Key_C);
+            QCOMPARE(b.press("copy").copyText, QString("6.25"));
+            click(item(root, "C"));
+            key(Qt::Key_Asterisk);
+            QCOMPARE(b.press("copy").copyText, QString("39.0625"));
+            key(Qt::Key_Left);
+            key(Qt::Key_C);
+            QTRY_VERIFY(input->hasActiveFocus());
+            QCOMPARE(b.variables().value("radius").toString(), QString("6.25"));
+            key(Qt::Key_Return);
+            QCOMPARE(b.variables().value("radius").toString(), QString("39.0625"));
+            key(Qt::Key_Z, Qt::ControlModifier);
+            QCOMPARE(b.variables().value("radius").toString(), QString("6.25"));
+            key(Qt::Key_Escape);
+            QCOMPARE(label("C"), QString("C"));
+            key(Qt::Key_Right);
+            key(Qt::Key_0);
+            QTRY_VERIFY(input->hasActiveFocus());
+            key(Qt::Key_Y);
+            key(Qt::Key_Return);
+            QCOMPARE(b.press("copy").copyText, QString("2026"));
+            key(Qt::Key_S, Qt::ControlModifier);
+            QTRY_VERIFY(input->hasActiveFocus());
+            const auto before = b.saveWithHistory();
+            input->setProperty("text", "sin");
+            key(Qt::Key_Return);
+            QCOMPARE(b.error(), QString("Invalid variable name"));
+            QCOMPARE(before, b.saveWithHistory());
+            key(Qt::Key_Escape);
+            view.clearVariables();
+            for (auto name : {"angleA", "betaA", "cost", "dist", "extra", "finalValue"}) {
+                b.press("paste", "1/3_m");
+                QVERIFY(view.storeVariable(name).isEmpty());
+            }
+            click(item(root, "left"));
+            click(item(root, "menu"));
+            QCOMPARE(label("F"), QString("finalValue"));
+            key(Qt::Key_F);
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+            key(Qt::Key_2);
+            key(Qt::Key_E);
+            key(Qt::Key_3);
+            key(Qt::Key_Return);
+            QCOMPARE(b.press("copy").copyText, QString("2000"));
+            key(Qt::Key_Left);
+            key(Qt::Key_F12);
+            QCOMPARE(label("F"), QString("F"));
+            QVERIFY(warnings.isEmpty());
+            return;
+        }
+        if (variables) {
+            QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
+            QTRY_VERIFY(search->hasActiveFocus());
+            QTRY_COMPARE(list->property("count").toInt(), 2);
+            QCOMPARE(view.variables().first().toMap()["number"].toString(), QString("alpha"));
+            search->setProperty("text", "ZE");
+            QTRY_COMPARE(list->property("count").toInt(), 1);
+            QTest::keyClick(window, Qt::Key_Tab);
+            QTRY_VERIFY(list->hasActiveFocus());
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QTest::keyClick(window, Qt::Key_F12);
+            QTRY_VERIFY(menu->property("visible").toBool());
+            click(item(content, "option-variables"));
+            QTRY_VERIFY(search->hasActiveFocus());
+            QTRY_COMPARE(list->property("count").toInt(), 2);
+            auto *store = item(content, "variableStore");
+            QVERIFY(store && !store->isEnabled());
+            click(item(content, "historyInspect"));
+            QTRY_VERIFY(menu->property("inspectingResult").toBool());
+            QCOMPARE(item(content, "inspectedLevel")->property("text").toString(), QString("alpha"));
+            click(item(content, "copy-literal"));
+            QTRY_VERIFY(search->hasActiveFocus());
+            QVERIFY(b.rows().isEmpty());
+            click(item(content, "historyRecall"));
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+            QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
+            QTRY_VERIFY(search->hasActiveFocus());
+            click(store);
+            auto *field = item(content, "variableName");
+            QTRY_VERIFY(field && field->hasActiveFocus());
+            field->setProperty("text", "sin");
+            QTest::keyClick(window, Qt::Key_Return);
+            QCOMPARE(b.error(), QString("Invalid variable name"));
+            field->setProperty("text", "distance");
+            QTest::keyClick(window, Qt::Key_Return);
+            QTRY_VERIFY(list->hasActiveFocus());
+            QVERIFY(b.variables().contains("distance"));
+            QVERIFY(b.rows().isEmpty());
+            b.press("9");
+            click(store);
+            QTRY_VERIFY(field->hasActiveFocus());
+            QCOMPARE(field->property("text").toString(), QString("distance"));
+            click(item(content, "variableSubmit"));
+            QVERIFY(b.editing());
+            click(item(content, "variableSubmit"));
+            QTRY_COMPARE(b.variables().value("distance").toString(), QString("9"));
+            QTRY_VERIFY(list->hasActiveFocus());
+            QTest::keyClick(window, Qt::Key_Delete);
+            QVERIFY(!b.variables().contains("distance"));
+            QTRY_COMPARE(list->property("count").toInt(), 2);
+            search->forceActiveFocus();
+            search->setProperty("text", "zebra");
+            QTest::keyClick(window, Qt::Key_Backspace);
+            QCOMPARE(b.variables().size(), 2);
+            auto *clear = item(content, "historyClear");
+            QVERIFY(clear);
+            QCOMPARE(clear->property("text").toString(), QString("Clear"));
+            click(clear);
+            QCOMPARE(b.variables().size(), 2);
+            click(item(content, "historyCancel"));
+            QCOMPARE(search->property("text").toString(), QString("zebr"));
+            QCOMPARE(b.variables().size(), 2);
+            click(clear);
+            click(clear);
+            QVERIFY(b.variables().isEmpty());
+            QVERIFY(!clear->isEnabled());
+            QVERIFY(!item(content, "historyInspect")->isEnabled());
+            QVERIFY(!item(content, "historyRecall")->isEnabled());
+            b.press("5");
+            QVERIFY(store->isEnabled());
+            click(store);
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(search->hasActiveFocus());
+            QVERIFY(b.editing());
+            QVERIFY(warnings.isEmpty());
+            return;
+        }
+        auto checkActions = [&](bool available) {
+            for (auto name : {"historyInspect", "historyCopy", "historyRecall"}) {
+                auto *button = item(content, name);
+                QVERIFY(button);
+                QCOMPARE(button->isEnabled(), available);
+                QCOMPARE(button->opacity() == 1, available);
+            }
+        };
+        QTest::keyClick(window, Qt::Key_F9);
+        QVERIFY(!menu->property("visible").toBool());
+        const auto before = b.saveWithHistory();
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        auto atBottom = [&](const QString &name) {
+            auto *row = item(list, name);
+            return row && qAbs(row->mapToItem(list, QPointF(0, row->height())).y() - list->height()) < 1;
+        };
+        QTRY_VERIFY(atBottom("historyRow-2"));
+        QTRY_VERIFY(item(list, "historyRow-1") && item(list, "historyRow-2"));
+        QVERIFY(item(list, "historyRow-1")->y() < item(list, "historyRow-2")->y());
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        for (auto key : {Qt::Key_S, Qt::Key_Q, Qt::Key_R, Qt::Key_T}) QTest::keyClick(window, key);
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        for (auto query : {"√", "SQRT", "1.414", "#1", "×", "3 4", "12"}) {
+            search->setProperty("text", query);
+            QTRY_COMPARE(list->property("count").toInt(), 1);
+        }
+        search->setProperty("text", "sqrt");
+        const auto exact = b.results(true).first().value;
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QTRY_COMPARE(QGuiApplication::clipboard()->text(), exact);
+        click(item(content, "historyInspect"));
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QCOMPARE(item(content, "inspectedLevel")->property("text").toString(), QString("Result #1"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QCOMPARE(search->property("text").toString(), QString("sqrt"));
+        click(item(content, "historyInspect"));
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QGuiApplication::clipboard()->clear();
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact);
+        QCOMPARE(search->property("text").toString(), QString("sqrt"));
+        QCOMPARE(b.saveWithHistory(), before);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.press("copy").copyText, exact);
+        QCOMPARE(b.results().size(), 2);
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QVERIFY(b.rows().isEmpty());
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        click(item(content, "settings-back"));
+        QTRY_VERIFY(search->hasActiveFocus());
+        checkActions(true);
+        QTRY_VERIFY(item(list, "historyRow-1"));
+        click(item(list, "historyRow-1"));
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        QVERIFY(b.rows().isEmpty());
+        click(item(content, "historyInspect"));
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QTRY_VERIFY(item(content, "copy-literal")->isVisible());
+        QGuiApplication::clipboard()->clear();
+        click(item(content, "copy-literal"));
+        QTRY_VERIFY(list->hasActiveFocus());
+        QCOMPARE(QGuiApplication::clipboard()->text(), exact);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        click(item(list, "historyRow-2"));
+        click(item(content, "historyCopy"));
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("12"));
+        QVERIFY(b.rows().isEmpty());
+        click(item(content, "historyRecall"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(), QStringList{"12"});
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        const auto afterUndo = b.saveWithHistory();
+        search->setProperty("text", "#21");
+        QTRY_COMPARE(list->property("count").toInt(), 0);
+        checkActions(false);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.saveWithHistory(), afterUndo);
+        auto *clock = item(window->contentItem(), "historyButton");
+        QVERIFY(clock && clock->isEnabled());
+        QCOMPARE(clock->opacity(), 1.0);
+        click(clock);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        click(item(content, "historyClear"));
+        QTRY_VERIFY(item(content, "historyCancel")->isVisible());
+        click(item(content, "historyCancel"));
+        QCOMPARE(b.saveWithHistory(), afterUndo);
+        click(item(list, "historyRow-1"));
+        QTRY_VERIFY(list->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Delete);
+        QTRY_COMPARE(list->property("count").toInt(), 1);
+        QCOMPARE(b.results().first().number, 2u);
+        click(item(content, "historyClear"));
+        click(item(content, "historyClear"));
+        QTRY_COMPARE(list->property("count").toInt(), 0);
+        checkActions(false);
+        QVERIFY(b.results().isEmpty());
+        QVERIFY(!clock->isEnabled());
+        QVERIFY(clock->opacity() < 0.5);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        click(clock);
+        QVERIFY(!menu->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        for (int n = 1; n <= 30; ++n) {
+            b.press("paste", QString::number(n));
+            if (n == 1) QVERIFY(!clock->isEnabled());
+            view.press("square");
+            QVERIFY(clock->isEnabled());
+            QCOMPARE(clock->opacity(), 1.0);
+            view.press("drop");
+        }
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_VERIFY(atBottom("historyRow-30"));
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Up);
+        search->setProperty("text", "2 square");
+        QTRY_COMPARE(list->property("count").toInt(), 3);
+        QTRY_VERIFY(atBottom("historyRow-22"));
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        search->setProperty("text", "");
+        QTRY_VERIFY(atBottom("historyRow-30"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QVERIFY(list->property("currentIndex").toInt() > 1);
+        QTRY_VERIFY(list->property("contentY").toReal() < -list->height());
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QCOMPARE(list->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Home);
+        QCOMPARE(list->property("currentIndex").toInt(), 29);
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(list->property("currentIndex").toInt(), 0);
+        QTRY_VERIFY(atBottom("historyRow-30"));
+        QTest::keyClick(window, Qt::Key_Home);
+        QCOMPARE(list->property("currentIndex").toInt(), 29);
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("1"));
+        QVERIFY(list->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QCOMPARE(list->property("currentIndex").toInt(), 29);
+        for (auto name : {"historyInspect", "historyCopy", "historyRecall"}) {
+            QTest::keyClick(window, Qt::Key_Tab);
+            QTRY_VERIFY(item(content, name)->hasActiveFocus());
+        }
+        for (auto name : {"historyCopy", "historyInspect", "historyList", "historySearch"}) {
+            QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+            QTRY_VERIFY(item(content, name)->hasActiveFocus());
+        }
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(), QStringList{"1"});
+        QCOMPARE(warnings.size(), 0);
+    }
+
+private slots:
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
@@ -6670,7 +7621,7 @@ private slots:
         QVERIFY(item(window->contentItem(), "8")->isEnabled());
         clickKey("3");
         clickKey("left");
-        clickKey(".");
+        clickKey("space");
         QCOMPARE(backend.rows().last(), "3e");
         backend.press("drop");
         clickKey("#");
@@ -6684,6 +7635,7 @@ private slots:
         clickKey("8");
         QCOMPARE(backend.rows().last(), "#");
         clickKey("left");
+        QVERIFY(!item(window->contentItem(), "space")->isEnabled());
         for (auto key : {"7","8","9"}) QVERIFY(item(window->contentItem(), key)->isEnabled());
         clickKey("8");
         QCOMPARE(backend.rows(), QStringList{"7"});
@@ -6796,16 +7748,16 @@ private slots:
         QTest::keyClick(window, Qt::Key_8);
         QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QCOMPARE(backend.rows(), QStringList{"7"});
-        auto *seconds = item(window->contentItem(), "legend-0-left");
-        auto *millis = item(window->contentItem(), "legend-0-right");
+        auto *seconds = item(window->contentItem(), "legend-.-left");
+        auto *millis = item(window->contentItem(), "legend-.-right");
         QVERIFY(seconds && seconds->isVisible() && millis && millis->isVisible());
         QCOMPARE(seconds->property("text").toString(), "TSEC");
         QCOMPARE(millis->property("text").toString(), "TMSC");
         clickKey("left");
-        clickKey("0");
+        clickKey(".");
         QCOMPARE(backend.press("copy").copyText.size(), 10);
         QTest::keyClick(window, Qt::Key_Right);
-        QTest::keyClick(window, Qt::Key_0);
+        QTest::keyClick(window, Qt::Key_Period);
         QCOMPARE(backend.press("copy").copyText.size(), 13);
         backend.press("undo");
         backend.press("undo");
@@ -6984,6 +7936,21 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(), QString("2"));
         secondary("paste");
         QCOMPARE(backend.rows(), QStringList({"2","2"}));
+        const auto beforePaste = backend.save();
+        QGuiApplication::clipboard()->setText("10\t20\r\n30  40");
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(backend.rows(), QStringList({"2", "2", "10", "20", "30", "40"}));
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(backend.save(), beforePaste);
+        secondary("paste");
+        QCOMPARE(backend.rows(), QStringList({"2", "2", "10", "20", "30", "40"}));
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(backend.save(), beforePaste);
+        QGuiApplication::clipboard()->setText("10\tbad\n30");
+        const auto priorHistory = backend.saveWithHistory();
+        secondary("paste");
+        QVERIFY(!backend.error().isEmpty());
+        QCOMPARE(backend.saveWithHistory(), priorHistory);
         QGuiApplication::clipboard()->setText("32_°F");
         secondary("paste");
         QCOMPARE(backend.rows().last(), QString("32_degF"));
@@ -7494,6 +8461,11 @@ private slots:
         QCOMPARE(backend.rows().last(), QString("9"));
         window->resize(292, 440);
         QTRY_VERIFY(button->width() < keySize.width());
+        const auto beforeReset = backend.saveWithHistory();
+        QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
+        QTRY_COMPARE(window->size(), QSize(416, 620));
+        QCOMPARE(backend.saveWithHistory(), beforeReset);
+        window->resize(292, 440);
         QTRY_COMPARE(stack->property("levels").toInt(), 5);
         const QString pair = "(-1.234567890123456789,-9.876543210987654321)";
         backend.press("paste", pair);
@@ -7545,7 +8517,7 @@ private slots:
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(backend.rows().last(), QString("9_galUK"));
         backend.press("undo");
-        auto *exponent = item(window->contentItem(), "legend-.-left");
+        auto *exponent = item(window->contentItem(), "legend-space-left");
         auto *undoLegend = item(window->contentItem(), "legend-swap-left");
         QVERIFY(exponent && undoLegend);
         QCOMPARE(exponent->property("text").toString(), "EEX");

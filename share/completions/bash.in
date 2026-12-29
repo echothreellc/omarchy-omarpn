@@ -4,6 +4,8 @@ _omarpn_complete() {
     local -a fields=()
     local i raw prefix suffix='' quote='' kind word description item path
     local client=${COMP_WORDS[0]##*/}
+    local dynamic_options=''
+    if type compopt >/dev/null 2>&1; then dynamic_options=1; fi
     [[ $client == omarpn-cli || $client == omarpn-tui ]] || return
     for ((i=1; i<${#COMP_WORDS[@]}; ++i)); do
         raw=${COMP_WORDS[i]}
@@ -24,7 +26,7 @@ _omarpn_complete() {
     while IFS=$'\t' read -r kind word description; do
         case $kind in
             path|script-path)
-                compopt -o filenames
+                if [[ $dynamic_options ]]; then compopt -o filenames; fi
                 path=$prefix
                 [[ $path == '~/'* ]] && path=$HOME/${path:2}
                 for item in "$path"*; do
@@ -35,7 +37,7 @@ _omarpn_complete() {
                 ;;
             option|session|command|topic|unit)
                 word=${word%"$suffix"}
-                if [[ $quote ]]; then
+                if [[ $quote || ! $dynamic_options ]]; then
                     COMPREPLY+=("$word")
                 else
                     printf -v item '%q' "$word"
@@ -45,6 +47,12 @@ _omarpn_complete() {
         esac
     done < <(printf '%s\0' "${fields[@]}" |
         command "$client" --complete-v1 "$((COMP_CWORD - 1))" 2>/dev/null)
-    [[ -z $suffix ]] || compopt -o nospace
+    [[ -z $suffix || ! $dynamic_options ]] || compopt -o nospace
 }
-complete -o nosort -F _omarpn_complete @client@
+if type compopt >/dev/null 2>&1; then
+    complete -o nosort -F _omarpn_complete @client@ 2>/dev/null ||
+        complete -F _omarpn_complete @client@
+else
+    # Bash 3.2 applies Readline's filename quoting through the compspec.
+    complete -o filenames -F _omarpn_complete @client@
+fi

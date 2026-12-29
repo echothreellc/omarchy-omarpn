@@ -36,11 +36,15 @@ jobs:
           sw_vers
           clang++ --version
           brew --version
-          brew install cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite
-          brew list --versions cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite
+          brew install cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite simdjson llhttp libsodium python
+          brew list --versions cmake pkgconf qtbase gmp libmpc mpfr libedit ncurses sqlite simdjson llhttp libsodium python
           python3 -m pip install --target build/numeric-deps mpmath==1.3.0
       - id: build
         run: bash .github/ci/terminal-build
+      - name: Test all native MCP transports
+        run: |
+          cmake --build build --parallel 3 --target omarpn-mcp omarpn-mcp-peer-test omarpn-mcp-spectrum-test omarpn-mcp-probe
+          PATH="$(brew --prefix)/bin:$PATH" TMPDIR=/private/tmp ctest --test-dir build --output-on-failure --no-tests=error -R mcp
       - name: Check static retrieval and both terminal conversations
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         shell: bash

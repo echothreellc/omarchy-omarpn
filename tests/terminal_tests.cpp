@@ -3,6 +3,7 @@
 #include "matrixmenu.h"
 #include "terminalinput.h"
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
 #include <QProcess>
@@ -563,12 +564,35 @@ int main(int argc, char **argv) try {
         qputenv("OMARPN_CLI", app.arguments().value(1, app.applicationDirPath() + "/omarpn-cli").toUtf8());
         qputenv("TERM", "xterm");
         QProcess shell;
+#ifdef Q_OS_MACOS
+        shell.start("script", {"-q", "/dev/null", qEnvironmentVariable("OMARPN_CLI"),
+                               "--no-config", "--no-color", "--session", "parity"});
+#else
         shell.start("script", {"-qec", "\"$OMARPN_CLI\" --no-config --no-color --session parity", "/dev/null"});
+#endif
         CHECK(shell.waitForStarted());
-        shell.write("+\n" + lines.join('\n').toUtf8() + "\n/quit\n");
-        shell.closeWriteChannel();
+        QByteArray transcript;
+        const QByteArray prompt = "omarpn[parity]> ";
+        auto waitForOutput = [&](const QByteArray &ending) {
+            const QDeadlineTimer deadline(5000);
+            QByteArray output = shell.readAllStandardOutput();
+            while (!output.endsWith(ending) && !deadline.hasExpired() &&
+                   shell.waitForReadyRead(deadline.remainingTime())) {
+                output += shell.readAllStandardOutput();
+            }
+            transcript += output;
+            return output.endsWith(ending);
+        };
+        CHECK(waitForOutput("Enter quit\r\n> "));
+        shell.write("+\n");
+        CHECK(waitForOutput(prompt));
+        for (const auto &line : lines) {
+            shell.write(line.toUtf8() + "\n");
+            CHECK(waitForOutput(prompt));
+        }
+        shell.write("/quit\n");
         CHECK(shell.waitForFinished(10000) && shell.exitCode() == 0);
-        CHECK(shell.readAllStandardOutput().contains(diagnostic.toUtf8()));
+        CHECK(transcript.contains(diagnostic.toUtf8()));
         Backend saved;
         Terminal::Workspace reopened(saved, config, out, out, false);
         CHECK(reopened.sessions.open("parity"));
@@ -841,7 +865,7 @@ int main(int argc, char **argv) try {
         const auto before = live.saveWithHistory();
         D trial{D::Replace, "twiceCube", live.program("twiceCube"), "twiceCube", "<< cube 4 * >>"};
         CHECK(Terminal::runCopy(live, trial).stack == QStringList{"108"});
-        trial.source = "<< 5 stoA 0 / >>";
+        trial.source = "<< 5 dup stoA 0 / >>";
         CHECK(!Terminal::runCopy(live, trial).error.isEmpty());
         trial.source = "<< \"Ready\" msgbox >>";
         int prompts = 0;
