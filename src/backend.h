@@ -115,6 +115,7 @@ public:
         QString expression, value;
     };
     void recordResult(const QString &expression);
+    void clearResults();
     void recordDesktopResult(const QString &action);
     QList<ResultRow> results(bool full = false) const;
     QString error() const { return message; }

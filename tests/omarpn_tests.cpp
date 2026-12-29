@@ -5555,6 +5555,62 @@ private slots:
         QVERIFY(copy.rows().isEmpty());
     }
 
+    void desktopResultPersistence() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings profile(home.filePath("desktop.ini"), QSettings::IniFormat);
+        Backend original;
+        original.press("paste", "1/3_m");
+        const auto oldSession = original.saveWithHistory();
+        profile.setValue("session", oldSession);
+        QString exact;
+        {
+            Backend b;
+            DesktopSession session(b, profile);
+            QVERIFY(!session.temporary());
+            CalculatorView view(b);
+            QVERIFY(b.results().isEmpty());
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+            for (int i = 0; i < 101; ++i) {
+                view.press("random");
+                view.press("drop");
+            }
+            view.press("2");
+            view.press("sqrt");
+            exact = b.press("copy").copyText;
+            view.press("clear");
+            QTRY_COMPARE_WITH_TIMEOUT(profile.value("session").toByteArray(), b.saveWithHistory(), 5000);
+            Backend other;
+            DesktopSession copy(other, profile);
+            QVERIFY(copy.temporary());
+            QCOMPARE(other.results().size(), 100);
+            other.clearResults();
+        }
+        Backend reopened;
+        DesktopSession session(reopened, profile);
+        const auto results = reopened.results(true);
+        QCOMPARE(results.size(), 100);
+        QCOMPARE(results.first().number, 3);
+        QCOMPARE(results.last().number, 102);
+        QCOMPARE(results.last().value, exact);
+        QVERIFY(reopened.rows().isEmpty());
+        reopened.press("undo");
+        QCOMPARE(reopened.press("copy").copyText, exact);
+        const auto before = reopened.save();
+        reopened.clearResults();
+        QCOMPARE(reopened.save(), before);
+        QVERIFY(reopened.canRedo());
+        QTRY_COMPARE_WITH_TIMEOUT(profile.value("session").toByteArray(), reopened.saveWithHistory(), 5000);
+        Backend restored;
+        QVERIFY(restored.restore(profile.value("session").toByteArray()));
+        QVERIFY(restored.results().isEmpty());
+        restored.press("redo");
+        QVERIFY(restored.rows().isEmpty());
+        CalculatorView view(restored);
+        view.press("pi");
+        QCOMPARE(restored.results().first().number, 1);
+    }
+
     void desktopWindowSize() {
         QTemporaryDir home;
         QVERIFY(home.isValid());

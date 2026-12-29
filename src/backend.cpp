@@ -374,6 +374,12 @@ void Backend::recordResult(const QString &expression) {
     }
 }
 
+void Backend::clearResults() {
+    savedResults.clear();
+    firstResult = 1;
+    emit changed();
+}
+
 QList<Backend::ResultRow> Backend::results(bool full) const {
     QList<ResultRow> rows;
     for (const auto &entry : savedResults)
