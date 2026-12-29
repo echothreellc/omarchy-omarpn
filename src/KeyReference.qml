@@ -110,6 +110,7 @@ Popup {
             ["X / P / R",qsTr("Swap / π / square root")],
             ["S C T", "sin   cos   tan"],
             ["Backspace / Del",qsTr("Erase / drop")],
+            [shortcutLabel("Ctrl+F"),qsTr("Calculation history")],
             [shortcutLabel("Ctrl+0"),qsTr("Reset window size")],
             [shortcutLabel("Ctrl+Del"),qsTr("Clear stack")],
             [shortcutLabel("Ctrl+Z / Ctrl+Shift+Z"),qsTr("Undo / redo")],

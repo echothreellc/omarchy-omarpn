@@ -565,7 +565,7 @@ ApplicationWindow {
                 objectName: "historyButton"
                 Accessible.name: qsTr("Calculation history")
                 Layout.preferredWidth: win.scaled(23)
-                Layout.preferredHeight: win.scaled(20)
+                Layout.preferredHeight: win.scaled(17)
                 onClicked: settings.openHistory()
                 ToolTip.visible: hovered
                 ToolTip.text: Accessible.name + (Qt.platform.os === "osx" ? " (⌘F)" : " (Ctrl+F)")

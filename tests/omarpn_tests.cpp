@@ -6859,10 +6859,53 @@ private slots:
         QCOMPARE(b.saveWithHistory(), full);
     }
 
+    void desktopTypedHistory() {
+        Backend b;
+        CalculatorView view(b);
+        b.press("paste", "32_degF");
+        view.press("unit:degC");
+        b.press("paste", "(2,3)");
+        view.press("conj");
+        b.press("paste", "[1 2 3]");
+        view.press("neg");
+        b.press("paste", "255");
+        view.press("r2b");
+        const auto values = b.results(true);
+        QCOMPARE(values.size(), 4);
+        QCOMPARE(values.at(0).value, QString("0_degC"));
+        QCOMPARE(values.at(1).value, QString("(2,-3)"));
+        QCOMPARE(values.at(2).value, QString("[-1 -2 -3]"));
+        QVERIFY(values.at(3).value.startsWith('#'));
+        view.press("clear");
+        Backend reopened;
+        QVERIFY(reopened.restore(b.saveWithHistory()));
+        CalculatorView restored(reopened);
+        for (const auto &row : values) {
+            QVERIFY(restored.recallResult(QString::number(row.number)));
+            QCOMPARE(reopened.press("copy").copyText, row.value);
+        }
+        QCOMPARE(reopened.results().size(), 4);
+    }
+
+    void historyBrowser_data() {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<bool>("light");
+        QTest::newRow("minimum") << QSize(292, 440) << true;
+        QTest::newRow("default") << QSize(416, 620) << false;
+        QTest::newRow("tall") << QSize(416, 900) << false;
+    }
+
     void historyBrowser() {
+        QFETCH(QSize, size);
+        QFETCH(bool, light);
         QTemporaryDir dir;
+        if (light) {
+            QVERIFY(QDir(dir.path()).mkdir("theme"));
+            QVERIFY(write(dir.filePath("theme/colors.toml"), "mode = \"light\"\nbackground = \"#ffffff\"\nforeground = \"#111111\"\n"));
+        }
         Translator translator(dir.filePath("language"));
         Theme theme(dir.path());
+        QCOMPARE(theme.light(), light);
         Backend b;
         CalculatorView view(b);
         for (auto key : {"2", "sqrt", "3", "enter", "4", "*", "clear"}) view.press(key);
@@ -6875,7 +6918,7 @@ private slots:
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
-        window->resize(292, 440);
+        window->resize(size);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
@@ -6891,6 +6934,8 @@ private slots:
             QVERIFY(QRect(QPoint(), window->size()).contains(point));
             QTest::mouseClick(window, Qt::LeftButton, {}, point);
         };
+        QTest::keyClick(window, Qt::Key_F9);
+        QVERIFY(!menu->property("visible").toBool());
         const auto before = b.saveWithHistory();
         QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
         QTRY_VERIFY(search->hasActiveFocus());
@@ -6920,6 +6965,17 @@ private slots:
         QCOMPARE(b.results().size(), 2);
         QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         QVERIFY(b.rows().isEmpty());
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        click(item(content, "settings-back"));
+        QTRY_VERIFY(search->hasActiveFocus());
+        QTRY_VERIFY(item(list, "historyRow-2"));
+        click(item(list, "historyRow-2"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(), QStringList{"12"});
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
         QTRY_VERIFY(search->hasActiveFocus());
         const auto afterUndo = b.saveWithHistory();

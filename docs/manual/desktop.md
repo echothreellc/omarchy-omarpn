@@ -2,7 +2,7 @@
 
 [Manual](README.md) · [Command-line calculator →](cli.md)
 
-[Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
+[Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Calculation history](#calculation-history) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
 
 To check the desktop version from a shell, run `omarpn --version` or
 `omarpn -v`. Either flag works anywhere before `--` without a graphical display.
@@ -84,6 +84,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | X, P, R | Swap, π, square root |
 | S, C, T | Sine, cosine (outside hexadecimal entry), tangent |
 | Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
+| Ctrl+F | Find a saved result in [calculation history](#calculation-history) |
 | Ctrl+0 (zero), ⌘0 on macOS | Restore the floating window to 416 × 620 without changing the calculation |
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
@@ -139,6 +140,42 @@ Numbers retain their stored precision, including exact fractions such as
 `1/3`. A single bracketed matrix such as `[[10 20][30 40]]` still occupies
 one stack level.
 
+## Calculation history
+
+Press **Ctrl+F** (**⌘F** on macOS) or tap the clock at the right of the
+status bar. The newest result appears first. Type to search the calculation
+or its value. Try `sqrt` or `√`, `*` or `×`, part of a number, or an exact
+result number such as `#12`. Search ignores case and includes digits beyond
+the current display precision.
+
+Try `3 Enter 4 + 5 ×`. History saves both `3 4 +` → **7** and `7 5 *` → **35**.
+Clear the stack, open history, search for `3 4 +` and press **Enter** to put
+**7** back at X. **Ctrl+Z** undoes just the recall.
+
+| Action | Keyboard | Touch or mouse |
+| --- | --- | --- |
+| Browse | Up and Down | Scroll |
+| Recall a saved result | Enter | Tap its row or choose **Recall** |
+| Inspect the selected result | Space with an empty search | Hold a row or choose **Inspect** |
+| Copy the stored value | Ctrl+C with no search text selected | **Copy** |
+| Return from inspection | Esc | **Back** |
+| Close history | Esc | **Close** |
+
+Recall uses the original value, including exact fractions, units, word type,
+complex components and array cells. Recalling a random result gives the same
+draw. If an entry is in progress, recall finishes it first. Undo restores the
+entry. A full stack or invalid entry leaves the calculation unchanged.
+
+The desktop saves the last 100 calculation results across launches, separately
+from terminal sessions. Each successful operation saves its result at X,
+including constants, conversions and statistical calculations. Typing, paste,
+stack changes, register access, mode changes, failed operations and recalls
+do not add rows. Undo, redo and clearing the stack leave history intact.
+
+To remove all saved calculations, choose **Clear** in history and confirm.
+This also removes rows outside the current search. The stack and undo history
+stay intact. Clearing history cannot be undone.
+
 ## Undo and redo
 
 Swipe or click and drag horizontally across the stack, then release. Move at least 32 pixels **right to undo** or **left to redo**. A swipe treats a number and its Enter as one step. After typing `56`, swipe right to remove the whole entry. To remove just the 6, tap **← x↔y**, press **Left** then **E**, or use **Ctrl+Z**.
@@ -193,7 +230,8 @@ Open **☰** or press **F12**. The four display settings sit between **Stack Ins
 ## Desktop autosave
 
 After about two seconds without changes, OmaRPN saves the stack,
-unfinished input, memory, statistics, modes, settings and undo/redo history.
+unfinished input, memory, statistics, modes, settings, calculation results
+and undo/redo history.
 Closing normally saves pending changes immediately. After a crash, the app
 restores the last completed save. Changes since that save can be lost.
 
