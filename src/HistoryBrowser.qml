@@ -60,7 +60,8 @@ ColumnLayout {
     function deleteSelection() {
         const index = list.currentIndex
         if (!selected) return
-        if (variables ? !sourceView.deleteVariable(selected.number) : !sourceView.deleteResult(selected.number)) return
+        const removed = variables ? sourceView.deleteVariable(selected.number) : sourceView.deleteResult(selected.number)
+        if (!removed) return
         entries = variables ? sourceView.variables() : sourceView.history()
         list.currentIndex = Math.min(index, list.count - 1)
         if (!list.count) search.forceActiveFocus()
@@ -185,7 +186,7 @@ ColumnLayout {
         id: list
         visible: !browser.storing
         objectName: "historyList"
-        // Index zero is the latest match, just like X in the stack.
+        // Index zero is the first name or the newest calculation.
         verticalLayoutDirection: browser.variables ? ListView.TopToBottom : ListView.BottomToTop
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -206,9 +207,10 @@ ColumnLayout {
                 if (!event.isAutoRepeat) browser.deleteSelection()
             } else if (event.key === Qt.Key_Home) currentIndex = browser.variables ? 0 : count - 1
             else if (event.key === Qt.Key_End) currentIndex = browser.variables ? count - 1 : 0
-            else if (event.key === Qt.Key_PageUp) currentIndex = browser.variables ? Math.max(0, currentIndex - pageSize) : Math.min(count - 1, currentIndex + pageSize)
-            else if (event.key === Qt.Key_PageDown) currentIndex = browser.variables ? Math.min(count - 1, currentIndex + pageSize) : Math.max(0, currentIndex - pageSize)
-            else return
+            else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                const forward = (event.key === Qt.Key_PageDown) === browser.variables
+                currentIndex = Math.max(0, Math.min(count - 1, currentIndex + (forward ? pageSize : -pageSize)))
+            } else return
             event.accepted = true
         }
         readonly property string query: browser.normalize(search.text.trim())

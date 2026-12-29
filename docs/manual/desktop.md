@@ -2,7 +2,7 @@
 
 [Manual](README.md) · [Command-line calculator →](cli.md)
 
-[Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Calculation history](#calculation-history) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
+[Keypad](#keypad) · [Keyboard](#keyboard) · [Stack and memory](#stack-and-memory) · [Variables](#variables) · [Calculation history](#calculation-history) · [Undo and redo](#undo-and-redo) · [Stack Inspector](#stack-inspector) · [Display and settings](#display-and-settings) · [Desktop autosave](#desktop-autosave) · [Correcting an error](#correcting-an-error)
 
 To check the desktop version from a shell, run `omarpn --version` or
 `omarpn -v`. Either flag works anywhere before `--` without a graphical display.
@@ -84,6 +84,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | X, P, R | Swap, π, square root |
 | S, C, T | Sine, cosine (outside hexadecimal entry), tangent |
 | Backspace, Delete | Backspace erases a digit or drops x when idle. Delete drops the entry or x. |
+| Alt+M | Open [Variables](#variables) (Option+M on macOS) |
 | Ctrl+F | Find a saved result in [calculation history](#calculation-history) |
 | Ctrl+0 (zero), ⌘0 on macOS | Restore the floating window to 416 × 620 without changing the calculation |
 | Ctrl+Delete | Clear stack |
@@ -140,6 +141,32 @@ Numbers retain their stored precision, including exact fractions such as
 `1/3`. A single bracketed matrix such as `[[10 20][30 40]]` still occupies
 one stack level.
 
+## Variables
+
+Press **Alt+M** (**Option+M** on macOS) or choose **☰ → Variables**.
+Names appear in alphabetical order. Search ignores case, but storage preserves
+it. Press **Tab** to focus the list. Use the arrow keys, Home, End or Page Up
+and Page Down to navigate. Clicking a row selects it.
+
+- **Inspect** or **Space** in the list shows the stored object. Copy returns
+  to the selection. **Back** cancels inspection.
+- **Store** moves X into a name. Type a new [variable name](objects.md#named-variables)
+  or keep the selected one and confirm **Replace**. The calculator removes
+  X from the stack only after the store succeeds.
+- **Recall** or **Enter** pushes a copy and closes Variables. Recalling a
+  program retrieves its contents without running it.
+
+Try entering **7** and choosing **Store**. Type `radius` and press Enter.
+The 7 leaves the stack. Choose **Recall** to put it back. To keep a copy
+while storing, press Enter once to finish typing and again to duplicate X
+before you open Variables.
+
+**Delete** removes the selection immediately. Delete and Backspace also
+remove the selected name when the list has focus. In a text field they edit
+the text. Close Variables and use **Ctrl+Z** (**⌘Z** on macOS) to undo a
+store, recall or deletion. Desktop variables persist across launches and
+are separate from CLI and TUI sessions.
+
 ## Calculation history
 
 Press **Ctrl+F** (**⌘F** on macOS) or tap the clock at the right of the
@@ -183,7 +210,9 @@ including constants, conversions and statistical calculations. Typing, paste,
 stack changes, register access, mode changes, failed operations and recalls
 do not add rows. Undo, redo and clearing the stack leave history intact.
 
-With the list focused, **Delete** or **Backspace** immediately removes the highlighted result. Other results keep their numbers. Stack undo cannot restore deleted results.
+With the list focused, **Delete** or **Backspace** immediately removes the
+highlighted result. Other results keep their numbers. Stack undo cannot
+restore deleted results.
 
 To remove all saved calculations, choose **Clear** in history and confirm.
 This also removes rows outside the current search. The stack and undo history

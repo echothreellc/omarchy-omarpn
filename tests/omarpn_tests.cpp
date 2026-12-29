@@ -7030,107 +7030,11 @@ private slots:
 
     void variablesBrowser_data() { historyBrowser_data(); }
 
-    void variablesBrowser() {
-        QFETCH(QSize, size);
-        QFETCH(bool, light);
-        QTemporaryDir dir;
-        if (light) {
-            QVERIFY(QDir(dir.path()).mkdir("theme"));
-            QVERIFY(write(dir.filePath("theme/colors.toml"), "mode = \"light\"\nbackground = \"#ffffff\"\nforeground = \"#111111\"\n"));
-        }
-        Translator translator(dir.filePath("language"));
-        Theme theme(dir.path());
-        QCOMPARE(theme.light(), light);
-        Backend b;
-        CalculatorView view(b);
-        for (auto name : {"zebra", "alpha"}) {
-            b.press("paste", "1/3_m");
-            b.press("sto", name);
-        }
-        QQmlApplicationEngine engine;
-        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
-        engine.rootContext()->setContextProperty("translator", &translator);
-        engine.rootContext()->setContextProperty("theme", &theme);
-        engine.rootContext()->setContextProperty("calculator", &view);
-        engine.load(QUrl("qrc:/Main.qml"));
-        QVERIFY(!engine.rootObjects().isEmpty());
-        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window);
-        window->resize(size);
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-        window->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window));
-        auto *menu = window->findChild<QObject *>("settings");
-        QVERIFY(menu);
-        auto *content = menu->property("contentItem").value<QQuickItem *>();
-        auto *search = item(content, "historySearch");
-        auto *list = item(content, "historyList");
-        QVERIFY(search && list);
-        auto click = [&](QQuickItem *button) {
-            // Switching between history and inspection resizes the popup.
-            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
-            window->update();
-            QVERIFY(frame.wait());
-            QVERIFY(button && button->isVisible());
-            const auto point = button->mapToScene(button->boundingRect().center()).toPoint();
-            QVERIFY(QRect(QPoint(), window->size()).contains(point));
-            QTest::mouseClick(window, Qt::LeftButton, {}, point);
-        };
-        QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
-        QTRY_VERIFY(search->hasActiveFocus());
-        QTRY_COMPARE(list->property("count").toInt(), 2);
-        QCOMPARE(view.variables().first().toMap()["number"].toString(), QString("alpha"));
-        search->setProperty("text", "ZE");
-        QTRY_COMPARE(list->property("count").toInt(), 1);
-        QTest::keyClick(window, Qt::Key_Tab);
-        QTRY_VERIFY(list->hasActiveFocus());
-        QTest::keyClick(window, Qt::Key_Escape);
-        QTRY_VERIFY(!menu->property("visible").toBool());
-        QTest::keyClick(window, Qt::Key_F12);
-        QTRY_VERIFY(menu->property("visible").toBool());
-        click(item(content, "option-variables"));
-        QTRY_VERIFY(search->hasActiveFocus());
-        QTRY_COMPARE(list->property("count").toInt(), 2);
-        auto *store = item(content, "variableStore");
-        QVERIFY(store && !store->isEnabled());
-        click(item(content, "historyInspect"));
-        QTRY_VERIFY(menu->property("inspectingResult").toBool());
-        QCOMPARE(item(content, "inspectedLevel")->property("text").toString(), QString("alpha"));
-        click(item(content, "copy-literal"));
-        QTRY_VERIFY(search->hasActiveFocus());
-        QVERIFY(b.rows().isEmpty());
-        click(item(content, "historyRecall"));
-        QTRY_VERIFY(!menu->property("visible").toBool());
-        QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
-        QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
-        QTRY_VERIFY(search->hasActiveFocus());
-        click(store);
-        auto *field = item(content, "variableName");
-        QTRY_VERIFY(field && field->hasActiveFocus());
-        field->setProperty("text", "sin");
-        QTest::keyClick(window, Qt::Key_Return);
-        QCOMPARE(b.error(), QString("Invalid variable name"));
-        field->setProperty("text", "distance");
-        QTest::keyClick(window, Qt::Key_Return);
-        QTRY_VERIFY(list->hasActiveFocus());
-        QVERIFY(b.variables().contains("distance"));
-        QVERIFY(b.rows().isEmpty());
-        b.press("9");
-        click(store);
-        QTRY_VERIFY(field->hasActiveFocus());
-        QCOMPARE(field->property("text").toString(), QString("distance"));
-        click(item(content, "variableSubmit"));
-        QVERIFY(b.editing());
-        click(item(content, "variableSubmit"));
-        QTRY_COMPARE(b.variables().value("distance").toString(), QString("9"));
-        QTRY_VERIFY(list->hasActiveFocus());
-        QTest::keyClick(window, Qt::Key_Delete);
-        QVERIFY(!b.variables().contains("distance"));
-        QTRY_COMPARE(list->property("count").toInt(), 2);
-        QVERIFY(warnings.isEmpty());
-    }
+    void variablesBrowser() { browserWindow(true); }
+    void historyBrowser() { browserWindow(false); }
 
-    void historyBrowser() {
+private:
+    void browserWindow(bool variables) {
         QFETCH(QSize, size);
         QFETCH(bool, light);
         QTemporaryDir dir;
@@ -7143,7 +7047,14 @@ private slots:
         QCOMPARE(theme.light(), light);
         Backend b;
         CalculatorView view(b);
-        for (auto key : {"2", "sqrt", "3", "enter", "4", "*", "clear"}) view.press(key);
+        if (variables) {
+            for (auto name : {"zebra", "alpha"}) {
+                b.press("paste", "1/3_m");
+                b.press("sto", name);
+            }
+        } else {
+            for (auto key : {"2", "sqrt", "3", "enter", "4", "*", "clear"}) view.press(key);
+        }
         QQmlApplicationEngine engine;
         QSignalSpy warnings(&engine, &QQmlEngine::warnings);
         engine.rootContext()->setContextProperty("translator", &translator);
@@ -7173,6 +7084,79 @@ private slots:
             QVERIFY(QRect(QPoint(), window->size()).contains(point));
             QTest::mouseClick(window, Qt::LeftButton, {}, point);
         };
+        if (variables) {
+            QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
+            QTRY_VERIFY(search->hasActiveFocus());
+            QTRY_COMPARE(list->property("count").toInt(), 2);
+            QCOMPARE(view.variables().first().toMap()["number"].toString(), QString("alpha"));
+            search->setProperty("text", "ZE");
+            QTRY_COMPARE(list->property("count").toInt(), 1);
+            QTest::keyClick(window, Qt::Key_Tab);
+            QTRY_VERIFY(list->hasActiveFocus());
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QTest::keyClick(window, Qt::Key_F12);
+            QTRY_VERIFY(menu->property("visible").toBool());
+            click(item(content, "option-variables"));
+            QTRY_VERIFY(search->hasActiveFocus());
+            QTRY_COMPARE(list->property("count").toInt(), 2);
+            auto *store = item(content, "variableStore");
+            QVERIFY(store && !store->isEnabled());
+            click(item(content, "historyInspect"));
+            QTRY_VERIFY(menu->property("inspectingResult").toBool());
+            QCOMPARE(item(content, "inspectedLevel")->property("text").toString(), QString("alpha"));
+            click(item(content, "copy-literal"));
+            QTRY_VERIFY(search->hasActiveFocus());
+            QVERIFY(b.rows().isEmpty());
+            click(item(content, "historyRecall"));
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+            QTest::keyClick(window, Qt::Key_M, Qt::AltModifier);
+            QTRY_VERIFY(search->hasActiveFocus());
+            click(store);
+            auto *field = item(content, "variableName");
+            QTRY_VERIFY(field && field->hasActiveFocus());
+            field->setProperty("text", "sin");
+            QTest::keyClick(window, Qt::Key_Return);
+            QCOMPARE(b.error(), QString("Invalid variable name"));
+            field->setProperty("text", "distance");
+            QTest::keyClick(window, Qt::Key_Return);
+            QTRY_VERIFY(list->hasActiveFocus());
+            QVERIFY(b.variables().contains("distance"));
+            QVERIFY(b.rows().isEmpty());
+            b.press("9");
+            click(store);
+            QTRY_VERIFY(field->hasActiveFocus());
+            QCOMPARE(field->property("text").toString(), QString("distance"));
+            click(item(content, "variableSubmit"));
+            QVERIFY(b.editing());
+            click(item(content, "variableSubmit"));
+            QTRY_COMPARE(b.variables().value("distance").toString(), QString("9"));
+            QTRY_VERIFY(list->hasActiveFocus());
+            QTest::keyClick(window, Qt::Key_Delete);
+            QVERIFY(!b.variables().contains("distance"));
+            QTRY_COMPARE(list->property("count").toInt(), 2);
+            search->forceActiveFocus();
+            search->setProperty("text", "zebra");
+            QTest::keyClick(window, Qt::Key_Backspace);
+            QCOMPARE(b.variables().size(), 2);
+            click(item(content, "historyClear"));
+            QCOMPARE(b.variables().size(), 1);
+            QCOMPARE(search->property("text").toString(), QString("zebr"));
+            search->setProperty("text", "");
+            click(item(content, "historyClear"));
+            QVERIFY(b.variables().isEmpty());
+            QVERIFY(!item(content, "historyInspect")->isEnabled());
+            QVERIFY(!item(content, "historyRecall")->isEnabled());
+            b.press("5");
+            QVERIFY(store->isEnabled());
+            click(store);
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(search->hasActiveFocus());
+            QVERIFY(b.editing());
+            QVERIFY(warnings.isEmpty());
+            return;
+        }
         auto checkActions = [&](bool available) {
             for (auto name : {"historyInspect", "historyCopy", "historyRecall"}) {
                 auto *button = item(content, name);
@@ -7353,6 +7337,7 @@ private slots:
         QCOMPARE(warnings.size(), 0);
     }
 
+private slots:
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;

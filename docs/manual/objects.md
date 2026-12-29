@@ -6,6 +6,8 @@
 
 ## Named variables
 
+For the desktop, see [Variables](desktop.md#variables).
+
 Use `sto` to move the top value into a named variable, `rcl` to push a copy,
 and `purg` to delete the variable. Type `vars` to list names and values in
 alphabetical order. Try these lines at the interactive prompt.
