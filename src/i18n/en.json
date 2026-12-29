@@ -495,7 +495,7 @@
   "Check whether bit x of y is set.": "Check whether bit x of y is set.",
   "Memory and history": "Memory and history",
   "Store x with left shift. Tap the letter alone to recall it.": "Store x with left shift. Tap the letter alone to recall it.",
-  "Copy x or paste a number from the clipboard.": "Copy x or paste a number from the clipboard.",
+  "Copy x or paste one or more numbers.": "Copy x or paste one or more numbers.",
   "Undo one keystroke. Swipe right for a whole entry or left to redo.": "Undo one keystroke. Swipe right for a whole entry or left to redo.",
   "Example": "Example",
   "Unknown help topic: %1": "Unknown help topic: %1",

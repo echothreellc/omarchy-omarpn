@@ -2154,6 +2154,33 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         state.registers[reg] = s.last();
         return {};
     }
+    if (key == "clipboardPaste") {
+        if (s.size() >= 100) return full;
+        const auto text = payload.trimmed();
+        // Preserve whole literals containing spaces (matrices, strings, lists, etc.).
+        Value single;
+        const auto error = parseLiteral(text, single);
+        if (error.isEmpty()) {
+            s.append(single);
+            return {};
+        }
+        // Scan only as far as the available stack space. execute() rolls back
+        // both the current entry and the entire batch on any error.
+        static const QRegularExpression field(R"(\S+)", QRegularExpression::UseUnicodePropertiesOption);
+        auto fields = field.globalMatch(text);
+        if (text.isEmpty() || !fields.hasNext()) return error;
+        while (fields.hasNext()) {
+            if (s.size() >= 100) return full;
+            const auto match = fields.next();
+            if (match.capturedLength() == text.size()) return error;
+            Value number;
+            const auto invalid = parseLiteral(match.captured(), number);
+            if (!invalid.isEmpty()) return invalid;
+            if (!number.isScalar() && !number.isComplex()) return tr("Invalid number");
+            s.append(number);
+        }
+        return {};
+    }
     const bool timestamp = key == "tsec" || key == "tmsc";
     if (reg >= 0 || timestamp || key == "pi" || key == "tau" || key == "phi" || key == "euler" || key == "random" || key == "paste" || key == "enter" || key == "over") {
         if (s.size() >= 100) return full;

@@ -25,8 +25,9 @@ bool CalculatorView::motionEnabled() const {
 
 bool CalculatorView::press(const QString &key) {
     const auto action = snapshot.value("commands").toMap().value(key, key).toString();
-    const auto payload = action == "paste" ? QGuiApplication::clipboard()->text() : QString();
-    const auto result = engine.press(key, payload);
+    const auto result = action == "paste"
+        ? engine.press("clipboardPaste", QGuiApplication::clipboard()->text())
+        : engine.press(key);
     if (!result.copyText.isEmpty()) copyText(result.copyText);
     return result.stackAction;
 }

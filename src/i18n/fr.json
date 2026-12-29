@@ -495,7 +495,7 @@
   "Check whether bit x of y is set.": "Vérifie si le bit x de y est actif.",
   "Memory and history": "Mémoire et historique",
   "Store x with left shift. Tap the letter alone to recall it.": "Enregistre x avec la flèche gauche. Touchez la lettre seule pour le rappeler.",
-  "Copy x or paste a number from the clipboard.": "Copie x ou colle un nombre du presse-papiers.",
+  "Copy x or paste one or more numbers.": "Copier x ou coller un ou plusieurs nombres.",
   "Undo one keystroke. Swipe right for a whole entry or left to redo.": "Annule une frappe. Balayez vers la droite pour annuler une saisie ou vers la gauche pour rétablir.",
   "Example": "Exemple",
   "Unknown help topic: %1": "Rubrique inconnue : %1",

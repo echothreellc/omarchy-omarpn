@@ -49,7 +49,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 
 | Key | Function |
 | --- | --- |
-| CPY / PST | Copy the current number or paste a single number |
+| CPY / PST | Copy the current number or paste one or more numbers |
 | MOD | y modulo x |
 | x! | Factorial |
 | LOGₓ | Logarithm of y in base x |
@@ -87,7 +87,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | Ctrl+0 (zero), ⌘0 on macOS | Restore the floating window to 416 × 620 without changing the calculation |
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
-| Ctrl+C, Ctrl+V | Copy top, paste a single number |
+| Ctrl+C, Ctrl+V | Copy top, paste one or more numbers |
 | ?, Esc or Ctrl+G, Ctrl+Q | Help, [cancel](README.md#cancelling-an-interaction) a mode or unfinished entry or close a dialog, quit |
 
 ## Stack and memory
@@ -114,6 +114,30 @@ On Qt 6.12 and later, OmaRPN also honors the system reduced-motion preference.
 - **← A** stores x in A without removing it. Tap **A** to recall. B–F work the same way.
 - x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
 - % keeps the base. Try `80 Enter 15 % +` for 80 plus 15% (92).
+
+### Paste numbers from a spreadsheet
+
+Copy a column or a rectangular range, then press **Ctrl+V** (**⌘V** on
+macOS) or tap **2nd** then **PST**. OmaRPN reads across each row from
+left to right, then down to the next row. Spaces, tabs and line breaks
+separate values. Blank cells are skipped. Use a decimal point and omit
+thousands separators.
+
+For example, paste these two rows onto an empty stack.
+
+```text
+10  20
+30  40
+```
+
+You get `10 20 30 40` with **40** at X and **30** at Y. **Ctrl+Z** undoes
+the entire paste, including the completion of any entry you were typing.
+A bad value or a batch that would exceed 100 stack levels leaves the stack
+and your entry unchanged. Pasting never runs commands.
+
+Numbers retain their stored precision, including exact fractions such as
+`1/3`. A single bracketed matrix such as `[[10 20][30 40]]` still occupies
+one stack level.
 
 ## Undo and redo
 

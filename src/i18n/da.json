@@ -495,7 +495,7 @@
   "Check whether bit x of y is set.": "Undersøg om bit x i y er sat.",
   "Memory and history": "Hukommelse og historik",
   "Store x with left shift. Tap the letter alone to recall it.": "Gem x med venstre skift. Tryk kun på bogstavet for at hente det.",
-  "Copy x or paste a number from the clipboard.": "Kopiér x eller indsæt et tal fra udklipsholderen.",
+  "Copy x or paste one or more numbers.": "Kopiér x eller indsæt et eller flere tal.",
   "Undo one keystroke. Swipe right for a whole entry or left to redo.": "Fortryd ét tastetryk. Stryg til højre for en hel indtastning eller til venstre for at gentage.",
   "Example": "Eksempel",
   "Unknown help topic: %1": "Ukendt hjælpeemne: %1",

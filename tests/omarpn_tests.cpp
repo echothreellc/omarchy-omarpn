@@ -4752,6 +4752,62 @@ private slots:
         QCOMPARE(copy.rows().last(), QString("-12.5"));
     }
 
+    void clipboardBatch() {
+        Backend b;
+        b.press("9");
+        b.press("square");
+        b.press("4");
+        const QString precise = "1.23456789012345678901234567890123456789";
+        b.press("clipboardPaste", "  12\t-3.5\r\n\n2e2  1/3_m\t" + precise + "  ");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.rows().mid(0, 5), QStringList({"81", "4", "12", "-3.5", "200"}));
+        QCOMPARE(b.press("copy").copyText, precise);
+        const auto pasted = b.save();
+        b.press("undo");
+        QVERIFY(b.editing());
+        QCOMPARE(b.rows(), QStringList({"81", "4"}));
+        const auto undone = b.saveWithHistory();
+        for (const auto &bad : {" ", "bad", "1 2 bad 3", "1 2 +", "3 clear", "1 2 1e", "1 [2]", "3 4 1/0"}) {
+            b.press("clipboardPaste", bad);
+            QVERIFY2(!b.error().isEmpty(), bad);
+            QCOMPARE(b.saveWithHistory(), undone);
+        }
+        b.press("redo");
+        QCOMPARE(b.save(), pasted);
+        b.press("drop");
+        QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        b.press("lastx");
+        QCOMPARE(b.press("copy").copyText, QString("9"));
+        b.press("clear");
+        b.press("clipboardPaste", "1 2");
+        QCOMPARE(b.rows(), QStringList({"1", "2"}));
+        b.press("-");
+        QCOMPARE(b.rows(), QStringList{"-1"});
+        b.press("clipboardPaste", "(3,4) #10d");
+        QCOMPARE(b.error(), QString());
+        QCOMPARE(b.rows().size(), 3);
+        b.press("clipboardPaste", "[[1 2][3 4]]");
+        QCOMPARE(b.press("copy").copyText, QString("[[1 2][3 4]]"));
+    }
+
+    void clipboardBatchCapacity() {
+        Backend b;
+        b.press("7");
+        const auto before = b.saveWithHistory();
+        b.press("clipboardPaste", QString("1\n").repeated(100));
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("clipboardPaste", QString("1\n").repeated(99));
+        QCOMPARE(b.rows().size(), 100);
+        const auto full = b.saveWithHistory();
+        b.press("clipboardPaste", "2 3");
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+        b.press("undo");
+        QVERIFY(b.editing());
+        QCOMPARE(b.rows(), QStringList{"7"});
+    }
+
     void angleSelector() {
         Backend b;
         b.press("9");
@@ -7093,6 +7149,21 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(), QString("2"));
         secondary("paste");
         QCOMPARE(backend.rows(), QStringList({"2","2"}));
+        const auto beforePaste = backend.save();
+        QGuiApplication::clipboard()->setText("10\t20\r\n30  40");
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(backend.rows(), QStringList({"2", "2", "10", "20", "30", "40"}));
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(backend.save(), beforePaste);
+        secondary("paste");
+        QCOMPARE(backend.rows(), QStringList({"2", "2", "10", "20", "30", "40"}));
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(backend.save(), beforePaste);
+        QGuiApplication::clipboard()->setText("10\tbad\n30");
+        const auto priorHistory = backend.saveWithHistory();
+        secondary("paste");
+        QVERIFY(!backend.error().isEmpty());
+        QCOMPARE(backend.saveWithHistory(), priorHistory);
         QGuiApplication::clipboard()->setText("32_°F");
         secondary("paste");
         QCOMPARE(backend.rows().last(), QString("32_degF"));
