@@ -44,6 +44,13 @@ printf '### [%s](https://github.com/%s/releases/tag/%s)\n' "$tag" "$repo" "$tag"
 bin/release-notes "$tag" < ROADMAP.md
 ```
 
+- [ ] Build the candidate with `bin/build` and review every
+  [screenshot](../screenshots/) against it before opening the PR. Check both
+  desktop themes, shifted key labels and icons. Replay the CLI and TUI examples
+  with an isolated profile and check the results, help text and visible version.
+  Recapture stale images, then check the rendered README and manual for
+  clipping, broken links and accurate alt text.
+
 - [ ] Update [README.md](../../README.md#install-on-omarchy) with both package
   links, filenames, bundled executables and the matching `SHA256SUMS` link.
   Update the tag and package filename in the [optional GitHub CLI verification
