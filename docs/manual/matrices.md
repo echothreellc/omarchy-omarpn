@@ -111,7 +111,7 @@ four different values. Use `same` to compare both shape and contents.
 ```sh
 omarpn-cli '[1 2] [[1 2]] same'                    # 0
 omarpn-cli '[[1 2] [3 4]] data sto data rcl'       # [[1 2][3 4]]
-omarpn-cli --full '[1/3 -2 4e-3] stoA clear A'     # [1/3 -2 0.004]
+omarpn-cli --full '[1/3 -2 4e-3] stoA A'     # [1/3 -2 0.004]
 ```
 
 Use spaces between elements. Matrix rows can touch or have whitespace

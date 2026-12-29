@@ -68,7 +68,9 @@ and stays separate from terminal sessions.
 
 Open OmaRPN from Finder or Spotlight. Pin it using **Options → Keep in
 Dock**. Try **3**, **Return**, **4**, **+** and expect **7**. Use
-**Command+C** and **Command+V** to copy and paste a value. See the
+**Command+C** and **Command+V** to copy and paste a value. Press **Command+F** to search
+[calculation history](desktop.md#calculation-history) or **Option+M** to open
+[Variables](desktop.md#variables). See the
 [desktop manual](desktop.md) for the keypad and stack controls.
 
 ### Build a self-contained app

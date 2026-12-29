@@ -9,7 +9,7 @@ OmaRPN is a scientific calculator for [Omarchy](https://omarchy.org/) that uses 
 
 ## Desktop calculator
 
-Run `omarpn`. Use the keyboard or tap the two colored shift keys to reach scientific functions. The calculator follows your Omarchy theme and restores your stack when you reopen it. Press **Ctrl+F** to [find and recall a past result](docs/manual/desktop.md#calculation-history) at full precision.
+Run `omarpn`. Use the keyboard or tap the two colored shift keys to reach scientific functions. The calculator follows your Omarchy theme and restores your stack when you reopen it. Press **Ctrl+F** to [find and recall a past result](docs/manual/desktop.md#calculation-history) at full precision. Press **Alt+M** to [inspect, store or recall named variables](docs/manual/desktop.md#variables).
 
 <p align="center">
   <img src="docs/screenshots/preview-dark.png" width="360" alt="Catppuccin dark theme showing ⅓, 42 km, 3 + 4i and a two-by-two matrix">

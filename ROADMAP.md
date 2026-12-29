@@ -51,14 +51,17 @@ precision.
    after the [v0.9.0 retrospective](docs/development/releases/v0.9.0.md).
    Detect skipped conversation tests and check GHCR readiness before tagging.
    Start documentation checks with manual links and a worked example.
-3. **Candidates if capacity allows.** Choose at most one of named registers,
-   temperature differences or a focused solver accuracy fix. For solver work,
-   compare against the [approved baseline](docs/development/llm-14.md) and
-   retain every safety check. Leave the other candidates open.
+3. **Desktop memory.** Open [Variables](docs/proposals/VARIABLES.md) to
+   inspect, store and recall named objects. Across all clients, a successful
+   A–F store now removes X from the stack. Older scripts that need X after
+   storing should use `dup` first. Temperature differences and the focused
+   solver accuracy fix remain open.
 
 **Ready when** a user can paste a dataset, find and reuse a rounded result
 at full precision, undo the recall and reopen the desktop at a usable size.
-Verify the workflow at the minimum window size and with older saved sessions.
+Check that clearing variables requires confirmation and one undo restores
+all names. Verify the workflow at the minimum window size and with older
+saved sessions.
 
 **Apple silicon follow-up.** Add [native MCP for Codex](#local-mcp-server)
 to the Homebrew formula alongside the CLI and TUI. Include stdio, private Unix sockets and loopback HTTP.
@@ -252,7 +255,8 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Desktop experience
 
-- [x] Add searchable calculation history and full-precision result recall to the desktop app.
+- [x] Search [calculation history](docs/proposals/HISTORY.md), recall results at full precision and delete individual rows without renumbering the rest.
+- [x] Browse [named variables](docs/proposals/VARIABLES.md), inspect, store and recall values, delete individual names and confirm clearing all names.
 - [x] Remember the previous window size.
 - [x] Support pasting multiple numbers onto the stack in order. Leave the stack unchanged if any value is invalid or the batch exceeds capacity.
 - [ ] Add subtle visual feedback when values move between stack levels.
@@ -260,8 +264,9 @@ covers a CLI text report, tabular export and an interactive TUI view.
 ## User-defined programs and functions
 
 The shared engine and CLI support Phases 1–5. Named programs and algebraic
-functions cover the original **user-defined aliases** proposal. Phase 6 brings
-those definitions to the desktop interface.
+functions cover the original **user-defined aliases** proposal. Desktop
+Variables can inspect and recall stored definitions. Editing and running
+them from the desktop remain open.
 
 - [ ] **6. Desktop browser and editor.** Let users inspect, edit and run saved programs and functions from the GUI.
 
