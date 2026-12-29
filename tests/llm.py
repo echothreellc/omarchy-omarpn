@@ -138,8 +138,9 @@ message = {"role": "assistant", "reasoning": "private-trace", "content": '{"answ
 
 
 class Terminal:
-    def __init__(self, fd):
+    def __init__(self, fd, full_screen):
         self.fd = fd
+        self.full_screen = full_screen
         self.buffer = b""
 
     def send(self, text):
@@ -149,6 +150,13 @@ class Terminal:
         # Ctrl+L forces a complete frame even if ncurses can reuse the header.
         self.send("\x1b\x0c")
         self.expect("Stack [")
+
+    def dismiss_review(self):
+        if self.full_screen:
+            self.close_report()
+        else:
+            self.send("\x1b")
+            self.expect("omarpn>")
 
     def confirmation(self):
         raw = b""
@@ -167,6 +175,15 @@ class Terminal:
         before, _, self.buffer = self.buffer.partition(token)
         return before
 
+    def wait_for_provider(self, ready):
+        # A terminal write can block before the client dispatches the request.
+        deadline = time.monotonic() + 3
+        while not ready.is_set():
+            remaining = deadline - time.monotonic()
+            assert remaining > 0, ("provider request did not arrive", self.buffer[-500:])
+            if select.select([self.fd], [], [], min(.02, remaining))[0]:
+                self.buffer += os.read(self.fd, 65536)
+
 
 @contextmanager
 def terminal(env, *args, client=binary):
@@ -175,7 +192,7 @@ def terminal(env, *args, client=binary):
     saved = shell_modes(slave)
     with subprocess.Popen([client, *args], stdin=slave, stdout=slave, stderr=slave, env=env) as proc:
         try:
-            term = Terminal(master)
+            term = Terminal(master, client.name.endswith("-tui"))
             term.proc = proc
             term.expect("OmaRPN" if client.name.endswith("-tui") else "omarpn>")
             yield term
@@ -215,9 +232,11 @@ def check_recovery(env, server, config, native, execution):
             if mode in ("auth", "normal", "cancel"):
                 term.send("/llm inspect on\r")
                 term.expect("scrollback")
+                if not tui:
+                    term.expect("omarpn>")
             term.send("/llm test\r")
             if mode in ("cancel", "timeout"):
-                assert ready.wait(3)
+                term.wait_for_provider(ready)
                 if mode == "cancel":
                     term.proc.send_signal(signal.SIGINT)
             try:
@@ -226,6 +245,8 @@ def check_recovery(env, server, config, native, execution):
                 release.set()
             if mode in ("cancel", "timeout"):
                 assert finished.wait(2)
+            if not tui:
+                term.expect("omarpn>")
             if mode in ("auth", "normal", "cancel", "unavailable"):
                 term.send("/llm inspect\r")
                 if mode in ("auth", "normal"):
@@ -239,6 +260,8 @@ def check_recovery(env, server, config, native, execution):
                         term.expect("No inspection data")
                 else:
                     term.expect("No inspection data")
+                if not tui:
+                    term.expect("omarpn>")
             assert len(server.calls) == i + 1, (mode, server.calls)
         assert state.read_bytes() == before[0] and history.read_bytes() == before[1]
         term.send("5 +\r")
@@ -606,7 +629,7 @@ def check_tui_recovery(env, server, config):
             ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
             term.send("/ask private slow\r")
             try:
-                assert ready.wait(3)
+                term.wait_for_provider(ready)
                 waiting = term.expect("Solver request")
                 assert b"Evaluating: private slow" in waiting
                 if mode == "cancel":
@@ -701,7 +724,7 @@ def check_tui_recovery(env, server, config):
     server.mode = "normal"
 
 
-def check_unit_decision(env, server, share=False, currency=False):
+def check_unit_decision(env, server, locale, share=True, currency=True):
     server.calls.clear()
     server.mode = "units"
     server.answers = [dict(rpn="18 27 +"), dict(rpn="12 7 +")]
@@ -710,14 +733,12 @@ def check_unit_decision(env, server, share=False, currency=False):
         term.expect("Answer:")
         term.expect("45")
         term.expect("Discard")
-        term.send("\x1b")
-        time.sleep(.12)
+        term.dismiss_review()
         term.send("/ask Total of $12 and $7?\r")
         term.expect("Answer:")
         term.expect("19")
         term.expect("Discard")
-        term.send("\x1b")
-        time.sleep(.12)
+        term.dismiss_review()
         term.send("/ask Which gallon?\r")
         term.expect("Unit classification is unclear")
         term.expect("Round 1 of 4, edit your question to clarify it.")
@@ -728,18 +749,31 @@ def check_unit_decision(env, server, share=False, currency=False):
     assert [call[1] for call in calls] == [
         "/v1/systemone", "/v1/systemone", "/api/chat", "/v1/systemone", "/api/chat", "/v1/systemone"]
     first, second, solver, _, money, _ = [call[3] for call in calls]
+    country = locale["country"]
+    code = locale["countryCode"]
+    regional = f"{country}, {code}" if len(code) == 2 else country
+    share = share and locale["language"] != "C" and bool(code)
+    currency = currency and locale["language"] != "C" and locale["currency"] not in ("", "XXX")
     prompt = money["messages"][0]["content"]
-    assert ("Use USD unless another currency is specified." in prompt) == currency
-    assert ("United States, US" in prompt) == share
+    assert ("unless another currency is specified." in prompt) == currency
+    if currency:
+        assert f'Use {locale["currency"]} unless another currency is specified.' in prompt
+    assert ("Use local conventions" in prompt) == share
+    if share:
+        assert f"Use local conventions ({regional})" in prompt
     for prompt in (first["questions"]["ambiguous"]["instructions"],
                    second["questions"]["units"]["instructions"]):
-        assert ("Locale country: United States." in prompt) == share
+        assert ("Locale country:" in prompt) == share
+        if share:
+            assert f"Locale country: {country}." in prompt
     instructions = solver["messages"][0]["content"]
-    assert ("Use local conventions (United States, US) for regional units unless otherwise specified." in instructions) == share
+    assert ("Use local conventions" in instructions) == share
+    if share:
+        assert f"Use local conventions ({regional}) for regional units unless otherwise specified." in instructions
     assert "Locale country:" not in instructions
     for _, path, _, body in server.calls:
         if body is not money or not currency:
-            assert "Use USD" not in json.dumps(body) and "unless another currency" not in json.dumps(body)
+            assert "unless another currency" not in json.dumps(body)
         if path == "/api/embed" or not share:
             assert ", US)" not in json.dumps(body)
             assert "United States" not in json.dumps(body) and "Use local conventions" not in json.dumps(body)
@@ -763,14 +797,12 @@ def check_parity(env, server):
             if client == binary:
                 term.expect("Suggested unit (unverified)")
             term.expect("Discard")
-            term.send("\x1b")
-            time.sleep(.12)
+            term.dismiss_review()
             term.send("/ask sine of 30 degrees\r")
             term.expect("Answer:")
             term.expect("0.5 (DEG)")
             term.expect("Discard")
-            term.send("\x1b")
-            time.sleep(.12)
+            term.dismiss_review()
     assert len(solver_calls(server)) == 4 and solver_calls(server)[:2] == solver_calls(server)[2:]
     assert solver_calls(server)[0][3]["messages"][1]["content"] == "Convert 5 feet 8 inches to centimeters."
     instructions = solver_calls(server)[1][3]["messages"][0]["content"]
@@ -795,8 +827,7 @@ def check_tui_ask(env, server):
         term.expect("Scroll")
         term.send(" !! /quit\r")
         term.expect("fixture unsupported")
-        term.send("\x1b")
-        time.sleep(.12)
+        term.dismiss_review()
         term.send("45678 1 +\r")
         term.expect("45679")
     assert len(solver_calls(server)) == 2
@@ -875,7 +906,7 @@ def check_ask(env, server, config):
             server.mode = "cancel"
             term.send("/ask cancellable\r")
             term.expect("Solver request 1")
-            assert ready.wait(3)
+            term.wait_for_provider(ready)
             term.send(key)
             try:
                 term.expect("Cancelled")
@@ -1237,7 +1268,7 @@ highlight = {highlight}
         with terminal(env, "--fresh") as term:
             term.send("/llm capabilities test\r")
             try:
-                assert ready.wait(3)
+                term.wait_for_provider(ready)
                 term.expect("[1/7]")
                 term.expect("Model listing")
                 term.expect("Cancel")
@@ -1305,16 +1336,20 @@ highlight = {highlight}
     if native and highlight == "on" and vectors:
         original = config.read_text()
         config.write_text(original.replace("classifier", "nimble:latest"))
-        check_unit_decision(env, server)  # C locale has no country.
+        driver = binary.with_name("omarpn_llm_driver")
+        locale = json.loads(subprocess.check_output([driver, "--locale"], env=env))
+        # Qt on macOS uses the system locale even when LC_ALL names another one.
+        check_unit_decision(env, server, locale)
         regional = dict(env, LC_ALL="en_US.UTF-8")
+        locale = json.loads(subprocess.check_output([driver, "--locale"], env=regional))
         defaults = config.read_text()
-        check_unit_decision(regional, server, share=True, currency=True)
+        check_unit_decision(regional, server, locale)
         config.write_text(defaults + "llm_share_country = off\n")
-        check_unit_decision(regional, server, currency=True)
+        check_unit_decision(regional, server, locale, share=False)
         config.write_text(defaults + "llm_share_currency = off\n")
-        check_unit_decision(regional, server, share=True)
+        check_unit_decision(regional, server, locale, currency=False)
         config.write_text(defaults + "llm_share_country = off\nllm_share_currency = off\n")
-        check_unit_decision(regional, server)
+        check_unit_decision(regional, server, locale, share=False, currency=False)
         config.write_text(original)
     if highlight == "on":
         server.calls.clear()
@@ -1417,20 +1452,21 @@ highlight = {highlight}
                 with terminal(private_env, "--fresh", client=binary.with_name("omarpn-cli")) as first, \
                         terminal(private_env, "--fresh") as second:
                     first.send("/llm retrieval rebuild\r")
-                    assert server.started.wait(3)
+                    first.wait_for_provider(server.started)
                     # SQLite remains writable while the first provider call is blocked.
                     db = sqlite3.connect(cache, timeout=0)
                     db.execute("BEGIN IMMEDIATE")
                     db.rollback()
                     db.close()
                     second.send("/llm retrieval rebuild\r")
-                    time.sleep(.25)
-                    server.release.set()
+                    try:
+                        second.expect("Waiting for another retrieval build.")
+                    finally:
+                        server.release.set()
                     first.expect("ready")
                     second.expect("ready")
-                    second.send("\x1b")
-                    time.sleep(.1)
-                assert len(server.calls) == count + 14
+                    second.close_report()
+                assert len(server.calls) == count + 14, (count, len(server.calls))
                 count = len(server.calls)
                 server.mode = "normal"
             cache.write_bytes(b"broken database")

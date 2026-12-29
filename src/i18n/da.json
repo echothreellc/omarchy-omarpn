@@ -168,6 +168,7 @@
   "Result unit": "Resultatets enhed",
   "Clear all cached catalog vectors?": "Ryd alle cachede katalogvektorer?",
   "Indexing batch %1 of %2. Ctrl+C or Esc cancels.": "Indekserer gruppe %1 af %2. Ctrl+C eller Esc annullerer.",
+  "Waiting for another retrieval build.": "Venter på, at et andet søgeindeks bygges.",
   "Accept": "Acceptér",
   "Edit RPN": "Rediger RPN",
   "Discard": "Forkast",

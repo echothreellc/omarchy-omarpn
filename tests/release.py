@@ -90,6 +90,7 @@ class ReleaseChecks(unittest.TestCase):
 
     def test_incomplete_install(self):
         prefix = self.root / "usr"
+        prefix.mkdir()
         docs = prefix / "share/doc/omarpn/docs"
         self.reject("manual/README.md", "bin/check-installed", prefix)
         shutil.copytree(ROOT / "docs/manual", docs / "manual")
@@ -100,10 +101,12 @@ class ReleaseChecks(unittest.TestCase):
 
         # Stand in for the installed binaries so the test needs no GUI or build.
         (prefix / "bin").mkdir()
+        false = shutil.which("false")
+        self.assertIsNotNone(false)
         for client in ("omarpn", "omarpn-cli", "omarpn-tui"):
-            (prefix / "bin" / client).symlink_to("/bin/false")
+            (prefix / "bin" / client).symlink_to(false)
         self.reject("bin/omarpn-mcp", "bin/check-installed", prefix)
-        (prefix / "bin/omarpn-mcp").symlink_to("/bin/false")
+        (prefix / "bin/omarpn-mcp").symlink_to(false)
         example = docs / "examples/hypot.rpn"
         example.write_text("#!/bin/sh\necho 4\n")
         self.reject("expected 5", "bin/check-installed", prefix)

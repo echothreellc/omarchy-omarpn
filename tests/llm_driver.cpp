@@ -222,6 +222,14 @@ int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     if (app.arguments().contains("--11g")) return interpretation();
     if (app.arguments().contains("--check-vec")) return Terminal::Llm::Cache::vectorAvailable() ? 0 : 77;
+    if (app.arguments().contains("--locale")) {
+        const auto locale = QLocale::system();
+        emitObject({{"language", locale.language() == QLocale::C ? "C" : locale.name()},
+                    {"country", QLocale::territoryToString(locale.territory())},
+                    {"countryCode", QLocale::territoryToCode(locale.territory())},
+                    {"currency", locale.currencySymbol(QLocale::CurrencyIsoCode)}});
+        return 0;
+    }
     QTemporaryDir cache;
     if (!cache.isValid()) return 2;
     // SQLite opens the cache with NOFOLLOW. macOS TMPDIR can start with /var.

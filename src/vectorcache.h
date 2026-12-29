@@ -39,7 +39,7 @@ public:
     Lease() = default;
     ~Lease();
     bool open(const QByteArray &key);
-    bool acquire(QDeadlineTimer deadline);
+    bool acquire(QDeadlineTimer deadline, std::function<void()> onWait = {});
     bool current(const QByteArray &key) const;
     bool refreshed() const;
     bool publish();

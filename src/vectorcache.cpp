@@ -195,10 +195,14 @@ bool Lease::openFile(const QByteArray &key) {
     initial = 0;
     return pread(fd,&initial,sizeof initial,0) >= 0;
 }
-bool Lease::acquire(QDeadlineTimer deadline) {
+bool Lease::acquire(QDeadlineTimer deadline, std::function<void()> onWait) {
     if (fd < 0) return false;
     while (flock(fd, LOCK_EX | LOCK_NB)) {
         if (errno != EWOULDBLOCK || deadline.hasExpired()) return false;
+        if (onWait) {
+            onWait();
+            onWait = {};
+        }
         QThread::msleep(15);
     }
     held = true;
@@ -462,7 +466,7 @@ bool read(const QByteArray &, const QMap<QString, QByteArray> &, Snapshot &) { r
 bool save(const QByteArray &, const QMap<QString, QByteArray> &, const Index &, Lease *) { return false; }
 Lease::~Lease() = default;
 bool Lease::open(const QByteArray &) { return false; }
-bool Lease::acquire(QDeadlineTimer) { return false; }
+bool Lease::acquire(QDeadlineTimer, std::function<void()>) { return false; }
 bool Lease::current(const QByteArray &) const { return false; }
 bool Lease::refreshed() const { return false; }
 bool Lease::publish() { return false; }

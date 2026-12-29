@@ -168,6 +168,7 @@
   "Result unit": "Ergebniseinheit",
   "Clear all cached catalog vectors?": "Alle zwischengespeicherten Katalogvektoren löschen?",
   "Indexing batch %1 of %2. Ctrl+C or Esc cancels.": "Indiziere Paket %1 von %2. Strg+C oder Esc bricht ab.",
+  "Waiting for another retrieval build.": "Warte, bis der andere Suchindex aufgebaut ist.",
   "Accept": "Annehmen",
   "Edit RPN": "RPN bearbeiten",
   "Discard": "Verwerfen",

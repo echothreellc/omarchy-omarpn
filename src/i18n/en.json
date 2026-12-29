@@ -168,6 +168,7 @@
   "Result unit": "Result unit",
   "Clear all cached catalog vectors?": "Clear all cached catalog vectors?",
   "Indexing batch %1 of %2. Ctrl+C or Esc cancels.": "Indexing batch %1 of %2. Ctrl+C or Esc cancels.",
+  "Waiting for another retrieval build.": "Waiting for another retrieval build.",
   "Accept": "Accept",
   "Edit RPN": "Edit RPN",
   "Discard": "Discard",
