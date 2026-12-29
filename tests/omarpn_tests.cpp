@@ -5708,6 +5708,44 @@ private slots:
         QVERIFY(!session.initialProperties(screen).contains("restoredSize"));
     }
 
+    void desktopVariablePersistence() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QSettings profile(home.filePath("variables.ini"), QSettings::IniFormat);
+        {
+            Backend b;
+            DesktopSession session(b, profile);
+            CalculatorView view(b);
+            b.press("paste", "1/3_m");
+            QVERIFY(view.storeVariable("lengthA").isEmpty());
+            b.press("paste", "#FFh");
+            QVERIFY(view.storeVariable("mask").isEmpty());
+            b.press("program", "twice << 2 * >>");
+            b.press("7");
+            QVERIFY(view.deleteVariable("lengthA"));
+            QVERIFY(b.editing());
+            QVERIFY(view.inspectVariable("lengthA").isEmpty());
+            QTRY_COMPARE_WITH_TIMEOUT(profile.value("session").toByteArray(), b.saveWithHistory(), 5000);
+        }
+        Backend b;
+        DesktopSession session(b, profile);
+        CalculatorView view(b);
+        QVERIFY(!b.variables().contains("lengthA"));
+        view.press("undo");
+        QCOMPARE(view.inspectVariable("lengthA")["literal"].toString(), QString("1/3_m"));
+        view.press("redo");
+        QVERIFY(!b.variables().contains("lengthA"));
+        view.press("undo");
+        QVERIFY(view.recallVariable("lengthA"));
+        QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        QVERIFY(view.recallVariable("mask"));
+        QCOMPARE(b.press("copy").copyText, QString("#255d"));
+        const auto program = view.inspectVariable("twice")["literal"].toString();
+        QVERIFY(program.contains("2 *"));
+        QVERIFY(view.recallVariable("twice"));
+        QCOMPARE(b.press("copy").copyText, program);
+    }
+
     void desktopSessionRecovery() {
         // A separate process exercises both the event-loop shutdown path and
         // abrupt termination without sharing QSettings' in-process cache.
