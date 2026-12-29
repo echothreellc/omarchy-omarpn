@@ -2157,7 +2157,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     int reg = name.size() == 1 ? QString("ABCDEF").indexOf(name) : -1;
     if (reg >= 0 && key.startsWith("sto")) {
         if (s.isEmpty()) return tr("Need X value");
-        state.registers[reg] = s.last();
+        state.registers[reg] = s.takeLast();
         return {};
     }
     if (key == "clipboardPaste") {

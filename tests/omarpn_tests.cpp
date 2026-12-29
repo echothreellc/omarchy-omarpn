@@ -192,6 +192,7 @@ private slots:
         b.configure("significant", 3);
         b.press("rad");
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "7");
         b.press("paste", "2");
@@ -518,6 +519,7 @@ private slots:
     void significantDigits() {
         Backend b;
         b.press("pi");
+        b.press("enter");
         b.press("stoA");
         const auto original = b.save();
         QCOMPARE(b.rows(), QStringList{"3.141592654"});
@@ -567,7 +569,7 @@ private slots:
         Translator translator(path);
         Backend b;
         connect(&translator, &Translator::changed, &b, &Backend::changed);
-        for (auto key : {"1", ".", "5", "stoA", "2", ".", "3"}) b.press(key);
+        for (auto key : {"1", ".", "5", "stoA", "A", "2", ".", "3"}) b.press(key);
         QCOMPARE(b.rows(), QStringList({"1.5", "2.3"}));
         const auto saved = b.save();
         QSignalSpy changed(&b, &Backend::changed);
@@ -753,6 +755,7 @@ private slots:
     void quantityStorageAndErrors() {
         Backend b;
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "width");
         b.press("paste", "1.234567890123456789_km");
@@ -819,6 +822,7 @@ private slots:
         };
         check("nsig", "0");
         b.press("paste", "42");
+        b.press("enter");
         b.press("stoA");
         add("10");
         check("psdev", "0");
@@ -1449,6 +1453,7 @@ private slots:
         b.press("/");
         check("toq", "1/3");
         QCOMPARE(b.press("copy").copyText, QString("1/3"));
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "third");
         b.press("pi");
@@ -1462,6 +1467,7 @@ private slots:
         check("/", "-1");
         b.press("tau");
         check("toqpi", "2π");
+        b.press("enter");
         b.press("stoB");
         b.press("pi");
         const auto original = b.press("copy").copyText;
@@ -1487,6 +1493,7 @@ private slots:
     void fractionErrors() {
         Backend b;
         b.press("paste", "1/3");
+        b.press("enter");
         b.press("stoA");
         b.press("7");
         const auto saved = b.save();
@@ -1538,6 +1545,7 @@ private slots:
         QCOMPARE(cells[2].toMap()["coordinate"].toString(), "[2,1]");
         QCOMPARE(cells[2].toMap()["literal"].toString(), "-2");
         b.recordResult("matrix");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "data");
         b.press("A");
@@ -1781,6 +1789,7 @@ private slots:
         b.press("sqrt");
         b.press("drop");
         b.press("paste", original);
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "data");
         b.press("paste", "'data'");
@@ -2281,6 +2290,7 @@ private slots:
         b.press("paste", "(1.23456,1e-80)");
         QCOMPARE(b.rows().last(), QString("(1.2,1e-80)"));
         QCOMPARE(b.press("copy").copyText, QString("(1.23456,1e-80)"));
+        b.press("enter");
         b.press("stoA");
         b.recordResult("pair");
         b.press("sto", "pair");
@@ -2315,6 +2325,7 @@ private slots:
     void polarDisplay() {
         Backend b;
         b.press("paste", "(1,1)");
+        b.press("enter");
         b.press("stoA");
         b.recordResult("pair");
         const auto rectangular = b.save();
@@ -2467,6 +2478,7 @@ private slots:
     void complexScientificErrors() {
         Backend b;
         b.press("paste", "(3,4)");
+        b.press("enter");
         b.press("stoA");
         auto fails = [&](QString key, QString expected) {
             const auto before = b.saveWithHistory();
@@ -2537,6 +2549,7 @@ private slots:
     void complexTrigRecovery() {
         Backend b;
         b.press("paste", "(3,4)");
+        b.press("enter");
         b.press("stoA");
         auto fails = [&](QString key, QString expected) {
             const auto before = b.saveWithHistory();
@@ -2597,7 +2610,7 @@ private slots:
         QVERIFY(!b.restore(corrupt));
         QCOMPARE(b.save(), saved);
         for (auto op : {"<", "sig+", "r->c", "fact", "r2b"}) fails(op);
-        b.press("program", "bad << stoA (0,0) / >>");
+        b.press("program", "bad << dup stoA (0,0) / >>");
         fails("call", "bad");
         b.press("0");
         fails("/");
@@ -2626,6 +2639,7 @@ private slots:
     void stringObjects() {
         Backend b;
         b.press("paste", "\"left  \"");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "\"right\"");
         b.press("+");
@@ -3182,6 +3196,7 @@ private slots:
         QCOMPARE(b.error(), QString());
         QVERIFY(b.rows().last().startsWith("{ 1.23 "));
         QCOMPARE(b.press("copy").copyText, literal);
+        b.press("enter");
         b.press("stoA");
         b.recordResult("list");
         b.press("sto", "board");
@@ -3425,6 +3440,7 @@ private slots:
         QCOMPARE(b.rows(), QStringList{"54"});
         b.press("rcl", "cube");
         QCOMPARE(b.press("copy").copyText, QString("<< 3 ^ >>"));
+        b.press("enter");
         b.press("stoA");
         b.recordResult("cube rcl");
         Backend restored;
@@ -3471,7 +3487,7 @@ private slots:
         b.press("lastarg");
         QCOMPARE(b.rows(), QStringList({"27", "3", "3"}));
 
-        b.press("program", "bad << 1 stoA 0 / >>");
+        b.press("program", "bad << 1 dup stoA 0 / >>");
         b.press("program", "loop << loop rcl eval >>");
         b.press("program", "many << " + QString("enter drop ").repeated(2500) + ">>");
         b.press("program", "budget << many rcl eval many rcl eval >>");
@@ -3755,7 +3771,7 @@ private slots:
 
     void programErrorHandlers() {
         Backend b;
-        b.press("program", "recover << iferr 7 stoA 4 0 / 99 then drop + else 100 end >>");
+        b.press("program", "recover << iferr 7 dup stoA 4 0 / 99 then drop + else 100 end >>");
         b.press("program", "nested << iferr iferr 0 inv then inv end then drop 8 end >>");
         b.press("program", "unwind << 1 2 for i iferr 3 4 for j if 1 then 0 inv end next then drop i end next >>");
         b.press("program", "pass << iferr if 1 then 5 end then 0 inv end >>");
@@ -4031,7 +4047,7 @@ private slots:
     void failedProgramsAreAtomic() {
         Backend b;
         b.press("paste", "9");
-        b.press("program", "bad << stoA 1 sig+ rad 5 temp sto 0 / >>");
+        b.press("program", "bad << dup stoA 1 sig+ rad 5 temp sto 0 / >>");
         b.press("program", "outer << 2 * bad >>");
         b.press("program", "loopA << loopB >>");
         b.press("program", "loopB << loopA >>");
@@ -4066,6 +4082,7 @@ private slots:
         b.press("sto", "radius");
         QCOMPARE(b.error(), QString("Need X value"));
         b.press("paste", "1.234567890123456789");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "radius");
         QVERIFY(b.rows().isEmpty());
@@ -4337,9 +4354,27 @@ private slots:
         }
     }
 
+    void registerStoresConsumeX() {
+        // HP 48G/GX Pocket Guide, p. 8, STO. A–F are OmaRPN shortcuts.
+        for (auto letter : QString("ABCDEF")) {
+            Backend b;
+            b.press("paste", "8");
+            b.press("paste", "1/3_m");
+            const auto before = b.save();
+            b.press("sto" + QString(letter));
+            QCOMPARE(b.rows(), QStringList{"8"});
+            b.press("undo");
+            QCOMPARE(b.save(), before);
+            b.press("redo");
+            b.press(QString(letter));
+            QCOMPARE(b.press("copy").copyText, QString("1/3_m"));
+        }
+    }
+
     void inspectStackAndRegisters() {
         Backend b;
         b.press("paste", "1.234567890123456_m");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "1/3");
         b.press("stoF");
@@ -4454,6 +4489,7 @@ private slots:
     void persistentUndoRedo() {
         Backend b;
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("sto", "length");
         b.press("paste", "12");
@@ -4676,6 +4712,7 @@ private slots:
     void pickCopiesStoredValue() {
         Backend b;
         b.press("paste", "1/3_m");
+        b.press("enter");
         b.press("stoA");
         b.press("paste", "20");
         b.press("2");
@@ -4732,7 +4769,10 @@ private slots:
         b.press("clear");
         b.press("2");
         b.press("sqrt");
-        for (auto letter : QString("ABCDEF")) b.press("sto" + QString(letter));
+        for (auto letter : QString("ABCDEF")) {
+            b.press("enter");
+            b.press("sto" + QString(letter));
+        }
         Backend copy;
         copy.restore(b.save());
         for (auto letter : QString("ABCDEF")) {
@@ -5002,7 +5042,7 @@ private slots:
         check("#4", "0.5", "^", "2");
 
         b.press("clear");
-        for (auto key : {"#", "7", "enter", "stoA", "0", ".", "4"}) b.press(key);
+        for (auto key : {"#", "7", "enter", "enter", "stoA", "0", ".", "4"}) b.press(key);
         const auto before = b.save();
         b.press("/");
         QCOMPARE(b.error(), "Division by zero");
@@ -5503,8 +5543,7 @@ private slots:
             b.press("multilineMatrices");
             b.press("paste", "1/3");
             b.press("stoB");
-            b.press("drop");
-            for (auto key : {"1", "enter", "3", "/", "stoA"}) b.press(key);
+            for (auto key : {"1", "enter", "3", "/", "enter", "stoA"}) b.press(key);
             b.press("paste", nearOne);
             b.press("drop");
             b.press("undo");
@@ -5662,7 +5701,7 @@ private slots:
                 b.configure("significant", 17);
                 QTimer::singleShot(0, qApp, &QCoreApplication::quit);
             } else {
-                for (auto key : {"4", "2", "enter", "stoA", "5", "6", "enter", "undoEntry"})
+                for (auto key : {"4", "2", "enter", "enter", "stoA", "5", "6", "enter", "undoEntry"})
                     b.press(key);
                 b.configure("group", true);
             }
@@ -5962,7 +6001,7 @@ private slots:
 
     void scienceAndMemory() {
         Backend b;
-        for (auto k : {"3","0","sin","stoA","angle","2","e","neg","3"}) b.press(k);
+        for (auto k : {"3","0","sin","enter","stoA","angle","2","e","neg","3"}) b.press(k);
         Backend copy;
         copy.restore(b.save());
         QVERIFY(!copy.degrees());
@@ -6352,8 +6391,8 @@ private slots:
 
         for (auto key : {"3", "enter", "4", "+", "left", "sqrt", "left", "A"}) a.press(key);
         const auto snapshot = a.display();
-        QCOMPARE(snapshot["rows"].toStringList(), QStringList{"49"});
-        QCOMPARE(snapshot["depth"].toInt(), 1);
+        QVERIFY(snapshot["rows"].toStringList().isEmpty());
+        QCOMPARE(snapshot["depth"].toInt(), 0);
         QVERIFY(!snapshot["editing"].toBool());
         QVERIFY(snapshot["canUndo"].toBool());
         a.press("clear");
@@ -6366,7 +6405,7 @@ private slots:
         b.press("B", copied);
         QVERIFY(b.press("sqrt").stackAction);
         QCOMPARE(b.display()["rows"].toStringList(), QStringList{"7"});
-        QCOMPARE(a.display()["rows"], snapshot["rows"]);
+        QCOMPARE(a.display()["rows"], QVariant(QStringList{"49"}));
 
         a.press("0");
         QVERIFY(a.display()["editing"].toBool());

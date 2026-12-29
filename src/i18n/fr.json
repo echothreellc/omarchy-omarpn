@@ -510,7 +510,7 @@
   "Recall register %1.": "Rappeler le registre %1.",
   "Store x in a named variable and remove x from the stack.": "Stocker x dans une variable nommée et retirer x de la pile.",
   "Exit the interactive calculator.": "Quitter la calculatrice interactive.",
-  "Store x in register %1 and keep x on the stack.": "Stocker x dans le registre %1 et garder x sur la pile.",
+  "Store x in register %1 and remove x from the stack.": "Stocker x dans le registre %1 et retirer x de la pile.",
   "Clear observations": "Effacer les observations",
   "Push the value of a named variable.": "Empiler la valeur d’une variable nommée.",
   "Convert y to the unit of x.": "Convertir y dans l’unité de x.",

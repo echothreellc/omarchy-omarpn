@@ -112,7 +112,7 @@ On Qt 6.12 and later, OmaRPN also honors the system reduced-motion preference.
 - **X 1** marks the top of the stack and **Y 2** the value below it. While typing, the editable line appears separately with a **›** marker.
 - SPC separates numbers on one editable line. Try `12 Space 4 ÷` for **3**. ENTER pushes the whole line. **← .** (EEX) starts the exponent, then ± changes its sign.
 - ROLL consumes a depth and moves that level to the top. Try `10 Space 20 Space 30 Space 3 → x↔y` to bring 10 to the top.
-- **← A** stores x in A without removing it. Tap **A** to recall. B–F work the same way.
+- **← A** moves x into A. To keep a copy, finish entry and press Enter to duplicate x first. Tap **A** to recall. B–F work the same way.
 - x↔y exchanges x and y. Backspace erases a digit or drops x when no entry is active.
 - % keeps the base. Try `80 Enter 15 % +` for 80 plus 15% (92).
 

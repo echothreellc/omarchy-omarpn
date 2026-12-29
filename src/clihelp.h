@@ -327,8 +327,8 @@ inline CommandHelp commandHelp(const QString &topic) {
     if (topic == "!" || topic == "!!") return topics.value("/history");
     const auto reg = topic.right(1);
     if (!reg.isEmpty() && QString("ABCDEF").contains(reg)) {
-        if (topic == reg) return {reg + " → x", QString("42 sto%1 drop %1 → 42").arg(reg), QObject::tr("Recall register %1.").arg(reg)};
-        if (topic == "sto" + reg) return {"x " + topic + " → x", "42 " + topic + " → 42", QObject::tr("Store x in register %1 and keep x on the stack.").arg(reg)};
+        if (topic == reg) return {reg + " → x", QString("42 sto%1 %1 → 42").arg(reg), QObject::tr("Recall register %1.").arg(reg)};
+        if (topic == "sto" + reg) return {"x " + topic + " → ∅", "42 " + topic + " " + reg + " → 42", QObject::tr("Store x in register %1 and remove x from the stack.").arg(reg)};
     }
     auto entry = topics.value(topic);
     if (QStringList{"and", "or", "xor", "not", "nand", "nor"}.contains(topic))

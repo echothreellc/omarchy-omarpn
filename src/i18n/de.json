@@ -510,7 +510,7 @@
   "Recall register %1.": "Register %1 abrufen.",
   "Store x in a named variable and remove x from the stack.": "x in einer benannten Variablen speichern und vom Stapel entfernen.",
   "Exit the interactive calculator.": "Den interaktiven Rechner beenden.",
-  "Store x in register %1 and keep x on the stack.": "x in Register %1 speichern und auf dem Stapel behalten.",
+  "Store x in register %1 and remove x from the stack.": "x in Register %1 speichern und vom Stapel entfernen.",
   "Clear observations": "Beobachtungen löschen",
   "Push the value of a named variable.": "Den Wert einer benannten Variablen auf den Stapel legen.",
   "Convert y to the unit of x.": "y in die Einheit von x umrechnen.",

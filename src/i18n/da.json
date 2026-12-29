@@ -510,7 +510,7 @@
   "Recall register %1.": "Hent register %1.",
   "Store x in a named variable and remove x from the stack.": "Gem x i en navngiven variabel og fjern x fra stakken.",
   "Exit the interactive calculator.": "Afslut den interaktive lommeregner.",
-  "Store x in register %1 and keep x on the stack.": "Gem x i register %1 og behold x på stakken.",
+  "Store x in register %1 and remove x from the stack.": "Gem x i register %1 og fjern x fra stakken.",
   "Clear observations": "Ryd observationer",
   "Push the value of a named variable.": "Læg værdien af en navngiven variabel på stakken.",
   "Convert y to the unit of x.": "Konvertér y til enheden for x.",

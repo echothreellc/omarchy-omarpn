@@ -841,7 +841,7 @@ int main(int argc, char **argv) try {
         const auto before = live.saveWithHistory();
         D trial{D::Replace, "twiceCube", live.program("twiceCube"), "twiceCube", "<< cube 4 * >>"};
         CHECK(Terminal::runCopy(live, trial).stack == QStringList{"108"});
-        trial.source = "<< 5 stoA 0 / >>";
+        trial.source = "<< 5 dup stoA 0 / >>";
         CHECK(!Terminal::runCopy(live, trial).error.isEmpty());
         trial.source = "<< \"Ready\" msgbox >>";
         int prompts = 0;

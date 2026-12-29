@@ -510,7 +510,7 @@
   "Recall register %1.": "Recall register %1.",
   "Store x in a named variable and remove x from the stack.": "Store x in a named variable and remove x from the stack.",
   "Exit the interactive calculator.": "Exit the interactive calculator.",
-  "Store x in register %1 and keep x on the stack.": "Store x in register %1 and keep x on the stack.",
+  "Store x in register %1 and remove x from the stack.": "Store x in register %1 and remove x from the stack.",
   "Clear observations": "Clear observations",
   "Push the value of a named variable.": "Push the value of a named variable.",
   "Convert y to the unit of x.": "Convert y to the unit of x.",

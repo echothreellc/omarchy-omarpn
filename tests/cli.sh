@@ -184,7 +184,7 @@ done
 [[ $("$cli" '[1 2] [[1][2]] 2 pick 3 roll same') == 1 ]]
 [[ $("$cli" '<< -> obj << obj [1 2] same >> >> checkIt sto [1 2] checkIt') == 1 ]]
 [[ $("$cli" --full '[[1.234567890123456789 1/3]] data sto data') == '[[1.234567890123456789 1/3]]' ]]
-"$cli" --json '[[1/3 2] [3 4]] stoA data sto data rcl [1 2] { [3] } regs' | python3 -c '
+"$cli" --json '[[1/3 2] [3 4]] dup stoA data sto data rcl [1 2] { [3] } regs' | python3 -c '
 import json, sys
 d = json.load(sys.stdin)["typed"]
 m = d["rows"]["0"]
@@ -315,7 +315,7 @@ done
 [[ $("$cli" '<< 1 4 for i (0,1) * next >> spin sto (3,4) spin') == '(3,4)' ]]
 [[ $("$cli" "'diff(a,b)=a-b' define (3,4) (1,-2) diff") == '(2,6)' ]]
 [[ $("$cli" "(3,4) z sto 'im(conj(z))' eval") == -4 ]]
-"$cli" --json '(1.234567890123,4) stoA z sto z { (3,4) } regs' | python3 -c '
+"$cli" --json '(1.234567890123,4) dup stoA z sto z { (3,4) } regs' | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 t = d["typed"]
@@ -807,7 +807,7 @@ if error=$("$cli" --json 5 '!'); then exit 1; fi
 [[ $("$cli" --full euler) == 2.718281828459045235360287471352662497757247093699959574966967628 ]]
 if "$cli" e >/dev/null 2>&1; then exit 1; fi
 [[ $("$cli" --keys 1 e 3 enter) == *'"rows":["1000"]'* ]]
-[[ $("$cli" 42 stoE drop E) == 42 ]]
+[[ $("$cli" 42 stoE E) == 42 ]]
 [[ $("$cli" grad 100 sin) == 1 ]]
 [[ $("$cli" grad 99.999999999999 tan) == 6.366197724e13 ]]
 [[ $("$cli" rad 90_° sin) == 1 ]]
@@ -1374,7 +1374,7 @@ EOF
     [[ $session == *$'stack\r\n  5  7\r\n  4  4\r\n  3  40\r\nY 2  40\r\nX 1  4\r\n'* ]]
     state_file=$XDG_STATE_HOME/omarpn-cli/session
     [[ $(stat -c %a "$state_file") == 600 ]]
-    printf 'clear 8 stws rad hex 42 stoA 2 +\n/quit\n' |
+    printf 'clear 8 stws rad hex 42 dup stoA 2 +\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null >/dev/null
     before=$(sha256sum "$history_file" "$state_file")
     session=$(printf '9\n/quit\n' |
@@ -1386,7 +1386,7 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'  5  44\r\n  4  42\r\n  3  8\r\nY 2  -1\r\nX 1  #FFh\r\n'* ]]
     [[ $(stat -c %a "$history_file") == 600 ]]
-    session=$(printf '3 stoA\n4\n+\nstack\nregs\nstatus\nundo\n/quit\n' |
+    session=$(printf '3 dup stoA\n4\n+\nstack\nregs\nstatus\nundo\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'stack\r\nX 1  7\r\n'* && $session == *$'regs\r\nA = 3\r\n'* ]]
     [[ $session == *$'status\r\nAngle = DEG\r\n'* && $session == *$'undo\r\nY 2  3\r\nX 1  4\r\n'* ]]
@@ -1451,14 +1451,14 @@ EOF
     [[ $session == *'No matching results'* ]]
     # One-time precision inspection must not disturb the next undo or report.
     precise=0.$(printf '3%.0s' {1..64})
-    session=$(printf '/full\n1 3 /\n/fu\t\nstoA\nenter\nthird sto\n5\n/full 2\n/full sta\t\n/full regs\n/full vars\n/full results\n/full 0\n/full 3\nundo\n/results\n/quit\n' |
+    session=$(printf '/full\n1 3 /\n/fu\t\ndup stoA\nenter\nthird sto\n5\n/full 2\n/full sta\t\n/full regs\n/full vars\n/full results\n/full 0\n/full 3\nundo\n/results\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'Empty stack'*"X 1  $precise"*"/full 2"$'\r\n'"Y 2  $precise"$'\r\nomarpn>'* ]]
     [[ $session == *"Y 2  $precise"$'\r\nX 1  5'*"A = $precise"*"third = $precise"*"1  1 3 /  →  $precise"* ]]
     [[ $session == *'Invalid stack level'*'Invalid stack level'*$'undo\r\nX 1  0.3333333333\r\n'*$'2  5  →  5\r\nomarpn>'* ]]
     # Cross a process boundary with a nonzero 64th digit hidden by display rounding.
     near_one=$(printf '1.%062d1' 0)
-    printf '1 3 / stoA\n%s\n/quit\n' "$near_one" |
+    printf '1 3 / dup stoA\n%s\n/quit\n' "$near_one" |
         XDG_STATE_HOME="$XDG_STATE_HOME/precision" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null >/dev/null
     session=$(printf '/full stack\n1 -\nA\n/full\n/full results\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/precision" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
@@ -1466,8 +1466,8 @@ EOF
     [[ $session == *"$near_one  →  $near_one"* ]]
     # Interactive scripts share the current calculator and roll back on failure.
     run_file="$XDG_STATE_HOME/add two.rpn"
-    printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\nstoA\n' > "$run_file"
-    printf 'clear\n77 stoA\n0 /\n' > "$XDG_STATE_HOME/bad.rpn"
+    printf '#!/usr/bin/env -S omarpn-cli -f\n# use x\n2 + # increment\ndup stoA\n' > "$run_file"
+    printf 'clear\n77 dup stoA\n0 /\n' > "$XDG_STATE_HOME/bad.rpn"
     session=$(printf '5\n/run %s/add t\t\n/quit\n' "$XDG_STATE_HOME" |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null)
     [[ $session == *'X 1  7'* ]]

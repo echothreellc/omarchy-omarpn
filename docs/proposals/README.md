@@ -4,6 +4,7 @@ These documents describe proposed changes and the decisions behind implemented f
 
 | Proposal | Scope |
 | --- | --- |
+| [Variables](VARIABLES.md) | Named desktop memory, A–F storage semantics and keyboard access. |
 | [Algebraic entry and RPN/ALG switching](ALGEBRAIC_MODE.md) | Single-tick calculations, terminal modes, MCP expressions and /ask review. |
 | [Cross-platform support](CROSS_PLATFORM.md) | Start with native macOS terminal clients via Homebrew, then cover Windows, desktop and mobile ports. |
 | [Source organization and refactoring](REFACTOR.md) | Group sources by responsibility and use an architectural audit to prioritize internal changes. |

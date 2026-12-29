@@ -261,7 +261,8 @@ undo and redo, command history and saved results unchanged.
 
 ## Registers and stack operations
 
-For example, `42 stoA` stores 42 in A and leaves it on the stack. Use `A` to
+For example, `42 stoA` stores 42 in A and removes x from the stack.
+When upgrading older scripts, use `42 dup stoA` to retain x. Use `A` to
 recall it or `regs` to see `A = 42` alongside the other registers. The same
 pattern applies through `stoF` and `F`. With `--full`, all listed levels and
 registers use stored precision. With `--json`, `regs` adds a `registers` object

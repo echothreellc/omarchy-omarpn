@@ -82,7 +82,7 @@ Popup {
             ["BTST · → XOR", qsTr("Check whether bit x of y is set."), "DEC   #8 ENTER 3 → XOR  ⇒  #1d"]
         ]],
         [qsTr("Memory and history"), [
-            ["A–F · ← A–F", qsTr("Store x with left shift. Tap the letter alone to recall it."), "42 ← A  A  ⇒  42  42"],
+            ["A–F · ← A–F", qsTr("Store x with left shift. Tap the letter alone to recall it."), "42 ← A  A  ⇒  42"],
             ["CPY · PST", qsTr("Copy x or paste one or more numbers."), "5 ENTER 2nd A 2nd B  ⇒  5  5"],
             ["UNDO · ← x↔y", qsTr("Undo one keystroke. Swipe right for a whole entry or left to redo."), "56 ← x↔y  ⇒  5"]
         ]],
