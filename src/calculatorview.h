@@ -45,6 +45,8 @@ public:
     Q_INVOKABLE bool deleteLevel(int level) { return engine.changeLevel(Backend::StackAction::Delete, level); }
     Q_INVOKABLE QVariantList history() const;
     Q_INVOKABLE void clearHistory() { engine.clearResults(); }
+    Q_INVOKABLE bool recallResult(const QString &number);
+    Q_INVOKABLE QVariantMap inspectResult(const QString &number);
     Q_INVOKABLE QVariantMap inspectLevel(int level);
     Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE QString enterComplex(const QString &real, const QString &imaginary);
@@ -52,6 +54,7 @@ public:
 signals:
     void displayChanged();
 private:
+    QVariantMap prepareInspection(const QVariantMap &fields);
     MatrixDraft grid, preview;
     bool vector = false;
     QString destination;

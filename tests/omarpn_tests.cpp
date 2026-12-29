@@ -6821,6 +6821,44 @@ private slots:
         QCOMPARE(warnings.size(), 0);
     }
 
+    void recallDesktopResults() {
+        Backend b;
+        CalculatorView view(b);
+        b.press("paste", "1/3");
+        b.press("paste", "1/3");
+        view.press("+");
+        const auto fraction = b.press("copy").copyText;
+        QCOMPARE(fraction, QString("2/3"));
+        b.press("paste", "[[1/3 2][3 4]]");
+        view.press("trn");
+        const auto matrix = b.press("copy").copyText;
+        view.press("random");
+        const auto draw = b.press("copy").copyText;
+        view.press("clear");
+        view.press("7");
+        const auto before = b.save();
+        QVERIFY(view.recallResult("1"));
+        QCOMPARE(b.press("copy").copyText, fraction);
+        view.press("undo");
+        QCOMPARE(b.save(), before);
+        QVERIFY(view.recallResult("2"));
+        QCOMPARE(b.press("copy").copyText, matrix);
+        QCOMPARE(view.inspectResult("2").value("literal").toString(), matrix);
+        QCOMPARE(view.inspection()->rowCount(), 2);
+        QVERIFY(view.recallResult("3"));
+        QCOMPARE(b.press("copy").copyText, draw);
+        QCOMPARE(b.results().size(), 3);
+        const auto history = b.saveWithHistory();
+        QVERIFY(!view.recallResult("999"));
+        QCOMPARE(b.saveWithHistory(), history);
+        view.press("clear");
+        b.press("clipboardPaste", QString("1 ").repeated(100));
+        const auto full = b.saveWithHistory();
+        QVERIFY(!view.recallResult("1"));
+        QCOMPARE(b.error(), QString("Stack full"));
+        QCOMPARE(b.saveWithHistory(), full);
+    }
+
     void historyBrowser() {
         QTemporaryDir dir;
         Translator translator(dir.filePath("language"));
@@ -6865,18 +6903,38 @@ private slots:
             search->setProperty("text", query);
             QTRY_COMPARE(list->property("count").toInt(), 1);
         }
+        search->setProperty("text", "sqrt");
+        const auto exact = b.results(true).first().value;
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QTRY_COMPARE(QGuiApplication::clipboard()->text(), exact);
+        click(item(content, "historyInspect"));
+        QTRY_VERIFY(menu->property("inspectingResult").toBool());
+        QCOMPARE(item(content, "inspectedLevel")->property("text").toString(), QString("Result #1"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QCOMPARE(search->property("text").toString(), QString("sqrt"));
+        QCOMPARE(b.saveWithHistory(), before);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.press("copy").copyText, exact);
+        QCOMPARE(b.results().size(), 2);
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QVERIFY(b.rows().isEmpty());
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        const auto afterUndo = b.saveWithHistory();
         search->setProperty("text", "#21");
         QTRY_COMPARE(list->property("count").toInt(), 0);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!menu->property("visible").toBool());
-        QCOMPARE(b.saveWithHistory(), before);
+        QCOMPARE(b.saveWithHistory(), afterUndo);
         click(item(window->contentItem(), "historyButton"));
         QTRY_VERIFY(search->hasActiveFocus());
         QTRY_COMPARE(list->property("count").toInt(), 2);
         click(item(content, "historyClear"));
         QTRY_VERIFY(item(content, "historyCancel")->isVisible());
         click(item(content, "historyCancel"));
-        QCOMPARE(b.saveWithHistory(), before);
+        QCOMPARE(b.saveWithHistory(), afterUndo);
         click(item(content, "historyClear"));
         click(item(content, "historyClear"));
         QTRY_COMPARE(list->property("count").toInt(), 0);

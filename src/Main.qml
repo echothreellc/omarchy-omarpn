@@ -863,6 +863,11 @@ ApplicationWindow {
         padding: win.scaled(12)
         font.pixelSize: win.scaled(14)
         property string page: ""
+        readonly property bool inspectingResult: inspecting && inspector.resultId !== ""
+        function backToHistory() {
+            page = "history"
+            history.focusSearch()
+        }
         readonly property bool browsing: page === "history"
         function openHistory() {
             page = "history"
@@ -881,7 +886,8 @@ ApplicationWindow {
             sequences: ["Esc", "Ctrl+G"]
             enabled: settings.visible
             onActivated: {
-                if (settings.page === "writer") {
+                if (settings.inspectingResult) settings.backToHistory()
+                else if (settings.page === "writer") {
                     if (writer.cancelCell()) return
                     if (settings.editingStatistics) settings.returnToStatistics()
                     else settings.page = "matrix"
@@ -937,8 +943,8 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             RowLayout {
                 Label {
-                    text: settings.browsing ? qsTr("Calculation history")
-                        : settings.inspecting ? qsTr("Stack Inspector")
+                    text: settings.page === "history" || settings.inspectingResult ? qsTr("Calculation history")
+                        : settings.page === "inspect" ? qsTr("Stack Inspector")
                         : settings.page === "writer" ? (writer.statistics ? "ΣDAT" : qsTr("Matrix Writer")) + " · " + writer.dimensions
                         : settings.editingPair ? qsTr("Complex") + " · " + win.complexMode
                         : settings.page ? settings.actions.find(action => action[0] === settings.page)[1] : qsTr("Settings")
@@ -947,10 +953,11 @@ ApplicationWindow {
                     fontSizeMode: Text.HorizontalFit
                 }
                 ToolButton {
-                    text: settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting && !settings.browsing ? qsTr("All settings") : qsTr("Close")
+                    text: settings.inspectingResult ? qsTr("Back") : settings.editingDraft ? qsTr("Cancel") : settings.page && !settings.inspecting && !settings.browsing ? qsTr("All settings") : qsTr("Close")
                     objectName: "settings-back"
                     onClicked: {
-                        if (settings.editingStatistics) settings.returnToStatistics()
+                        if (settings.inspectingResult) settings.backToHistory()
+                        else if (settings.editingStatistics) settings.returnToStatistics()
                         else if (settings.page && !settings.editingDraft && !settings.inspecting && !settings.browsing) settings.page = ""
                         else settings.close()
                     }
@@ -1097,6 +1104,11 @@ ApplicationWindow {
                 accent: win.accent
                 ink: win.ink
                 sourceView: calculator
+                onInspectRequested: number => inspector.showValue(0, number)
+                onRecallRequested: number => {
+                    if (calculator.recallResult(number)) stack.positionViewAtBeginning()
+                    settings.close()
+                }
             }
             ColumnLayout {
                 id: inspector
@@ -1107,13 +1119,18 @@ ApplicationWindow {
                 property int depth: 0
                 property string copied: ""
                 property bool levelActions: false
+                property string resultId: ""
                 function openLevel(number: int) {
                     inspect(number)
                     levelActions = !win.screenData.editing
                 }
                 function inspect(number: int) {
+                    showValue(number, "")
+                }
+                function showValue(number: int, result: string) {
                     levelActions = false
-                    values = calculator.inspectLevel(number)
+                    resultId = result
+                    values = result ? calculator.inspectResult(result) : calculator.inspectLevel(number)
                     depth = number
                     copied = ""
                     settings.page = "inspect"
@@ -1140,7 +1157,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: !inspector.values.literal ? qsTr("Empty stack")
-                        : qsTr("Level %1").arg(inspector.depth)
+                        : (inspector.resultId ? qsTr("Result #%1").arg(inspector.resultId) : qsTr("Level %1").arg(inspector.depth))
                           + (inspector.values.cells ? " · " + (inspector.values.matrix
                              ? qsTr("Matrix (%1)").arg(inspector.values.dimensions)
                              : qsTr("Vector (%1)").arg(inspector.values.dimensions)) : "")

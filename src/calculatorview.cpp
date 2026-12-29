@@ -46,8 +46,21 @@ QVariantList CalculatorView::history() const {
     return items;
 }
 
+bool CalculatorView::recallResult(const QString &number) {
+    if (number.isEmpty()) return false;
+    engine.press("result", number);
+    return engine.error().isEmpty();
+}
+
+QVariantMap CalculatorView::inspectResult(const QString &number) {
+    return prepareInspection(engine.inspectResult(number.toULongLong()));
+}
+
 QVariantMap CalculatorView::inspectLevel(int level) {
-    auto fields = engine.inspectLevel(level);
+    return prepareInspection(engine.inspectLevel(level));
+}
+
+QVariantMap CalculatorView::prepareInspection(const QVariantMap &fields) {
     QList<QStringList> rows;
     const auto cells = fields.value("cells").toList();
     for (const auto &entry : cells) {
