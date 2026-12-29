@@ -255,6 +255,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Desktop experience
 
+- [ ] Add [interchangeable function cards](docs/proposals/FUNCTION_CARDS.md) to the six-key programmer row.
 - [x] Search [calculation history](docs/proposals/HISTORY.md), recall results at full precision and delete individual rows without renumbering the rest.
 - [x] Browse [named variables](docs/proposals/VARIABLES.md), inspect, store and recall values, delete individual names and confirm clearing all names.
 - [x] Store and recall values with [inline STO and RCL and the VAR softkeys](docs/proposals/VARIABLES.md#phase-2--direct-memory-access).
