@@ -23,6 +23,8 @@ The Watch-only archive is `build/watch-device/OmaRPNWatch.xcarchive` and uses
 `com.echothree.omarpn.watch`. For an internal TestFlight trial, use a separate
 watch-only record in App Store Connect and choose **TestFlight Internal Only**
 in Xcode Organizer. Creating the archive does not upload it.
+Set `OMARPN_WATCH_BUILD_NUMBER` to a higher integer for each subsequent upload.
+The Watch app and its distribution container use the same number.
 
 The first build downloads checksum-pinned Qt Base, GMP, MPFR, and GNU MPC
 sources into `build/`. It builds Qt Core as a static library using the

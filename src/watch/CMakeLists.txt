@@ -7,6 +7,7 @@ endif()
 
 find_package(Qt6 6.12.1 EXACT REQUIRED COMPONENTS Core)
 set(OMARPN_WATCH_MATH_PREFIX "" CACHE PATH "Prefix with math libraries for the selected watchOS SDK")
+set(OMARPN_WATCH_BUILD_NUMBER "1" CACHE STRING "Apple Watch bundle build number")
 set(math_include "${OMARPN_WATCH_MATH_PREFIX}/include")
 if(NOT EXISTS "${math_include}/mpc.h")
   message(FATAL_ERROR "Missing watchOS math headers in OMARPN_WATCH_MATH_PREFIX.")

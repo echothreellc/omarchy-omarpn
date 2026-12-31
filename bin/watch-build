@@ -28,6 +28,11 @@ case "$1" in
             echo "Supply the 10-character Apple development team ID." >&2
             exit 1
         fi
+        build_number="${OMARPN_WATCH_BUILD_NUMBER:-1}"
+        if [[ ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
+            echo "OMARPN_WATCH_BUILD_NUMBER must be a positive integer." >&2
+            exit 1
+        fi
         target_sdk=watchos
         arch=arm64
         deployment=27.0
@@ -78,7 +83,8 @@ version="$("$root/bin/dist" --version)"
 cmake -S "$root/src/watch" -B "$build" -G Xcode "${platform[@]}" \
     -DCMAKE_FIND_ROOT_PATH="$qt_build;$sdk" -DCMAKE_PREFIX_PATH="$qt_build" \
     -DQt6_DIR="$qt_build/lib/cmake/Qt6" -DQT_HOST_PATH="$host_qt" \
-    -DOMARPN_WATCH_MATH_PREFIX="$math" -DOMARPN_WATCH_VERSION="$version"
+    -DOMARPN_WATCH_MATH_PREFIX="$math" -DOMARPN_WATCH_VERSION="$version" \
+    -DOMARPN_WATCH_BUILD_NUMBER="${build_number:-1}"
 if [[ "$1" == archive ]]; then
     device_archive="$build/OmaRPNWatchDevice.xcarchive"
     signing=(-jobs "$jobs" -allowProvisioningUpdates DEVELOPMENT_TEAM="$3" CODE_SIGN_STYLE=Automatic)
@@ -94,7 +100,7 @@ if [[ "$1" == archive ]]; then
     archive_path="$build/OmaRPNWatch.xcarchive"
     xcodebuild archive -project "$container/$project" -scheme OmaRPNWatchContainer \
         -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive_path" \
-        "${signing[@]}" MARKETING_VERSION="$version"
+        "${signing[@]}" MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build_number"
     app="$archive_path/Products/Applications/OmaRPNWatch.app"
     test -f "$app/Watch/OmaRPNWatch.app/OmaRPNWatch"
     codesign --verify --deep --strict "$app"
