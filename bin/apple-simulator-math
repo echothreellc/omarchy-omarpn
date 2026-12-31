@@ -9,6 +9,12 @@ case "${1:-}" in
         deployment=18.0
         deps="$root/build/ios-math"
         ;;
+    ios-device)
+        sdk_name=iphoneos
+        target_os=ios
+        deployment=18.0
+        deps="$root/build/ios-math"
+        ;;
     watchos)
         sdk_name=watchsimulator
         target_os=watchos
@@ -16,12 +22,17 @@ case "${1:-}" in
         deps="$root/build/watch-math"
         ;;
     *)
-        echo "Usage: $0 ios|watchos" >&2
+        echo "Usage: $0 ios|ios-device|watchos" >&2
         exit 1
         ;;
 esac
 
 arch="$(uname -m)"
+target_environment=-simulator
+if [[ "$sdk_name" == iphoneos ]]; then
+    arch=arm64
+    target_environment=
+fi
 sdk="$(xcrun --sdk "$sdk_name" --show-sdk-path)"
 prefix="$deps/${arch}-$(basename "$sdk")-$deployment"
 jobs="${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
@@ -46,11 +57,11 @@ build_library() {
         local build
         build="$(find "$source" -name config.guess -print -quit)"
         build="$(sh "$build")"
-        # The SDK and target triple distinguish arm64 simulator code from macOS code.
+        # Both the SDK and target triple distinguish Apple device and simulator code.
         export CC CXX CPP CXXCPP CFLAGS CXXFLAGS LDFLAGS
         CC="$(xcrun --sdk "$sdk_name" --find clang)"
         CXX="$(xcrun --sdk "$sdk_name" --find clang++)"
-        LDFLAGS="-target $arch-apple-$target_os$deployment-simulator -isysroot $sdk"
+        LDFLAGS="-target $arch-apple-$target_os$deployment$target_environment -isysroot $sdk"
         CPP="$CC -E $LDFLAGS"
         CXXCPP="$CXX -E $LDFLAGS"
         CFLAGS="-O2 $LDFLAGS"

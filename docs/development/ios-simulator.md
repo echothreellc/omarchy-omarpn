@@ -40,6 +40,23 @@ verify that the keypad gives **7**. Check portrait and landscape. Return
 to the Home Screen, terminate OmaRPN and launch it again to check that
 the saved stack restores.
 
+## Install on a physical iPhone or iPad
+
+Install the Qt iOS device kit and matching macOS kit. Sign in to Xcode with
+your development team, pair the device with the Mac, and enable Developer
+Mode on the device. Use its UDID from Device Hub and your Apple development
+team ID.
+
+```sh
+bin/ios-device /path/to/qt-ios-device /path/to/qt-macos TEAMID1234 DEVICE_UDID
+```
+
+The script builds the math libraries for the device SDK, uses Xcode automatic
+signing for `com.echothree.omarpn`, and installs and launches the signed app.
+If you already have a development provisioning profile, you can omit the
+device UDID to build the signed app without installing it. The project and
+bundle are under `build/ios-device/`.
+
 ## iPhone Duo
 
 Build with the iOS 27.1 SDK or later and boot an iPhone Duo simulator

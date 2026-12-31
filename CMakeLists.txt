@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 project(omarpn VERSION 0.10.0 LANGUAGES CXX)
 
+set(omarpn_bundle_id com.echothree.omarpn)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -21,18 +23,15 @@ option(OMARPN_BUILD_GUI "Build the desktop application" ON)
 option(OMARPN_BUILD_TUI "Build the full-screen terminal calculator" ${OMARPN_BUILD_GUI})
 find_package(Qt6 REQUIRED COMPONENTS Core Network)
 if(IOS)
-  if(NOT CMAKE_OSX_SYSROOT MATCHES "[Ii][Pp]hone[Ss]imulator")
-    message(FATAL_ERROR "OmaRPN's iOS build targets the iOS Simulator. See docs/development/ios-simulator.md.")
-  endif()
-  set(OMARPN_IOS_MATH_PREFIX "" CACHE PATH "Prefix containing simulator builds of GMP, MPFR and MPC")
+  set(OMARPN_IOS_MATH_PREFIX "" CACHE PATH "Prefix containing iOS builds of GMP, MPFR and MPC")
   if(NOT OMARPN_IOS_MATH_PREFIX)
-    message(FATAL_ERROR "Set OMARPN_IOS_MATH_PREFIX or build with bin/ios-simulator.")
+    message(FATAL_ERROR "Set OMARPN_IOS_MATH_PREFIX to match the iOS SDK, or build with bin/ios-simulator or bin/ios-device.")
   endif()
   set(MPC_INCLUDE_DIR "${OMARPN_IOS_MATH_PREFIX}/include")
   foreach(lib IN ITEMS mpc mpfr gmpxx gmp)
     set(archive "${OMARPN_IOS_MATH_PREFIX}/lib/lib${lib}.a")
     if(NOT EXISTS "${archive}")
-      message(FATAL_ERROR "Missing simulator archive: ${archive}. Run bin/ios-simulator to build it.")
+      message(FATAL_ERROR "Missing iOS archive: ${archive}.")
     endif()
     list(APPEND omarpn_math_libraries "${archive}")
   endforeach()
@@ -264,7 +263,7 @@ if(APPLE)
   set_target_properties(omarpn PROPERTIES
     OUTPUT_NAME OmaRPN
     MACOSX_BUNDLE TRUE
-    MACOSX_BUNDLE_GUI_IDENTIFIER com.echothreellc.omarpn
+    MACOSX_BUNDLE_GUI_IDENTIFIER "${omarpn_bundle_id}"
     MACOSX_BUNDLE_BUNDLE_NAME OmaRPN
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
