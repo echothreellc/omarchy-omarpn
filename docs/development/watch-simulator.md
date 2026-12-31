@@ -3,9 +3,10 @@
 The watchOS prototype uses a SwiftUI keypad and the same calculator engine
 as OmaRPN's other frontends. Its stack lives on the Watch.
 
-Use a Mac with Xcode, a watchOS Simulator runtime, CMake 3.25 or later, Ninja, and the
-[Qt 6.12.1 macOS kit](https://doc.qt.io/qt-6/macos.html) for the host build
-tools. From the repository root, build the app with the Qt kit path.
+Use a Mac with Xcode, a watchOS Simulator runtime, CMake 3.25 or later,
+Ninja, `rsvg-convert` from librsvg, and the [Qt 6.12.1 macOS kit](https://doc.qt.io/qt-6/macos.html)
+for the host build tools. From the repository root, build the app with the
+Qt kit path.
 
 ```sh
 bin/watch-simulator "$HOME/Qt/6.12.1/macos"

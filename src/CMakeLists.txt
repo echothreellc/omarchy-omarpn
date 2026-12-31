@@ -16,4 +16,6 @@ set_target_properties(omarpn PROPERTIES
 if(CMAKE_OSX_SYSROOT MATCHES "[Ii][Pp]hone[Ss]imulator")
   set_target_properties(omarpn PROPERTIES XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)
 endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/../packaging/apple/AppIcon.cmake")
+omarpn_mobile_app_icon(omarpn ios)
 qt_finalize_target(omarpn)

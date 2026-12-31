@@ -1,8 +1,8 @@
 # Build OmaRPN for iPhone and iPad Simulator
 
-Use a Mac with Xcode, an installed iOS Simulator runtime, CMake, and
-[Qt for iOS](https://doc.qt.io/qt-6/ios.html). Install Qt 6.9 or later for
-macOS and the iOS Simulator from the same Qt release. Choose the simulator
+Use a Mac with Xcode, an installed iOS Simulator runtime, CMake, `rsvg-convert`
+from librsvg, and [Qt for iOS](https://doc.qt.io/qt-6/ios.html). Install Qt
+6.9 or later for macOS and the iOS Simulator from the same release. Choose the simulator
 kit that matches the Mac's architecture and includes Qt Quick and Qt Quick
 Controls. The build targets iOS 18 or later.
 

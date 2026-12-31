@@ -42,3 +42,5 @@ set_target_properties(OmaRPNWatch PROPERTIES
   XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY 4
   XCODE_ATTRIBUTE_SWIFT_VERSION 5.0
   XCODE_ATTRIBUTE_SWIFT_OBJC_BRIDGING_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/WatchCalculator.h")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/apple/AppIcon.cmake")
+omarpn_mobile_app_icon(OmaRPNWatch watchos)
