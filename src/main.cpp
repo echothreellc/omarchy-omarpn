@@ -84,6 +84,10 @@ int main(int argc, char *argv[]) {
     auto properties = session ? session->initialProperties({}) : QVariantMap{};
     properties.insert("visible", false);
     engine.setInitialProperties(properties);
+#elif defined(Q_OS_MACOS)
+    auto properties = session ? session->initialProperties(app.primaryScreen()->availableSize()) : QVariantMap{};
+    properties.insert("visible", false);
+    engine.setInitialProperties(properties);
 #else
     if (session)
         engine.setInitialProperties(session->initialProperties(app.primaryScreen()->availableSize()));
@@ -102,6 +106,10 @@ int main(int argc, char *argv[]) {
     };
     QObject::connect(&app, &QGuiApplication::applicationStateChanged, desktop, show, Qt::QueuedConnection);
     QMetaObject::invokeMethod(desktop, show, Qt::QueuedConnection);
+#elif defined(Q_OS_MACOS)
+    if (session) session->restoreWindowPosition(desktop);
+    desktop->show();
+    if (session) session->watchWindow(desktop);
 #else
 #ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {

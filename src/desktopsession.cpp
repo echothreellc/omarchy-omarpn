@@ -3,11 +3,14 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
-#ifdef Q_OS_IOS
+#if defined(Q_OS_IOS) || defined(Q_OS_MACOS)
 #include <QGuiApplication>
 #endif
 #include <QPointer>
 #include <QWindow>
+#ifdef Q_OS_MACOS
+#include <QScreen>
+#endif
 
 static constexpr int preferencesVersion = 1;
 
@@ -97,21 +100,53 @@ void DesktopSession::rememberSize(QSize size) {
     timer.start();
 }
 
+#ifdef Q_OS_MACOS
+void DesktopSession::restoreWindowPosition(QWindow *window) const {
+    if (temporary()) return;
+    const QVariant stored = settings.value("windowPosition");
+    if (stored.metaType() != QMetaType::fromType<QPoint>()) return;
+
+    const QPoint position = stored.toPoint();
+    for (const auto *screen : QGuiApplication::screens()) {
+        const QRect available = screen->availableGeometry();
+        if (!available.contains(position)) continue;
+        // Create the native frame to measure its decorations before showing it.
+        window->create();
+        if (available.contains(QRect(position, window->frameGeometry().size())))
+            window->setFramePosition(position);
+        return;
+    }
+}
+#endif
+
 void DesktopSession::watchWindow(QWindow *window) {
     if (temporary() || !window) return;
-    auto resized = [this, window = QPointer(window)] {
-        if (window && window->isVisible() && window->windowState() == Qt::WindowNoState)
-            rememberSize(window->size());
+    auto geometryChanged = [this, window = QPointer(window)] {
+        if (!window || !window->isVisible() || window->windowState() != Qt::WindowNoState) return;
+        rememberSize(window->size());
+#ifdef Q_OS_MACOS
+        pendingPosition = window->framePosition();
+        timer.start();
+#endif
     };
     // Cocoa can report the maximized geometry before updating the window state.
-    QObject::connect(window, &QWindow::widthChanged, &timer, resized, Qt::QueuedConnection);
-    QObject::connect(window, &QWindow::heightChanged, &timer, resized, Qt::QueuedConnection);
+    QObject::connect(window, &QWindow::widthChanged, &timer, geometryChanged, Qt::QueuedConnection);
+    QObject::connect(window, &QWindow::heightChanged, &timer, geometryChanged, Qt::QueuedConnection);
+#ifdef Q_OS_MACOS
+    QObject::connect(window, &QWindow::xChanged, &timer, geometryChanged, Qt::QueuedConnection);
+    QObject::connect(window, &QWindow::yChanged, &timer, geometryChanged, Qt::QueuedConnection);
+#endif
 }
 
 void DesktopSession::save() {
     const auto snapshot = backend.saveWithHistory();
     const auto options = backend.options();
-    if (snapshot == saved && options == preferences && pendingSize.isEmpty()) return;
+    bool geometryChanged = !pendingSize.isEmpty();
+#ifdef Q_OS_MACOS
+    geometryChanged |= pendingPosition.has_value();
+    if (pendingPosition) settings.setValue("windowPosition", *pendingPosition);
+#endif
+    if (snapshot == saved && options == preferences && !geometryChanged) return;
     if (!pendingSize.isEmpty()) settings.setValue("windowSize", pendingSize);
     settings.setValue("preferencesVersion", preferencesVersion);
     settings.remove("swap");
@@ -124,6 +159,9 @@ void DesktopSession::save() {
         return;
     }
     pendingSize = {};
+#ifdef Q_OS_MACOS
+    pendingPosition.reset();
+#endif
     saved = snapshot;
     preferences = options;
 }

@@ -17,6 +17,7 @@
 #include <QQuickWindow>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -5713,6 +5714,68 @@ private slots:
         settings.setValue("windowSize", QSize(250, 500));
         QVERIFY(!session.initialProperties(screen).contains("restoredSize"));
     }
+
+#ifdef Q_OS_MACOS
+    void macDesktopWindowPosition() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const QString path = home.filePath("window.plist");
+        const auto *screen = QGuiApplication::primaryScreen();
+        QVERIFY(screen);
+        const QRect available = screen->availableGeometry();
+        const QSize size(292, 440);
+        const QPoint position = available.topLeft() + QPoint(60, 55);
+        Backend backend;
+        {
+            QSettings settings(path, QSettings::NativeFormat);
+            DesktopSession session(backend, settings);
+            QVERIFY(!session.temporary());
+            QQuickWindow window;
+            window.resize(size);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            session.watchWindow(&window);
+            window.setFramePosition(position);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("windowPosition").toPoint(), position, 5000);
+            QCOMPARE(window.size(), size);
+
+            window.showMaximized();
+            QTRY_COMPARE(window.windowState(), Qt::WindowMaximized);
+            backend.press("2");
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), backend.saveWithHistory(), 5000);
+            QCOMPARE(settings.value("windowPosition").toPoint(), position);
+        }
+
+        QSettings settings(path, QSettings::NativeFormat);
+        DesktopSession session(backend, settings);
+        QVERIFY(!session.temporary());
+        QQuickWindow restored;
+        restored.resize(session.initialProperties(available.size()).value("restoredSize").toSize());
+        session.restoreWindowPosition(&restored);
+        restored.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&restored));
+        QCOMPARE(restored.framePosition(), position);
+        QCOMPARE(restored.size(), size);
+
+        Backend other;
+        DesktopSession copy(other, settings);
+        QVERIFY(copy.temporary());
+        QQuickWindow temporary;
+        temporary.resize(size);
+        copy.restoreWindowPosition(&temporary);
+        QCOMPARE(temporary.handle(), nullptr);
+
+        const QPoint offScreen(-100000, -100000);
+        settings.setValue("windowPosition", offScreen);
+        QQuickWindow fallback;
+        fallback.resize(size);
+        session.restoreWindowPosition(&fallback);
+        QCOMPARE(fallback.handle(), nullptr);
+        fallback.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&fallback));
+        QVERIFY(available.contains(fallback.framePosition()));
+    }
+#endif
 
     void desktopVariablePersistence() {
         QTemporaryDir home;

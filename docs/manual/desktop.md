@@ -314,7 +314,10 @@ restores the last completed save. Changes since that save can be lost.
 OmaRPN remembers the width and height of the normal window. Maximizing or
 entering full screen leaves that size intact. On startup, the saved size
 is limited to the available screen space, down to a minimum of 292 × 440.
-The default is 416 × 620. Your window manager controls placement.
+The default is 416 × 620. On macOS, the main window also reopens at its last
+saved position if the frame still fits on a connected display. macOS chooses
+the placement if the saved position no longer fits. On Hyprland, the
+calculator requests a centered floating window.
 
 The first window owns the saved session. Additional windows open a copy of
 the last save and show **OmaRPN (temporary)** in the title. Their changes
