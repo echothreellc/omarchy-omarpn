@@ -6631,6 +6631,65 @@ private slots:
         QCOMPARE(b.press("copy").copyText, "[[1/3 2][7/9 5]]");
     }
 
+    void foldableWindow() {
+        QTemporaryDir dir;
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        Backend backend;
+        CalculatorView calculator(backend);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &calculator);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *stack = item(window->contentItem(), "stackPanel");
+        auto *keypad = item(window->contentItem(), "keypadPanel");
+        QVERIFY(stack && keypad);
+        auto *levels = item(stack, "stack");
+        QVERIFY(levels);
+        auto bounds = [](QQuickItem *panel) { return panel->mapRectToScene(panel->boundingRect()); };
+        auto tap = [&](const QString &name) {
+            auto *key = item(keypad, name);
+            QVERIFY(key);
+            QTest::mouseClick(window, Qt::LeftButton, {}, key->mapToScene(key->boundingRect().center()).toPoint());
+        };
+
+        window->resize(364, 660);
+        QTRY_VERIFY(bounds(stack).bottom() < bounds(keypad).top());
+        QCOMPARE(bounds(stack).left(), bounds(keypad).left());
+        tap("3");
+        tap("enter");
+
+        window->resize(910, 660);
+        QVERIFY(window->setProperty("displayFold", QRectF(435, 0, 40, 660)));
+        QTRY_VERIFY(bounds(stack).right() < 435 && bounds(keypad).left() > 475);
+        QTRY_COMPARE(bounds(keypad).top(), bounds(stack).top());
+        QTRY_COMPARE(bounds(keypad).bottom(), bounds(stack).bottom());
+        QCOMPARE(levels->property("rowScale").toReal(), 2 * window->property("uiScale").toReal());
+        QCOMPARE(levels->property("capacity").toInt(),
+                 int(levels->property("availableHeight").toReal() /
+                     (2 * window->property("stackRowHeight").toReal() * window->property("uiScale").toReal())));
+        tap("4");
+
+        window->resize(650, 930);
+        QVERIFY(window->setProperty("displayFold", QRectF(0, 445, 650, 40)));
+        QTRY_VERIFY(bounds(stack).bottom() < 445 && bounds(keypad).top() > 485);
+        QTRY_COMPARE(window->height() - bounds(keypad).bottom(), bounds(stack).top());
+        QCOMPARE(levels->property("rowScale").toReal(), window->property("uiScale").toReal());
+        tap("+");
+        QCOMPARE(backend.rows(), QStringList{"7"});
+
+        window->resize(364, 660);
+        QVERIFY(window->setProperty("displayFold", QRectF()));
+        QTRY_VERIFY(bounds(stack).bottom() < bounds(keypad).top());
+        QCOMPARE(bounds(stack).left(), bounds(keypad).left());
+        QCOMPARE(backend.rows(), QStringList{"7"});
+    }
+
     void matrixWindow_data() {
         QTest::addColumn<QSize>("size");
         QTest::addColumn<bool>("light");

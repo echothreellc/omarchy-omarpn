@@ -1,6 +1,8 @@
 # Qt's static QML import scanner starts in this directory, away from build/.
-qt_add_executable(omarpn MANUAL_FINALIZATION MACOSX_BUNDLE main.cpp resources.qrc catalogs.qrc)
-target_link_libraries(omarpn PRIVATE omarpn_desktop)
+enable_language(OBJCXX)
+qt_add_executable(omarpn MANUAL_FINALIZATION MACOSX_BUNDLE main.cpp iosfold.mm resources.qrc catalogs.qrc)
+find_library(UIKit UIKit REQUIRED)
+target_link_libraries(omarpn PRIVATE omarpn_desktop "${UIKit}")
 target_compile_definitions(omarpn PRIVATE OMARPN_VERSION="${PROJECT_VERSION}")
 set_target_properties(omarpn PROPERTIES
   OUTPUT_NAME OmaRPN

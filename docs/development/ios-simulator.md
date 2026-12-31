@@ -36,6 +36,18 @@ or **Simulator** (earlier versions) to view the running simulator.
 [Apple's Device Hub guide](https://developer.apple.com/documentation/xcode/device-hub/)
 
 The same bundle runs on both simulator families. Tap **3 ENTER 4 +** to
-verify that the keypad gives **7**. Check portrait on iPhone and portrait
-and landscape on iPad. Return to the Home Screen, terminate OmaRPN and
-launch it again to check that the saved stack restores.
+verify that the keypad gives **7**. Check portrait and landscape. Return
+to the Home Screen, terminate OmaRPN and launch it again to check that
+the saved stack restores.
+
+## iPhone Duo
+
+Build with the iOS 27.1 SDK or later and boot an iPhone Duo simulator
+running iOS 27.1 or later. In Device Hub, use the pose controls below the
+display to open, partially open, or close the device. The outer display
+shows the compact calculator. On the inner display, the stack sits to the
+left of the keypad in the wide pose and above it in the tall pose. The
+keypad fills its half up to the hinge and safe-area margins. Use
+**Rotate** while a calculation is in progress to verify that the same
+stack and unfinished entry follow the layout. In the wide pose, larger
+stack rows show fewer levels at once. Swipe vertically to see older levels.

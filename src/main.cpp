@@ -26,6 +26,10 @@
 #include "theme.h"
 #include "translator.h"
 
+#ifdef Q_OS_IOS
+void showIosCalculator(QQuickWindow *window);
+#endif
+
 int main(int argc, char *argv[]) {
 #ifdef Q_OS_MACOS
     if (printVersionIfRequested(argc, argv, "OmaRPN")) return 0;
@@ -77,8 +81,9 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("calculator", &calculator);
 #ifdef Q_OS_IOS
-    if (session)
-        engine.setInitialProperties(session->initialProperties({}));
+    auto properties = session ? session->initialProperties({}) : QVariantMap{};
+    properties.insert("visible", false);
+    engine.setInitialProperties(properties);
 #else
     if (session)
         engine.setInitialProperties(session->initialProperties(app.primaryScreen()->availableSize()));
@@ -86,8 +91,18 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
-#ifndef Q_OS_IOS
     auto *desktop = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+#ifdef Q_OS_IOS
+    // UIKit chooses the active display when it connects the scene. Showing
+    // the Qt window earlier can attach it to the Duo's closed display.
+    const auto show = [&app, desktop] {
+        if (app.applicationState() != Qt::ApplicationActive || desktop->isVisible())
+            return;
+        showIosCalculator(desktop);
+    };
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, desktop, show, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(desktop, show, Qt::QueuedConnection);
+#else
 #ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
         const auto hyprctl = QStandardPaths::findExecutable("hyprctl");
