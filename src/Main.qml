@@ -17,8 +17,10 @@ ApplicationWindow {
     // A window fully contained on one side of the hinge uses the compact layout.
     readonly property bool splitAtFold: (displayFold.width > 0 || displayFold.height > 0)
         && foldStart > 0 && foldEnd < (verticalFold ? contentItem.width : contentItem.height)
-    readonly property bool phonePortrait: mobile && !splitAtFold
-        && contentItem.width < 600 && contentItem.height > contentItem.width
+    readonly property bool singleScreenPhone: mobile && !splitAtFold
+        && Math.min(Screen.width, Screen.height) < 600
+    readonly property bool phonePortrait: singleScreenPhone && contentItem.height > contentItem.width
+    readonly property bool phoneLandscape: singleScreenPhone && contentItem.width > contentItem.height
     readonly property int phoneStackLevels: 10
     property var floatingWindow: null
     property size restoredSize: Qt.size(0, 0)
@@ -36,6 +38,7 @@ ApplicationWindow {
         ? Math.max(0.7, Math.min(
             (verticalFold ? Math.min(foldStart, contentItem.width - foldEnd) : contentItem.width) / designWidth,
             (verticalFold ? contentItem.height : contentItem.height - foldEnd) / 320))
+        : phoneLandscape ? Math.min(contentItem.width / (2 * designWidth), contentItem.height / 320)
         : mobile ? Math.max(0.7, Math.min(contentItem.width / designWidth, contentItem.height / designHeight))
         : Math.max(1, Math.min(width / designWidth, height / designHeight))
     function scaled(pixels: real): int {
@@ -315,8 +318,8 @@ ApplicationWindow {
         spacing: registers ? 0 : win.scaled(3)
         Layout.preferredHeight: win.scaled(legends ? 42 : large ? 33 : 24)
         Layout.minimumHeight: Layout.preferredHeight
-        Layout.maximumHeight: win.splitAtFold || win.phonePortrait ? -1 : Layout.preferredHeight
-        Layout.fillHeight: win.splitAtFold || win.phonePortrait
+        Layout.maximumHeight: win.splitAtFold || win.singleScreenPhone ? -1 : Layout.preferredHeight
+        Layout.fillHeight: win.splitAtFold || win.singleScreenPhone
         Repeater {
             model: row.commands.length
             delegate: AbstractButton {
@@ -564,7 +567,8 @@ ApplicationWindow {
         readonly property real inset: win.scaled(8)
         anchors.centerIn: parent
         // Limit horizontal stretch on ultrawide displays.
-        width: win.splitAtFold ? parent.width - 2 * inset : Math.min(win.scaled(640), parent.width - 2 * inset)
+        width: win.splitAtFold || win.phoneLandscape ? parent.width - 2 * inset
+            : Math.min(win.scaled(640), parent.width - 2 * inset)
         height: parent.height - 2 * inset
     }
     ColumnLayout {
@@ -574,10 +578,12 @@ ApplicationWindow {
             + 2 * win.scaled(5) + win.phoneStackLevels * stack.minimumRowHeight
         x: calculatorFrame.x
         y: calculatorFrame.y
-        width: win.splitAtFold && win.verticalFold ? win.foldStart - 2 * calculatorFrame.inset : calculatorFrame.width
+        width: win.splitAtFold && win.verticalFold ? win.foldStart - 2 * calculatorFrame.inset
+            : win.phoneLandscape ? (calculatorFrame.width - calculatorFrame.inset) / 2
+            : calculatorFrame.width
         height: win.splitAtFold
             ? (win.verticalFold ? calculatorFrame.height : win.foldStart - 2 * calculatorFrame.inset)
-            : keypad.y - y - spacing
+            : win.phoneLandscape ? calculatorFrame.height : keypad.y - y - spacing
         spacing: win.scaled(2)
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
@@ -780,7 +786,7 @@ ApplicationWindow {
             ListView {
                 id: stack
                 readonly property real rowScale: win.uiScale
-                    * (win.splitAtFold && win.verticalFold ? 2 : win.phonePortrait ? 1.10 : 1)
+                    * (win.splitAtFold && win.verticalFold ? 2 : win.singleScreenPhone ? 1.10 : 1)
                 readonly property real minimumRowHeight: win.stackRowHeight * rowScale
                 function rowPixels(pixels: real): int {
                     return Math.round(pixels * rowScale)
@@ -797,7 +803,7 @@ ApplicationWindow {
                 anchors.bottomMargin: win.scaled(5) + prompt.height
                 readonly property real availableHeight: parent.height - 2 * win.scaled(5) - prompt.height
                 readonly property int capacity: Math.max(prompt.visible ? 1 : 2,
-                    Math.min(win.phonePortrait ? win.phoneStackLevels : Infinity,
+                    Math.min(win.singleScreenPhone ? win.phoneStackLevels : Infinity,
                              Math.floor(availableHeight / minimumRowHeight)))
                 readonly property real rowHeight: availableHeight / capacity
                 readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
@@ -1015,10 +1021,11 @@ ApplicationWindow {
         readonly property real paneTop: win.splitAtFold && !win.verticalFold
             ? win.foldEnd + calculatorFrame.inset : calculatorFrame.y
         readonly property real paneHeight: calculatorFrame.y + calculatorFrame.height - paneTop
-        x: win.splitAtFold && win.verticalFold ? win.foldEnd + calculatorFrame.inset : calculatorFrame.x
-        y: win.splitAtFold ? paneTop : paneTop + paneHeight - height
+        x: win.splitAtFold && win.verticalFold ? win.foldEnd + calculatorFrame.inset
+            : win.phoneLandscape ? stackPanel.x + stackPanel.width + calculatorFrame.inset : calculatorFrame.x
+        y: win.splitAtFold || win.phoneLandscape ? paneTop : paneTop + paneHeight - height
         width: calculatorFrame.x + calculatorFrame.width - x
-        height: win.splitAtFold ? paneHeight : win.phonePortrait
+        height: win.splitAtFold || win.phoneLandscape ? paneHeight : win.phonePortrait
             ? Math.max(implicitHeight, Math.min(implicitHeight + win.scaled(48), paneHeight - stackPanel.phoneStackHeight))
             : implicitHeight
         spacing: win.scaled(2)

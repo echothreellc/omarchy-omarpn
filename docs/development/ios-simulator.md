@@ -36,9 +36,10 @@ or **Simulator** (earlier versions) to view the running simulator.
 [Apple's Device Hub guide](https://developer.apple.com/documentation/xcode/device-hub/)
 
 The same bundle runs on both simulator families. Tap **3 ENTER 4 +** to
-verify that the keypad gives **7**. Check portrait and landscape. Return
-to the Home Screen, terminate OmaRPN and launch it again to check that
-the saved stack restores.
+verify that the keypad gives **7**. When you rotate the iPhone to landscape,
+the stack and keypad share the available width equally.
+Rotate back to check that the result follows the layout. Return to the Home
+Screen, terminate OmaRPN and launch it again to check that the saved stack restores.
 
 ## Install on a physical iPhone or iPad
 
