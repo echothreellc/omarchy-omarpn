@@ -1,0 +1,36 @@
+# Try the Apple Watch calculator
+
+The watchOS prototype uses a SwiftUI keypad and the same calculator engine
+as OmaRPN's other frontends. Its stack lives on the Watch.
+
+Use a Mac with Xcode, a watchOS Simulator runtime, CMake 3.25 or later, Ninja, and the
+[Qt 6.12.1 macOS kit](https://doc.qt.io/qt-6/macos.html) for the host build
+tools. From the repository root, build the app with the Qt kit path.
+
+```sh
+bin/watch-simulator "$HOME/Qt/6.12.1/macos"
+```
+
+The first build downloads checksum-pinned Qt Base, GMP, MPFR, and GNU MPC
+sources into `build/`. It builds Qt Core as a static library using the
+watchOS Simulator SDK. The pinned Qt patch omits IOKit on watchOS and
+reports that moving files to the Trash is unavailable there. The app
+bundle is `build/watch-simulator/Release-watchsimulator/OmaRPNWatch.app`.
+
+Choose a Watch simulator from `xcrun simctl list devices available`, boot
+it, and pass its UDID as the second argument to install and launch the app.
+Open Device Hub from Xcode to interact with the simulator.
+
+- Tap **48 ENTER 1.2 × 3 ÷** to calculate a share of **19.2**.
+- Turn the Digital Crown to browse the stack. Tap the displayed value to
+  copy it to level 1. Use the curved arrow to undo a change.
+- The lavender and cyan arrows reveal the left- and right-shift key
+  legends. Tap the same arrow again to return to the number keys.
+
+The prototype holds its stack in memory for the running session. Evaluate
+touch accuracy and Crown haptics on a physical Watch before expanding the
+port.
+
+On watchOS 27.3, the 42 mm simulator passed the example calculation, Crown
+browsing, copying an older level, Undo, and both shift layers. The keypad
+and display also fit the 40 mm simulator.

@@ -1,0 +1,63 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $(uname -s) != Darwin || $# -lt 1 || $# -gt 2 ]]; then
+    echo "Usage on macOS: $0 <Qt 6.12.1 macOS prefix> [booted Watch simulator UDID]" >&2
+    exit 1
+fi
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+host_qt="$(cd "$1" && pwd)"
+if [[ ! -f "$host_qt/lib/cmake/Qt6/Qt6Config.cmake" ]]; then
+    echo "Supply the Qt 6.12.1 macOS installation directory for its build tools." >&2
+    exit 1
+fi
+
+arch="$(uname -m)"
+sdk="$(xcrun --sdk watchsimulator --show-sdk-path)"
+jobs="${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+platform=(-DCMAKE_SYSTEM_NAME=watchOS -DCMAKE_OSX_SYSROOT=watchsimulator
+          -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
+
+qt_dir="$root/build/watch-qt"
+source="$qt_dir/source/qtbase-everywhere-src-6.12.1"
+archive="$qt_dir/source/qtbase.tar.xz"
+qt_build="$qt_dir/compile"
+if [[ ! -f "$source/.omarpn-patched" ]]; then
+    mkdir -p "$qt_dir/source"
+    if [[ ! -f "$archive" ]]; then
+        curl --fail --location --retry 2 --output "$archive.part" \
+            https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz
+        mv "$archive.part" "$archive"
+    fi
+    printf '%s  %s\n' cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53 "$archive" | shasum -a 256 --check
+    tar -xf "$archive" -C "$qt_dir/source"
+    patch -d "$source" -p1 < "$root/packaging/watch/qtbase-6.12.1-watchos.patch"
+    touch "$source/.omarpn-patched"
+fi
+
+# Only Qt Core is used. The SwiftUI app supplies its own Watch bundle metadata.
+cmake -S "$source" -B "$qt_build" -G Ninja "${platform[@]}" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$qt_dir/kit" \
+    -DQT_HOST_PATH="$host_qt" -DBUILD_SHARED_LIBS=OFF -Dplatform_shortname=ios \
+    -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF \
+    -DFEATURE_framework=OFF -DFEATURE_gui=OFF -DFEATURE_widgets=OFF -DFEATURE_network=OFF \
+    -DFEATURE_dbus=OFF -DFEATURE_sql=OFF -DFEATURE_xml=OFF -DFEATURE_icu=OFF -DFEATURE_glib=OFF \
+    -DFEATURE_system_pcre2=OFF -DFEATURE_system_zlib=OFF -DFEATURE_zstd=OFF
+cmake --build "$qt_build" --parallel "$jobs" --target Core
+
+math="$("$root/bin/apple-simulator-math" watchos)"
+build="$root/build/watch-simulator"
+cmake -S "$root/src/watch" -B "$build" -G Xcode "${platform[@]}" \
+    -DCMAKE_FIND_ROOT_PATH="$qt_build;$sdk" -DCMAKE_PREFIX_PATH="$qt_build" \
+    -DQt6_DIR="$qt_build/lib/cmake/Qt6" -DQT_HOST_PATH="$host_qt" \
+    -DOMARPN_WATCH_MATH_PREFIX="$math" -DOMARPN_WATCH_VERSION="$("$root/bin/dist" --version)"
+cmake --build "$build" --config Release --target OmaRPNWatch --parallel "$jobs" -- \
+    -destination 'generic/platform=watchOS Simulator'
+app="$build/Release-watchsimulator/OmaRPNWatch.app"
+test -f "$app/Info.plist"
+printf 'Built %s\n' "$app"
+if [[ $# -eq 2 ]]; then
+    xcrun simctl install "$2" "$app"
+    xcrun simctl launch "$2" "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+fi

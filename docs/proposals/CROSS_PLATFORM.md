@@ -401,6 +401,8 @@ Keep QML for the initial port. If device testing reveals usability or accessibil
 
 ### watchOS calculator watch concept
 
+Use the [Watch simulator build guide](../development/watch-simulator.md) to try the prototype.
+
 Explore an Apple Watch prototype after the iPhone prototype. Give it the look of a classic calculator watch with a chunky LCD-style display, a compact touch keypad, and an oversized **ENTER** key. A **Shift** key reveals OmaRPN’s lavender left-shift and cyan right-shift legends. Keep **Undo** one tap away for slips on the small keypad.
 
 Turn the Digital Crown to browse the RPN stack. Give each level a light haptic tick and show its level number alongside the value. Browsing leaves the stack intact. Tap the displayed value to copy it to level 1 so it can be used in the next calculation.

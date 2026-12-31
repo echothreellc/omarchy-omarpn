@@ -15,60 +15,13 @@ if [[ ! -x "$qt/bin/qt-cmake" || ! -f "$host_qt/lib/cmake/Qt6/Qt6Config.cmake" ]
 fi
 
 arch="$(uname -m)"
-sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
-deployment=18.0
-deps="$root/build/ios-math"
-prefix="$deps/${arch}-$(basename "$sdk")-$deployment"
 jobs="${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
-
-build_library() {
-    local name="$1" version="$2" ext="$3" checksum="$4"
-    shift 4
-    local package="$name-$version"
-    local archive="$deps/downloads/$package.tar.$ext"
-    local work="$prefix/build/$package"
-    if [[ -f "$work/installed" ]]; then return; fi
-    mkdir -p "$deps/downloads" "$work"
-    if [[ ! -f "$archive" ]]; then
-        curl --fail --location --retry 2 --output "$archive.part" "https://ftp.gnu.org/gnu/$name/${archive##*/}"
-        mv "$archive.part" "$archive"
-    fi
-    printf '%s  %s\n' "$checksum" "$archive" | shasum -a 256 --check
-    tar -xf "$archive" -C "$work"
-    (
-        cd "$work"
-        local source="$work/$package"
-        local build
-        build="$(find "$source" -name config.guess -print -quit)"
-        build="$(sh "$build")"
-        # The SDK and target triple distinguish arm64 simulator code from macOS code.
-        export CC CXX CPP CXXCPP CFLAGS CXXFLAGS LDFLAGS
-        CC="$(xcrun --sdk iphonesimulator --find clang)"
-        CXX="$(xcrun --sdk iphonesimulator --find clang++)"
-        LDFLAGS="-target $arch-apple-ios$deployment-simulator -isysroot $sdk"
-        CPP="$CC -E $LDFLAGS"
-        CXXCPP="$CXX -E $LDFLAGS"
-        CFLAGS="-O2 $LDFLAGS"
-        CXXFLAGS="$CFLAGS"
-        "$source/configure" --build="$build" --host="$arch-apple-darwin" \
-            --prefix="$prefix" --disable-shared --enable-static "$@"
-        make -j "$jobs"
-        make install
-        touch installed
-    )
-}
-
-build_library gmp 6.3.0 xz a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 \
-    --enable-cxx --disable-assembly
-build_library mpfr 4.2.2 xz b67ba0383ef7e8a8563734e2e889ef5ec3c3b898a01d00fa0a6869ad81c6ce01 \
-    --with-gmp="$prefix"
-build_library mpc 1.3.1 gz ab642492f5cf882b74aa0cb730cd410a81edcdbec895183ce930e706c1c759b8 \
-    --with-gmp="$prefix" --with-mpfr="$prefix"
+prefix="$("$root/bin/apple-simulator-math" ios)"
 
 build="$root/build/ios-simulator"
 "$qt/bin/qt-cmake" -S "$root" -B "$build" -G Xcode \
     -DQT_HOST_PATH="$host_qt" -DCMAKE_OSX_SYSROOT=iphonesimulator \
-    -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET="$deployment" \
+    -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 \
     -DOMARPN_IOS_MATH_PREFIX="$prefix"
 cmake --build "$build" --config Release --target omarpn --parallel "$jobs" -- \
     -destination 'generic/platform=iOS Simulator'
