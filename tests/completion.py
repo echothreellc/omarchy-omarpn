@@ -74,6 +74,11 @@ if tui:
 else:
     assert query(1, b"-f\0a b\0\0") == "script-path\t\t\n"
     assert query(1, b"--import-hp48\0\0\0") == "path\t\t\n"
+    for option in (b"--import-hp48", b"--export-hp48"):
+        assert query(2, option + b"\0--\0\0\0") == "path\t\t\n"
+        assert not query(3, option + b"\0x\0--\0\0\0")
+        assert not query(3, option + b"\0--\0x\0\0\0")
+        assert not query(2, option + b"\0--\0\0\0x\0")
     assert not complete("--keys", "")
     assert not complete("--export-hp48", "x", "")
     assert not complete("-f", "a b", "3", "")

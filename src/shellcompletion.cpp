@@ -86,9 +86,10 @@ QList<Candidate> candidates(const Request &r) {
         const auto options = r.before.mid(0, end);
         if (!cli || options.contains("--keys") || options.contains("--list-sessions") ||
             options.contains("--version") || options.contains("-v")) return {};
-        if (first == "--import-hp48" || first == "--export-hp48")
-            return end == 1 && r.before.size() == 2 && r.after.isEmpty()
-                ? QList<Candidate>{{"path", {}, {}}} : QList<Candidate>{};
+        if (first == "--import-hp48" || first == "--export-hp48") {
+            if (end != 1 || r.before.size() != 2 || !r.after.isEmpty()) return {};
+            return {{"path", {}, {}}};
+        }
         return vocabulary(r, false, options.contains("-f") || options.contains("--file"));
     }
     // Offer an explicit version query even after a path or expression.
