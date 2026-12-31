@@ -8,6 +8,7 @@ ApplicationWindow {
     id: win
     readonly property int designWidth: 320
     readonly property int designHeight: 440
+    readonly property bool mobile: Qt.platform.os === "ios"
     property var floatingWindow: null
     property size restoredSize: Qt.size(0, 0)
     readonly property int defaultWidth: Math.round(designWidth * 1.3)
@@ -16,11 +17,13 @@ ApplicationWindow {
     readonly property real stackRowHeight: 18.5
     readonly property int defaultHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
     readonly property int startupHeight: restoredSize.height || defaultHeight
-    width: startupWidth
-    height: startupHeight
+    width: mobile ? Screen.width : startupWidth
+    height: mobile ? Screen.height : startupHeight
 
     // Keep compact keys legible. Extra height in narrow tiles goes to the stack.
-    readonly property real uiScale: Math.max(1, Math.min(width / designWidth, height / designHeight))
+    readonly property real uiScale: mobile
+        ? Math.max(0.7, Math.min(contentItem.width / designWidth, contentItem.height / designHeight))
+        : Math.max(1, Math.min(width / designWidth, height / designHeight))
     function scaled(pixels: real): int {
         return Math.round(pixels * uiScale)
     }
@@ -28,8 +31,8 @@ ApplicationWindow {
 
     // Let Hyprland see a fixed-size utility at map time, then allow resizing.
     property bool initialSize: Qt.platform.pluginName.startsWith("wayland")
-    minimumWidth: initialSize ? startupWidth : 292
-    minimumHeight: initialSize ? startupHeight : designHeight
+    minimumWidth: mobile ? 0 : initialSize ? startupWidth : 292
+    minimumHeight: mobile ? 0 : initialSize ? startupHeight : designHeight
     maximumWidth: initialSize ? startupWidth : 16777215
     maximumHeight: initialSize ? startupHeight : 16777215
     onFrameSwapped: if (initialSize) initialSize = false
@@ -203,7 +206,7 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
     Shortcut {
         sequence: "Ctrl+0"
-        enabled: win.idle
+        enabled: win.idle && !win.mobile
         autoRepeat: false
         onActivated: {
             if (win.floatingWindow) {
@@ -214,7 +217,7 @@ ApplicationWindow {
             }
         }
     }
-    Shortcut { sequence: "Ctrl+Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; enabled: !win.mobile && !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","Ctrl+G":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
@@ -984,11 +987,12 @@ ApplicationWindow {
     Popup {
         id: settings
         objectName: "settings"
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(win.scaled(370), win.width - win.scaled(16))
+        parent: win.mobile ? win.contentItem : Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(win.scaled(370), parent.width - win.scaled(16))
         height: Math.min(win.scaled(page === "writer" ? 660 : page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
-                         win.height - win.scaled(16),
-                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.levelActions ? 202 : inspector.values.literal ? 156 : 110) : win.height)
+                         parent.height - win.scaled(16),
+                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.levelActions ? 202 : inspector.values.literal ? 156 : 110) : parent.height)
         modal: true
         focus: true
         padding: win.scaled(12)

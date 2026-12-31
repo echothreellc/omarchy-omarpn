@@ -8,7 +8,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QStandardPaths>
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
 #include <QGuiApplication>
 #include <QPalette>
 #include <QStyleHints>
@@ -51,12 +51,12 @@ double luminance(const QColor &c) {
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
     : QObject(parent),
       m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
     if (directory.isEmpty() && hyprctl.isEmpty() && hyprlandEvents.isEmpty()) {
         auto updateAppearance = [this] {
             const QPalette palette = QGuiApplication::palette();
             m_light = luminance(palette.color(QPalette::Window)) > .179;
-            const QColor accent = QColor::fromRgb(OMARPN_MAC_ACCENT_COLOR);
+            const QColor accent = QColor::fromRgb(OMARPN_APPLE_ACCENT_COLOR);
             m_accentText = m_light ? QColor("#006c75") : accent;
             m_colors = {
                 {"background", palette.color(QPalette::Window)},
@@ -73,6 +73,7 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
         return;
     }
 #endif
+#ifndef Q_OS_IOS
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -133,9 +134,11 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
         m_events.connectToServer(events, QIODevice::ReadOnly);
     refreshRounding();
     reload();
+#endif
 }
 
 Theme::~Theme() {
+#ifndef Q_OS_IOS
     // Nothing reconnects or asks again while the members go.
     m_events.disconnect();
     m_roundingProcess.disconnect();
@@ -143,9 +146,11 @@ Theme::~Theme() {
         m_roundingProcess.kill();
         m_roundingProcess.waitForFinished(1000);
     }
+#endif
 }
 
 void Theme::refreshRounding() {
+#ifndef Q_OS_IOS
     if (m_hyprctl.isEmpty())
         return;
     // A query still running may have read the value from before the reload.
@@ -155,6 +160,7 @@ void Theme::refreshRounding() {
     }
     m_roundingProcess.start(m_hyprctl, {"-j", "getoption", "decoration:rounding"});
     m_roundingTimeout.start();
+#endif
 }
 
 // Every `key = "#rrggbb"` in a colors.toml, quoted or bare, with or without a

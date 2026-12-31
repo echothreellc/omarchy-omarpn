@@ -3,6 +3,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#ifdef Q_OS_IOS
+#include <QGuiApplication>
+#endif
 #include <QPointer>
 #include <QWindow>
 
@@ -71,6 +74,12 @@ DesktopSession::DesktopSession(Backend &engine, QSettings &profile)
     QObject::connect(&backend, &Backend::changed, &timer, [this] { timer.start(); });
     QObject::connect(&timer, &QTimer::timeout, &timer, [this] { save(); });
     QObject::connect(qApp, &QCoreApplication::aboutToQuit, &timer, [this] { save(); });
+#ifdef Q_OS_IOS
+    QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, &timer,
+                     [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationInactive || state == Qt::ApplicationSuspended) save();
+    });
+#endif
 }
 
 QVariantMap DesktopSession::initialProperties(QSize available) const {

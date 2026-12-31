@@ -6,7 +6,9 @@
 #include <QHash>
 #include <QLocalSocket>
 #include <QObject>
+#ifndef Q_OS_IOS
 #include <QProcess>
+#endif
 #include <QTimer>
 #include <QVariantMap>
 
@@ -62,7 +64,9 @@ private:
     QString m_hyprctl;
     int m_radius = 0;
     bool m_roundingAgain = false;
+#ifndef Q_OS_IOS
     QProcess m_roundingProcess;
+#endif
     QTimer m_roundingTimeout;
     QLocalSocket m_events;
     QTimer m_reconnect;

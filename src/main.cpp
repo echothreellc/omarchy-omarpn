@@ -1,6 +1,9 @@
 #include <QSettings>
 #include <QScreen>
 #include <QStandardPaths>
+#ifdef Q_OS_IOS
+#include <QDir>
+#endif
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -50,14 +53,19 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
-#ifndef Q_OS_MACOS
+#if !defined(Q_OS_MACOS) && !defined(Q_OS_IOS)
     auto refreshIcon = [&] { app.setWindowIcon(theme.windowIcon()); };
     QObject::connect(&theme, &Theme::changed, &app, refreshIcon);
     refreshIcon();
 #endif
     Backend backend;
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
+#ifdef Q_OS_IOS
+    QSettings settings(QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
+                           .filePath("session.ini"), QSettings::IniFormat);
+#else
     QSettings settings;
+#endif
     std::optional<DesktopSession> session;
     if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT"))
         session.emplace(backend, settings);
@@ -68,11 +76,17 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("calculator", &calculator);
+#ifdef Q_OS_IOS
+    if (session)
+        engine.setInitialProperties(session->initialProperties({}));
+#else
     if (session)
         engine.setInitialProperties(session->initialProperties(app.primaryScreen()->availableSize()));
+#endif
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+#ifndef Q_OS_IOS
     auto *desktop = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
 #ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
@@ -87,6 +101,7 @@ int main(int argc, char *argv[]) {
 #endif
     if (session)
         session->watchWindow(desktop);
+#endif
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,
