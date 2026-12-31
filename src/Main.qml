@@ -17,6 +17,9 @@ ApplicationWindow {
     // A window fully contained on one side of the hinge uses the compact layout.
     readonly property bool splitAtFold: (displayFold.width > 0 || displayFold.height > 0)
         && foldStart > 0 && foldEnd < (verticalFold ? contentItem.width : contentItem.height)
+    readonly property bool phonePortrait: mobile && !splitAtFold
+        && contentItem.width < 600 && contentItem.height > contentItem.width
+    readonly property int phoneStackLevels: 10
     property var floatingWindow: null
     property size restoredSize: Qt.size(0, 0)
     readonly property int defaultWidth: Math.round(designWidth * 1.3)
@@ -312,8 +315,8 @@ ApplicationWindow {
         spacing: registers ? 0 : win.scaled(3)
         Layout.preferredHeight: win.scaled(legends ? 42 : large ? 33 : 24)
         Layout.minimumHeight: Layout.preferredHeight
-        Layout.maximumHeight: win.splitAtFold ? -1 : Layout.preferredHeight
-        Layout.fillHeight: win.splitAtFold
+        Layout.maximumHeight: win.splitAtFold || win.phonePortrait ? -1 : Layout.preferredHeight
+        Layout.fillHeight: win.splitAtFold || win.phonePortrait
         Repeater {
             model: row.commands.length
             delegate: AbstractButton {
@@ -565,7 +568,10 @@ ApplicationWindow {
         height: parent.height - 2 * inset
     }
     ColumnLayout {
+        id: stackPanel
         objectName: "stackPanel"
+        readonly property real phoneStackHeight: modeBar.implicitHeight + 2 * spacing
+            + 2 * win.scaled(5) + win.phoneStackLevels * stack.minimumRowHeight
         x: calculatorFrame.x
         y: calculatorFrame.y
         width: win.splitAtFold && win.verticalFold ? win.foldStart - 2 * calculatorFrame.inset : calculatorFrame.width
@@ -576,6 +582,7 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
+            id: modeBar
             spacing: win.scaled(2)
             Item {
                 id: stackIcon
@@ -772,7 +779,9 @@ ApplicationWindow {
             }
             ListView {
                 id: stack
-                readonly property real rowScale: win.uiScale * (win.splitAtFold && win.verticalFold ? 2 : 1)
+                readonly property real rowScale: win.uiScale
+                    * (win.splitAtFold && win.verticalFold ? 2 : win.phonePortrait ? 1.10 : 1)
+                readonly property real minimumRowHeight: win.stackRowHeight * rowScale
                 function rowPixels(pixels: real): int {
                     return Math.round(pixels * rowScale)
                 }
@@ -788,7 +797,8 @@ ApplicationWindow {
                 anchors.bottomMargin: win.scaled(5) + prompt.height
                 readonly property real availableHeight: parent.height - 2 * win.scaled(5) - prompt.height
                 readonly property int capacity: Math.max(prompt.visible ? 1 : 2,
-                    Math.floor(availableHeight / (win.stackRowHeight * rowScale)))
+                    Math.min(win.phonePortrait ? win.phoneStackLevels : Infinity,
+                             Math.floor(availableHeight / minimumRowHeight)))
                 readonly property real rowHeight: availableHeight / capacity
                 readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
                 readonly property var topMatrix: win.screenData.matrixRows[win.screenData.rows.length - 1]
@@ -1008,7 +1018,9 @@ ApplicationWindow {
         x: win.splitAtFold && win.verticalFold ? win.foldEnd + calculatorFrame.inset : calculatorFrame.x
         y: win.splitAtFold ? paneTop : paneTop + paneHeight - height
         width: calculatorFrame.x + calculatorFrame.width - x
-        height: win.splitAtFold ? paneHeight : implicitHeight
+        height: win.splitAtFold ? paneHeight : win.phonePortrait
+            ? Math.max(implicitHeight, Math.min(implicitHeight + win.scaled(48), paneHeight - stackPanel.phoneStackHeight))
+            : implicitHeight
         spacing: win.scaled(2)
         PadRow {
             keys: "A B C D E F"
