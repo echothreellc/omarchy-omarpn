@@ -93,11 +93,15 @@ private struct CalculatorWatch: View {
             // Leave room for the system clock and the rounded lower corners.
             let top = max(32, geometry.size.height * 0.165)
             let bottom = max(12, geometry.size.height * 0.06)
+            let bottomReduction = min(3, bottom - 12)
             let height = geometry.size.height - top - bottom
-            let displayHeight = max(33, height * 0.21)
+            let originalDisplayHeight = max(33, height * 0.21)
+            let displayHeight = originalDisplayHeight * 0.75
             let controlsHeight = max(18, height * 0.10)
-            let keyHeight = max(0, (height - displayHeight - controlsHeight - 6 * gap) / 5.25)
-            let enterHeight = keyHeight * 1.25
+            let keypadHeight = height - controlsHeight - 6 * gap
+            let originalEnterHeight = max(0, (keypadHeight - originalDisplayHeight) / 5.25) * 1.25
+            let enterHeight = originalEnterHeight * 2 / 3 + 4
+            let keyHeight = max(0, (keypadHeight - displayHeight - enterHeight + bottomReduction) / CGFloat(rows.count))
             let keyWidth = (geometry.size.width - 4 - 3 * gap) / 4
             let bottomInset = geometry.size.width * 0.10
             let bottomKeyWidth = (geometry.size.width - 2 * bottomInset - 3 * gap) / 4
@@ -187,7 +191,7 @@ private struct CalculatorWatch: View {
         } label: {
             HStack(spacing: 5) {
                 Text(level == 1 ? "X 1" : level == 2 ? "Y 2" : String(level))
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
                 Text(shownValue)
                     .font(.system(size: min(34, height * 0.80), weight: .bold, design: .monospaced))
                     .lineLimit(1)
