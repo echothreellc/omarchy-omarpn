@@ -51,3 +51,13 @@ keypad fills its half up to the hinge and safe-area margins. Use
 **Rotate** while a calculation is in progress to verify that the same
 stack and unfinished entry follow the layout. In the wide pose, larger
 stack rows show fewer levels at once. Swipe vertically to see older levels.
+
+## Verified on iOS and iPadOS 27.3
+
+With Xcode 27.3 and Qt 6.12.1, the iPhone 18 Pro and 11-inch iPad Pro
+simulators switched to dark mode while OmaRPN was open, accepted keypad
+input after rotation, and restored the stack after relaunch.
+
+On the iPhone Duo simulator, the open inner display picked up dark mode
+at launch. During the same test, changing the system appearance with
+OmaRPN already open on the inner display took effect after relaunch.
