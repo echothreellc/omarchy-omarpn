@@ -10,6 +10,8 @@ ApplicationWindow {
     readonly property int designHeight: 440
     readonly property bool mobile: Qt.platform.os === "ios"
     property rect displayFold: Qt.rect(0, 0, 0, 0)
+    property point headerCornerInsets: Qt.point(0, 0)
+    property rect headerWindowControls: Qt.rect(0, 0, 0, 0)
     readonly property bool verticalFold: displayFold.height > displayFold.width
     readonly property point foldOrigin: contentItem.mapFromItem(null, displayFold.x, displayFold.y)
     readonly property real foldStart: verticalFold ? foldOrigin.x : foldOrigin.y
@@ -589,6 +591,25 @@ ApplicationWindow {
         LayoutMirroring.childrenInherit: true
         RowLayout {
             id: modeBar
+            readonly property rect windowControls: win.headerWindowControls
+            readonly property bool besideWindowControls: windowControls.width > 0
+                && windowControls.x < stackPanel.x + stackPanel.width
+            readonly property bool controlsOnRight: windowControls.x > win.contentItem.width / 2
+            readonly property real controlsRight: windowControls.x + windowControls.width
+            readonly property real controlsBottom: windowControls.y + windowControls.height
+            readonly property real controlGap: Math.max(6, controlsOnRight
+                ? windowControls.x - (win.contentItem.width - win.headerCornerInsets.y)
+                : win.headerCornerInsets.x - controlsRight)
+            readonly property real leftInset: besideWindowControls && !controlsOnRight
+                ? controlsRight + controlGap : win.headerCornerInsets.x
+            readonly property real rightInset: besideWindowControls && controlsOnRight
+                ? win.contentItem.width - windowControls.x + controlGap : win.headerCornerInsets.y
+            readonly property real leftMargin: Math.max(0, leftInset - stackPanel.x)
+            readonly property real rightMargin: Math.max(0, rightInset - (win.contentItem.width - stackPanel.x - stackPanel.width))
+            Layout.leftMargin: win.rightToLeft ? rightMargin : leftMargin
+            Layout.rightMargin: win.rightToLeft ? leftMargin : rightMargin
+            Layout.topMargin: besideWindowControls
+                ? windowControls.y + windowControls.height / 2 - stackPanel.y - implicitHeight / 2 : 0
             spacing: win.scaled(2)
             Item {
                 id: stackIcon
@@ -719,6 +740,8 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: win.scaled(80)
+            Layout.topMargin: modeBar.besideWindowControls ? Math.max(0, modeBar.controlsBottom + modeBar.controlGap
+                - stackPanel.y - modeBar.Layout.topMargin - modeBar.implicitHeight - stackPanel.spacing) : 0
             radius: win.keyRadius
             color: win.displaySurface
             // Observe the whole display without taking vertical flicks from the list.
