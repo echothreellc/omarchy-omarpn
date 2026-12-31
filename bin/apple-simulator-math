@@ -21,15 +21,21 @@ case "${1:-}" in
         deployment=11.0
         deps="$root/build/watch-math"
         ;;
+    watch-device)
+        sdk_name=watchos
+        target_os=watchos
+        deployment=27.0
+        deps="$root/build/watch-math"
+        ;;
     *)
-        echo "Usage: $0 ios|ios-device|watchos" >&2
+        echo "Usage: $0 ios|ios-device|watchos|watch-device" >&2
         exit 1
         ;;
 esac
 
 arch="$(uname -m)"
 target_environment=-simulator
-if [[ "$sdk_name" == iphoneos ]]; then
+if [[ "$sdk_name" == iphoneos || "$sdk_name" == watchos ]]; then
     arch=arm64
     target_environment=
 fi

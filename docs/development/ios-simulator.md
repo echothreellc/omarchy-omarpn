@@ -58,6 +58,13 @@ If you already have a development provisioning profile, you can omit the
 device UDID to build the signed app without installing it. The project and
 bundle are under `build/ios-device/`.
 
+To create a local Xcode archive for iPhone and iPad together, use the same kit
+paths and team with `bin/ios-device --archive` and omit the device UDID. The
+archive is `build/ios-device/OmaRPN.xcarchive`. For a private beta, open it in
+Xcode Organizer and choose **TestFlight Internal Only** under **Distribute App**.
+Select your own internal tester group in App Store Connect. The archive command
+does not upload the build.
+
 ## iPhone Duo
 
 Build with the iOS 27.1 SDK or later and boot an iPhone Duo simulator

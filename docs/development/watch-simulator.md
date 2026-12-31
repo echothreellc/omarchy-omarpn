@@ -12,6 +12,18 @@ Qt kit path.
 bin/watch-simulator "$HOME/Qt/6.12.1/macos"
 ```
 
+For a local archive that targets 64-bit Apple Watches running watchOS 27 or
+later, supply your Apple development team ID.
+
+```sh
+bin/watch-build archive "$HOME/Qt/6.12.1/macos" TEAMID1234
+```
+
+The Watch-only archive is `build/watch-device/OmaRPNWatch.xcarchive` and uses
+`com.echothree.omarpn.watch`. For an internal TestFlight trial, use a separate
+watch-only record in App Store Connect and choose **TestFlight Internal Only**
+in Xcode Organizer. Creating the archive does not upload it.
+
 The first build downloads checksum-pinned Qt Base, GMP, MPFR, and GNU MPC
 sources into `build/`. It builds Qt Core as a static library using the
 watchOS Simulator SDK. The pinned Qt patch omits IOKit on watchOS and
