@@ -90,7 +90,7 @@ Press **2nd** to replace the A–F keys with six additional functions.
 | Left then F12 | Toggle VAR on the six softkeys |
 | Alt+M | Open [Variables](#variables) (Option+M on macOS) |
 | Ctrl+F | Find a saved result in [calculation history](#calculation-history) |
-| Ctrl+0 (zero), ⌘0 on macOS | Restore the floating window to 416 × 620 without changing the calculation |
+| Ctrl+0 (zero), ⌘0 on macOS | Restore the floating window to 416 × 620. On macOS, also center it on its current display. |
 | Ctrl+Delete | Clear stack |
 | Ctrl+Z, Ctrl+Shift+Z | Undo or redo one keystroke |
 | Ctrl+C, Ctrl+V | Copy top, paste one or more numbers |

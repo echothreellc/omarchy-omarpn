@@ -24,7 +24,7 @@ ApplicationWindow {
     readonly property bool phonePortrait: singleScreenPhone && contentItem.height > contentItem.width
     readonly property bool mobileLandscape: mobile && !splitAtFold && contentItem.width > contentItem.height
     readonly property int phoneStackLevels: 10
-    property var floatingWindow: null
+    property var windowActions: null
     property size restoredSize: Qt.size(0, 0)
     readonly property int defaultWidth: Math.round(designWidth * 1.3)
     readonly property int startupWidth: restoredSize.width || defaultWidth
@@ -228,8 +228,8 @@ ApplicationWindow {
         enabled: win.idle && !win.mobile
         autoRepeat: false
         onActivated: {
-            if (win.floatingWindow) {
-                win.floatingWindow.resetSize(win.defaultWidth, win.defaultHeight)
+            if (win.windowActions) {
+                win.windowActions.resetSize(win.defaultWidth, win.defaultHeight)
             } else if (win.visibility === Window.Windowed) {
                 win.width = win.defaultWidth
                 win.height = win.defaultHeight

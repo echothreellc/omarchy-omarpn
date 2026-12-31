@@ -791,6 +791,7 @@
   "Cannot read configuration": "No se puede leer la configuración",
   "Cannot save configuration": "No se puede guardar la configuración",
   "Reset window size": "Restablecer tamaño de ventana",
+  "Reset window size and position": "Restablecer el tamaño y la posición de la ventana",
   "Reset all preferences?": "¿Restablecer todas las preferencias?",
   "New sessions": "Sesiones nuevas",
   "Next launch": "Próximo inicio",

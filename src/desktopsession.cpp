@@ -117,6 +117,20 @@ void DesktopSession::restoreWindowPosition(QWindow *window) const {
         return;
     }
 }
+
+MacWindowControls::MacWindowControls(QWindow &window) : QObject(&window), window(window) {}
+
+void MacWindowControls::resetSize(int width, int height) {
+    if (window.windowState() != Qt::WindowNoState) return;
+    const auto *screen = window.screen();
+    window.resize(width, height);
+    if (!screen) return;
+    const QRect available = screen->availableGeometry();
+    const QSize frame = window.frameGeometry().size();
+    const QPoint offset(qMax(0, (available.width() - frame.width()) / 2),
+                        qMax(0, (available.height() - frame.height()) / 2));
+    window.setFramePosition(available.topLeft() + offset);
+}
 #endif
 
 void DesktopSession::watchWindow(QWindow *window) {

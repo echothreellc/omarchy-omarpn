@@ -37,3 +37,15 @@ private:
     QByteArray saved;
     QVariantMap preferences;
 };
+
+#ifdef Q_OS_MACOS
+class MacWindowControls : public QObject {
+    Q_OBJECT
+public:
+    explicit MacWindowControls(QWindow &window);
+    Q_INVOKABLE void resetSize(int width, int height);
+
+private:
+    QWindow &window;
+};
+#endif

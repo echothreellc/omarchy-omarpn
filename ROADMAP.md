@@ -235,7 +235,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Desktop experience
 
-- [x] Restore the main calculator window's last normal position on macOS when it still fits on a connected display.
+- [x] Restore the main calculator window's last normal position on macOS when it still fits on a connected display. Center it on its current display with Command+0.
 - [ ] Add [interchangeable function cards](docs/proposals/FUNCTION_CARDS.md) to the six-key programmer row.
 - [ ] Add subtle visual feedback when values move between stack levels.
 

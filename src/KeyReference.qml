@@ -115,7 +115,7 @@ Popup {
             ["← F12 · ← ☰", "VAR · A–F"],
             [shortcutLabel("Alt+M"),qsTr("Variables")],
             [shortcutLabel("Ctrl+F"),qsTr("Calculation history")],
-            [shortcutLabel("Ctrl+0"),qsTr("Reset window size")],
+            [shortcutLabel("Ctrl+0"),Qt.platform.os === "osx" ? qsTr("Reset window size and position") : qsTr("Reset window size")],
             [shortcutLabel("Ctrl+Del"),qsTr("Clear stack")],
             [shortcutLabel("Ctrl+Z / Ctrl+Shift+Z"),qsTr("Undo / redo")],
             [shortcutLabel("Ctrl+C / Ctrl+V"),qsTr("Copy / paste")],
