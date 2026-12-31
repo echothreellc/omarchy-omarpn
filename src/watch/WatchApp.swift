@@ -99,7 +99,8 @@ private struct CalculatorWatch: View {
             let keyHeight = max(0, (height - displayHeight - controlsHeight - 6 * gap) / 5.25)
             let enterHeight = keyHeight * 1.25
             let keyWidth = (geometry.size.width - 4 - 3 * gap) / 4
-            let bottomKeyWidth = keyWidth - 2
+            let bottomInset = geometry.size.width * 0.10
+            let bottomKeyWidth = (geometry.size.width - 2 * bottomInset - 3 * gap) / 4
 
             VStack(spacing: gap) {
                 display(height: displayHeight)
@@ -128,6 +129,9 @@ private struct CalculatorWatch: View {
             .background(alignment: .top) {
                 displayPanel(clockHeight: top, readoutHeight: displayHeight)
             }
+            .overlay(alignment: .topLeading) {
+                statusStrip(width: geometry.size.width, clockHeight: top)
+            }
         }
         .ignoresSafeArea(.container)
         .background(panel.ignoresSafeArea())
@@ -135,6 +139,32 @@ private struct CalculatorWatch: View {
             refresh()
             displayFocused = true
         }
+    }
+
+    private func statusStrip(width: CGFloat, clockHeight: CGFloat) -> some View {
+        ZStack(alignment: .leading) {
+            HStack(spacing: 3) {
+                Image(systemName: "square.stack")
+                    .font(.system(size: 11, weight: .semibold))
+                Text(snapshot.stack.count, format: .number)
+                    .monospacedDigit()
+            }
+            .frame(width: width * 0.32 - 15, alignment: .leading)
+            .padding(.leading, 15)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Stack depth")
+            .accessibilityValue(Text(snapshot.stack.count, format: .number))
+
+            Text(verbatim: "OmaRPN")
+                .frame(width: width * 0.36)
+                .frame(maxWidth: .infinity)
+        }
+        .font(.system(size: 15, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .foregroundStyle(lcd)
+        .frame(width: width, height: 20)
+        .padding(.top, clockHeight - 25)
     }
 
     private func displayPanel(clockHeight: CGFloat, readoutHeight: CGFloat) -> some View {
