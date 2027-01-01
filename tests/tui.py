@@ -298,6 +298,11 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"49 sqrt\r2 *\rdraft\033hQrT\x0c")
         t.expect(b"History [2]")
         t.expect(b"49 sqrt")
+        t.expect(b"Type to filter")
+        footer = t.expect(b"Oldest")
+        plain = re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", footer)
+        assert "Enter Review • ↑↓ Scroll • Tab Results • Esc Back".encode() in plain, footer
+        assert "Home Newest • End".encode() in plain, footer
         t.send(b"\033")
         t.expect(b"draft")
         t.send(b"\x0fhistory\rqrt\r\x0c")
@@ -320,6 +325,22 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Stack [1]")
         t.expect(b"1/3_m")
         t.send(b"\x04")
+
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.resize(40, 10)
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\r\033r\x0c")
+        t.expect(b"Results [1]")
+        t.expect(b"Type to filter")
+        for hint in (b"Recall", b"Edit", b"Inspect", b"History", b"Back", b"Copy", b"Expression"):
+            t.expect(hint)
+        t.send(b"\t\x0c")
+        t.expect(b"History [1]")
+        t.expect(b"Type to filter")
+        for hint in (b"Review", b"Scroll", b"Results", b"Back", b"Newest", b"Oldest"):
+            t.expect(hint)
+        t.send(b"\033\x04")
 
     # Phase 6A
     with launch("--fresh", "--no-config") as t:
@@ -1937,6 +1958,11 @@ else:
         t.expect(b"OmaRPN")
         t.send(b"49 sqrt\r\033r\x0c")
         t.expect(b"Results [1]")
+        t.expect(b"Type to filter")
+        footer = t.expect(b"Expression")
+        plain = re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", footer)
+        assert "Enter Recall • → Edit • Space Inspect • Tab History • Esc Back".encode() in plain, footer
+        assert "Ctrl+Y Copy • Alt+Y".encode() in plain, footer
         t.send(b"\x19")
         t.expect(b"Copied")
         assert clipboard.read_bytes() == b"7"

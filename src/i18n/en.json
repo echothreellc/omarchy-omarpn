@@ -726,6 +726,8 @@
   "Toggle memory pane": "Toggle memory pane",
   "Prompt": "Prompt",
   "Report": "Report",
+  "Newest": "Newest",
+  "Oldest": "Oldest",
   "Scroll": "Scroll",
   "Move cursor": "Move cursor",
   "Run": "Run",

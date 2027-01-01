@@ -16,6 +16,7 @@ struct Panel {
     QList<Choice> choices, matches;
     int selected = 0, tab = 0;
     bool searchable = false, invalid = false;
+    bool isBrowser() const { return id == "Alt+H" || id == "Alt+R"; }
 
     QList<QStringList> observations;
     int column = 0;

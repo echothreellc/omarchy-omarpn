@@ -726,6 +726,8 @@
   "Toggle memory pane": "Speicher ein-/ausblenden",
   "Prompt": "Eingabe",
   "Report": "Bericht",
+  "Newest": "Neuester",
+  "Oldest": "Ältester",
   "Scroll": "Scrollen",
   "Move cursor": "Cursor bewegen",
   "Run": "Ausführen",

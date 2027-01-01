@@ -438,9 +438,7 @@ void Workspace::openPanel(const QString &name) {
     p.title = QObject::tr("History") + QString(" [%1]").arg(history.lines.size());
     if (name == "Alt+R") {
         const auto rows = engine.results(true);
-        p.title = QObject::tr("Results") + QString(" [%1]  ·  Tab  ").arg(rows.size()) + QObject::tr("History");
-        p.status = QObject::tr("Space  Inspect") + "   → " + QObject::tr("Enter  Review") +
-                   "   Ctrl+Y " + QObject::tr("Copy") + "   Alt+Y " + QObject::tr("Expression");
+        p.title = QObject::tr("Results") + QString(" [%1]").arg(rows.size());
         for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
             const auto number = QString::number(it->number);
             p.choices.append({number, it->expression + "  →  " + it->value, "result", number});
@@ -449,8 +447,6 @@ void Workspace::openPanel(const QString &name) {
         p.updatePreview(engine);
         return;
     }
-    p.title += "  ·  Tab  " + QObject::tr("Results");
-    p.status = QObject::tr("Enter  Review");
     for (int i = history.lines.size() - 1; i >= 0; --i) {
         const auto text = QString::fromUtf8(history.lines.at(i));
         p.choices.append({QString::number(history.first + i), history.label(i), "edit", text});
@@ -556,7 +552,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         sessionInput(event, screen, output, messages);
         return;
     }
-    if ((p.id == "Alt+H" || p.id == "Alt+R") && key == Key::Tab) {
+    if (p.isBrowser() && key == Key::Tab) {
         openPanel(p.id == "Alt+H" ? "Alt+R" : "Alt+H");
         return;
     }
@@ -636,7 +632,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         return;
     }
     if (key != Key::Enter) {
-        p.navigate(event, screen.panelHeight(), engine);
+        p.navigate(event, screen.panelHeight(p.isBrowser()), engine);
         return;
     }
     if (p.matches.isEmpty() || p.invalid) return;

@@ -315,8 +315,6 @@ int Screen::draftWidth() const {
     return qMax(2, COLS - 4);
 }
 
-int Screen::panelHeight() const { return qMax(1, LINES - 8); }
-
 int Screen::stackPageSize() const {
     // Leave at least six stack rows when showing the two-line stored preview.
     return pageSize(Page::None) - (LINES >= 15 ? 5 : 0);
@@ -635,6 +633,42 @@ static void drawHints(const QStringList &footer, int row = LINES - 1) {
     }
 }
 
+static QList<QStringList> browserHints(bool results) {
+    QStringList actions, secondary;
+    if (results) {
+        actions = {"Enter  " + QObject::tr("Recall"), "→  " + QObject::tr("Edit"),
+                   QObject::tr("Space  Inspect"), "Tab  " + QObject::tr("History")};
+        secondary = {"Ctrl+Y  " + QObject::tr("Copy"), "Alt+Y  " + QObject::tr("Expression")};
+    } else {
+        actions = {QObject::tr("Enter  Review"), "↑↓  " + QObject::tr("Scroll"), "Tab  " + QObject::tr("Results")};
+        secondary = {"Home  " + QObject::tr("Newest"), "End  " + QObject::tr("Oldest")};
+    }
+    actions << QObject::tr("Esc  Back");
+    QList<QStringList> rows;
+    // Keep related shortcuts together and leave room for at least one entry.
+    const int limit = qMax(1, LINES - 7);
+    for (const auto &group : {actions, secondary}) {
+        int used = 0;
+        for (const auto &hint : group) {
+            const int width = cells(printable(hint)) - 1; // drawHints uses one space after the key.
+            if ((!used || used + 3 + width > COLS - 2) && rows.size() < limit) {
+                rows.append(QStringList{});
+                used = 0;
+            }
+            rows.last().append(hint);
+            used += (used ? 3 : 0) + width;
+        }
+    }
+    return rows;
+}
+
+int Screen::panelHeight(bool browser) const {
+    if (!browser) return qMax(1, LINES - 8);
+    // Tab switches browsers without moving the filter or preview.
+    const int footer = qMax(browserHints(true).size(), browserHints(false).size());
+    return qMax(1, LINES - 6 - footer);
+}
+
 bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
                      const Draft *answer, bool overwrite, bool confirming) {
     if (pasting) return true;
@@ -876,38 +910,45 @@ static void selectionMarker(int row, int width) {
 static void calculatorPanel(const Panel &panel, int height) {
     curs_set(0);
     const int width = COLS - 4;
-    put(0, 2, printable(panel.status), width, COLOR_PAIR(3) | A_BOLD);
+    const int top = panel.isBrowser() ? 0 : 1;
+    if (!panel.isBrowser()) put(0, 2, printable(panel.status), width, COLOR_PAIR(3) | A_BOLD);
     const int extra = panel.id == "Alt+S" ? qMin(3, height - 1) : 0;
     height -= extra;
-    frame(1, 0, height + 2, COLS, panel.title);
+    const int filterTop = top + height + 2;
+    frame(top, 0, filterTop - 1, COLS, panel.title);
     const int first = qMax(0, panel.selected - height + 1);
-    ScrollFrame{1, height + 2, 0, COLS - 1, 4 + cells(printable(panel.title))}.draw(first, panel.matches.size());
-    if (panel.matches.isEmpty()) put(2, 2, printable(QObject::tr("No matches")), width);
+    ScrollFrame{top, filterTop - 1, 0, COLS - 1, 4 + cells(printable(panel.title))}.draw(first, panel.matches.size());
+    if (panel.matches.isEmpty()) put(top + 1, 2, printable(QObject::tr("No matches")), width);
     int column = 7;
     for (int i = first; i < first + height && i < panel.matches.size(); ++i)
         column = qMax(column, cells(printable(panel.matches[i].key)) + 2);
     column = qMin(column, width / 2);
     for (int i = first; i < first + height && i < panel.matches.size(); ++i) {
         const auto &item = panel.matches[i];
-        const int row = i - first + 2;
+        const int row = top + 1 + i - first;
         const bool active = i == panel.selected;
         if (active) selectionMarker(row, width);
         put(row, 4, printable(item.key), column - 1, active ? A_REVERSE : COLOR_PAIR(3));
         put(row, 4 + column, printable(item.label), width - column - 2, active ? A_REVERSE : A_NORMAL);
     }
-    frame(LINES - 5 - extra, 0, LINES - 2, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
+    frame(filterTop, 0, filterTop + 3 + extra, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
     const auto line = panel.searchable ? "/ " + panel.filter :
                       panel.matches.isEmpty() ? QString() : panel.current().label;
     if (panel.searchable && cells(printable(line)) > width) {
         // Keep the end of the filter visible, even when it includes wide characters.
         Draft filter;
         filter.set(panel.filter);
-        inputLine(LINES - 4 - extra, filter, L"/");
-    } else put(LINES - 4 - extra, 2, printable(line), width);
+        inputLine(filterTop + 1, filter, L"/");
+    } else put(filterTop + 1, 2, printable(line), width);
     const auto details = panel.preview.split('\n');
     for (int i = 0; i <= extra; ++i)
-        put(LINES - 3 - extra + i, 2, printable(details.value(i)), width,
+        put(filterTop + 2 + i, 2, printable(details.value(i)), width,
             i ? A_NORMAL : COLOR_PAIR(panel.invalid ? 4 : 2) | A_BOLD);
+    if (panel.isBrowser()) {
+        int row = filterTop + 4;
+        for (const auto &hints : browserHints(panel.id == "Alt+R")) drawHints(hints, row++);
+        return;
+    }
     QStringList hints{QObject::tr("Esc  Back")};
     if (panel.id == "Alt+P" && panel.tab) {
         QStringList actions{"Tab  " + QObject::tr("Back")};
@@ -1355,7 +1396,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
         return finish();
     }
     if (!view.inspector && !view.panel.id.isEmpty()) {
-        calculatorPanel(view.panel, panelHeight());
+        calculatorPanel(view.panel, panelHeight(view.panel.isBrowser()));
         return finish();
     }
     if (view.menu.page != Page::None) {

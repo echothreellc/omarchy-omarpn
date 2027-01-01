@@ -726,6 +726,8 @@
   "Toggle memory pane": "Afficher ou masquer la mémoire",
   "Prompt": "Saisie",
   "Report": "Rapport",
+  "Newest": "Plus récent",
+  "Oldest": "Plus ancien",
   "Scroll": "Défiler",
   "Move cursor": "Déplacer le curseur",
   "Run": "Exécuter",

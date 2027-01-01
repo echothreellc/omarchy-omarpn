@@ -360,6 +360,8 @@ or use Up and Down. Enter loads a match for review. Press Enter again
 to submit. Esc or Ctrl+G restores the original draft and cursor.
 
 **Alt+H** opens numbered command history. Search and press Enter to edit.
+Home selects the newest match and End selects the oldest. History and
+Results show their shortcuts below the filter and preview.
 Both searches show the saved entry mode beside each match. Accepting a
 match or browsing with Up and Down selects its mode for that draft only.
 Submitting or cancelling the draft returns to your previous mode. For

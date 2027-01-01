@@ -102,7 +102,7 @@ public:
     bool small() const;
     bool draw(View &view, const Draft &draft, const Backend &engine, bool question = false);
     Event questionEvent(View &view, Draft &input, const Backend &engine, bool retrieval);
-    int panelHeight() const;
+    int panelHeight(bool browser = false) const;
     int stackPageSize() const;
     int pageSize(Page page) const;
     int draftWidth() const;
