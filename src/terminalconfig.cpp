@@ -37,7 +37,7 @@ const QMap<QString, Setting> &Config::registry() {
         {"group", {"off", "off|on", "group"}},
         {"history_size", {"100", "1–10000"}}, {"undo_size", {"100", "1–255"}},
         {"results_size", {"100", "1–255"}}, {"stack_depth", {"10", "1–100"}},
-        {"prompt", {{}, "{session} {angle} {base} {depth} {word_size}"}},
+        {"prompt", {{}, "{session} {angle} {base} {depth} {word_size} {mode}"}},
         {"color", {"auto", "auto|never|always"}}, {"highlight", {"on", "on|off"}}
     };
     return keys;
@@ -64,7 +64,7 @@ bool Config::assign(const QString &key, const QString &text) {
         session = text;
     } else if (key == "prompt") {
         static const QRegularExpression format(
-            R"(\A(?:[^{}\p{Cc}\p{Zl}\p{Zp}]|\{(?:session|angle|base|depth|word_size)\})+\z)");
+            R"(\A(?:[^{}\p{Cc}\p{Zl}\p{Zp}]|\{(?:session|angle|base|depth|word_size|mode)\})+\z)");
         if (!format.match(text).hasMatch()) return false;
         prompt = text;
     } else if (!spec.values().isEmpty()) {

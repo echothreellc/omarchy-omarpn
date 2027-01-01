@@ -142,7 +142,8 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
         const auto topic = help.match(left).capturedEnd();
         if (topic >= 0) {
             const auto query = left.mid(topic);
-            const auto words = complete(engine, "/help ", false).candidates;
+            auto words = complete(engine, "/help ", false).candidates;
+            if (mode == Mode::Functional) words += Backend::algebraFunctions(Backend::Syntax::Functional);
             return {topic, query.size(), ranked(engine, words, query, true)};
         }
     }

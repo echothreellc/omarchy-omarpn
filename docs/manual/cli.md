@@ -20,6 +20,8 @@ Use `/fun` for case-sensitive calls such as `Sqrt[Power[3,2]+4^2]`.
 `Sin`, `Cos` and `Tan`. Use `ArcSin` for inverse sine and `Sinh` for
 hyperbolic sine. FUN always uses radians. Returning to ALG or RPN
 restores the session angle convention. Tab completes `Sq` to `Sqrt[`.
+Use `/help Log` for both logarithm forms. For slash commands, `/ful`
+distinguishes `/full` from `/fun` during completion.
 
 The mode stays with the running terminal across session switches. History
 recall uses the visible mode. Review expansions from another or unknown

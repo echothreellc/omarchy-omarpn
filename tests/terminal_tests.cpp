@@ -939,6 +939,10 @@ int main(int argc, char **argv) try {
         CHECK(!session.submit("3 4 +").evaluation.ok());
         CHECK(session.submit("/rpn").evaluation.ok() && session.modeLabel() == "RPN");
         CHECK(session.submit("-").evaluation.ok() && b.rows().last() == "2");
+        CHECK(config.assign("prompt", "{mode} {angle}>"));
+        CHECK(Terminal::lookupHelp(b, "Power").example.contains("8"));
+        CHECK(Terminal::lookupHelp(b, "Log").example.contains("Log[2,8]"));
+        CHECK(Terminal::lookupHelp(b, "Sqrt").usage == "Sqrt[x]");
         CHECK(session.submit("/fun").evaluation.ok() && session.modeLabel() == "FUN RAD");
         CHECK(session.submit("Log[2,8]").evaluation.ok() && b.rows().last() == "3");
         CHECK(session.submit("sqrt[9]").evaluation.error.contains("Sqrt"));

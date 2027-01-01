@@ -139,7 +139,7 @@ void Workspace::help() {
     if (view.report.isEmpty()) {
         const auto line = QString::fromStdWString(draft.text);
         const auto cursor = QString::fromWCharArray(draft.text.data(), draft.cursor).size();
-        for (auto span : Terminal::classify(engine, line)) {
+        for (auto span : Terminal::classify(engine, line, commands.mode)) {
             if (cursor < span.start || cursor > span.start + span.length) continue;
             const auto token = line.mid(span.start, span.length);
             if (token == "/session" || !Terminal::lookupHelp(engine, token).usage.isEmpty()) {
@@ -311,7 +311,10 @@ void Workspace::complete() {
     if (view.palette) {
         view.submitPalette = result.candidates.first() == context.mid(result.start) && draft.cursor == draft.text.size();
     }
-    while (!result.files && prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
+    const bool expression = commands.mode != Terminal::Mode::Rpn && !context.trimmed().startsWith('/');
+    while (expression && prefixEnd < draft.text.size() &&
+           (iswalnum(draft.text[prefixEnd]) || draft.text[prefixEnd] == L'_')) ++prefixEnd;
+    while (!expression && !result.files && prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
            draft.text[prefixEnd] != L'{' && draft.text[prefixEnd] != L'}') ++prefixEnd;
     view.candidates = result.candidates;
     view.candidate = 0;
@@ -321,6 +324,8 @@ void Workspace::complete() {
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
     const auto before = QString::fromStdWString(draft.text.substr(0, prefixStart)).section('\n', -1);
+    if (!word.empty() && prefixEnd < draft.text.size() && (word.back() == L'[' || word.back() == L'(') &&
+        draft.text[prefixEnd] == word.back()) ++prefixEnd;
     const bool takesArgument = view.palette != View::Files &&
         Terminal::completionNeedsSpace(before + view.candidates[view.candidate]);
     if (takesArgument && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))

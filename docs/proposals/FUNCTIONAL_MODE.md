@@ -1,6 +1,6 @@
 # Functional Mode (FUN)
 
-Proposed for review. Functional Mode lets CLI and TUI users write nested
+Implemented through FUN.1. Functional Mode lets CLI and TUI users write nested
 calls such as `Sqrt[Power[3,2] + Power[4,2]]` and use the result immediately
 in RPN. The evaluator runs offline in OmaRPN's native engine with no new
 runtime dependencies. Reserve **OmaMath** as a possible future name for

@@ -180,7 +180,8 @@ QString Backend::expression(const QString &source, SourceRange *at, Syntax synta
     SourceRange site = parsed.failure();
     auto errorAt = [&](const QString &error) {
         if (at) *at = {qMax<qsizetype>(0, site.start - 1), qMax<qsizetype>(0, site.end - 1)};
-        return error;
+        message = error;
+        return message;
     };
     if (!valid || editing()) return errorAt(tr("Invalid expression"));
     if (state.stack.size() >= 100) return errorAt(tr("Stack full"));

@@ -106,6 +106,12 @@ static QString askSteps() {
 CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     const auto source = engine.program(topic);
     if (!source.isEmpty()) return {topic + " = " + source, {}};
+    if (Backend::algebraFunctions(Backend::Syntax::Functional).contains(topic)) {
+        const auto note = commandHelp("/fun").note;
+        if (topic == "Log") return {"Log[x]   Log[b,x]", "Log[2,8] → 3", note};
+        if (topic == "Power") return {"Power[y,x]", "Power[2,3] → 8", note};
+        return {topic + "[x]", topic + "[1]", note};
+    }
     auto entry = commandHelp(topic);
     if (topic == "/llm") entry.note += '\n' + modelHelp();
     if (topic == "/ask") entry.note += '\n' + askSteps();

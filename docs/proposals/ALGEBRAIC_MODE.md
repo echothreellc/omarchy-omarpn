@@ -1,6 +1,6 @@
 # Algebraic entry and RPN/ALG switching
 
-Proposed for review. RPN remains the default. Both entry styles use the same
+Implemented through ALG.3.1. RPN remains the default. Both entry styles use the same
 calculator, stack, variables, angle settings and undo history. The desktop
 keypad and its bindings stay unchanged.
 
@@ -22,8 +22,7 @@ A closing apostrophe still asks for an object.
 | `eval` | `-4 14` |
 
 **Prerequisite (implemented)** — An unmatched apostrophe alone no longer
-requests continuation. Until single-tick evaluation ships, the parser reports
-an invalid expression for `'2+3`. A trailing backslash still continues a line.
+requests continuation. A trailing backslash still continues a line.
 
 The [HP 48G User’s Guide](https://literature.hpcalc.org/official/hp48gseries-ug-en.pdf)
 describes a key that inserts both delimiters under “To key in an object using
@@ -31,7 +30,7 @@ delimiters”. OmaRPN added [automatic continuation](https://github.com/echothre
 in the CLI. Single-tick evaluation is another deliberate terminal extension.
 
 Document both changes when they ship. The old behavior shipped in v0.7.0
-and v0.8.0. A first line such as `'2+3` will eventually commit 5 even if the author
+and v0.8.0. A first line such as `'2+3` now commits 5 even if the author
 intended to add more. To keep an object, supply both quotes before submitting.
 Use explicit newlines in the TUI or load complete multiline source with
 `/run`. Keep existing saved objects and script syntax unchanged.
@@ -99,7 +98,7 @@ functions and constants in expression context, preserving name case.
 Highlight operators, calls and errors from the same source ranges with color
 optional. Translate prompts and hints and update the TUI menu and footer.
 
-For batch work propose `omarpn-cli --alg 'sqrt(3^2+4^2)'` returning 5.
+For batch work use `omarpn-cli --alg 'sqrt(3^2+4^2)'` returning 5.
 Here the shell removes the quotes. Require one expression argument, allow
 `--json` with its current snapshot schema, reject `--keys` combinations and
 keep normal batch isolation. Leave unflagged arguments, pipes, startup,
@@ -148,8 +147,7 @@ Expose a syntax-only compiler from the core. Limit source bytes before
 parsing and enforce nesting, token and work budgets during compilation.
 Lower permitted terms to canonical tokens for the existing restricted
 `calculate_rpn` path in `src/mcp/calculate.cpp`. Validate every generated token
-and charge expanded operations. For unary minus emit zero, operand, subtract
-with explicit grouping in the compiled order. Reject names, user calls,
+and charge expanded operations. For unary minus emit the operand followed by the reviewed `neg` operation. Reject names, user calls,
 definitions, aliases outside the approved vocabulary, quotes and programs.
 Never invoke unrestricted terminal evaluation. Preserve exponent limits,
 error envelopes and request isolation. Publish syntax and limits in tool

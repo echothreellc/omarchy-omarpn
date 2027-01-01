@@ -1,7 +1,7 @@
 # Calculator personalities
 
-Proposed for review. RPN is the existing default. [Algebraic Mode](ALGEBRAIC_MODE.md)
-and [Functional Mode](FUNCTIONAL_MODE.md) would add two ways to enter
+RPN remains the default. [Algebraic Mode](ALGEBRAIC_MODE.md)
+and [Functional Mode](FUNCTIONAL_MODE.md) add two ways to enter
 calculations in the CLI and TUI.
 
 > A calculator personality defines how the user expresses a calculation.
@@ -10,7 +10,10 @@ calculations in the CLI and TUI.
 
 Use *personality* in the design and *mode* in commands and help. A user
 can start a calculation in one mode and finish it in another. For example,
-starting with an empty stack, X is on the right.
+starting with an empty stack, X is on the right. The examples use short
+mode labels. The CLI keeps `omarpn>` for RPN and displays `FUN RAD>` in
+functional mode. Use the [prompt setting](../manual/sessions.md#configurable-prompt)
+to display all three labels explicitly.
 
 | CLI input | Stack after submission |
 | --- | --- |

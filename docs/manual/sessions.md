@@ -76,7 +76,10 @@ sessions. Other settings take effect on the next launch.
 ## Configurable prompt
 
 Add a `prompt` line to `~/.config/omarpn-cli/config` to choose what appears
-before each command. Omit it to keep `omarpn>` or `omarpn[work]>`.
+before each command. Omit it to keep `omarpn>` or `omarpn[work]>` in RPN.
+Use `{mode}` for the active label (`RPN`, `ALG` or `FUN RAD`). With no
+mode field, the CLI adds the ALG or FUN label to your custom prompt.
+With `{mode} {angle}` the CLI shows `FUN RAD` only once.
 
 ```ini
 prompt = {session} [{angle} {base}] ({depth}) >

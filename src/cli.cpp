@@ -136,13 +136,22 @@ struct Palette {
     }
     QString error(const QString &text) const { return style(text, "\033[31m"); }
 
-    QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh) const {
-        if (format.isEmpty()) format = session.isEmpty() ? "omarpn>" : "omarpn[{session}]>";
+    QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh,
+                      const QString &mode) const {
+        const bool functional = mode == "FUN RAD";
+        const auto indicator = functional && format.contains("{angle}") ? QString("FUN") : mode;
+        if (format.isEmpty()) {
+            const QString label = mode == "RPN" ? "omarpn" : mode;
+            format = label + (session.isEmpty() ? ">" : "[{session}]>");
+        } else if (mode != "RPN" && !format.contains("{mode}")) {
+            format.prepend(indicator + " ");
+        }
+        format.replace("{mode}", indicator);
         format.replace("{session}", fresh ? QObject::tr("(fresh)")
                                          : session.isEmpty() ? QObject::tr("(unnamed)") : session);
         if (format.contains('{')) {
             const auto display = engine.display();
-            format.replace("{angle}", engine.angleUnit())
+            format.replace("{angle}", functional ? "RAD" : engine.angleUnit())
                   .replace("{base}", display.value("base").toString())
                   .replace("{depth}", display.value("depth").toString())
                   .replace("{word_size}", display.value("wordSize").toString());
@@ -422,7 +431,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/ask QUESTION\n/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/ask QUESTION\n/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/rpn   /alg   /fun\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -658,6 +667,7 @@ int main(int argc, char **argv) {
         Terminal::Evaluation result;
         result.token = args.first();
         result.error = engine.expression(result.token);
+        if (!result.ok() && result.token.isEmpty()) result.token = "--alg";
         if (!handle(result)) return 1;
     } else if (!args.isEmpty()) {
         if (!handle(Terminal::evaluate(engine, args.join(' ')))) return 1;
@@ -723,9 +733,8 @@ int main(int argc, char **argv) {
         QString line;
         while (true) {
             output.flush();
-            const auto prompt = workspace.mode == Terminal::Mode::Rpn
-                ? colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh)
-                : colors.styledPrompt(workspace.modeLabel().toUtf8() + ">");
+            const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh,
+                                              workspace.modeLabel());
             bool backspace = false;
             bool ask = false;
             if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask, workspace.mode)) break;

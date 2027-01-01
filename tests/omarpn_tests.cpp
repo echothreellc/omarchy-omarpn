@@ -188,6 +188,22 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void personalityEquivalence() {
+        Backend rpn, alg, fun;
+        for (auto *b : {&rpn, &alg, &fun}) b->configure("significant", 3);
+        rpn.press("paste", "1");
+        rpn.press("paste", "3");
+        rpn.press("/");
+        QCOMPARE(alg.expression("1/3"), QString());
+        QCOMPARE(fun.expression("1/3", nullptr, Backend::Syntax::Functional), QString());
+        QCOMPARE(alg.rows(true), rpn.rows(true));
+        QCOMPARE(fun.rows(true), rpn.rows(true));
+        QCOMPARE(fun.expression("1/0"), QString("Division by zero"));
+        QCOMPARE(fun.error(), QString("Division by zero"));
+        QCOMPARE(fun.expression("1+1"), QString());
+        QVERIFY(fun.error().isEmpty());
+    }
+
     void functionalExpressions() {
         Backend b;
         const auto fun = Backend::Syntax::Functional;
