@@ -29,6 +29,7 @@ const QMap<QString, Setting> &Config::registry() {
         {"llm_cache_mib", {"32", "1–64"}},
         {"llm_cache_days", {"90", "0–3650"}},
         {"llm_retrieval_budget", {"512", "1–1000000"}},
+        {"entry_mode", {"rpn", "rpn|alg|fun"}},
         {"angle", {"deg", "deg|rad|grad"}}, {"base", {"dec", "bin|oct|dec|hex"}},
         {"word_size", {"64", "1–64"}}, {"default_session", {{}, "NAME"}},
         {"precision", {"10", "1–20", "significant"}},
@@ -263,7 +264,8 @@ QString Workspace::settingDetails(const QString &name, bool changesOnly) const {
         scope = QObject::tr("New sessions");
         live = name == "angle" ? engine.angleUnit().toLower() :
            engine.display().value(name == "base" ? "base" : "wordSize").toString().toLower();
-    } else if (name == "default_session") live = sessions.name();
+    } else if (name == "entry_mode") live = entryModes.key(mode);
+    else if (name == "default_session") live = sessions.name();
     if (live != preferences.value(name)) {
         if (!spec.option.isEmpty()) scope.clear();
         else scope += " ≠ ";

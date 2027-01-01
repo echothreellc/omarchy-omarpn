@@ -1067,6 +1067,18 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"1234")
         t.send(b"\x04")
 
+    (state / "config").write_text("entry_mode = fun\n")
+    (state / "startup.rpn").write_text("123 2 *\n")
+    with launch("--fresh") as t:
+        t.expect(b"FUN RAD")
+        t.expect(b"246")
+        t.send(b"Sqrt[625]\r\x0c")
+        t.expect(b"25")
+        t.send(b"\x04")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"RPN")
+        t.send(b"\x04")
+
     # Check startup and config precedence using only the test profile.
     (state / "config").write_text("default_session = chosen\nprecision = 4\ncolor = never\n")
     (state / "startup.rpn").write_text("1 3 /\n")

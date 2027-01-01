@@ -53,7 +53,8 @@ All four remain open for a future release.
 **Scope frozen for January 1, 2027.** Limit further changes to release
 preparation and fixes for defects in the agreed scope.
 
-- **CLI and TUI.** Start in RPN. Use [`/mode`](docs/manual/cli.md#entry-modes)
+- **CLI and TUI.** Start in RPN by default or set [`entry_mode`](docs/manual/sessions.md#startup-configuration)
+  for future launches. Use [`/mode`](docs/manual/cli.md#entry-modes)
   to switch between RPN, ALG and FUN on one stack. Include mode-aware
   completion and help, typed [`INPUT` replies](docs/manual/interactive.md#returning-an-object)
   and `EVAL`, and one-draft recall from [History and Results](docs/manual/tui.md#history-and-results).
@@ -72,8 +73,8 @@ cannot read version 2 archives or sessions containing results saved with
 entry modes.
 
 **Outside the public release.** Keep iPhone, iPad and Apple Watch builds
-in private TestFlight. Defer desktop entry-mode switching, persistent mode
-preferences, the Windows port and the [refactoring proposal](docs/proposals/REFACTOR.md).
+in private TestFlight. Defer desktop entry-mode switching, the Windows
+port and the [refactoring proposal](docs/proposals/REFACTOR.md).
 The desktop retains its RPN keypad.
 
 **Ready when** both terminals can evaluate `(3 + 4) * 5` in ALG, continue

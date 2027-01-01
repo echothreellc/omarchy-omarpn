@@ -8,7 +8,7 @@ See [model settings](models.md) for local status, provider tests and the session
 
 ## Startup configuration
 
-The interactive CLI reads `$XDG_CONFIG_HOME/omarpn-cli/config` (normally
+The interactive CLI and TUI read `$XDG_CONFIG_HOME/omarpn-cli/config` (normally
 `~/.config/omarpn-cli/config`). The file is optional. Here are the built-in
 defaults, with an example named session commented out:
 
@@ -18,6 +18,9 @@ color = auto
 highlight = on
 stack_depth = 10
 precision = 10
+
+# Interactive startup
+entry_mode = rpn
 
 # New sessions
 angle = deg
@@ -46,6 +49,12 @@ warning with the file and line number. Other settings still apply.
 - `angle` (`deg`, `rad` or `grad`), `base` (`bin`, `oct`, `dec` or `hex`) and
   `word_size` (1–64 bits) apply to new sessions. Restored sessions keep
   their saved modes.
+- `entry_mode` (`rpn`, `alg` or `fun`) sets the [entry mode](cli.md#entry-modes)
+  at launch, including restored sessions and `--fresh`. For example,
+  `/config set entry_mode alg` starts both clients in ALG next time.
+  Use `/config unset entry_mode` to restore the RPN default on the next launch.
+  Editing or reloading this setting leaves the current mode unchanged.
+  Startup scripts still use RPN.
 - `default_session` selects a [named session](#named-sessions). An explicit
   `--session NAME` takes precedence. `--fresh` uses the configured defaults
   without loading or saving a session.

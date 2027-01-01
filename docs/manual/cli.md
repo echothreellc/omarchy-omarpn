@@ -9,6 +9,10 @@ to open the interactive calculator. Desktop and CLI sessions stay separate.
 
 ## Entry modes
 
+The CLI and TUI start in RPN by default. Use `/config set entry_mode alg`
+to start both in ALG on future launches. Switching with `/mode` or recalling
+a command leaves the [startup preference](sessions.md#startup-configuration) unchanged.
+
 Enter `/mode` to see the current mode and all three choices. Type
 `/mode` followed by a space. Press Tab in the TUI or Tab twice in the CLI
 to see each mode with a short example. Use `/help /mode` to compare results.

@@ -548,6 +548,10 @@ int main(int argc, char **argv) try {
     {
         Backend calculator;
         Terminal::Workspace shell(calculator, config, out, out, false);
+        CHECK(!config.assign("entry_mode", "rad"));
+        shell.submit("/config set entry_mode fun");
+        shell.submit("/config reload");
+        CHECK(config.value("entry_mode") == "fun" && shell.mode == Terminal::Mode::Rpn);
         shell.submit("/config set precision 16");
         CHECK(calculator.options()["significant"].toInt() == 16);
         shell.submit("/config set angle rad");
@@ -564,6 +568,7 @@ int main(int argc, char **argv) try {
     }
     Backend engine;
     CHECK(Terminal::completeInteractive(engine, "/config set CiSi", false, false).candidates == QStringList{"precision"});
+    CHECK(Terminal::completeInteractive(engine, "/config set entry_mode fu", false, false).candidates == QStringList{"fun"});
     CHECK(Terminal::completeInteractive(engine, "/config set angle ra", false, false).candidates == QStringList({"rad", "grad"}));
     Terminal::Workspace workspace(engine, config, out, out, false);
     QList<QByteArray> appended;

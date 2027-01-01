@@ -75,8 +75,8 @@ constant. Switching modes never renames stored variables or programs.
 
 ## Switching, startup and replay
 
-- Start each interactive client in RPN. Defer a configurable startup
-  preference until there is a separate settings proposal. Keep the active
+- Read `entry_mode` once at interactive launch (`rpn` by default, `alg` or
+  `fun`). Only explicit settings changes update the preference. Keep the active
   mode local to the running client across calculator session switches.
   Save no mode in calculator snapshots or undo records.
 - Use `/mode` to inspect the current mode and list the choices.

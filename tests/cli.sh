@@ -1841,6 +1841,16 @@ EOF
     session=$(printf '/mode fun\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
     [[ $session == *'RPN> /mode fun'*'FUN> /quit'* ]]
+    session=$(printf '/config set entry_mode alg\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
+    [[ $session == *'RPN> /quit'* ]]
+    session=$(printf 'sqrt(81)\n/mode fun\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
+    [[ $session == *'ALG> sqrt(81)'*'X 1  9'*'FUN> /quit'* ]]
+    session=$(printf '/config unset entry_mode\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
+    [[ $session == *'ALG> /quit'* ]]
+    [[ $(cat "$config") != *entry_mode* ]]
     printf 'prompt = {mode} {angle}>\n' > "$config"
     session=$(printf '/mode alg\n/mode fun\nPower[2,3]\n/mode rpn\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)

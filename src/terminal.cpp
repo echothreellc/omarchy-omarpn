@@ -251,7 +251,8 @@ Evaluation runScript(Backend &target, const QString &path, bool record) {
 
 Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
                      bool enableStartup, bool full)
-    : preferences(config), launch(config), llm(config), output(output), errors(errors),
+    : mode(entryModes.value(config.value("entry_mode"), Mode::Rpn)),
+      preferences(config), launch(config), llm(config), output(output), errors(errors),
       sessions(engine, config.defaults, config.historySize, config.session, output, errors),
       engine(engine), enableStartup(enableStartup), full(full) {
     llm.saveApproval = [this](const QString &key, const QString &id) {
