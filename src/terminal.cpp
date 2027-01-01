@@ -356,8 +356,8 @@ Reply Workspace::submit(QString line) {
     }
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
-    if (line == "/alg" || line == "/rpn") {
-        mode = line == "/alg" ? Mode::Algebraic : Mode::Rpn;
+    if (line == "/alg" || line == "/rpn" || line == "/fun") {
+        mode = line == "/fun" ? Mode::Functional : line == "/alg" ? Mode::Algebraic : Mode::Rpn;
         return reply;
     }
     if (line == "/quit") {
@@ -471,9 +471,17 @@ Reply Workspace::submit(QString line) {
             if (tick || (mode != Mode::Rpn && line != "/")) {
                 Backend::SourceRange at{};
                 auto &result = reply.evaluation;
-                result.error = engine.expression(line.mid(int(tick)), &at);
+                const auto syntax = mode == Mode::Functional ? Backend::Syntax::Functional : Backend::Syntax::Algebraic;
+                result.error = engine.expression(line.mid(int(tick)), &at, syntax);
                 if (result.ok()) engine.recordResult(line);
-                else result.token = line.mid(at.start + int(tick), at.end - at.start);
+                else {
+                    result.token = line.mid(at.start + int(tick), at.end - at.start);
+                    if (mode == Mode::Functional && !result.token.isEmpty()) {
+                        for (const auto &name : Backend::algebraFunctions(syntax))
+                            if (name != result.token && name.compare(result.token, Qt::CaseInsensitive) == 0)
+                                result.error += " → " + name + "[]";
+                    }
+                }
             } else reply.evaluation = evaluate(engine, line, true);
             reply.action = Action::Display;
         }

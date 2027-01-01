@@ -7,7 +7,7 @@
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session", "/alg", "/rpn"};
+    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session", "/alg", "/rpn", "/fun"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }
@@ -111,9 +111,11 @@ static bool expressionInput(const QString &line, Mode mode) {
     return !text.startsWith('/') && !text.startsWith('!');
 }
 
-static QStringList expressionWords(const Backend &engine, Mode) {
-    QStringList words{"pi", "tau", "phi", "euler"};
-    for (const auto &name : Backend::algebraFunctions()) words << name + "(";
+static QStringList expressionWords(const Backend &engine, Mode mode) {
+    const bool fun = mode == Mode::Functional;
+    const auto syntax = fun ? Backend::Syntax::Functional : Backend::Syntax::Algebraic;
+    QStringList words = fun ? QStringList{"Pi", "E"} : QStringList{"pi", "tau", "phi", "euler"};
+    for (const auto &name : Backend::algebraFunctions(syntax)) words << name + (fun ? "[" : "(");
     for (const auto &key : engine.variables(true).keys()) words << key;
     return words;
 }
@@ -268,7 +270,9 @@ QList<Span> classify(const Backend &engine, const QString &line, Mode mode) {
             const auto match = matches.next();
             const auto word = match.captured();
             const auto role = word.front().isDigit() || word.startsWith('.') ? Role::Number
-                : words.contains(word + "(") || QString("+-*/^(),'").contains(word) ? Role::Command
+                : words.contains(word + (mode == Mode::Functional ? "[" : "(")) ||
+                  QString("+-*/^(),'").contains(word) ||
+                  (mode == Mode::Functional && QString("[]").contains(word)) ? Role::Command
                 : words.contains(word) ? Role::Name : Role::Invalid;
             spans.append({match.capturedStart(), word.size(), role});
         }

@@ -1,4 +1,5 @@
 {
+  "Use brackets and case-sensitive names. Angles are in radians.": "Brug kantede parenteser, og skeln mellem store og små bogstaver i navne. Vinkler angives i radianer.",
   "Clear all variables?": "Ryd alle variabler?",
   "Variable name": "Variabelnavn",
   "Store": "Gem",

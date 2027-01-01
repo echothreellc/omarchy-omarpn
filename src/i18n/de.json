@@ -1,4 +1,5 @@
 {
+  "Use brackets and case-sensitive names. Angles are in radians.": "Eckige Klammern verwenden und bei Namen die Groß- und Kleinschreibung beachten. Winkel werden im Bogenmaß angegeben.",
   "Clear all variables?": "Alle Variablen löschen?",
   "Variable name": "Variablenname",
   "Store": "Speichern",

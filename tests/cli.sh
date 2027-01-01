@@ -1299,6 +1299,9 @@ EOF
     [[ $(cat "$XDG_STATE_HOME/two words.csv") == '3,4' && $session == *'Imported '* ]]
     [[ $("$cli" --alg 'sqrt(3^2+4^2)') == 5 ]]
     if "$cli" --alg '3 4 +' >/dev/null 2>&1; then exit 1; fi
+    session=$(printf '/fun\nSq\t81]\nsqrt[9]\n/rpn\n90 sin\n/history\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'FUN RAD>'*'X 1  9'*'Invalid expression'*'Sqrt[]'*'X 1  1'*'1  Sqrt[81]'* ]]
     session=$(printf '/alg\nsqr\t9)\n2+\n/rpn\n2 *\n/history\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'ALG> sqr'*'t(9)'*'X 1  3'*'Invalid expression'*'X 1  6'*'1  sqrt(9)'* ]]
@@ -1560,7 +1563,7 @@ EOF
     [[ $session == *'No matching results'* ]]
     # One-time precision inspection must not disturb the next undo or report.
     precise=0.$(printf '3%.0s' {1..64})
-    session=$(printf '/full\n1 3 /\n/fu\t\ndup stoA\nenter\nthird sto\n5\n/full 2\n/full sta\t\n/full regs\n/full vars\n/full results\n/full 0\n/full 3\nundo\n/results\n/quit\n' |
+    session=$(printf '/full\n1 3 /\n/ful\t\ndup stoA\nenter\nthird sto\n5\n/full 2\n/full sta\t\n/full regs\n/full vars\n/full results\n/full 0\n/full 3\nundo\n/results\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'Empty stack'*"X 1  $precise"*"/full 2"$'\r\n'"Y 2  $precise"$'\r\nomarpn>'* ]]
     [[ $session == *"Y 2  $precise"$'\r\nX 1  5'*"A = $precise"*"third = $precise"*"1  1 3 /  →  $precise"* ]]

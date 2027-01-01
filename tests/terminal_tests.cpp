@@ -646,6 +646,8 @@ int main(int argc, char **argv) try {
     CHECK(!workspace.submit(":quit").evaluation.ok());
     CHECK(!Terminal::isSlashCommand("/") && !Terminal::isSlashCommand("/ 4"));
     CHECK(Terminal::isSlashCommand("/run /tmp/a.rpn"));
+    const auto fu = Terminal::commandMatches(engine, "/fu", false);
+    CHECK(fu.contains("/full") && fu.contains("/fun"));
     CHECK(Terminal::complete(engine, "/h", false).candidates == QStringList({"/help", "/history"}));
     CHECK(Terminal::complete(engine, "/s", true).candidates == QStringList{"/show"});
     CHECK(Terminal::complete(engine, "12 3 /", false).candidates == QStringList{"/"});
@@ -937,6 +939,14 @@ int main(int argc, char **argv) try {
         CHECK(!session.submit("3 4 +").evaluation.ok());
         CHECK(session.submit("/rpn").evaluation.ok() && session.modeLabel() == "RPN");
         CHECK(session.submit("-").evaluation.ok() && b.rows().last() == "2");
+        CHECK(session.submit("/fun").evaluation.ok() && session.modeLabel() == "FUN RAD");
+        CHECK(session.submit("Log[2,8]").evaluation.ok() && b.rows().last() == "3");
+        CHECK(session.submit("sqrt[9]").evaluation.error.contains("Sqrt"));
+        CHECK(Terminal::completeInteractive(b, "2+Sq", false, true, session.mode).candidates == QStringList{"Sqrt["});
+        CHECK(Terminal::classify(b, "Sin[Pi]", session.mode).first().role == Terminal::Role::Command);
+        CHECK(session.submit("Sin[Pi/2]").evaluation.ok() && b.degrees());
+        CHECK(session.submit("/rpn").evaluation.ok());
+        CHECK(session.submit("90 sin").evaluation.ok() && b.rows().last() == "1");
     }
     CHECK(!Terminal::incomplete("'2+3"));
     CHECK(!Terminal::incomplete("3 'rate"));

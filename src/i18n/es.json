@@ -1,4 +1,5 @@
 {
+  "Use brackets and case-sensitive names. Angles are in radians.": "Usa corchetes y respeta las mayúsculas y minúsculas de los nombres. Los ángulos se expresan en radianes.",
   "Clear all variables?": "¿Borrar todas las variables?",
   "Variable name": "Nombre de variable",
   "Store": "Guardar",
