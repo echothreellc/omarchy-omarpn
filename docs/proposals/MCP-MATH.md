@@ -573,3 +573,14 @@ byte counts. Compare real host behavior in a future opt-in trial.
 Reproduce with `python3 -B tests/mcp_complex.py build/omarpn-mcp`.
 Append a path to a pre-4.9 binary to repeat the original schema and
 example comparisons. Measurements used the parent of the 4.9A commit.
+
+### 4.9H integration verification
+
+The local server exposes `calculate_complex_vector` and
+`calculate_complex_matrix` alongside the original eight tools. The
+[manual](../manual/mcp.md#complex-arrays) covers operand order, precision
+and limits. The math suite exercises both tools over stdio, Unix sockets
+and HTTP using revision `2026-07-28`. The explicit `2025-06-18` HTTP
+compatibility test checks a complex dot product and conjugate transpose.
+The optional pilot checks discovery against the approved tool names.
+Complex decompositions and eigenpairs remain future work.

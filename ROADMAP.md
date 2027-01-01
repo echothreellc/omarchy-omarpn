@@ -392,7 +392,7 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
 - [x] **Phase 4.6** — [Include MCP in the default Linux build and main Arch package](docs/proposals/MCP.md#phase-46--default-build-and-packaging) for v0.9.0. Keep activation and agent registration explicit.
 - [x] **Phase 4.7** — [Build and automate publication of a multi-platform MCP image](docs/proposals/MCP.md#phase-47--container-distribution) to GHCR for Docker and Podman. Use isolated stdio on AMD64 and ARM64.
 - [x] **Phase 4.8** — [Compare specialized and unified typed RPN tools](docs/proposals/MCP.md#phase-48--mcp-interface-evaluation) before Phase 5. The [80-trial pilot](docs/development/mcp-pilot.md#phase-48f-decision) favored keeping the eight-tool contract pending stronger evidence.
-- [ ] **Phase 4.9** — [Qualify complex vector and matrix tools](docs/proposals/MCP-MATH.md#phase-49-delivery) while preserving the real tool contracts.
+- [x] **Phase 4.9** — [Add dedicated complex vector and matrix tools](docs/proposals/MCP-MATH.md#phase-49-delivery) while preserving the real tool contracts.
 
 #### Release pipeline
 
