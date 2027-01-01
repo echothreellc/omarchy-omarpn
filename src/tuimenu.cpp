@@ -1,6 +1,7 @@
 #include "tuimenu.h"
 #include "tuiscreen.h"
 #include "terminal.h"
+#include "terminalinput.h"
 #include <QRegularExpression>
 #include <climits>
 
@@ -77,10 +78,14 @@ static QList<Binding> bindings(bool report, bool activeOnly = false) {
         {Action::None, "/history", QObject::tr("History"), prompt},
         {Action::Command, "regs", QObject::tr("Memory"), prompt, "regs"},
         {Action::Command, "vars", QObject::tr("Variables"), prompt, "vars"},
-        {Action::ToggleMemory, {}, QObject::tr("Toggle memory pane"), prompt},
-        {Action::Quit, "Ctrl+D", QObject::tr("Quit"), prompt},
-        {Action::None, "/quit", QObject::tr("Quit"), prompt}
+        {Action::ToggleMemory, {}, QObject::tr("Toggle memory pane"), prompt}
     };
+    for (const auto &name : Terminal::entryModes.keys()) {
+        const auto command = "/mode " + name;
+        input.append({Action::Command, command, Terminal::modeDescription(name), prompt, command});
+    }
+    input.append({Action::Quit, "Ctrl+D", QObject::tr("Quit"), prompt});
+    input.append({Action::None, "/quit", QObject::tr("Quit"), prompt});
     if (activeOnly) return common + (report ? navigation : input);
     common.append({Action::None, "Enter", QObject::tr("Duplicate X"), QObject::tr("Empty prompt")});
     common.append({Action::None, "Backspace", QObject::tr("Drop X"), QObject::tr("Empty prompt")});

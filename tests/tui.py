@@ -762,6 +762,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Actions")
         t.send(b"\033\x04")
         t.expect(b"\033[?1049l")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        for menu in (b"\033OP", b"\x0f"):
+            t.send(menu + b"mode\x0c")
+            for name, example in (("alg", "sqrt(25)"), ("fun", "Sqrt[25]"), ("rpn", "25 sqrt")):
+                t.expect(b"/mode " + name.encode())
+                t.expect(example.encode())
+        t.send(b"\033OB\r\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"Sqrt[49]\r\x0c")
+        t.expect("Sqrt[49]  →  7".encode())
+        t.send(b"\x0fpostfix\r\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x04")
+
     # Phase 9C compact monochrome navigation
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
