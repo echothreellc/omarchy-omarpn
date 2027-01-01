@@ -148,8 +148,9 @@ and the checks in the [release checklist](docs/development/releasing.md).
 - [x] Investigate the intermittent decimal coverage miss. The
   [v0.10.0 reports](docs/development/releases/v0.10.0.md#lessons) showed
   inconsistent counts. Use atomic GCC profile updates for concurrent workers.
-- [ ] Capture request timing if the TUI model redirect test repeats its
-  original request under sanitizers. Keep the single-request assertion.
+- [x] Capture duplicate redirect request timing and frame empty responses
+  explicitly. Keep the single-request assertion.
+- [ ] Capture terminal drain timing if the macOS MCP trace assertion recurs.
 - [ ] Select retry artifacts by attempt and artifact ID when names repeat.
 
 ## Source organization and maintainability
@@ -287,6 +288,8 @@ Keep the iPhone, iPad and Apple Watch builds in private TestFlight.
 ## Completed
 
 ### [v0.11.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.11.0)
+
+[Release retrospective and verified container digest](docs/development/releases/v0.11.0.md)
 
 **One calculator, three ways to calculate**
 
