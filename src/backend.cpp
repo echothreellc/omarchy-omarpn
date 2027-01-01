@@ -1692,7 +1692,12 @@ QString Backend::linearSystem(const QString &key, int depth, int &remaining) {
     const bool scalar = key == "det" || key == "trace" || key == "rank" || key == "cond";
     int columns = scalar ? 0 : n;
     bool vector = false;
-    if (a.complexArray() || (solve && state.stack.at(state.stack.size() - 2).complexArray())) return tr("Invalid number");
+    const bool complex = a.complexArray() || (solve && state.stack.at(state.stack.size() - 2).complexArray());
+    if (complex && (key == "cond" || key == "rank" || key == "rref")) return tr("Invalid number");
+    auto append = [complex](QStringList &numbers, const Value &cell) {
+        numbers.append(cell.operand());
+        if (complex) numbers.append(cell.im());
+    };
     QStringList cells, rhs;
     if (solve) {
         const auto &b = state.stack.at(state.stack.size() - 2);
@@ -1700,12 +1705,27 @@ QString Backend::linearSystem(const QString &key, int depth, int &remaining) {
         vector = b.isVector();
         columns = vector ? 1 : b.columns;
         if (b.items.size() != m * columns || n * columns > arrayLimit) return tr("Invalid array dimensions");
-        for (const auto &cell : b.items) rhs.append(cell.operand());
+        for (const auto &cell : b.items) append(rhs, cell);
     }
     const int sides = key == "cond" ? n : key == "rref" ? 0 : columns;
     const int work = key == "trace" ? m * n : qMin(m, n) * (m * n + (m + n) * sides);
     if (depth && (remaining -= work) < 0) return tr("Program limit exceeded");
-    for (const auto &cell : a.items) cells.append(cell.operand());
+    for (const auto &cell : a.items) append(cells, cell);
+    if (complex) {
+        const auto values = Decimal::complexSystem(key, cells, n, rhs);
+        if (values.isEmpty()) return tr("Singular matrix");
+        auto result = Value::array(!vector);
+        result.columns = vector ? n : columns;
+        for (const auto &z : values) {
+            if (z.error != Decimal::Error::None) return mathMessage(z.error);
+            const auto cell = Value::complex(z.real, z.imaginary);
+            if (scalar) result = cell;
+            else result.items.append(cell);
+        }
+        state.takeArgs(solve ? 2 : 1);
+        state.stack.append(result);
+        return {};
+    }
     const auto values = Decimal::linearSystem(key, cells, n, rhs);
     if (values.isEmpty()) return key == "cond" ? tr("Infinite result") : tr("Singular matrix");
     auto result = Value::array(!vector);

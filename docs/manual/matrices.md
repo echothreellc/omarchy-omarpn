@@ -269,6 +269,13 @@ across each row. HP flag −64 for column traversal is unavailable.
 
 ## Determinants, inverses and linear systems
 
+Real and complex operands can be mixed for `det`, `trace`, `inv`, `/` and
+`lsq`. For example, `[(5,1) (11,-2)] [[(1,1) 2][3 (4,-1)]] /` returns
+`[(1,0) (2,0)]`. Multiply the matrix by this vector to check the original
+right-hand side. Complex least squares minimizes the sum of squared
+magnitudes and selects the shortest solution. Rank, condition number
+and reduced row echelon form currently require real matrices.
+
 To solve **Ax = b**, enter the right-hand side **b** first, then the
 coefficient matrix **A**. Use `/` for a square system with a unique solution.
 Use `lsq` for a least-squares fit, including rectangular or singular systems.

@@ -2015,6 +2015,9 @@ private slots:
         };
         fail({"[[1 2]]"}, "lu", "Invalid array dimensions");
         fail({"[[0 1][0 2]]"}, "lu", "Singular matrix");
+        fail({"[[(0,1) 1][(0,2) 2]]"}, "inv", "Singular matrix");
+        fail({"[(1,0)]", "[[0]]"}, "/", "Singular matrix");
+        fail({"[[(1,0)]]"}, "rank", "Invalid number");
         fail({"[[9e10000][9e10000]]"}, "qr", "Numeric overflow");
         fail({"<< {1 33} 1 con qr >>"}, "eval", "Invalid array dimensions");
         fail({"<< {33 1} 1 con lq >>"}, "eval", "Invalid array dimensions");

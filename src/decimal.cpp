@@ -1154,6 +1154,69 @@ mpq_class eliminate(Matrix &a, Matrix &b) {
 }
 }
 
+// Realification preserves the Euclidean norm, including for rank-deficient
+// least squares. Keep both blocks rational until the final coordinate pair.
+QList<Decimal::ComplexResult> Decimal::complexSystem(const QString &key, const QStringList &cells,
+                                                      int n, const QStringList &rhs) {
+    const int m = cells.size() / (2 * n);
+    const int p = key == "inv" ? n : rhs.size() / (2 * m);
+    Matrix a(2*m, Row(2*n)), b(2*m, Row(p));
+    for (int i = 0; i < m; ++i) {
+        for (int j = 0; j < n; ++j) {
+            const int k = 2 * (i*n + j);
+            a[i][j] = a[i+m][j+n] = coefficient(cells[k]);
+            a[i+m][j] = coefficient(cells[k+1]);
+            a[i][j+n] = -a[i+m][j];
+        }
+        if (key == "inv") b[i][i] = 1;
+    }
+    for (int k = 0; k < rhs.size()/2; ++k) {
+        b[k/p][k%p] = coefficient(rhs[2*k]);
+        b[k/p+m][k%p] = coefficient(rhs[2*k+1]);
+    }
+    if (key == "trace" || key == "det") {
+        // The real block determinant loses the phase. Eliminate complex
+        // rows directly in the first n columns of the two blocks.
+        mpq_class r = key == "det" ? 1 : 0, t;
+        for (int j = 0; j < n; ++j) {
+            if (key == "trace") {
+                r += a[j][j];
+                t += a[j+m][j];
+                continue;
+            }
+            int pivot = j;
+            while (pivot < m && a[pivot][j] == 0 && a[pivot+m][j] == 0) ++pivot;
+            if (pivot == m) return {exactComplexResult(0, 0)};
+            if (pivot != j) {
+                a[j].swap(a[pivot]);
+                a[j+m].swap(a[pivot+m]);
+                r = -r;
+                t = -t;
+            }
+            const auto &x = a[j][j], &y = a[j+m][j];
+            const mpq_class real = r*x - t*y, norm = x*x + y*y;
+            t = r*y + t*x;
+            r = real;
+            for (int i = j+1; i < m; ++i) {
+                const mpq_class u = (a[i][j]*x + a[i+m][j]*y)/norm;
+                const mpq_class v = (a[i+m][j]*x - a[i][j]*y)/norm;
+                for (int k = j+1; k < n; ++k) {
+                    a[i][k] -= u*a[j][k] - v*a[j+m][k];
+                    a[i+m][k] -= v*a[j][k] + u*a[j+m][k];
+                }
+            }
+        }
+        return {exactComplexResult(r, t)};
+    }
+    if (key == "lsq") b = leastSquares(a, b);
+    else if (eliminate(a, b) == 0) return {};
+    QList<ComplexResult> result;
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < p; ++j)
+            result.append(exactComplexResult(b[i][j], b[i+n][j]));
+    return result;
+}
+
 // The backend checks dimensions and work limits. An empty result denotes
 // a singular square solve. Round only when publishing each stack value.
 QList<Decimal::Fraction> Decimal::linearSystem(const QString &key, const QStringList &cells,
