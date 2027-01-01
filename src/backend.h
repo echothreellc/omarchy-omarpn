@@ -59,6 +59,7 @@ public:
     static const QStringList fitModels, statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
     static const QStringList inputFlags;
     struct SourceRange { qsizetype start, end; };
+    QString expression(const QString &source, SourceRange *at = nullptr);
     static QStringList tokenize(const QString &line, bool groupLists = true,
                                 QList<SourceRange> *ranges = nullptr);
     static QString variableName(QString token);
@@ -402,7 +403,7 @@ private:
     QString execute(const QString &key, const QString &payload,
                     std::optional<StackAction> indexed = {}, int level = 0,
                     const DefinitionEdit *edit = nullptr, const Value *imported = nullptr,
-                    const Value *accepted = nullptr);
+                    const Value *accepted = nullptr, bool expressionResult = false);
     QString applyDefinition(const DefinitionEdit &edit);
     QString applyLevel(StackAction action, int level);
     static constexpr int instructionLimit = 10000;
@@ -420,7 +421,8 @@ private:
     class Algebra;
     static bool validAlgebraic(const QString &source, SourceRange *at = nullptr);
     QString evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity = -1,
-                              const QList<QMap<QString, Value>> &scopes = {}, const QString &name = {});
+                              const QList<QMap<QString, Value>> &scopes = {}, const QString &name = {},
+                              const Algebra *compiled = nullptr, SourceRange *at = nullptr);
     static bool validString(const QString &text);
     static bool validProgram(const QString &source, int *at = nullptr);
     QStringList programTokens(const QString &source, QList<SourceRange> *positions) const;

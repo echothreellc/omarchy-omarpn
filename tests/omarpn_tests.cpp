@@ -188,6 +188,31 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void directExpression() {
+        Backend b;
+        b.press("paste", "7");
+        QCOMPARE(b.expression("sqrt(3^2+4^2)"), QString());
+        QCOMPARE(b.rows(), QStringList({"7", "5"}));
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"7"});
+        const auto saved = b.saveWithHistory();
+        Backend::SourceRange at{};
+        QVERIFY(!b.expression("2+1/0", &at).isEmpty());
+        QCOMPARE(at.start, 3);
+        for (const auto &bad : {"", "2+", "f(x)=x", "3 4 +", "unknown"})
+            QVERIFY(!b.expression(bad).isEmpty());
+        QCOMPARE(saved, b.saveWithHistory());
+        b.press("redo");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), "7");
+        QCOMPARE(b.expression("-2^2+2^3^2"), QString());
+        QCOMPARE(b.rows().last(), "508");
+        while (b.rows().size() < 99) b.press("dup");
+        QCOMPARE(b.expression("root(81,2)"), QString());
+        QCOMPARE(b.rows().last(), "9");
+        QVERIFY(!b.expression("1").isEmpty());
+    }
+
     void restrictedAcceptance() {
         using namespace Restricted;
         Backend b;

@@ -129,6 +129,28 @@ public:
     }
 };
 
+QString Backend::expression(const QString &source, SourceRange *at) {
+    Algebra parsed;
+    const bool valid = parsed.parse("'" + source + "'", true) && parsed.function.isEmpty();
+    SourceRange site = parsed.failure();
+    auto errorAt = [&](const QString &error) {
+        if (at) *at = {qMax<qsizetype>(0, site.start - 1), qMax<qsizetype>(0, site.end - 1)};
+        return error;
+    };
+    if (!valid || editing()) return errorAt(tr("Invalid expression"));
+    if (state.stack.size() >= 100) return errorAt(tr("Stack full"));
+
+    Backend scratch;
+    scratch.state = state;
+    scratch.state.stack.clear();
+    int remaining = instructionLimit;
+    const auto error = scratch.evaluateAlgebraic({}, 0, remaining, 0, {}, {}, &parsed, &site);
+    if (!error.isEmpty()) return errorAt(error);
+    if (scratch.state.stack.size() != 1) return errorAt(tr("Invalid expression"));
+    execute({}, {}, {}, 0, nullptr, nullptr, &scratch.state.stack.last(), true);
+    return message;
+}
+
 QList<Backend::Definition> Backend::definitions() const {
     QList<Definition> result;
     for (auto it = state.variables.cbegin(); it != state.variables.cend(); ++it) {
@@ -163,13 +185,15 @@ bool Backend::validAlgebraic(const QString &source, SourceRange *at) {
 }
 
 QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity,
-                                   const QList<QMap<QString, Value>> &scopes, const QString &name) {
+                                   const QList<QMap<QString, Value>> &scopes, const QString &name,
+                                   const Algebra *compiled, SourceRange *at) {
     if (depth >= 32) {
         remaining = -1;
         return tr("Program limit exceeded");
     }
-    Algebra algebra;
-    if (!algebra.parse(source, bool(observer))) return tr("Invalid expression");
+    Algebra parsed;
+    if (!compiled && !parsed.parse(source, bool(observer))) return tr("Invalid expression");
+    const auto &algebra = compiled ? *compiled : parsed;
     Scopes bindings;
     if (observer) {
         QList<SourceRange> sites;
@@ -191,6 +215,7 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
     if (observer) bindings.append(locals);
     int index = 0;
     for (const auto &term : algebra.terms) {
+        if (at) *at = algebra.offsets.at(term.index);
         if (--remaining < 0) return instructionError(tr("Program limit exceeded"), remaining);
         if (observer && !beforeInstruction(index++)) {
             remaining = -1;

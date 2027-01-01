@@ -737,7 +737,7 @@ bool Backend::State::sameCalculation(const State &other) const {
 
 QString Backend::execute(const QString &key, const QString &payload,
                          std::optional<StackAction> indexed, int level, const DefinitionEdit *edit, const Value *imported,
-                         const Value *accepted) {
+                         const Value *accepted, bool expressionResult) {
     QString copied;
     message.clear();
     const bool grouped = key == "undoEntry" || key == "redoEntry";
@@ -764,7 +764,10 @@ QString Backend::execute(const QString &key, const QString &payload,
         State before = state;
         const auto displayBefore = lcd;
         int remaining = instructionLimit;
-        if (accepted) state.stack.append(*accepted);
+        if (accepted) {
+            if (expressionResult && !state.stack.isEmpty()) state.lastArgs = {state.stack.last()};
+            state.stack.append(*accepted);
+        }
         else if (imported) state.variables.insert(payload, *imported);
         else if (edit) message = applyDefinition(*edit);
         else message = indexed ? applyLevel(*indexed, level) : apply(key, payload, 0, remaining);
