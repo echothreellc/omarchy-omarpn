@@ -127,6 +127,69 @@ def systems(call):
     assert run([[pair(0, 1)]], "inv")["result"]["value"] == [[pair(0, -1)]]
 
 
+def workloads(call):
+    # The client includes both text and structured content in the wire reply.
+    import random
+    from time import monotonic
+
+    rng = random.Random(490)
+    def wide():
+        return str(rng.randrange(10**63, 10**64)) + "e-64"
+
+    dense = [[pair(wide(), wide()) for _ in range(4)] for _ in range(4)]
+    rhs = [[pair(wide(), wide())] for _ in dense]
+    large = [[pair("1.23456789012345678901234567890123456789", "2.25")]*16]*16
+    cases = [
+        ("vector", [["2"]*1024, ["1"]*1024, "dot"]),
+        ("vector", [[pair(wide(), wide()) for _ in range(256)], "conj"]),
+        ("matrix", [large, large, "*"]),
+        ("matrix", [dense, "det"]),
+        ("matrix", [dense, "inv"]),
+        ("matrix", [rhs, dense, "/"]),
+        ("matrix", [rhs, dense, "lsq"]),
+    ]
+    # Stress exact projections with widely separated coordinate scales.
+    def extreme():
+        return rng.choice(("1.", "-1.")) + str(
+            rng.randrange(10**62, 10**63)) + rng.choice(("e-128", "e128"))
+    mixed = [[pair(extreme(), extreme()) for _ in range(4)] for _ in range(4)]
+    refused = call("calculate_complex_matrix", [rhs, mixed, "lsq"])
+    assert refused["error"]["code"] == "WORK_LIMIT"
+    edge = [[{k: value.replace("e128", "e16").replace("e-128", "e-16")
+              for k, value in z.items()} for z in row] for row in mixed]
+    cases.append(("matrix", [[[row[0]] for row in edge], edge, "lsq"]))
+    for shape, tokens in cases:
+        start = monotonic()
+        answer = call("calculate_complex_" + shape, tokens)
+        assert answer["ok"], (tokens[-1], answer)
+        if tokens[-1] == "lsq" and tokens[1] is edge:
+            assert answer["result"]["value"] == [[pair(x)] for x in (1, 0, 0, 0)]
+        print(f"{shape} {tokens[-1]} {(monotonic()-start)*1000:.2f} ms")
+    for shape, tokens in (("vector", [["1"]*257, "abs"]),
+                          ("vector", [["1"]*1025, ["1"]*1025, "dot"]),
+                          ("matrix", [[["1"]*5]*5, "inv"]),
+                          ("matrix", [[["1e128"]], [["1e128"]], "*"])):
+        assert not call("calculate_complex_" + shape, tokens)["ok"]
+    assert call("calculate_complex_vector", [["3","4"],"abs"])["result"]["value"] == "5"
+
+
+def cancellation(binary):
+    import subprocess
+    from mcp_stdio import frame
+
+    matrix = [["1"]*16]*16
+    name = "calculate_complex_matrix"
+    first = frame("tools/call", 1, name=name, arguments={"tokens": [matrix, matrix, "*"]})
+    cancel = frame("notifications/cancelled", requestId=1)
+    next_call = frame("tools/call", 2, name=name, arguments={"tokens": [[["2"]], "det"]})
+    process = subprocess.run([binary, "--stdio", "--json"], input=first + cancel + next_call,
+                             capture_output=True, timeout=10, check=True)
+    replies = [json.loads(line) for line in process.stdout.splitlines()]
+    assert [r["id"] for r in replies] == [2]
+    assert replies[0]["result"]["structuredContent"]["result"]["real"] == "2"
+    assert json.loads(process.stderr.splitlines()[-1])["cancelled"] == 1
+
+
 def verify(binary):
     opts = SimpleNamespace(url=None, unix=None, spawn=binary, transport="stdio", token_file=None)
     with client_for(opts) as client:
@@ -134,11 +197,16 @@ def verify(binary):
 
         def call(name, tokens):
             reply = invoke(client, serial, "tools/call", name=name, arguments={"tokens": tokens})
+            wire = len(json.dumps(reply, separators=(",", ":")).encode())
+            if wire > 30000:
+                print(f"{name} {tokens[-1]} reply payload {wire} bytes")
             return reply["structuredContent"]
 
         vectors(call)
         matrices(call)
         systems(call)
+        workloads(call)
+    cancellation(binary)
 
 
 if __name__ == "__main__":

@@ -491,7 +491,7 @@ agent comparison is opt-in and outside CI.
 - [x] 4.9C Implement vector addition, subtraction, ABS, DOT, CROSS and CONJ.
 - [x] 4.9D Implement matrix addition, subtraction, product, TRN and CONJ.
 - [x] 4.9E Qualify determinant, inverse, square division and least squares.
-- [ ] 4.9F Measure workloads, cancellation, response size and recovery.
+- [x] 4.9F Measure workloads, cancellation, response size and recovery.
 - [ ] 4.9G Compare contracts against the existing catalog and select one.
 - [ ] 4.9H Integrate discovery, approval tests, transports and documentation.
 
@@ -521,3 +521,29 @@ factorizations, arbitrary programs and calculator state outside this phase.
 operands into the dedicated evaluator. It models the extended catalog
 without installing a second public API. A real-only call retains its
 original route. Mixing wrapped and unwrapped operands is invalid.
+
+### 4.9F admission and recovery
+
+Use 256 cells for vector outputs, 1,024 for dot and 16 × 16 for
+matrices. This bounds a product at 4,096 complex terms. Components
+accept up to 72 characters, 64 significant digits and explicit and
+canonical scientific exponent magnitudes up to 128. Normalize with
+the shared decimal parser before exact arithmetic. Refuse complex
+results exceeding the reusable exponent range with `MAGNITUDE_LIMIT`.
+
+Elimination allows at most four rows and columns. For the largest
+coefficient dimension n and maximum absolute exponent e in canonical
+decimal notation on either side, require n(64 + e) ≤ 320. Fixed-point
+coordinates count as exponent zero. Reject excess work before forming
+the real block. Check cancellation and deadline at the kernel boundaries
+and between output cells. A running rational elimination finishes its
+bounded kernel before cancellation takes effect.
+
+On a local x86-64 Release build, the stdio probe measured about 23 ms
+for the largest product and 55 ms for dense 4 × 4 least squares. A
+pre-limit 4 × 4 case mixing exponents ±128 took about 402 ms. It now
+returns `WORK_LIMIT`. At ±16 the same shape took about 75 ms. The largest
+sampled compact result payload was 84,156 bytes including the text copy.
+These samples do not guarantee latency on other machines. The shared
+wire limits and queue-inclusive deadline still apply. The offline test
+also cancels a matrix call and verifies the following determinant.
