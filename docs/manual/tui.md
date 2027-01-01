@@ -94,7 +94,7 @@ to disable syntax colors alone, or use `--no-color` for monochrome output.
 
 Up and Down move between display rows, then recall commands at the edges. Ctrl+P and Ctrl+N browse history from any row.
 
-An unmatched single quote no longer continues a draft automatically.
+At the RPN prompt, `'2+3` pushes 5 while `'2+3'` pushes a formula.
 Use Shift+Enter to insert a newline before closing the quote. If your
 terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps

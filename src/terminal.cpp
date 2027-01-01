@@ -458,7 +458,16 @@ Reply Workspace::submit(QString line) {
                 else reply.action = Action::Display;
             }
         } else {
-            reply.evaluation = evaluate(engine, line, true);
+            // HP 48 paired ticks still construct an object. Only the interactive
+            // prompt treats an unmatched leading tick as direct entry.
+            const bool direct = line.startsWith('\'') && line.count('\'') == 1;
+            if (direct) {
+                Backend::SourceRange at{};
+                auto &result = reply.evaluation;
+                result.error = engine.expression(line.mid(1), &at);
+                if (result.ok()) engine.recordResult(line);
+                else result.token = line.mid(at.start + 1, at.end - at.start);
+            } else reply.evaluation = evaluate(engine, line, true);
             reply.action = Action::Display;
         }
         sessions.persist();

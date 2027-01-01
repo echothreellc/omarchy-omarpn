@@ -370,8 +370,9 @@ X 1  -2
 End any calculation line with a backslash (`\`) to keep writing. For
 example, enter `3 square \` and then `4 square + sqrt` to get 5.
 
-An unmatched single quote no longer starts a continuation. Close the quote
-before pressing Enter or use an explicit backslash to split an expression.
+At the RPN prompt, type `'2+3` and press Enter to push 5. Paired quotes
+as in `'2+3'` keep the expression as an object. Use a trailing backslash
+to continue before submitting. Scripts still require paired quotes.
 As with other RPN errors, earlier tokens on the line can still run. For
 example, `3 'rate` pushes 3 before reporting the missing quote.
 

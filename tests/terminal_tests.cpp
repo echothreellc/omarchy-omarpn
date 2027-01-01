@@ -917,6 +917,18 @@ int main(int argc, char **argv) try {
     const auto match = Terminal::complete(engine, "/help cub", false);
     CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));
     CHECK(!Terminal::incomplete("'"));
+    // HP 48G Quick Start Guide p. 32 uses paired ticks. One tick is a terminal extension.
+    {
+        Backend b;
+        Terminal::Config config;
+        QString text;
+        QTextStream out(&text);
+        Terminal::Workspace session(b, config, out, out, false);
+        CHECK(session.submit("'2+3").evaluation.ok() && b.rows().last() == "5");
+        CHECK(!session.submit("'2+").evaluation.ok());
+        CHECK(session.submit("'3+4' eval").evaluation.ok() && b.rows().last() == "7");
+        CHECK(!Terminal::evaluate(b, "'2+3").ok());
+    }
     CHECK(!Terminal::incomplete("'2+3"));
     CHECK(!Terminal::incomplete("3 'rate"));
     CHECK(Terminal::incomplete("<< '2+3"));
