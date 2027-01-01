@@ -94,10 +94,11 @@ desktop state offscreen, terminal sessions and a version 1 archive.
 MCP discovery returned 12 tools. The visual review retained three desktop
 screenshots and refreshed four terminal captures.
 
-Confirm the preview version in the TUI screenshots against the Phase A build.
-Full qualification and native CI remain pending. Track [Terminal.app and
-Homebrew upgrade checks](#cross-platform-support) and the [live Codex
-check](#local-mcp-server) separately.
+The maintainer reported that all macOS readiness checks passed on January 1,
+2027, including Terminal.app acceptance. Confirm the TUI screenshots against
+the Phase A build. Full candidate qualification and native CI remain pending.
+After publication, repeat the [Homebrew upgrade](#cross-platform-support)
+and [live Codex checks](#local-mcp-server) with the public formula.
 
 ### v0.12.0 — Connected calculator
 
@@ -312,8 +313,9 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
-- [ ] Verify v0.11.0 in Terminal.app on Apple silicon. Check clipboard and SSH behavior,
-  resize recovery, translations, shortcuts and terminal restoration after cancellation.
+- [x] Complete the v0.11.0 Terminal.app readiness checks on Apple silicon.
+  The maintainer reported a pass for clipboard and SSH behavior, resize
+  recovery, translations, shortcuts and terminal restoration after cancellation.
 - [ ] Test a real Homebrew upgrade from v0.10.0 to v0.11.0. Resume an exact
   fraction in the TUI and check history, settings and cache reuse. The earlier
   v0.9.2 to v0.10.0 upgrade remains [unverified](docs/development/releases/v0.10.0.md#qualification).
