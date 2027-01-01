@@ -313,7 +313,7 @@ QByteArray Backend::encodeState(const State &state) {
     return data;
 }
 
-const QStringList Backend::inputFlags{"alg", "α", "alpha", "v"};
+const QStringList Backend::inputFlags{"alg", "rpn", "fun", "α", "alpha", "v"};
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
     if (value.isArray()) {
@@ -947,9 +947,12 @@ bool Backend::inputOptions(const Value &list, QString &answer, InputOptions &opt
             hasText = true;
             answer = stringContents(item.text);
         } else if (item.isInputFlag()) {
-            if (item.text == "alg") options.algebraic = true;
-            else if (item.text == "v") options.verify = true;
-            else options.alpha = true;
+            if (item.text == "v") options.verify = true;
+            else if (item.text == "α" || item.text == "alpha") options.alpha = true;
+            else {
+                if (!options.notation.isEmpty() && options.notation != item.text) return false;
+                options.notation = item.text;
+            }
         } else {
             if (hasCursor) return false;
             hasCursor = true;
@@ -978,7 +981,10 @@ bool Backend::inputOptions(const Value &list, QString &answer, InputOptions &opt
 }
 
 // Check object syntax without running the reply, even on a scratch stack.
-bool Backend::validInput(const QString &reply) const {
+bool Backend::validInput(const QString &reply, const QString &notation) const {
+    if (notation == "fun") return validInputExpression(reply, Syntax::Functional);
+    // HP ALG also permits program entry. Keep accepting the original RPL objects.
+    if (notation == "alg" && validInputExpression(reply, Syntax::Algebraic)) return true;
     const auto words = tokenize(programSource(tokenize(reply)));
     if (!validProgram("<< " + words.join(' ') + " >>")) return false;
     for (const auto &word : words) {
@@ -1016,7 +1022,7 @@ QString Backend::promptCommand(bool input, int &remaining) {
         if (!input) break;
         literal = '"' + escapeString(answer) + '"';
         if (!validString(literal)) return tr("Invalid string");
-        if (!options.verify || validInput(answer)) break;
+        if (!options.verify || validInput(answer, options.notation)) break;
         options.retry = true;
         options.cursor = -1;
     }

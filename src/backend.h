@@ -38,7 +38,7 @@ public:
     struct InputOptions {
         int cursor = -1; // Unicode character offset, -1 for end of line
         bool overwrite = false;
-        bool algebraic = false;
+        QString notation; // Empty for an ordinary HP string prompt.
         bool alpha = false;
         bool verify = false;
         bool retry = false;
@@ -432,7 +432,8 @@ private:
     QStringList programTokens(const QString &source, QList<SourceRange> *positions) const;
     QString runProgram(const QString &source, int depth, int &remaining, const QString &name = {});
     QString waitCommand(bool poll, int &remaining);
-    bool validInput(const QString &reply) const;
+    bool validInput(const QString &reply, const QString &notation) const;
+    static bool validInputExpression(const QString &reply, Syntax syntax);
     static bool inputOptions(const Value &list, QString &answer, InputOptions &options);
     QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);

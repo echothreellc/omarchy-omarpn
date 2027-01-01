@@ -77,6 +77,8 @@ const QMap<QString, QString> symbols{{"sqrt", "√"}, {"pi", "π"}, {"purg", "PU
 
 QString translate(QString word, bool importing, bool inList = false) {
     if (inList) {
+        // Native prompt grammars have no HP 48 flag encoding.
+        if (word == "rpn" || word == "fun") return {};
         if (word == "α" || (!importing && word == "alpha")) return "α";
         if (importing && (word == "ALG" || word == "V")) return word.toLower();
         if (!importing && (word == "alg" || word == "v")) return word.toUpper();

@@ -532,7 +532,8 @@ int main(int argc, char **argv) {
             output << text << '\n';
         };
         if (options.retry) promptLine(QObject::tr("Invalid syntax"));
-        if (!message.isEmpty()) promptLine(message);
+        if (!options.notation.isEmpty()) promptLine("[" + options.notation.toUpper() + "] " + message);
+        else if (!message.isEmpty()) promptLine(message);
         if (!answer) promptLine(QObject::tr("Press Enter to continue"));
         output.flush();
         QString acknowledgement;

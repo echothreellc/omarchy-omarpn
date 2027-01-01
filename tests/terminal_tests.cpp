@@ -923,6 +923,12 @@ int main(int argc, char **argv) try {
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
     const auto match = Terminal::complete(engine, "/help cub", false);
     CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));
+    for (const auto &flag : QStringList{"rpn", "alg", "fun"}) {
+        const auto left = "\"Formula?\" { " + flag.left(2);
+        CHECK(Terminal::completeInteractive(engine, left, false, true).candidates.contains(flag));
+        const auto spans = Terminal::classify(engine, "\"Formula?\" { " + flag + " v } input");
+        for (const auto &span : spans) CHECK(span.role != Terminal::Role::Invalid);
+    }
     CHECK(!Terminal::incomplete("'"));
     // HP 48G Quick Start Guide p. 32 uses paired ticks. One tick is a terminal extension.
     {

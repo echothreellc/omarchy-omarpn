@@ -560,6 +560,11 @@ printf '%s\n' '« → v « "Move?" { alg α v "12" { -1 2 } } input v » »' > "
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'\141 v '*'{ ALG \140 V "12" { -1 2 } } INPUT v '* ]]
 [[ $("$cli" --import-hp48 "$transfer") == "$(cat "$native")" ]]
+[[ $("$cli" '2 fun sto 3 rpn sto fun rpn +') == 5 ]]
+for flag in fun rpn; do
+    printf '"Formula?" { %s v } input\n' "$flag" > "$native"
+    if "$cli" --export-hp48 "$native" >/dev/null 2>&1; then exit 1; fi
+done
 if snapshot=$("$cli" --json '"Move?" { v } input'); then exit 1; fi
 [[ $snapshot == *'"error":"Program prompts require an interactive terminal"'*'"rows":["\"Move?\"","{ v }"]'* ]]
 # Generate nested portable objects with a repeatable mix of escaped characters.
@@ -1100,6 +1105,10 @@ EOF
     )
     [[ $session == *$'Move?\r\n> 5\r\nX 1  "5"'*$'X wins\r\nPress Enter to continue\r\n> '* ]]
     [[ $session == *'X 1  "Ada"'*'X 1  "!1"'*'4  "Literal?" "" input'* ]]
+    session=$(printf '"Formula?" { fun v } input\nsqrt[4]\n\001\013Sqrt[-1]\n"Sum?" { v alg } input\n2+3\n"Stack?" { rpn v } input\n1 0 /\n/history\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 7 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'[FUN] Formula?'*'Invalid syntax'*'X 1  "Sqrt[-1]"'*'[ALG] Sum?'*'X 1  "2+3"'*'[RPN] Stack?'*'X 1  "1 0 /"'* ]]
+    [[ $session == *'3  "Stack?" { rpn v } input'*'RPN> /quit'* ]]
     session=$(printf '"Name" { alp\t} input\nAda\n/history\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'X 1  "Ada"'*'"Name" { alpha } input'* ]]

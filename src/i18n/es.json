@@ -639,7 +639,7 @@
   "Program prompts require an interactive terminal": "Las solicitudes del programa requieren un terminal interactivo",
   "Program cancelled": "Programa cancelado",
   "Press Enter to continue": "Pulsa Intro para continuar",
-  "List options in any order: text, cursor or { row column }, alg, α (alpha), v. Negative cursor or row overwrites. v checks syntax. The CLI accepts letters and program text directly. Esc or Ctrl+G cancels.": "En cualquier orden: texto, cursor o { fila columna }, alg, α (alpha), v. Un cursor o fila negativos activan la sobrescritura. v comprueba la sintaxis. La CLI acepta letras y programas directamente. Esc o Ctrl+G cancela.",
+  "List options in any order. Use text, a cursor or { row column }, α (alpha), v and one of rpn, alg or fun. Negative positions overwrite. v checks syntax without evaluation. alg also accepts RPL. rpn and fun are OmaRPN extensions. Esc or Ctrl+G cancels.": "Opciones en cualquier orden. Usa texto, una posición o { fila columna }, α (alpha), v y uno de los modos rpn, alg o fun. Las posiciones negativas sobrescriben. v comprueba la sintaxis sin evaluar. alg también admite RPL. rpn y fun son extensiones de OmaRPN. Esc o Ctrl+G cancela.",
   "Invalid syntax": "Sintaxis no válida",
   "Show up to 75 characters in the terminal and wait for Enter.": "Muestra hasta 75 caracteres en el terminal y espera a que pulses Intro.",
   "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.": "Consulta el terminal. Devuelve 0 si no hay entrada, o un código de fila y columna seguido de 1.",

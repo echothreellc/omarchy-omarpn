@@ -81,6 +81,7 @@ bool Program::prompt(Backend &target, const QString &message, QString *answer, c
         if (options.cursor >= 0) response.cursor = qMin(size_t(options.cursor), response.text.size());
     }
     auto label = options.retry ? QObject::tr("Invalid syntax") + "  " + message : message;
+    if (!options.notation.isEmpty()) label.prepend("[" + options.notation.toUpper() + "] ");
     if (&target != &engine) label.prepend(QObject::tr("Run copy") + "  ·  ");
     if (!answer) label += "  " + QObject::tr("Press Enter to continue");
     bool redraw = true;

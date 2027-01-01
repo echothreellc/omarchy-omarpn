@@ -2921,7 +2921,7 @@ private slots:
         QCOMPARE(b.error(), QString());
         QCOMPARE(initial, QStringList({"😀bc", "1)", "if 1"}));
         QCOMPARE(seen.first().cursor, 1);
-        QVERIFY(seen.first().overwrite && seen.first().algebraic && seen.first().alpha);
+        QVERIFY(seen.first().overwrite && seen.first().notation == "alg" && seen.first().alpha);
         QVERIFY(seen.first().verify && !seen.first().retry);
         QVERIFY(seen.last().retry);
         QCOMPARE(seen.last().cursor, -1);
@@ -2947,9 +2947,37 @@ private slots:
         run("{ { 2 2 } \"abcdefghijklmnopqrstuvwx\" }", 23, false);
         run("{ { 1 0 } \"abc\" }", 3, false);
         run("{ v }", -1, false);
+        run("{ rpn v }", -1, false);
+        QCOMPARE(seen.last().notation, "rpn");
+        run("{ fun }", -1, false); // Without V even non-expression text is accepted.
+        QCOMPARE(seen.last().notation, "fun");
+
+        auto verify = [&](const QString &flags, const QString &invalid, const QString &valid) {
+            b.press("clear");
+            b.press("paste", "\"Formula\"");
+            b.press("paste", flags);
+            Backend restored;
+            const auto saved = b.saveWithHistory();
+            QVERIFY(restored.restore(saved));
+            QCOMPARE(restored.rows(), b.rows());
+            replies = {invalid, valid};
+            b.press("input");
+            QCOMPARE(b.error(), QString());
+            QVERIFY(replies.isEmpty() && seen.last().retry);
+            QCOMPARE(initial.last(), invalid);
+            QCOMPARE(b.rows(), QStringList{"\"" + valid + "\""});
+            QCOMPARE(b.undoDepth(), restored.undoDepth() + 1);
+            b.press("undo");
+            QCOMPARE(b.rows(), restored.rows());
+        };
+        verify("{ v alg }", "sqrt(", "sqrt(9)+1/0");
+        verify("{ fun alpha v }", "sqrt[4]", "  Sqrt[-1]  ");
+        verify("{ v fun }", "1 2 +", "Log[2,8]");
+        verify("{ rpn v }", "1)", "1 0 /");
+        QVERIFY(b.degrees());
         b.press("clear");
         b.press("paste", "\"Question\"");
-        for (const auto &list : {"{ }", "{ 2 3 }", "{ \"a\" \"b\" }", "{ { 0 1 } }",
+        for (const auto &list : {"{ alg fun }", "{ rpn alg }", "{ fun rpn }", "{ }", "{ 2 3 }", "{ \"a\" \"b\" }", "{ { 0 1 } }",
                                  "{ { 2 } }", "{ { 1 -2 } }", "{ 1.25 }", "{ 1_m }"}) {
             b.press("paste", list);
             const auto saved = b.saveWithHistory();

@@ -224,6 +224,11 @@ QList<Backend::SourceRange> Backend::debugSites(const QString &canonical) const 
     return sites;
 }
 
+bool Backend::validInputExpression(const QString &reply, Syntax syntax) {
+    Algebra parsed;
+    return parsed.parse("'" + reply + "'", false, syntax) && parsed.function.isEmpty();
+}
+
 bool Backend::validAlgebraic(const QString &source, SourceRange *at) {
     Algebra algebra;
     const bool valid = algebra.parse(source, at != nullptr);

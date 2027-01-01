@@ -1288,6 +1288,16 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
+        t.send(b'"Formula?" { v fun } input\r')
+        t.expect(b"[FUN] Formula?")
+        t.send(b"sqrt[9]\r")
+        t.expect(b"Invalid syntax")
+        t.send(b"\x15Sqrt[-1]\r")
+        t.expect(b'"Sqrt[-1]"')
+        t.send(b'"Sum?" { alg v } input\r')
+        t.expect(b"[ALG] Sum?")
+        t.send(b"2+3\r")
+        t.expect(b'"2+3"')
         t.send(b'"Replace?" { "abc" { -1 2 } alg alpha } input\r')
         t.expect(b"Ctrl+G")
         t.send(b"Z\r")

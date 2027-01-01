@@ -639,7 +639,7 @@
   "Program prompts require an interactive terminal": "Program prompts require an interactive terminal",
   "Program cancelled": "Program cancelled",
   "Press Enter to continue": "Press Enter to continue",
-  "List options in any order: text, cursor or { row column }, alg, α (alpha), v. Negative cursor or row overwrites. v checks syntax. The CLI accepts letters and program text directly. Esc or Ctrl+G cancels.": "List options in any order: text, cursor or { row column }, alg, α (alpha), v. Negative cursor or row overwrites. v checks syntax. The CLI accepts letters and program text directly. Esc or Ctrl+G cancels.",
+  "List options in any order. Use text, a cursor or { row column }, α (alpha), v and one of rpn, alg or fun. Negative positions overwrite. v checks syntax without evaluation. alg also accepts RPL. rpn and fun are OmaRPN extensions. Esc or Ctrl+G cancels.": "List options in any order. Use text, a cursor or { row column }, α (alpha), v and one of rpn, alg or fun. Negative positions overwrite. v checks syntax without evaluation. alg also accepts RPL. rpn and fun are OmaRPN extensions. Esc or Ctrl+G cancels.",
   "Invalid syntax": "Invalid syntax",
   "Show up to 75 characters in the terminal and wait for Enter.": "Show up to 75 characters in the terminal and wait for Enter.",
   "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.": "Poll the terminal. Return 0 if idle, or a row-column code followed by 1.",
