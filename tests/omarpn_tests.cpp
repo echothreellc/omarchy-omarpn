@@ -188,6 +188,26 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void functionalExpressions() {
+        Backend b;
+        const auto fun = Backend::Syntax::Functional;
+        const auto run = [&](const QString &text) { return b.expression(text, nullptr, fun); };
+        QCOMPARE(run("Sqrt[Power[3,2]+4^2]"), QString());
+        QCOMPARE(b.rows().last(), "5");
+        QCOMPARE(run("Log[1+1,Power[2,10]]"), QString());
+        QCOMPARE(b.rows().last(), "10");
+        QCOMPARE(run("Sin[Pi/2]+Log[E]+Factorial[4]"), QString());
+        QCOMPARE(b.rows().last(), "26");
+        QVERIFY(b.degrees());
+        const auto saved = b.saveWithHistory();
+        for (const auto &bad : {"Log[1,8]", "sqrt[9]", "Sqrt(9)", "Sqrt[]", "Power[3]",
+                                "2 Pi", "Sin[Pi", "Sin[0,1]", "f(x)=x", "Sqrt[-1]"})
+            QVERIFY2(!run(bad).isEmpty(), bad);
+        QCOMPARE(b.saveWithHistory(), saved);
+        QCOMPARE(Backend::expressionTokens("Log[2,8]", fun), QStringList({"8", "2", "logx"}));
+        QVERIFY(Backend::algebraFunctions(fun).contains("Power"));
+    }
+
     void compiledExpressions() {
         QCOMPARE(Backend::expressionTokens("sq(3)+4"), QStringList({"3", "square", "4", "+"}));
         for (const auto &bad : {"x", "f(x)=x", "f(1)", "((2"})

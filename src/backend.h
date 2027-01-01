@@ -59,10 +59,11 @@ public:
     static const QStringList fitModels, statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
     static const QStringList inputFlags;
     struct SourceRange { qsizetype start, end; };
-    static QStringList algebraFunctions();
+    enum class Syntax { Algebraic, Functional };
+    static QStringList algebraFunctions(Syntax syntax = Syntax::Algebraic);
     // Syntax only. The receiving profile must validate every generated token.
-    static QStringList expressionTokens(const QString &source);
-    QString expression(const QString &source, SourceRange *at = nullptr);
+    static QStringList expressionTokens(const QString &source, Syntax syntax = Syntax::Algebraic);
+    QString expression(const QString &source, SourceRange *at = nullptr, Syntax syntax = Syntax::Algebraic);
     static QStringList tokenize(const QString &line, bool groupLists = true,
                                 QList<SourceRange> *ranges = nullptr);
     static QString variableName(QString token);
