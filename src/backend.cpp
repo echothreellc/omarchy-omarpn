@@ -1439,6 +1439,10 @@ QString Backend::constructArray(const QString &key, Scopes *scopes, int &remaini
         for (int col = 0; col < rows; ++col)
             for (int row = 0; row < columns; ++row)
                 result.items.append(source->items.at(row * rows + col));
+        if (source->complexArray()) {
+            for (auto &cell : result.items)
+                cell.imaginary = Decimal::complexArithmetic("conj", "0", "0", cell.text, cell.imaginary).imaginary;
+        }
     } else if (key == "ranm") {
         // Twenty equiprobable outcomes with two encodings of zero.
         for (int i = 0; i < count; ++i) {
@@ -1544,14 +1548,20 @@ QString Backend::lineCommand(const QString &key, int &remaining) {
         const bool add = key == "rcij";
         const int source = rounded(args[2], count) - 1;
         if (source < 0) return tr("Invalid array index");
-        if (!args[1].isUnitlessReal()) return tr("Invalid number");
+        if (!args[1].isUnitlessReal() && !args[1].isComplex()) return tr("Invalid number");
         const auto factor = args[1].magnitude();
-        if (array.complexArray()) return tr("Invalid number");
         const int width = array.isMatrix() ? array.columns : 1;
         auto result = array;
         for (int j = 0; j < width; ++j) {
             const auto &a = array.items[source * width + j];
             const auto &b = array.items[index * width + j];
+            if (array.complexArray() || args[1].isComplex()) {
+                const auto z = Decimal::complexDot(a.coordinates() + b.coordinates(),
+                                                  args[1].coordinates() + QStringList{add ? "1" : "0", "0"});
+                if (z.error != Decimal::Error::None) return mathMessage(z.error);
+                result.items[index * width + j] = Value::complex(z.real, z.imaginary);
+                continue;
+            }
             const auto value = add ? Decimal::dotProduct({a.operand(), b.operand()}, {factor, "1"})
                                    : Decimal::dotProduct({a.operand()}, {factor});
             if (value.error != Decimal::Error::None) return mathMessage(value.error);
@@ -1560,6 +1570,7 @@ QString Backend::lineCommand(const QString &key, int &remaining) {
             cell.prepareCell();
             result.items[index * width + j] = cell;
         }
+        result.promoteCells();
         s.append(result);
         return {};
     }
@@ -1719,7 +1730,7 @@ QString Backend::matrixProduct(int depth, int &remaining) {
     auto &s = state.stack;
     const auto &left = s.at(s.size() - 2);
     const auto &right = s.constLast();
-    if (left.complexArray() || right.complexArray()) return tr("Invalid number");
+    const bool complex = left.complexArray() || right.complexArray();
     const int inner = left.columns;
     const int rows = left.rowCount();
     const int columns = right.isVector() ? 1 : right.columns;
@@ -1730,15 +1741,28 @@ QString Backend::matrixProduct(int depth, int &remaining) {
     // Prepare each column once. The dot product accumulates before rounding.
     QList<QStringList> cols(columns);
     for (int k = 0; k < inner; ++k)
-        for (int j = 0; j < columns; ++j)
-            cols[j].append(right.items[k * columns + j].operand());
+        for (int j = 0; j < columns; ++j) {
+            const auto &cell = right.items[k * columns + j];
+            cols[j].append(cell.operand());
+            if (complex) cols[j].append(cell.im());
+        }
     auto result = Value::array(right.isMatrix());
     result.items.reserve(rows * columns);
     result.columns = right.isVector() ? rows : columns;
     for (int i = 0; i < rows; ++i) {
         QStringList row;
-        for (int k = 0; k < inner; ++k) row.append(left.items[i * inner + k].operand());
+        for (int k = 0; k < inner; ++k) {
+            const auto &cell = left.items[i * inner + k];
+            row.append(cell.operand());
+            if (complex) row.append(cell.im());
+        }
         for (const auto &column : std::as_const(cols)) {
+            if (complex) {
+                const auto z = Decimal::complexDot(row, column);
+                if (z.error != Decimal::Error::None) return mathMessage(z.error);
+                result.items.append(Value::complex(z.real, z.imaginary));
+                continue;
+            }
             const auto product = Decimal::dotProduct(row, column);
             if (product.error != Decimal::Error::None) return mathMessage(product.error);
             auto cell = Value::real(product.decimal);
@@ -1766,7 +1790,6 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     if (binary && !scale && (!right.isArray() || left.isMatrix() != right.isMatrix()))
         return tr("Invalid number");
     const bool complex = left.complexArray() || right.complexArray() || right.isComplex();
-    if (complex && left.isMatrix()) return tr("Invalid number");
     const int n = left.items.size();
     if (binary && !scale && (n != right.items.size() || left.columns != right.columns))
         return left.isMatrix() ? tr("Invalid array dimensions") : tr("Vector lengths must match");
@@ -2340,7 +2363,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return linearSystem(key, depth, remaining);
     if (key == "*" && s.at(s.size() - 2).isMatrix() && s.last().isArray())
         return matrixProduct(depth, remaining);
-    if (product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||
+    if ((key == "conj" && s.last().complexArray()) || product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||
         ((key == "+" || key == "-" || key == "*" || key == "/") &&
          (s.last().isArray() || s.at(s.size() - 2).isArray())))
         return arrayCommand(key, binary, remaining);

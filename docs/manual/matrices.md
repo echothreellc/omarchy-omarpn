@@ -176,10 +176,14 @@ omarpn-cli "[1 2 3] u sto [4 5 6] v sto 'cross(u,v)' eval"      # [-3 6 -3]
 
 ## Matrix calculations and indexing
 
+For complex matrices, `trn` gives the conjugate transpose as on the HP 48GX.
+Use `trn conj` for ordinary transpose. Matrix multiplication uses ordinary
+products without conjugation.
+
 For `y x *`, the columns of **y** must match the rows of **x**. The product
 has the rows of y and the columns of x. A matrix times a vector returns
 a vector. A matrix times a one-column matrix returns a one-column matrix.
-Addition and subtraction require matching dimensions. A unitless real
+Addition and subtraction require matching dimensions. A unitless real or complex
 scalar can multiply on either side. For scalar division, put the scalar in x. For a
 [linear system](#determinants-inverses-and-linear-systems), put the coefficient matrix in x.
 

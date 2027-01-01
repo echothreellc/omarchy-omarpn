@@ -200,6 +200,11 @@ assert d["rows"]["2"]["items"]["0"]["values"] == ["3"]
 [[ $("$cli" '[3 (0,4)] abs') == 5 ]]
 [[ $("$cli" '[(0,1) 0 0] [0 1 0] cross') == '[(0,0) (0,0) (0,1)]' ]]
 [[ $("$cli" '[1] (0,1) * (0,1) /') == '[(1,0)]' ]]
+# HP 48G User's Guide 14-9–11. x48ng GX conjugates during TRN.
+[[ $("$cli" '[[(1,2) 3]] trn') == '[[(1,-2)][(3,0)]]' ]]
+[[ $("$cli" '[[(1,2) 3]] trn conj') == '[[(1,2)][(3,0)]]' ]]
+[[ $("$cli" '[[(1,2) 3]] [1 2] *') == '[(7,2)]' ]]
+[[ $("$cli" '[[1]] (0,1) 1 rci') == '[[(0,1)]]' ]]
 for bad in '[(1,)]' '[1 clear 2]' '[[1 2][3]]' '[1 2'; do
     if "$cli" --json "42 $bad" >"$XDG_STATE_HOME/bad-array"; then exit 1; fi
     grep -Fq '"rows":["42"]' "$XDG_STATE_HOME/bad-array"
