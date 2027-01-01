@@ -5,6 +5,9 @@
 `omarpn-mcp` ships in the default Linux build and can be [built on Apple silicon](macos.md#native-mcp). It runs independently of the
 desktop and terminal sessions. All tools are stateless. Use
 `list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
+The `operations` array matches your query. The separate `notations` array
+always includes the three scalar tools, when to use each and ready-to-run
+`arguments` for the same calculation. Try `{"query":"notation"}` to compare them.
 Search terms are for discovery. The two expression tools compile to the
 same restricted scalar operations. Use explicit multiplication and at most
 4096 UTF-8 bytes. Calls cannot read variables, run programs or change a

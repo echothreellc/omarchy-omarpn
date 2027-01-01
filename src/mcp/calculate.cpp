@@ -144,6 +144,9 @@ const QJsonArray &tools() {
 #ifdef MCP_PILOT
         return Pilot::tools(result);
 #else
+        auto discovery = result.at(1).toObject();
+        discovery["description"] = "Find operations by token or topic and compare RPN, algebraic and functional scalar inputs. Omit query to list all.";
+        result[1] = discovery;
         result.append(expressionTool(Backend::Syntax::Algebraic));
         result.append(expressionTool(Backend::Syntax::Functional));
         return result;
@@ -223,6 +226,17 @@ QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
         if (term == op["token"].toString() || text.contains(term, Qt::CaseInsensitive))
             matches.append(op);
     }
-    return {{"ok", true}, {"operations", matches}};
+    QJsonObject reply{{"ok", true}, {"operations", matches}};
+#ifndef MCP_PILOT
+    reply["notations"] = QJsonArray{
+        QJsonObject{{"tool", "calculate_rpn"}, {"use", "Use postfix tokens for explicit stack order."},
+                    {"arguments", QJsonObject{{"tokens", QJsonArray{"25", "sqrt"}}}}},
+        QJsonObject{{"tool", "calculate_algebraic"}, {"use", "Use infix arithmetic and parenthesized calls. Write multiplication explicitly."},
+                    {"arguments", QJsonObject{{"expression", "sqrt(25)"}}}},
+        QJsonObject{{"tool", "calculate_functional"}, {"use", "Use case-sensitive bracketed calls. For trigonometry set angleUnit to rad."},
+                    {"arguments", QJsonObject{{"expression", "Sqrt[25]"}}}}
+    };
+#endif
+    return reply;
 }
 }

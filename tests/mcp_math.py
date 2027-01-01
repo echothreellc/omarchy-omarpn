@@ -54,7 +54,15 @@ def verify(client):
         return invoke(client, serial, "tools/call", name="list_operations",
                       arguments=args)["structuredContent"]
 
-    operations = search()["operations"]
+    catalog = search()
+    operations = catalog["operations"]
+    choices = catalog["notations"]
+    assert [c["tool"] for c in choices] == ["calculate_rpn", "calculate_algebraic", "calculate_functional"]
+    assert search(query="notation")["notations"] == choices
+    for choice in choices:
+        assert choice["use"]
+        example = invoke(client, serial, "tools/call", name=choice["tool"], arguments=choice["arguments"])
+        assert example["structuredContent"]["result"]["value"] == "5"
     tools = invoke(client, serial, "tools/list")["tools"]
     assert [tool["name"] for tool in tools] == TOOLS
     assert {op["tool"] for op in operations} == set(OPERATIONS)
