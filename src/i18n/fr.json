@@ -1,4 +1,8 @@
 {
+  "Entry modes": "Modes de saisie",
+  "Current mode: %1": "Mode actuel : %1",
+  "Available modes: %1": "Modes disponibles : %1",
+  "Show or change the entry mode. FUN uses radians.": "Afficher ou changer le mode de saisie. FUN utilise les radians.",
   "Use brackets and case-sensitive names. Angles are in radians.": "Utilisez des crochets et respectez la casse des noms. Les angles sont en radians.",
   "Clear all variables?": "Effacer toutes les variables ?",
   "Variable name": "Nom de variable",

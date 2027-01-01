@@ -7,7 +7,7 @@
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session", "/alg", "/rpn", "/fun"};
+    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session", "/mode"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }
@@ -152,6 +152,8 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
     const auto query = left.mid(start);
     if (before.isEmpty() && query.startsWith('/'))
         return {start, query.size(), commandMatches(engine, query, continuing)};
+    if (!continuing && before == "/mode")
+        return {start, query.size(), ranked(engine, entryModes.keys(), query)};
     if (!continuing && before == "/llm")
         return {start, query.size(), ranked(engine, {"status", "usage", "models", "test", "capabilities", "inspect", "retrieval"}, query)};
     if (!continuing && before == "/llm retrieval")

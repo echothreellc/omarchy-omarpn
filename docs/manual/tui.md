@@ -6,8 +6,9 @@ Run `omarpn-tui` in a terminal at least 40 columns wide and 10 rows high.
 For a trial with an empty stack, no saved settings and no startup script, run
 `omarpn-tui --fresh --no-config`. For batch input, use [omarpn-cli](cli.md).
 
-Use `/alg` to enter `sqrt(3^2+4^2)` and `/rpn` to resume stack commands.
-Use `/fun` for case-sensitive calls such as `Sin[Pi/2]` in radians.
+Enter `/mode` to see the current mode and available choices.
+Use `/mode alg` to enter `sqrt(3^2+4^2)` and `/mode rpn` to resume stack commands.
+Use `/mode fun` for case-sensitive calls such as `Sin[Pi/2]` in radians.
 The status line shows the [entry mode](cli.md#entry-modes).
 
 The upper-right corner shows the version when space permits. Run

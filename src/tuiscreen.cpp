@@ -1216,6 +1216,7 @@ static QString commandLabel(const QString &command) {
     if (command == "/ask") return askHelp().note;
     if (command == "/llm") return QObject::tr("Inspect model settings and session usage.");
     if (command == "/config") return QObject::tr("Manage terminal preferences.");
+    if (command == "/mode") return commandHelp(command).note;
     if (command == "/full") return QObject::tr("Show stored precision");
     if (command == "/help") return QObject::tr("Browse help");
     if (command == "/history") return QObject::tr("Command history");
@@ -1469,6 +1470,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
                          : !modelMenu.isEmpty() ? modelMenu
                          : view.palette == View::Sessions ? QObject::tr("Sessions")
                          : view.palette == View::SessionCommands ? QObject::tr("Session commands")
+                         : view.palette == View::EntryModes ? QObject::tr("Entry modes")
                          : view.palette == View::FullTargets ? QObject::tr("Full precision")
                          : view.palette == View::HelpTopics ? QObject::tr("Help topics")
                          : view.palette == View::Files || view.palette == View::Transfer ? QObject::tr("Files")

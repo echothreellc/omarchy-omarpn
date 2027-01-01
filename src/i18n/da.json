@@ -1,4 +1,8 @@
 {
+  "Entry modes": "Indtastningstilstande",
+  "Current mode: %1": "Aktuel tilstand: %1",
+  "Available modes: %1": "Tilgængelige tilstande: %1",
+  "Show or change the entry mode. FUN uses radians.": "Vis eller skift indtastningstilstand. FUN bruger radianer.",
   "Use brackets and case-sensitive names. Angles are in radians.": "Brug kantede parenteser, og skeln mellem store og små bogstaver i navne. Vinkler angives i radianer.",
   "Clear all variables?": "Ryd alle variabler?",
   "Variable name": "Variabelnavn",

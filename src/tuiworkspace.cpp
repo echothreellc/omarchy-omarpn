@@ -251,6 +251,7 @@ static View::Palette argumentPalette(const QString &line, bool fresh) {
     if (before == "/import" || before == "/export" || before == "/export object") return View::Transfer;
     if (before == "/full" && (space + 1 == line.size() || !line.at(space + 1).isDigit()))
         return View::FullTargets;
+    if (before == "/mode") return View::EntryModes;
     if (before == "/session") return View::SessionCommands;
     if (!fresh && (before == "/session use" || before == "/session delete")) return View::Sessions;
     return View::NoPalette;

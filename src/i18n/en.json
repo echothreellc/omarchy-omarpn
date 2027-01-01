@@ -1,4 +1,8 @@
 {
+  "Entry modes": "Entry modes",
+  "Current mode: %1": "Current mode: %1",
+  "Available modes: %1": "Available modes: %1",
+  "Show or change the entry mode. FUN uses radians.": "Show or change the entry mode. FUN uses radians.",
   "Use brackets and case-sensitive names. Angles are in radians.": "Use brackets and case-sensitive names. Angles are in radians.",
   "Clear all variables?": "Clear all variables?",
   "Variable name": "Variable name",

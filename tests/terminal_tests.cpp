@@ -647,7 +647,10 @@ int main(int argc, char **argv) try {
     CHECK(!Terminal::isSlashCommand("/") && !Terminal::isSlashCommand("/ 4"));
     CHECK(Terminal::isSlashCommand("/run /tmp/a.rpn"));
     const auto fu = Terminal::commandMatches(engine, "/fu", false);
-    CHECK(fu.contains("/full") && fu.contains("/fun"));
+    CHECK(fu == QStringList{"/full"});
+    CHECK(Terminal::completeInteractive(engine, "/mode al", false, true).candidates == QStringList{"alg"});
+    CHECK(Terminal::completeInteractive(engine, "/mode ", false, true).candidates.size() == 3);
+    CHECK(Terminal::lookupHelp(engine, "/mode").usage.contains("rpn"));
     CHECK(Terminal::complete(engine, "/h", false).candidates == QStringList({"/help", "/history"}));
     CHECK(Terminal::complete(engine, "/s", true).candidates == QStringList{"/show"});
     CHECK(Terminal::complete(engine, "12 3 /", false).candidates == QStringList{"/"});
@@ -933,23 +936,31 @@ int main(int argc, char **argv) try {
         CHECK(session.submit("'3+4' eval").evaluation.ok() && b.rows().last() == "7");
         CHECK(!Terminal::evaluate(b, "'2+3").ok());
         const auto beforeSwitch = b.saveWithHistory();
-        CHECK(session.submit("/alg").evaluation.ok() && session.modeLabel() == "ALG");
+        const auto history = session.sessions.history().lines;
+        CHECK(session.submit("/mode").evaluation.ok() && text.contains("Current mode: RPN"));
+        CHECK(session.submit("/mode FUN").evaluation.ok() && session.modeLabel() == "FUN");
+        for (const auto &bad : {"/mode invalid", "/mode alg fun", "/mode rpn extra"})
+            CHECK(!session.submit(bad).evaluation.ok() && session.modeLabel() == "FUN");
+        CHECK(session.sessions.history().lines == history);
+        for (const auto &removed : {"/fun", "/alg", "/rpn"})
+            CHECK(!Terminal::slashCommands(false).contains(removed) && commandHelp(removed).usage.isEmpty());
+        CHECK(session.submit("/mode alg").evaluation.ok() && session.modeLabel() == "ALG");
         CHECK(b.saveWithHistory() == beforeSwitch);
         CHECK(session.submit("sqrt(3^2+4^2)").evaluation.ok() && b.rows().last() == "5");
         CHECK(!session.submit("3 4 +").evaluation.ok());
-        CHECK(session.submit("/rpn").evaluation.ok() && session.modeLabel() == "RPN");
+        CHECK(session.submit("/mode rpn").evaluation.ok() && session.modeLabel() == "RPN");
         CHECK(session.submit("-").evaluation.ok() && b.rows().last() == "2");
         CHECK(config.assign("prompt", "{mode} {angle}>"));
         CHECK(Terminal::lookupHelp(b, "Power").example.contains("8"));
         CHECK(Terminal::lookupHelp(b, "Log").example.contains("Log[2,8]"));
         CHECK(Terminal::lookupHelp(b, "Sqrt").usage == "Sqrt[x]");
-        CHECK(session.submit("/fun").evaluation.ok() && session.modeLabel() == "FUN");
+        CHECK(session.submit("/mode fun").evaluation.ok() && session.modeLabel() == "FUN");
         CHECK(session.submit("Log[2,8]").evaluation.ok() && b.rows().last() == "3");
         CHECK(session.submit("sqrt[9]").evaluation.error.contains("Sqrt"));
         CHECK(Terminal::completeInteractive(b, "2+Sq", false, true, session.mode).candidates == QStringList{"Sqrt["});
         CHECK(Terminal::classify(b, "Sin[Pi]", session.mode).first().role == Terminal::Role::Command);
         CHECK(session.submit("Sin[Pi/2]").evaluation.ok() && b.degrees());
-        CHECK(session.submit("/rpn").evaluation.ok());
+        CHECK(session.submit("/mode rpn").evaluation.ok());
         CHECK(session.submit("90 sin").evaluation.ok() && b.rows().last() == "1");
     }
     CHECK(!Terminal::incomplete("'2+3"));

@@ -13,9 +13,9 @@ switching, history and the differences between modes.
 
 | Entry mode | Switch | Input yielding 5 |
 | --- | --- | --- |
-| Reverse Polish (default) | `/rpn` | `3 2 ^ 4 2 ^ + sqrt` |
-| Algebraic | `/alg` | `sqrt(3^2+4^2)` |
-| Functional | `/fun` | `Sqrt[3^2+4^2]` |
+| Reverse Polish (default) | `/mode rpn` | `3 2 ^ 4 2 ^ + sqrt` |
+| Algebraic | `/mode alg` | `sqrt(3^2+4^2)` |
+| Functional | `/mode fun` | `Sqrt[3^2+4^2]` |
 
 All three use the same stack, variables, memory, precision and undo history.
 For example, starting with an empty stack, X is on the right.
@@ -23,16 +23,16 @@ For example, starting with an empty stack, X is on the right.
 | Submission | Mode after submission | Stack |
 | --- | --- | --- |
 | `7` | RPN | `7` |
-| `/fun` | FUN | `7` |
+| `/mode fun` | FUN | `7` |
 | `Log[2,1024]` | FUN | `7 10` |
-| `/alg` | ALG | `7 10` |
+| `/mode alg` | ALG | `7 10` |
 | `sqrt(25)` | ALG | `7 10 5` |
-| `/rpn` | RPN | `7 10 5` |
+| `/mode rpn` | RPN | `7 10 5` |
 | `- *` | RPN | `35` |
 
 Follow the [algebraic entry proposal](ALGEBRAIC_MODE.md#dedicated-algebraic-mode)
 for switching at a fresh prompt. Show FUN in the CLI prompt and TUI status
-line. Repeating `/fun` is harmless. The mode survives session switches until
+line. Repeating `/mode fun` is harmless. The mode survives session switches until
 exit. Switching leaves LAST X, undo history and saved sessions untouched.
 Keep bare `fun` available as a user name. Desktop controls, batch input,
 startup scripts, programs and transfers keep their existing syntax.

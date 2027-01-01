@@ -18,11 +18,11 @@ for custom formats.
 | CLI input | Stack after submission |
 | --- | --- |
 | `RPN> 20` | `20` |
-| `RPN> /alg` | `20` |
+| `RPN> /mode alg` | `20` |
 | `ALG> sqrt(3^2+4^2)` | `20 5` |
-| `ALG> /fun` | `20 5` |
+| `ALG> /mode fun` | `20 5` |
 | `FUN> Power[2,3]` | `20 5 8` |
-| `FUN> /rpn` | `20 5 8` |
+| `FUN> /mode rpn` | `20 5 8` |
 | `RPN> *` | `20 40` |
 | `RPN> -` | `-20` |
 
@@ -66,7 +66,7 @@ affect LAST X and undo differently from a single expression.
 RPN and ALG follow the calculator angle setting. FUN uses radians for
 trigonometry. Pass that convention to the core for the expression only.
 Explain it in FUN help and show the effective angle unit alongside the
-mode. In a degree session, `Sin[Pi/2]` in FUN and `90 sin` after `/rpn`
+mode. In a degree session, `Sin[Pi/2]` in FUN and `90 sin` after `/mode rpn`
 should both yield approximately 1, even if a failed FUN call intervenes.
 
 Keep aliases local to their grammar. For example, FUN recognizes `E`
@@ -79,7 +79,8 @@ constant. Switching modes never renames stored variables or programs.
   preference until there is a separate settings proposal. Keep the active
   mode local to the running client across calculator session switches.
   Save no mode in calculator snapshots or undo records.
-- Accept `/rpn`, `/alg` and `/fun` at a fresh prompt. Selecting the current
+- Use `/mode` to inspect the current mode and list the choices.
+- Accept `/mode rpn`, `/mode alg` and `/mode fun` at a fresh prompt. Selecting the current
   mode again has no effect. Preserve idle Enter, guarded Backspace, bare
   division, immediate Tab and the TUI's 500 ms slash delay.
 - Save raw history lines without prompt labels, color escapes or generated

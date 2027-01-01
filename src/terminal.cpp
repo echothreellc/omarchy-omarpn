@@ -107,7 +107,7 @@ CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     const auto source = engine.program(topic);
     if (!source.isEmpty()) return {topic + " = " + source, {}};
     if (Backend::algebraFunctions(Backend::Syntax::Functional).contains(topic)) {
-        const auto note = commandHelp("/fun").note;
+        const auto note = QObject::tr("Use brackets and case-sensitive names. Angles are in radians.");
         if (topic == "Log") return {"Log[x]   Log[b,x]", "Log[2,8] → 3", note};
         if (topic == "Power") return {"Power[y,x]", "Power[2,3] → 8", note};
         return {topic + "[x]", topic + "[1]", note};
@@ -337,8 +337,7 @@ Reply Workspace::idle(IdleKey key) {
 }
 
 QString Workspace::modeLabel() const {
-    if (mode == Mode::Functional) return "FUN";
-    return mode == Mode::Algebraic ? "ALG" : "RPN";
+    return entryModes.key(mode).toUpper();
 }
 
 Reply Workspace::submit(QString line) {
@@ -362,8 +361,16 @@ Reply Workspace::submit(QString line) {
     }
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
-    if (line == "/alg" || line == "/rpn" || line == "/fun") {
-        mode = line == "/fun" ? Mode::Functional : line == "/alg" ? Mode::Algebraic : Mode::Rpn;
+    if (command == "/mode") {
+        if (argument.isEmpty()) {
+            reply.topic = QObject::tr("Entry modes");
+            output << QObject::tr("Current mode: %1").arg(modeLabel()) << '\n'
+                   << QObject::tr("Available modes: %1").arg("RPN, ALG, FUN") << Qt::endl;
+        } else {
+            const auto selected = entryModes.constFind(argument.toLower());
+            if (selected == entryModes.cend()) return fail(commandHelp("/mode").usage);
+            mode = selected.value();
+        }
         return reply;
     }
     if (line == "/quit") {

@@ -52,7 +52,7 @@ and nesting.
 
 ## Dedicated Algebraic Mode
 
-Use `/alg` and `/rpn` as idempotent interactive switches. Show the active
+Use `/mode alg` and `/mode rpn` as idempotent interactive switches. Show the active
 notation in the CLI prompt and TUI status line, including at 40 × 10.
 
 ### Existing names and compatibility
@@ -72,15 +72,15 @@ older session. Slash commands avoid this ambiguity.
 | Submission | Active mode | Stack after submission |
 | --- | --- | --- |
 | `3 4 +` | RPN | `7` |
-| `/alg` | ALG | `7` |
+| `/mode alg` | ALG | `7` |
 | `sqrt(3^2+4^2)` | ALG | `7 5` |
 | `2^3^2` | ALG | `7 5 512` |
-| `/rpn` | RPN | `7 5 512` |
+| `/mode rpn` | RPN | `7 5 512` |
 | `swap /` | RPN | `7 102.4` |
 
 ALG accepts one unquoted expression per submission. Each success pushes
 one value. There is no implicit X, running total or automatic multiplication.
-Use `/rpn` for quoted objects, definitions, stack commands and programs.
+Use `/mode rpn` for quoted objects, definitions, stack commands and programs.
 Reject `3 4 +` in ALG with a hint to switch. In ALG, `1/3` means division.
 Use RPN for exact fraction literals. Keep bare `/` as the existing stack
 division shortcut in both modes. Keep the 500 ms TUI palette delay and Tab.

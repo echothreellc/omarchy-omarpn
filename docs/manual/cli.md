@@ -9,19 +9,21 @@ to open the interactive calculator. Desktop and CLI sessions stay separate.
 
 ## Entry modes
 
-Use `/alg` for algebraic input. Enter `sqrt(3^2+4^2)` to push 5, then
-`/rpn` and `2 *` to get 10. Use explicit multiplication. Each expression
+Enter `/mode` to see the current mode and all three choices. Type
+`/mode` followed by a space and press Tab to complete a name. Use `/help /mode` for help.
+
+Use `/mode alg` for algebraic input. Enter `sqrt(3^2+4^2)` to push 5, then
+`/mode rpn` and `2 *` to get 10. Use explicit multiplication. Each expression
 pushes one result in a single undo step. Bare `/` still divides stack
 operands. Return to RPN for programs and stack commands.
 
-Use `/fun` for case-sensitive calls such as `Sqrt[Power[3,2]+4^2]`.
+Use `/mode fun` for case-sensitive calls such as `Sqrt[Power[3,2]+4^2]`.
 `Log[E]` is the natural logarithm and `Log[2,8]` gives 3. Use `Pi` and
 `E` for constants. Other functions include `Factorial`, `Abs`, `Exp`,
 `Sin`, `Cos` and `Tan`. Use `ArcSin` for inverse sine and `Sinh` for
 hyperbolic sine. FUN always uses radians. Returning to ALG or RPN
 restores the session angle convention. Tab completes `Sq` to `Sqrt[`.
-Use `/help Log` for both logarithm forms. For slash commands, `/ful`
-distinguishes `/full` from `/fun` during completion.
+Use `/help Log` for both logarithm forms.
 
 The mode stays with the running terminal across session switches. History
 recall uses the visible mode. Review expansions from another or unknown

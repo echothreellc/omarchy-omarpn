@@ -1,4 +1,8 @@
 {
+  "Entry modes": "Eingabemodi",
+  "Current mode: %1": "Aktueller Modus: %1",
+  "Available modes: %1": "Verfügbare Modi: %1",
+  "Show or change the entry mode. FUN uses radians.": "Eingabemodus anzeigen oder ändern. FUN verwendet das Bogenmaß.",
   "Use brackets and case-sensitive names. Angles are in radians.": "Eckige Klammern verwenden und bei Namen die Groß- und Kleinschreibung beachten. Winkel werden im Bogenmaß angegeben.",
   "Clear all variables?": "Alle Variablen löschen?",
   "Variable name": "Variablenname",
