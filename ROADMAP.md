@@ -48,22 +48,40 @@ scope agreed for a release determines when it is ready.
 
 All four remain open for a future release.
 
-### v0.11.0 — Algebraic mode
+### v0.11.0 — One calculator, three ways to calculate
 
-**Goal.** Let users enter and edit conventional mathematical expressions
-and continue calculating with the result on the RPN stack.
+**Scope frozen for January 1, 2027.** Limit further changes to release
+preparation and fixes for defects in the agreed scope.
 
-1. Keep RPN as the default. Make the active mode visible and let users
-   switch modes and save their preference in the desktop, CLI and TUI.
-2. Reuse the [algebraic expression engine](docs/manual/programs.md#algebraic-functions)
-   for operator precedence, parentheses and function calls. Support previous
-   answer recall and preserve full precision when placing results on the stack.
-3. Keep failed expressions editable without changing the stack or undo history.
-   Preserve existing RPN scripts and quoted expressions.
+- **CLI and TUI.** Start in RPN. Use [`/mode`](docs/manual/cli.md#entry-modes)
+  to switch between RPN, ALG and FUN on one stack. Include mode-aware
+  completion and help, typed [`INPUT` replies](docs/manual/interactive.md#returning-an-object)
+  and `EVAL`, and one-draft recall from [History and Results](docs/manual/tui.md#history-and-results).
+- **Complex linear algebra.** Include [complex vectors and matrices](#vectors-and-matrices)
+  through phase 8F, including editing, storage, products, solves,
+  decompositions and eigenpairs.
+- **Local MCP.** Include [notation discovery and calculation tools](docs/manual/mcp.md)
+  for RPN, algebraic and functional input, plus complex vector and matrix tools.
+- **macOS.** Include the bundled cyan accent and window placement fixes.
 
-**Ready when** users can evaluate `(3 + 4) * 5` in each frontend, switch to
-RPN and continue with the result. Verify that correcting an invalid expression
-works without losing the previous answer and that older sessions open in RPN.
+**Accepted compatibility changes.** MCP clients must replace `calculate`
+with `calculate_rpn` or refresh tool discovery. Older sessions and version 1
+[session archives](docs/manual/terminal-transfer.md#whole-sessions) remain
+readable. Entries without saved notation use the current mode. Older builds
+cannot read version 2 archives or sessions containing results saved with
+entry modes.
+
+**Outside the public release.** Keep iPhone, iPad and Apple Watch builds
+in private TestFlight. Defer desktop entry-mode switching, persistent mode
+preferences, the Windows port and the [refactoring proposal](docs/proposals/REFACTOR.md).
+The desktop retains its RPN keypad.
+
+**Ready when** both terminals can evaluate `(3 + 4) * 5` in ALG, continue
+in RPN and replay a FUN expression without changing the default mode.
+Check error recovery, upgrades from v0.10.0, MCP discovery and existing
+RPN scripts. Verify complex solves by multiplication, test singular-system
+recovery and repeat the [numerical checks](docs/development/DEVELOPMENT.md#numerical-differential-testing)
+on the candidate.
 
 ### v0.12.0 — Connected calculator
 
@@ -103,18 +121,8 @@ parametric plots for later.
 
 ### v0.14.0 — Advanced mathematics
 
-**Goal.** Solve complex linear systems using the same stack conventions as
-real matrices.
-
-[Complex array milestones 8A–8F](#vectors-and-matrices) are implemented,
-including Matrix Writer, decompositions and eigenpairs. Repeat the
-[numerical checks](docs/development/DEVELOPMENT.md#numerical-differential-testing)
-on the release candidate. The [MCP compatibility review](docs/proposals/MCP-MATH.md#complex-arrays-after-phase-8)
-is separate from calculator support.
-
-**Ready when** a user can enter, save, restore and solve a complex system,
-then verify the solution by multiplication. Check independent references,
-singular systems and recovery after errors.
+Complex linear algebra moved into the v0.11.0 scope. Leave the next
+advanced mathematics milestone open until a new goal is agreed.
 
 **Future release candidates.** Evaluate [advanced statistics](#statistics),
 [financial functions](#calculator-features) and the [desktop program editor](#user-defined-programs-and-functions)
