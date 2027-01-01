@@ -11,7 +11,7 @@ calculations in the CLI and TUI.
 Use *personality* in the design and *mode* in commands and help. A user
 can start a calculation in one mode and finish it in another. For example,
 starting with an empty stack, X is on the right. The examples use short
-mode labels. The CLI keeps `omarpn>` for RPN and displays `FUN RAD>` in
+mode labels. The CLI keeps `omarpn>` for RPN and displays `FUN>` in
 functional mode. Use the [prompt setting](../manual/sessions.md#configurable-prompt)
 to display all three labels explicitly.
 

@@ -17,8 +17,8 @@ void Workspace::refresh() {
     view.frozen = engine.programDisplay().visibleLines();
     view.mask = engine.programDisplay().mask;
     view.notation = commands.mode;
-    view.angle = commands.modeLabel();
-    if (commands.mode != Terminal::Mode::Functional) view.angle += " " + engine.angleUnit();
+    const auto angle = commands.mode == Terminal::Mode::Functional ? "RAD" : engine.angleUnit();
+    view.angle = commands.modeLabel() + " " + angle;
     view.base = display.value("base").toString();
     view.wordSize = display.value("wordSize").toString() + " bit";
     view.memory = engine.memory(full);

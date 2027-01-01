@@ -1305,7 +1305,7 @@ EOF
     if "$cli" --alg '3 4 +' >/dev/null 2>&1; then exit 1; fi
     session=$(printf '/fun\nSq\t81]\nsqrt[9]\n/rpn\n90 sin\n/history\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $session == *'FUN RAD>'*'X 1  9'*'Invalid expression'*'Sqrt[]'*'X 1  1'*'1  Sqrt[81]'* ]]
+    [[ $session == *'FUN>'*'X 1  9'*'Invalid expression'*'Sqrt[]'*'X 1  1'*'1  Sqrt[81]'* ]]
     session=$(printf '/alg\nsqr\t9)\n2+\n/rpn\n2 *\n/history\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'ALG> sqr'*'t(9)'*'X 1  3'*'Invalid expression'*'X 1  6'*'1  sqrt(9)'* ]]
@@ -1806,6 +1806,10 @@ EOF
     [[ $session == *'[desk DEG HEX/8 depth=3] > /quit'* ]]
     session=$(printf '/quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *'[(fresh) DEG DEC/64 depth=0] > /quit'* ]]
+    printf 'prompt = {mode}>\n' > "$config"
+    session=$(printf '/fun\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
+    [[ $session == *'RPN> /fun'*'FUN> /quit'* ]]
     printf 'prompt = {mode} {angle}>\n' > "$config"
     session=$(printf '/alg\n/fun\nPower[2,3]\n/rpn\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)

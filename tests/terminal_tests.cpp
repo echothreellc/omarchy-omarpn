@@ -88,7 +88,7 @@ int main(int argc, char **argv) try {
         writer.mode = Terminal::Workspace::Mode::Algebraic;
         CHECK(writer.modeLabel() == "ALG");
         writer.mode = Terminal::Workspace::Mode::Functional;
-        CHECK(writer.modeLabel() == "FUN RAD" && origin.saveWithHistory() == initialModeState);
+        CHECK(writer.modeLabel() == "FUN" && origin.saveWithHistory() == initialModeState);
         writer.mode = Terminal::Workspace::Mode::Rpn;
         Terminal::Workspace reader(destination, settings, out, out, false);
         const auto table = root.filePath("my  table.csv");
@@ -943,7 +943,7 @@ int main(int argc, char **argv) try {
         CHECK(Terminal::lookupHelp(b, "Power").example.contains("8"));
         CHECK(Terminal::lookupHelp(b, "Log").example.contains("Log[2,8]"));
         CHECK(Terminal::lookupHelp(b, "Sqrt").usage == "Sqrt[x]");
-        CHECK(session.submit("/fun").evaluation.ok() && session.modeLabel() == "FUN RAD");
+        CHECK(session.submit("/fun").evaluation.ok() && session.modeLabel() == "FUN");
         CHECK(session.submit("Log[2,8]").evaluation.ok() && b.rows().last() == "3");
         CHECK(session.submit("sqrt[9]").evaluation.error.contains("Sqrt"));
         CHECK(Terminal::completeInteractive(b, "2+Sq", false, true, session.mode).candidates == QStringList{"Sqrt["});

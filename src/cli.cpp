@@ -138,20 +138,18 @@ struct Palette {
 
     QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh,
                       const QString &mode) const {
-        const bool functional = mode == "FUN RAD";
-        const auto indicator = functional && format.contains("{angle}") ? QString("FUN") : mode;
         if (format.isEmpty()) {
             const QString label = mode == "RPN" ? "omarpn" : mode;
             format = label + (session.isEmpty() ? ">" : "[{session}]>");
         } else if (mode != "RPN" && !format.contains("{mode}")) {
-            format.prepend(indicator + " ");
+            format.prepend(mode + " ");
         }
-        format.replace("{mode}", indicator);
+        format.replace("{mode}", mode);
         format.replace("{session}", fresh ? QObject::tr("(fresh)")
                                          : session.isEmpty() ? QObject::tr("(unnamed)") : session);
         if (format.contains('{')) {
             const auto display = engine.display();
-            format.replace("{angle}", functional ? "RAD" : engine.angleUnit())
+            format.replace("{angle}", mode == "FUN" ? "RAD" : engine.angleUnit())
                   .replace("{base}", display.value("base").toString())
                   .replace("{depth}", display.value("depth").toString())
                   .replace("{word_size}", display.value("wordSize").toString());

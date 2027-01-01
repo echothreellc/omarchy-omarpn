@@ -337,7 +337,7 @@ Reply Workspace::idle(IdleKey key) {
 }
 
 QString Workspace::modeLabel() const {
-    if (mode == Mode::Functional) return "FUN RAD";
+    if (mode == Mode::Functional) return "FUN";
     return mode == Mode::Algebraic ? "ALG" : "RPN";
 }
 
