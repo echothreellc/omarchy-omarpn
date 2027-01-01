@@ -5,7 +5,11 @@
 `omarpn-mcp` ships in the default Linux build and can be [built on Apple silicon](macos.md#native-mcp). It runs independently of the
 desktop and terminal sessions. All tools are stateless. Use
 `list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
-Only canonical tokens execute. Search terms are for discovery.
+Search terms are for discovery. The two expression tools compile to the
+same restricted scalar operations. Use explicit multiplication and at most
+4096 UTF-8 bytes. Calls cannot read variables, run programs or change a
+terminal session. Supply `angleUnit` for trigonometry. Functional expressions
+use radians only. Write `Log[2,8]` in FUN or `logx(8,2)` in ALG to get 3.
 
 **Breaking change.** The scalar tool moved from `calculate` to
 `calculate_rpn`. Refresh `tools/list` or update hardcoded calls. The token
@@ -70,6 +74,7 @@ the application version. There is no automatic downgrade.
 | Tool | Input | Successful structured content |
 | --- | --- | --- |
 | `list_operations` | Optional string `query` | `ok` and an `operations` array with canonical tokens, tools, inputs, results, limits and examples |
+| `calculate_functional` | `{"expression":"Sin[Pi/2]","angleUnit":"rad"}`, optional `significantDigits` | Same as `calculate_rpn` |
 | `calculate_algebraic` | `{"expression":"sqrt(3^2+4^2)"}`, optional `significantDigits` and `angleUnit` | Same as `calculate_rpn` |
 | `calculate_rpn` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
 | `calculate_quantity` | Quantities and operators | Quantity with `value` and `unit` |

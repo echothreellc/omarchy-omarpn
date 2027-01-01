@@ -95,16 +95,21 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
 }
 
 #ifndef MCP_PILOT
-static QJsonObject expressionTool() {
+static QJsonObject expressionTool(Backend::Syntax syntax) {
+    const bool fun = syntax == Backend::Syntax::Functional;
     auto tool = toolDescription();
-    tool["name"] = "calculate_algebraic";
-    tool["description"] = "Evaluate one real expression such as sqrt(3^2+4^2). "
-        "Use explicit multiplication, ^ for powers, parentheses and lowercase function names. "
-        "Use angleUnit for trigonometry. Decimal literals only, no variables. "
-        "Maximum 4096 UTF-8 bytes, 1024 compiled tokens and 4096 work units.";
+    tool["name"] = fun ? "calculate_functional" : "calculate_algebraic";
+    const QString usage = fun
+        ? "Evaluate Sqrt[3^2+4^2], Power[2,3] or Log[base,value]. Use Pi, E and case-sensitive calls. "
+          "Set angleUnit to rad for trigonometry. "
+        : "Evaluate sqrt(3^2+4^2). Use lowercase calls, pi, euler and logx(value,base). "
+          "Set angleUnit for trigonometry. ";
+    tool["description"] = usage + "Use explicit multiplication, ^ for powers and decimal literals. "
+        "No variables. Maximum 4096 UTF-8 bytes, 1024 compiled tokens and 4096 work units.";
     auto input = tool["inputSchema"].toObject();
     auto props = input["properties"].toObject();
     props.remove("tokens");
+    if (fun) props["angleUnit"] = QJsonObject{{"enum", QJsonArray{"rad"}}};
     props["expression"] = QJsonObject{{"type", "string"}, {"minLength", 1}, {"maxLength", 4096}};
     input["properties"] = props;
     input["required"] = QJsonArray{"expression"};
@@ -112,11 +117,14 @@ static QJsonObject expressionTool() {
     return tool;
 }
 
-static QJsonObject expressionCall(QJsonObject args, const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+static QJsonObject expressionCall(Backend::Syntax syntax, QJsonObject args,
+                                  const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+    if (syntax == Backend::Syntax::Functional && args.contains("angleUnit") && args["angleUnit"] != "rad")
+        return failure("INVALID_ARGUMENT", "Functional calls use radians.");
     const auto source = args.take("expression").toString();
     if (source.isEmpty() || source.toUtf8().size() > 4096 || args.contains("tokens"))
         return failure("INVALID_ARGUMENT", "Expected one expression of up to 4096 UTF-8 bytes.");
-    const auto tokens = Backend::expressionTokens(source);
+    const auto tokens = Backend::expressionTokens(source, syntax);
     if (tokens.isEmpty()) return failure("INVALID_ARGUMENT", "Invalid expression.");
     args["tokens"] = QJsonArray::fromStringList(tokens);
     return calculate(args, cancelled, deadline);
@@ -136,7 +144,8 @@ const QJsonArray &tools() {
 #ifdef MCP_PILOT
         return Pilot::tools(result);
 #else
-        result.append(expressionTool());
+        result.append(expressionTool(Backend::Syntax::Algebraic));
+        result.append(expressionTool(Backend::Syntax::Functional));
         return result;
 #endif
     }();
@@ -188,7 +197,8 @@ QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
     if (name == "calculate_rpn") return Pilot::evaluate(arguments, cancelled, deadline);
 #else
     if (name == "calculate_rpn") return calculate(arguments, cancelled, deadline);
-    if (name == "calculate_algebraic") return expressionCall(arguments, cancelled, deadline);
+    if (name == "calculate_algebraic") return expressionCall(Backend::Syntax::Algebraic, arguments, cancelled, deadline);
+    if (name == "calculate_functional") return expressionCall(Backend::Syntax::Functional, arguments, cancelled, deadline);
     for (const auto &tool : typedTools()) {
         if (name != tool.schema["name"]) continue;
         if (arguments.size() != 1 || !arguments["tokens"].isArray())

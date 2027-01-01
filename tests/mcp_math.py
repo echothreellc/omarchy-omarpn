@@ -60,11 +60,20 @@ def verify(client):
     assert {op["tool"] for op in operations} == set(OPERATIONS)
     for tool in tools:
         name = tool["name"]
-        if name == "calculate_algebraic":
+        if name in ("calculate_algebraic", "calculate_functional"):
             assert tool["inputSchema"]["required"] == ["expression"]
             def expr(text, **kwargs):
                 args = dict(expression=text, **kwargs)
                 return invoke(client, serial, "tools/call", name=name, arguments=args)["structuredContent"]
+            if name == "calculate_functional":
+                assert expr("Sqrt[Power[3,2]+4^2]") == call("calculate_rpn", ["5"])
+                assert expr("Log[2,8]") == call("calculate_rpn", ["8", "2", "logx"])
+                assert expr("Sin[Pi/2]", angleUnit="rad") == call("calculate_rpn", ["1"])
+                assert not expr("Sin[90]", angleUnit="deg")["ok"]
+                assert not expr("1", tokens=["2"])["ok"]
+                for bad in ("Sin[0]", "Sqrt[9", "sqrt[9]", "Power[2]", "x", "f[1]", "Sqrt["*70+"1"+"]"*70):
+                    assert not expr(bad)["ok"], bad
+                continue
             assert expr("sqrt(3^2+4^2)") == call("calculate_rpn", ["5"])
             assert expr("-2^2") == call("calculate_rpn", ["-4"])
             assert expr("sin(90)", angleUnit="deg") == call("calculate_rpn", ["1"])
