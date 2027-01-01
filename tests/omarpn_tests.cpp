@@ -2015,6 +2015,7 @@ private slots:
         };
         fail({"[[1 2]]"}, "lu", "Invalid array dimensions");
         fail({"[[0 1][0 2]]"}, "lu", "Singular matrix");
+        fail({"[[0 (1,1)][0 2]]"}, "lu", "Singular matrix");
         fail({"[[(0,1) 1][(0,2) 2]]"}, "inv", "Singular matrix");
         fail({"[(1,0)]", "[[0]]"}, "/", "Singular matrix");
         fail({"[[(1,0)]]"}, "rank", "Invalid number");
@@ -2024,8 +2025,7 @@ private slots:
         fail({"<< {1 33} 1 con svd >>"}, "eval", "Invalid array dimensions");
         fail({"[[9e10000 9e10000]]"}, "svd", "Numeric overflow");
         for (auto op : {"egv", "egvl"}) {
-            fail({"[[0 -1][1 0]]"}, op, "Complex eigenvalues");
-            fail({"[[1 1e-600][-1e-600 1]]"}, op, "Complex eigenvalues");
+            fail({"[[(9e10000,0) 9e10000][9e10000 9e10000]]"}, op, "Numeric overflow");
             fail({"[[9e10000 9e10000][9e10000 9e10000]]"}, op, "Numeric overflow");
         }
         for (auto op : {"schur", "egv", "egvl"})

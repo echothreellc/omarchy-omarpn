@@ -23,6 +23,7 @@ Result magnitude(const QString &real, const QString &imaginary);
 Result argument(const QString &real, const QString &imaginary, unsigned long turn);
 // Alternating real and imaginary coordinates. Subtract the second term for CROSS.
 ComplexResult complexDot(const QStringList &y, const QStringList &x, bool difference = false);
+QList<QList<ComplexResult>> complexFactor(const QString &key, const QStringList &cells, int columns);
 QList<ComplexResult> complexSystem(const QString &key, const QStringList &cells, int n, const QStringList &rhs);
 ComplexResult direction(const QString &real, const QString &imaginary);
 ComplexResult parseComplex(const QString &text);

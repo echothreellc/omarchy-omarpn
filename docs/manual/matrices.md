@@ -338,6 +338,10 @@ matrix reports `Infinite result` and leaves the stack unchanged.
 
 ## LU, LQ and QR decompositions
 
+For complex input, Q is unitary in QR and LQ. In SVD the second result
+is Vᴴ and the singular values stay real. Permutation matrices remain real.
+Use `trn` for the adjoint in reconstruction checks.
+
 Each command replaces an m × n matrix A with three matrices. The
 permutation matrix P lands in X. Use `stack` to see all three results.
 Both dimensions must be at most 32 so each square factor fits in 1,024 cells.
@@ -366,7 +370,7 @@ tied pivots can vary between implementations.
 
 ## Singular values and SVD
 
-Use `svl` to get the singular values of a real matrix as a vector, largest
+Use `svl` to get the singular values of a real or complex matrix as a vector, largest
 first. For an m × n matrix, the vector has min(m, n) entries, including
 zeros. Unlike `rank`, `svl` keeps small values below the rank cutoff.
 For example, `[[1 0][0 1e-15]] svl` returns `[1 1e-15]`.
@@ -399,7 +403,7 @@ must be at most 32 so the full orthogonal matrices fit.
 
 ## Schur decomposition and real eigenpairs
 
-These commands take a real square matrix A up to 32 × 32. In stack
+These commands take a real or complex square matrix A up to 32 × 32. In stack
 examples, X is on the right.
 
 | Command | Stack result | Meaning |
@@ -427,8 +431,8 @@ counted with multiplicity. For example, `[[1 1][0 1]] egv` returns
 
 T is upper triangular except for real 2 × 2 diagonal blocks representing
 complex conjugate pairs. For example, `[[0 -1][1 0]] schur` leaves
-`[[1 0][0 1]] [[0 -1][1 0]]`. For such a pair, `egv` and `egvl` report
-`Complex eigenvalues` and leave the stack unchanged.
+`[[1 0][0 1]] [[0 -1][1 0]]`. For this pair, `egvl` returns `[(0,1) (0,-1)]`. For complex input
+`schur` returns unitary Q and upper triangular T with A = Q T Qᴴ.
 
 ---
 

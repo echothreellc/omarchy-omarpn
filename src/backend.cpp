@@ -1648,7 +1648,6 @@ QString Backend::blockCommand(bool replace, int &remaining) {
 QString Backend::factorMatrix(const QString &key, int depth, int &remaining) {
     auto &s = state.stack;
     const auto &a = s.constLast();
-    if (a.complexArray()) return tr("Invalid number");
     if (!a.isMatrix()) return tr("Invalid array");
     const int m = a.rowCount(), n = a.columns;
     const bool eigen = key == "egv" || key == "egvl";
@@ -1663,9 +1662,27 @@ QString Backend::factorMatrix(const QString &key, int depth, int &remaining) {
         return tr("Program limit exceeded");
     QStringList cells;
     for (const auto &cell : a.items) cells.append(cell.operand());
-    const auto factors = Decimal::factor(key, cells, n);
-    if (factors.isEmpty()) return eigen ? tr("Complex eigenvalues") : tr("Singular matrix");
+    const auto factors = a.complexArray() ? QList<QList<Decimal::Fraction>>() : Decimal::factor(key, cells, n);
     const int widths[] = {key == "qr" || key == "svd" ? m : n, n, key == "qr" ? n : m};
+    if (a.complexArray() || (eigen && factors.isEmpty())) {
+        cells.clear();
+        for (const auto &cell : a.items) cells.append(cell.coordinates());
+        const auto results = Decimal::complexFactor(key, cells, n);
+        if (results.isEmpty()) return key == "lu" ? tr("Singular matrix") : tr("Invalid number");
+        state.takeArgs(1);
+        for (int i = 0; i < results.size(); ++i) {
+            const bool vector = (valuesOnly || eigen || key == "svd") && i == outputs - 1;
+            auto matrix = Value::array(!vector);
+            matrix.columns = vector ? qMin(m, n) : widths[i];
+            for (const auto &z : results[i]) {
+                if (z.error != Decimal::Error::None) return mathMessage(z.error);
+                matrix.items.append(z.imaginary.isEmpty() ? Value::real(z.real) : Value::complex(z.real, z.imaginary));
+            }
+            s.append(matrix);
+        }
+        return {};
+    }
+    if (factors.isEmpty()) return tr("Singular matrix");
     state.takeArgs(1);
     for (int i = 0; i < factors.size(); ++i) {
         const bool vector = (valuesOnly || eigen || key == "svd") && i == outputs - 1;

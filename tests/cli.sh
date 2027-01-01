@@ -211,6 +211,70 @@ assert d["rows"]["2"]["items"]["0"]["values"] == ["3"]
 [[ $("$cli" '[[0 (0,1)][1 0]] dup inv *') == '[[(1,0) (0,0)][(0,0) (1,0)]]' ]]
 [[ $("$cli" '[2 4] [[1 (0,1)][2 (0,2)]] lsq') == '[(1,0) (0,-1)]' ]]
 [[ $("$cli" '[(1,1) (1,2)] [[1 1][1 1.00000000000000000001]] /') == '[(1,-1e20) (0,1e20)]' ]]
+# HP 48G Advanced User's Reference 3-128, 3-245 and 3-310.
+# Check identities, since unitary factors can differ by a phase.
+python3 - "$cli" <<'PY'
+import json, subprocess, sys
+
+def decode(x):
+    if isinstance(x, list):
+        return [decode(t) for t in x]
+    return complex(float(x['real']),float(x['imaginary'])) if isinstance(x,dict) else float(x)
+
+def factors(op):
+    output = subprocess.check_output([sys.argv[1], '--json', literal+' '+op])
+    rows = json.loads(output)['typed']['rows']
+    return [decode(rows[str(i)]['values']) for i in range(len(rows))]
+
+def mul(a,b):
+    return [[sum(x*y for x,y in zip(r,c)) for c in zip(*b)] for r in a]
+
+def adj(a):
+    return [[z.conjugate() for z in c] for c in zip(*a)]
+
+def close(a,b):
+    assert len(a)==len(b) and all(len(r)==len(s) for r,s in zip(a,b))
+    assert all(abs(x-y)<1e-12 for r,s in zip(a,b) for x,y in zip(r,s)),(literal,a,b)
+
+def diag(m,n,d):
+    return [[d[i] if i==j else 0 for j in range(n)] for i in range(m)]
+
+def unitary(q):
+    close(mul(adj(q),q),diag(len(q),len(q),[1]*len(q)))
+
+for literal in ['[[(1,1) 2][3 4]]', '[[(0,1) 2 3][0 0 0]]',
+                '[[0 (2,-3)][1 2][4 5]]', '[[(0,1) 2 1][3 4 1][1 0 (0,-2)]]']:
+    a, = factors('')
+    m,n = len(a),len(a[0])
+    q,r,p = factors('qr')
+    unitary(q)
+    close(mul(a,p),mul(q,r))
+    l,q,p = factors('lq')
+    unitary(q)
+    close(mul(p,a),mul(l,q))
+    u,v,d = factors('svd')
+    unitary(u)
+    unitary(v)
+    assert [d] == factors('svl') and d == sorted(d, reverse=True)
+    close(mul(mul(u,diag(m,n,d)),v),a)
+    if m==n:
+        l,u,p = factors('lu')
+        close(mul(p,a),mul(l,u))
+        q,t = factors('schur')
+        unitary(q)
+        close(mul(mul(q,t),adj(q)),a)
+        v,d = factors('egv')
+        close(mul(a,v),mul(v,diag(n,n,d)))
+for literal in ['[[0 -1][1 0]]', '[[1 1e-600][-1e-600 1]]']:
+    v,d = factors('egv')
+    assert [d] == factors('egvl')
+    if literal.startswith('[[0'):
+        assert set(d)=={1j,-1j}
+        close(mul([[0,-1],[1,0]],v),mul(v,diag(2,2,d)))
+PY
+[[ $("$cli" '[[(1,1) 2][(2,2) 4]] svl') == '[5.477225575 0]' ]]
+[[ $("$cli" '[[1 1e-600][-1e-600 1]] egvl') == '[(1,1e-600) (1,-1e-600)]' ]]
+[[ $("$cli" '[[(1,0) 1][0 1]] egv') == '[(1,0) (1,0)]' ]]
 for bad in '[(1,)]' '[1 clear 2]' '[[1 2][3]]' '[1 2'; do
     if "$cli" --json "42 $bad" >"$XDG_STATE_HOME/bad-array"; then exit 1; fi
     grep -Fq '"rows":["42"]' "$XDG_STATE_HOME/bad-array"
