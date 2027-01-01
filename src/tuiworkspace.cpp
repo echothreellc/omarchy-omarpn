@@ -164,7 +164,7 @@ Binding Workspace::browse(Event event, int height) {
     } else if (key == Key::Tab || key == Key::BackTab || key == Key::Help || key == Key::Actions) {
         const bool actions = key == Key::Actions ||
             ((key == Key::Tab || key == Key::BackTab) && menu.page == Page::Shortcuts);
-        menu.open(actions ? Page::Actions : Page::Shortcuts, menu.report);
+        menu.open(actions ? Page::Actions : Page::Shortcuts, menu.report, !draft.text.empty());
     } else if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown ||
                key == Key::Home || key == Key::End) {
         menu.navigate(key, height);
@@ -614,7 +614,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         help();
         return true;
     } else if (key == Key::Actions) {
-        view.menu.open(Page::Actions, !view.report.isEmpty());
+        view.menu.open(Page::Actions, !view.report.isEmpty(), editing);
         return true;
     }
     if (!view.report.isEmpty()) {

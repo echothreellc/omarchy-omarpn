@@ -775,6 +775,15 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect("Sqrt[49]  →  7".encode())
         t.send(b"\x0fpostfix\r\x0c")
         t.expect(b"RPN DEG")
+        for draft in (b"3 4 +", b"\x12Sqrt[\r"):
+            t.send(draft + b"\x0fmode\x0c")
+            t.expect(b"No matches")
+            t.send(b"\tmode\x0c")
+            t.expect(b"/mode alg")
+            t.send(b"\tmode\x0c")
+            t.expect(b"No matches")
+            t.send(b"\x07\x07\r\x0c")
+            t.expect(("3 4 +  →  7" if draft == b"3 4 +" else "Sqrt[49]  →  7").encode())
         t.send(b"\x04")
 
     # Phase 9C compact monochrome navigation

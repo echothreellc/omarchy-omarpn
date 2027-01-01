@@ -179,7 +179,8 @@ QString Menu::title() const {
     return QObject::tr("Help");
 }
 
-void Menu::open(Page target, bool fromReport) {
+void Menu::open(Page target, bool fromReport, bool hasDraft) {
+    editing = hasDraft;
     page = target;
     report = fromReport;
     filter.clear();
@@ -194,6 +195,7 @@ void Menu::search() {
     if (query.startsWith('^')) query.replace(0, 1, "Ctrl+");
     QList<Binding> prefixes, substrings;
     for (const auto &item : bindings(report, page == Page::Actions)) {
+        if (page == Page::Actions && editing && item.command.startsWith("/mode ")) continue;
         if (page == Page::Actions && (item.action == Action::None || item.action == Action::Actions ||
             item.action == Action::Help))
             continue;

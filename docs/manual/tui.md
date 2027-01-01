@@ -7,8 +7,9 @@ For a trial with an empty stack, no saved settings and no startup script, run
 `omarpn-tui --fresh --no-config`. For batch input, use [omarpn-cli](cli.md).
 
 Enter `/mode` to see the current mode and available choices. Search for `mode`
-in F1 Help to compare examples, or press Ctrl+O, type `mode`, select a
-command with ↑ or ↓ and press Enter to switch.
+in F1 Help to compare examples. At an empty prompt, press Ctrl+O, type `mode`,
+select a command with ↑ or ↓ and press Enter to switch. The Actions menu hides
+mode changes while you edit a draft, including one recalled from history.
 Use `/mode alg` to enter `sqrt(3^2+4^2)` and `/mode rpn` to resume stack commands.
 Use `/mode fun` for case-sensitive calls such as `Sin[Pi/2]` in radians.
 The status line shows the [entry mode](cli.md#entry-modes).

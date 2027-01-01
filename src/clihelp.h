@@ -116,7 +116,7 @@ inline CommandHelp commandHelp(const QString &topic) {
                  QObject::tr("Poll the terminal. Return 0 if idle, or a row-column code followed by 1.")}},
         {"wait", {"seconds wait     0 wait → rc.p     -1 wait → rc.p", "42 0.1 wait → 42",
                   QObject::tr("Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.")}},
-        {"input", {"\"prompt\" \"initial\" input → \"reply\"     \"prompt\" { options } input → \"reply\"", "\"Move?\" { \"5\" -1 v } input",
+        {"input", {"\"prompt\" \"initial\" input → \"reply\"     \"prompt\" { options } input → \"reply\"     \"prompt\" { obj … } input → object", "\"Move?\" { \"5\" -1 v } input",
                    QObject::tr("List options in any order. Use text, a cursor or { row column }, α (alpha), v and one of rpn, alg or fun. Negative positions overwrite. v checks syntax without evaluation. alg also accepts RPL. rpn and fun are OmaRPN extensions. Esc or Ctrl+G cancels.") + "\n" +
                    QObject::tr("Add obj to return a program (rpn), formula (alg) or functional object (fun) for eval. Without obj the reply is a string. Only evaluate trusted input.")}},
         {"msgbox", {"\"message\" msgbox", "\"X wins\" msgbox",

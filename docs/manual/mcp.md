@@ -89,8 +89,9 @@ the application version. There is no automatic downgrade.
 | `calculate_complex_vector` | Real or rectangular complex cells and an operator | Real norm, complex dot product or complex vector |
 | `calculate_complex_matrix` | Rectangular arrays of real or complex cells and an operator | Complex determinant or complex matrix |
 
-Calculation arguments use a `tokens` array in RPN order. Each call starts
-fresh. Read the input and output schemas from `tools/list`. Send numbers
+`calculate_algebraic` and `calculate_functional` take an `expression` string.
+All other calculation tools take a `tokens` array in RPN order. Each call
+starts fresh. Read the input and output schemas from `tools/list`. Send numbers
 as decimal strings, including array cells. A calculation returns
 `ok: true` and a `result` object with a lowercase `type`.
 Read `structuredContent` directly. The text content encodes the same JSON.
