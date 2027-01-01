@@ -1,5 +1,8 @@
 {
   "Add obj to return a program (rpn), formula (alg) or functional object (fun) for eval. Without obj the reply is a string. Only evaluate trusted input.": "Tilføj obj for at returnere et program (rpn), en formel (alg) eller et funktionelt objekt (fun) til eval. Uden obj er svaret en streng. Evaluér kun betroet input.",
+  "Algebraic · sqrt(25)": "Algebraisk · sqrt(25)",
+  "Functional · Sqrt[25]": "Funktionel · Sqrt[25]",
+  "Postfix · 25 sqrt": "Postfiks · 25 sqrt",
   "Entry modes": "Indtastningstilstande",
   "Current mode: %1": "Aktuel tilstand: %1",
   "Available modes: %1": "Tilgængelige tilstande: %1",

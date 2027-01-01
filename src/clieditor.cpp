@@ -107,7 +107,10 @@ unsigned char completeWord(EditLine *el, int) {
         return CC_REFRESH;
     }
     if (!repeated) return CC_NORM;
-    fputs(("\n" + matches.join("  ") + "\n").toUtf8().constData(), stdout);
+    const bool modes = left.left(start).simplified() == "/mode";
+    if (modes)
+        for (auto &match : matches) match += "  " + Terminal::modeDescription(match);
+    fputs(("\n" + matches.join(modes ? "\n" : "  ") + "\n").toUtf8().constData(), stdout);
     return CC_REDISPLAY;
 }
 

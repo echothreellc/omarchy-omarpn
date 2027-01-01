@@ -10,7 +10,8 @@ to open the interactive calculator. Desktop and CLI sessions stay separate.
 ## Entry modes
 
 Enter `/mode` to see the current mode and all three choices. Type
-`/mode` followed by a space and press Tab to complete a name. Use `/help /mode` to compare examples in all three modes.
+`/mode` followed by a space. Press Tab in the TUI or Tab twice in the CLI
+to see each mode with a short example. Use `/help /mode` to compare results.
 
 The CLI and TUI share these modes. The second column runs immediately.
 Enter the literals and `input` commands in RPN mode to defer evaluation.

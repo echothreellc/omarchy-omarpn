@@ -1492,11 +1492,13 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
             const auto name = printable(candidate);
             const bool help = view.palette == View::HelpTopics;
             const bool setting = view.palette == View::ConfigKeys || view.palette == View::ConfigSet;
-            const bool describe = setting || help || !modelMenu.isEmpty() || view.palette == View::Commands;
-            const int column = qMax(15, 6 + cells(name));
+            const bool mode = view.palette == View::EntryModes;
+            const bool describe = mode || setting || help || !modelMenu.isEmpty() || view.palette == View::Commands;
+            const int column = qMax(mode ? 9 : 15, 6 + cells(name));
             put(row, 4, name, width - 4, style);
             if (describe && column < width - 1) {
-                const auto summary = setting ? Terminal::Config::registry().value(candidate).range
+                const auto summary = mode ? Terminal::modeDescription(candidate)
+                                   : setting ? Terminal::Config::registry().value(candidate).range
                                    : help ? topicSummary(engine, candidate)
                                    : !modelMenu.isEmpty() ? Terminal::modelCommandLabel(modelMenu + " " + candidate)
                                    : commandLabel(candidate);

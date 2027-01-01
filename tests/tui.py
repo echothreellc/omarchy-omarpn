@@ -1502,7 +1502,10 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"/mode\r")
         t.expect(b"Current mode: RPN")
         t.expect(b"Available modes: RPN, ALG, FUN")
-        t.send(b"\r/mode al\t\rsqrt(81)\r\x0c")
+        t.send(b"\r/mode \t\x0c")
+        for label in ("Algebraic · sqrt(25)", "Functional · Sqrt[25]", "Postfix · 25 sqrt"):
+            t.expect(label.encode())
+        t.send(b"\033\x15/mode al\t\rsqrt(81)\r\x0c")
         t.expect(b"ALG")
         t.expect(b"9")
         t.send(b"/mode fun\rSq\t144]\r\x0c")

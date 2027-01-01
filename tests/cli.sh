@@ -1320,6 +1320,9 @@ EOF
     session=$(printf '/alg\n/fun\n/mode alg\n/rpn\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'RPN> /alg'*'RPN> /fun'*'RPN> /mode alg'*'ALG> /rpn'*'ALG> /quit'* ]]
+    session=$(printf '/mode \t\tfun\nSqrt[25]\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'alg  Algebraic · sqrt(25)'*'fun  Functional · Sqrt[25]'*'rpn  Postfix · 25 sqrt'*'X 1  5'* ]]
     session=$(printf '/mode\n/mode al\t\n/mode\n/mode invalid\n/help /mode\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'Current mode: RPN'*'Available modes: RPN, ALG, FUN'*'Current mode: ALG'*'/mode [rpn | alg | fun]'*'ALG> /help /mode'*'Show or change the entry mode.'* ]]

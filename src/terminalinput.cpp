@@ -12,6 +12,13 @@ const QStringList &slashCommands(bool continuing) {
     return continuing ? draft : commands;
 }
 
+QString modeDescription(const QString &name) {
+    if (name == "alg") return QObject::tr("Algebraic · sqrt(25)");
+    if (name == "fun") return QObject::tr("Functional · Sqrt[25]");
+    if (name == "rpn") return QObject::tr("Postfix · 25 sqrt");
+    return {};
+}
+
 bool completionNeedsSpace(const QString &completed) {
     const auto line = completed.simplified();
     if (line.endsWith('(') || line.endsWith('[')) return false;
