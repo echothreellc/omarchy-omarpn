@@ -489,7 +489,7 @@ agent comparison is opt-in and outside CI.
 - [x] 4.9A Define array types, precision, compatibility and refusal behavior.
 - [x] 4.9B Prototype dedicated tools and explicit operand wrappers offline.
 - [x] 4.9C Implement vector addition, subtraction, ABS, DOT, CROSS and CONJ.
-- [ ] 4.9D Implement matrix addition, subtraction, product, TRN and CONJ.
+- [x] 4.9D Implement matrix addition, subtraction, product, TRN and CONJ.
 - [ ] 4.9E Qualify determinant, inverse, square division and least squares.
 - [ ] 4.9F Measure workloads, cancellation, response size and recovery.
 - [ ] 4.9G Compare contracts against the existing catalog and select one.

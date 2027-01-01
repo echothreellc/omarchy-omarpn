@@ -88,6 +88,23 @@ def vectors(call):
     assert run([i], [i], "dot")["result"]["real"] == "-1"
 
 
+def matrices(call):
+    def run(*tokens):
+        return call("calculate_complex_matrix", tokens)
+
+    a = [[pair(1, 2), "3"]]
+    t = run(a, "trn")["result"]["value"]
+    assert t == [[pair(1, -2)], [pair(3)]]
+    assert run(t, "conj")["result"]["value"] == [[pair(1, 2)], [pair(3)]]
+    assert run(a, a, "-")["result"]["value"] == [[pair(0), pair(0)]]
+    assert run(a, a, "+")["result"]["value"] == [[pair(2, 4), pair(6)]]
+    for invalid in ([], [[]], [["1"], ["2", "3"]], [["0"]*17], [["1"]]*17):
+        assert run(invalid, "trn")["error"]["tokenIndex"] == 0
+    assert run(a, t, "+")["error"]["code"] == "SHAPE_MISMATCH"
+    assert run(a, a, "*")["error"]["code"] == "SHAPE_MISMATCH"
+    assert run(a, [["1"], ["2"]], "*")["result"]["value"] == [[pair(7, 2)]]
+
+
 def verify(binary):
     opts = SimpleNamespace(url=None, unix=None, spawn=binary, transport="stdio", token_file=None)
     with client_for(opts) as client:
@@ -98,6 +115,7 @@ def verify(binary):
             return reply["structuredContent"]
 
         vectors(call)
+        matrices(call)
 
 
 if __name__ == "__main__":

@@ -386,6 +386,91 @@ TypedTool complexVectorTool() {
          operation("+","Vector addition","left right","complex_vector",{v,v,"+"}),
          operation("-","Vector subtraction","left right","complex_vector",{v,v,"-"})}, complexVectors);
 }
+
+struct ComplexGrid {
+    int rows = 0, columns = 0;
+    QStringList data;
+
+    bool read(const QJsonValue &input) {
+        const auto lines = input.toArray();
+        rows = lines.size();
+        if (!rows || rows > 16) return false;
+        columns = lines.first().toArray().size();
+        for (const auto line : lines)
+            if (line.toArray().size() != columns || !complexRow(line, 16, data)) return false;
+        return true;
+    }
+
+    int offset(int i, int j) const { return 2 * (i * columns + j); }
+};
+
+QJsonObject matrixPairs(const QList<Decimal::ComplexResult> &values, int columns) {
+    QJsonArray rows, row;
+    for (const auto &z : values) {
+        if (z.error != Decimal::Error::None) return failure("MAGNITUDE_LIMIT", "Component out of range.");
+        row.append(coordinates(z));
+        if (row.size() == columns) {
+            rows.append(row);
+            row = {};
+        }
+    }
+    return success({{"type","complex_matrix"},{"value",rows}});
+}
+
+QJsonObject complexMatrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const auto invalid = instruction(tokens, {"conj","trn"}, {"+","-","*"});
+    if (!invalid.isEmpty()) return invalid;
+    const auto key = tokens.last().toString();
+    ComplexGrid y, x;
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (!y.read(tokens[0])) return failure("INVALID_TOKEN", "Expected rectangular complex matrix up to 16x16.", 0);
+    if (tokens.size() == 3 && !x.read(tokens[1]))
+        return failure("INVALID_TOKEN", "Expected rectangular complex matrix up to 16x16.", 1);
+    const bool product = key == "*", transpose = key == "trn";
+    if (product && y.columns != x.rows)
+        return failure("SHAPE_MISMATCH", "Left columns must equal right rows.", 2);
+    if (!product && x.rows && (x.rows != y.rows || x.columns != y.columns))
+        return failure("SHAPE_MISMATCH", "Expected equal shapes.", 2);
+    const int rows = transpose ? y.columns : y.rows;
+    const int columns = transpose ? y.rows : product ? x.columns : y.columns;
+    QList<Decimal::ComplexResult> result;
+    for (int i = 0; i < rows; ++i) {
+        const auto left = product ? y.data.mid(y.offset(i, 0), 2*y.columns) : QStringList{};
+        for (int j = 0; j < columns; ++j) {
+            if (stop.load() || deadline.hasExpired()) return timeoutResult();
+            if (product) {
+                QStringList right;
+                for (int k = 0; k < x.rows; ++k) {
+                    const int at = x.offset(k, j);
+                    right << x.data[at] << x.data[at+1];
+                }
+                result.append(Decimal::complexDot(left, right));
+            } else {
+                const int at = transpose ? y.offset(j, i) : y.offset(i, j);
+                const auto &b = x.rows ? x.data : y.data;
+                result.append(Decimal::complexArithmetic(transpose ? "conj" : key,
+                    y.data[at], y.data[at+1], b[at], b[at+1]));
+            }
+        }
+    }
+    return matrixPairs(result, columns);
+}
+
+TypedTool complexMatrixTool() {
+    const QJsonArray a{QJsonArray{QJsonObject{{"real","1"},{"imaginary","2"}}, "3"}};
+    const auto output = objectSchema({{"type", QJsonObject{{"const","complex_matrix"}}},
+                                      {"value", arraySchema(arraySchema(pairSchema(),16),16)}});
+    return tool("calculate_complex_matrix",
+        "Rectangular 1–16 rows and columns. Real strings or {real,imaginary} string pairs. "
+        "64 significant digits, exponent ±128. One operation. TRN takes the adjoint.", 3,
+        arraySchema(arraySchema(complexCellSchema(),16),16), output,
+        {operation("conj","Conjugate entries","matrix","complex_matrix",{a,"conj"}),
+         operation("trn","Conjugate transpose","matrix","complex_matrix",{a,"trn"}),
+         operation("+","Equal shape addition","left right","complex_matrix",{a,a,"+"}),
+         operation("-","Equal shape subtraction","left right","complex_matrix",{a,a,"-"}),
+         operation("*","Matrix product","left right","complex_matrix",
+                   {a,QJsonArray{QJsonArray{"1"},QJsonArray{"2"}},"*"})}, complexMatrices);
+}
 #endif
 
 TypedTool complexTool() {
@@ -583,7 +668,7 @@ TypedTool matrixTool() {
 const QList<TypedTool> &typedTools() {
     static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool()
 #ifdef MCP_COMPLEX_PREVIEW
-        , complexVectorTool()
+        , complexVectorTool(), complexMatrixTool()
 #endif
     };
     return tools;
