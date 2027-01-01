@@ -8,6 +8,8 @@ class Backend;
 namespace CliEditor {
 void setup(const Backend &engine, bool fresh, bool highlight,
            const QByteArray &confirmation, const QByteArray &providerConfirmation);
+using Recall = std::function<QByteArray(int, Terminal::Mode &)>;
+void setRecall(Recall recall);
 void resetHistory(int limit, const QList<QByteArray> &lines);
 void remember(const QByteArray &command);
 bool isQuestion(const QString &line);

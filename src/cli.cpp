@@ -281,7 +281,7 @@ static void printArray(QTextStream &out, const Palette &colors, const QString &l
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
 static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt, const QByteArray &more,
-                        QTextStream &output, bool &ask, Terminal::Mode mode) {
+                        QTextStream &output, bool &ask, Terminal::Mode &mode) {
     QStringList draft;
     while (true) {
         const bool continuing = !draft.isEmpty();
@@ -733,9 +733,18 @@ int main(int argc, char **argv) {
             output.flush();
             const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh,
                                               workspace.modeLabel());
+            auto draftMode = workspace.mode;
+            CliEditor::setRecall([&](int offset, Terminal::Mode &mode) {
+                draftMode = offset < 0 ? workspace.mode : workspace.historyMode(commands.lines.size() - 1 - offset, workspace.mode);
+                mode = draftMode;
+                return colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh,
+                                     Terminal::entryModes.key(mode).toUpper());
+            });
             bool backspace = false;
             bool ask = false;
-            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask, workspace.mode)) break;
+            const bool read = readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask, draftMode);
+            CliEditor::setRecall({});
+            if (!read) break;
             if (ask) {
                 if (line.trimmed().startsWith("/llm")) {
                     workspace.submit(line);
@@ -770,7 +779,7 @@ int main(int argc, char **argv) {
             screen.reset();
             const auto reply = line.isEmpty()
                 ? workspace.idle(backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)
-                : workspace.submit(line);
+                : workspace.submit(line, draftMode);
             handle(reply.evaluation);
             if (reply.action == Terminal::Action::Quit) break;
             if (reply.action == Terminal::Action::Display) print(report, reply.stored, reply.level);

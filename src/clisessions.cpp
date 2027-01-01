@@ -1,6 +1,7 @@
 #include "clisessions.h"
 #include "terminalfiles.h"
 #include <QDateTime>
+#include <QCryptographicHash>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -14,36 +15,50 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-QByteArray History::lookup(const QByteArray &query) const {
-    if (query == "!") return lines.value(lines.size() - 1);
-    if (query.isEmpty()) return {};
+int History::lookup(const QByteArray &query) const {
+    if (query == "!") return lines.size() - 1;
+    if (query.isEmpty()) return -1;
     if (query.front() == '-' || (query.front() >= '0' && query.front() <= '9')) {
         const bool relative = query.front() == '-';
         bool ok;
         const auto n = query.mid(relative ? 1 : 0).toULongLong(&ok);
         const auto size = quint64(lines.size());
-        if (!ok || !n) return {};
-        if (relative) return n <= size ? lines.at(size - n) : QByteArray();
-        return n >= first && n - first < size ? lines.at(n - first) : QByteArray();
+        if (!ok || !n) return -1;
+        if (relative) return n <= size ? int(size - n) : -1;
+        return n >= first && n - first < size ? int(n - first) : -1;
     }
     const bool contains = query.startsWith('?');
-    if (contains && (query.size() < 3 || !query.endsWith('?'))) return {};
+    if (contains && (query.size() < 3 || !query.endsWith('?'))) return -1;
     const auto text = contains ? query.sliced(1, query.size() - 2) : query;
-    for (auto it = lines.crbegin(); it != lines.crend(); ++it) {
-        if (contains ? it->contains(text) : it->startsWith(text)) return *it;
-    }
-    return {};
+    for (int i = lines.size() - 1; i >= 0; --i)
+        if (contains ? lines[i].contains(text) : lines[i].startsWith(text)) return i;
+    return -1;
 }
 
-void History::append(const QByteArray &command) {
+void History::append(const QByteArray &command, const QString &mode) {
     lines.append(command);
+    modes.append(mode);
     if (lines.size() > limit) {
         lines.removeFirst();
+        modes.removeFirst();
         ++first;
     }
 }
 
+QString History::label(int index) const {
+    const auto mode = modes.value(index);
+    return (mode.isEmpty() ? QString() : "[" + mode + "] ") + QString::fromUtf8(lines.at(index));
+}
+
 namespace {
+// Bind modes to the exact raw prefix. A legacy append leaves earlier modes
+// intact, while edits or a torn pair of writes fall back to untyped recall.
+QByteArray modeRecord(const QByteArray &raw, const QStringList &modes) {
+    const auto tags = modes.join(',').toLatin1();
+    return QByteArray::number(raw.size()) + '\n' + tags + '\n' +
+           QCryptographicHash::hash(tags + '\n' + raw, QCryptographicHash::Sha256).toHex();
+}
+
 QString stateDirectory() {
     QString root = qEnvironmentVariable("XDG_STATE_HOME");
     if (!QDir::isAbsolutePath(root)) root = QDir::homePath() + "/.local/state";
@@ -99,7 +114,9 @@ struct SessionDir {
     QByteArray identity() const {
         const auto dir = stamp(), state = stamp("session"), history = stamp("history");
         if (dir.isEmpty() || state.isEmpty() || history.isEmpty()) return {};
-        return dir + '/' + state + '/' + history;
+        const auto modes = stamp("history.modes");
+        if (modes.isEmpty()) return {};
+        return dir + '/' + state + '/' + history + '/' + modes;
     }
 
     bool read(const char *file, QByteArray &bytes) const {
@@ -137,7 +154,7 @@ bool safe(const QString &name) {
     if ((!name.isEmpty() && !CliSessions::validName(name)) || QFileInfo(stateDirectory()).isSymLink()) return false;
     const auto dir = directory(name);
     if (!name.isEmpty() && (QFileInfo(root()).isSymLink() || QFileInfo(dir).isSymLink())) return false;
-    for (const auto &file : {"/session", "/history"}) {
+    for (const auto &file : {"/session", "/history", "/history.modes"}) {
         const QFileInfo info(dir + file);
         if (info.isSymLink() || (info.exists() && !info.isFile())) return false;
     }
@@ -148,13 +165,27 @@ bool recentCommands(const SessionDir &dir, History &history, QByteArray &bytes) 
     bytes.clear();
     if (dir.stamp("history") == "-") return true;
     if (!dir.read("history", bytes)) return false;
+    QStringList modes;
+    QByteArray record;
+    if (dir.stamp("history.modes") != "-" && Terminal::readRegular(dir.fd, "history.modes", record, 40100)) {
+        const auto parts = record.split('\n');
+        const auto size = parts.first().toLongLong();
+        if (parts.size() == 3 && size > 0 && size <= bytes.size() && bytes[size - 1] == '\n') {
+            const auto prefix = bytes.left(size);
+            const auto tags = QString::fromLatin1(parts[1]).split(',');
+            if (tags.size() == prefix.count('\n') && record == modeRecord(prefix, tags)) modes = tags;
+        }
+    }
+    int index = 0;
     for (const auto &raw : bytes.split('\n')) {
+        const auto mode = modes.value(index++);
         const auto line = raw.trimmed();
         if (history.lines.isEmpty() && line.startsWith("#omarpn-history ") &&
             line.mid(16).toULongLong()) continue;
-        if (!line.isEmpty()) history.append(line);
+        if (!line.isEmpty()) history.append(line, mode == "FUN" || mode == "ALG" || mode == "RPN" ? mode : QString());
     }
     history.first = 1;
+    history.loadedThrough = history.lines.size();
     return true;
 }
 
@@ -183,7 +214,7 @@ bool publish(const QString &name, QByteArray &expected, const char *file, const 
     auto parts = expected.split('/');
     const auto written = dir.stamp(file);
     if (written.split(':').mid(0, 2) != stamp.split(':').mid(0, 2)) return false;
-    parts[qstrcmp(file, "session") == 0 ? 1 : 2] = written;
+    parts[qstrcmp(file, "session") == 0 ? 1 : qstrcmp(file, "history") == 0 ? 2 : 3] = written;
     expected = parts.join('/');
     return expected == SessionDir(name).identity();
 }
@@ -423,10 +454,12 @@ bool CliSessions::persist() {
         };
         if (target.stamp("history.lock").isEmpty() || !guard.tryLock(100) ||
             !recentCommands(target, saved, bytes)) return failed();
-        for (const auto &line : pending)
-            if (saved.lines.isEmpty() || saved.lines.last() != line) saved.append(line);
+        for (const auto &[line, mode] : pending)
+            if (saved.lines.isEmpty() || saved.lines.last() != line || saved.modes.last() != mode)
+                saved.append(line, mode);
         bytes = saved.lines.join('\n') + '\n';
-        if (!publish(active, openedIdentity, "history", bytes)) return failed();
+        if (!publish(active, openedIdentity, "history.modes", modeRecord(bytes, saved.modes)) ||
+            !publish(active, openedIdentity, "history", bytes)) return failed();
         historyBytes = bytes;
         pending.clear();
     }
@@ -445,42 +478,36 @@ bool CliSessions::finish(const Ask &ask) {
             continue;
         }
         auto guard = acquire(answer);
-        if (guard && create(answer, engine.saveWithHistory(), commands.lines)) return true;
+        if (guard && create(answer, engine.saveWithHistory(), commands.lines, commands.modes)) return true;
     }
     return true;
 }
 
 void CliSessions::remember(const QByteArray &command, const QString &mode) {
-    if (commands.limit > 0) {
-        if (commands.lines.size() == commands.limit && !commands.lines.isEmpty() &&
-            commands.lines.last() != command && commands.lines.count(commands.lines.first()) == 1)
-            commands.notation.remove(commands.lines.first());
-        if (commands.notation.contains(command) && commands.notation.value(command) != mode)
-            commands.notation[command].clear();
-        else if (!commands.lines.contains(command)) commands.notation.insert(command, mode);
-    }
-    if (!commands.lines.isEmpty() && commands.lines.last() == command) return;
-    commands.append(command);
+    if (!commands.lines.isEmpty() && commands.lines.last() == command && commands.modes.last() == mode) return;
+    commands.append(command, mode);
     if (onAppend) onAppend(command);
     if (lock) {
-        pending.append(command);
+        pending.append(qMakePair(command, mode));
         if (pending.size() > commands.limit) pending.removeFirst();
     }
 }
 
-bool CliSessions::create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines) {
+bool CliSessions::create(const QString &name, const QByteArray &data, const QList<QByteArray> &lines, const QStringList &modes) {
     // Publish a complete snapshot with a single directory rename.
     if (!validName(name) || !safe(name) || !QDir().mkpath(root())) return fail(QObject::tr("Cannot save session") + ": " + name);
     QTemporaryDir staging(root() + "/.new-XXXXXX");
+    const auto raw = lines.join('\n') + '\n';
     if (!staging.isValid() || !savePrivate(staging.filePath("session"), data) ||
-        (!lines.isEmpty() && !savePrivate(staging.filePath("history"), lines.join('\n') + '\n')) ||
+        (!lines.isEmpty() && !savePrivate(staging.filePath("history"), raw)) ||
+        (!modes.isEmpty() && !savePrivate(staging.filePath("history.modes"), modeRecord(raw, modes))) ||
         !moveSession(QFileInfo(staging.path()).fileName(), name))
         return fail(QObject::tr("Cannot save session") + ": " + name);
     staging.setAutoRemove(false);
     return true;
 }
 
-QString CliSessions::importSession(const QString &name, const QByteArray &data, const QList<QByteArray> &lines) {
+QString CliSessions::importSession(const QString &name, const QByteArray &data, const QList<QByteArray> &lines, const QStringList &modes) {
     if (!lock) return QObject::tr("Session management unavailable with --fresh");
     if (!validName(name) || !safe(name)) return QObject::tr("Invalid session name");
     if (active == name || QFileInfo::exists(directory(name))) return QObject::tr("Session already exists");
@@ -488,7 +515,7 @@ QString CliSessions::importSession(const QString &name, const QByteArray &data, 
     if (!data.startsWith("OMARPN") || data.size() < 8 || data[7] != 'H' || !check.restore(data))
         return QObject::tr("Invalid or unsupported session");
     auto guard = acquire(name);
-    if (!guard || !owned(*guard) || !create(name, data, lines)) return QObject::tr("Cannot import file");
+    if (!guard || !owned(*guard) || !create(name, data, lines, modes)) return QObject::tr("Cannot import file");
     out << QObject::tr("Created session") << " " << name << Qt::endl;
     return {};
 }
@@ -537,7 +564,7 @@ void CliSessions::remove(const QString &name) {
     const auto identity = target.identity();
     const auto files = dir.entryList(filters);
     if (!dir.exists() || !safe(name) || !dir.isReadable() ||
-        std::any_of(files.cbegin(), files.cend(), [](const QString &f) { return f != "session" && f != "history"; })) {
+        std::any_of(files.cbegin(), files.cend(), [](const QString &f) { return f != "session" && f != "history" && f != "history.modes"; })) {
         fail(QObject::tr("Session unavailable") + ": " + name);
         return;
     }
@@ -669,7 +696,8 @@ bool CliSessions::manage(const QString &arguments, const Startup &startup) {
         if (!guard || !persist() || !owned(*guard)) return false;
         if (action == "copy") {
             const bool full = words.size() == 3;
-            if (create(name, full ? lastState : engine.save(), full ? commands.lines : QList<QByteArray>{}))
+            if (create(name, full ? lastState : engine.save(), full ? commands.lines : QList<QByteArray>{},
+                       full ? commands.modes : QStringList{}))
                 out << QObject::tr("Created session") << " " << name << '\n';
         } else {
             warnDefault(active);

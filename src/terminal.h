@@ -88,6 +88,7 @@ public:
     using Mode = Terminal::Mode;
     Mode mode = Mode::Rpn;
     QString modeLabel() const;
+    Mode historyMode(int index, Mode fallback) const;
     Config &preferences;
     const Config launch;
     Llm::Client llm;
@@ -131,7 +132,7 @@ public:
     StoryStatus acceptStory(quint64 id);
     void discardStory();
     Reply idle(IdleKey key);
-    Reply submit(QString line);
+    Reply submit(QString line, std::optional<Mode> recalled = {});
 
 private:
     bool configure(const QString &args, QTextStream &output, QTextStream &errors);

@@ -166,7 +166,10 @@ Back up your sessions before upgrading if you plan to return to an older
 release. Older releases may be unable to read the new format. The CLI and
 TUI check the format version and SHA-256 digest before loading a new-format
 session. If either check fails, they leave the file untouched. Use
-`--fresh` to work without it. Command history remains plain text.
+`--fresh` to work without it. Command history remains plain text. A separate private
+`history.modes` file records each entry's RPN, ALG or FUN notation.
+Missing or mismatched metadata leaves the affected entries untyped.
+Keep both files together when moving a session.
 
 ### Recovering unsaved work
 

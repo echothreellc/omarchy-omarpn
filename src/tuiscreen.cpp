@@ -1434,7 +1434,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
     if (view.search) {
         const auto &search = *view.search;
         if (boxed) frame(top - 2 - extra, 0, top + 1, COLS, QObject::tr("History"));
-        const auto line = search.index < 0 ? QObject::tr("No matches") : search.match;
+        const auto line = search.index < 0 ? QObject::tr("No matches") : search.label;
         auto text = printable(line);
         for (int row = top - 1 - extra; row < top; ++row) {
             size_t end = 0;

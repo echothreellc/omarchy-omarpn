@@ -1702,6 +1702,49 @@ else:
             t.expect(example.encode())
         t.send(b"\r\x04")
 
+    with launch("--session", "modehistory", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/mode alg\rsqrt(81)\r/mode fun\rSqrt[25]\r/mode rpn\r\x04")
+    saved = state / "sessions/modehistory"
+    assert (saved / "history").read_bytes() == b"sqrt(81)\nSqrt[25]\n"
+    assert (saved / "history.modes").stat().st_mode & 0o077 == 0
+    with launch("--session", "modehistory", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\x12Sqrt[\x0c")
+        t.expect(b"[FUN] Sqrt[25]")
+        t.send(b"\x07\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x12Sqrt[\r\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\r\x0c")
+        t.expect("Sqrt[25]  →  5".encode())
+        t.send(b"2 *\r\x0c")
+        t.expect("2 *  →  10".encode())
+        t.send(b"\x12Sqrt[\r\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\x07\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\033hsqrt(\x0c")
+        t.expect(b"[ALG] sqrt(81)")
+        t.send(b"\r\x0c")
+        t.expect(b"ALG DEG")
+        t.send(b"\r\x0c")
+        t.expect("sqrt(81)  →  9".encode())
+        t.send(b"\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x10\x0c")
+        t.expect(b"ALG DEG")
+        t.send(b"\x0e\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x04")
+    # External edits invalidate the metadata. Never infer notation from text.
+    (saved / "history").write_bytes(b"3 4 +\n")
+    with launch("--session", "modehistory", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\x10\r\x0c")
+        t.expect("3 4 +  →  7".encode())
+        t.send(b"\x04")
+
     with launch("--session", "notations", "--no-config") as t:
         t.expect(b"OmaRPN")
         t.send(b"deg 'sin(30)' algangle sto fun'Sin[Pi/2]' funangle sto\r")

@@ -12,6 +12,8 @@
 #include <cwchar>
 #include <memory>
 #include <csignal>
+#include <cstdarg>
+#include <algorithm>
 
 namespace {
 volatile std::sig_atomic_t cancelled = 0;
@@ -38,6 +40,10 @@ struct Editor {
     History *history = history_init();
     const Backend *engine = nullptr;
     Terminal::Mode mode = Terminal::Mode::Rpn;
+    CliEditor::Recall recall;
+    int newest = 0, selected = -1;
+    bool navigating = false;
+    QString original, prior;
     bool fresh = false, continuing = false;
     QByteArray confirmation, providerConfirmation;
     bool highlight = false;
@@ -187,11 +193,67 @@ unsigned char cancelDraft(EditLine *line, int) {
     return CC_REFRESH;
 }
 
+// Observe libedit's event number, not just the text. Identical commands
+// can have different entry modes. Only the command prompt accepts recall.
+int browseHistory(History *historyList, HistEvent *event, int op, ...) {
+    int result;
+    if (op == H_SET) {
+        va_list args;
+        va_start(args, op);
+        const int number = va_arg(args, int);
+        va_end(args);
+        result = history(historyList, event, op, number);
+    } else {
+        if (op != H_FIRST && op != H_LAST && op != H_NEXT && op != H_PREV && op != H_CURR && op != H_GETSIZE)
+            return -1;
+        result = history(historyList, event, op);
+    }
+    auto &e = editor();
+    if (e.allowDrop && !result && (op == H_FIRST || op == H_NEXT || op == H_PREV || op == H_LAST)) {
+        e.selected = e.newest - event->num;
+        e.navigating = true;
+    }
+    return result;
+}
+
+void updateRecall(EditLine *el, int offset, bool searching) {
+    auto &e = editor();
+    if (!e.recall) return;
+    const auto prompt = e.recall(offset, e.mode);
+    if (prompt == e.prompt) return;
+    e.prompt = prompt;
+    const auto visible = QString::fromUtf8(prompt).remove(QRegularExpression("\001[^\001]*\001")).toStdWString();
+    e.columns = wcswidth(visible.data(), visible.size());
+    if (!searching) {
+        putchar('\r');
+        el_set(el, EL_REFRESH);
+    }
+}
+
 // Paint only the display. libedit keeps ownership of the unstyled line,
 // cursor, completion and incremental search buffers.
 int nextCharacter(EditLine *el, wchar_t *ch) {
     const auto *info = el_wline(el);
     const auto length = info->lastchar - info->buffer;
+    auto &e = editor();
+    if (e.allowDrop) {
+        // During incremental search libedit appends a second line containing
+        // its search prompt. Only the first line is the selected command.
+        const auto *end = std::find(info->buffer, info->lastchar, L'\n');
+        const bool searching = end != info->lastchar;
+        const auto text = QString::fromWCharArray(info->buffer, end - info->buffer);
+        if (e.navigating) {
+            if (e.original.isNull()) e.original = e.prior.isNull() ? QStringLiteral("") : e.prior;
+            HistEvent event{};
+            if (!history(e.history, &event, H_CURR) && QString::fromUtf8(event.str) == text)
+                updateRecall(el, e.selected, searching);
+            e.navigating = false;
+        } else if (!e.original.isNull() && (text == e.original || text.isEmpty()) && text != e.prior) {
+            updateRecall(el, -1, searching);
+            e.original = {};
+        }
+        e.prior = text;
+    }
     // Hand off before reading the first question character. The private
     // editor has no access to recall, macros or the command kill buffer.
     if (editor().allowDrop && length >= 5 && info->buffer[length - 1] == ' ') {
@@ -234,7 +296,7 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight,
     el_set(e.line, EL_SIGNAL, 1);
     el_source(e.line, nullptr);
     el_set(e.line, EL_PROMPT_ESC, prompt, '\001');
-    el_set(e.line, EL_HIST, history, e.history);
+    el_set(e.line, EL_HIST, browseHistory, e.history);
     el_set(e.line, EL_ADDFN, "complete", "Complete a word", completeWord);
     el_set(e.line, EL_BIND, "^I", "complete", nullptr);
     el_set(e.line, EL_BIND, "^R", "em-inc-search-prev", nullptr);
@@ -249,9 +311,11 @@ void CliEditor::setup(const Backend &engine, bool fresh, bool highlight,
     el_wset(e.line, EL_GETCFN, nextCharacter);
 }
 
+void CliEditor::setRecall(Recall recall) { editor().recall = std::move(recall); }
+
 void CliEditor::remember(const QByteArray &command) {
     HistEvent event{};
-    history(editor().history, &event, H_ENTER, command.constData());
+    if (history(editor().history, &event, H_ENTER, command.constData()) > 0) editor().newest = event.num;
 }
 
 void CliEditor::resetHistory(int limit, const QList<QByteArray> &lines) {
@@ -566,6 +630,9 @@ bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, b
     auto &e = editor();
     e.backspace.reset();
     e.allowDrop = backspace && !continuing;
+    e.navigating = false;
+    e.original = {};
+    e.prior = {};
     e.dropped = false;
     e.continuing = continuing;
     e.pendingCompletion.clear();

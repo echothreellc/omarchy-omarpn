@@ -90,8 +90,9 @@ controls, idle Enter, guarded Backspace and Ctrl+D intact. Mode is local to
 the running terminal and survives session switches until exit. Switching
 does not change undo, LAST X or the saved calculator. Keep raw history,
 including apostrophes, free of ANSI and synthetic quotes. Recalled lines
-use the visible current mode. Show expanded history for review before
-execution when its original notation is unknown or differs.
+use their original notation for that draft only when known. Show expanded history for
+review before execution when loaded from disk or when the notation is
+unknown or differs.
 
 In `src/terminal.cpp` share dispatch between clients. Offer algebraic names,
 functions and constants in expression context, preserving name case.

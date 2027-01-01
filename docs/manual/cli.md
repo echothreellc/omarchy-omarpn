@@ -40,9 +40,12 @@ hyperbolic sine. FUN always uses radians. Returning to ALG or RPN
 restores the session angle convention. Tab completes `Sq` to `Sqrt[`.
 Use `/help Log` for both logarithm forms.
 
-The mode stays with the running terminal across session switches. History
-recall uses the visible mode. Review expansions from another or unknown
-mode before execution. Raw history files contain no mode markers.
+Switching sessions keeps the current entry mode. A recalled command uses
+its own mode while you edit and run it. For example, recall `Sqrt[25]`
+from RPN. The prompt shows FUN while you edit. Press Enter to get 5,
+then type `2 *` at the RPN prompt to get 10. Cancelling the draft or
+submitting an invalid expression also returns to RPN. Older entries with
+no recorded mode use the current prompt. See [History and autosave](#history-and-autosave).
 
 For one expression run `omarpn-cli --alg 'sqrt(3^2+4^2)'`. Add `--json` for
 a snapshot. Scripts, pipes and unflagged arguments still use RPN.
@@ -338,11 +341,19 @@ value until the next calculation.
 
 The interactive CLI saves the stack, last operands, six registers, named variables, angle unit, number base,
 and word size after each change. By default it keeps the last 100 command lines, skipping
-consecutive duplicates. Type `/history` for a numbered list or `/history 10` for
+consecutive duplicates in the same entry mode. Type `/history` for a numbered list or `/history 10` for
 the last ten commands. Numbers keep increasing during a session. After command
 101, the list runs from 2 to 101. The history file stores only commands, so
 the next launch numbers those same entries from 1 to 100. Listing history
 leaves the stack and history unchanged.
+
+Recall restores the input syntax. The calculation uses the current stack,
+variables, angle setting, base and word size. For example, replaying
+`30 sin` after switching to radians gives a different answer. Replay
+`deg 30 sin` to set degrees explicitly. FUN always uses radians. To reuse a
+stored value without running its calculation again, use `/results` and
+`N result`.
+
 By default the interactive CLI saves up to 100 calculator steps across launches.
 Each change counts separately, so `10 4 /` takes three steps. After restarting,
 `undo` restores 10 and 4. You can quit, reopen and use `redo` to divide again.
@@ -356,7 +367,10 @@ Close older CLI versions before managing their sessions, since those
 versions do not check session locks.
 
 At the interactive prompt, enter a shortcut on its own line to echo and run
-a previous command. History records the expanded command. A failed lookup
+a previous command. If the entry comes from disk, has an unknown mode or
+uses a different mode, review the target mode and command before confirming.
+The original prompt mode stays in effect after expansion or cancellation.
+History records the expanded command. A failed lookup
 leaves both the stack and history unchanged.
 
 | Shortcut | Command to run |

@@ -336,11 +336,17 @@ Reply Workspace::idle(IdleKey key) {
     return reply;
 }
 
+Mode Workspace::historyMode(int index, Mode fallback) const {
+    return entryModes.value(sessions.history().modes.value(index).toLower(), fallback);
+}
+
 QString Workspace::modeLabel() const {
     return entryModes.key(mode).toUpper();
 }
 
-Reply Workspace::submit(QString line) {
+Reply Workspace::submit(QString line, std::optional<Mode> recalled) {
+    // A history entry selects the parser for this line. Only /mode changes the prompt default.
+    auto inputMode = recalled.value_or(mode);
     Reply reply;
     line = line.trimmed();
     if (line.isEmpty()) return reply;
@@ -352,11 +358,13 @@ Reply Workspace::submit(QString line) {
         return reply;
     };
     if (line.startsWith('!') && line.size() > 1 && !line[1].isSpace()) {
-        const auto match = commands.lookup(line.mid(1).toUtf8());
-        if (match.isEmpty()) return fail(line + ": " + QObject::tr("History entry not found"));
-        line = QString::fromUtf8(match);
-        if (commands.notation.value(match) != modeLabel() &&
-            (!confirm || !confirm(modeLabel() + " > " + line))) return reply;
+        const int index = commands.lookup(line.mid(1).toUtf8());
+        if (index < 0) return fail(line + ": " + QObject::tr("History entry not found"));
+        line = QString::fromUtf8(commands.lines[index]);
+        const auto target = historyMode(index, mode);
+        const bool review = commands.first + index <= commands.loadedThrough || commands.modes[index] != modeLabel();
+        if (review && (!confirm || !confirm(entryModes.key(target).toUpper() + " > " + line))) return reply;
+        inputMode = target;
         if (onExpansion) onExpansion(line);
     }
     const auto command = line.simplified().section(' ', 0, 0);
@@ -461,7 +469,7 @@ Reply Workspace::submit(QString line) {
         reply.historyStart = qMax(0, int(commands.lines.size()) - count);
         reply.action = Action::History;
     } else {
-        sessions.remember(line.toUtf8(), modeLabel());
+        sessions.remember(line.toUtf8(), entryModes.key(inputMode).toUpper());
         if (command == "/help") {
             reply.action = Action::Help;
             reply.topic = argument;
@@ -480,16 +488,16 @@ Reply Workspace::submit(QString line) {
             // HP 48 paired ticks still construct an object. Only the interactive
             // prompt treats an unmatched leading tick as direct entry.
             const bool direct = line.startsWith('\'') && line.count('\'') == 1;
-            const bool tick = mode == Mode::Rpn && direct;
-            if (tick || (mode != Mode::Rpn && line != "/")) {
+            const bool tick = inputMode == Mode::Rpn && direct;
+            if (tick || (inputMode != Mode::Rpn && line != "/")) {
                 Backend::SourceRange at{};
                 auto &result = reply.evaluation;
-                const auto syntax = mode == Mode::Functional ? Backend::Syntax::Functional : Backend::Syntax::Algebraic;
+                const auto syntax = inputMode == Mode::Functional ? Backend::Syntax::Functional : Backend::Syntax::Algebraic;
                 result.error = engine.expression(line.mid(int(tick)), &at, syntax);
                 if (result.ok()) engine.recordResult(line);
                 else {
                     result.token = line.mid(at.start + int(tick), at.end - at.start);
-                    if (mode == Mode::Functional && !result.token.isEmpty()) {
+                    if (inputMode == Mode::Functional && !result.token.isEmpty()) {
                         for (const auto &name : Backend::algebraFunctions(syntax))
                             if (name != result.token && name.compare(result.token, Qt::CaseInsensitive) == 0)
                                 result.error += " → " + name + "[]";

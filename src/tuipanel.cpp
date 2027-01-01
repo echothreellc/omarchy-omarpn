@@ -452,7 +452,7 @@ void Workspace::openPanel(const QString &name) {
     p.status = QObject::tr("Enter  Review");
     for (int i = history.lines.size() - 1; i >= 0; --i) {
         const auto text = QString::fromUtf8(history.lines.at(i));
-        p.choices.append({QString::number(history.first + i), text, "edit", text});
+        p.choices.append({QString::number(history.first + i), history.label(i), "edit", text});
     }
     p.filterChoices();
     p.updatePreview(engine);
@@ -568,6 +568,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         const auto expression = rows.at(number - rows.first().number).expression;
         if (key == Key::Right) {
             draft.replace(0, draft.text.size(), expression.toStdWString());
+            draft.recalled.reset();
             historyIndex = -1;
             view.review = true;
             p = {};
@@ -661,7 +662,9 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         return;
     }
     if (item.action == "edit") {
+        const int index = int(item.key.toULongLong() - commands.sessions.history().first);
         draft.replace(0, draft.text.size(), item.payload.toStdWString());
+        draft.recalled = commands.historyMode(index, commands.mode);
         historyIndex = -1;
         view.review = true;
         p = {};

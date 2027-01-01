@@ -1,5 +1,7 @@
 #pragma once
 
+#include "notation.h"
+#include <optional>
 #include <QString>
 #include <deque>
 #include <string>
@@ -23,6 +25,7 @@ struct Event {
 // escape sequences belong in the edit history.
 struct Selection {
     std::wstring text;
+    std::optional<Terminal::Mode> recalled;
     size_t cursor = 0;
     size_t anchor = std::wstring::npos;
     size_t first() const { return std::min(cursor, anchor); }

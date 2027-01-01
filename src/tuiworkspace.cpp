@@ -1,5 +1,6 @@
 #include "tuiworkspace.h"
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <climits>
 #include <cwctype>
 
@@ -16,9 +17,9 @@ void Workspace::refresh() {
     view.stack = engine.rows(full);
     view.frozen = engine.programDisplay().visibleLines();
     view.mask = engine.programDisplay().mask;
-    view.notation = commands.mode;
-    const auto angle = commands.mode == Terminal::Mode::Functional ? "RAD" : engine.angleUnit();
-    view.angle = commands.modeLabel() + " " + angle;
+    view.notation = draft.recalled.value_or(commands.mode);
+    const auto angle = view.notation == Terminal::Mode::Functional ? "RAD" : engine.angleUnit();
+    view.angle = Terminal::entryModes.key(view.notation).toUpper() + " " + angle;
     view.base = display.value("base").toString();
     view.wordSize = display.value("wordSize").toString() + " bit";
     view.memory = engine.memory(full);
@@ -39,7 +40,10 @@ void Workspace::recall(int step) {
     if (historyIndex == lines.size()) {
         draft = saved;
         historyIndex = -1;
-    } else draft.set(QString::fromUtf8(lines[historyIndex]));
+    } else {
+        draft.set(QString::fromUtf8(lines[historyIndex]));
+        draft.recalled = commands.historyMode(historyIndex, commands.mode);
+    }
 }
 
 QString Workspace::submission() {
@@ -67,7 +71,7 @@ QString Workspace::submission() {
     }
     const auto line = lines.join(' ').trimmed();
     if (!Terminal::isSlashCommand(line) && !line.startsWith('!') &&
-        (extend || (commands.mode == Terminal::Mode::Rpn && Terminal::incomplete(line)))) {
+        (extend || (view.notation == Terminal::Mode::Rpn && Terminal::incomplete(line)))) {
         draft.edit({Key::Newline});
         return {};
     }
@@ -139,7 +143,7 @@ void Workspace::help() {
     if (view.report.isEmpty()) {
         const auto line = QString::fromStdWString(draft.text);
         const auto cursor = QString::fromWCharArray(draft.text.data(), draft.cursor).size();
-        for (auto span : Terminal::classify(engine, line, commands.mode)) {
+        for (auto span : Terminal::classify(engine, line, view.notation)) {
             if (cursor < span.start || cursor > span.start + span.length) continue;
             const auto token = line.mid(span.start, span.length);
             if (token == "/session" || !Terminal::lookupHelp(engine, token).usage.isEmpty()) {
@@ -190,6 +194,7 @@ void Workspace::search(Event event) {
     if (key == Key::Enter) {
         if (state.index < 0) return;
         draft.replace(0, draft.text.size(), state.match.toStdWString());
+        draft.recalled = commands.historyMode(state.index, commands.mode);
         view.search.reset();
         view.review = true;
         historyIndex = -1;
@@ -213,6 +218,7 @@ void Workspace::search(Event event) {
         if (!line.contains(query, Qt::CaseInsensitive)) continue;
         state.index = i;
         state.match = line;
+        state.label = commands.sessions.history().label(i);
         return;
     }
     if (!advance) {
@@ -293,7 +299,7 @@ void Workspace::complete() {
     auto context = current.trimmed().startsWith('/') ? current : left;
     context.replace('\n', ' ');
     const auto palette = continuing ? View::NoPalette : argumentPalette(context, fresh);
-    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh, commands.mode);
+    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh, view.notation);
     if (result.candidates.isEmpty()) {
         view.message = QObject::tr("No matches");
         return;
@@ -312,7 +318,7 @@ void Workspace::complete() {
     if (view.palette) {
         view.submitPalette = result.candidates.first() == context.mid(result.start) && draft.cursor == draft.text.size();
     }
-    const bool expression = commands.mode != Terminal::Mode::Rpn && !context.trimmed().startsWith('/');
+    const bool expression = view.notation != Terminal::Mode::Rpn && !context.trimmed().startsWith('/');
     while (expression && prefixEnd < draft.text.size() &&
            (iswalnum(draft.text[prefixEnd]) || draft.text[prefixEnd] == L'_')) ++prefixEnd;
     while (!expression && !result.files && prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
@@ -417,6 +423,9 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    const auto syncNotation = qScopeGuard([&] {
+        if (view.notation != draft.recalled.value_or(commands.mode)) refresh();
+    });
     if (event.key == Key::WheelUp || event.key == Key::WheelDown) {
         if (view.grid || (view.source && view.source->test.isEmpty()) ||
             (!view.source && !view.inspector && view.menu.page == Page::None &&
@@ -652,13 +661,14 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             askStory(screen, {});
             return true;
         }
+        const auto recalled = line.isEmpty() ? draft.recalled : std::nullopt;
         if (line.isEmpty()) line = submission();
         if (editing && line.isEmpty()) return true;
         output.seek(0);
         messages.clear();
         const auto reply = line.isEmpty()
             ? commands.idle(key == Key::Backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)
-            : commands.submit(line);
+            : commands.submit(line, recalled);
         if (reply.action == Terminal::Action::Quit) return false;
         refresh();
         if (!reply.evaluation.ok()) view.frozen.clear();

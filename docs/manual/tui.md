@@ -360,6 +360,13 @@ or use Up and Down. Enter loads a match for review. Press Enter again
 to submit. Esc or Ctrl+G restores the original draft and cursor.
 
 **Alt+H** opens numbered command history. Search and press Enter to edit.
+Both searches show the saved entry mode beside each match. Accepting a
+match or browsing with Up and Down selects its mode for that draft only.
+Submitting or cancelling the draft returns to your previous mode. For
+example, recall `Sqrt[25]` from RPN, press Enter to get 5, then enter
+`2 *` to get 10. Older entries without a label use the current mode.
+Recall uses the current calculator settings and stack. See [History and autosave](cli.md#history-and-autosave).
+
 **Alt+R** browses stored results. Tab switches between the two lists.
 In Results, Enter recalls the original value and Space inspects it.
 Ctrl+Y copies the value and Alt+Y copies its expression. Press → to

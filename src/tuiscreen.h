@@ -17,7 +17,7 @@ namespace Tui {
 struct Search {
     Draft query;
     int index = -1;
-    QString match;
+    QString match, label;
 };
 
 struct Inspector : Terminal::GridCursor {

@@ -3,6 +3,7 @@
 #include "matrixmenu.h"
 #include "terminalinput.h"
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
@@ -206,11 +207,18 @@ int main(int argc, char **argv) try {
         CHECK(copy.sessions.open("restored"));
         CHECK(restored.saveWithHistory() == before);
         CHECK(copy.sessions.history().lines == writer.sessions.history().lines);
+        CHECK(copy.sessions.history().modes == writer.sessions.history().modes);
         CHECK(copy.submit("redo").evaluation.ok() && restored.rows().last() == "5");
         CHECK(reader.submit("/import session restored " + snapshot).evaluation.error == "Session already exists");
         put(snapshot, bytes(snapshot).chopped(1));
         CHECK(!reader.submit("/import session damaged " + snapshot).evaluation.ok());
         CHECK(!CliSessions::names().contains("damaged"));
+        const auto body = QByteArray::number(before.size()) + '\n' + before + "25 sqrt";
+        put(snapshot, "OmaRPN-session 1\n" + QCryptographicHash::hash(body, QCryptographicHash::Sha256) + body);
+        CHECK(reader.submit("/import session legacy " + snapshot).evaluation.ok());
+        CHECK(copy.sessions.open("legacy"));
+        CHECK(copy.sessions.history().label(0) == "25 sqrt");
+        CHECK(copy.historyMode(0, Terminal::Mode::Algebraic) == Terminal::Mode::Algebraic);
     }
     {
         Terminal::Config prefs;
@@ -970,6 +978,36 @@ int main(int argc, char **argv) try {
         CHECK(session.submit("Sin[Pi/2]").evaluation.ok() && b.degrees());
         CHECK(session.submit("/mode rpn").evaluation.ok());
         CHECK(session.submit("90 sin").evaluation.ok() && b.rows().last() == "1");
+    }
+    {
+        Backend b;
+        Terminal::Config config;
+        config.historySize = 3;
+        Terminal::Workspace session(b, config, out, out, false);
+        const auto &history = session.sessions.history();
+        for (const auto &mode : {"rpn", "alg", "fun"}) {
+            CHECK(session.submit(QString("/mode ") + mode).evaluation.ok());
+            CHECK(session.submit("25").evaluation.ok());
+            CHECK(session.submit("25").evaluation.ok());
+        }
+        CHECK(history.modes == QStringList({"RPN", "ALG", "FUN"}));
+        CHECK(history.lookup("1") == 0 && history.lookup("-2") == 1 && history.lookup("?25?") == 2);
+        CHECK(history.label(1) == "[ALG] 25");
+        session.confirm = [](const QString &) { return false; };
+        CHECK(session.submit("!2").evaluation.ok() && session.modeLabel() == "FUN");
+        session.confirm = [](const QString &prompt) { return prompt == "ALG > 25"; };
+        CHECK(session.submit("!2").evaluation.ok() && session.modeLabel() == "FUN");
+        CHECK(history.first == 2 && history.modes == QStringList({"ALG", "FUN", "ALG"}));
+        CHECK(session.submit("sin(30)", Terminal::Mode::Algebraic).evaluation.ok() && b.rows().last() == "0.5");
+        CHECK(session.submit("/mode rpn").evaluation.ok());
+        CHECK(session.submit("rad hex").evaluation.ok());
+        session.confirm = [](const QString &prompt) { return prompt == "ALG > sin(30)"; };
+        CHECK(session.submit("!-2").evaluation.ok() && session.modeLabel() == "RPN");
+        CHECK(b.angleUnit() == "RAD" && b.display().value("base").toString() == "HEX");
+        CHECK(b.rows().last().startsWith("-0.988"));
+        CHECK(!session.submit("Sqrt[", Terminal::Mode::Functional).evaluation.ok());
+        CHECK(session.modeLabel() == "RPN" && history.modes.last() == "FUN");
+        CHECK(session.submit("2 3 +").evaluation.ok() && b.rows().last() == "5");
     }
     CHECK(!Terminal::incomplete("'2+3"));
     CHECK(!Terminal::incomplete("3 'rate"));

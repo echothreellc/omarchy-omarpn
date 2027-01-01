@@ -84,11 +84,12 @@ constant. Switching modes never renames stored variables or programs.
   mode again has no effect. Preserve idle Enter, guarded Backspace, bare
   division, immediate Tab and the TUI's 500 ms slash delay.
 - Save raw history lines without prompt labels, color escapes or generated
-  syntax. Recall into the current mode for editing. For history expansion,
-  show the expanded line for review before execution if the original mode
-  differs or is unknown, including after reloading plain history files.
-  For example, recalling `Sqrt[25]` in ALG lets the user edit it to
-  `sqrt(25)` or cancel and switch to FUN.
+  syntax. Store each entry’s notation separately. Use it only while
+  editing and running the recalled draft. Return to the original mode
+  on submission or cancellation. Use the current mode for older entries with unknown notation.
+  Confirm expansions from disk, another mode or an unknown mode.
+  Recalling `Sqrt[25]` switches the prompt to FUN for review. Execution
+  uses current calculator state. Results recall the stored value directly.
 - Keep startup scripts, imports, stored programs, unflagged batch input
   and keypad actions on their existing grammars. Explicit batch options
   apply to one invocation. The desktop keypad stays unchanged.

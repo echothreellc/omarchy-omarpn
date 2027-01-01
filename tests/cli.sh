@@ -1320,6 +1320,9 @@ EOF
     session=$(printf '/alg\n/fun\n/mode alg\n/rpn\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'RPN> /alg'*'RPN> /fun'*'RPN> /mode alg'*'ALG> /rpn'*'ALG> /quit'* ]]
+    session=$(printf '/mode fun\nSqrt[25]\n/mode rpn\n\033[A\n/mode alg\nsqrt(81)\n/mode rpn\n\020\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'FUN> /mode rpn'*'X 1  5'*'RPN> /mode alg'*'ALG> /mode rpn'*'X 1  9'*'RPN> /quit'* && $session != *'Invalid number'* ]]
     session=$(printf '/mode \t\tfun\nSqrt[25]\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'alg  Algebraic · sqrt(25)'*'fun  Functional · Sqrt[25]'*'rpn  Postfix · 25 sqrt'*'X 1  5'* ]]
@@ -1511,6 +1514,11 @@ EOF
     session=$(printf '\033[A\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'Y 2  40\r\nX 1  40\r\n'* ]]
+    start_cli_pty MODES env OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null
+    read -r -d '>' -t 4 -u "${MODES[0]}" prompt
+    printf '/mode fun\nSqrt[25]\n/mode rpn\n123\n\022Sqr\0073 4 +\n\022Sqr\n/quit\n' >&"${MODES[1]}"
+    session=$(cat <&"${MODES[0]}")
+    [[ $session == *'X 1  7'*'RPN> '*'X 1  5'*'RPN> /quit'* && $session != *'Invalid number'* ]]
     # Wait for the prompt so the terminal passes Ctrl+R to libedit instead
     # of consuming it as the line discipline's reprint character.
     start_cli_pty SEARCH env OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null
