@@ -54,7 +54,7 @@ All four remain open for a future release.
 preparation and fixes for defects in the agreed scope.
 
 - **CLI and TUI.** Start in RPN by default or set [`entry_mode`](docs/manual/sessions.md#startup-configuration)
-  for future launches. Use [`/mode`](docs/manual/cli.md#entry-modes)
+  for future launches. Use `--mode` for one launch or CLI batch input. Use [`/mode`](docs/manual/cli.md#entry-modes)
   to switch between RPN, ALG and FUN on one stack. Include mode-aware
   completion and help, typed [`INPUT` replies](docs/manual/interactive.md#returning-an-object)
   and `EVAL`, and one-draft recall from [History and Results](docs/manual/tui.md#history-and-results).

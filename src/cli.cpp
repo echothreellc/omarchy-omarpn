@@ -409,12 +409,13 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         if (!entry.example.isEmpty()) out << QObject::tr("Example") << "  " << entry.example << '\n';
         return true;
     }
-    out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
+    out << "omarpn-cli [--fresh | --session NAME] [--mode rpn|alg|fun] [--no-config | --no-startup] [--no-color] [--full]\n"
            "omarpn-cli (--version | -v)\n"
            "omarpn-cli [--full | --json] (--file | -f) PATH [--] [LITERAL ...]\n"
            "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
-           "omarpn-cli [--full | --json] --alg 'sqrt(3^2+4^2)'\n"
+           "omarpn-cli [--full | --json] --mode alg 'sqrt(3^2+4^2)'\n"
+           "omarpn-cli [--full | --json] --mode fun 'Sqrt[3^2+4^2]'\n"
            "omarpn-cli [--full | --json] [--] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
@@ -442,7 +443,7 @@ int main(int argc, char **argv) {
     QTextStream input(stdin), output(stdout), errors(stderr);
     auto raw = app.arguments().mid(1);
     if (raw.value(0) == "--keys") {
-        if (raw.contains("--alg") && (!raw.contains("--") || raw.indexOf("--alg") < raw.indexOf("--"))) return 1;
+        if (raw.contains("--mode") && (!raw.contains("--") || raw.indexOf("--mode") < raw.indexOf("--"))) return 1;
         raw.removeOne("--");
         return keySession(engine, raw.mid(1), input, output);
     }
@@ -649,6 +650,15 @@ int main(int argc, char **argv) {
         errors << diagnostics.error(result.token.isEmpty() ? result.error : result.token + ": " + result.error) << Qt::endl;
         return false;
     };
+    auto evaluateBatch = [&](const QString &line) {
+        const auto mode = options.mode.value_or(EntryMode::Rpn);
+        if (mode == EntryMode::Rpn) return Terminal::evaluate(engine, line);
+        Terminal::Evaluation result;
+        result.token = line.isEmpty() ? "--mode " + Terminal::entryModes.key(mode) : line;
+        result.error = engine.expression(line, nullptr, mode == EntryMode::Functional
+            ? Backend::Syntax::Functional : Backend::Syntax::Algebraic);
+        return result;
+    };
     if (!scriptPath.isEmpty()) {
         // Parse each shell argument as one object, never as a command line.
         for (qsizetype i = 0; i < args.size(); ++i) {
@@ -661,22 +671,17 @@ int main(int argc, char **argv) {
             }
         }
         if (!handle(Terminal::runScript(engine, scriptPath))) return 1;
-    } else if (options.algebraic) {
-        Terminal::Evaluation result;
-        result.token = args.first();
-        result.error = engine.expression(result.token);
-        if (!result.ok() && result.token.isEmpty()) result.token = "--alg";
-        if (!handle(result)) return 1;
     } else if (!args.isEmpty()) {
-        if (!handle(Terminal::evaluate(engine, args.join(' ')))) return 1;
+        if (!handle(evaluateBatch(args.join(' ')))) return 1;
     } else if (!interactive) {
         QString line;
         while (input.readLineInto(&line)) {
             line = line.trimmed();
-            if (!line.isEmpty() && !handle(Terminal::evaluate(engine, line))) return 1;
+            if (!line.isEmpty() && !handle(evaluateBatch(line))) return 1;
         }
     } else {
         Terminal::Workspace workspace(engine, config, output, errors, !noConfig && !noStartup, full);
+        if (options.mode) workspace.mode = *options.mode;
         auto &sessions = workspace.sessions;
         const auto &commands = sessions.history();
         if (!sessions.start(sessionName, fresh, [&](const QString &message, QString &answer) {

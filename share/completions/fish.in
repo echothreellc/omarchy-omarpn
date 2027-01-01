@@ -15,7 +15,7 @@ function __omarpn_complete_@client@
                 __fish_complete_path "$raw" | string match -r '^.*(\.rpn|/)\t.*$'
             case path
                 __fish_complete_path "$raw"
-            case option session command topic unit
+            case option mode session command topic unit
                 printf '%s\t%s\n' "$word" "$description"
         end
     end

@@ -14,7 +14,7 @@ while IFS=$'\t' read -r kind word description; do
     case $kind in
         script-path) _files -g '*.rpn'; return ;;
         path) _files; return ;;
-        option|session|command|topic|unit)
+        option|mode|session|command|topic|unit)
             choices+=("$word")
             labels+=("$word${description:+  --  $description}")
             ;;

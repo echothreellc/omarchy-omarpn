@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 namespace {
-const char usage[] = "omarpn-tui [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
+const char usage[] = "omarpn-tui [--fresh | --session NAME] [--mode rpn|alg|fun] [--no-config | --no-startup] [--no-color] [--full]\n"
                      "omarpn-tui (--version | -v)";
 
 QString diagnostic(const Terminal::Evaluation &result) {
@@ -40,6 +40,7 @@ int run(Terminal::LaunchOptions options, Translator &translator, QString &failur
     Backend engine;
     if (!options.noConfig) config.apply(engine, options.name, options.fresh);
     Terminal::Workspace workspace(engine, config, output, output, !options.noConfig && !options.noStartup, options.full);
+    if (options.mode) workspace.mode = *options.mode;
     auto &sessions = workspace.sessions;
     if (!sessions.start(options.name, options.fresh, [&](const QString &message, QString &answer) {
             output.flush();

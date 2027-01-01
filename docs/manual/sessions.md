@@ -54,7 +54,8 @@ warning with the file and line number. Other settings still apply.
   `/config set entry_mode alg` starts both clients in ALG next time.
   Use `/config unset entry_mode` to restore the RPN default on the next launch.
   Editing or reloading this setting leaves the current mode unchanged.
-  Startup scripts still use RPN.
+  The command-line option `--mode rpn|alg|fun` overrides this preference for
+  one launch in either client. Startup scripts still use RPN.
 - `default_session` selects a [named session](#named-sessions). An explicit
   `--session NAME` takes precedence. `--fresh` uses the configured defaults
   without loading or saving a session.

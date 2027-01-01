@@ -99,10 +99,11 @@ functions and constants in expression context, preserving name case.
 Highlight operators, calls and errors from the same source ranges with color
 optional. Translate prompts and hints and update the TUI menu and footer.
 
-For batch work use `omarpn-cli --alg 'sqrt(3^2+4^2)'` returning 5.
-Here the shell removes the quotes. Require one expression argument, allow
+For batch work use `omarpn-cli --mode alg 'sqrt(3^2+4^2)'` returning 5.
+Here the shell removes the quotes. Accept one argument or one expression
+per piped line, allow
 `--json` with its current snapshot schema, reject `--keys` combinations and
-keep normal batch isolation. Leave unflagged arguments, pipes, startup,
+keep normal batch isolation. Leave unflagged arguments and pipes, startup,
 imports, scripts and program editors on their current grammars even in ALG.
 
 ## Engine contract

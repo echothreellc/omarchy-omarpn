@@ -90,6 +90,8 @@ QList<Candidate> candidates(const Request &r) {
             if (end != 1 || r.before.size() != 2 || !r.after.isEmpty()) return {};
             return {{"path", {}, {}}};
         }
+        const auto mode = options.indexOf("--mode");
+        if (mode >= 0 && options.value(mode + 1).toLower() != "rpn") return {};
         return vocabulary(r, false, options.contains("-f") || options.contains("--file"));
     }
     // Offer an explicit version query even after a path or expression.
@@ -115,7 +117,7 @@ QList<Candidate> candidates(const Request &r) {
         {"--no-startup", Interactive, QObject::tr("Skip the startup script")},
         {"--no-color", Interactive, QObject::tr("Disable terminal colors")},
         {"--full", Interactive | Script | Expression, QObject::tr("Show stored precision")},
-        {"--alg", Expression, "sqrt(3^2+4^2)"},
+        {"--mode", Interactive | Expression, "rpn | alg | fun"},
         {"--json", Expression | Script | Listing, QObject::tr("Print a JSON snapshot")},
         {"--list-sessions", Listing, QObject::tr("List saved sessions")},
         {"--file", Script, QObject::tr("Run an RPN script")},
@@ -132,12 +134,16 @@ QList<Candidate> candidates(const Request &r) {
     const auto words = r.before + r.after.mid(0, marker);
     int modes = cli ? Interactive | Script | Expression | Listing | Exclusive : Interactive;
     QStringList used;
-    bool expression = false, script = false;
+    bool expression = false, script = false, postfix = true;
     for (qsizetype i = 0; i < words.size(); ++i) {
         const auto &word = words[i];
         if (word == "--version" || word == "-v" || word == "--help" || word == "-h" || word == "--keys" ||
             word == "--import-hp48" || word == "--export-hp48") return {};
-        if (word == "-f" || word == "--file" || word == "--session") {
+        if (word == "--mode" && i + 1 != r.before.size()) {
+            const auto name = words.value(++i).toLower();
+            if (!entryModes.contains(name)) return {};
+            postfix = name == "rpn";
+        } else if (word == "-f" || word == "--file" || word == "--session") {
             // The active operand is absent from words. Keep the following flag.
             if (i + 1 != r.before.size()) ++i;
         }
@@ -155,6 +161,11 @@ QList<Candidate> candidates(const Request &r) {
         if (word == "-f" || word == "--file") script = true;
     }
     if (!modes) return {};
+    if (previous == "--mode") {
+        for (const auto &name : entryModes.keys())
+            if (matches(r, name)) result.append({"mode", name, modeDescription(name)});
+        return result;
+    }
     if (previous == "--session") {
         if (!(modes & Interactive) || used.contains("--fresh")) return {};
         for (const auto &name : CliSessions::names())
@@ -178,7 +189,7 @@ QList<Candidate> candidates(const Request &r) {
             result.append({"option", name, option.description});
         }
     }
-    if ((modes & Expression) && !script && !r.prefix.startsWith("--"))
+    if ((modes & Expression) && postfix && !script && !r.prefix.startsWith("--"))
         result += vocabulary(r, false);
     return result;
 }

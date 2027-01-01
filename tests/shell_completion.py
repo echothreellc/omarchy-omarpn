@@ -97,6 +97,7 @@ try:
         client = Path(binary).name
         check(client + " --ver\t", "{--version}")
         check(client + " --no-col\t", "{--no-color}")
+        check(client + " --mode fu\t", "{--mode}{fun}")
         check(client + " --session eng\t", "{--session}{engineering}")
     check("omarpn-cli 49 sqr\t", "{49}{sqrt}")
     if shell != "fish":  # Fish completes at the end of the token.

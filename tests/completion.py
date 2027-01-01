@@ -47,6 +47,14 @@ assert "-v" in complete("-")
 for flag in ("--version", "-v"):
     assert not complete(flag, "")
     assert flag not in complete("--fresh", "-")
+assert complete("--mo") == ["--mode"]
+assert complete("--mode", "") == ["alg", "fun", "rpn"]
+assert complete("--mode", "fu") == ["fun"]
+assert "--mode" not in complete("--mode", "fun", "--")
+if not tui:
+    assert not complete("--mode", "fun", "sq")
+    assert "sqrt" in complete("--mode", "rpn", "sq")
+    assert "--mode" in complete("--json", "--")
 assert complete("--s", suffix="ion") == ["--session"]
 assert "--session" not in complete("--fresh", "--")
 assert "--fresh" not in complete("--", after=["--session", "work"])

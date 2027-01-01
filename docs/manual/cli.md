@@ -51,8 +51,20 @@ then type `2 *` at the RPN prompt to get 10. Cancelling the draft or
 submitting an invalid expression also returns to RPN. Older entries with
 no recorded mode use the current prompt. See [History and autosave](#history-and-autosave).
 
-For one expression run `omarpn-cli --alg 'sqrt(3^2+4^2)'`. Add `--json` for
-a snapshot. Scripts, pipes and unflagged arguments still use RPN.
+Use `--mode rpn`, `--mode alg` or `--mode fun` to override the startup
+preference for one launch. For example, `omarpn-cli --mode fun` opens a
+FUN prompt. The same option selects the syntax for a batch calculation.
+
+```sh
+omarpn-cli --mode rpn 25 sqrt
+omarpn-cli --mode alg 'sqrt(3^2+4^2)'
+omarpn-cli --mode fun 'Sqrt[3^2+4^2]'
+```
+
+Each command prints 5. Add `--json` for a snapshot. In ALG or FUN, quote
+the whole expression as one argument or pipe one expression per nonblank line. Batch input
+defaults to RPN regardless of `entry_mode`. Omit `--mode` with `--file`,
+`--keys` and `--list-sessions`. Startup scripts and script files use RPN.
 
 Run `omarpn-cli --version` or `omarpn-cli -v` to print the executable name
 and version on one line and exit without reading input or opening a session.

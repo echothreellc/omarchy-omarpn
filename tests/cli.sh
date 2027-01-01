@@ -9,6 +9,17 @@ trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export XDG_CONFIG_HOME="$XDG_STATE_HOME/config"
 export XDG_CACHE_HOME="$XDG_STATE_HOME/cache"
 history_file=$XDG_STATE_HOME/omarpn-cli/history
+[[ $("$cli" --mode fun 'Sqrt[3^2+4^2]') == 5 ]]
+[[ $("$cli" --full --mode fun 'Log[2,8]') == 3 ]]
+[[ $("$cli" --mode rpn 9 4 -) == 5 ]]
+[[ $(printf '2+3\n4*5\n' | "$cli" --mode alg) == 20 ]]
+[[ $(printf 'Sqrt[25]\nSin[Pi/2]\n' | "$cli" --mode fun) == 1 ]]
+if bad=$("$cli" --json --mode fun '1/0'); then exit 1; fi
+[[ $bad == *'"error":"Division by zero"'* ]]
+for args in '--mode' '--mode bad' '--mode alg --mode fun 5' '--mode fun 5 6' '--mode fun sqrt[25]' '--keys --mode fun 5' '--mode fun --list-sessions' '--mode alg --file missing' '--alg 5' '--fun 5'; do
+    read -ra flags <<< "$args"
+    if "$cli" "${flags[@]}" </dev/null >/dev/null 2>&1; then exit 1; fi
+done
 # HP 48G Advanced User's Reference 3-54–56, 3-129, 3-246, 3-260,
 # 3-270–271, 3-282–284 and 3-336. Verify arrow aliases and stack order.
 for op in row+ row- col+ col- rswp cswp rci rcij sub repl geti puti '->row' 'row->' '->col' 'col->' →row row→ →col col→; do
@@ -1311,12 +1322,12 @@ EOF
     session=$(printf '[3 4]\n/export vector ~/two words.csv\ny\n/import vector ~/two words.csv\n/quit\n' |
         HOME="$XDG_STATE_HOME" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
     [[ $(cat "$XDG_STATE_HOME/two words.csv") == '3,4' && $session == *'Imported '* ]]
-    [[ $("$cli" --alg 'sqrt(3^2+4^2)') == 5 ]]
-    if bad=$("$cli" --json --alg '1/0'); then exit 1; fi
+    [[ $("$cli" --mode alg 'sqrt(3^2+4^2)') == 5 ]]
+    if bad=$("$cli" --json --mode alg '1/0'); then exit 1; fi
     [[ $bad == *'"error":"Division by zero"'* ]]
-    if "$cli" --keys --alg 5 >/dev/null 2>&1; then exit 1; fi
-    if "$cli" --alg 5 6 >/dev/null 2>&1; then exit 1; fi
-    if "$cli" --alg '3 4 +' >/dev/null 2>&1; then exit 1; fi
+    if "$cli" --keys --mode alg 5 >/dev/null 2>&1; then exit 1; fi
+    if "$cli" --mode alg 5 6 >/dev/null 2>&1; then exit 1; fi
+    if "$cli" --mode alg '3 4 +' >/dev/null 2>&1; then exit 1; fi
     session=$(printf '/alg\n/fun\n/mode alg\n/rpn\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'RPN> /alg'*'RPN> /fun'*'RPN> /mode alg'*'ALG> /rpn'*'ALG> /quit'* ]]
@@ -1844,6 +1855,9 @@ EOF
     session=$(printf '/config set entry_mode alg\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
     [[ $session == *'RPN> /quit'* ]]
+    session=$(printf 'Sqrt[49]\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --mode fun --fresh --no-color' /dev/null)
+    [[ $session == *'FUN> Sqrt[49]'*'X 1  7'* ]]
     session=$(printf 'sqrt(81)\n/mode fun\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-color' /dev/null)
     [[ $session == *'ALG> sqrt(81)'*'X 1  9'*'FUN> /quit'* ]]

@@ -1093,6 +1093,12 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
 
     (state / "config").write_text("entry_mode = fun\n")
     (state / "startup.rpn").write_text("123 2 *\n")
+    with launch("--fresh", "--mode", "alg") as t:
+        t.expect(b"ALG DEG")
+        t.expect(b"246")
+        t.send(b"sqrt(81)\r\x0c")
+        t.expect("sqrt(81)  →  9".encode())
+        t.send(b"\x04")
     with launch("--fresh") as t:
         t.expect(b"FUN RAD")
         t.expect(b"246")

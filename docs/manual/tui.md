@@ -14,7 +14,8 @@ Use `/mode alg` to enter `sqrt(3^2+4^2)` and `/mode rpn` to resume stack command
 Use `/mode fun` for case-sensitive calls such as `Sin[Pi/2]` in radians.
 The status line shows the [entry mode](cli.md#entry-modes).
 Use `/config set entry_mode fun` to [start in FUN](sessions.md#startup-configuration)
-on future TUI and CLI launches.
+on future TUI and CLI launches. To override that preference once, run
+`omarpn-tui --mode alg` (or choose `rpn` or `fun`).
 
 The upper-right corner shows the version when space permits. Run
 `omarpn-tui --version` or `omarpn-tui -v` to check it without starting the TUI.

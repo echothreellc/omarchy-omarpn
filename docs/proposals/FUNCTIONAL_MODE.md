@@ -34,7 +34,8 @@ Follow the [algebraic entry proposal](ALGEBRAIC_MODE.md#dedicated-algebraic-mode
 for switching at a fresh prompt. Show FUN in the CLI prompt and TUI status
 line. Repeating `/mode fun` is harmless. The mode survives session switches until
 exit. Switching leaves LAST X, undo history and saved sessions untouched.
-Keep bare `fun` available as a user name. Desktop controls, batch input,
+Keep bare `fun` available as a user name. Use `--mode fun` for one launch
+or explicit batch input. Desktop controls, unflagged batch input,
 startup scripts, programs and transfers keep their existing syntax.
 
 ## FUN.1 — Numerical expressions
