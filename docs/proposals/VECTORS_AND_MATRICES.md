@@ -225,7 +225,7 @@ Tests compare reconstruction, orthogonality and repeated-value subspaces.
 
 #### 7D. Schur decomposition and real eigenpairs
 
-Implemented [SCHUR, EGV and EGVL](../manual/matrices.md#schur-decomposition-and-real-eigenpairs)
+Implemented [SCHUR, EGV and EGVL](../manual/matrices.md#schur-decomposition-and-eigenpairs)
 for square real matrices. See the HP 48G User’s Guide on
 [eigenvectors](https://www.hp.com/ctg/Manual/c00442262.pdf#page=185) and
 [Schur form](https://www.hp.com/ctg/Manual/c00442262.pdf#page=186).
@@ -235,19 +235,38 @@ The Schur iteration uses 2,048-bit GMP floats. If a block fails to split
 within 512 sweeps the command reports `Undefined result` and rolls back.
 EGV returns right eigenvectors in columns then the EGVL vector. A largest
 component is scaled to +1. Defective matrices may repeat columns.
-Both eigenvalue commands reject complex pairs until Phase 8.
+Phase 8 extends both eigenvalue commands to complex pairs.
 
 ### 8. Complex vectors and matrices
 
-Phase 8 is a separate extension to the completed seven-phase plan.
-See the [roadmap](../../ROADMAP.md#vectors-and-matrices) for milestone status.
-Verify HP 48GX behavior using the
-[command verification guide](../development/DEVELOPMENT.md#command-verification).
+All [six milestones](../../ROADMAP.md#vectors-and-matrices) are implemented.
+The [manual](../manual/matrices.md) covers entry, calculations and interchange.
+The keypad and three-column F7 layout remain unchanged. The compatibility
+checks follow the [command verification guide](../development/DEVELOPMENT.md#command-verification).
 
-Prefer existing keys and shortcuts throughout Phase 8. Keep the balanced
-three-column F7 layout and adapt Matrix Writer for complex cell entry.
-After verifying HP 48GX behavior, check whether TRN and CONJ together
-cover both transpose operations before considering a dedicated command.
+#### HP 48GX checks
+
+The x48ng GX emulator returned the following results. The regression
+cases in [tests/cli.sh](../../tests/cli.sh) use the same operands.
+
+| Input | Result |
+| --- | --- |
+| `[(1,2)] [(3,4)] DOT` | `(-5,10)` (neither operand conjugated) |
+| `[3 (0,4)] ABS` | `5` |
+| `[[(1,2) 3]] TRN` | `[[(1,-2)][(3,0)]]` |
+| `[[(1,2) 3]] CONJ` | `[[(1,-2) (3,0)]]` |
+| `[[(1,2) 3][4 5]] DET` | `(-7,10)` |
+| `[[0 -1][1 0]] EGVL` | the pair ±i |
+| `[[1 2]] CONJ` | `[[1 2]]` |
+| `[[(1,2) 3]] [1 2] * 1 GET` | `(7,2)` |
+| `[(0,1) 2] [[1][1]] LSQ 1 GET` | `(1,0.5)` |
+| `[[(1,1) 2][3 4]] SVL` | approximately `[5.508250365 0.8118977278]` |
+
+Use TRN followed by CONJ for ordinary transpose of a complex matrix.
+No extra key or command is necessary. For `[(5,1) (11,-2)] [[(1,1) 2][3 (4,-1)]] /`,
+the GX confirmed a solution within `1E-9` of `[1 2]`. Rational elimination
+gives `[(1,0) (2,0)]` exactly. Check decompositions by reconstruction
+because valid bases and eigenvalue order can differ.
 
 #### 8A. Entry, storage and display
 
@@ -278,17 +297,20 @@ and identify any OmaRPN extensions.
 
 #### 8D. Determinants, inverses and linear systems
 
-Extend determinants, inverses, square solves and least squares to complex
-operands. Check inverse products, solution residuals and minimum-norm
-solutions against independent references. Include singular, rank-deficient
-and nearly dependent inputs.
+Determinants retain the complex phase by eliminating complex rows directly.
+Solves and inverses use the real block matrix `[[Re A, −Im A], [Im A, Re A]]`.
+This preserves the Euclidean norm for least squares, including rank-deficient
+systems. Elimination and projections use exact rationals until each result
+coordinate is stored. Rank, condition number and RREF remain real-only.
 
 #### 8E. Complex decompositions and eigenpairs
 
-Extend the Phase 7 decompositions to complex matrices. Verify factor order,
-reconstruction and unitarity where applicable. Support complex eigenpairs
-of real matrices while preserving real Schur blocks for real input.
-Check `[[0 -1][1 0]]` against eigenvalues ±i and verify each residual A v − λ v.
+Complex factors use 512-bit MPC arithmetic. QR applies column pivoting and
+unitary rotations. LQ uses the adjoint. SVD uses one-sided Jacobi rotations.
+The shifted QR iteration for complex Schur form also supplies eigenvectors
+by back substitution. Real SCHUR keeps its 2 × 2 blocks. EGV and EGVL
+support complex conjugate pairs for real input. The [reference tests](../../tests/complex_arrays.py)
+check reconstruction, unitarity and eigenpair residuals.
 
 #### 8F. Matrix Writer and compatibility audit
 
@@ -297,6 +319,16 @@ full-precision rectangular pairs even in POLAR mode. Test editing, paste,
 copy and session restore across desktop and CLI. Audit HP 48GX behavior,
 program interchange, CLI highlighting, completion, help and examples.
 Document intentional differences and run the numerical and release checks.
+
+#### MCP compatibility
+
+The [MCP array tools](../manual/mcp.md#vectors) keep their real decimal
+cell schemas and bounded operation lists. The scalar complex tool takes
+separate real and imaginary strings. Extending array access to agents
+would need a [separate review](MCP-MATH.md#complex-arrays-after-phase-8) of input and output shapes, operation
+discovery, component precision, work limits and cancellation. In particular,
+the CLI can return complex eigenpairs of real matrices while the MCP
+`calculate_matrix` tool restricts EGVL to a real domain.
 
 ## Shared presentation and interchange
 

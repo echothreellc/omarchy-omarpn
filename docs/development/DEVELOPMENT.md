@@ -144,7 +144,13 @@ bin/numeric-test --count 2000 --seed 73
 bin/numeric-test --seed 4829107 --case 15186
 ```
 
-Every run starts with fixed boundary checks. Subsequent cases cycle through
+To check complex linear algebra separately, run `bin/build` and then
+`PYTHONPATH=build/numeric-deps MPMATH_NOGMPY=1 python3 -B tests/complex_arrays.py`.
+This uses 85-digit references for square and rectangular matrices. It
+compares solves, inverses, determinants and singular values, and checks
+factor reconstruction, unitarity and eigenpair residuals from typed CLI output.
+
+Every `bin/numeric-test` run starts with fixed boundary checks. Subsequent cases cycle through
 arithmetic, extreme exponents, cancellation, chained operations, exact
 fractions, statistics, roots, powers, logs, exponentials, trigonometry,
 hyperbolic functions, factorials, domain errors, rectangular complex arithmetic,

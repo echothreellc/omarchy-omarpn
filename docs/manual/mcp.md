@@ -43,6 +43,12 @@ the exponent limit still applies.
 For example `{"tokens":[{"real":"3","imaginary":"4"},{"real":"1","imaginary":"2"},"/"]}`
 gives 2.2 − 0.4i. A zero divisor fails.
 
+Complex support in MCP is limited to scalars. Both `calculate_vector`
+and `calculate_matrix` require real decimal strings in every cell. A
+rectangular pair such as `(3,4)` or a `{real, imaginary}` object is invalid
+there. Use the [desktop, CLI or TUI](matrices.md) for complex arrays
+and for matrices with complex eigenvalues.
+
 `calculate_statistics` accepts 1–1024 observations followed by `mean` or
 `median`. Sample `var` and `sdev` require at least two. For example
 `{"tokens":[["1","4","7"],"sdev"]}` gives 3. For a normal upper tail

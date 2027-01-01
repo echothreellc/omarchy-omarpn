@@ -106,11 +106,11 @@ parametric plots for later.
 **Goal.** Solve complex linear systems using the same stack conventions as
 real matrices.
 
-1. Implement [complex array phases 8A–8D](#vectors-and-matrices) in order,
-   from entry and storage through arithmetic, transpose and linear systems.
-2. Check compatibility and Matrix Writer support. Split advanced
-   decompositions and eigenpairs into a follow-up if they need more
-   numerical qualification.
+[Complex array milestones 8A–8F](#vectors-and-matrices) are implemented,
+including Matrix Writer, decompositions and eigenpairs. Repeat the
+[numerical checks](docs/development/DEVELOPMENT.md#numerical-differential-testing)
+on the release candidate. The [MCP compatibility review](docs/proposals/MCP-MATH.md#complex-arrays-after-phase-8)
+is separate from calculator support.
 
 **Ready when** a user can enter, save, restore and solve a complex system,
 then verify the solution by multiplication. Check independent references,

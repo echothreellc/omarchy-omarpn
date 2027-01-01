@@ -208,6 +208,11 @@ def verify(client):
     def matrix(*tokens):
         return call("calculate_matrix", list(tokens))
 
+    # The calculator accepts complex arrays. These MCP contracts remain real.
+    for cell in ("(3,4)", {"real": "3", "imaginary": "4"}):
+        assert not vector(["1", cell], "abs")["ok"]
+        assert not matrix([[cell]], "det")["ok"]
+
     left = [["1", "2", "3"], ["-4", "5", "6"]]
     right = [["2", "0"], ["0", "3"], ["1", "1"]]
     for a, b in ((left, right), (right, left)):
