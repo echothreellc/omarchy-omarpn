@@ -15,7 +15,7 @@ from mcp_stdio import frame, calculate
 
 CORPUS = Path(__file__).with_suffix(".json").read_bytes()
 DIGEST = sha256(CORPUS).hexdigest()
-if DIGEST != "3df4453652bb2593dc8d6cc1ba25cdd557e8043e96a4770e23a6745339ebb32c":
+if DIGEST != "4b94f68f1d6e5748332db183ef250cad69baa479a1d02972da496c1789f648b4":
     raise SystemExit("Review changed pilot prompts before running")
 DATA = json.loads(CORPUS)
 
