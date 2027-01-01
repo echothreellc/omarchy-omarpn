@@ -1634,18 +1634,18 @@ namespace {
 // Norms and rotation coefficients use the same precision as the factors.
 struct Z {
     mpc_t z;
-    Z(long value = 0) {
+    Z(long value = 0) noexcept {
         mpc_init2(z, 512);
         mpc_set_si(z, value, MPC_RNDNN);
     }
-    Z(const Z &other) : Z() { mpc_set(z, other.z, MPC_RNDNN); }
-    Z &operator=(const Z &other) {
+    Z(const Z &other) noexcept : Z() { mpc_set(z, other.z, MPC_RNDNN); }
+    Z &operator=(const Z &other) noexcept {
         mpc_set(z, other.z, MPC_RNDNN);
         return *this;
     }
     ~Z() { mpc_clear(z); }
     bool zero() const { return mpc_cmp_si(z, 0) == 0; }
-    Z conj() const { Z r; mpc_conj(r.z, z, MPC_RNDNN); return r; }
+    Z conj() const noexcept { Z r; mpc_conj(r.z, z, MPC_RNDNN); return r; }
     Z root() const { Z r; mpc_sqrt(r.z, z, MPC_RNDNN); return r; }
     Z norm() const { Z r; mpc_norm(mpc_realref(r.z), z, nearest); return r; }
     bool negative() const { return mpfr_sgn(mpc_realref(z)) < 0; }
@@ -1786,6 +1786,7 @@ QList<ZFactor> complexSVD(ZMatrix a, bool valuesOnly) {
             }
         }
         if (!changed) break;
+        if (sweep == 99) return {};
     }
     ZRow sigma(n);
     for (int j = 0; j < n; ++j) {

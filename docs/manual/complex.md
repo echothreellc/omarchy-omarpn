@@ -1,6 +1,6 @@
 # Complex numbers
 
-[← Number bases and bit operations](bases.md) · [Manual](README.md) · [Real vectors and matrices →](matrices.md)
+[← Number bases and bit operations](bases.md) · [Manual](README.md) · [Vectors and matrices →](matrices.md)
 
 [Complex roots, powers and logarithms](#complex-roots-powers-and-logarithms) · [Complex trigonometry and hyperbolic functions](#complex-trigonometry-and-hyperbolic-functions) · [Desktop complex numbers](#desktop-complex-numbers)
 
@@ -198,4 +198,4 @@ See [Complex numbers](#complex-numbers) for arithmetic and precision.
 
 ---
 
-[← Number bases and bit operations](bases.md) · [Manual](README.md) · [Real vectors and matrices →](matrices.md)
+[← Number bases and bit operations](bases.md) · [Manual](README.md) · [Vectors and matrices →](matrices.md)

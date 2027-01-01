@@ -202,7 +202,7 @@ and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-o
 - [x] [8C. Complex matrix arithmetic and transpose](docs/proposals/VECTORS_AND_MATRICES.md#8c-complex-matrix-arithmetic-and-transpose)
 - [x] [8D. Determinants, inverses and linear systems](docs/proposals/VECTORS_AND_MATRICES.md#8d-determinants-inverses-and-linear-systems)
 - [x] [8E. Complex decompositions and eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#8e-complex-decompositions-and-eigenpairs)
-- [ ] [8F. Matrix Writer and compatibility audit](docs/proposals/VECTORS_AND_MATRICES.md#8f-matrix-writer-and-compatibility-audit)
+- [x] [8F. Matrix Writer and compatibility audit](docs/proposals/VECTORS_AND_MATRICES.md#8f-matrix-writer-and-compatibility-audit)
 
 ## Statistics
 

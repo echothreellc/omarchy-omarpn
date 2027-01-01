@@ -850,7 +850,7 @@ QVariantMap Backend::inspectValue(const Value &value) const {
                 {"coordinate", value.isMatrix() ? QString("[%1,%2]").arg(row).arg(column)
                                                 : QString("[%1]").arg(column)},
                 {"display", displayed.at(i)}, {"literal", stored.at(i)},
-                {"decimal", item.text}, {"fraction", item.fraction}});
+                {"decimal", item.isComplex() ? stored.at(i) : item.text}, {"fraction", item.fraction}});
         }
         fields.insert("cells", cells);
         QStringList table;
@@ -1313,6 +1313,8 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     if (put) {
         if (object->isArray() && !replacement.prepareCell()) return tr("Invalid number");
         auto updated = *object;
+        if (object->complexArray() && !replacement.isComplex())
+            replacement = Value::complex(replacement.text, "0");
         updated.items[index - 1] = replacement;
         if (updated.isArray()) updated.promoteCells();
         int budget = listLimit;
@@ -1584,7 +1586,7 @@ QString Backend::lineCommand(const QString &key, int &remaining) {
         const auto &source = args[1];
         if (array.items.size() + source.items.size() > arrayLimit) return tr("Invalid array dimensions");
         if (array.isMatrix() && source.isVector()) parts.insert(index, source);
-        else if (array.isVector() && source.isUnitlessReal()) parts.insert(index, source);
+        else if (array.isVector() && (source.isUnitlessReal() || source.isComplex())) parts.insert(index, source);
         else if (array.isMatrix() && source.isMatrix()) {
             QList<Value> added;
             source.appendLines(added, column);
@@ -1636,8 +1638,11 @@ QString Backend::blockCommand(bool replace, int &remaining) {
     for (int i = 0; i < rows; ++i) {
         for (int j = 0; j < columns; ++j) {
             const int offset = start + i * array.columns + j;
-            if (replace) result.items[offset] = x.items[i * columns + j];
-            else result.items.append(array.items[offset]);
+            if (replace) {
+                const auto &cell = x.items[i * columns + j];
+                result.items[offset] = array.complexArray() && !cell.isComplex()
+                    ? Value::complex(cell.text, "0") : cell;
+            } else result.items.append(array.items[offset]);
         }
     }
     result.promoteCells();
@@ -1668,7 +1673,7 @@ QString Backend::factorMatrix(const QString &key, int depth, int &remaining) {
         cells.clear();
         for (const auto &cell : a.items) cells.append(cell.coordinates());
         const auto results = Decimal::complexFactor(key, cells, n);
-        if (results.isEmpty()) return key == "lu" ? tr("Singular matrix") : tr("Invalid number");
+        if (results.isEmpty()) return key == "lu" ? tr("Singular matrix") : mathMessage(Decimal::Error::Undefined);
         state.takeArgs(1);
         for (int i = 0; i < results.size(); ++i) {
             const bool vector = (valuesOnly || eigen || key == "svd") && i == outputs - 1;
@@ -1833,6 +1838,10 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     if (key == "cross" && n != 3) return tr("CROSS requires two 3D vectors");
     if ((remaining -= n) < 0) return tr("Program limit exceeded");
 
+    if (key == "conj" && !complex) {
+        stack.append(left);
+        return {};
+    }
     if (key == "dot" || key == "abs") {
         QStringList y;
         for (const auto &cell : left.items) {
@@ -2400,7 +2409,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return linearSystem(key, depth, remaining);
     if (key == "*" && s.at(s.size() - 2).isMatrix() && s.last().isArray())
         return matrixProduct(depth, remaining);
-    if ((key == "conj" && s.last().complexArray()) || product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||
+    if ((key == "conj" && s.last().isArray()) || product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||
         ((key == "+" || key == "-" || key == "*" || key == "/") &&
          (s.last().isArray() || s.at(s.size() - 2).isArray())))
         return arrayCommand(key, binary, remaining);

@@ -126,7 +126,7 @@ Reply Workspace::transfer(const QString &line) {
             if (!engine.readArray(rows, vector, stats) || vector != (type == "vector"))
                 error = QObject::tr("Invalid array");
             else if (rows.isEmpty()) error = QObject::tr("No observations");
-            else for (const auto &row : rows) data += row.join(csv ? ',' : '\t').toUtf8() + '\n';
+            else for (const auto &row : rows) data += ArrayTable::formatRow(row, csv).toUtf8() + '\n';
         }
         if (error.isEmpty()) error = writeFile(path, data, *this);
         return reply;
@@ -146,7 +146,7 @@ Reply Workspace::transfer(const QString &line) {
     if (object) error = engine.importObject(data);
     else if (!data.isValidUtf8() || data.contains('\0')) error = QObject::tr("Invalid transfer file");
     else if (data.count('\n') > Backend::arrayLimit || data.count('\r') > Backend::arrayLimit ||
-             data.count(csv ? ',' : '\t') >= Backend::arrayLimit)
+             data.count(csv ? ',' : '\t') >= (csv ? 2 : 1) * Backend::arrayLimit)
         error = QObject::tr("Invalid array dimensions");
     else {
         ArrayGrid grid;

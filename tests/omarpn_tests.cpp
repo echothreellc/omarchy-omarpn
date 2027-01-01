@@ -6904,6 +6904,16 @@ private slots:
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
         QTRY_COMPARE(item(stack, "stack-value-0")->property("text").toString(), "[[1 2] \n [3 4]]");
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_E);
+        QGuiApplication::clipboard()->setText("(1.25,-2)");
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QTRY_COMPARE(field->property("text").toString(), "(1.25,-2)");
+        click("matrix-ok");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "[[(1.25,-2) (2,0)][(3,0) (4,0)]]");
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         const auto before = b.saveWithHistory();
         QTest::keyClick(window, Qt::Key_F7);
         QTRY_VERIFY(menu->property("opened").toBool());

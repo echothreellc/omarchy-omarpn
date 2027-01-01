@@ -201,6 +201,9 @@ assert d["rows"]["2"]["items"]["0"]["values"] == ["3"]
 [[ $("$cli" '[(0,1) 0 0] [0 1 0] cross') == '[(0,0) (0,0) (0,1)]' ]]
 [[ $("$cli" '[1] (0,1) * (0,1) /') == '[(1,0)]' ]]
 # HP 48G User's Guide 14-9–11. x48ng GX conjugates during TRN.
+[[ $("$cli" '[[1 2]] conj') == '[[1 2]]' ]]
+[[ $("$cli" '[(0,1) 2] [[1][1]] lsq') == '[(1,0.5)]' ]]
+[[ $("$cli" '[[(1,1) 2][3 4]] svl') == '[5.508250365 0.8118977278]' ]]
 [[ $("$cli" '[[(1,2) 3]] trn') == '[[(1,-2)][(3,0)]]' ]]
 [[ $("$cli" '[[(1,2) 3]] trn conj') == '[[(1,2)][(3,0)]]' ]]
 [[ $("$cli" '[[(1,2) 3]] [1 2] *') == '[(7,2)]' ]]
@@ -275,6 +278,13 @@ PY
 [[ $("$cli" '[[(1,1) 2][(2,2) 4]] svl') == '[5.477225575 0]' ]]
 [[ $("$cli" '[[1 1e-600][-1e-600 1]] egvl') == '[(1,1e-600) (1,-1e-600)]' ]]
 [[ $("$cli" '[[(1,0) 1][0 1]] egv') == '[(1,0) (1,0)]' ]]
+[[ $("$cli" '[[(2,0) 1][4 2]] svl') == '[5 0]' ]]
+[[ $("$cli" '[[0 (0,1)][1 0]] det') == '(0,-1)' ]]
+[[ $("$cli" '[[(1,2) 3][4 5]] trace') == '(6,2)' ]]
+[[ $("$cli" '[(1,2)] 1 3 put') == '[(3,0)]' ]]
+[[ $("$cli" '[(1,2)] 1 [3] repl') == '[(3,0)]' ]]
+[[ $("$cli" '[1] (2,3) 1 row+') == '[(2,3) (1,0)]' ]]
+[[ $("$cli" '[[(1,1) 2][3 (4,-1)]] [(5,1) (11,-2)] 2 pick / *') == '[(5,1) (11,-2)]' ]]
 for bad in '[(1,)]' '[1 clear 2]' '[[1 2][3]]' '[1 2'; do
     if "$cli" --json "42 $bad" >"$XDG_STATE_HOME/bad-array"; then exit 1; fi
     grep -Fq '"rows":["42"]' "$XDG_STATE_HOME/bad-array"
@@ -491,6 +501,9 @@ done
 # HP 48 Handbook pp. 46–47. Round-trip T(3) without executing the source.
 transfer="$XDG_STATE_HOME/program.asc"
 native="$XDG_STATE_HOME/portable.rpn"
+echo '<< [[(1,2) 3]] trn conj >>' > "$native"
+"$cli" --export-hp48 "$native" > "$transfer"
+[[ $("$cli" "$("$cli" --import-hp48 "$transfer") eval") == '[[(1,2)][(3,0)]]' ]]
 echo '<< [[1 2][3 4]] ->row row-> ->col col-> -3 1 2 rcij >>' > "$native"
 "$cli" --export-hp48 "$native" > "$transfer"
 [[ $(cat "$transfer") == *'\141ROW ROW\141 \141COL COL\141 -3 1 2 RCIJ'* ]]
@@ -1375,14 +1388,14 @@ EOF
         NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/models" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null)
     [[ $session == *$'\033[1;32m24\033[0m'* ]]
     # Exercise the live editor, including the last repaint before Return.
-    session=$(printf '%s\n' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
+    session=$(printf '%s\n' '[1 (3,4)]' '[(1,)]' '[1/2  -2e3]' '[[3][4]] qr' '{[[1 2] [3 4]] [5 6]}' \
         '[[1][2 3]]' '[1 dup]' '[1_m]' '(2,-3e4)' '(1,)' 'π/2' '1/0' '1/2_m' \
         '#2b' 'hex #FF #101b' '#A' 'dec' '<< hex #FA >> #FF' '"[1 dup]"' "'1 + 2'" '/quit' |
         NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
-    for literal in '[1/2  -2e3]' '[[1 2] [3 4]]' '[5 6]' '(2,-3e4)' 'π/2' '#FF' '#101b' '#A' '#FA'; do
+    for literal in '[1 (3,4)]' '[1/2  -2e3]' '[[1 2] [3 4]]' '[5 6]' '(2,-3e4)' 'π/2' '#FF' '#101b' '#A' '#FA'; do
         [[ $session == *$'\033[32m'"$literal"$'\033[0m'* ]]
     done
-    for literal in '[[1][2 3]]' '[1 dup]' '[1_m]' '(1,)' '1/0' '#2b' '#FF'; do
+    for literal in '[(1,)]' '[[1][2 3]]' '[1 dup]' '[1_m]' '(1,)' '1/0' '#2b' '#FF'; do
         [[ $session == *$'\033[31m'"$literal"$'\033[0m'* ]]
     done
     [[ $session == *$'\033[32m[[3][4]]\033[0m \033[36mqr\033[0m'* ]]
@@ -1391,6 +1404,8 @@ EOF
     printf 'highlight = off\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
     llm=$(printf '/llm status\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $llm == *'llm = off'* && $llm != *$'\033[36m/llm'* ]]
+    session=$(printf '[3 (0,4)] abs\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
+    [[ $session == *$'\033[1;32m5\033[0m'* && $session != *$'\033[32m[3 (0,4)]'* ]]
     session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\n2 4 2 utpf\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
@@ -1594,6 +1609,7 @@ EOF
     session=$(printf '[1 (3,4)]\n[(1,)]\n/history\n/quit\n' |
         XDG_STATE_HOME="$original_state_home/complex-array" run_session)
     [[ $session == *'Invalid array'*'[1 (3,4)]'* ]]
+    [[ $(cat "$original_state_home/complex-array/omarpn-cli/history") == $'[1 (3,4)]\n[(1,)]' ]]
     session=$(printf '[[1/3 2][3 4]]\n/session copy first\n/session copy second --full\n/session use first\nstack\n/session use second\nundo\nredo\nstack\n/quit\n' |
         XDG_STATE_HOME="$original_state_home/arrays" run_session)
     [[ $session == *'Switched to session first'*$'X 1  Matrix (2 × 2)\r\n            1  2\r\n       1  1/3  2\r\n       2    3  4'*'Switched to session second'*$'X 1  Matrix (2 × 2)\r\n            1  2\r\n       1  1/3  2\r\n       2    3  4'* ]]

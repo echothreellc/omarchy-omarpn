@@ -143,6 +143,15 @@ int main(int argc, char **argv) try {
         CHECK(bytes(table) == "5,6\n"); // No confirmation handler means no overwrite.
         CHECK(reader.submit("/export stats " + tsv + ".csv").evaluation.ok());
         CHECK(bytes(tsv + ".csv") == "1,2.5\n3,4\n");
+        const auto pairs = root.filePath("pairs.csv");
+        CHECK(writer.submit("[[(1.25,-2) 3]]").evaluation.ok());
+        CHECK(writer.submit("/export matrix " + pairs).evaluation.ok());
+        CHECK(bytes(pairs) == "\"(1.25,-2)\",\"(3,0)\"\n");
+        CHECK(reader.submit("/import matrix " + pairs).evaluation.ok());
+        CHECK(destination.rows(true).last() == "[[(1.25,-2) (3,0)]]");
+        CHECK(!reader.submit("/import stats " + pairs).evaluation.ok());
+        CHECK(reader.submit("undo").evaluation.ok());
+        CHECK(writer.submit("drop").evaluation.ok());
         const auto safe = destination.saveWithHistory();
         for (const QByteArray &bad : QList<QByteArray>{"1\t2\n3", "1\tclear", "", "1\n\n2",
                                                       QByteArray("1\t2\0", 4), "1\t2\n3\t\xc3"}) {

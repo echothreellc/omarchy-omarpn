@@ -1,6 +1,6 @@
 # Statistics
 
-[← Real vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)
+[← Vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)
 
 [Editing data in the TUI](#editing-data-in-the-tui) · [Desktop statistics menu](#desktop-statistics-menu) · [Correlation and covariance](#correlation-and-covariance) · [Linear regression and prediction](#linear-regression-and-prediction) · [Nonlinear fitting and model selection](#nonlinear-fitting-and-model-selection) · [Upper-tail probabilities](#upper-tail-probabilities)
 
@@ -270,4 +270,4 @@ Student’s t test with 9 degrees of freedom and observed t = −2, use
 
 ---
 
-[← Real vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)
+[← Vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)

@@ -2,7 +2,7 @@
 
 [← Complex numbers](complex.md) · [Manual](README.md) · [Statistics →](statistics.md)
 
-[Matrix Writer](#matrix-writer) · [TUI Matrix Writer](#tui-matrix-writer) · [Array entry and storage](#array-entry-and-storage) · [Vector calculations](#vector-calculations) · [Matrix calculations and indexing](#matrix-calculations-and-indexing) · [Rows, columns and submatrices](#rows-columns-and-submatrices) · [Determinants, inverses and linear systems](#determinants-inverses-and-linear-systems) · [Rank, conditioning and row reduction](#rank-conditioning-and-row-reduction) · [LU, LQ and QR decompositions](#lu-lq-and-qr-decompositions) · [Singular values and SVD](#singular-values-and-svd) · [Schur decomposition and real eigenpairs](#schur-decomposition-and-real-eigenpairs)
+[Matrix Writer](#matrix-writer) · [TUI Matrix Writer](#tui-matrix-writer) · [Array entry and storage](#array-entry-and-storage) · [Vector calculations](#vector-calculations) · [Matrix calculations and indexing](#matrix-calculations-and-indexing) · [Rows, columns and submatrices](#rows-columns-and-submatrices) · [Determinants, inverses and linear systems](#determinants-inverses-and-linear-systems) · [Rank, conditioning and row reduction](#rank-conditioning-and-row-reduction) · [LU, LQ and QR decompositions](#lu-lq-and-qr-decompositions) · [Singular values and SVD](#singular-values-and-svd) · [Schur decomposition and eigenpairs](#schur-decomposition-and-eigenpairs)
 
 ## Matrix Writer
 
@@ -15,7 +15,7 @@ array commands on the stack, including [vector magnitude (ABS)](#vector-calculat
 transpose, determinant, least squares,
 [LU, LQ and QR](#lu-lq-and-qr-decompositions),
 [SVL and SVD](#singular-values-and-svd), and
-[SCHUR, EGV and EGVL](#schur-decomposition-and-real-eigenpairs).
+[SCHUR, EGV and EGVL](#schur-decomposition-and-eigenpairs).
 
 A matrix in **X** can use up to four display lines while occupying one
 stack level. Other matrices show one line. Starting a number temporarily
@@ -43,6 +43,11 @@ and fractions such as `1/3`. **Keypad** shows or hides the touch keys.
 **+ Row** and **+ Col** insert after the
 selection. **− Row** and **− Col** remove the selected row or column.
 Vectors use only the column controls.
+
+Enter a complex cell as `(3,4)` with the keyboard or paste it. Desktop and
+TUI writers use full-precision rectangular pairs even in POLAR mode.
+Use a decimal point within each coordinate. CSV export quotes complex
+fields, for example `"(1.25,-2)","(3,0)"`. TSV uses the pairs directly.
 
 Copy a rectangle from a spreadsheet and choose **Paste**. The writer starts
 in **TSV** mode with tabs between cells and newlines between rows. Both
@@ -84,7 +89,7 @@ controls. The grid keeps the active cell visible as the window changes size.
 
 Use your terminal’s bracketed paste shortcut while navigating the grid.
 A tab anywhere in the block selects TSV. Otherwise commas separate fields.
-Each row must have the same number of real values. Paste starts at the
+Each row must have the same number of values. Paste starts at the
 selected cell and expands the draft as needed. A malformed block leaves
 the draft unchanged. An invalid value reports its destination row and
 column. To use a decimal comma in a single value, press Enter to edit it.
@@ -135,9 +140,12 @@ The desktop shows dimensions for long vectors and a
 [matrix preview](#matrix-writer) for matrices.
 Use `/full`, `--full` or the desktop Stack Inspector to see every element.
 Copy preserves full precision and exact fractions. In JSON, `typed.rows`
-uses zero-based keys. Each array has a type, shape and string values in
+uses zero-based keys. Real arrays have a type, shape and string values in
 row order, for example
 `{"type":"matrix","shape":[1,2],"values":[["1/3","2"]]}`.
+In a complex array each value is a rectangular record such as
+`{"type":"complex","real":"3","imaginary":"4"}`. Promotion converts
+exact fractions to their stored decimal coordinates.
 
 ## Vector calculations
 
@@ -177,7 +185,7 @@ omarpn-cli "[1 2 3] u sto [4 5 6] v sto 'cross(u,v)' eval"      # [-3 6 -3]
 ## Matrix calculations and indexing
 
 For complex matrices, `trn` gives the conjugate transpose as on the HP 48GX.
-Use `trn conj` for ordinary transpose. Matrix multiplication uses ordinary
+Use `trn conj` for ordinary transpose. On a real array `conj` leaves every cell unchanged. Matrix multiplication uses ordinary
 products without conjugation.
 
 For `y x *`, the columns of **y** must match the rows of **x**. The product
@@ -360,7 +368,7 @@ require division by zero, as in `[[0 1][0 2]] lu`, OmaRPN reports
 
 `lq` pivots rows and leaves zeros above the diagonal of L. `qr` pivots
 columns and leaves zeros below the diagonal of R. Both return a full
-orthogonal Q, even for rank-deficient inputs. Signs and the order of
+unitary Q (orthogonal for real input), even for rank-deficient inputs. Signs and the order of
 tied pivots can vary between implementations.
 
 ```text
@@ -381,7 +389,7 @@ the same vector in X. The other two results follow the HP 48 stack order.
 | Level | Result | Shape |
 | --- | --- | --- |
 | 3 | U, left singular vectors in columns | m × m |
-| 2 | Vᵀ, right singular vectors in rows | n × n |
+| 2 | Vᴴ, conjugated right singular vectors in rows | n × n |
 | 1 (X) | Singular values | min(m, n) elements |
 
 For example, run `omarpn-cli '[[0 4 0][0 0 3]] svd stack'`.
@@ -399,16 +407,16 @@ Signs can differ between calculators, and repeated or zero singular values
 can give different orthonormal bases.
 
 `svl` accepts matrices up to the 1,024-cell limit. For `svd`, both dimensions
-must be at most 32 so the full orthogonal matrices fit.
+must be at most 32 so the full unitary matrices fit.
 
-## Schur decomposition and real eigenpairs
+## Schur decomposition and eigenpairs
 
 These commands take a real or complex square matrix A up to 32 × 32. In stack
 examples, X is on the right.
 
 | Command | Stack result | Meaning |
 | --- | --- | --- |
-| `schur` | Q T | A = Q T Qᵀ, with Q orthogonal |
+| `schur` | Q T | A = Q T Qᴴ, with Q unitary |
 | `egv` | V λ | Each column of V is a right eigenvector for the corresponding entry of λ |
 | `egvl` | λ | The same eigenvalues in the same order, including repetitions |
 

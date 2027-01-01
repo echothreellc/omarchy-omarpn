@@ -212,6 +212,8 @@ numeric literals in green, names and quoted text in yellow, and units in
 magenta. Numeric literals include fractions, complex numbers, integer
 words, vectors and matrices. The editor checks each array as a whole.
 For example, `[[3][4]] qr` shows the matrix in green and `qr` in cyan.
+Complex pairs work inside arrays. For example, `[3 (0,4)] abs` gives 5.
+See [vectors and matrices](matrices.md) for storage and editing.
 A ragged matrix like `[[1][2 3]]` stays red until the rows have equal length.
 
 Red also flags malformed numbers, unknown units and unexpected symbols.

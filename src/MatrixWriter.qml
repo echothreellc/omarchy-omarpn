@@ -26,7 +26,7 @@ ColumnLayout {
 
     function cellText(r: int, c: int): string {
         const text = draft.cell(r, c)
-        return comma ? text.replace(".", ",") : text
+        return comma && !text.startsWith("(") ? text.replace(".", ",") : text
     }
     function cancelCell(): bool {
         if (field.text === cellText(currentRow, currentColumn)) return false
@@ -189,7 +189,7 @@ ColumnLayout {
                 Label {
                     anchors.fill: parent
                     anchors.margins: 4 * writer.unit
-                    text: writer.comma ? tile.display.replace(".", ",") : tile.display
+                    text: writer.comma && !tile.display.startsWith("(") ? tile.display.replace(".", ",") : tile.display
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter

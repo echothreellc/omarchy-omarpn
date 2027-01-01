@@ -614,6 +614,12 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"2")
         t.send(b"\033\x04")
         t.expect(b"\033[?1049l")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"polar [[1 2]]\r\033[18~edit\r(3,4)\x0f\033[18~edit\r\x0c")
+        t.expect(b"(3,4)")
+        t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
     # Phase 8C resize and structural edits
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")

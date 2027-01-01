@@ -2,7 +2,7 @@
 
 OmaRPN is a scientific calculator for [Omarchy](https://omarchy.org/) that uses reverse Polish notation (RPN). Its desktop app and two terminal clients share a 100-level stack design and a [GNU MPFR](https://www.mpfr.org/) math engine with at least 512 bits of working precision.
 
-- Work with exact fractions, convert units, and calculate with complex numbers, vectors and matrices.
+- Work with exact fractions, convert units, and calculate with real and complex scalars, vectors and matrices.
 - Solve linear systems, fit curves to data, and perform bit operations in different number bases.
 - Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional [story problem solver](#story-problem-solver) that turns questions into RPN you can review.
 - Give an AI agent access to [stateless local calculations](docs/manual/mcp.md) with `omarpn-mcp`. Agents connect only when configured.
