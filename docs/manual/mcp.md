@@ -7,7 +7,11 @@ desktop and terminal sessions. All tools are stateless. Use
 `list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
 Only canonical tokens execute. Search terms are for discovery.
 
-`calculate` accepts decimal strings and `+`, `-`, `*`, `/`, `sqrt`, `^`,
+**Breaking change.** The scalar tool moved from `calculate` to
+`calculate_rpn`. Refresh `tools/list` or update hardcoded calls. The token
+arguments and result format are unchanged. The old name is unavailable.
+
+`calculate_rpn` accepts decimal strings and `+`, `-`, `*`, `/`, `sqrt`, `^`,
 `ln`, `log` (base ten), `pi`, `euler`, `sin`, `cos` and `tan`.
 Each calculation starts empty and returns one real value as a string. For example,
 `{"tokens":["3","3","*","4","4","*","+","sqrt"]}` returns 5.
@@ -66,7 +70,7 @@ the application version. There is no automatic downgrade.
 | Tool | Input | Successful structured content |
 | --- | --- | --- |
 | `list_operations` | Optional string `query` | `ok` and an `operations` array with canonical tokens, tools, inputs, results, limits and examples |
-| `calculate` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
+| `calculate_rpn` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
 | `calculate_quantity` | Quantities and operators | Quantity with `value` and `unit` |
 | `calculate_exact` | Integer or fraction tokens and operators | Reduced fraction with `numerator` and `denominator` |
 | `calculate_vector` | Vectors and an operator | Real or vector `value` |
@@ -356,11 +360,11 @@ the peak kinetic energy. Only the displayed results below are rounded.
 
 ### Check the tool calls
 
-Look for successful `calculate` and [`calculate_quantity`](#quantities)
+Look for successful `calculate_rpn` and [`calculate_quantity`](#quantities)
 calls in the agent's tool history or server log. Matching numbers alone
 cannot confirm that the agent used OmaRPN.
 
-For the first flight, these are example RPN inputs to `calculate`.
+For the first flight, these are example RPN inputs to `calculate_rpn`.
 Use `3` in place of `1.5` for the second flight.
 
 | Calculation | RPN |
@@ -426,7 +430,7 @@ At 0.02 radians even the ideal array exceeds the leakage limit.
 
 ### Check the tool calls
 
-Look for `calculate` calls with `"angleUnit":"rad"` and
+Look for `calculate_rpn` calls with `"angleUnit":"rad"` and
 `"significantDigits":64`. The weights are the coefficients of
 `(1 − z)⁸`. Setting `z = exp(iφ)` gives the ideal response
 `256 exp(4iφ) sin⁸(φ/2)`. The center receiver contributes an extra
@@ -436,7 +440,7 @@ the real amplitude `sin⁸(φ/2) + 70ε/256`.
 In the RPN below, substitute the **tokens** for each letter before sending
 the call. Use `0.02` in place of `0.01` for the second phase. Inlining keeps
 small results such as `3.906119793728278e-19` out of the input, since
-`calculate` accepts decimal literals without exponents.
+`calculate_rpn` accepts decimal literals without exponents.
 
 | Calculation | RPN |
 | --- | --- |

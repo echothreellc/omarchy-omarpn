@@ -77,8 +77,8 @@ QJsonArray tools(QJsonArray descriptions) {
 
 QJsonObject operation(QJsonObject entry) {
     const auto tool = entry["tool"].toString();
-    entry["tool"] = "calculate";
-    entry["domain"] = tool == "calculate" ? "scalar" : tool.mid(10);
+    entry["tool"] = "calculate_rpn";
+    entry["domain"] = tool == "calculate_rpn" ? "scalar" : tool.mid(10);
     auto keywords = entry["keywords"].toArray();
     keywords.append(entry["domain"]);
     entry["keywords"] = keywords;

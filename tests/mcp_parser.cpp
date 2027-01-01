@@ -89,7 +89,7 @@ int main() {
             ++failures;
         }
     };
-    test("call", R"({"jsonrpc":"2.0","id":9007199254740993,"method":"tools/call","params":{"name":"calculate","arguments":{"tokens":["3","4","+"]}}})", Result::Ok);
+    test("call", R"({"jsonrpc":"2.0","id":9007199254740993,"method":"tools/call","params":{"name":"calculate_rpn","arguments":{"tokens":["3","4","+"]}}})", Result::Ok);
     test("envelope", R"({"id":1,"id":2})", Result::Duplicate);
     test("arguments", R"({"params":{"arguments":{"tokens":[],"tok\u0065ns":[]}}})", Result::Duplicate);
     test("metadata", R"({"params":{"_meta":{"version":1,"version":2}}})", Result::Duplicate);

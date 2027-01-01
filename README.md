@@ -44,7 +44,7 @@ The model proposes an RPN calculation. OmaRPN runs it in isolation and previews 
 
 OmaRPN includes `omarpn-mcp`, a Model Context Protocol (MCP) server. [Connect an AI agent](docs/manual/mcp.md) to let it find supported operations and run high-precision calculations locally. Each calculation starts with an empty stack and leaves your desktop and terminal sessions untouched.
 
-Try asking your connected agent to “Use OmaRPN to calculate the square root of 2 to 30 significant digits.” The agent can call `calculate` with these arguments.
+Try asking your connected agent to “Use OmaRPN to calculate the square root of 2 to 30 significant digits.” The agent can call `calculate_rpn` with these arguments.
 
 ```json
 {"tokens":["2","sqrt"],"significantDigits":30}

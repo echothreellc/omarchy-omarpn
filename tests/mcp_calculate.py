@@ -13,7 +13,7 @@ from mcp_lifecycle import running
 def rpc(port, secret, method, **params):
     extra = headers(method)
     if method == "tools/call":
-        extra += b"Mcp-Name: calculate\r\n"
+        extra += b"Mcp-Name: calculate_rpn\r\n"
     body = json.dumps(message(method, **params)).encode()
     with connect(port) as client:
         client.sendall(request(port, secret, body, extra))
@@ -27,7 +27,7 @@ def rpc(port, secret, method, **params):
 
 
 def call(port, secret, **arguments):
-    result = rpc(port, secret, "tools/call", name="calculate", arguments=arguments)
+    result = rpc(port, secret, "tools/call", name="calculate_rpn", arguments=arguments)
     content = result["structuredContent"]
     assert result["isError"] is (not content["ok"])
     text, = result["content"]
@@ -39,7 +39,7 @@ def verify(port, secret):
     tools = rpc(port, secret, "tools/list")["tools"]
     assert [t["name"] for t in tools] == TOOLS
     tool = tools[0]
-    assert tool["name"] == "calculate" and tool["annotations"]["readOnlyHint"]
+    assert tool["name"] == "calculate_rpn" and tool["annotations"]["readOnlyHint"]
     schema = tool["inputSchema"]
     assert schema["required"] == ["tokens"] and not schema["additionalProperties"]
     props = schema["properties"]

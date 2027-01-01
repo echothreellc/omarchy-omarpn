@@ -79,7 +79,7 @@ def grade(key, side, events, answer):
         if done >= len(steps):
             break
         name, _, reference, *_ = steps[done]
-        if event["name"] != (name if side == "A" else "calculate"):
+        if event["name"] != (name if side == "A" else "calculate_rpn"):
             continue
         selected += 1
         if not matches(key, event["value"], reference):

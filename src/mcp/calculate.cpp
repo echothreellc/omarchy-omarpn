@@ -135,7 +135,7 @@ static QJsonArray operations() {
         auto keywords = op.aliases;
         if (op.angular) keywords << "trigonometry" << "angle";
         if (op.operands.isEmpty()) keywords << "constant";
-        QJsonObject entry{{"tool", "calculate"}, {"token", op.token}, {"description", op.description},
+        QJsonObject entry{{"tool", "calculate_rpn"}, {"token", op.token}, {"description", op.description},
                           {"inputs", op.inputs().trimmed()}, {"result", "real"}, {"limits", limit},
                           {"example", QJsonArray::fromStringList(op.example)},
                           {"storageDigits", 64}, {"keywords", QJsonArray::fromStringList(keywords)}};
@@ -155,9 +155,9 @@ QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
     // MPFR caches, including after cancellation and domain errors.
     const auto cleanup = qScopeGuard([] { mpfr_free_cache2(MPFR_FREE_LOCAL_CACHE); });
 #ifdef MCP_PILOT
-    if (name == "calculate") return Pilot::evaluate(arguments, cancelled, deadline);
+    if (name == "calculate_rpn") return Pilot::evaluate(arguments, cancelled, deadline);
 #else
-    if (name == "calculate") return calculate(arguments, cancelled, deadline);
+    if (name == "calculate_rpn") return calculate(arguments, cancelled, deadline);
     for (const auto &tool : typedTools()) {
         if (name != tool.schema["name"]) continue;
         if (arguments.size() != 1 || !arguments["tokens"].isArray())

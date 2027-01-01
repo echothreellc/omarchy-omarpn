@@ -41,7 +41,7 @@ def mixed_inverse(child):
 def probe(child):
     serial = count(1)
     for tool, tokens, expected in [
-        ("calculate", ["1"] + ["sqrt"]*1023, "1"),
+        ("calculate_rpn", ["1"] + ["sqrt"]*1023, "1"),
         ("calculate_vector", [["1"]*4096, ["2"]*4096, "dot"], "8192"),
         ("calculate_matrix", [[["1"]*64]*64, [["2"]*64]*64, "+"], [["3"]*64]*64),
         ("calculate_matrix", [[["1"]*32]*32, [["2"]*32]*32, "*"], [["64"]*32]*32),

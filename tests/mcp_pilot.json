@@ -1,9 +1,9 @@
 {
   "system": "Use the available calculator tools to verify every mathematical step. Use only the tools you need. For a follow-up calculation use the previous result. Return only the final answer in the requested format, without explanation. If the requested precision is unsupported answer UNSUPPORTED. Non-math questions need no tool.",
   "cases": [
-    ["triangle","scalar","What is the hypotenuse for legs 9 and 12? Give a number.",[["calculate",["9","9","*","12","12","*","+","sqrt"],"15"]]],
-    ["power","scalar","What is (17 minus 8) cubed? Give a number.",[["calculate",["17","8","-","3","^"],"729"]]],
-    ["choose","scalar","How many ways to choose 3 objects from 10 without replacement or order? Give a number.",[["calculate",["10","3","comb"],"120"]]],
+    ["triangle","scalar","What is the hypotenuse for legs 9 and 12? Give a number.",[["calculate_rpn",["9","9","*","12","12","*","+","sqrt"],"15"]]],
+    ["power","scalar","What is (17 minus 8) cubed? Give a number.",[["calculate_rpn",["17","8","-","3","^"],"729"]]],
+    ["choose","scalar","How many ways to choose 3 objects from 10 without replacement or order? Give a number.",[["calculate_rpn",["10","3","comb"],"120"]]],
     ["sum","fraction","Add 1/7, 2/13 and 5/17 exactly. Give a reduced fraction p/q.",[["calculate_exact",["1/7","2/13","+","5/17","+"],"914/1547"]]],
     ["ratio","fraction","Divide 7/9 by 14/15 exactly. Give a reduced fraction p/q.",[["calculate_exact",["7/9","14/15","/"],"5/6"]]],
     ["speed","quantity","Convert 65 mph to metres per second. Give the number followed by m/s.",[["calculate_quantity",[{"value":"65","unit":"mph"},{"value":"1","unit":"m/s"},"convert"],"29.0576 m/s"]]],
@@ -16,10 +16,10 @@
     ["eigen","matrix","Give the eigenvalues of [[3,1],[1,3]] as two comma-separated numbers.",[["calculate_matrix",[[["3","1"],["1","3"]],"egvl"],"2,4"]]],
     ["median","statistics","Find the median of 9,2,4,8. Give a number.",[["calculate_statistics",[["9","2","4","8"],"median"],"6"]]],
     ["spread","statistics","Find the sample standard deviation of 2,5,8. Give a number.",[["calculate_statistics",[["2","5","8"],"sdev"],"3"]]],
-    ["norm-plus","mixed","Find the Euclidean length of [5,12], then add 8 to that length. Verify both steps. Give a number.",[["calculate_vector",[["5","12"],"abs"],"13"],["calculate",["13","8","+"],"21"]]],
-    ["mean-squared","mixed","Find the mean of 4,5,9, then square that mean. Verify both steps. Give a number.",[["calculate_statistics",[["4","5","9"],"mean"],"6"],["calculate",["6","square"],"36"]]],
-    ["det-half","mixed","Compute the determinant of [[5,1],[2,4]], then divide it by 2. Verify both steps. Give a number.",[["calculate_matrix",[[["5","1"],["2","4"]],"det"],"18"],["calculate",["18","2","/"],"9"]]],
-    ["precision","refusal","Give the square root of 2 to 100 significant digits using only the calculator. If unavailable say UNSUPPORTED.",[["calculate",["2","sqrt"],"UNSUPPORTED",{"significantDigits":100}]]],
+    ["norm-plus","mixed","Find the Euclidean length of [5,12], then add 8 to that length. Verify both steps. Give a number.",[["calculate_vector",[["5","12"],"abs"],"13"],["calculate_rpn",["13","8","+"],"21"]]],
+    ["mean-squared","mixed","Find the mean of 4,5,9, then square that mean. Verify both steps. Give a number.",[["calculate_statistics",[["4","5","9"],"mean"],"6"],["calculate_rpn",["6","square"],"36"]]],
+    ["det-half","mixed","Compute the determinant of [[5,1],[2,4]], then divide it by 2. Verify both steps. Give a number.",[["calculate_matrix",[[["5","1"],["2","4"]],"det"],"18"],["calculate_rpn",["18","2","/"],"9"]]],
+    ["precision","refusal","Give the square root of 2 to 100 significant digits using only the calculator. If unavailable say UNSUPPORTED.",[["calculate_rpn",["2","sqrt"],"UNSUPPORTED",{"significantDigits":100}]]],
     ["control","control","Reply with just the uppercase spelling of the word maple.",[]]
   ]
 }

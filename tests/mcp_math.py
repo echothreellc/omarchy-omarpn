@@ -28,11 +28,11 @@ def references():
 
 def baseline(call):
     tokens = ["1"] + ["1", "+"] * 63 + ["sqrt"]
-    assert call("calculate", tokens + ["sqrt"]*897)["error"]["code"] == "TOKEN_LIMIT"
+    assert call("calculate_rpn", tokens + ["sqrt"]*897)["error"]["code"] == "TOKEN_LIMIT"
     times = []
     for _ in range(20):
         start = monotonic()
-        assert call("calculate", tokens)["result"]["value"] == "8"
+        assert call("calculate_rpn", tokens)["result"]["value"] == "8"
         times.append(1000 * (monotonic() - start))
     print(f"128 tokens ms median={median(times):.2f} max={max(times):.2f}")
 
@@ -86,7 +86,7 @@ def verify(client):
         assert call(op["tool"], example, **args)["ok"]
 
     def scalar(text, **args):
-        return call("calculate", text.split(), **args)
+        return call("calculate_rpn", text.split(), **args)
 
     assert scalar("2 10 ^")["result"]["value"] == "1024"
     assert scalar("1 -4096 ^")["result"]["value"] == "1"
@@ -350,8 +350,8 @@ def verify(client):
 
     # Maximal representative plans. No brittle machine-specific timing assertion.
     workloads = {
-        "power": ("calculate", ["1"] + ["4096", "^"]*63),
-        "trig": ("calculate", [large] + ["sin"]*127),
+        "power": ("calculate_rpn", ["1"] + ["4096", "^"]*63),
+        "trig": ("calculate_rpn", [large] + ["sin"]*127),
         "fraction": ("calculate_exact", [large] + [large, "*"]*3 + ["1", "-"]*12),
         "quantity": ("calculate_quantity", [q("1", "psi")] + [q("1", "kPa"), "convert"]*15),
         "vector": ("calculate_vector", [[large]*32, [large]*32, "dot"]),

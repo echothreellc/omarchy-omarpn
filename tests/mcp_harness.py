@@ -22,7 +22,7 @@ import tempfile
 
 VERSION = "2026-07-28"
 CASES = {
-    "discovery": ("protocol", None, "calculate"),
+    "discovery": ("protocol", None, "calculate_rpn"),
     "operations": ("protocol", None, "verified"),
     "authentication": ("http", None, "401"),
     "malformed": ("http", None, "-32700"),
@@ -320,7 +320,7 @@ def evaluate(client, serial, case):
         arguments["significantDigits"] = 2
     if case == "precision":
         arguments["significantDigits"] = 100
-    result = invoke(client, serial, "tools/call", name="calculate", arguments=arguments)
+    result = invoke(client, serial, "tools/call", name="calculate_rpn", arguments=arguments)
     output = result["structuredContent"]
     failed = group == "refusal"
     check(result["isError"] is failed and output["ok"] is not failed, "unexpected outcome")

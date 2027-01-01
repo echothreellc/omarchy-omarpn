@@ -98,7 +98,7 @@ def agent(runtime, image):
          "capabilities": {}, "clientInfo": {"name": "image-check", "version": "1"}}},
         {"method": "notifications/initialized"},
         {"method": "tools/list", "id": 2},
-        {"method": "tools/call", "id": 3, "params": {"name": "calculate",
+        {"method": "tools/call", "id": 3, "params": {"name": "calculate_rpn",
          "arguments": {"tokens": ["3", "4", "+"]}}},
     ]
     wire = "".join(json.dumps(dict(r, jsonrpc="2.0")) + "\n" for r in requests)

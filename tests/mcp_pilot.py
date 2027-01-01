@@ -87,7 +87,7 @@ def check(a, b):
 
         def compare(name, tokens, **kwargs):
             first = run(left, name, tokens, **kwargs)
-            second = run(right, "calculate", typed(name, tokens), **kwargs)
+            second = run(right, "calculate_rpn", typed(name, tokens), **kwargs)
             assert first == second, (name, first, second)
             return first
 
@@ -99,7 +99,7 @@ def check(a, b):
         assert len(catalogs[0]) == len(catalogs[1]) == sum(map(len, OPERATIONS.values()))
         for old, new in zip(*catalogs):
             name = old["tool"]
-            assert new["tool"] == "calculate" and old["token"] == new["token"]
+            assert new["tool"] == "calculate_rpn" and old["token"] == new["token"]
             assert new["example"] == typed(name, old["example"])
             opts = {"angleUnit": "deg"} if old["token"] in "sin cos tan asin acos atan".split() else {}
             assert compare(name, old["example"], **opts)["ok"]
@@ -112,16 +112,16 @@ def check(a, b):
                     [exact, ["2"], "+"], ["1", exact, "+"], ["1/3"], ["eval"], ["sto"],
                     ["1", "2", "dup"], [["1"]*1025, "mean"], [["1"], ["2"], "dot", "square"],
                     [{"value":"2","unit":"m"}, {"real":"1","imaginary":"1"}, "*"]):
-            assert not run(right, "calculate", bad)["ok"], bad
-        assert not run(right, "calculate", [exact], angleUnit="deg")["ok"]
-        assert compare("calculate", ["1"] + ["sin"]*512, angleUnit="rad")["error"]["code"] == "WORK_LIMIT"
+            assert not run(right, "calculate_rpn", bad)["ok"], bad
+        assert not run(right, "calculate_rpn", [exact], angleUnit="deg")["ok"]
+        assert compare("calculate_rpn", ["1"] + ["sin"]*512, angleUnit="rad")["error"]["code"] == "WORK_LIMIT"
         for name, tokens, code in [
                 ("calculate_exact", ["9"*64] + ["9"*64, "*"]*4, "MAGNITUDE_LIMIT"),
                 ("calculate_exact", ["1"]*33, "TOKEN_LIMIT"),
                 ("calculate_matrix", [[["1"]*33]*33, "det"], "WORK_LIMIT"),
-                ("calculate", ["1","0","/"], "DIVISION_BY_ZERO")]:
+                ("calculate_rpn", ["1","0","/"], "DIVISION_BY_ZERO")]:
             assert compare(name, tokens).get("error", {}).get("code") == code, (name,code)
-        assert compare("calculate", ["9","4","-"])["ok"]
+        assert compare("calculate_rpn", ["9","4","-"])["ok"]
     print("Pilot parity, corpus, limits, cancellation and recovery passed")
 
 

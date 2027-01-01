@@ -114,7 +114,7 @@ Response toolResult(const QString &name, const QJsonValue &id, QJsonObject resul
     activity.tokens = tokens.size();
     if (!content.value("ok").toBool()) {
         activity.code = content.value("error").toObject().value("code").toString().toLatin1();
-    } else if (trace && name == "calculate") {
+    } else if (trace && name == "calculate_rpn") {
         // Only the reviewed decimal grammar can reach this branch. Never
         // include an unvalidated prefix, rejected token or extra argument.
         for (const auto &token : tokens) {

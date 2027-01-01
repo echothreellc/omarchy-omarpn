@@ -53,7 +53,7 @@ def baseline(binary, expected=TOOLS):
 def drafts(tools):
     by_name = {t["name"]: t for t in tools}
     calculators = [t for t in tools if t["name"] != "list_operations"]
-    tool = copy.deepcopy(by_name["calculate"])
+    tool = copy.deepcopy(by_name["calculate_rpn"])
     tool["description"] = " ".join(t["description"] for t in calculators)
     tool["outputSchema"] = {"anyOf": [t["outputSchema"] for t in calculators]}
     control = dict(tool, inputSchema={"anyOf": [t["inputSchema"] for t in calculators]})
@@ -90,7 +90,7 @@ def main(binary, pilot=None):
     catalogs = [("current", tools), ("array wrappers", wrapped_catalog(tools)),
                 ("typed draft", typed), ("unmerged control", control)]
     if pilot:
-        other, found = baseline(pilot, ["calculate", "list_operations"])
+        other, found = baseline(pilot, ["calculate_rpn", "list_operations"])
         catalogs.append(("pilot", other))
         print("pilot discovery structured/full", cost(found["structuredContent"]), cost(found))
         for label, definitions in (("A", tools), ("B", other)):
