@@ -216,7 +216,7 @@ Installation must leave agent configuration untouched and start no services.
    Test EOF, cancellation, SIGINT, SIGTERM and a full stderr pipe. Keep
    diagnostics out of stdout and preserve the launcher's descriptor flags.
 3. Run the harness and math tests for all three transports on macOS. From a clean Homebrew
-   install, test Codex discovery of all ten tools, an exact fraction,
+   install, test Codex discovery of all [12 tools](../manual/mcp.md#public-tool-contract), an exact fraction,
    invalid input recovery and clean shutdown. Verify upgrade and removal.
 
 4. Require 0700 runtime directories and 0600 sockets. Use Darwin

@@ -285,7 +285,7 @@ It runs in the foreground, logs tool activity to the console and isolates each
 calculation. It has no dependency on a running desktop or model provider.
 
 - [ ] Verify the [public Apple silicon MCP installation](docs/proposals/CROSS_PLATFORM.md#native-mcp-for-codex) with Codex.
-  Test all three transports from the installed formula. Verify that Codex can launch it over stdio, discover all ten tools,
+  Test all three transports from the installed formula. Verify that Codex can launch it over stdio, discover all [12 tools](docs/manual/mcp.md#public-tool-contract),
   calculate an exact fraction and shut down cleanly without Docker.
 - [ ] **Phase 5** — Support authorized network access and pass [ChatGPT acceptance](docs/proposals/MCP.md#chatgpt-phase-5) through HTTPS or an approved tunnel.
 - [ ] **Phase 5F–5J** — [Support self-hosted MCP services](docs/proposals/MCP.md#phase-5--authenticated-network-deployment) with Docker Compose and Podman, gateway isolation, health checks, recovery tests and multi-client load testing.
@@ -297,7 +297,11 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
-- [ ] Verify an upgrade from the published v0.9.2 Homebrew formula to v0.10.0, including exact fractions, history, settings and cache reuse.
+- [ ] Verify v0.11.0 in Terminal.app on Apple silicon. Check clipboard and SSH behavior,
+  resize recovery, translations, shortcuts and terminal restoration after cancellation.
+- [ ] Test a real Homebrew upgrade from v0.10.0 to v0.11.0. Resume an exact
+  fraction in the TUI and check history, settings and cache reuse. The earlier
+  v0.9.2 to v0.10.0 upgrade remains [unverified](docs/development/releases/v0.10.0.md#qualification).
 - [ ] [Port the CLI and TUI to native Windows](docs/proposals/CROSS_PLATFORM.md#phase-2--native-windows-cli-and-tui) and qualify a portable ZIP.
 - [ ] [Package the CLI and TUI in one terminal image](docs/proposals/TERMINAL_CONTAINERS.md) and verify persistent sessions, rendering and upgrades on macOS and Windows.
 - [ ] Evaluate macOS and Windows builds with the existing engine and QML interface.

@@ -6,7 +6,7 @@
 [packaging overview](DEVELOPMENT.md#packaging-and-releases).
 
 Run each block from the repository root in the same Bash session. Stop at
-any failed check. See the [v0.9.0 retrospective](releases/v0.9.0.md) for
+any failed check. See the [v0.10.0 retrospective](releases/v0.10.0.md) for
 timings, evidence and recovery examples.
 
 ## Phase A — Prepare release metadata
@@ -102,6 +102,12 @@ gh pr list --base main --head "$branch"
   coverage. Confirm `llm-conversation-cli` and `llm-conversation-tui` run in
   test, coverage and sanitizer jobs. Only package jobs intentionally omit
   the extension. Investigate unexpected skips before signing off.
+  Check `build/coverage/coverage.txt` for 100% line coverage in `backend.cpp`,
+  `decimal.cpp`, `program.cpp`, `algebra.cpp`, `restricted.cpp` and `keypad.cpp`.
+  Keep atomic GCC profile updates enabled. Record the extended run of
+  100,000 numerical comparisons with seed 4829107. If the HTTP shutdown
+  timeout or sanitizer redirect failure recurs, retain the failing logs,
+  record concurrency and investigate before retrying.
   Verify that native CI runs the installed TUI tests on x86-64 and ARM64.
   Check that Bash, Zsh and Fish complete both installed clients on both architectures.
   Check F1, F7, F8, F11, terminal resizing and shell restoration
@@ -195,7 +201,7 @@ gh pr checks "$branch" --watch
   revision. Inspect actual test failures before retrying. Record the attempt
   number, macOS version and installed dependency versions.
 - [ ] Complete [hands-on terminal acceptance](../proposals/CROSS_PLATFORM.md#develop-on-omarchy-and-build-on-macos)
-  in Terminal.app on Apple silicon for v0.9.2. Record clipboard and SSH behavior, resize,
+  in Terminal.app on Apple silicon for the candidate. Record clipboard and SSH behavior, resize,
   translated text, intercepted shortcuts and restoration after cancellation.
 
 ## Phase C — Merge, publish and verify
@@ -337,6 +343,11 @@ omarpn-cli --version
 omarpn-tui --version
 ```
 
+- [ ] Verify the [installed MCP server with Codex](../proposals/CROSS_PLATFORM.md#native-mcp-for-codex)
+  on Apple silicon. Exercise stdio, a private Unix socket and authenticated
+  loopback HTTP. Compare discovery with the [public tool contract](../manual/mcp.md#public-tool-contract).
+  Confirm an exact fraction, recovery from invalid input and clean shutdown.
+  Record the formula version and results separately from harness checks.
 - [ ] Record the installation evidence and supported macOS and terminal
   versions. On the first release, replace the pending notice in the tap
   README with the verified installation command.
@@ -345,7 +356,7 @@ omarpn-tui --version
 
 - [ ] Once publication and verification are complete, write
   `docs/development/releases/<tag>.md` on the next development branch.
-  Use the [v0.9.0 retrospective](releases/v0.9.0.md) as a model. Leave the
+  Use the [v0.10.0 retrospective](releases/v0.10.0.md) as a model. Leave the
   published tag and assets unchanged.
 - [ ] Link the PR, merge commit, release and workflow attempts. Record
   [CI timings](DEVELOPMENT.md#ci-timing-and-retries), including time to

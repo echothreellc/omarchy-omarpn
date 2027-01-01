@@ -590,7 +590,7 @@ expression tools add input grammars while retaining RPN operations and
 the existing token array contract for RPN clients.
 
 The [public tool contract](../manual/mcp.md#public-tool-contract) covers
-all ten local tools and both protocol revisions.
+all 12 local tools and both protocol revisions.
 Version breaking changes and document migration. This policy
 applies only to MCP tools. Preserve negotiated protocol behavior and the
 desktop, CLI, TUI and Story interfaces.
@@ -1195,7 +1195,7 @@ unambiguous. The Phase 4.8 measurements above describe the earlier builds.
   no configuration changes or manual migration.
 - [ ] Exercise native stdio, private Unix sockets and trusted loopback HTTP
   with the existing launch commands, credentials and Codex entries. Verify
-  discovery of all ten tools, schema compatibility, calculation results,
+  discovery of every tool in the recorded baseline, schema compatibility, calculation results,
   refusals, recovery and shutdown on both supported protocol revisions.
 - [ ] Run the isolated stdio profile under Docker and Podman with networking
   disabled. Repeat the local and isolated checks with the service disabled

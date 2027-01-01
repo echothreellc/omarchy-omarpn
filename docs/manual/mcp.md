@@ -128,7 +128,9 @@ For a packaged installation check `/usr/bin/omarpn-mcp --version` and
 `/usr/bin/omarpn-mcp --help`. To connect one agent, copy the
 [stdio configuration](#private-stdio-child) into its settings. For a user
 installation replace the command with the actual absolute path in
-`~/.local/bin`. Restart the agent and check that it lists ten tools for this build.
+`~/.local/bin`. Restart the agent and check that it lists all 12 tools in the
+[public tool contract](#public-tool-contract), including `calculate_rpn`,
+`calculate_algebraic` and `calculate_functional`.
 To disconnect, remove the entry and restart the agent.
 
 For an offline check from a source checkout use the following commands.
